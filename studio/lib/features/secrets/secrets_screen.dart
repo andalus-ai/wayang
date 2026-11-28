@@ -156,57 +156,75 @@ class SecretsScreen extends ConsumerWidget {
     await showDialog<void>(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setState) => AlertDialog(
-          title: Text(fixedName == null ? 'Set secret' : 'Replace value of $fixedName'),
-          content: SizedBox(
-            width: 420,
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              TextField(
-                controller: name,
-                readOnly: fixedName != null,
-                autofocus: fixedName == null,
-                onChanged: (_) => setState(() => nameError = name.text.isEmpty ? null : secretNameProblem(name.text.trim())),
-                decoration: InputDecoration(labelText: 'Name (e.g. CRM_TOKEN)', errorText: nameError),
-              ),
-              const SizedBox(height: 10),
-              TextField(controller: value, obscureText: true, autofocus: fixedName != null, decoration: InputDecoration(labelText: 'Value', errorText: error)),
-              const SizedBox(height: 6),
-              const Text('The value is encrypted on the server and cannot be read back.', style: TextStyle(fontSize: 11)),
-            ]),
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-            ElevatedButton(
-              onPressed: saving
-                  ? null
-                  : () async {
-                      final problem = secretNameProblem(name.text.trim());
-                      if (problem != null) {
-                        setState(() => nameError = problem);
-                        return;
-                      }
-                      setState(() {
-                        saving = true;
-                        error = null;
-                      });
-                      try {
-                        await ref.read(repositoryProvider).putSecret(name.text.trim(), value.text);
-                        ref.invalidate(secretsProvider);
-                        ref.invalidate(keyStatusProvider);
-                        if (ctx.mounted) Navigator.pop(ctx);
-                      } catch (e) {
-                        setState(() {
-                          saving = false;
-                          error = errText(e);
-                        });
-                      }
-                    },
-              child: saving
-                  ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                  : const Text('Save'),
+        builder: (ctx, setState) {
+          Future<void> submit() async {
+            if (saving) return;
+            final problem = secretNameProblem(name.text.trim());
+            if (problem != null) {
+              setState(() => nameError = problem);
+              return;
+            }
+            if (value.text.isEmpty) {
+              setState(() => error = 'Enter a value.');
+              return;
+            }
+            setState(() {
+              saving = true;
+              error = null;
+            });
+            try {
+              await ref.read(repositoryProvider).putSecret(name.text.trim(), value.text);
+              ref.invalidate(secretsProvider);
+              ref.invalidate(keyStatusProvider);
+              if (ctx.mounted) Navigator.pop(ctx);
+            } catch (e) {
+              if (ctx.mounted) {
+                setState(() {
+                  saving = false;
+                  error = errText(e);
+                });
+              }
+            }
+          }
+
+          return AlertDialog(
+            title: Text(fixedName == null ? 'Set secret' : 'Replace value of $fixedName'),
+            content: SizedBox(
+              width: 420,
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                TextField(
+                  controller: name,
+                  readOnly: fixedName != null,
+                  autofocus: fixedName == null,
+                  onChanged: (_) => setState(() => nameError = name.text.isEmpty ? null : secretNameProblem(name.text.trim())),
+                  decoration: InputDecoration(labelText: 'Name (e.g. CRM_TOKEN)', errorText: nameError),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: value,
+                  obscureText: true,
+                  autofocus: fixedName != null,
+                  onChanged: (_) {
+                    if (error != null) setState(() => error = null);
+                  },
+                  onSubmitted: (_) => submit(),
+                  decoration: InputDecoration(labelText: 'Value', errorText: error),
+                ),
+                const SizedBox(height: 6),
+                const Text('The value is encrypted on the server and cannot be read back.', style: TextStyle(fontSize: 11)),
+              ]),
             ),
-          ],
-        ),
+            actions: [
+              TextButton(onPressed: saving ? null : () => Navigator.pop(ctx), child: const Text('Cancel')),
+              ElevatedButton(
+                onPressed: saving ? null : submit,
+                child: saving
+                    ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                    : const Text('Save'),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
