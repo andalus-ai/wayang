@@ -20,7 +20,7 @@ class _FakeRepo extends WayangRepository {
   Future<Map<String, dynamic>> previewMapper(Map<String, dynamic> request) {
     requests.add(request);
     if (hold) return (pending..add(Completer<Map<String, dynamic>>())).last.future;
-    return Future.value({'result': {'tier': 'gold'}});
+    return Future.value({'result': {'tier': 'platinum'}});
   }
 }
 
@@ -59,7 +59,7 @@ void main() {
     expect((repo.requests.single['spec'] as Map).keys, containsAll(['tier', 'ok', 'greeting']));
     expect((repo.requests.single['vars'] as Map)['customer'], {'name': 'Ada'});
     expect(repo.requests.single['omitNull'], isTrue);
-    expect(find.textContaining('gold'), findsOneWidget);
+    expect(find.textContaining('platinum'), findsOneWidget);
   });
 
   testWidgets('invalid JSON is reported without a request', (tester) async {
