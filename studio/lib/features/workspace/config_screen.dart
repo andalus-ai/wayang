@@ -10,6 +10,16 @@ import '../../providers/app_providers.dart';
 /// The scope being edited: null is the whole tenant, otherwise a project id.
 final configScopeProvider = StateProvider.autoDispose<String?>((ref) => null);
 
+/// The text typed in the settings search box.
+final configSearchProvider = StateProvider.autoDispose<String>((ref) => '');
+
+/// Settings whose name or value contains every word of [query] (case-insensitive).
+List<ConfigItem> filterConfig(List<ConfigItem> all, String query) {
+  final words = query.toLowerCase().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+  if (words.isEmpty) return all;
+  return all.where((c) => words.every('${c.key} ${c.value}'.toLowerCase().contains)).toList();
+}
+
 final configProvider = FutureProvider.autoDispose<List<ConfigItem>>((ref) {
   final scope = ref.watch(configScopeProvider);
   return ref.watch(repositoryProvider).listConfig(project: scope);
@@ -53,13 +63,19 @@ class ConfigScreen extends ConsumerWidget {
             ),
           ]),
           const SizedBox(height: 8),
+          WdsFilterToolbar(
+            search: WdsSearchField(hint: 'Search settings', onChanged: (v) => ref.read(configSearchProvider.notifier).state = v),
+          ),
+          const SizedBox(height: 8),
           Expanded(
             child: items.when(
               loading: () => const LoadingView(),
               error: (e, _) => ErrorView(message: errText(e), needsSettings: needsSettings(e), onRetry: () => ref.invalidate(configProvider)),
-              data: (list) => list.isEmpty
-                  ? const WdsEmptyState(icon: Icons.tune_rounded, title: 'No settings in this scope')
-                  : ListView(children: [
+              data: (all) {
+                final list = filterConfig(all, ref.watch(configSearchProvider));
+                if (all.isEmpty) return const WdsEmptyState(icon: Icons.tune_rounded, title: 'No settings in this scope');
+                if (list.isEmpty) return const WdsEmptyState(icon: Icons.search_off_rounded, title: 'No setting matches');
+                return ListView(children: [
                       for (final c in list)
                         Padding(
                           padding: const EdgeInsets.only(bottom: 8),
@@ -90,7 +106,8 @@ class ConfigScreen extends ConsumerWidget {
                             ),
                           ),
                         ),
-                    ]),
+                    ]);
+              },
             ),
           ),
         ],
@@ -101,40 +118,79 @@ class ConfigScreen extends ConsumerWidget {
   Future<void> _edit(BuildContext context, WidgetRef ref, String? scope, ConfigItem? existing) async {
     final key = TextEditingController(text: existing?.key ?? '');
     final value = TextEditingController(text: existing?.value ?? '');
+    String? keyError;
     String? error;
+    var saving = false; // a second press must not send the request twice
     await showDialog<void>(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setState) => AlertDialog(
-          title: Text(existing == null ? 'Add setting' : 'Edit ${existing.key}'),
-          content: SizedBox(
-            width: 460,
-            child: WdsFieldGroup(children: [
-              TextField(controller: key, enabled: existing == null, autofocus: existing == null, decoration: const InputDecoration(labelText: 'Name (e.g. BASE_URL)')),
-              TextField(controller: value, minLines: 1, maxLines: 6, decoration: InputDecoration(labelText: 'Value', errorText: error)),
-            ]),
-          ),
-          actions: [
-            WdsButton(label: 'Cancel', variant: WdsButtonVariant.tertiary, onPressed: () => Navigator.pop(ctx)),
-            WdsButton(
-              label: 'Save',
-              onPressed: () async {
-                final problem = configProblem(key.text.trim(), value.text);
-                if (problem != null) {
-                  setState(() => error = problem);
-                  return;
-                }
-                try {
-                  await ref.read(repositoryProvider).putConfig(key.text.trim(), value.text, project: scope);
-                  ref.invalidate(configProvider);
-                  if (ctx.mounted) Navigator.pop(ctx);
-                } catch (e) {
-                  setState(() => error = errText(e));
-                }
-              },
+        builder: (ctx, setState) {
+          Future<void> save() async {
+            if (saving) return;
+            final name = key.text.trim();
+            final nameProblem = configProblem(name, '');
+            if (nameProblem != null) {
+              setState(() => keyError = nameProblem);
+              return;
+            }
+            final problem = configProblem(name, value.text);
+            if (problem != null) {
+              setState(() {
+                keyError = null;
+                error = problem;
+              });
+              return;
+            }
+            if (existing != null && value.text == existing.value) {
+              Navigator.pop(ctx); // nothing changed: no request, no new version
+              return;
+            }
+            setState(() {
+              saving = true;
+              keyError = null;
+              error = null;
+            });
+            try {
+              await ref.read(repositoryProvider).putConfig(name, value.text, project: scope);
+              ref.invalidate(configProvider);
+              if (ctx.mounted) Navigator.pop(ctx);
+            } catch (e) {
+              if (ctx.mounted) {
+                setState(() {
+                  saving = false;
+                  error = errText(e);
+                });
+              }
+            }
+          }
+
+          return AlertDialog(
+            title: Text(existing == null ? 'Add setting' : 'Edit ${existing.key}'),
+            content: SizedBox(
+              width: 460,
+              child: WdsFieldGroup(children: [
+                TextField(
+                  controller: key,
+                  enabled: existing == null && !saving,
+                  autofocus: existing == null,
+                  decoration: InputDecoration(labelText: 'Name (e.g. BASE_URL)', errorText: keyError),
+                ),
+                TextField(
+                  controller: value,
+                  enabled: !saving,
+                  minLines: 1,
+                  maxLines: 6,
+                  autofocus: existing != null,
+                  decoration: InputDecoration(labelText: 'Value', errorText: error),
+                ),
+              ]),
             ),
-          ],
-        ),
+            actions: [
+              WdsButton(label: 'Cancel', variant: WdsButtonVariant.tertiary, onPressed: saving ? null : () => Navigator.pop(ctx)),
+              WdsButton(label: 'Save', isLoading: saving, onPressed: saving ? null : save),
+            ],
+          );
+        },
       ),
     );
   }
