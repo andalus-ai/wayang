@@ -105,6 +105,7 @@ class _MapperScreenState extends ConsumerState<MapperScreen> {
     } catch (e) {
       if (!mounted || seq != _seq) return;
       setState(() {
+        _busy = false; // an older request was superseded by this edit and will not report back
         _error = 'Not valid JSON: ${e is FormatException ? e.message : e}';
         _result = null;
         _resultValue.value = null;
