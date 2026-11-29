@@ -245,6 +245,31 @@ class LlmAgentTest {
     }
 
     @Test
+    void withConnectorsAddsToolsToACopyAndLeavesTheOriginalAlone() {
+        List<String> ran = new ArrayList<>();
+        Map<String, ServiceHandler.Connector> more = new LinkedHashMap<>(connectors);
+        more.put("kb", in -> {
+            ran.add("kb");
+            return Map.of("hits", List.of());
+        });
+        var base = invoker(env);
+        var wider = base.withConnectors(more);
+        var sp = new AgentSpec("helper", "H", "openai/m", "", "x", List.of(new AgentSpec.Tool("look", "kb", "Look", Map.of())),
+                5, 60, List.of(), List.of(), Map.of());
+
+        script.add(ok(openAiCall("c1", "look", "{}")));
+        script.add(ok(openAiText("done")));
+        wider.invoke(sp, IN);
+        assertEquals(List.of("kb"), ran, "the rebound invoker can run the extension connector");
+
+        script.add(ok(openAiCall("c2", "look", "{}")));
+        script.add(ok(openAiText("done")));
+        base.invoke(sp, IN);
+        assertEquals(List.of("kb"), ran, "the original invoker still has no such connector");
+        assertSame(base.budget(), wider.budget(), "the daily token budget is shared");
+    }
+
+    @Test
     void aTenantScopedToolGetsTheRunsTenantAndNotTheAuthorsOrTheModels() {
         List<Map<String, Object>> seen = new ArrayList<>();
         Map<String, ServiceHandler.Connector> scoped = Map.of("kb", new ServiceHandler.Connector() {
