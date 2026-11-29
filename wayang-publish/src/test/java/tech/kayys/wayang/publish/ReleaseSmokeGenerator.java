@@ -4,10 +4,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
+
+import tech.kayys.wayang.runtime.json.Json;
 
 /**
  * Not a unit test: CI runs it with {@code -Dwayang.release.smoke.dir=DIR} to write real generated projects (STANDALONE and
@@ -32,6 +35,30 @@ class ReleaseSmokeGenerator {
                 Files.write(file, f.getValue());
             }
             assertTrue(Files.isRegularFile(dir.resolve("pom.xml")));
+        }
+    }
+
+    /** A release whose agent searches a knowledge base: the generated pom must bring wayang-knowledge and the runtime must start. */
+    @Test
+    @SuppressWarnings("unchecked")
+    void writesAnAgentReleaseWithARagTool() throws Exception {
+        Path root = Path.of(System.getProperty("wayang.release.smoke.dir"));
+        String version = System.getProperty("wayang.release.smoke.version", "0.0.1");
+        Map<String, Object> m = (Map<String, Object>) Json.read(PublishTest.bundle(false, true, "RagAgent"));
+        ((List<Object>) m.get("definitions")).add(Map.of("kind", "AGENT", "id", "helper", "publishedVersion", 1, "document", Map.of(
+                "id", "helper", "name", "Helper", "model", "ollama/x", "systemPrompt", "Answer from the knowledge base.",
+                "inputTemplate", "{{ question }}", "maxSteps", 3, "timeoutSeconds", 30,
+                "tools", List.of(Map.of("name", "lookup", "type", "rag-search", "description", "Search contracts",
+                        "config", Map.of("knowledge", "contracts"))))));
+        var o = new ReleaseOptions(ReleaseOptions.Target.STANDALONE, "com.acme", "smoke-rag", "1.0.0", "com.acme.smoke", version, 8080);
+        var project = Publisher.generate(Json.write(m), o);
+        assertTrue(new String(project.files().get("pom.xml")).contains("wayang-knowledge"));
+        Path dir = root.resolve("rag");
+        for (Map.Entry<String, byte[]> f : project.files().entrySet()) {
+            Path file = dir.resolve(f.getKey()).normalize();
+            assertTrue(file.startsWith(dir), "generated path escapes the project: " + f.getKey());
+            Files.createDirectories(file.getParent());
+            Files.write(file, f.getValue());
         }
     }
 }
