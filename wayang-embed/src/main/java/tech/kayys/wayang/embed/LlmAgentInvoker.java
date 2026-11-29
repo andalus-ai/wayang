@@ -406,6 +406,10 @@ public final class LlmAgentInvoker implements AgentInvoker {
         if (c.args == null) {
             return "Error: the arguments were not a JSON object";
         }
+        var badArgs = ToolArgs.check(t.config().get("parameters"), c.args);
+        if (badArgs.isPresent()) {
+            return "Error: " + badArgs.get() + ". The tool was not called; fix the arguments and try again.";
+        }
         if (spec.requireApproval().contains(t.name())) {
             if (pending.size() >= MAX_PENDING) {
                 return "Error: too many actions are already waiting for approval; this one was not recorded";
