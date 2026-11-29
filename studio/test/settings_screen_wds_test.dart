@@ -37,5 +37,7 @@ void main() {
     // Inspect rendered Text widgets only: find.text also matches the obscured EditableText value.
     final renderedText = tester.widgetList<Text>(find.byType(Text));
     expect(renderedText.any((widget) => (widget.data ?? '').contains('sensitive-token')), isFalse);
+    // find.text also matches an EditableText's (obscured) value, so look for the token shown as plain text instead.
+    expect(find.byWidgetPredicate((w) => w is Text && (w.data ?? '').contains('sensitive-token')), findsNothing);
   });
 }
