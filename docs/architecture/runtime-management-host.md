@@ -86,3 +86,16 @@ The host must provide a `DeploymentInstaller` bean; Wayang does not decide what 
 Assumptions to confirm with the Console owners: the bundle is a ZIP with a top-level `manifest.json`
 (the Console docs only say "embedded"); trusted keys are distributed out of band (no Console endpoint
 exists yet). Note: the Console doc shows `"\\n"` in the signed-payload sentence; the code uses a real newline.
+
+### Workspace installer (the real `DeploymentInstaller`)
+
+`WorkspaceDeploymentInstaller` is selected with `wayang.management.deployment.installer=workspace`. The verified
+bundle must contain `workspace.json` (a Wayang workspace bundle, same format as Studio export/import) next to
+`manifest.json`. It is applied through the existing `WorkspaceService`: dry run must be clean, a snapshot of the
+target project is exported, the real import runs with `overwrite` + `publish`, and a failure re-imports the snapshot
+(best effort; a first deployment has nothing to restore). `${secret:NAME}` references must already exist on the host.
+
+Config: `wayang.management.deployment.project` (required), `.tenant` (default `default`), `.runtime-version`,
+`.capabilities` (comma list of `componentId:capability`; empty means any `requiredCapabilities` fails closed),
+`.triggers` (default `false`: a Console deployment does not start triggers unless enabled).
+The import runs as a fixed internal ADMIN principal `wayang-runtime-deployer` after the publisher signature check.
