@@ -99,3 +99,11 @@ Config: `wayang.management.deployment.project` (required), `.tenant` (default `d
 `.capabilities` (comma list of `componentId:capability`; empty means any `requiredCapabilities` fails closed),
 `.triggers` (default `false`: a Console deployment does not start triggers unless enabled).
 The import runs as a fixed internal ADMIN principal `wayang-runtime-deployer` after the publisher signature check.
+
+### Building and signing a bundle
+
+`wayang-management-client` ships `DeploymentBundleTool` (JDK only) for the release pipeline:
+`keygen --key-id K --private-out FILE` (prints the trusted-keys line; the private key file is created owner-only and never
+printed), `pack --workspace workspace.json --out bundle.zip` (reproducible ZIP of `manifest.json` + `workspace.json`; prints
+`artifactDigest` and `manifestDigest`), and `sign --private FILE --key-id K --artifact ... --manifest ...` (prints the Base64
+Ed25519 signature over `artifact\nmanifest\nkeyId`). Upload bundle, digests, key id and signature to the Console artifact API.
