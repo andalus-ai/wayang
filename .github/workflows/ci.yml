@@ -48,7 +48,7 @@ jobs:
         run: mvn -B -q install -DskipTests -pl wayang-embed,wayang-connectors -am
       - name: Generate sample releases
         run: >-
-          mvn -B -q -pl wayang-publish test -Dtest=ReleaseSmokeGenerator -Dsurefire.failIfNoSpecifiedTests=false
+          mvn -B -q -pl wayang-publish -am test -Dtest=ReleaseSmokeGenerator -Dsurefire.failIfNoSpecifiedTests=false
           -Dwayang.release.smoke.dir=${{ github.workspace }}/target/release-smoke
       - name: Build and start the generated releases
         run: |
