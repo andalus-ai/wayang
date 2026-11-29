@@ -93,6 +93,23 @@ public final class LlmAgentInvoker implements AgentInvoker {
         this.budget = TokenBudget.parse(env == null ? null : env.apply("WAYANG_LLM_DAILY_TOKENS"), java.time.Clock.systemUTC());
     }
 
+    private LlmAgentInvoker(LlmAgentInvoker from, Map<String, ServiceHandler.Connector> connectors) {
+        this.connectors = Map.copyOf(connectors);
+        this.secrets = from.secrets;
+        this.config = from.config;
+        this.env = from.env;
+        this.transport = from.transport;
+        this.budget = from.budget; // the daily budget stays shared
+    }
+
+    /**
+     * The same invoker with a different tool connector set (the release's own plus those of extensions such as rag-search), sharing the
+     * token budget. Used by the runtime: the invoker is built before the extensions are loaded.
+     */
+    public LlmAgentInvoker withConnectors(Map<String, ServiceHandler.Connector> connectors) {
+        return new LlmAgentInvoker(this, connectors == null ? Map.of() : connectors);
+    }
+
     /** The release-wide daily token budget, for tests and status. */
     TokenBudget budget() {
         return budget;
