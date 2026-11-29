@@ -59,8 +59,13 @@ jobs:
             out=$(java -jar "$d/target/app.jar" info)
             echo "$t: $out"
             echo "$out" | grep -q '"report"'
-            # the connector needs API_TOKEN, which is not set: check must report it and exit 1
-            if java -jar "$d/target/app.jar" check; then echo "check should have failed"; exit 1; fi
+            if [ "$t" = rag ]; then
+              # ollama needs no key and the sample has no secrets: check passes
+              java -jar "$d/target/app.jar" check
+            else
+              # the connector needs API_TOKEN, which is not set: check must report it and exit 1
+              if java -jar "$d/target/app.jar" check; then echo "check should have failed"; exit 1; fi
+            fi
           done
 
   wayang-core-adapter:
