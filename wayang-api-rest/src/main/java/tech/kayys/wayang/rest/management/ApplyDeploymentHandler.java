@@ -28,7 +28,7 @@ public class ApplyDeploymentHandler implements RuntimeManagementCommandHandler {
     @ConfigProperty(name = "wayang.management.deployment.download-timeout", defaultValue = "120S") Duration downloadTimeout;
 
     @Inject ManagementCredentialStore credentials;
-    @Inject DeploymentInstaller installer;
+    @Inject jakarta.enterprise.inject.Instance<DeploymentInstaller> installers;
 
     @Override
     public Set<String> commandTypes() {
@@ -37,6 +37,8 @@ public class ApplyDeploymentHandler implements RuntimeManagementCommandHandler {
 
     @Override
     public CommandResult execute(Command command) throws Exception {
+        if (!installers.isResolvable()) throw new IOException("No DeploymentInstaller bean is provided by this host");
+        DeploymentInstaller installer = installers.get();
         String token = credentials.load().orElseThrow(() -> new IOException("Runtime is not registered"));
         var client = new ManagementArtifactClient(URI.create(endpoint), connectTimeout, downloadTimeout);
         Path state = Path.of(stateDir);
