@@ -3,6 +3,7 @@ import 'dart:convert';
 import '../models/bpmn.dart';
 import '../models/dmn.dart';
 import '../models/wayang.dart';
+import 'agent_form.dart' show ToolTypeInfo;
 import 'api_client.dart';
 import 'bpmn_mapper.dart';
 import 'dmn_mapper.dart';
@@ -29,6 +30,12 @@ class WayangRepository {
   Future<List<ComponentCatalogEntry>> componentCatalog() async {
     final j = await _api.getJson('/api/v1/catalog/components');
     return [for (final e in asList(j)) ComponentCatalogEntry.fromJson(asMap(e))];
+  }
+
+  /// The tool types an agent or skill can use: every registered connector with the metadata Wayang and extensions describe.
+  Future<List<ToolTypeInfo>> toolTypes() async {
+    final j = await _api.getJson('/api/v1/catalog/tools');
+    return [for (final e in asList(j)) if (ToolTypeInfo.fromJson(e) case final t?) t];
   }
 
   /// Validates a component config; invalid input is returned by the API as HTTP 422.

@@ -11,7 +11,7 @@ const _json = JsonEncoder.withIndent('  ');
 /// Form view of an agent definition. The JSON text stays the source of truth: every edit rewrites it (unknown keys are kept), and a change made
 /// elsewhere (opening another agent, the JSON view) is picked up. The server validates; the hints here only come earlier.
 class AgentBuilder extends StatefulWidget {
-  const AgentBuilder({super.key, required this.controller, this.skill = false, this.id = '', this.loadReusable, this.loadSkillIds});
+  const AgentBuilder({super.key, required this.controller, this.skill = false, this.id = '', this.loadReusable, this.loadSkillIds, this.loadToolTypes});
   final TextEditingController controller;
 
   /// Edit a skill (name, markdown instructions, tools) instead of an agent.
@@ -20,6 +20,9 @@ class AgentBuilder extends StatefulWidget {
 
   /// Tools other agents and skills already define, offered for reuse; null hides the button.
   final Future<List<ReusableTool>> Function()? loadReusable;
+
+  /// The tool types the server offers; null (or a failure) falls back to the types this Studio knows.
+  final Future<List<ToolTypeInfo>> Function()? loadToolTypes;
 
   /// Ids of the skills that exist, offered as one-tap suggestions in the agent form; null hides them.
   final Future<List<String>> Function()? loadSkillIds;
@@ -31,11 +34,18 @@ class AgentBuilder extends StatefulWidget {
 class _AgentBuilderState extends State<AgentBuilder> {
   String? _written;
   int _epoch = 0;
+  List<ToolTypeInfo> _types = fallbackToolTypes();
 
   @override
   void initState() {
     super.initState();
     widget.controller.addListener(_onController);
+    final load = widget.loadToolTypes;
+    if (load != null) {
+      load().then((v) {
+        if (mounted && v.isNotEmpty) setState(() => _types = v);
+      }).catchError((Object _) {});
+    }
   }
 
   @override
@@ -228,15 +238,52 @@ class _AgentBuilderState extends State<AgentBuilder> {
           icon: const Icon(Icons.add_rounded, size: 18),
           label: const Text('Add tool'),
         ),
-        for (final s in toolSuggestions())
-          ActionChip(
-            key: ValueKey('suggest-${s.tool.type}'),
-            avatar: const Icon(Icons.auto_awesome_outlined, size: 14),
-            label: Text(s.label),
-            onPressed: () => add(s.tool),
-          ),
+        _catalogMenu(add),
         if (widget.loadReusable != null) _reuseButton(add),
       ],
+    );
+  }
+
+  /// Every tool type the server offers, grouped by category; a type with a template adds a ready-made tool, any other a blank tool of that type.
+  Widget _catalogMenu(void Function(AgentToolForm) add) {
+    return PopupMenuButton<ToolTypeInfo>(
+      key: const ValueKey('tool-catalog'),
+      tooltip: 'Add a tool from the catalog of connector types',
+      onSelected: (t) => add(t.toTool()),
+      itemBuilder: (context) {
+        final order = <String>[];
+        for (final t in _types) {
+          if (!order.contains(t.category)) order.add(t.category);
+        }
+        return [
+          for (final c in order) ...[
+            PopupMenuItem<ToolTypeInfo>(
+              enabled: false,
+              height: 28,
+              child: Text(c.toUpperCase(), style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 0.6)),
+            ),
+            for (final t in _types.where((x) => x.category == c))
+              PopupMenuItem<ToolTypeInfo>(
+                key: ValueKey('suggest-${t.type}'),
+                value: t,
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                  Text(t.source == 'built-in' ? t.label : '${t.label}  ·  ${t.source}', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                  if (t.description.isNotEmpty)
+                    Text(t.description, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: AppColors.textMutedDark)),
+                ]),
+              ),
+          ],
+        ];
+      },
+      child: const Padding(
+        padding: EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(Icons.auto_awesome_outlined, size: 16),
+          SizedBox(width: 6),
+          Text('From catalog'),
+          Icon(Icons.arrow_drop_down_rounded, size: 18),
+        ]),
+      ),
     );
   }
 
@@ -350,7 +397,7 @@ class _AgentBuilderState extends State<AgentBuilder> {
       child: Autocomplete<String>(
         key: ValueKey('tool$i-type-$_epoch'),
         initialValue: TextEditingValue(text: t.type),
-        optionsBuilder: (v) => knownConnectorTypes.where((c) => c.contains(v.text.trim().toLowerCase())),
+        optionsBuilder: (v) => [for (final t in _types) t.type].where((c) => c.contains(v.text.trim().toLowerCase())),
         onSelected: onChanged,
         fieldViewBuilder: (context, controller, focus, onSubmit) => TextField(
           controller: controller,
