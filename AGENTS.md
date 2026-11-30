@@ -100,7 +100,9 @@ Wayang is **one extensible low-code platform with specialized modes**, not a col
 - **Integration / ESB:** endpoints, routes, processors, messaging and EIP.
 - **Business Automation:** BPMN process modeling and DMN decisions, preserving native domain semantics.
 - **Intelligent Business Automation:** composition of agents, BPMN/DMN, EIP, data and human work; it is not a separate execution engine.
-- **Creative Content:** future media-generation and multimodal pipeline mode; do not treat it as an initial-release dependency.
+- **Data Integration:** future specialized ETL/ELT, CDC, batch/stream, mapping, data-quality and lineage authoring realm.
+- **Content Intelligence:** future content-ingestion, extraction, enrichment, multimodal indexing, retrieval and knowledge-pipeline realm.
+- **Creative Content:** future generative/editing media pipelines (ComfyUI-like graph authoring); keep distinct from Content Intelligence and do not treat either as an initial-release dependency.
 
 Traditional BI/analytics is not implied by the Intelligent Business Automation mode; treat a future BI experience as a separately scoped mode if approved.
 
@@ -189,3 +191,17 @@ Required invariants:
 - A release must pin selected skills, tool bindings, connector operation/schema versions and transitive runtime dependencies by immutable version/digest. Generated runtimes include only the selected capability closure and do not depend on Studio or marketplace availability.
 - Keep the current implementation/target gap honest: registered connector-type catalog, agent/skill tool definitions, skill expansion and release carrying AGENT/SKILL definitions exist; connected-account operation discovery, operation-level lock resolution and minimal connector dependency pruning remain planned until tested.
 - Before changing shared tool/connection/operation DTOs, inspect `andalus-ai/wayang-core` for an existing canonical contract. Do not create a competing shared schema.
+
+
+## Studio authoring and generated-application lifecycle
+
+Read [Studio Authoring to Generated Applications](docs/architecture/STUDIO-AUTHORING-TO-GENERATED-APPLICATIONS.md) before changing Studio packaging, capability-pack loading, project compilation, release profiles, generated runtimes or Console integration.
+
+- Phase 1 is the **full authoring environment**: a complete integrated Studio distribution with all supported first-party design-time modes, editors, schemas, validators, capability catalogs, test/preview tools and compiler tooling available. It may be deployed as a monolithic application for a cohesive authoring experience.
+- "All dependencies available" means the complete supported authoring/design-time capability set is available to authors. It does not mean every possible third-party engine, external service, secret, production connector credential or GPU model is bundled into the Studio process.
+- The monolithic Studio distribution is a packaging/deployment choice, not a universal domain model or a requirement that every execution engine runs inside the Studio process.
+- Publishing compiles immutable project/document versions into an application artifact. Resolve only the selected domain packs, connectors/operations, engine adapters, workers and transitive runtime dependencies required by the design.
+- Phase 2 deployment choices include a self-contained standalone application; independently deployable microservices; and microservices integrated with the separate Wayang Console management plane. Console is optional for execution and never sits in the synchronous data/control path of an already-running application.
+- A single generated HTTP service is not by itself proof of a distributed microservices topology. Describe actual supported release targets separately from future multi-service decomposition, placement, discovery and Console orchestration.
+- Generated artifacts never require the full Studio, unused authoring editors, marketplace availability or secret values. Preserve immutable dependency locks, provenance, configuration schemas and secret references.
+- A project is a source design; a release is a compiled application. Do not treat the project export, Studio distribution and generated runtime as interchangeable artifacts.
