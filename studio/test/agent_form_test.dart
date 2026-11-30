@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:wayang_studio/data/agent_form.dart';
 
 void main() {
+  skillTests();
   test('persona round-trips, drops empty fields, and removes itself and empty options when blank', () {
     var doc = withPersona({'id': 'a', 'model': 'm'}, const AgentPersonaForm(role: ' Support ', boundaries: ['no refunds', ' ']));
     expect(doc['options'], {
@@ -85,5 +86,16 @@ void main() {
     expect(toolHints(t), isEmpty);
     expect(toolHints(const AgentToolForm(name: 'a', type: 'rag-ingest')), isNotEmpty);
     expect(toolHints(const AgentToolForm(name: 'a', type: 'rag-search', config: {'knowledge': 'x'})), isNotEmpty);
+  });
+}
+
+void skillTests() {
+  test('skills read trimmed, write de-duplicated, empty removes the key, other keys survive', () {
+    var doc = withSkills({'id': 'a', 'tools': []}, [' refunds ', 'refunds', '', 'tone']);
+    expect(doc['skills'], ['refunds', 'tone']);
+    expect(readSkills(doc), ['refunds', 'tone']);
+    expect(doc['id'], 'a');
+    expect(withSkills(doc, [' ']).containsKey('skills'), false);
+    expect(readSkills({'skills': 'nope'}), isEmpty);
   });
 }

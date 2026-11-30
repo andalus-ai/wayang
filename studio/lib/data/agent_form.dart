@@ -190,6 +190,25 @@ Map<String, dynamic> withTools(Map<String, dynamic> doc, List<AgentToolForm> too
   return out;
 }
 
+/// The skill ids the agent lists (a skill is its own definition; the server resolves and checks them on validate).
+List<String> readSkills(Map<String, dynamic> doc) {
+  final s = doc['skills'];
+  return s is List ? [for (final x in s) if (x is String && x.trim().isNotEmpty) x.trim()] : <String>[];
+}
+
+/// Writes the skill list back de-duplicated in order; an empty list removes the key.
+Map<String, dynamic> withSkills(Map<String, dynamic> doc, List<String> skills) {
+  final out = _copy(doc);
+  final seen = <String>{};
+  final ids = [for (final s in skills) if (s.trim().isNotEmpty && seen.add(s.trim())) s.trim()];
+  if (ids.isEmpty) {
+    out.remove('skills');
+  } else {
+    out['skills'] = ids;
+  }
+  return out;
+}
+
 final _ref = RegExp(r'\$\{(secret|config):[A-Za-z0-9_.-]{1,100}\}');
 final _credentialKey = RegExp(r'(.*(secret|password|passwd|apikey|api_key|authorization|credential|cookie).*|.*tokens?)', caseSensitive: false);
 final _counterKey = RegExp(r'((max|min|num).*|.*(count|limit|size))', caseSensitive: false);
