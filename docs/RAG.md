@@ -65,7 +65,7 @@ tools:
   - {name: search_contracts, type: rag-search, description: "Search the contract library", config: {knowledge: contracts, retrieval: {method: bm25, topK: 5}}}
 ```
 
-In Studio's agent form, **Add knowledge search** inserts this tool with the `query` parameter already declared. Publishing checks that a `rag-search`/`rag-ingest` tool names its knowledge base and that `rag-search` declares a `query` parameter.
+In Studio's agent form, the **Knowledge search** suggestion inserts this tool with the `query` parameter already declared. Publishing checks that a `rag-search`/`rag-ingest` tool names its knowledge base and that `rag-search` declares a `query` parameter.
 
 Ingest first with a `rag-ingest` node (`{knowledge: contracts, chunking: {type: clause}}`). Ingest and search must repeat the same `chunking` and `embedder` settings, otherwise the call fails instead of silently reconfiguring the base; `retrieval` may differ per node.
 
@@ -145,7 +145,7 @@ lookup:  {connector: rag-search, knowledge: contracts, retrieval: {method: bm25,
 
 Start it with `documents: [{fileName: "msa.docx", contentBase64: "..."}, {fileName: "faq.md", text: "..."}]` and `question: "termination notice period"`. Afterwards `lookup.context` holds the numbered, source-labelled passages and `lookup.hits` the structured list.
 
-To let an *agent* decide when to look things up, give it the tool instead of a fixed `lookup` node (Studio: **Add knowledge search**), and fill the base with a separate ingest process, for example one started by a webhook trigger whenever a document arrives:
+To let an *agent* decide when to look things up, give it the tool instead of a fixed `lookup` node (Studio: the **Knowledge search** suggestion), and fill the base with a separate ingest process, for example one started by a webhook trigger whenever a document arrives:
 
 ```yaml
 tools: [{name: search_contracts, type: rag-search, description: "Search the contract library", config: {knowledge: contracts, parameters: {type: object, properties: {query: {type: string}}, required: [query]}}}]

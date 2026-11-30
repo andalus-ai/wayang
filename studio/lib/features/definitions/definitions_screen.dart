@@ -281,14 +281,14 @@ class _DefinitionsScreenState extends ConsumerState<DefinitionsScreen> {
                                 Row(children: [
                                   Text(_id!, style: const TextStyle(fontWeight: FontWeight.w700)),
                                   const Spacer(),
-                                  if (widget.kind == DefinitionKind.pipeline || widget.kind == DefinitionKind.agent) ...[
+                                  if (widget.kind == DefinitionKind.pipeline || widget.kind == DefinitionKind.agent || widget.kind == DefinitionKind.skill) ...[
                                     SegmentedButton<bool>(
                                       showSelectedIcon: false,
                                       segments: [
                                         ButtonSegment(
                                             value: true,
-                                            icon: Icon(widget.kind == DefinitionKind.agent ? Icons.tune_rounded : Icons.account_tree_outlined, size: 15),
-                                            label: Text(widget.kind == DefinitionKind.agent ? 'Form' : 'Graph')),
+                                            icon: Icon(widget.kind == DefinitionKind.pipeline ? Icons.account_tree_outlined : Icons.tune_rounded, size: 15),
+                                            label: Text(widget.kind == DefinitionKind.pipeline ? 'Graph' : 'Form')),
                                         ButtonSegment(value: false, icon: Icon(Icons.code_rounded, size: 15), label: Text('JSON')),
                                       ],
                                       selected: {_visualBuilder},
@@ -313,8 +313,14 @@ class _DefinitionsScreenState extends ConsumerState<DefinitionsScreen> {
                                   ),
                                 const SizedBox(height: 10),
                                 Expanded(
-                                  child: widget.kind == DefinitionKind.agent && _visualBuilder
-                                      ? AgentBuilder(controller: _text)
+                                  child: widget.kind == DefinitionKind.skill && _visualBuilder
+                                      ? AgentBuilder(controller: _text, skill: true, id: _id ?? '', loadReusable: () => ref.read(reusableToolsProvider.future))
+                                      : widget.kind == DefinitionKind.agent && _visualBuilder
+                                      ? AgentBuilder(
+                                          controller: _text,
+                                          loadReusable: () => ref.read(reusableToolsProvider.future),
+                                          loadSkillIds: () async => [for (final d in await ref.read(definitionsProvider(DefinitionKind.skill).future)) if (d.isPublished) d.id],
+                                        )
                                       : widget.kind == DefinitionKind.pipeline && _visualBuilder
                                       ? PipelineBuilder(controller: _text)
                                       : TextField(

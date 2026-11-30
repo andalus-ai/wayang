@@ -19,9 +19,6 @@ class WdsSurface extends StatelessWidget {
       side: BorderSide(
         color: borderColor ?? (isDark ? AppColors.darkBorder : AppColors.lightBorder),
       ),
-      // A transparent Material between the coloured box and the content: ListTile, InkWell and friends paint their ink on the
-      // nearest Material, which would otherwise sit above the box's colour (hiding splashes) and trips a framework assertion.
-      child: Material(type: MaterialType.transparency, child: child),
     );
 
     // Keep the surface itself as the Material ancestor for interactive descendants

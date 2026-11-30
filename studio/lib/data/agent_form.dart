@@ -269,3 +269,110 @@ List<String> toolHints(AgentToolForm t) {
   walk('config', t.config, null);
   return out;
 }
+
+// ------------------------------------------------------------------------------------------------ skills and tool suggestions
+
+/// The connector types the standalone runtime ships with, offered as suggestions for a tool's `type`.
+const knownConnectorTypes = [
+  'http', 'mcp', 'rag-search', 'rag-ingest', 'slack', 'teams', 'discord', 'telegram', 'whatsapp', 'gmail', 'smtp', 'resend', 'twilio',
+  'github', 'notion', 'gcal', 'gsheets', 'airtable', 'todoist', 'linear', 'trello', 'soap',
+];
+
+/// A ready-made tool the author can add with one click and then adjust.
+class ToolSuggestion {
+  const ToolSuggestion(this.label, this.tool);
+  final String label;
+  final AgentToolForm tool;
+}
+
+Map<String, dynamic> _params(Map<String, dynamic> properties, List<String> required) =>
+    {'type': 'object', 'properties': properties, 'required': required};
+
+/// Starting points for the common tools. Credentials are never prefilled: use `${secret:NAME}` references.
+List<ToolSuggestion> toolSuggestions() => [
+      ToolSuggestion(
+        'HTTP request',
+        AgentToolForm(
+          name: 'call_api',
+          type: 'http',
+          description: 'Call the API and return its response.',
+          config: {
+            'url': 'https://api.example.com/items',
+            'method': 'GET',
+            'parameters': _params({'id': {'type': 'string', 'description': 'Item id'}}, ['id']),
+          },
+        ),
+      ),
+      ToolSuggestion(
+        'MCP tool',
+        AgentToolForm(
+          name: 'mcp_tool',
+          type: 'mcp',
+          description: 'Call a tool on an MCP server.',
+          config: {
+            'url': 'https://mcp.example.com/mcp',
+            'operation': 'callTool',
+            'tool': 'tool-name',
+            'headers': {'Authorization': r'Bearer ${secret:MCP_TOKEN}'},
+            'parameters': _params({'input': {'type': 'string', 'description': 'What to ask'}}, ['input']),
+          },
+        ),
+      ),
+      ToolSuggestion('Knowledge search', knowledgeSearchTool('search_knowledge', 'my-knowledge')),
+    ];
+
+/// [t] renamed (`name_2`, `name_3`, ...) when [existing] already has a tool of that name; the server rejects duplicate names.
+AgentToolForm uniqueTool(AgentToolForm t, List<AgentToolForm> existing) {
+  final names = {for (final e in existing) e.name};
+  if (!names.contains(t.name)) return t;
+  var n = 2;
+  while (names.contains('${t.name}_$n')) {
+    n++;
+  }
+  return AgentToolForm(name: '${t.name}_$n', type: t.type, description: t.description, config: t.config, needsApproval: t.needsApproval);
+}
+
+/// A tool another agent or skill already defines, offered for reuse.
+class ReusableTool {
+  const ReusableTool(this.source, this.tool);
+  final String source;
+  final AgentToolForm tool;
+}
+
+/// The tools of [docs] (source label to document), one entry per distinct name+type, at most [limit]. Tools without a name or type are skipped.
+List<ReusableTool> reusableTools(Map<String, Map<String, dynamic>> docs, {int limit = 50}) {
+  final seen = <String>{};
+  final out = <ReusableTool>[];
+  for (final e in docs.entries) {
+    for (final t in readTools(e.value)) {
+      if (t.name.trim().isEmpty || t.type.trim().isEmpty) continue;
+      if (seen.add('${t.name}\u0000${t.type}') && out.length < limit) out.add(ReusableTool(e.key, t));
+    }
+  }
+  return out;
+}
+
+const maxSkillInstructions = 20000;
+
+/// Early hints for a skill document, mirroring the server (SkillExpander.check); the server stays authoritative.
+List<String> skillHints(Map<String, dynamic> doc) {
+  final out = <String>[];
+  final ins = doc['instructions'];
+  if (ins is! String || ins.trim().isEmpty) {
+    out.add('Instructions are required: tell the agent what to do and when.');
+  } else if (ins.length > maxSkillInstructions) {
+    out.add('Instructions are ${ins.length} characters; the limit is $maxSkillInstructions.');
+  }
+  final names = <String>{};
+  for (final t in readTools(doc)) {
+    if (t.name.isNotEmpty && !names.add(t.name)) out.add('The tool name "${t.name}" is used twice.');
+  }
+  return out;
+}
+
+/// How the skill is added to an agent's prompt (same shape as the server).
+String skillPreview(Map<String, dynamic> doc, String id) {
+  final name = doc['name'] is String && (doc['name'] as String).trim().isNotEmpty ? doc['name'] as String : id;
+  final ins = doc['instructions'] is String ? (doc['instructions'] as String).trim() : '';
+  return '## Skill: $name\n$ins';
+}
