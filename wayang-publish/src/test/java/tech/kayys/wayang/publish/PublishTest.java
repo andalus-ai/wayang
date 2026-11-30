@@ -646,8 +646,7 @@ class PublishTest {
     void aConnectorOnlyAnAgentToolUsesIsStillWiredIn() {
         Map<String, Object> m = (Map<String, Object>) Json.read(bundle(false, true, "Tools"));
         ((List<Object>) m.get("definitions")).add(Map.of("kind", "AGENT", "id", "helper", "publishedVersion", 1, "document", Map.of("id", "helper", "model", "ollama/x",
-                "tools", List.of(Map.of("name", "lookup", "type", "http", "config", Map.of("url", "https://example.com/")),
-                        Map.of("name", "odd", "type", "no-such-connector")))));
+                "tools", List.of(Map.of("name", "lookup", "type", "http", "config", Map.of("url", "https://example.com/"))))));
         var p = Publisher.generate(Json.write(m), OPTS);
         assertEquals(List.of("http"), p.connectors());
         assertTrue(text(p, "pom.xml").contains("wayang-connectors"));
@@ -669,6 +668,21 @@ class PublishTest {
             assertTrue(p.components().contains("wayang.multimodal.image-generate"), p.components().toString());
             assertTrue(text(p, "pom.xml").contains("wayang-multimodal") && text(p, "pom.xml").contains("wayang-connectors"));
             assertFalse(text(p, "pom.xml").contains("${secret"), "no secret value or reference lands in the build file");
+        }
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void aToolWhoseConnectorIsNotAvailableFailsTheReleaseAndNamesIt() {
+        for (String kind : List.of("AGENT", "SKILL")) {
+            Map<String, Object> m = (Map<String, Object>) Json.read(bundle(false, true, "Tools"));
+            Map<String, Object> doc = new java.util.HashMap<>(Map.of("id", "x", "instructions", "i", "model", "ollama/x",
+                    "tools", List.of(Map.of("name", "odd", "type", "no-such-connector"))));
+            ((List<Object>) m.get("definitions")).add(Map.of("kind", kind, "id", "x", "publishedVersion", 1, "document", doc));
+            for (ReleaseOptions o : List.of(OPTS, GAM)) {
+                var e = assertThrows(IllegalArgumentException.class, () -> Publisher.generate(Json.write(m), o), kind);
+                assertTrue(e.getMessage().contains("no-such-connector") && e.getMessage().contains("'odd'") && e.getMessage().contains("'x'"), e.getMessage());
+            }
         }
     }
 

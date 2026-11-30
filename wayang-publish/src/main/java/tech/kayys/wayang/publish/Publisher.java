@@ -638,15 +638,28 @@ public final class Publisher {
      * An agent's tools run through the connectors of the release too, so the ones it names must be wired in. A tool type with no
      * connector is not an error here: the agent is told, at call time, that it has no such tool.
      */
+    /**
+     * Adds the connector types that agent and skill tools use. A tool whose type is not a connector available in this release (not
+     * registered, or an extension the profile leaves out) fails the release, naming the definition and tool: shipping it would leave a
+     * tool the model is offered but can never run.
+     */
     private static void addAgentToolConnectors(ReleaseBundle b, Set<String> used, Set<String> known) {
+        List<String> unavailable = new ArrayList<>();
         for (ReleaseBundle.Definition d : b.definitions()) {
             if ((d.kind().equals("AGENT") || d.kind().equals("SKILL")) && d.document().get("tools") instanceof List<?> tl) {
                 for (Object t : tl) {
-                    if (t instanceof Map<?, ?> tm && tm.get("type") instanceof String type && known.contains(type)) {
-                        used.add(type);
+                    if (t instanceof Map<?, ?> tm && tm.get("type") instanceof String type) {
+                        if (known.contains(type) || type.equals(tech.kayys.wayang.embed.AgentActions.NAME)) {
+                            used.add(type);
+                        } else {
+                            unavailable.add(d.kind().toLowerCase() + " '" + d.id() + "' tool '" + tm.get("name") + "' (type '" + type + "')");
+                        }
                     }
                 }
             }
+        }
+        if (!unavailable.isEmpty()) {
+            throw new IllegalArgumentException("These tools use a connector type that is not available in this release: " + unavailable);
         }
     }
 
