@@ -28,6 +28,30 @@ class AgentsPlugin extends StudioPlugin {
       );
 }
 
+/// Skills: reusable instructions (and optional tools) that agents refer to by id in their `skills` list.
+class SkillsPlugin extends StudioPlugin {
+  const SkillsPlugin();
+
+  @override
+  String get id => 'skills';
+
+  @override
+  String get name => 'Skills';
+
+  @override
+  String get description => 'Reusable know-how an agent lists by id: instructions plus optional tools.';
+
+  @override
+  IconData get icon => Icons.menu_book_outlined;
+
+  @override
+  PluginNavEntry get navEntry => PluginNavEntry(
+        label: 'Skills',
+        icon: Icons.menu_book_outlined,
+        builder: (context) => const DefinitionsScreen(kind: DefinitionKind.skill),
+      );
+}
+
 /// Integration pipelines (EIP) edited as validated JSON until a visual builder exists.
 class PipelinesPlugin extends StudioPlugin {
   const PipelinesPlugin();

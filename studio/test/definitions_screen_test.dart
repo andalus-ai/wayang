@@ -119,4 +119,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('gamma'), findsOneWidget, reason: 'the new document is open');
   });
+
+  test('a new skill starts with an empty instructions field; other kinds do not', () {
+    expect(newDefinitionTemplate(DefinitionKind.skill, 's1'), {'id': 's1', 'name': 's1', 'instructions': ''});
+    expect(newDefinitionTemplate(DefinitionKind.agent, 'a1'), {'id': 'a1', 'name': 'a1'});
+    expect(DefinitionKind.skill.path, 'skill');
+  });
 }
