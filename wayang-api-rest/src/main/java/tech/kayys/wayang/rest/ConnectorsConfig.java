@@ -48,6 +48,11 @@ public class ConnectorsConfig {
         return Connectors.webhookProviders(extensions());
     }
 
+    /** Every registered connector as a tool type, with the metadata Wayang and the extensions contribute. */
+    public java.util.List<tech.kayys.wayang.runtime.ToolType> toolTypes() {
+        return Connectors.toolTypes(all(), extensions());
+    }
+
     public Map<String, ServiceHandler.Connector> all() {
         Map<String, ServiceHandler.Connector> a = all;
         if (a == null) {

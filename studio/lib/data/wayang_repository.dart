@@ -31,6 +31,12 @@ class WayangRepository {
     return [for (final e in asList(j)) ComponentCatalogEntry.fromJson(asMap(e))];
   }
 
+  /// The tool types an agent or skill can use: every registered connector with the metadata Wayang and extensions describe.
+  Future<List<ToolTypeInfo>> toolTypes() async {
+    final j = await _api.getJson('/api/v1/catalog/tools');
+    return [for (final e in asList(j)) if (ToolTypeInfo.fromJson(e) case final t?) t];
+  }
+
   /// Validates a component config; invalid input is returned by the API as HTTP 422.
   Future<Map<String, dynamic>> validateComponentConfig(String id, Map<String, dynamic> config) async =>
       asMap(await _api.sendJson('POST', '/api/v1/catalog/components/$id/validate', body: config));

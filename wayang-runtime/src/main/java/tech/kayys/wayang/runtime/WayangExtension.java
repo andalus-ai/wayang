@@ -24,6 +24,14 @@ public interface WayangExtension {
         return Map.of();
     }
 
+    /**
+     * Authoring metadata for the connectors this extension adds (label, category, a starting tool), shown in the tool pickers of the
+     * Studio. Optional: a connector without it is still listed by name. Only types this extension registers as connectors are shown.
+     */
+    default List<ToolType> toolTypes() {
+        return List.of();
+    }
+
     default Map<String, Poller> pollers() {
         return Map.of();
     }

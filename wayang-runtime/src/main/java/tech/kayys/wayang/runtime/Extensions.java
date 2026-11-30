@@ -53,6 +53,18 @@ public final class Extensions {
         return merge(base, "connector", WayangExtension::connectors);
     }
 
+    /** The tool metadata of each loaded extension, by extension id (empty lists omitted). */
+    public Map<String, List<ToolType>> toolTypesByExtension() {
+        Map<String, List<ToolType>> out = new java.util.LinkedHashMap<>();
+        for (WayangExtension e : loaded) {
+            List<ToolType> t = e.toolTypes();
+            if (t != null && !t.isEmpty()) {
+                out.put(e.id(), t);
+            }
+        }
+        return out;
+    }
+
     public Map<String, Poller> mergePollers(Map<String, Poller> base) {
         return merge(base, "poller", WayangExtension::pollers);
     }

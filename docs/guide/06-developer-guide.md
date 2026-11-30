@@ -56,6 +56,7 @@ Checklist:
 - **Registration**: built-ins go in `Connectors.builtIn(...)` (`wayang-connectors`). Anything in an extension is registered through its `WayangExtension.connectors()`.
 - **Releases**: a release only includes what a workflow uses. A connector from an optional module must be listed in `Publisher` (a `*_CONNECTORS` set and its dependency block) and in `ReleaseArtifactCatalog` so the generated project gets the right artifact.
 - **Agent tool**: it works as a tool automatically (`type` = connector name); the author fixes `config`, the model supplies arguments. If it holds state, make it `tenantScoped()`.
+- **Tool catalog**: every registered connector is listed in Studio's tool pickers (`GET /api/v1/catalog/tools`) by its name, with no extra work. To give it a label, category and a ready-made starting tool, describe it: built-ins in `BuiltInToolTypes`, an extension through `WayangExtension.toolTypes()` (a `ToolType` with an optional `Template`: tool name, description, connector config, model-facing `parameters`). Templates must not hold credentials (`${secret:NAME}` only; a literal one is rejected when the descriptor is built). Descriptors for connectors that are not registered are dropped, and two descriptors for one type fail at start-up, so an extension cannot restyle another's connector.
 - **Tests**: success, each failure class, missing input, secret not echoed, and (for HTTP) a local `com.sun.net.httpserver.HttpServer`, not the internet.
 
 ## Recipe: add an extension

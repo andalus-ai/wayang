@@ -7,6 +7,12 @@ import 'package:wayang_studio/features/definitions/agent_builder.dart';
 
 Map<String, dynamic> _doc(TextEditingController c) => jsonDecode(c.text) as Map<String, dynamic>;
 
+Future<void> _fromCatalog(WidgetTester t, String type) async {
+  await _tap(t, find.byKey(const ValueKey('tool-catalog')));
+  await t.tap(find.byKey(ValueKey('suggest-$type')));
+  await t.pumpAndSettle();
+}
+
 void _tall(WidgetTester t) {
   t.view.physicalSize = const Size(900, 2400);
   t.view.devicePixelRatio = 1;
@@ -61,11 +67,62 @@ void main() {
     expect(_doc(c)['extra'], 1);
     expect(find.textContaining('Instructions are required'), findsNothing);
 
-    await _tap(tester, find.byKey(const ValueKey('suggest-http')));
-    await _tap(tester, find.byKey(const ValueKey('suggest-http')));
+    await _fromCatalog(tester, 'http');
+    await _fromCatalog(tester, 'http');
     final tools = (_doc(c)['tools'] as List).cast<Map>();
     expect([for (final t in tools) t['name']], ['call_api', 'call_api_2']);
     expect(tools.first['type'], 'http');
+  });
+
+  test('server tool types parse, templates become tools, and junk is skipped', () {
+    final t = ToolTypeInfo.fromJson({
+      'type': 'crm-lookup',
+      'displayName': 'CRM lookup',
+      'category': 'CRM',
+      'source': 'crm',
+      'template': {
+        'name': 'find_customer',
+        'description': 'Find a customer',
+        'config': {'url': 'https://crm.example.com'},
+        'parameters': {'type': 'object', 'properties': {}},
+      },
+    })!;
+    final tool = t.toTool();
+    expect([tool.name, tool.type, tool.config['url']], ['find_customer', 'crm-lookup', 'https://crm.example.com']);
+    expect(tool.config['parameters'], {'type': 'object', 'properties': {}});
+    final plain = ToolTypeInfo.fromJson({'type': 'slack'})!;
+    expect([plain.label, plain.category, plain.toTool().name], ['slack', 'Other', 'slack']);
+    expect(ToolTypeInfo.fromJson({'type': ''}), isNull);
+    expect(ToolTypeInfo.fromJson('x'), isNull);
+    expect(fallbackToolTypes().any((x) => x.type == 'http' && x.template != null), true);
+  });
+
+  testWidgets('tool types from the server appear in the catalog menu, grouped, and extension types add a blank or templated tool', (tester) async {
+    _tall(tester);
+    final c = TextEditingController(text: '{"id":"s","instructions":"x"}');
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: AgentBuilder(
+          controller: c,
+          skill: true,
+          id: 's',
+          loadToolTypes: () async => [
+            ToolTypeInfo.fromJson({'type': 'crm-lookup', 'displayName': 'CRM lookup', 'category': 'CRM', 'source': 'crm'})!,
+            ToolTypeInfo.fromJson({'type': 'slack', 'category': 'Chat'})!,
+          ],
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    await _tap(tester, find.byKey(const ValueKey('tool-catalog')));
+    expect(find.text('CRM'), findsOneWidget, reason: 'category header');
+    expect(find.text('CHAT'), findsOneWidget);
+    expect(find.textContaining('CRM lookup'), findsOneWidget);
+    expect(find.byKey(const ValueKey('suggest-http')), findsNothing, reason: 'the server list replaces the built-in one');
+    await tester.tap(find.byKey(const ValueKey('suggest-crm-lookup')));
+    await tester.pumpAndSettle();
+    final tool = (_doc(c)['tools'] as List).single as Map;
+    expect([tool['name'], tool['type']], ['crm_lookup', 'crm-lookup']);
   });
 
   testWidgets('a tool another definition already has can be reused', (tester) async {
