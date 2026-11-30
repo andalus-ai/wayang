@@ -314,11 +314,18 @@ class _DefinitionsScreenState extends ConsumerState<DefinitionsScreen> {
                                 const SizedBox(height: 10),
                                 Expanded(
                                   child: widget.kind == DefinitionKind.skill && _visualBuilder
-                                      ? AgentBuilder(controller: _text, skill: true, id: _id ?? '', loadReusable: () => ref.read(reusableToolsProvider.future))
+                                      ? AgentBuilder(
+                                          controller: _text,
+                                          skill: true,
+                                          id: _id ?? '',
+                                          loadReusable: () => ref.read(reusableToolsProvider.future),
+                                          loadToolTypes: () => ref.read(toolTypesProvider.future),
+                                        )
                                       : widget.kind == DefinitionKind.agent && _visualBuilder
                                       ? AgentBuilder(
                                           controller: _text,
                                           loadReusable: () => ref.read(reusableToolsProvider.future),
+                                          loadToolTypes: () => ref.read(toolTypesProvider.future),
                                           loadSkillIds: () async => [for (final d in await ref.read(definitionsProvider(DefinitionKind.skill).future)) if (d.isPublished) d.id],
                                         )
                                       : widget.kind == DefinitionKind.pipeline && _visualBuilder

@@ -42,6 +42,15 @@ final definitionsProvider = FutureProvider.autoDispose.family<List<DefinitionSum
   return ref.watch(repositoryProvider).listDefinitions(kind, projectId: project);
 });
 
+/// The server's tool types; the types this Studio knows when the server has no tool catalog (an older server) or cannot be reached.
+final toolTypesProvider = FutureProvider.autoDispose<List<ToolTypeInfo>>((ref) async {
+  try {
+    final types = await ref.watch(repositoryProvider).toolTypes();
+    if (types.isNotEmpty) return types;
+  } catch (_) {}
+  return fallbackToolTypes();
+});
+
 /// Tools already defined by published or draft agents and skills (at most 25 of each), for reuse in the skill and agent forms.
 /// A document that cannot be loaded is skipped: this is a convenience, never a blocker.
 final reusableToolsProvider = FutureProvider.autoDispose<List<ReusableTool>>((ref) async {

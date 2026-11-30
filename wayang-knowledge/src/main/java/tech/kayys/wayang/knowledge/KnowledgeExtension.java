@@ -121,6 +121,18 @@ public final class KnowledgeExtension implements WayangExtension {
     }
 
     @Override
+    public List<tech.kayys.wayang.runtime.ToolType> toolTypes() {
+        return List.of(
+                new tech.kayys.wayang.runtime.ToolType("rag-search", "Knowledge search", "Search a knowledge base and return the most relevant passages with their sources.",
+                        "Knowledge", "rag", null,
+                        new tech.kayys.wayang.runtime.ToolType.Template("search_knowledge",
+                                "Search the \"my-knowledge\" documents and return the most relevant passages with their sources.",
+                                Map.of("knowledge", "my-knowledge", "retrieval", Map.of("method", "bm25", "topK", 5)),
+                                Map.of("type", "object", "properties", Map.of("query", Map.of("type", "string", "description", "What to look for")),
+                                        "required", List.of("query")))));
+    }
+
+    @Override
     public List<ComponentDescriptor> components() {
         Map<String, Object> knowledge = Map.of("type", "string", "description", "Name of the knowledge base (letters, digits, - and _)");
         List<ComponentDescriptor> result = new ArrayList<>(List.of(
