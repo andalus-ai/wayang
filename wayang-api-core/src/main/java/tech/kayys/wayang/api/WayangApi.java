@@ -203,7 +203,15 @@ public final class WayangApi {
         requireAnywhere(p, Permission.DEFINITION_READ);
         checkSize(doc);
         Studio.check(doc);
-        return validateDoc(p.tenantId(), kind, doc);
+        return validateDoc(p.tenantId(), kind, doc, java.util.Set.of());
+    }
+
+    /** As {@link #validate(Principal, DefinitionKind, Map)}, where the skills named in {@code bundleSkills} count as present (an import brings them along). */
+    public ValidationReport validate(Principal p, DefinitionKind kind, Map<String, Object> doc, java.util.Set<String> bundleSkills) {
+        requireAnywhere(p, Permission.DEFINITION_READ);
+        checkSize(doc);
+        Studio.check(doc);
+        return validateDoc(p.tenantId(), kind, doc, bundleSkills);
     }
 
     /** Validates the current draft (including references) and freezes it as the next immutable version. */
@@ -212,7 +220,7 @@ public final class WayangApi {
         StoredDefinition draft = store.getDraft(p.tenantId(), kind, id)
                 .orElseThrow(() -> ApiException.notFound(kind + " draft '" + id + "'"));
         visible(p, Permission.DEFINITION_WRITE, draft, () -> ApiException.notFound(kind + " draft '" + id + "'"));
-        ValidationReport r = validateDoc(p.tenantId(), kind, draft.document());
+        ValidationReport r = validateDoc(p.tenantId(), kind, draft.document(), java.util.Set.of());
         if (!r.valid()) {
             List<String> details = new ArrayList<>();
             for (ValidationReport.Item i : r.items()) {
@@ -223,7 +231,7 @@ public final class WayangApi {
         return store.publish(p.tenantId(), kind, id, p.userId(), clock.instant());
     }
 
-    private ValidationReport validateDoc(String tenant, DefinitionKind kind, Map<String, Object> fullDoc) {
+    private ValidationReport validateDoc(String tenant, DefinitionKind kind, Map<String, Object> fullDoc, java.util.Set<String> bundleSkills) {
         Map<String, Object> doc = Studio.executable(fullDoc);
         List<ValidationReport.Item> items = new ArrayList<>();
         try {
@@ -279,7 +287,15 @@ public final class WayangApi {
                     }
                 }
                 case DECISION -> DmnLoader.load(doc);
-                case AGENT -> items.addAll(tech.kayys.wayang.api.definition.AgentToolCheck.check(AgentSpecLoader.fromMap(doc)));
+                case AGENT -> items.addAll(tech.kayys.wayang.api.definition.AgentToolCheck.check(AgentSpecLoader.fromMap(doc, id -> {
+                    var stored = store.getLatest(tenant, DefinitionKind.SKILL, id);
+                    if (stored.isPresent()) {
+                        return Studio.executable(stored.get().document());
+                    }
+                    // a skill that arrives in the same import is checked on its own; here a stand-in lets the agent be checked
+                    return bundleSkills.contains(id) ? Map.<String, Object>of("id", id, "instructions", "-") : null;
+                })));
+                case SKILL -> tech.kayys.wayang.agent.SkillExpander.check(doc);
                 case PIPELINE -> EipLoader.build(doc, tech.kayys.wayang.eip.Services.scratch((n, c, i) -> {
                     throw new tech.kayys.wayang.eip.Invoker.Permanent("validation only");
                 }));

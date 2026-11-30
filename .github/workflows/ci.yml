@@ -42,10 +42,10 @@ jobs:
         env:
           WAYANG_TEST_JDBC_URL: jdbc:postgresql://localhost/wayang?user=postgres&password=pw
         run: mvn -B verify
-      # A release is what operators actually run: generate projects, build them with Maven and start them. Installs only what a
-      # connector-using release depends on (wayang-embed, wayang-connectors) into the local repository first.
+      # A release is what operators actually run: generate projects, build them with Maven and start them. Installs only what the sample
+      # releases depend on (wayang-embed, wayang-connectors, wayang-knowledge for the RAG-agent sample) into the local repository first.
       - name: Install the release runtime modules
-        run: mvn -B -q install -DskipTests -pl wayang-embed,wayang-connectors -am
+        run: mvn -B -q install -DskipTests -pl wayang-embed,wayang-connectors,wayang-knowledge -am
       - name: Generate sample releases
         run: >-
           mvn -B -q -pl wayang-publish -am test -Dtest=ReleaseSmokeGenerator -Dsurefire.failIfNoSpecifiedTests=false
@@ -53,14 +53,19 @@ jobs:
       - name: Build and start the generated releases
         run: |
           set -e
-          for t in standalone service; do
+          for t in standalone service rag; do
             d="${{ github.workspace }}/target/release-smoke/$t"
             mvn -B -q -f "$d/pom.xml" package
             out=$(java -jar "$d/target/app.jar" info)
             echo "$t: $out"
             echo "$out" | grep -q '"report"'
-            # the connector needs API_TOKEN, which is not set: check must report it and exit 1
-            if java -jar "$d/target/app.jar" check; then echo "check should have failed"; exit 1; fi
+            if [ "$t" = rag ]; then
+              # ollama needs no key and the sample has no secrets: check passes
+              java -jar "$d/target/app.jar" check
+            else
+              # the connector needs API_TOKEN, which is not set: check must report it and exit 1
+              if java -jar "$d/target/app.jar" check; then echo "check should have failed"; exit 1; fi
+            fi
           done
 
   wayang-core-adapter:
