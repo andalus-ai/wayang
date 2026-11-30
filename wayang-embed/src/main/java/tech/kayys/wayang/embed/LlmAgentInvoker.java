@@ -235,7 +235,8 @@ public final class LlmAgentInvoker implements AgentInvoker {
                     body.put("system", system);
                 }
             } else {
-                body.put("max_tokens", maxTokens);
+                // OpenAI deprecated max_tokens and its newer models reject it; other OpenAI-compatible servers still expect max_tokens
+                body.put("openai".equals(provider) ? "max_completion_tokens" : "max_tokens", maxTokens);
             }
             if (temperature != null) {
                 body.put("temperature", temperature);
