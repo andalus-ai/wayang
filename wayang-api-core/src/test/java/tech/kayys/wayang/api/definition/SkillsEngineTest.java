@@ -36,7 +36,13 @@ class SkillsEngineTest {
     private final Principal designer = new Principal("acme", "dana", Set.of(Role.DESIGNER));
 
     private void publish(DefinitionKind kind, String id, Map<String, Object> doc) {
-        api.saveDraft(designer, kind, id, doc, null);
+        Long revision = null;
+        try {
+            revision = api.getDraft(designer, kind, id).revision();
+        } catch (tech.kayys.wayang.api.ApiException firstSave) {
+            // no draft yet: the first save takes no revision
+        }
+        api.saveDraft(designer, kind, id, doc, revision);
         api.publish(designer, kind, id);
     }
 
