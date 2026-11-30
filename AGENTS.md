@@ -205,3 +205,15 @@ Read [Studio Authoring to Generated Applications](docs/architecture/STUDIO-AUTHO
 - A single generated HTTP service is not by itself proof of a distributed microservices topology. Describe actual supported release targets separately from future multi-service decomposition, placement, discovery and Console orchestration.
 - Generated artifacts never require the full Studio, unused authoring editors, marketplace availability or secret values. Preserve immutable dependency locks, provenance, configuration schemas and secret references.
 - A project is a source design; a release is a compiled application. Do not treat the project export, Studio distribution and generated runtime as interchangeable artifacts.
+
+
+## Studio capability manifests
+
+Before changing the Flutter Studio plugin registry, realm contributions or release dependency planning, read docs/architecture/STUDIO-CAPABILITY-MANIFEST.md.
+
+- Every registered StudioPlugin exposes a stable, versioned StudioCapabilityManifest whose ID matches the UI plugin ID.
+- Keep authoring dependencies separate from runtime dependencies. Studio editors, inspectors, validators and previews must not leak into generated runtime artifacts.
+- Capability manifests are declarative metadata; they do not install code, grant permissions, prove engine availability or implement dependency resolution.
+- Keep domain document kinds and engine ownership separate. Do not turn BPMN/DMN/agent/integration definitions into one universal graph model.
+- The Flutter Studio manifest is not a replacement for the JVM runtime PluginManifest. Align them only through an explicit future extension-package contract.
+- Validate stable IDs, versions, duplicate contributions and dependency declarations. Keep future/unsupported realms out of the built-in registry until their authoring capabilities exist.
