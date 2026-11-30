@@ -1,12 +1,11 @@
 # From design to release
 
-A project has two phases.
+Wayang is a low-code application generator with two distinct phases.
 
-1. **Design** (the Wayang server, Studio, API): you compose workflows, decisions, agents and integrations, test them, and
-   publish versions. Everything is a definition, in one server, with drafts and tooling around it.
-2. **Release** (this document): the *published* versions are turned into a small project that runs **without** this server,
-   either as a command-line program (`STANDALONE`) or as an HTTP microservice (`SERVICE`), and depends only on what the
-   workflows use.
+1. **Studio authoring/design:** the integrated authoring environment provides the complete supported design-time capability catalog across its Studio realms: editors, schemas, validators, palettes, connector catalogs, preview/test tools, templates and compiler/release tooling. It can be packaged as one monolithic Studio application. This is intentionally a superset of any one project's eventual runtime dependencies.
+2. **Publish/compile/release:** selected immutable published versions are compiled into an application artifact with only the required runtime dependency closure. The generated application runs without Studio. Current release targets documented below include `STANDALONE`, `SERVICE` and `GAMELAN`; a fully decomposed multi-service topology and Console-managed deployment are broader platform targets and must not be inferred from the existence of one HTTP service.
+
+The full Studio distribution is not copied into the generated application. The compiler carries only the selected domain packs, components, connectors, engine adapters and workers needed by the design, plus configuration schemas and secret references (never secret values).
 
 Wayang still does not grow a second workflow engine: a release embeds the same node runner and reference engine used in design.
 
@@ -239,3 +238,24 @@ In Agent Builder, a connector is exposed through named agent tools. The same con
 The current `GET /api/v1/catalog/tools` catalog exposes registered connector types with built-in/extension metadata. This is connector-type discovery, not yet connected-account operation discovery. The future operation-level flow must discover actions from a configured tenant/project connection, filter by granted scopes, and require the author to explicitly bind each operation to the agent. Selecting a skill must not itself grant connector permissions.
 
 The target release compiler resolves the selected skills, tool bindings, exact connector operation/schema versions and transitive runtime dependencies into an immutable capability lock. The generated runtime carries only the selected connector implementation closure and runs without Studio or marketplace access. Secret/config/OAuth values are never packaged; only opaque references and required scopes travel with the release, and credentials are resolved from the deployment environment. The full connected-account discovery and minimal operation-level dependency lock are not yet implemented; see [Agent Tools, Skills and Release Lifecycle](architecture/AGENT-TOOLS-SKILLS-AND-RELEASE.md).
+
+
+## Studio authoring distribution versus generated application
+
+The authoring environment and the generated application are different products at different lifecycle stages.
+
+- **Studio distribution:** broad, integrated and authoring-oriented. It makes all supported design-time realms and tooling available, even if the current project uses only one. A monolithic Studio deployment is acceptable and is the preferred simple authoring experience.
+- **Source project:** portable, versioned design intent. It records the domain documents, capability references, connection/secret references, tests and published versions. It is not a production runtime.
+- **Generated application:** narrow, immutable and deployment-oriented. The compiler resolves the exact selected dependency closure and emits the application artifact, lockfile, configuration contract, deployment manifest and provenance. It excludes unused Studio realms and authoring dependencies.
+
+### Target deployment choices
+
+| Option | Intended result | Current implementation caveat |
+|---|---|---|
+| Standalone application | One self-contained application for local/edge/single-host execution, independent of Studio and Console | The STANDALONE release target exists; see the release verification caveats |
+| Microservices | Several independently deployable services/workers derived from explicit project boundaries and scaling needs | The current SERVICE target creates an HTTP service; that alone does not implement arbitrary multi-service decomposition, distributed placement or discovery |
+| Microservices with Wayang Console | Generated services registered with the separate Console for inventory, deployment coordination, desired/observed state and fleet operations | Console integration is a target architecture; do not claim it is complete merely because a release archive or inventory endpoint exists |
+
+Console is a management plane, not an execution dependency. Generated services must continue to run if Studio, the marketplace or Console is unavailable. The deployment profile must preserve the design's domain semantics and declare any durability, scaling, state-store, engine and availability guarantees it can actually provide.
+
+For the target architecture, see [Studio Authoring to Generated Applications](architecture/STUDIO-AUTHORING-TO-GENERATED-APPLICATIONS.md).
