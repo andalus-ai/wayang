@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'bpmn_plugin.dart';
+import 'capability_manifest.dart';
 import 'dmn_plugin.dart';
 import 'definitions_plugins.dart';
 import 'plugin.dart';
