@@ -67,7 +67,7 @@ sequenceDiagram
 - Re-registering the same coordinate/digest is idempotent; rebinding a published coordinate to different bytes is rejected.
 - Retention references are idempotent and keyed by owner type, owner ID and package coordinate. Releasing an owner removes only that owner's references.
 - `findUnreferenced` returns bounded GC candidates. It does not delete blobs or coordinates and is advisory only; a future collector must atomically re-check references and coordinate with concurrent retains before deleting bytes.
-- No package deletion or garbage collection yet. Retention and deletion require reference accounting across installed locks, release locks and catalog versions; deleting by digest without that accounting would break reproducible installs.
+- No package deletion or garbage collection yet. The owner-reference ledger is now available, but installed-agent, release and deployment lifecycles are not yet wired to maintain references automatically. A collector must not delete bytes until those integrations and a concurrency-safe final check are implemented.
 - No raw/unverified staging area. Only verifier-produced artifacts can enter through the public put contract.
 - The repository does not persist verification receipts or re-evaluate current publisher revocation on every read. Verification is performed before storage; operators must define a separate re-verification/revocation policy before deployment.
 - Artifact bytes are not tenant-isolated at the storage layer. Authorization must be enforced by the future API/catalog layer; storage must not be exposed directly to clients.
