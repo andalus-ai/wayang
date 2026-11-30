@@ -34,21 +34,40 @@ public final class StoreBackedComponents implements WayangComponents {
 
     @Override
     public Function<String, DecisionModel> decisionLookup() {
-        return ref -> resolve(ref, DefinitionKind.DECISION, decisions, d -> DmnLoader.load(tech.kayys.wayang.api.definition.Studio.executable(d.document())));
+        return ref -> resolve(ref, DefinitionKind.DECISION, decisions, d -> true, d -> DmnLoader.load(tech.kayys.wayang.api.definition.Studio.executable(d.document())));
     }
 
     @Override
     public Function<String, AgentSpec> agentLookup() {
-        return ref -> resolve(ref, DefinitionKind.AGENT, agents, d -> AgentSpecLoader.fromMap(tech.kayys.wayang.api.definition.Studio.executable(d.document())));
+        return ref -> {
+            try {
+                return resolve(ref, DefinitionKind.AGENT, agents,
+                        d -> !tech.kayys.wayang.agent.SkillExpander.usesSkills(tech.kayys.wayang.api.definition.Studio.executable(d.document())), d -> {
+                    var doc = tech.kayys.wayang.api.definition.Studio.executable(d.document());
+                    if (tech.kayys.wayang.agent.SkillExpander.usesSkills(doc)) {
+                        // a skill can change without the agent's version changing, so such an agent is never cached
+                        return AgentSpecLoader.fromMap(doc, skill -> store.getLatest(d.tenantId(), DefinitionKind.SKILL, skill)
+                                .map(k -> tech.kayys.wayang.api.definition.Studio.executable(k.document())).orElse(null));
+                    }
+                    return AgentSpecLoader.fromMap(doc);
+                });
+            } catch (tech.kayys.wayang.agent.SkillExpander.MissingSkillException e) {
+                return null; // the agent cannot load without its skill: reported as an unknown agent
+            }
+        };
     }
 
-    private <T> T resolve(String ref, DefinitionKind kind, Map<Key, T> cache, Function<StoredDefinition, T> parse) {
+    private <T> T resolve(String ref, DefinitionKind kind, Map<Key, T> cache, java.util.function.Predicate<StoredDefinition> cacheable,
+            Function<StoredDefinition, T> parse) {
         String[] parts = TenantQualifier.split(ref);
         if (parts == null) {
             return null;
         }
         return store.getLatest(parts[0], kind, parts[1]).map(d -> {
             Key k = new Key(parts[0], parts[1], d.version());
+            if (!cacheable.test(d)) {
+                return parse.apply(d);
+            }
             T cached = cache.get(k);
             if (cached == null) {
                 cached = parse.apply(d);
