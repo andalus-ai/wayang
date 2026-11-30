@@ -21,6 +21,12 @@ public final class ReleaseDefinitions {
 
     /** @throws IllegalArgumentException when a process does not compile or a definition is invalid: a release that cannot run does not start */
     public ReleaseDefinitions(ReleaseBundle bundle) {
+        Map<String, Map<String, ?>> skills = new LinkedHashMap<>();
+        for (ReleaseBundle.Definition d : bundle.definitions()) {
+            if (d.kind().equals("SKILL")) {
+                skills.put(d.id(), withoutStudio(d.document()));
+            }
+        }
         for (ReleaseBundle.Definition d : bundle.definitions()) {
             Map<String, Object> doc = withoutStudio(d.document());
             switch (d.kind()) {
@@ -33,9 +39,9 @@ public final class ReleaseDefinitions {
                     versions.put(d.id(), d.version());
                 }
                 case "DECISION" -> decisions.put(d.id(), DmnLoader.load(doc));
-                case "AGENT" -> agents.put(d.id(), AgentSpecLoader.fromMap(doc));
+                case "AGENT" -> agents.put(d.id(), AgentSpecLoader.fromMap(doc, skills::get));
                 default -> {
-                    // PIPELINE definitions are inline in the nodes that use them; nothing to register
+                    // PIPELINE definitions are inline in the nodes that use them, SKILLs are folded into the agents above; nothing to register
                 }
             }
         }

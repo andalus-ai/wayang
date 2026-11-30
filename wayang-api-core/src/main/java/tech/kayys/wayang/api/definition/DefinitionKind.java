@@ -10,7 +10,9 @@ public enum DefinitionKind {
     /** Agent definition (see AgentSpecLoader). */
     AGENT,
     /** EIP pipeline, referenced inline by EIP tasks but stored for reuse/testing. */
-    PIPELINE;
+    PIPELINE,
+    /** Reusable instructions and tools an agent lists in {@code skills} (see SkillExpander). */
+    SKILL;
 
     public static DefinitionKind parse(String s) {
         try {

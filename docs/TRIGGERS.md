@@ -110,7 +110,7 @@ An agent tool listed in `requireApproval` is **recorded, not run**, in a release
 `${secret:..}` / `${config:..}` references, and the model's arguments) and `pendingSummary` (one line each). The model is told it is waiting for the person's yes. A process decides what happens next;
 the assistant templates ask in the chat (the policy table holds any draft with `pendingCalls`; the question lists the actions) and after a yes the step `agent-actions` (connector, built in to
 every release target) runs them, looking the references up only then, so no secret value ever sits in a run's variables. A no drops everything. At most 5 actions per agent run and 10 per step,
-never to a connector the release lacks. A failed action is reported per call, without secret values, and does not stop the others. Missing or empty `calls` is a no-op.
+never to a connector the release lacks. A failed action is reported per call, without secret values, and does not stop the others. Missing or empty `calls` is a no-op. `calls` is data coming through a process, so `agent-actions` does not trust it: an action runs only if an agent of the release declares that tool in `requireApproval` with the same connector type and configuration, and its arguments pass the tool's `parameters` schema; anything else is refused per call. Tenant-scoped connectors (knowledge) get the run's tenant, never one from the call.
 
 Both assistant templates take `calendar: true` (+ `calendarConnection`, default `google`, an OAuth connection, see `docs/EMAIL.md`): tools `calendar_list` (free) and `calendar_create` (approval).
 The model proposes events with an RFC 3339 time; attendees are never notified. Before a yes nothing is created.
