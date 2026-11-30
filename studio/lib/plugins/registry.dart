@@ -13,6 +13,7 @@ final pluginRegistryProvider = Provider<List<StudioPlugin>>((ref) => const [
       BpmnPlugin(),
       DmnPlugin(),
       AgentsPlugin(),
+      SkillsPlugin(),
       PipelinesPlugin(),
     ]);
 
