@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 
 import org.yaml.snakeyaml.LoaderOptions;
 import org.yaml.snakeyaml.Yaml;
@@ -33,8 +34,17 @@ public final class AgentSpecLoader {
         return fromMap(strKeys(m));
     }
 
+    /** As {@link #fromMap(Map)}, with the agent's {@code skills} folded in from {@code skills} (see {@link SkillExpander}). */
+    public static AgentSpec fromMap(Map<String, ?> m, Function<String, Map<String, ?>> skills) {
+        return fromMap(SkillExpander.expand(m, skills));
+    }
+
+    /** Skills need the definitions they name: a document that lists some must be loaded with {@link #fromMap(Map, Function)}. */
     @SuppressWarnings("unchecked")
     public static AgentSpec fromMap(Map<String, ?> m) {
+        if (SkillExpander.usesSkills(m)) {
+            throw new AgentSpecException("Agent '" + m.get("id") + "' lists skills, which can only be resolved where the skill definitions are available");
+        }
         List<AgentSpec.Tool> tools = new ArrayList<>();
         Object t = m.get("tools");
         if (t != null && !(t instanceof List)) {

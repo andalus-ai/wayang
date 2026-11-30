@@ -245,6 +245,31 @@ class LlmAgentTest {
     }
 
     @Test
+    void withConnectorsAddsToolsToACopyAndLeavesTheOriginalAlone() {
+        List<String> ran = new ArrayList<>();
+        Map<String, ServiceHandler.Connector> more = new LinkedHashMap<>(connectors);
+        more.put("kb", in -> {
+            ran.add("kb");
+            return Map.of("hits", List.of());
+        });
+        var base = invoker(env);
+        var wider = base.withConnectors(more);
+        var sp = new AgentSpec("helper", "H", "openai/m", "", "x", List.of(new AgentSpec.Tool("look", "kb", "Look", Map.of())),
+                5, 60, List.of(), List.of(), Map.of());
+
+        script.add(ok(openAiCall("c1", "look", "{}")));
+        script.add(ok(openAiText("done")));
+        wider.invoke(sp, IN);
+        assertEquals(List.of("kb"), ran, "the rebound invoker can run the extension connector");
+
+        script.add(ok(openAiCall("c2", "look", "{}")));
+        script.add(ok(openAiText("done")));
+        base.invoke(sp, IN);
+        assertEquals(List.of("kb"), ran, "the original invoker still has no such connector");
+        assertSame(base.budget(), wider.budget(), "the daily token budget is shared");
+    }
+
+    @Test
     void aTenantScopedToolGetsTheRunsTenantAndNotTheAuthorsOrTheModels() {
         List<Map<String, Object>> seen = new ArrayList<>();
         Map<String, ServiceHandler.Connector> scoped = Map.of("kb", new ServiceHandler.Connector() {
@@ -296,6 +321,21 @@ class LlmAgentTest {
         assertEquals("string", ((Map<?, ?>) ((Map<?, ?>) ((Map<?, ?>) fn.get("parameters")).get("properties")).get("q")).get("type"));
         assertFalse(toolConfigs.get(0).containsKey("parameters"));
         assertEquals("https://a.example", toolConfigs.get(0).get("url"));
+    }
+
+    @Test
+    void argumentsOutsideTheDeclaredSchemaNeverReachTheConnectorAndTheModelIsToldWhy() {
+        var schema = Map.<String, Object>of("type", "object", "properties", Map.of("q", Map.of("type", "string")));
+        var sp = new AgentSpec("helper", "H", "openai/m", "", "x", List.of(new AgentSpec.Tool("look", "http", "Look",
+                Map.of("url", "https://a.example", "parameters", schema))), 4, 60, List.of(), List.of(), Map.of());
+        script.add(ok(openAiCall("c1", "look", "{\"q\":\"z\",\"headers\":{\"Authorization\":\"evil\"}}")));
+        script.add(ok(openAiCall("c2", "look", "{\"q\":\"z\"}")));
+        script.add(ok(openAiText("done")));
+        invoker(env).invoke(sp, IN);
+        assertEquals(1, toolCalls.size(), "only the corrected call ran: " + toolCalls);
+        String told = String.valueOf(sent.get(1).body().get("messages"));
+        assertTrue(told.contains("'headers' is not one this tool accepts"), told);
+        assertFalse(toolConfigs.get(0).containsKey("headers"));
     }
 
     private static Map<String, Object> withUsage(Map<String, Object> reply, Map<String, Object> usage) {
