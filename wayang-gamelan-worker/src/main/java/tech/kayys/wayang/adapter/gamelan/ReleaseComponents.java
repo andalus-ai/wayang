@@ -38,9 +38,11 @@ public final class ReleaseComponents implements WayangComponents {
             SecretResolver secrets, ConfigResolver config, tech.kayys.wayang.agent.ConversationMemory memory) {
         this.memory = memory != null ? memory : new tech.kayys.wayang.agent.ConversationMemory.InMemory(10_000);
         this.defs = defs;
-        this.connectors = Map.copyOf(tech.kayys.wayang.embed.AgentActions.with(tech.kayys.wayang.runtime.Extensions.load(tech.kayys.wayang.runtime.Profile.fromEnvironment())
-                .mergeConnectors(connectors == null ? Map.of() : connectors), secrets, config));
-        this.invoker = invoker;
+        Map<String, ServiceHandler.Connector> withExtensions = tech.kayys.wayang.runtime.Extensions.load(tech.kayys.wayang.runtime.Profile.fromEnvironment())
+                .mergeConnectors(connectors == null ? Map.of() : connectors);
+        this.connectors = Map.copyOf(tech.kayys.wayang.embed.AgentActions.with(withExtensions, secrets, config, defs.agents().values()));
+        // An agent's tools run through the release's connectors, extension ones (rag-search...) included; the invoker was built without them.
+        this.invoker = invoker instanceof tech.kayys.wayang.embed.LlmAgentInvoker llm ? llm.withConnectors(withExtensions) : invoker;
         this.secrets = secrets;
         this.config = config;
     }

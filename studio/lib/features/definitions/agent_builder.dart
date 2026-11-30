@@ -122,6 +122,8 @@ class _AgentBuilderState extends State<AgentBuilder> {
           child: Text('Redaction is best effort. Guardrails do not filter the prompt or tool calls; tools that need approval are set below.',
               style: TextStyle(fontSize: 11, color: AppColors.textMutedDark)),
         ),
+        _section('Skills (published skill ids, one per line; added to the instructions and tools)'),
+        _field('skills', readSkills(doc).join('\n'), 'Skill ids', (v) => _put(withSkills(_doc ?? doc, v.split('\n'))), lines: 2),
         _section('Tools'),
         for (var i = 0; i < tools.length; i++) _tool(doc, tools, i),
         Wrap(
