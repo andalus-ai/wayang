@@ -234,7 +234,7 @@ It prints `verified sha256=...` (exit 0) or `NOT verified: ...` (exit 1). `$SIGN
 
 ## Connector tools, skills and generated-runtime packaging
 
-In Agent Builder, a connector is exposed through named agent tools. The same connector implementation may also appear as a deterministic Integration / ESB node. Skills add reusable instructions and may contribute tool definitions; published AGENT/SKILL definitions are carried into the release, and the embedded runtime expands the referenced skill instructions and tools.
+In Agent Builder, a connector is exposed through named agent tools. The same connector implementation may also appear as a deterministic Integration / ESB node. Skills add reusable instructions and may contribute tool definitions; published AGENT/SKILL definitions are carried into the release, and the embedded runtime expands the referenced skill instructions and tools. The connector types those tools name are wired into the release (with their optional module); a tool whose type is not available in the release fails generation with the definition and tool named, rather than shipping a tool that can never run.
 
 The current `GET /api/v1/catalog/tools` catalog exposes registered connector types with built-in/extension metadata. This is connector-type discovery, not yet connected-account operation discovery. The future operation-level flow must discover actions from a configured tenant/project connection, filter by granted scopes, and require the author to explicitly bind each operation to the agent. Selecting a skill must not itself grant connector permissions.
 
