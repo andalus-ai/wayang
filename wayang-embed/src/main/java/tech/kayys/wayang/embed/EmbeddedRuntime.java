@@ -112,7 +112,7 @@ public final class EmbeddedRuntime implements ReleaseEngine {
                 (tenant, process, node) -> TENANT.equals(tenant) ? tech.kayys.wayang.eip.CollectSweeper.find(tenant, processDocs.get(process), node) : null,
                 (tenant, process, input) -> start(process, input), clock, null);
         Map<String, ServiceHandler.Connector> withExtensions = ext.mergeConnectors(connectors == null ? Map.of() : connectors);
-        Map<String, ServiceHandler.Connector> all = AgentActions.with(withExtensions, secrets, config);
+        Map<String, ServiceHandler.Connector> all = AgentActions.with(withExtensions, secrets, config, agents.values());
         this.allConnectors = all;
         // An agent's tools run through the release's connectors, extension ones (rag-search...) included; the invoker was built without them.
         if (invoker instanceof LlmAgentInvoker llm) {
