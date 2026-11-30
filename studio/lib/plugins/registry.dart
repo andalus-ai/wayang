@@ -1,27 +1,20 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-
 import 'bpmn_plugin.dart';
 import 'dmn_plugin.dart';
 import 'definitions_plugins.dart';
 import 'plugin.dart';
 
-/// Every plugin the app ships with, in the order their nav entries and
-/// dock tabs should appear. Adding a new feature module — a new
-/// integration paradigm, a new Studio dock panel — means adding one entry
-/// here; nothing in the shell or the Studio needs to change.
-final pluginRegistryProvider = Provider<List<StudioPlugin>>((ref) => const [
-      BpmnPlugin(),
-      DmnPlugin(),
-      AgentsPlugin(),
-      SkillsPlugin(),
-      PipelinesPlugin(),
-    ]);
-
-/// Every dock tab contributed by any plugin, in registration order.
+final pluginRegistryProvider = Provider<List<StudioPlugin>>((ref) => const [BpmnPlugin(), DmnPlugin(), AgentsPlugin(), SkillsPlugin(), PipelinesPlugin()]);
 List<StudioDockTab> allDockTabs(List<StudioPlugin> plugins) => [for (final p in plugins) ...p.dockTabs];
+List<MapEntry<String, PluginNavEntry>> allNavEntries(List<StudioPlugin> plugins) => [for (final p in plugins) if (p.navEntry != null) MapEntry(p.id, p.navEntry!)];
+List<StudioCapabilityManifest> allCapabilityManifests(List<StudioPlugin> plugins) => [for (final plugin in plugins) plugin.capabilityManifest];
 
-/// Every plugin that owns a top-level nav section, paired with its entry.
-List<MapEntry<String, PluginNavEntry>> allNavEntries(List<StudioPlugin> plugins) => [
-      for (final p in plugins)
-        if (p.navEntry != null) MapEntry(p.id, p.navEntry!),
-    ];
+List<String> validateStudioPlugins(List<StudioPlugin> plugins) {
+  final errors = <String>[];
+  final manifests = allCapabilityManifests(plugins);
+  for (var i = 0; i < plugins.length; i++) {
+    if (plugins[i].id != manifests[i].id) errors.add('Plugin "${plugins[i].id}" declares capability "${manifests[i].id}".');
+  }
+  errors.addAll(validateStudioCapabilityManifests(manifests));
+  return List.unmodifiable(errors);
+}
