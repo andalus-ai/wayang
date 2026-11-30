@@ -2,8 +2,6 @@ package tech.kayys.wayang.store.jdbc;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-import java.sql.Connection;
-import java.sql.Statement;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
@@ -14,7 +12,7 @@ import tech.kayys.wayang.agent.AgentPackageArtifactCatalog;
 class JdbcAgentPackageArtifactCatalogIT {
 
     @Test
-    void coordinatesAreImmutableAndOwnerReferencesProtectArtifacts() throws Exception {
+    void coordinatesAreImmutableAndOwnerReferencesProtectArtifacts() {
         String url = System.getenv("WAYANG_TEST_JDBC_URL");
         if (url == null || url.isBlank()) return;
         var dataSource = new JdbcWaitRegistryIT.DriverManagerDataSource(url);
@@ -22,33 +20,34 @@ class JdbcAgentPackageArtifactCatalogIT {
         AgentPackageArtifactCatalog catalog = new JdbcAgentPackageArtifactCatalog(dataSource);
         String suffix = UUID.randomUUID().toString();
         String packageId = "acme:assistant-" + suffix;
-        String owner = "tenant-a/project-a/" + suffix;
+        String installedOwner = "tenant-a/project-a/" + suffix;
+        String releaseOwner = "tenant-a/release/" + suffix;
         var artifact = new AgentPackageArtifactCatalog.ArtifactReference(packageId, "1.0.0", "a".repeat(64));
+
         assertEquals(artifact, catalog.register(artifact));
-        assertEquals(artifact, catalog.register(artifact), "re-registering identical immutable bytes is idempotent");
-        assertEquals(artifact, catalog.find("acme:assistant", "1.0.0").orElseThrow());
+        assertEquals(artifact, catalog.register(artifact), "same immutable coordinate and digest is idempotent");
+        assertEquals(artifact, catalog.find(packageId, "1.0.0").orElseThrow());
         assertThrows(IllegalStateException.class, () -> catalog.register(
                 new AgentPackageArtifactCatalog.ArtifactReference(packageId, "1.0.0", "b".repeat(64))));
+        assertThrows(IllegalArgumentException.class,
+                () -> catalog.retain("installed-agent", installedOwner, "missing:package", "1.0.0"));
 
-        assertThrows(IllegalArgumentException.class, () -> catalog.retain(
-                "installed-agent", owner, "missing:package", "1.0.0"));
-
-        catalog.retain("installed-agent", owner, packageId, "1.0.0");
-        catalog.retain("installed-agent", owner, "acme:assistant", "1.0.0");
-        catalog.retain("release", "tenant-a/release-" + suffix, packageId, "1.0.0");
+        catalog.retain("installed-agent", installedOwner, packageId, "1.0.0");
+        catalog.retain("installed-agent", installedOwner, packageId, "1.0.0");
+        catalog.retain("release", releaseOwner, packageId, "1.0.0");
         assertFalse(catalog.findUnreferenced(10_000).contains(artifact),
                 "any live owner reference protects the coordinate");
 
-        assertEquals(1, catalog.releaseOwner("installed-agent", "tenant-a/project-a/assistant"));
+        assertEquals(1, catalog.releaseOwner("installed-agent", installedOwner));
         assertFalse(catalog.findUnreferenced(10_000).contains(artifact),
                 "the release still references the package");
-        assertEquals(1, catalog.releaseOwner("release", "tenant-a/release-7"));
+        assertEquals(1, catalog.releaseOwner("release", releaseOwner));
         assertTrue(catalog.findUnreferenced(10_000).contains(artifact));
         assertThrows(IllegalArgumentException.class, () -> catalog.findUnreferenced(0));
     }
 
     @Test
-    void referencesAreScopedByOwnerTypeAndOwnerId() throws Exception {
+    void referencesAreScopedByOwnerTypeAndOwnerId() {
         String url = System.getenv("WAYANG_TEST_JDBC_URL");
         if (url == null || url.isBlank()) return;
         var dataSource = new JdbcWaitRegistryIT.DriverManagerDataSource(url);
