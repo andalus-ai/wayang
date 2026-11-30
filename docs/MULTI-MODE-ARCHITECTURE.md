@@ -14,11 +14,13 @@ Wayang offers specialized modes that tailor the authoring experience to a domain
 | Integration / ESB | Build enterprise integrations and Enterprise Integration Patterns (EIP) | Endpoint, route, processor and message-flow designer |
 | Business Automation | Model governed business processes and decisions | BPMN process modeler and DMN decision editor |
 | Intelligent Business Automation | Compose agents, business processes, decisions, data and integrations into end-to-end business solutions | Cross-domain orchestration workspace |
-| Creative Content | Future generative image, audio, video and multimodal pipelines | Media graph and preview-oriented designer |
+| Data Integration (future) | Build data movement and transformation pipelines: batch, streaming, CDC, ETL/ELT, quality and lineage | Data-pipeline designer with schema/mapping and lineage views |
+| Content Intelligence (future) | Ingest, extract, classify, enrich, index and retrieve enterprise content across files and media | Content pipeline graph with asset previews, metadata and retrieval evaluation |
+| Creative Content (future) | Generate and edit image, audio, video and multimodal assets | Generative media graph and preview-oriented designer (ComfyUI-like interaction) |
 
 The fourth mode is Intelligent Business Automation, not traditional Business Intelligence. It combines reasoning, process governance and enterprise integration. A future analytics/BI experience may be added separately if it has a distinct product scope.
 
-Creative Content is a future extension, not a launch dependency.
+Data Integration, Content Intelligence and Creative Content are separate future studio realms, not prerequisites for the initial release. They reuse the same platform foundation but must retain distinct domain documents, semantics, designers and execution requirements. Content Intelligence processes and understands existing content; Creative Content generates or edits content. They may share asset storage, model catalogs and media preview infrastructure without becoming one mode.
 
 ## 2. Architectural invariants
 
@@ -79,7 +81,9 @@ Wayang preserves domain semantics and delegates execution to appropriate engines
 | EIP / integration | Routes, endpoints, messaging, transformation and integration patterns | Reuse mature integration components where they fit; Apache Camel is a reference/candidate, not an assumed completed dependency |
 | BPMN | BPMN process semantics and execution | Dedicated BPMN-compatible engine/adapter; evaluate conformance before selecting |
 | DMN | Decision models and decision-table evaluation | Dedicated DMN implementation/adapter with explicit conformance |
-| Creative media | Media graph execution, model loading and GPU/resource scheduling | Future specialized media engine/worker adapter |
+| Data integration | Batch/stream/CDC ingestion, transformation, quality, lineage and data movement | Future data-engine adapters selected by workload; evaluate mature batch/stream engines and CDC tooling rather than assuming one universal engine |
+| Content intelligence | Content extraction, OCR/transcription, classification, enrichment, chunking, embeddings, indexing and retrieval | Specialized content-processing workers and index adapters; optional Aqli/model-service integrations behind versioned contracts |
+| Creative media | Media generation/editing graphs, model loading and GPU/resource scheduling | Future specialized media engine/worker adapter |
 
 Wayang owns authoring models, boundary validation, cross-domain composition, artifact generation and deployment integration. It must not create a competing durable workflow engine where Gamelan owns that responsibility.
 
@@ -156,13 +160,31 @@ Distributed execution requires more than service discovery: durable state where 
 
 Gamelan owns durable workflow lifecycle and retries for workflows delegated to it. A component router or worker transport must not introduce a second uncontrolled retry loop.
 
-## 9. Future Creative Content mode
+## 9. Future specialist studio realms
 
-Creative Content is intentionally future-facing. It may add image, audio, video, diffusion and multimodal pipeline authoring, asset management, model catalogs, media previews and GPU-aware execution.
+These realms are intentionally future-facing. They share Wayang's project, capability-pack, artifact, identity, policy, observability and deployment foundations, but each owns its domain document model and execution adapter.
 
-It reuses neutral project, pack, schema, artifact and execution contracts, while introducing its own media graph model, designer and specialized runtime/worker requirements. GPU scheduling, model residency, large binary artifacts and streaming outputs must not be forced into BPMN or the generic workflow engine.
+### 9.1 Data Integration Studio
 
-No Creative Content feature is a prerequisite for the initial modes.
+Data Integration is for data movement and transformation, not merely another collection of ESB nodes. Its domain includes batch and streaming pipelines, CDC, ETL/ELT, schema discovery/evolution, mapping, data quality, lineage, replay/backfill and data-residency controls. It needs data-oriented designers (schemas, mappings, pipeline stages, lineage and run metrics), data-aware validation, and adapters to suitable batch/stream/CDC engines. Gamelan may orchestrate a durable business-level pipeline lifecycle, but it must not become the data plane that moves every record. Engine selection remains workload-specific; do not bake Spark, Flink, Beam, Kafka or a warehouse vendor into neutral core contracts.
+
+### 9.2 Content Intelligence Studio
+
+Content Intelligence is for understanding and operationalizing existing enterprise content: source ingestion, parsing, OCR, transcription, metadata extraction, classification, entity extraction, enrichment, chunking, embeddings, indexing, retrieval, evaluation and publishing. A node-graph UX may feel familiar to ComfyUI users, but the graph has content-pipeline semantics, typed asset/metadata ports, provenance and retrieval/index contracts. Large files and media are represented by immutable asset references and metadata, not copied through every node as in-memory payloads. Aqli or other model services may be integrated through optional versioned adapters; Wayang must not require one AI provider. Content Intelligence can provide knowledge assets to Agent Builder and data/BI realms through explicit contracts, without becoming an Andalus-specific tool system.
+
+### 9.3 Creative Content Studio
+
+Creative Content focuses on generating or editing image, audio, video and other media. It may use a ComfyUI-like graph editor, model catalogs, previews, asset lineage and GPU-aware scheduling. It is distinct from Content Intelligence: generation/editing creates or transforms media, while Content Intelligence extracts meaning, enriches and indexes content. They may reuse asset storage, preview components and model metadata, but not collapse their domain models or execution semantics.
+
+### 9.4 Shared constraints and boundaries
+
+- Domain documents remain separate and versioned: `data-pipeline`, `content-pipeline` and `creative-media-graph` are illustrative kinds, not a claim that these schemas exist today.
+- Typed ports describe data contracts, asset references, metadata, streams and control signals explicitly; do not assume every edge carries a small JSON object.
+- Binary payloads use external object/asset storage with immutable references, checksums, retention and access policy.
+- Compilation resolves only the selected engine adapters, model artifacts, connectors, schemas and workers into the release dependency lock.
+- Runtime placement considers data gravity, residency, GPU/CPU/memory, model residency, throughput, latency, streaming and cost. A generic node executor is not sufficient for all workloads.
+- Long-running orchestration and per-record data processing have different retry, checkpoint and backpressure semantics. Delegate each to the engine that owns it; avoid multiplying retries across layers.
+- These future realms must not be used to justify domain-specific dependencies or semantics in Wayang core.
 
 ## 10. Delivery sequence
 
@@ -172,7 +194,9 @@ No Creative Content feature is a prerequisite for the initial modes.
 4. Business Automation: deliver BPMN/DMN authoring and compatible engine adapters with explicit conformance scope.
 5. Intelligent Business Automation: prove cross-domain composition, typed boundaries, governance and end-to-end observability.
 6. Phase 2 packaging: harden immutable artifacts and minimal standalone runtimes for Pro; then distributed/cloud-native execution and HA for Enterprise.
-7. Creative Content: explore later as a domain pack, designer and specialized execution ecosystem.
+7. Data Integration: establish data-pipeline documents, mapping/quality/lineage UX and workload-specific engine adapters when product scope is approved.
+8. Content Intelligence: establish content-pipeline documents, asset/provenance contracts, extraction/index/retrieval adapters and evaluation UX.
+9. Creative Content: explore generative/editing graphs and GPU-aware workers as a separate specialist realm.
 
 Build Phase 2 foundations during Phase 1; do not wait until Studio is complete to discover its project format cannot compile into an independent runtime.
 
@@ -207,7 +231,9 @@ The overview in this document is intentionally complemented by detailed, diagram
 | [Integration / ESB](architecture/modes/INTEGRATION-ESB.md) | Endpoint/route model, EIP, message delivery, acknowledgement, retry, DLQ, replay and consumer scaling |
 | [Business Automation](architecture/modes/BUSINESS-AUTOMATION.md) | BPMN/DMN boundaries, process start, decision evaluation, human tasks, timers, conformance and process recovery |
 | [Intelligent Business Automation](architecture/modes/INTELLIGENT-BUSINESS.md) | Cross-engine composition, procurement sequence, typed contracts, compensation, governance and independent scaling |
-| [Creative Content (future)](architecture/modes/CREATIVE-CONTENT.md) | Future media graph, asset lineage, GPU scheduling, worker execution and scaling |
+| [Data Integration (future)](architecture/modes/DATA-INTEGRATION.md) | Future batch/stream/CDC pipelines, schema evolution, mapping, quality, lineage, checkpoints and data-engine adapters |
+| [Content Intelligence (future)](architecture/modes/CONTENT-INTELLIGENCE.md) | Future content ingestion, extraction, multimodal enrichment, asset provenance, indexing, retrieval and evaluation |
+| [Creative Content (future)](architecture/modes/CREATIVE-CONTENT.md) | Future generative/editing media graph, asset lineage, GPU scheduling, worker execution and scaling |
 
 These diagrams are normative design guidance for new work, subject to implementation status and engine-selection decisions. Keep them synchronized with code and tests. A diagram must label proposed/future components honestly and must not imply that a candidate engine or control-plane capability has already been adopted or shipped.
 
