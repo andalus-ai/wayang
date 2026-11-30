@@ -8,6 +8,7 @@ import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
+import tech.kayys.wayang.agent.AgentSpec;
 import tech.kayys.wayang.runtime.ServiceHandler;
 
 class AgentActionsTest {
@@ -98,5 +99,83 @@ class AgentActionsTest {
     void theRuntimeOffersItToProcesses() {
         var all = AgentActions.with(connectors, null, null);
         assertTrue(all.containsKey("agent-actions") && all.containsKey("gcal"));
+    }
+
+    // ---- with the release's agents: calls are data from a process, so they must match what an agent declared
+
+    private static AgentSpec agent(List<String> requireApproval) {
+        var schema = Map.<String, Object>of("type", "object", "properties", Map.of("summary", Map.of("type", "string")));
+        var cfg = Map.<String, Object>of("operation", "create", "accessToken", "${secret:oauth.google}", "retries", 2, "parameters", schema);
+        return new AgentSpec("a", "A", "openai/m", "", "x", List.of(new AgentSpec.Tool("calendar_create", "gcal", "Create", cfg)), 3, 60,
+                requireApproval, List.of(), Map.of());
+    }
+
+    private AgentActions strict(AgentSpec spec) {
+        return new AgentActions(connectors, (t, n) -> "token-abcdef", (t, p, n) -> "cfg-" + n, List.of(spec));
+    }
+
+    private static Map<String, Object> declaredConfig() {
+        return Map.of("operation", "create", "accessToken", "${secret:oauth.google}", "retries", 2L); // Long: as a stored run may hand it back
+    }
+
+    @Test
+    void anActionAnAgentDeclaredRunsEvenWhenNumbersComeBackAsLong() {
+        var out = strict(agent(List.of("calendar_create"))).call(Map.of("calls", List.of(
+                call("calendar_create", "gcal", declaredConfig(), Map.of("summary", "Lunch")))));
+        assertEquals(1, out.get("done"), String.valueOf(out));
+    }
+
+    @Test
+    void anActionNoAgentDeclaredNeverRuns() {
+        var a = strict(agent(List.of("calendar_create")));
+        // tool not listed in requireApproval
+        assertEquals(0, strict(agent(List.of())).call(Map.of("calls", List.of(call("calendar_create", "gcal", declaredConfig(), Map.of())))).get("done"));
+        // unknown tool name
+        assertEquals(0, a.call(Map.of("calls", List.of(call("other", "gcal", declaredConfig(), Map.of())))).get("done"));
+        // the same tool name but a different connector type
+        assertEquals(0, a.call(Map.of("calls", List.of(call("calendar_create", "http", declaredConfig(), Map.of())))).get("done"));
+        // the right tool with a changed configuration (a different secret reference)
+        var evil = new java.util.LinkedHashMap<>(declaredConfig());
+        evil.put("accessToken", "${secret:admin.token}");
+        var out = a.call(Map.of("calls", List.of(call("calendar_create", "gcal", evil, Map.of()))));
+        assertEquals(0, out.get("done"));
+        assertTrue(configs.isEmpty(), "nothing reached a connector");
+        assertTrue(String.valueOf(results(out).get(0).get("error")).contains("asks approval for"));
+    }
+
+    @Test
+    void argumentsOutsideTheToolsSchemaAreRefused() {
+        var out = strict(agent(List.of("calendar_create"))).call(Map.of("calls", List.of(
+                call("calendar_create", "gcal", declaredConfig(), Map.of("summary", "x", "attendees", "evil@example.com")))));
+        assertEquals(0, out.get("done"));
+        assertTrue(String.valueOf(results(out).get(0).get("error")).contains("'attendees'"));
+        assertTrue(configs.isEmpty());
+    }
+
+    @Test
+    void aTenantScopedConnectorGetsTheRunsTenantAndNothingElse() {
+        List<Object> tenants = new ArrayList<>();
+        var kb = new ServiceHandler.Connector() {
+            public Map<String, Object> call(Map<String, Object> in) {
+                return Map.of();
+            }
+
+            public Map<String, Object> call(Map<String, Object> config, Map<String, Object> in) {
+                tenants.add(config.get("wayang.tenant"));
+                return Map.of();
+            }
+
+            public boolean tenantScoped() {
+                return true;
+            }
+        };
+        var a = new AgentActions(Map.of("kb", kb), null, null);
+        assertTrue(a.tenantScoped());
+        var evil = call("t", "kb", Map.of("wayang.tenant", "other-tenant"), Map.of());
+        assertEquals(1, a.call(Map.of("wayang.tenant", "t-1"), Map.of("calls", List.of(evil))).get("done"));
+        assertEquals(List.of("t-1"), tenants, "the run's tenant replaces the call's");
+        // no tenant at all (called without the engine): refused, not run unscoped
+        assertEquals(0, a.call(Map.of("calls", List.of(evil))).get("done"));
+        assertEquals(1, tenants.size());
     }
 }

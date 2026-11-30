@@ -1,0 +1,83 @@
+package tech.kayys.wayang.agent;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+
+import org.junit.jupiter.api.Test;
+
+class SkillExpanderTest {
+    private static final Map<String, Object> REFUNDS = Map.of("id", "refunds", "name", "Refund policy",
+            "instructions", "Refunds over 100 need approval.\nBe brief.",
+            "tools", List.of(Map.of("name", "issue_refund", "type", "http", "description", "Refund", "config", Map.of("url", "https://pay.example/refund"))),
+            "requireApproval", List.of("issue_refund"));
+    private static final Map<String, Object> TONE = Map.of("id", "tone", "instructions", "Be warm.");
+    private static final Function<String, Map<String, ?>> SKILLS = id -> switch (id) {
+        case "refunds" -> REFUNDS;
+        case "tone" -> TONE;
+        default -> null;
+    };
+
+    private static Map<String, Object> agent(Object skills) {
+        Map<String, Object> a = new LinkedHashMap<>();
+        a.put("id", "support");
+        a.put("model", "openai/m");
+        a.put("systemPrompt", "You help customers.");
+        a.put("tools", List.of(Map.of("name", "lookup", "type", "http")));
+        if (skills != null) a.put("skills", skills);
+        return a;
+    }
+
+    @Test
+    void noSkillsLeavesTheAgentAlone() {
+        var a = agent(null);
+        assertSame(a, SkillExpander.expand(a, SKILLS));
+        assertEquals(1, AgentSpecLoader.fromMap(agent(List.of()), SKILLS).tools().size(), "an empty list is the same as none");
+    }
+
+    @Test
+    void skillsAreFoldedIntoThePromptToolsAndApprovals() {
+        AgentSpec s = AgentSpecLoader.fromMap(agent(List.of("refunds", "tone")), SKILLS);
+        assertTrue(s.systemPrompt().startsWith("You help customers.\n\n## Skill: Refund policy\nRefunds over 100 need approval.\nBe brief."), s.systemPrompt());
+        assertTrue(s.systemPrompt().contains("\n\n## Skill: tone\nBe warm."), "a skill without a name is titled by its id");
+        assertEquals(List.of("lookup", "issue_refund"), s.tools().stream().map(AgentSpec.Tool::name).toList());
+        assertEquals(List.of("issue_refund"), s.requireApproval());
+    }
+
+    @Test
+    void anAgentWithoutAPromptStillGetsTheSkillText() {
+        var a = agent(List.of("tone"));
+        a.remove("systemPrompt");
+        assertEquals("## Skill: tone\nBe warm.", AgentSpecLoader.fromMap(a, SKILLS).systemPrompt());
+    }
+
+    @Test
+    void problemsAreClearErrorsNotSilentChoices() {
+        var missing = assertThrows(SkillExpander.MissingSkillException.class, () -> AgentSpecLoader.fromMap(agent(List.of("nope")), SKILLS));
+        assertEquals("nope", missing.skillId());
+        assertThrows(AgentSpecException.class, () -> AgentSpecLoader.fromMap(agent(List.of("tone", "tone")), SKILLS));
+        assertThrows(AgentSpecException.class, () -> AgentSpecLoader.fromMap(agent("tone"), SKILLS));
+        assertThrows(AgentSpecException.class, () -> AgentSpecLoader.fromMap(agent(List.of("bad id!")), SKILLS));
+        assertThrows(AgentSpecException.class, () -> AgentSpecLoader.fromMap(agent(List.of("a", "b", "c", "d", "e", "f", "g", "h", "i")), id -> TONE));
+        // a skill tool that collides with the agent's own tool
+        var clash = Map.<String, Object>of("id", "clash", "instructions", "x", "tools", List.of(Map.of("name", "lookup", "type", "http")));
+        var e = assertThrows(AgentSpecException.class, () -> AgentSpecLoader.fromMap(agent(List.of("clash")), id -> clash));
+        assertTrue(e.getMessage().contains("'lookup'"), e.getMessage());
+        // plain fromMap refuses to ignore skills
+        assertThrows(AgentSpecException.class, () -> AgentSpecLoader.fromMap(agent(List.of("tone"))));
+    }
+
+    @Test
+    void aSkillIsValidatedOnItsOwn() {
+        SkillExpander.check(REFUNDS);
+        assertThrows(AgentSpecException.class, () -> SkillExpander.check(Map.of("id", "x")));
+        assertThrows(AgentSpecException.class, () -> SkillExpander.check(Map.of("id", "x", "instructions", " ")));
+        assertThrows(AgentSpecException.class, () -> SkillExpander.check(Map.of("id", "x", "instructions", "y".repeat(SkillExpander.MAX_INSTRUCTIONS + 1))));
+        assertThrows(AgentSpecException.class, () -> SkillExpander.check(Map.of("id", "x", "instructions", "y", "requireApproval", List.of("ghost"))));
+        assertThrows(AgentSpecException.class, () -> SkillExpander.check(Map.of("id", "x", "instructions", "y",
+                "tools", List.of(Map.of("name", "t"), Map.of("name", "t")))));
+    }
+}

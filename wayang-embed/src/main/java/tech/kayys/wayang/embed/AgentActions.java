@@ -1,11 +1,13 @@
 package tech.kayys.wayang.embed;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import tech.kayys.wayang.agent.AgentSpec;
 import tech.kayys.wayang.runtime.ConfigResolver;
 import tech.kayys.wayang.runtime.SecretResolver;
 import tech.kayys.wayang.runtime.ServiceHandler;
@@ -21,6 +23,11 @@ import tech.kayys.wayang.runtime.ServiceHandler;
  * <p>Missing or empty {@code calls} is a no-op, so a process may run this step on every path. At most {@value #MAX_CALLS} calls, never this
  * connector itself, never a connector the release does not have. Failures are reported per call (without secret values) and do not stop the
  * others.
+ *
+ * <p>When built with the release's agents (what the runtimes do), a call runs only if an agent really declares that tool in its
+ * {@code requireApproval}, with the same connector type and the same configuration, and the arguments pass the tool's declared
+ * {@code parameters} schema: what arrives in {@code calls} is data from a process, not trusted. A tenant-scoped connector is given the
+ * run's tenant, as for an agent's own tool calls. Built without agents (library use) it keeps the older permissive behaviour.
  */
 public final class AgentActions implements ServiceHandler.Connector {
 
@@ -30,22 +37,45 @@ public final class AgentActions implements ServiceHandler.Connector {
     private final Map<String, ServiceHandler.Connector> connectors;
     private final SecretResolver secrets;
     private final ConfigResolver config;
+    private final Collection<AgentSpec> agents; // null: no allow-list
 
     public AgentActions(Map<String, ServiceHandler.Connector> connectors, SecretResolver secrets, ConfigResolver config) {
+        this(connectors, secrets, config, null);
+    }
+
+    public AgentActions(Map<String, ServiceHandler.Connector> connectors, SecretResolver secrets, ConfigResolver config, Collection<AgentSpec> agents) {
         this.connectors = Map.copyOf(connectors);
         this.secrets = secrets;
         this.config = config;
+        this.agents = agents == null ? null : List.copyOf(agents);
     }
 
-    /** The release's connectors plus this one. */
+    /** The release's connectors plus this one (no allow-list). */
     public static Map<String, ServiceHandler.Connector> with(Map<String, ServiceHandler.Connector> connectors, SecretResolver secrets, ConfigResolver config) {
+        return with(connectors, secrets, config, null);
+    }
+
+    /** The release's connectors plus this one, running only actions that one of {@code agents} declares as needing approval. */
+    public static Map<String, ServiceHandler.Connector> with(Map<String, ServiceHandler.Connector> connectors, SecretResolver secrets, ConfigResolver config,
+            Collection<AgentSpec> agents) {
         Map<String, ServiceHandler.Connector> all = new java.util.LinkedHashMap<>(connectors);
-        all.put(NAME, new AgentActions(connectors, secrets, config));
+        all.put(NAME, new AgentActions(connectors, secrets, config, agents));
         return all;
     }
 
     @Override
+    public boolean tenantScoped() {
+        return true; // receives the run's tenant, handed on to tenant-scoped connectors
+    }
+
+    @Override
     public Map<String, Object> call(Map<String, Object> inputs) {
+        return call(Map.of(), inputs);
+    }
+
+    @Override
+    public Map<String, Object> call(Map<String, Object> nodeConfig, Map<String, Object> inputs) {
+        Object tenant = nodeConfig.get(SecretResolver.TENANT_VARIABLE);
         Object raw = inputs.get("calls");
         if (raw == null) {
             return Map.of("done", 0, "failed", 0, "results", List.of());
@@ -71,12 +101,26 @@ public final class AgentActions implements ServiceHandler.Connector {
                 r.put("error", "no connector '" + type + "' in this release");
                 continue;
             }
+            @SuppressWarnings("unchecked")
+            Map<String, Object> a = (Map<String, Object>) args;
+            String refusal = agents == null ? null : notDeclared(String.valueOf(c.get("tool")), type, cfg0, a);
+            if (refusal != null) {
+                r.put("ok", false);
+                r.put("error", refusal);
+                continue;
+            }
+            if (connector.tenantScoped() && !(tenant instanceof String)) {
+                r.put("ok", false);
+                r.put("error", "no tenant for a tenant-scoped connector");
+                continue;
+            }
             Set<String> used = new HashSet<>();
             try {
                 @SuppressWarnings("unchecked")
                 Map<String, Object> cfg = (Map<String, Object>) LlmAgentInvoker.refs(secrets, config, cfg0, used);
-                @SuppressWarnings("unchecked")
-                Map<String, Object> a = (Map<String, Object>) args;
+                if (connector.tenantScoped()) {
+                    cfg.put(SecretResolver.TENANT_VARIABLE, tenant); // the run's tenant replaces anything in the call
+                }
                 Map<String, Object> out = connector.call(cfg, a);
                 r.put("ok", true);
                 r.put("output", out == null ? Map.of() : out);
@@ -87,5 +131,39 @@ public final class AgentActions implements ServiceHandler.Connector {
             }
         }
         return Map.of("done", done, "failed", calls.size() - done, "results", results);
+    }
+
+    /** Why this action may not run, or null when an agent declares it (tool, type, configuration) as needing approval and its arguments fit. */
+    private String notDeclared(String tool, String type, Map<?, ?> cfg, Map<String, Object> args) {
+        for (AgentSpec spec : agents) {
+            if (!spec.requireApproval().contains(tool)) continue;
+            for (AgentSpec.Tool t : spec.tools()) {
+                if (!t.name().equals(tool) || !t.type().equals(type)) continue;
+                Map<String, Object> declared = new java.util.LinkedHashMap<>(t.config());
+                Object schema = declared.remove("parameters");
+                if (!same(declared, cfg)) continue;
+                var bad = ToolArgs.check(schema, args);
+                return bad.isPresent() ? "not allowed: " + bad.get() : null;
+            }
+        }
+        return "not an action any agent of this release asks approval for";
+    }
+
+    /** Equality of two JSON-like values; numbers by value (a stored run may hand back Long where the bundle had Integer), map order ignored. */
+    static boolean same(Object a, Object b) {
+        if (a instanceof Map<?, ?> x && b instanceof Map<?, ?> y) {
+            if (x.size() != y.size()) return false;
+            for (Map.Entry<?, ?> e : x.entrySet()) {
+                if (!y.containsKey(e.getKey()) || !same(e.getValue(), y.get(e.getKey()))) return false;
+            }
+            return true;
+        }
+        if (a instanceof List<?> x && b instanceof List<?> y) {
+            if (x.size() != y.size()) return false;
+            for (int i = 0; i < x.size(); i++) if (!same(x.get(i), y.get(i))) return false;
+            return true;
+        }
+        if (a instanceof Number x && b instanceof Number y) return x.doubleValue() == y.doubleValue();
+        return java.util.Objects.equals(a, b);
     }
 }
