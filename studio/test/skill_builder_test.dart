@@ -7,8 +7,16 @@ import 'package:wayang_studio/features/definitions/agent_builder.dart';
 
 Map<String, dynamic> _doc(TextEditingController c) => jsonDecode(c.text) as Map<String, dynamic>;
 
+void _tall(WidgetTester t) {
+  t.view.physicalSize = const Size(900, 2400);
+  t.view.devicePixelRatio = 1;
+  addTearDown(t.view.resetPhysicalSize);
+  addTearDown(t.view.resetDevicePixelRatio);
+}
+
 Future<void> _tap(WidgetTester t, Finder f) async {
   await t.ensureVisible(f);
+  await t.pumpAndSettle();
   await t.tap(f);
   await t.pumpAndSettle();
 }
@@ -43,6 +51,7 @@ void main() {
   });
 
   testWidgets('skill form edits instructions, adds suggested tools with unique names and keeps other keys', (tester) async {
+    _tall(tester);
     final c = TextEditingController(text: '{"id":"s","name":"S","extra":1}');
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: AgentBuilder(controller: c, skill: true, id: 's'))));
     expect(find.textContaining('Instructions are required'), findsOneWidget);
@@ -60,6 +69,7 @@ void main() {
   });
 
   testWidgets('a tool another definition already has can be reused', (tester) async {
+    _tall(tester);
     final c = TextEditingController(text: '{"id":"s","instructions":"x"}');
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(
@@ -78,6 +88,7 @@ void main() {
   });
 
   testWidgets('the agent form suggests published skills and adds one on tap', (tester) async {
+    _tall(tester);
     final c = TextEditingController(text: '{"id":"a","model":"m","skills":["tone"]}');
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: AgentBuilder(controller: c, loadSkillIds: () async => ['tone', 'refunds']))));
     await tester.pumpAndSettle();
