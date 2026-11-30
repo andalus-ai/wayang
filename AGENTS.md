@@ -100,7 +100,9 @@ Wayang is **one extensible low-code platform with specialized modes**, not a col
 - **Integration / ESB:** endpoints, routes, processors, messaging and EIP.
 - **Business Automation:** BPMN process modeling and DMN decisions, preserving native domain semantics.
 - **Intelligent Business Automation:** composition of agents, BPMN/DMN, EIP, data and human work; it is not a separate execution engine.
-- **Creative Content:** future media-generation and multimodal pipeline mode; do not treat it as an initial-release dependency.
+- **Data Integration:** future specialized ETL/ELT, CDC, batch/stream, mapping, data-quality and lineage authoring realm.
+- **Content Intelligence:** future content-ingestion, extraction, enrichment, multimodal indexing, retrieval and knowledge-pipeline realm.
+- **Creative Content:** future generative/editing media pipelines (ComfyUI-like graph authoring); keep distinct from Content Intelligence and do not treat either as an initial-release dependency.
 
 Traditional BI/analytics is not implied by the Intelligent Business Automation mode; treat a future BI experience as a separately scoped mode if approved.
 
