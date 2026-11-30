@@ -111,8 +111,13 @@ public final class EmbeddedRuntime implements ReleaseEngine {
         this.sweeper = new tech.kayys.wayang.eip.CollectSweeper(aggregation,
                 (tenant, process, node) -> TENANT.equals(tenant) ? tech.kayys.wayang.eip.CollectSweeper.find(tenant, processDocs.get(process), node) : null,
                 (tenant, process, input) -> start(process, input), clock, null);
-        Map<String, ServiceHandler.Connector> all = AgentActions.with(ext.mergeConnectors(connectors == null ? Map.of() : connectors), secrets, config);
+        Map<String, ServiceHandler.Connector> withExtensions = ext.mergeConnectors(connectors == null ? Map.of() : connectors);
+        Map<String, ServiceHandler.Connector> all = AgentActions.with(withExtensions, secrets, config, agents.values());
         this.allConnectors = all;
+        // An agent's tools run through the release's connectors, extension ones (rag-search...) included; the invoker was built without them.
+        if (invoker instanceof LlmAgentInvoker llm) {
+            invoker = llm.withConnectors(withExtensions);
+        }
         AgentInvoker inv = invoker != null ? invoker : (spec, input) -> {
             throw new IllegalStateException("No agent runtime is configured in this release");
         };

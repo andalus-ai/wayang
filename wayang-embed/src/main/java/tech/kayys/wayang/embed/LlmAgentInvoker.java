@@ -42,7 +42,8 @@ import tech.kayys.wayang.runtime.json.Json;
  * <li>{@code maxSteps} bounds model calls, {@code timeoutSeconds} the whole run. Tool results and failures are cut to
  *     {@value #MAX_TOOL_CHARS} characters.</li>
  * </ul>
- * Result: {@code output} (the final answer), {@code steps}, {@code toolCalls}.
+ * Result: {@code output} (the final answer), {@code steps}, {@code toolCalls}, {@code usage}; {@code truncated: true} when the provider
+ * stopped the answer at its output-token limit (OpenAI {@code finish_reason: length}, Anthropic {@code stop_reason: max_tokens}).
  */
 public final class LlmAgentInvoker implements AgentInvoker {
 
@@ -91,6 +92,23 @@ public final class LlmAgentInvoker implements AgentInvoker {
         this.env = env;
         this.transport = transport;
         this.budget = TokenBudget.parse(env == null ? null : env.apply("WAYANG_LLM_DAILY_TOKENS"), java.time.Clock.systemUTC());
+    }
+
+    private LlmAgentInvoker(LlmAgentInvoker from, Map<String, ServiceHandler.Connector> connectors) {
+        this.connectors = Map.copyOf(connectors);
+        this.secrets = from.secrets;
+        this.config = from.config;
+        this.env = from.env;
+        this.transport = from.transport;
+        this.budget = from.budget; // the daily budget stays shared
+    }
+
+    /**
+     * The same invoker with a different tool connector set (the release's own plus those of extensions such as rag-search), sharing the
+     * token budget. Used by the runtime: the invoker is built before the extensions are loaded.
+     */
+    public LlmAgentInvoker withConnectors(Map<String, ServiceHandler.Connector> connectors) {
+        return new LlmAgentInvoker(this, connectors == null ? Map.of() : connectors);
     }
 
     /** The release-wide daily token budget, for tests and status. */
@@ -217,7 +235,8 @@ public final class LlmAgentInvoker implements AgentInvoker {
                     body.put("system", system);
                 }
             } else {
-                body.put("max_tokens", maxTokens);
+                // OpenAI deprecated max_tokens and its newer models reject it; other OpenAI-compatible servers still expect max_tokens
+                body.put("openai".equals(provider) ? "max_completion_tokens" : "max_tokens", maxTokens);
             }
             if (temperature != null) {
                 body.put("temperature", temperature);
@@ -240,6 +259,9 @@ public final class LlmAgentInvoker implements AgentInvoker {
             if (calls.isEmpty()) {
                 Map<String, Object> out = new LinkedHashMap<>();
                 out.put("output", text);
+                if (hitOutputLimit(reply, anthropic)) {
+                    out.put("truncated", true); // the provider stopped at max_tokens: the answer may be cut off
+                }
                 out.put("steps", step);
                 out.put("toolCalls", toolCalls);
                 out.put("usage", Map.of("inputTokens", usedIn, "outputTokens", usedOut, "totalTokens", usedIn + usedOut));
@@ -270,6 +292,15 @@ public final class LlmAgentInvoker implements AgentInvoker {
             }
         }
         throw new IllegalStateException("Agent " + spec.id() + " did not finish within " + spec.maxSteps() + " steps");
+    }
+
+    /** True when the provider says the answer ended because it ran out of output tokens, not because the model finished. */
+    private static boolean hitOutputLimit(Map<String, Object> reply, boolean anthropic) {
+        if (anthropic) {
+            return "max_tokens".equals(reply.get("stop_reason"));
+        }
+        return reply.get("choices") instanceof List<?> ch && !ch.isEmpty() && ch.get(0) instanceof Map<?, ?> c0
+                && "length".equals(c0.get("finish_reason"));
     }
 
     /** Tokens in and out as the provider reported them; one token per four characters when it did not. */
@@ -388,6 +419,10 @@ public final class LlmAgentInvoker implements AgentInvoker {
         }
         if (c.args == null) {
             return "Error: the arguments were not a JSON object";
+        }
+        var badArgs = ToolArgs.check(t.config().get("parameters"), c.args);
+        if (badArgs.isPresent()) {
+            return "Error: " + badArgs.get() + ". The tool was not called; fix the arguments and try again.";
         }
         if (spec.requireApproval().contains(t.name())) {
             if (pending.size() >= MAX_PENDING) {

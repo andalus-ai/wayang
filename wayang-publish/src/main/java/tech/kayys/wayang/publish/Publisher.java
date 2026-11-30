@@ -640,7 +640,7 @@ public final class Publisher {
      */
     private static void addAgentToolConnectors(ReleaseBundle b, Set<String> used, Set<String> known) {
         for (ReleaseBundle.Definition d : b.definitions()) {
-            if (d.kind().equals("AGENT") && d.document().get("tools") instanceof List<?> tl) {
+            if ((d.kind().equals("AGENT") || d.kind().equals("SKILL")) && d.document().get("tools") instanceof List<?> tl) {
                 for (Object t : tl) {
                     if (t instanceof Map<?, ?> tm && tm.get("type") instanceof String type && known.contains(type)) {
                         used.add(type);

@@ -144,8 +144,14 @@ public final class ReferenceRunEngine implements RunEngine {
         }
         Map<String, AgentSpec> agents = new LinkedHashMap<>();
         for (DefinitionSummary s : store.list(tenantId, DefinitionKind.AGENT)) {
-            store.getLatest(tenantId, DefinitionKind.AGENT, s.id())
-                    .ifPresent(d -> agents.put(s.id(), AgentSpecLoader.fromMap(Studio.executable(d.document()))));
+            store.getLatest(tenantId, DefinitionKind.AGENT, s.id()).ifPresent(d -> {
+                try {
+                    agents.put(s.id(), AgentSpecLoader.fromMap(Studio.executable(d.document()), skill ->
+                            store.getLatest(tenantId, DefinitionKind.SKILL, skill).map(k -> Studio.executable(k.document())).orElse(null)));
+                } catch (tech.kayys.wayang.agent.SkillExpander.MissingSkillException e) {
+                    // this agent cannot load; the run fails only if it uses it ("agent not found"), not every run of the tenant
+                }
+            });
         }
         NodeRunner runner = new NodeRunner(List.of(new ControlHandler(waits, clock), new HumanHandler(waits),
                 new DmnHandler(decisions), new EipHandler(idempotency, connectors, claims, aggregation, eipState), new AgentHandler(invoker, agents).withMemory(memory),

@@ -278,8 +278,8 @@ public final class WorkspaceService {
             Map<String, String> webhookSecrets) {
     }
 
-    private static final List<DefinitionKind> ORDER = List.of(DefinitionKind.DECISION, DefinitionKind.AGENT, DefinitionKind.PIPELINE,
-            DefinitionKind.PROCESS);
+    private static final List<DefinitionKind> ORDER = List.of(DefinitionKind.DECISION, DefinitionKind.SKILL, DefinitionKind.AGENT,
+            DefinitionKind.PIPELINE, DefinitionKind.PROCESS);
 
     private record Def(DefinitionKind kind, String id, Map<String, Object> doc) {
     }
@@ -368,6 +368,7 @@ public final class WorkspaceService {
         }
         Set<String> bundleRefs = new LinkedHashSet<>();
         defs.forEach(d -> bundleRefs.add(d.kind() + "/" + d.id()));
+        Set<String> bundleSkills = defs.stream().filter(d -> d.kind() == DefinitionKind.SKILL).map(Def::id).collect(java.util.stream.Collectors.toSet());
         Map<String, String> actions = new LinkedHashMap<>(); // kind/id -> create|overwrite|skip
         Map<String, Long> revisions = new LinkedHashMap<>();
         for (Def d : defs) {
@@ -395,7 +396,7 @@ public final class WorkspaceService {
             Map<String, Object> doc = withProject(d.doc(), projectId);
             ValidationReport vr;
             try {
-                vr = api.validate(p, d.kind(), doc);
+                vr = api.validate(p, d.kind(), doc, bundleSkills);
             } catch (ApiException e) {
                 items.add(new Item(d.kind().name().toLowerCase(), d.id(), action, "error", e.getMessage()));
                 problems.add(key + ": " + e.getMessage());

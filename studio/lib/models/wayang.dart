@@ -15,7 +15,8 @@ enum DefinitionKind {
   process('process', 'Processes'),
   decision('decision', 'Decisions'),
   agent('agent', 'Agents'),
-  pipeline('pipeline', 'Pipelines');
+  pipeline('pipeline', 'Pipelines'),
+  skill('skill', 'Skills');
 
   const DefinitionKind(this.path, this.label);
   final String path;
