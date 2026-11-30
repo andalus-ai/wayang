@@ -17,8 +17,17 @@ public record ToolType(String type, String displayName, String description, Stri
     static final Pattern TOOL_NAME = Pattern.compile("[A-Za-z][A-Za-z0-9_-]{0,63}");
     private static final int MAX_TEXT = 500;
 
-    /** A starting point for a tool of this type: {@code config} is the connector config, {@code parameters} the JSON-schema subset the model fills. */
-    public record Template(String name, String description, Map<String, Object> config, Map<String, Object> parameters) {
+    /**
+     * A starting point for a tool of this type: {@code config} is the connector config, {@code parameters} the JSON-schema subset the model fills,
+     * {@code needsApproval} whether the tool starts out requiring a person's approval (set it for tools with outward side effects).
+     */
+    public record Template(String name, String description, Map<String, Object> config, Map<String, Object> parameters, boolean needsApproval) {
+
+        /** A template whose calls need no human approval. */
+        public Template(String name, String description, Map<String, Object> config, Map<String, Object> parameters) {
+            this(name, description, config, parameters, false);
+        }
+
         public Template {
             if (name == null || !TOOL_NAME.matcher(name).matches()) {
                 throw new IllegalArgumentException("Tool template name must be 1-64 letters, digits, '_' or '-': " + name);
