@@ -170,3 +170,17 @@ Use the durable workflow engine when the use case needs persisted waits, timers,
 Scale stateless invocation/API and tool workers horizontally. Scale ingestion, embedding and retrieval separately because their CPU, memory, I/O and GPU profiles differ. Use bounded queues and tenant quotas. Keep agent conversation/session state in an explicit persistence adapter if it must survive instance replacement. Use sticky routing only as an optimization, never as the only durability mechanism.
 
 For Enterprise, capability discovery can advertise agent execution, model/provider access and resource classes. Placement must honor tenant, region, data residency, model availability and GPU constraints. Andalus remains owner of agent execution state; Gamelan remains owner of durable workflow lifecycle.
+
+
+## 8. Connector-backed tools and reusable skills
+
+The Agent Builder uses the same connector implementations as Integration / ESB. An ESB node is the deterministic workflow projection; an agent tool is an explicitly allow-listed operation the model may request. They must not have separate connector clients.
+
+Read [Agent Tools, Skills and Release Lifecycle](../AGENT-TOOLS-SKILLS-AND-RELEASE.md) for the discovery, binding, invocation and release sequences. In particular:
+
+- Connector type, connected account, discovered operation, tool binding and skill are distinct concepts.
+- A connected account enables scoped operation discovery; it does not grant every operation to every agent.
+- Skills provide instructions and reusable tool requirements. Authors explicitly bind and authorize the operations; selecting a skill alone never grants permissions.
+- The model sees only selected tool schemas. The runtime rechecks connection, tenant, operation and policy on every invocation.
+- Release compilation must pin selected skills, connector operations and runtime extension dependencies. Credentials remain external secret references.
+- Existing code already catalogs registered connector types and expands skill tools into agents/releases. Operation discovery for configured connections and minimal operation-level runtime dependency closure remain planned; do not describe them as implemented until integration tests prove them.

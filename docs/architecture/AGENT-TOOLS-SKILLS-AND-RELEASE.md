@@ -1,0 +1,253 @@
+# Agent Builder connector tools, skills and release lifecycle
+
+> Status: **partially implemented; target contract documented here**. Wayang already exposes registered connector types as agent/skill tool types, supports tool definitions in agents and skills, expands skills into agent prompts/tools, and carries published AGENT/SKILL definitions in release bundles. Connected-account operation discovery, stable operation-level bindings, release-time capability closure, and generated-runtime pruning are not yet complete. See [Agent Builder mode](modes/AGENT-BUILDER.md), [release behavior](../RELEASE.md), and [extension marketplace](EXTENSION-PLATFORM-AND-MARKETPLACE.md).
+
+## 1. The core rule
+
+A connector is an integration capability. In Agent Builder, its approved operations are exposed through the agent tool contract. The connector implementation is shared with Integration / ESB; Agent Builder must not implement a second HTTP/Kafka/SaaS client for the same external system.
+
+A connector can therefore have two authoring projections:
+
+- **Integration / ESB:** a visual node/endpoint/processor with typed inputs and outputs, suitable for deterministic workflow composition.
+- **Agent Builder:** one or more named, typed tools that the model may request, subject to the agent's allow-list, policy and approval rules.
+
+These are two uses of the same connector capability, not two independent connector implementations. A tool call is not a workflow node and must not be routed through a second durable workflow engine.
+
+## 2. Definitions and ownership
+
+| Concept | Meaning | Owner |
+|---|---|---|
+| Connector type | Reusable implementation and protocol adapter (e.g. Slack, GitHub, HTTP, database) | Connector / capability extension |
+| Connection | Tenant/project-scoped configured instance, with credential references and connection status | Wayang connection/configuration service |
+| Operation | A named action or read operation exposed by a connector instance/type, with input/output schema and policy metadata | Connector descriptor/provider |
+| Tool binding | Project/agent-scoped selection of one operation, stable tool name, schema and configuration references | Agent definition |
+| Skill | Reusable instructions and optional tool bindings describing when/how to use capabilities | Skill definition |
+| Tool broker | Runtime enforcement and invocation of an explicitly allowed tool binding | Agent runtime adapter |
+| Release capability lock | Exact connector/extension/runtime dependencies required by the released agent | Release compiler / packager |
+
+A connection is not itself a tool permission. Connecting a GitHub account must not silently grant every GitHub operation to every agent. The author chooses the operations and permissions; runtime policy still enforces tenant, principal and resource scope.
+
+## 3. Discovery and authoring lifecycle
+
+The target authoring sequence is:
+
+1. Install or enable a connector/capability pack in the design environment.
+2. Create a connection in the intended tenant/project scope. Complete OAuth/API-key setup through the secret manager; test the connection without exposing credential values.
+3. Ask the connector's descriptor provider to discover available operations for that connection and its granted scopes.
+4. Normalize discovered operations into stable descriptors: connector ID/version, operation ID/version, display name, description, input/output JSON Schema, read/write classification, required scopes, idempotency/side-effect metadata, and supported runtime targets.
+5. Filter the catalog by the current connection, tenant, project, mode, permission and compatibility. Do not expose operations the connection cannot perform.
+6. The author searches/selects a tool directly or through a skill-oriented suggestion (e.g. a CRM skill suggests customer lookup/update operations). A skill is a discovery and instruction aid, not an authorization grant.
+7. The agent definition stores explicit tool bindings and skill references. The selected tool names and schemas are what the model receives.
+8. Validate that each binding resolves to a supported connector operation, that the configured connection is in scope, and that required permission/approval policies are declared.
+
+### Discovery architecture
+
+```mermaid
+sequenceDiagram
+  autonumber
+  actor Author
+  participant Studio as Agent Builder Studio
+  participant Conn as Connection Registry
+  participant Discover as Connector Descriptor Provider
+  participant Catalog as Tool Catalog
+  participant Skill as Skill Catalog
+  Author->>Studio: Connect CRM account
+  Studio->>Conn: Save connection + secret references
+  Studio->>Discover: Test connection and discover operations
+  Discover->>Conn: Resolve scoped credential reference
+  Discover-->>Studio: Operation descriptors + granted scopes
+  Studio->>Catalog: Register scoped, versioned descriptors
+  Author->>Skill: Search "customer support" skill
+  Skill-->>Author: Skill instructions + required tool capabilities
+  Author->>Studio: Select skill and approve tool bindings
+  Studio->>Studio: Validate operation, schema, scope and policy
+  Studio->>Studio: Save agent + skill references + tool allow-list
+```
+
+Discovery is a design-time operation. It must not require the model to probe arbitrary connector endpoints at runtime. Refreshing discovery can detect removed/changed operations; it must produce compatibility diagnostics and never silently widen an agent's permissions.
+
+## 4. Skill and tool contract
+
+A skill should contain reusable instructions and references to the capabilities it needs. Prefer stable connector operation references over copying connector implementation configuration into every skill. A project/agent binding supplies the selected connection and secret/config references.
+
+Illustrative target document (not a claim that this exact schema is implemented):
+
+```yaml
+id: customer-support
+name: Customer support
+version: 2.1.0
+instructions: |
+  Look up the customer before answering account-specific questions.
+  Never update a customer record unless the user explicitly requests it.
+requires:
+  tools:
+    - connector: com.example.crm
+      operation: customer.get
+      version: "^2.0"
+      access: read
+    - connector: com.example.crm
+      operation: customer.update
+      version: "^2.0"
+      access: write
+      approval: required
+```
+
+An agent/project binds those requirements to concrete tools:
+
+```yaml
+skills:
+  - customer-support
+tools:
+  - name: find_customer
+    connector: com.example.crm
+    operation: customer.get
+    connectionRef: project.crm
+    inputSchemaRef: com.example.crm/customer.get@2.0
+    policyRef: crm-read
+  - name: update_customer
+    connector: com.example.crm
+    operation: customer.update
+    connectionRef: project.crm
+    inputSchemaRef: com.example.crm/customer.update@2.0
+    policyRef: crm-write-with-approval
+```
+
+The current implementation's agent/skill tool document uses `name`, `type`, `config` and `parameters`; `SkillExpander` merges skill instructions and tool definitions into the loaded agent. The target connector/operation references above are a future normalized contract and should be aligned with the existing schema before code is introduced. Do not create a second competing tool schema.
+
+Rules:
+
+- Tool names exposed to the model are stable within the agent and unique after skill expansion.
+- Skill requirements do not automatically grant tools. The project author must bind and authorize each required capability.
+- Resolve `connectionRef`, secret references and config references at invocation time; never copy credential values into skills, agent documents, release bundles, prompts or logs.
+- Skills may recommend tools; the agent allow-list is the final capability boundary.
+- Write/destructive operations require explicit permission and may require human approval. Approval is an executable runtime policy, not only a prompt instruction.
+- Bind connector, operation and schema versions. Breaking operation changes require a new version and release validation.
+- Reject missing/ambiguous bindings and duplicate tool names; do not silently substitute another connector or operation.
+
+## 5. Runtime invocation
+
+The model sees only the selected tool names, descriptions and input schemas. The runtime resolves a tool call to the immutable binding, rechecks authorization and connection availability, obtains credentials from the secret provider, and invokes the connector operation.
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant Agent as Andalus agent adapter
+  participant Model as Model provider
+  participant Broker as Wayang tool broker
+  participant Policy as Tool policy / approval
+  participant Secrets as Secret provider
+  participant Connector as Connector runtime
+  Agent->>Model: Prompt + explicitly allowed tool schemas
+  Model-->>Agent: Tool call(name, arguments)
+  Agent->>Broker: Invoke(name, arguments, tenant, run context)
+  Broker->>Broker: Resolve immutable tool binding
+  Broker->>Policy: Authorize operation + resource + side effect
+  alt Approval required
+    Policy-->>Broker: Await/deny according to supported execution mode
+  else Allowed
+    Policy-->>Broker: Permit
+  end
+  Broker->>Secrets: Resolve connection credential reference
+  Secrets-->>Broker: Short-lived credential material
+  Broker->>Connector: Invoke operation with bounded deadline
+  Connector-->>Broker: Typed result / typed error
+  Broker->>Broker: Redact and bound output; record audit metadata
+  Broker-->>Agent: Tool result
+  Agent->>Model: Continue with bounded tool result
+```
+
+Do not assume a short synchronous agent request can pause for human approval. If approval is required, use a supported durable orchestration path (Gamelan / human task integration) or return a typed approval-required outcome. Never silently execute a write operation without approval because the current runtime cannot pause.
+
+The broker must enforce tenant/project identity, operation scope, egress policy, timeout, payload limits, rate limits, idempotency where meaningful, cancellation and audit. Tool outputs are untrusted data: redact secrets/PII according to policy and defend against prompt injection in returned content.
+
+## 6. Release compilation and packaged runtime
+
+A release is a closed, immutable capability set, not a pointer back to the design-time Studio.
+
+The release compiler must walk the published definitions and compute the transitive closure of:
+
+- process and agent definitions selected for the release;
+- referenced skills and their pinned versions/digests;
+- selected tool bindings and exact connector operation/schema versions;
+- connector/capability extension artifacts and their transitive runtime dependencies;
+- model/provider declarations and external service requirements;
+- secret/config/OAuth connection references (identifiers only);
+- policies, approval requirements and runtime configuration schemas.
+
+It then writes a deterministic release manifest/lock containing exact versions, content digests, compatibility and target placement. Runtime dependencies are packaged into the standalone runtime or its pinned worker/container references. Design-time editors, palettes, unused connectors and unused skills are excluded.
+
+### Release flow
+
+```mermaid
+sequenceDiagram
+  autonumber
+  actor Author
+  participant Publish as Publish validator
+  participant Compiler as Release compiler
+  participant Lock as Capability resolver
+  participant Store as Artifact repository
+  participant Runtime as Generated runtime
+  Author->>Publish: Publish agent/project
+  Publish->>Publish: Validate skill refs and tool bindings
+  Publish->>Compiler: Compile selected release roots
+  Compiler->>Lock: Resolve connector/operation and skill dependency closure
+  Lock-->>Compiler: Exact versions, digests, target dependencies
+  Compiler->>Compiler: Reject unresolved or incompatible capabilities
+  Compiler->>Store: Store immutable release bundle and lock
+  Runtime->>Store: Fetch pinned release artifacts
+  Runtime->>Runtime: Verify digest/signature and compatibility
+  Runtime->>Runtime: Activate only packaged capability set
+  Runtime->>Runtime: Resolve secret/config refs from deployment environment
+```
+
+The generated runtime must:
+
+- execute without Studio, marketplace, public catalog or Console availability;
+- contain the selected skills and tool definitions, and only the required connector runtime implementations/dependencies;
+- use exact immutable versions/digests; never resolve `latest` at startup;
+- receive credentials through environment/secret-provider references at deploy/runtime, not package bytes;
+- validate required connections/secrets/config at deployment or startup and report actionable missing-binding diagnostics;
+- enforce the same operation-level authorization and policy after deployment;
+- preserve the tool schema and behavior pinned at release time; a changed connector operation requires a new release;
+- support offline packaging when all required artifacts are available and the target supports them.
+
+The existing release path already carries published AGENT/SKILL definitions; `SkillsReleaseTest` verifies that skill instructions and skill tools are available in the embedded runtime. `docs/RELEASE.md` also documents connector types named by agent tools being wired into the release. However, the full per-agent minimal connector dependency closure, connected-account operation discovery, and operation-level version lock described above are not yet complete. Keep this gap visible until release compiler tests prove it.
+
+## 7. Security and lifecycle
+
+- Connection credentials are tenant/project-scoped secret references. Package only opaque reference names and required scopes, never values.
+- A runtime identity must not inherit Studio author permissions. Deployment identity and tool policy must be explicitly provisioned.
+- Re-check authorization on every invocation; design-time discovery is not a durable grant.
+- Separate read, write, delete, admin and event-subscription operations.
+- Record connector ID/version, operation ID/version, connection reference, actor/tenant, agent/run/correlation IDs, policy outcome and duration. Do not log credentials or raw sensitive payloads.
+- Revoke/rotate credentials independently of the release artifact. A revoked connection must fail closed without rebuilding the package.
+- Removing a tool/skill or upgrading a connector requires validation of dependent agents/releases. Published releases remain reproducible; revocation policy may block activation of compromised artifacts.
+- Retain package artifact references for installed agents and releases. Do not garbage-collect artifacts while any live project/release/deployment lock references them.
+
+## 8. Current implementation versus target
+
+| Capability | Current state |
+|---|---|
+| Registered connector types exposed as tool types | Implemented via `ToolCatalog` and `GET /api/v1/catalog/tools` |
+| Built-in tool authoring metadata | Implemented for HTTP and MCP starting templates |
+| Tools declared directly on agents and skills | Implemented |
+| Skill instruction and tool expansion into agent | Implemented and covered by unit/release tests |
+| Published AGENT/SKILL definitions in release bundle | Implemented |
+| Connector type wiring for agent tools in release | Documented as implemented; see `docs/RELEASE.md` |
+| Connected-account operation discovery with granted-scope filtering | Planned |
+| Stable operation-level references and schema/version pinning | Planned |
+| Skill-to-tool requirement resolution and binding UI | Planned |
+| Minimal per-release connector/extension dependency closure | Planned |
+| Runtime secret injection and per-operation authorization for every connector | Must be verified per adapter; not implied by catalog visibility |
+
+## 9. Acceptance criteria for the next implementation increments
+
+1. A connector connection can be created/tested without exposing credential values.
+2. Discovery returns stable, versioned operations and input/output schemas for that connection's granted scopes.
+3. Catalog results are filtered by tenant, project, enabled extension, connection and runtime compatibility.
+4. Skill search can recommend required operations, but selecting a skill never silently grants them.
+5. Agent binding validation rejects missing operations, incompatible schemas, missing connection refs and unauthorized operations.
+6. A release lock pins skills, connector operations, extension artifacts and transitive runtime dependencies by digest.
+7. A generated runtime contains only the selected connector implementation closure and runs without Studio/marketplace.
+8. Credentials are injected at deployment/runtime and can be rotated/revoked without rebuilding the artifact.
+9. Tests prove that an unselected operation cannot be called, a stale operation version fails closed, and a connector/secret outage produces a typed failure.

@@ -230,3 +230,12 @@ java -cp wayang-publish.jar tech.kayys.wayang.publish.ReleaseSignatureVerifier r
 ```
 
 It prints `verified sha256=...` (exit 0) or `NOT verified: ...` (exit 1). `$SIGNATURE_ED25519` and `$SHA256` are the `X-Wayang-Release-Signature-Ed25519` and `X-Wayang-Release-Sha256` response headers. It checks bytes and signature only; it does not extract or run the archive. The same class is usable from a deployment handler (`verify(Path, PublicKey, signature, sha256)`).
+
+
+## Connector tools, skills and generated-runtime packaging
+
+In Agent Builder, a connector is exposed through named agent tools. The same connector implementation may also appear as a deterministic Integration / ESB node. Skills add reusable instructions and may contribute tool definitions; published AGENT/SKILL definitions are carried into the release, and the embedded runtime expands the referenced skill instructions and tools.
+
+The current `GET /api/v1/catalog/tools` catalog exposes registered connector types with built-in/extension metadata. This is connector-type discovery, not yet connected-account operation discovery. The future operation-level flow must discover actions from a configured tenant/project connection, filter by granted scopes, and require the author to explicitly bind each operation to the agent. Selecting a skill must not itself grant connector permissions.
+
+The target release compiler resolves the selected skills, tool bindings, exact connector operation/schema versions and transitive runtime dependencies into an immutable capability lock. The generated runtime carries only the selected connector implementation closure and runs without Studio or marketplace access. Secret/config/OAuth values are never packaged; only opaque references and required scopes travel with the release, and credentials are resolved from the deployment environment. The full connected-account discovery and minimal operation-level dependency lock are not yet implemented; see [Agent Tools, Skills and Release Lifecycle](architecture/AGENT-TOOLS-SKILLS-AND-RELEASE.md).

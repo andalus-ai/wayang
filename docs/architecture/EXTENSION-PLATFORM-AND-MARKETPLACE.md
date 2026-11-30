@@ -391,3 +391,12 @@ It also extends the existing plugin contract documents:
 - `docs/COMPONENT-IDENTITY.md`
 
 Keep these focused documents consistent with this roadmap. The extension platform is shared infrastructure across all Wayang modes; individual mode packs must not create their own incompatible plugin or marketplace mechanisms.
+
+
+## 16. Connector reuse in Agent Builder and Integration / ESB
+
+A connector extension may contribute both a deterministic Integration / ESB node and agent-callable tool operations. These are authoring projections over the same connector implementation, not duplicate adapters.
+
+For the Agent Builder, distinguish connector type, tenant/project-scoped connection, discovered operation, agent tool binding and skill requirement. Connected-account discovery is design-time metadata discovery scoped by the granted account permissions; it is not an authorization grant. Skills can recommend required operations, but the project author explicitly binds them and the runtime enforces the final allow-list.
+
+Release compilation must include the exact selected connector/operation and runtime dependency closure while excluding unused connectors and Studio-only contributions. Credentials remain deployment/runtime secret references and never enter package bytes. Follow [Agent Tools, Skills and Release Lifecycle](AGENT-TOOLS-SKILLS-AND-RELEASE.md) for the detailed contract and status matrix. The current registered tool-type catalog and skill expansion are implemented; connected-account operation discovery and minimal operation-level dependency locking remain planned.
