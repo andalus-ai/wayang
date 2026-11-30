@@ -107,7 +107,7 @@ Console does not own workflow semantics, domain execution or the synchronous req
 
 ## 6. Reference architecture
 
-\`\`\`mermaid
+```mermaid
 flowchart TB
   subgraph P1["Phase 1 — Full Studio authoring (integrated / monolithic distribution)"]
     UI["Wayang Studio and mode manager"]
@@ -134,7 +134,7 @@ flowchart TB
   end
   LOCK --> STANDALONE
   LOCK --> SERVICES
-\`\`\`
+```
 
 The Studio box is intentionally broad. The generated application boxes are intentionally narrow and contain only selected runtime capabilities.
 
