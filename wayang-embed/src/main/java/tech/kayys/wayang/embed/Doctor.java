@@ -149,10 +149,12 @@ public final class Doctor {
 
     private Map<String, AgentSpec> agents(ReleaseBundle b) {
         Map<String, AgentSpec> m = new LinkedHashMap<>();
+        Map<String, Map<String, ?>> skills = new LinkedHashMap<>();
+        b.definitions().stream().filter(d -> d.kind().equals("SKILL")).forEach(d -> skills.put(d.id(), d.document()));
         for (ReleaseBundle.Definition d : b.definitions()) {
             if (d.kind().equals("AGENT")) {
                 try {
-                    m.put(d.id(), AgentSpecLoader.fromMap(d.document()));
+                    m.put(d.id(), AgentSpecLoader.fromMap(d.document(), skills::get));
                 } catch (RuntimeException e) {
                     add(Level.FAIL, "agent:" + d.id(), "The agent definition is invalid: " + e.getMessage());
                 }
