@@ -17,6 +17,13 @@ import 'agent_builder.dart';
 
 /// Definition editor for agents and pipelines. Pipelines expose a visual EIP graph
 /// projection alongside JSON editing; both use the same canonical document and API.
+/// The starting document for a new definition of [kind].
+Map<String, dynamic> newDefinitionTemplate(DefinitionKind kind, String id) => {
+      'id': id,
+      'name': id,
+      if (kind == DefinitionKind.skill) 'instructions': '',
+    };
+
 class DefinitionsScreen extends ConsumerStatefulWidget {
   const DefinitionsScreen({super.key, required this.kind});
   final DefinitionKind kind;
@@ -190,7 +197,7 @@ class _DefinitionsScreenState extends ConsumerState<DefinitionsScreen> {
       _info = null;
       _error = null;
       _baseline = ''; // a new document is unsaved until it is saved
-      _text.text = const JsonEncoder.withIndent('  ').convert({'id': _id, 'name': _id});
+      _text.text = const JsonEncoder.withIndent('  ').convert(newDefinitionTemplate(widget.kind, _id!));
     });
   }
 
@@ -214,8 +221,14 @@ class _DefinitionsScreenState extends ConsumerState<DefinitionsScreen> {
                 ? 'Compose integration steps visually or edit the underlying JSON. Server validation remains authoritative.'
                 : widget.kind == DefinitionKind.agent
                     ? 'Build an agent with the form or edit the underlying JSON. The server validates before anything can be published.'
-                    : 'JSON editor — the document is validated by the server before it can be published.',
-            icon: widget.kind == DefinitionKind.agent ? Icons.smart_toy_outlined : Icons.hub_outlined,
+                    : widget.kind == DefinitionKind.skill
+                        ? 'A skill is reusable know-how: instructions (required) and optional tools. Agents list skills by id; publish a skill before an agent uses it.'
+                        : 'JSON editor — the document is validated by the server before it can be published.',
+            icon: widget.kind == DefinitionKind.agent
+                ? Icons.smart_toy_outlined
+                : widget.kind == DefinitionKind.skill
+                    ? Icons.menu_book_outlined
+                    : Icons.hub_outlined,
             actions: [ElevatedButton.icon(onPressed: _new, icon: const Icon(Icons.add_rounded, size: 18), label: const Text('New'))],
           ),
           const SizedBox(height: 16),
