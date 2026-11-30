@@ -323,6 +323,21 @@ class LlmAgentTest {
         assertEquals("https://a.example", toolConfigs.get(0).get("url"));
     }
 
+    @Test
+    void argumentsOutsideTheDeclaredSchemaNeverReachTheConnectorAndTheModelIsToldWhy() {
+        var schema = Map.<String, Object>of("type", "object", "properties", Map.of("q", Map.of("type", "string")));
+        var sp = new AgentSpec("helper", "H", "openai/m", "", "x", List.of(new AgentSpec.Tool("look", "http", "Look",
+                Map.of("url", "https://a.example", "parameters", schema))), 4, 60, List.of(), List.of(), Map.of());
+        script.add(ok(openAiCall("c1", "look", "{\"q\":\"z\",\"headers\":{\"Authorization\":\"evil\"}}")));
+        script.add(ok(openAiCall("c2", "look", "{\"q\":\"z\"}")));
+        script.add(ok(openAiText("done")));
+        invoker(env).invoke(sp, IN);
+        assertEquals(1, toolCalls.size(), "only the corrected call ran: " + toolCalls);
+        String told = String.valueOf(sent.get(1).body().get("messages"));
+        assertTrue(told.contains("'headers' is not one this tool accepts"), told);
+        assertFalse(toolConfigs.get(0).containsKey("headers"));
+    }
+
     private static Map<String, Object> withUsage(Map<String, Object> reply, Map<String, Object> usage) {
         Map<String, Object> m = new java.util.LinkedHashMap<>(reply);
         m.put("usage", usage);

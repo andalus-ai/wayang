@@ -118,6 +118,20 @@ class ProviderResponseShapesTest {
     }
 
     @Test
+    void theOutputCapUsesTheFieldEachProviderAccepts() {
+        invoker(List.of(OPENAI_FINAL)).invoke(spec("openai/gpt-4o"), IN);
+        assertTrue(requests.get(0).containsKey("max_completion_tokens"));
+        assertFalse(requests.get(0).containsKey("max_tokens"));
+        requests.clear();
+        invoker(List.of("{\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":\"ok\"}}]}")).invoke(spec("ollama/llama3.1"), IN);
+        assertTrue(requests.get(0).containsKey("max_tokens"), "OpenAI-compatible servers keep max_tokens");
+        assertFalse(requests.get(0).containsKey("max_completion_tokens"));
+        requests.clear();
+        invoker(List.of(ANTHROPIC_FINAL)).invoke(spec("anthropic/claude-sonnet-4-5"), IN);
+        assertTrue(requests.get(0).containsKey("max_tokens"));
+    }
+
+    @Test
     void anOllamaStyleReplyWithObjectArgumentsAndNoUsageStillWorks() {
         String ollamaCall = """
                 {"id":"chatcmpl-1","object":"chat.completion","model":"llama3.1","choices":[{"index":0,"message":{"role":"assistant","content":"",

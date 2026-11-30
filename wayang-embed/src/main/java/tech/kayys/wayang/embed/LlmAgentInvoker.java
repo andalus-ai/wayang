@@ -235,7 +235,8 @@ public final class LlmAgentInvoker implements AgentInvoker {
                     body.put("system", system);
                 }
             } else {
-                body.put("max_tokens", maxTokens);
+                // OpenAI deprecated max_tokens and its newer models reject it; other OpenAI-compatible servers still expect max_tokens
+                body.put("openai".equals(provider) ? "max_completion_tokens" : "max_tokens", maxTokens);
             }
             if (temperature != null) {
                 body.put("temperature", temperature);
@@ -418,6 +419,10 @@ public final class LlmAgentInvoker implements AgentInvoker {
         }
         if (c.args == null) {
             return "Error: the arguments were not a JSON object";
+        }
+        var badArgs = ToolArgs.check(t.config().get("parameters"), c.args);
+        if (badArgs.isPresent()) {
+            return "Error: " + badArgs.get() + ". The tool was not called; fix the arguments and try again.";
         }
         if (spec.requireApproval().contains(t.name())) {
             if (pending.size() >= MAX_PENDING) {
