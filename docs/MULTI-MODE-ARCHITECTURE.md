@@ -250,3 +250,32 @@ All Studio modes share one extension contract and distribution ecosystem. Collab
 The extension contract, runtime discovery/activation, artifact repository, marketplace catalog and installation/governance are separate concerns. The marketplace catalog never executes code, and an installed runtime never depends on the marketplace being online. Preserve existing `WayangExtension`, `PluginManifest`, `PluginRegistry`, `ComponentRegistry` and `ComponentLockfile` contracts as the compatibility baseline; extend them incrementally rather than building a second plugin system.
 
 See [Extension Platform and Collaborator Marketplace](architecture/EXTENSION-PLATFORM-AND-MARKETPLACE.md) for the proposed manifest evolution, contribution types, publisher lifecycle, trust/security controls, Studio extension API, packaging, editions and roadmap. Marketplace publishing, signature verification, installation, sandboxing and remote worker provisioning remain proposed until implemented and verified.
+
+
+## 14. Studio authoring factory and generated applications
+
+Wayang is both a multi-studio authoring platform and a low-code application generator. Keep the two lifecycle phases deliberately different.
+
+### 14.1 Phase 1 — full authoring distribution
+
+The integrated Studio distribution makes the complete supported design-time capability set available: all delivered Studio realms, their specialized editors, schemas, palettes, validators, connector/capability catalogs, preview/test tools, templates, collaboration, compiler and release tooling. This can be packaged and operated as one monolithic Studio application. Authors should not need to assemble a project-specific Studio distribution before they can design a solution.
+
+"All dependencies available" means all supported authoring/design-time dependencies and catalogs. It does not require every possible third-party production engine, external SaaS, secret, credential, GPU driver or large model weight to be embedded in the Studio process. External engines and services remain external and are integrated through versioned adapters. A monolithic Studio package does not imply a universal domain model or a universal execution engine.
+
+### 14.2 Source project and publish boundary
+
+The source project is portable design intent: versioned domain documents, references, tests, capability selections, configuration schemas and published versions. It is not itself the generated production application.
+
+Publishing/compiling selects immutable published documents, validates cross-domain and policy constraints, resolves the exact transitive runtime dependency closure, pins pack/component/connector/operation/engine/worker versions and digests, and emits an application artifact with a manifest, dependency lock, configuration schema, secret references, resource requirements and provenance. Unused Studio realms/editors, marketplace/design-plane code, unused connectors and secret values are excluded.
+
+### 14.3 Phase 2 — application deployment choices
+
+| Option | Generated application | Management |
+|---|---|---|
+| Standalone | One self-contained local/edge/single-host runtime | No Studio or Console required |
+| Microservices | Explicitly partitioned, independently deployable services/workers | Can use external deployment tooling |
+| Microservices with Wayang Console | Same generated services/workers, with inventory, rollout and desired/observed state | Optional separate Console management plane |
+
+A single HTTP SERVICE release is not arbitrary multi-service decomposition. Multi-service generation requires explicit service boundaries, contracts, state ownership, discovery/placement, health, backpressure, idempotency/fencing, drain, recovery and security/observability propagation. Console manages deployments; it is never a workflow engine or synchronous runtime dependency. Existing applications continue to execute if Studio or Console is unavailable.
+
+The complete diagrams, artifact contract, current-versus-target status and implementation sequence are in [Studio Authoring to Generated Applications](architecture/STUDIO-AUTHORING-TO-GENERATED-APPLICATIONS.md).
