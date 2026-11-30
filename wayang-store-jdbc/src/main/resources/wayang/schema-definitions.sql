@@ -191,3 +191,29 @@ CREATE TABLE IF NOT EXISTS wayang_installed_agent (
 );
 CREATE INDEX IF NOT EXISTS wayang_installed_agent_package
     ON wayang_installed_agent (tenant_id, project_id, package_id, package_version);
+
+
+-- Immutable Agent Package coordinate index. Artifact bytes live in the configured content-addressed blob store.
+CREATE TABLE IF NOT EXISTS wayang_agent_package_artifact (
+    package_id      VARCHAR(256) NOT NULL,
+    package_version VARCHAR(64)  NOT NULL,
+    artifact_sha256 CHAR(64)     NOT NULL,
+    created_ms      BIGINT       NOT NULL,
+    PRIMARY KEY (package_id, package_version)
+);
+CREATE INDEX IF NOT EXISTS wayang_agent_package_artifact_digest
+    ON wayang_agent_package_artifact (artifact_sha256);
+
+-- Durable owner references protect package coordinates from future garbage collection.
+CREATE TABLE IF NOT EXISTS wayang_agent_package_reference (
+    owner_type      VARCHAR(48)  NOT NULL,
+    owner_id        VARCHAR(256) NOT NULL,
+    package_id      VARCHAR(256) NOT NULL,
+    package_version VARCHAR(64)  NOT NULL,
+    created_ms      BIGINT       NOT NULL,
+    PRIMARY KEY (owner_type, owner_id, package_id, package_version),
+    FOREIGN KEY (package_id, package_version)
+        REFERENCES wayang_agent_package_artifact (package_id, package_version)
+);
+CREATE INDEX IF NOT EXISTS wayang_agent_package_reference_coordinate
+    ON wayang_agent_package_reference (package_id, package_version);

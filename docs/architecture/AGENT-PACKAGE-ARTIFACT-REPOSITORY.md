@@ -1,6 +1,6 @@
 # Agent Package Artifact Repository
 
-> Status: M1.9 local filesystem implementation. This is an artifact byte store and immutable package-coordinate index, not a marketplace, installer, permission grant service, or deployment controller.
+> Status: M1.9 filesystem blob storage plus JDBC coordinate/retention index. This is an artifact byte store and immutable package-coordinate index, not a marketplace, installer, permission grant service, or deployment controller.
 
 ## Responsibilities and boundaries
 
@@ -63,7 +63,11 @@ sequenceDiagram
 
 - No HTTP upload/download endpoints, marketplace catalog, publisher self-service, search, ranking, or package listing API.
 - No S3-compatible backend yet; the interface is the extension point for one.
-- No package deletion or garbage collection yet. Retention and deletion require reference accounting across installed locks, release locks and catalog versions; deleting by digest without that accounting would break reproducible installs.
+- `AgentPackageArtifactCatalog` and `JdbcAgentPackageArtifactCatalog` persist immutable (package ID, version) to digest mappings and owner references in PostgreSQL.
+- Re-registering the same coordinate/digest is idempotent; rebinding a published coordinate to different bytes is rejected.
+- Retention references are idempotent and keyed by owner type, owner ID and package coordinate. Releasing an owner removes only that owner's references.
+- `findUnreferenced` returns bounded GC candidates. It does not delete blobs or coordinates and is advisory only; a future collector must atomically re-check references and coordinate with concurrent retains before deleting bytes.
+- No package deletion or garbage collection yet. The owner-reference ledger is now available, but installed-agent, release and deployment lifecycles are not yet wired to maintain references automatically. A collector must not delete bytes until those integrations and a concurrency-safe final check are implemented.
 - No raw/unverified staging area. Only verifier-produced artifacts can enter through the public put contract.
 - The repository does not persist verification receipts or re-evaluate current publisher revocation on every read. Verification is performed before storage; operators must define a separate re-verification/revocation policy before deployment.
 - Artifact bytes are not tenant-isolated at the storage layer. Authorization must be enforced by the future API/catalog layer; storage must not be exposed directly to clients.
@@ -75,3 +79,16 @@ sequenceDiagram
 2. Add an S3-compatible object-store adapter without changing the domain contract.
 3. Add authorized upload/download API and quarantine/verification workflow.
 4. Add marketplace publication, discovery and moderation lifecycle.
+
+
+## JDBC catalog and retention index
+
+The relational catalog is separate from the filesystem/object store:
+
+- `wayang_agent_package_artifact` stores immutable package coordinates and their SHA-256 digest.
+- `wayang_agent_package_reference` stores owner-based references for installed agents, releases, deployments or other durable consumers.
+- The composite primary key makes repeated retention by the same owner idempotent.
+- The foreign key prevents a reference from being created for a coordinate that has not been registered.
+- `JdbcAgentPackageArtifactCatalog` is implemented in `wayang-store-jdbc`; the domain contract lives in `wayang-agent`.
+
+The current API deliberately does not delete catalog rows or artifact bytes. Garbage collection is a separate lifecycle operation: listing an unreferenced coordinate is not sufficient authorization to delete it because another owner may retain it immediately afterward. A future collector must serialize the final reference check and deletion intent, then coordinate deletion with the blob store.
