@@ -11,8 +11,18 @@ const _json = JsonEncoder.withIndent('  ');
 /// Form view of an agent definition. The JSON text stays the source of truth: every edit rewrites it (unknown keys are kept), and a change made
 /// elsewhere (opening another agent, the JSON view) is picked up. The server validates; the hints here only come earlier.
 class AgentBuilder extends StatefulWidget {
-  const AgentBuilder({super.key, required this.controller});
+  const AgentBuilder({super.key, required this.controller, this.skill = false, this.id = '', this.loadReusable, this.loadSkillIds});
   final TextEditingController controller;
+
+  /// Edit a skill (name, markdown instructions, tools) instead of an agent.
+  final bool skill;
+  final String id;
+
+  /// Tools other agents and skills already define, offered for reuse; null hides the button.
+  final Future<List<ReusableTool>> Function()? loadReusable;
+
+  /// Ids of the skills that exist, offered as one-tap suggestions in the agent form; null hides them.
+  final Future<List<String>> Function()? loadSkillIds;
 
   @override
   State<AgentBuilder> createState() => _AgentBuilderState();
@@ -71,6 +81,7 @@ class _AgentBuilderState extends State<AgentBuilder> {
     if (doc == null) {
       return const Center(child: Text('The JSON is not an object. Fix it in the JSON view, then come back.'));
     }
+    if (widget.skill) return _skillView(doc);
     final persona = AgentPersonaForm.read(doc);
     final guard = AgentGuardrailsForm.read(doc);
     final tools = readTools(doc);
@@ -124,26 +135,145 @@ class _AgentBuilderState extends State<AgentBuilder> {
         ),
         _section('Skills (published skill ids, one per line; added to the instructions and tools)'),
         _field('skills', readSkills(doc).join('\n'), 'Skill ids', (v) => _put(withSkills(_doc ?? doc, v.split('\n'))), lines: 2),
+        if (widget.loadSkillIds != null) _skillSuggestions(doc),
         _section('Tools'),
         for (var i = 0; i < tools.length; i++) _tool(doc, tools, i),
-        Wrap(
-          spacing: 8,
-          children: [
-            TextButton.icon(
-              onPressed: () => _put(withTools(_doc ?? doc, [...tools, AgentToolForm(name: _freshToolName(tools))]), rebuild: true),
-              icon: const Icon(Icons.add_rounded, size: 18),
-              label: const Text('Add tool'),
-            ),
-            TextButton.icon(
-              key: const ValueKey('add-knowledge-tool'),
-              onPressed: () => _put(withTools(_doc ?? doc, [...tools, knowledgeSearchTool('search_knowledge', 'my-knowledge')]), rebuild: true),
-              icon: const Icon(Icons.menu_book_rounded, size: 18),
-              label: const Text('Add knowledge search'),
-            ),
-          ],
-        ),
+        _addTools(doc),
         const SizedBox(height: 24),
       ],
+    );
+  }
+
+  Widget _skillView(Map<String, dynamic> doc) {
+    final tools = readTools(doc);
+    final ins = doc['instructions'] is String ? doc['instructions'] as String : '';
+    final hints = skillHints(doc);
+    return ListView(
+      children: [
+        _section('Basics'),
+        _field('name', doc['name'], 'Name (shown in the prompt as "Skill: name")', (v) => _put(withText(_doc ?? doc, 'name', v))),
+        _section('Instructions'),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: TextFormField(
+            key: ValueKey('instructions-$_epoch'),
+            initialValue: ins,
+            minLines: 12,
+            maxLines: 30,
+            style: const TextStyle(fontFamily: 'monospace', fontSize: 13),
+            decoration: InputDecoration(
+              labelText: 'Instructions (plain text or Markdown, appended to the agent\'s system prompt)',
+              helperText: '${ins.length} / $maxSkillInstructions characters',
+              alignLabelWithHint: true,
+              isDense: true,
+              border: const OutlineInputBorder(),
+            ),
+            onChanged: (v) => _put(withText(_doc ?? doc, 'instructions', v)),
+          ),
+        ),
+        for (final h in hints) Padding(padding: const EdgeInsets.only(bottom: 4), child: Text(h, style: const TextStyle(fontSize: 11, color: AppColors.warning))),
+        _preview(skillPreview(doc, widget.id)),
+        _section('Tools this skill gives the agent'),
+        const Padding(
+          padding: EdgeInsets.only(bottom: 8),
+          child: Text('Tool names must not clash with the agent\'s own or another skill\'s. Tools that need approval are run only after a person approves.',
+              style: TextStyle(fontSize: 11, color: AppColors.textMutedDark)),
+        ),
+        for (var i = 0; i < tools.length; i++) _tool(doc, tools, i),
+        _addTools(doc),
+        const SizedBox(height: 24),
+      ],
+    );
+  }
+
+  Widget _skillSuggestions(Map<String, dynamic> doc) {
+    return FutureBuilder<List<String>>(
+      key: ValueKey('skill-suggestions-$_epoch'),
+      future: widget.loadSkillIds!().catchError((Object _) => <String>[]),
+      builder: (context, snap) {
+        final chosen = readSkills(_doc ?? doc).toSet();
+        final ids = [for (final id in snap.data ?? const <String>[]) if (!chosen.contains(id)) id];
+        if (ids.isEmpty) return const SizedBox.shrink();
+        return Wrap(
+          spacing: 8,
+          runSpacing: 4,
+          children: [
+            for (final id in ids)
+              ActionChip(
+                key: ValueKey('skill-$id'),
+                avatar: const Icon(Icons.menu_book_outlined, size: 14),
+                label: Text(id),
+                onPressed: () => _put(withSkills(_doc ?? doc, [...readSkills(_doc ?? doc), id]), rebuild: true),
+              ),
+          ],
+        );
+      },
+    );
+  }
+
+  /// Add a blank tool, a ready-made suggestion, or a tool another agent or skill already defines.
+  Widget _addTools(Map<String, dynamic> doc) {
+    void add(AgentToolForm t) {
+      final cur = readTools(_doc ?? doc);
+      _put(withTools(_doc ?? doc, [...cur, uniqueTool(t, cur)]), rebuild: true);
+    }
+
+    return Wrap(
+      spacing: 8,
+      runSpacing: 4,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        TextButton.icon(
+          onPressed: () => add(AgentToolForm(name: _freshToolName(readTools(_doc ?? doc)))),
+          icon: const Icon(Icons.add_rounded, size: 18),
+          label: const Text('Add tool'),
+        ),
+        for (final s in toolSuggestions())
+          ActionChip(
+            key: ValueKey('suggest-${s.tool.type}'),
+            avatar: const Icon(Icons.auto_awesome_outlined, size: 14),
+            label: Text(s.label),
+            onPressed: () => add(s.tool),
+          ),
+        if (widget.loadReusable != null) _reuseButton(add),
+      ],
+    );
+  }
+
+  Widget _reuseButton(void Function(AgentToolForm) add) {
+    return TextButton.icon(
+      key: const ValueKey('reuse-tool'),
+      icon: const Icon(Icons.content_copy_rounded, size: 16),
+      label: const Text('Reuse existing tool'),
+      onPressed: () async {
+        List<ReusableTool> found;
+        try {
+          found = await widget.loadReusable!();
+        } catch (_) {
+          found = const [];
+        }
+        if (!mounted) return;
+        final picked = await showDialog<ReusableTool>(
+          context: context,
+          builder: (ctx) => SimpleDialog(
+            title: const Text('Reuse a tool'),
+            children: [
+              if (found.isEmpty)
+                const Padding(padding: EdgeInsets.all(16), child: Text('No other agent or skill defines a tool yet.'))
+              else
+                for (final r in found)
+                  SimpleDialogOption(
+                    onPressed: () => Navigator.pop(ctx, r),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('${r.tool.name}  (${r.tool.type})', style: const TextStyle(fontWeight: FontWeight.w600)),
+                      Text(r.source, style: const TextStyle(fontSize: 11, color: AppColors.textMutedDark)),
+                    ]),
+                  ),
+            ],
+          ),
+        );
+        if (picked != null) add(picked.tool);
+      },
     );
   }
 
@@ -184,7 +314,7 @@ class _AgentBuilderState extends State<AgentBuilder> {
           Row(children: [
             Expanded(child: _field('tool$i-name', t.name, 'Tool name', (v) => update(AgentToolForm(name: v.trim(), type: t.type, description: t.description, config: t.config, needsApproval: t.needsApproval)))),
             const SizedBox(width: 12),
-            Expanded(child: _field('tool$i-type', t.type, 'Connector type (http, mcp, ...)', (v) => update(AgentToolForm(name: t.name, type: v, description: t.description, config: t.config, needsApproval: t.needsApproval)))),
+            Expanded(child: _typeField(i, t, (v) => update(AgentToolForm(name: t.name, type: v, description: t.description, config: t.config, needsApproval: t.needsApproval)))),
             IconButton(
               tooltip: 'Remove tool',
               icon: const Icon(Icons.delete_outline_rounded, size: 18),
@@ -209,6 +339,25 @@ class _AgentBuilderState extends State<AgentBuilder> {
           ),
           for (final h in hints) Padding(padding: const EdgeInsets.only(top: 4), child: Text(h, style: const TextStyle(fontSize: 11, color: AppColors.warning))),
         ]),
+      ),
+    );
+  }
+
+  /// The connector type with the built-in types as suggestions; any other type name is still accepted.
+  Widget _typeField(int i, AgentToolForm t, void Function(String) onChanged) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Autocomplete<String>(
+        key: ValueKey('tool$i-type-$_epoch'),
+        initialValue: TextEditingValue(text: t.type),
+        optionsBuilder: (v) => knownConnectorTypes.where((c) => c.contains(v.text.trim().toLowerCase())),
+        onSelected: onChanged,
+        fieldViewBuilder: (context, controller, focus, onSubmit) => TextField(
+          controller: controller,
+          focusNode: focus,
+          decoration: const InputDecoration(labelText: 'Connector type (http, mcp, ...)', isDense: true, border: OutlineInputBorder()),
+          onChanged: onChanged,
+        ),
       ),
     );
   }

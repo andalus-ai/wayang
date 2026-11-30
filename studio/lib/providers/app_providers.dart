@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../data/agent_form.dart';
 import '../data/api_client.dart';
 import '../data/feedback_model.dart';
 import '../data/wayang_repository.dart';
@@ -39,6 +40,22 @@ final projectsProvider = FutureProvider.autoDispose<List<Project>>((ref) {
 final definitionsProvider = FutureProvider.autoDispose.family<List<DefinitionSummary>, DefinitionKind>((ref, kind) {
   final project = ref.watch(activeProjectIdProvider);
   return ref.watch(repositoryProvider).listDefinitions(kind, projectId: project);
+});
+
+/// Tools already defined by published or draft agents and skills (at most 25 of each), for reuse in the skill and agent forms.
+/// A document that cannot be loaded is skipped: this is a convenience, never a blocker.
+final reusableToolsProvider = FutureProvider.autoDispose<List<ReusableTool>>((ref) async {
+  final repo = ref.watch(repositoryProvider);
+  final docs = <String, Map<String, dynamic>>{};
+  for (final kind in [DefinitionKind.skill, DefinitionKind.agent]) {
+    final list = await repo.listDefinitions(kind, projectId: ref.watch(activeProjectIdProvider)).catchError((Object _) => <DefinitionSummary>[]);
+    for (final s in list.take(25)) {
+      try {
+        docs['${kind.path} ${s.id}'] = (await repo.loadForEditing(kind, s.id)).document;
+      } catch (_) {}
+    }
+  }
+  return reusableTools(docs);
 });
 
 /// A fixed, platform-level navigation section. Plugin-owned sections (Process Designer, Decision Tables, Agents)
