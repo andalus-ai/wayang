@@ -3,6 +3,7 @@ import 'dart:convert';
 import '../models/bpmn.dart';
 import '../models/dmn.dart';
 import '../models/wayang.dart';
+import 'agent_form.dart' show ToolTypeInfo;
 import 'api_client.dart';
 import 'bpmn_mapper.dart';
 import 'dmn_mapper.dart';
