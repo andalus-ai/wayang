@@ -655,6 +655,24 @@ class PublishTest {
     }
 
     @Test
+    @SuppressWarnings("unchecked")
+    void aConnectorOnlyASkillsToolUsesIsWiredInAndBringsItsModule() {
+        Map<String, Object> m = (Map<String, Object>) Json.read(bundle(false, true, "Skilled"));
+        List<Object> defs = (List<Object>) m.get("definitions");
+        defs.add(Map.of("kind", "SKILL", "id", "ops", "publishedVersion", 1, "document", Map.of("id", "ops", "instructions", "Tell the team.",
+                "tools", List.of(Map.of("name", "tell", "type", "slack", "config", Map.of("botToken", "${secret:SLACK_BOT_TOKEN}")),
+                        Map.of("name", "draw", "type", "image-generate", "config", Map.of("model", "m", "apiKey", "${secret:IMAGE_API_KEY}"))))));
+        defs.add(Map.of("kind", "AGENT", "id", "helper", "publishedVersion", 1, "document", Map.of("id", "helper", "model", "ollama/x", "skills", List.of("ops"))));
+        for (ReleaseOptions o : List.of(OPTS, GAM)) {
+            var p = Publisher.generate(Json.write(m), o);
+            assertEquals(List.of("image-generate", "slack"), p.connectors().stream().sorted().toList(), o.target().toString());
+            assertTrue(p.components().contains("wayang.multimodal.image-generate"), p.components().toString());
+            assertTrue(text(p, "pom.xml").contains("wayang-multimodal") && text(p, "pom.xml").contains("wayang-connectors"));
+            assertFalse(text(p, "pom.xml").contains("${secret"), "no secret value or reference lands in the build file");
+        }
+    }
+
+    @Test
     void aProfileRefusesReleasesThatNeedAFeatureItLacks() {
         ReleaseOptions integration = ReleaseOptions.of(Map.of("target", "GAMELAN", "profile", "integration"), "my-release", "0.0.1");
         assertEquals("integration", integration.profile());

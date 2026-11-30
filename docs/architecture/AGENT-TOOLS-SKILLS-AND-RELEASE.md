@@ -229,11 +229,11 @@ The existing release path already carries published AGENT/SKILL definitions; `Sk
 | Capability | Current state |
 |---|---|
 | Registered connector types exposed as tool types | Implemented via `ToolCatalog` and `GET /api/v1/catalog/tools` |
-| Built-in tool authoring metadata | Implemented for HTTP and MCP starting templates |
+| Built-in tool authoring metadata | Implemented for `http`, `graphql`, `mcp`, `slack`, `telegram`, `github`, `smtp`, `resend`, `notion` (and `rag-search` from the knowledge extension); other connectors are listed by name only. Templates for tools with outward side effects start with `needsApproval`; allow-lists and ids are placeholders the author must replace |
 | Tools declared directly on agents and skills | Implemented |
 | Skill instruction and tool expansion into agent | Implemented and covered by unit/release tests |
 | Published AGENT/SKILL definitions in release bundle | Implemented |
-| Connector type wiring for agent tools in release | Documented as implemented; see `docs/RELEASE.md` |
+| Connector type wiring for agent tools in release | Implemented for AGENT and SKILL tools, including a connector from an optional module (`PublishTest`: a skill's `slack` and `image-generate` tools put the connectors and the module in the generated project, both targets); see `docs/RELEASE.md`. A tool type that is not a registered connector is skipped silently by the release compiler today |
 | Connected-account operation discovery with granted-scope filtering | Planned |
 | Stable operation-level references and schema/version pinning | Planned |
 | Skill-to-tool requirement resolution and binding UI | Planned |

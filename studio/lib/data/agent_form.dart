@@ -347,7 +347,7 @@ class ToolTypeInfo {
       final config = t['config'] is Map ? Map<String, dynamic>.from(t['config'] as Map) : <String, dynamic>{};
       final params = t['parameters'];
       if (params is Map && params.isNotEmpty) config['parameters'] = Map<String, dynamic>.from(params);
-      template = AgentToolForm(name: t['name'] as String, type: j['type'] as String, description: _text(t['description']), config: config);
+      template = AgentToolForm(name: t['name'] as String, type: j['type'] as String, description: _text(t['description']), config: config, needsApproval: t['needsApproval'] == true);
     }
     return ToolTypeInfo(
       type: j['type'] as String,
