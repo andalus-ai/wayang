@@ -103,13 +103,13 @@ The editor lifecycle, graph/decision models, providers, server validation, persi
 
 ## M27 follow-up — low-risk legacy call sites
 
-Implemented in the M27 WDS cleanup:
+Implemented on the M26-stacked branch:
 
 - `studio/lib/features/runs/runs_screen.dart`: the selected run detail panel changes from `SurfacePanel` to `WdsSurface`. This is a direct adapter substitution; padding and child composition are unchanged.
 - `studio/lib/features/bpmn/bpmn_screen.dart`: the no-process state changes from `EmptyState` to `WdsEmptyState`. The existing icon, title and explanatory message are preserved as WDS icon/title/description.
 - `runs_screen_wds_test.dart` now asserts that the selected detail view includes a WDS surface.
 - `bpmn_screen_wds_test.dart` covers the empty process catalog state.
 
-No further `StatusPill` migration is included. GitHub code search returned no indexed matches for that symbol, which is not sufficient evidence to claim there are no remaining callers. The M26 DMN change replaces its verified caller; any other caller requires a complete local source census before semantic remapping.
+No further `StatusPill` migration is included. The GitHub code-search endpoint returned no indexed matches for that symbol, which is not sufficient evidence to claim there are no remaining callers. The M26 DMN change replaces its verified caller; any other caller requires a complete local source census before semantic remapping.
 
-This is a focused call-site cleanup, not a repository-wide zero-legacy claim. A full local `rg` census remains required.
+The M26 CI run was still active when inspected. Its Andalus dependency-install job failed because Maven Central returned HTTP 429 while resolving `maven-enforcer-plugin:3.5.0`; this is an external rate-limit failure, not a Flutter/WDS compile result. The Studio job had progressed to `flutter test` and was still running at the last check. No overall CI pass is claimed.

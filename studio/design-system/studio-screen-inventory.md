@@ -434,4 +434,4 @@ Two remaining low-risk adapter call sites identified by the measured audit have 
 
 The Runs polling/WebSocket providers, status mapping, run selection, copy/report actions and detail rendering remain feature-owned. BPMN diagram selection, unsaved-change reporting, shortcuts, editor controller, canvas, palette and inspector remain feature-owned.
 
-The BPMN screen remains a built-in plugin-contributed destination, not a static `_platformScreenBuilders` entry.
+The static navigation inventory continues to list BPMN as a plugin-contributed destination; the screen itself is a built-in plugin contribution and is not a static `_platformScreenBuilders` entry.
