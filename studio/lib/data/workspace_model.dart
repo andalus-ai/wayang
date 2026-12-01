@@ -408,6 +408,7 @@ class ReleasePlan {
     required this.files,
     required this.notes,
     required this.bundleSha256,
+    this.dependencyGraph = const {},
   });
 
   final String target;
@@ -422,6 +423,14 @@ class ReleasePlan {
   final List<String> files;
   final List<String> notes;
   final String bundleSha256;
+
+  /// Auditable, schema-versioned project graph returned by the publisher.
+  final Map<String, dynamic> dependencyGraph;
+
+  List<dynamic> get definitionReferences => dependencyGraph['references'] is List ? dependencyGraph['references'] as List : const [];
+  List<dynamic> get externalReferences => dependencyGraph['externalReferences'] is List ? dependencyGraph['externalReferences'] as List : const [];
+  List<dynamic> get componentEdges => dependencyGraph['edges'] is List ? dependencyGraph['edges'] as List : const [];
+  List<dynamic> get graphDefinitions => dependencyGraph['definitions'] is List ? dependencyGraph['definitions'] as List : const [];
 
   static List<String> _strings(Object? o) => o is List ? [for (final x in o) '$x'] : const [];
 
@@ -438,12 +447,13 @@ class ReleasePlan {
         files: _strings(j['files']),
         notes: _strings(j['notes']),
         bundleSha256: '${j['bundleSha256'] ?? ''}',
+        dependencyGraph: j['dependencyGraph'] is Map ? Map<String, dynamic>.from(j['dependencyGraph'] as Map) : const {},
       );
 
   /// One line for the card.
   String get summary =>
       '${processes.length} process(es), ${components.length} component(s), ${connectors.isEmpty ? 'no connectors' : 'connectors: ${connectors.join(', ')}'}, '
-      '${requiredSecrets.length} secret(s), ${requiredConfig.length} setting(s)';
+      '${requiredSecrets.length} secret(s), ${requiredConfig.length} setting(s), ${definitionReferences.length} definition link(s)';
 
   String get zipName => '$artifactId-$version.zip';
 }
