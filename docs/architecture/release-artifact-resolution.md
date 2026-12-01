@@ -26,7 +26,7 @@ flowchart LR
   L --> M
 ```
 
-The graph contains sorted definition records, their direct component roots, the full locked component inventory, explicit component dependency edges, selected connector names, the component-lock digest, and its own SHA-256 digest. It contains no workflow payloads, secret values, or Studio editor dependencies.
+The graph contains sorted definition records, their direct component roots, the full locked component inventory, explicit component dependency edges, selected connector names, trigger identity/type/source/provider metadata, the component-lock digest, and its own SHA-256 digest. Trigger metadata is descriptive; trigger-specific packaging requirements remain handled by the publisher's trigger analysis. The graph contains no workflow payloads, secret values, or Studio editor dependencies.
 
 The lock currently covers **internal Wayang artifacts only**. It does not resolve external Maven dependencies, repository metadata, classifiers, exclusions, optional scopes, or dependency-management/BOM mediation. It is therefore not a complete Maven lockfile or SBOM.
 
