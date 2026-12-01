@@ -59,6 +59,12 @@ public final class HttpService implements AutoCloseable {
     private ScheduledExecutorService ticker;
     private ThreadPoolExecutor pool;
     private ReleaseTriggers triggers; // nullable
+    private final ServiceMetrics metrics = new ServiceMetrics();
+    private final java.util.concurrent.atomic.AtomicInteger inFlight = new java.util.concurrent.atomic.AtomicInteger();
+    private volatile boolean draining;
+    private java.util.function.Consumer<String> logger; // nullable: no log
+    private java.time.Duration grace = java.time.Duration.ofSeconds(20);
+    private static final java.util.regex.Pattern REQUEST_ID = java.util.regex.Pattern.compile("[A-Za-z0-9._-]{1,64}");
 
     /** @param apiKey null or blank means no authentication (loopback only) */
     public HttpService(ReleaseEngine rt, String apiKey, InetSocketAddress bind, int maxBodyBytes) {
@@ -76,6 +82,43 @@ public final class HttpService implements AutoCloseable {
     public HttpService withTriggers(ReleaseTriggers t) {
         this.triggers = t;
         return this;
+    }
+
+    /**
+     * One JSON line per request (and per error) to {@code sink}: time, request id, method, path without query, status and duration.
+     * Never the query, headers, body or exception message (those can carry secrets); a 500 logs the exception class and request id only.
+     */
+    public HttpService withLog(java.util.function.Consumer<String> sink) {
+        this.logger = sink;
+        return this;
+    }
+
+    /** How long {@link #close()} waits for requests in flight before interrupting them (0 to 300 seconds; default 20). */
+    public HttpService withShutdownGrace(java.time.Duration d) {
+        this.grace = d.isNegative() ? java.time.Duration.ZERO : d.compareTo(java.time.Duration.ofSeconds(300)) > 0 ? java.time.Duration.ofSeconds(300) : d;
+        return this;
+    }
+
+    /** Stops accepting new runs and webhooks and reports not ready; requests in flight are untouched. {@link #close()} does this first. */
+    void beginDrain() {
+        draining = true;
+    }
+
+    private void log(String level, String msg, Map<String, Object> fields) {
+        java.util.function.Consumer<String> sink = logger;
+        if (sink == null) {
+            return;
+        }
+        Map<String, Object> line = new LinkedHashMap<>();
+        line.put("ts", java.time.Instant.now().toString());
+        line.put("level", level);
+        line.put("msg", msg);
+        line.putAll(fields);
+        try {
+            sink.accept(Json.write(line));
+        } catch (RuntimeException e) {
+            // logging must never break a request
+        }
     }
 
     public synchronized HttpService start() throws IOException {
@@ -96,7 +139,8 @@ public final class HttpService implements AutoCloseable {
             try {
                 rt.fireDueTimers();
             } catch (RuntimeException e) {
-                // a failing timer must not stop the ticker
+                // a failing timer must not stop the ticker, but it must not vanish either
+                log("warn", "timer-failed", Map.of("error", e.getClass().getName()));
             }
         }, 1, 1, TimeUnit.SECONDS);
         return this;
@@ -108,14 +152,25 @@ public final class HttpService implements AutoCloseable {
 
     @Override
     public synchronized void close() {
+        beginDrain(); // /readyz now says 503, new runs and webhooks are refused, requests already in flight finish
         if (ticker != null) {
             ticker.shutdownNow();
         }
         if (triggers != null) {
             triggers.close();
         }
+        long deadline = System.nanoTime() + grace.toNanos();
+        try {
+            while (inFlight.get() > 0 && System.nanoTime() < deadline) {
+                Thread.sleep(25);
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+        int left = inFlight.get();
+        log(left == 0 ? "info" : "warn", left == 0 ? "drained" : "drain-timeout", Map.of("inFlight", left));
         if (server != null) {
-            server.stop(1);
+            server.stop(0);
         }
         if (pool != null) {
             pool.shutdownNow();
@@ -125,9 +180,20 @@ public final class HttpService implements AutoCloseable {
     // ------------------------------------------------------------------ routing
 
     private void handle(HttpExchange ex) throws IOException {
+        long t0 = System.nanoTime();
+        inFlight.incrementAndGet();
+        String path = ex.getRequestURI().getPath();
+        String m = ex.getRequestMethod();
+        String rid = ex.getRequestHeaders().getFirst("X-Request-Id");
+        if (rid == null || !REQUEST_ID.matcher(rid).matches()) {
+            rid = java.util.UUID.randomUUID().toString();
+        }
+        ex.getResponseHeaders().set("X-Request-Id", rid);
         try {
-            String path = ex.getRequestURI().getPath();
-            String m = ex.getRequestMethod();
+            if (draining && (path.startsWith("/v1/") || path.startsWith("/hooks/"))) {
+                ex.getResponseHeaders().set("Retry-After", "1");
+                throw new Http(503, "Shutting down");
+            }
             if (path.equals("/healthz")) {
                 only(ex, m, "GET");
                 send(ex, 200, Map.of("status", "UP"));
@@ -135,7 +201,23 @@ public final class HttpService implements AutoCloseable {
                 only(ex, m, "GET");
                 int missing = rt.missingSecrets().size();
                 boolean ready = missing == 0 && rt.ready();
-                send(ex, ready ? 200 : 503, Map.of("ready", ready, "missingSecrets", missing));
+                boolean up = ready && !draining;
+                send(ex, up ? 200 : 503, Map.of("ready", up, "missingSecrets", missing, "draining", draining));
+            } else if (path.equals("/metrics")) {
+                only(ex, m, "GET");
+                if (!authorised(ex)) {
+                    ex.getResponseHeaders().set("WWW-Authenticate", "Bearer");
+                    throw new Http(401, "Missing or wrong API key");
+                }
+                int missing = rt.missingSecrets().size();
+                byte[] b = metrics.render(new ServiceMetrics.Gauges(inFlight.get(), pool == null ? 0 : pool.getQueue().size(), missing == 0 && rt.ready() && !draining,
+                        draining, missing, buildInfo())).getBytes(StandardCharsets.UTF_8);
+                ex.getResponseHeaders().set("Content-Type", "text/plain; version=0.0.4; charset=utf-8");
+                ex.getResponseHeaders().set("Cache-Control", "no-store");
+                ex.sendResponseHeaders(200, b.length);
+                try (OutputStream o = ex.getResponseBody()) {
+                    o.write(b);
+                }
             } else if (path.startsWith("/hooks/")) {
                 hook(ex, m, path.substring(7));
             } else if (path.startsWith("/v1/")) {
@@ -152,10 +234,32 @@ public final class HttpService implements AutoCloseable {
         } catch (ReleaseEngine.Unavailable u) {
             send(ex, 503, Map.of("error", u.getMessage()));
         } catch (RuntimeException e) {
+            log("error", "internal-error", Map.of("requestId", rid, "error", e.getClass().getName()));
             send(ex, 500, Map.of("error", "Internal error"));
         } finally {
+            int status = ex.getResponseCode();
+            long took = System.nanoTime() - t0;
             ex.close();
+            inFlight.decrementAndGet();
+            metrics.record(ServiceMetrics.route(path), m, status, took);
+            if (!path.equals("/healthz") && !path.equals("/readyz") && !path.equals("/metrics")) {
+                Map<String, Object> f = new LinkedHashMap<>();
+                f.put("requestId", rid);
+                f.put("method", m);
+                f.put("path", path.length() > 200 ? path.substring(0, 200) : path);
+                f.put("status", status);
+                f.put("durationMs", took / 1_000_000);
+                log("info", "request", f);
+            }
         }
+    }
+
+    private static Map<String, String> buildInfo() {
+        Map<String, String> info = new LinkedHashMap<>();
+        Map<String, Object> id = identity();
+        info.put("target", String.valueOf(id.getOrDefault("target", "standalone")).toLowerCase());
+        info.put("wayang_version", String.valueOf(id.getOrDefault("wayangVersion", "unknown")));
+        return info;
     }
 
     /** Webhooks carry their own authentication (shared secret or provider signature), not the API key. */

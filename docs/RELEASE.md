@@ -24,7 +24,7 @@ The input is the project's workspace bundle (see `docs/WORKSPACE.md`) built in *
 * **enabled triggers only** (switched-off ones are dropped, no design-time secret hashes), **no secret values** (only `${secret:NAME}` references), **only the settings the definitions refer to**
   (tenant-wide settings nothing uses are left out), nothing that ties it to this server (no project id).
 
-The publisher resolves each process element to a stable component ID and expands the exact dependency closure from the profile-filtered registry. The component lock is dependency-first, sorted and SHA-256 digested; the digest and component IDs are repeated in release metadata. This is a component contract lock, not yet a full Maven artifact/JAR closure.
+The publisher resolves each process element to a stable component ID and expands the exact dependency closure from the profile-filtered registry. The component lock is dependency-first, sorted and SHA-256 digested; the digest and component IDs are repeated in release metadata. A project dependency graph additionally attributes direct component roots to each published definition and records the resolved component edges; its digest is included in release metadata and it is bound to the component lock digest. This is a component contract graph, not yet a full Maven artifact/JAR closure.
 
 The output is deterministic: the same bundle and options give a byte-identical zip (sorted entries, fixed timestamps), so a release
 can be compared and reproduced.
@@ -68,6 +68,14 @@ POST /v1/tasks/{token}/complete        {"outputs": {...}}
 
 Everything under `/v1` needs `Authorization: Bearer <WAYANG_API_KEY>` (or `WAYANG_API_KEY_FILE`), compared in constant time.
 Without a key it starts only on loopback. Bodies are capped (1 MB), must be JSON objects, and errors never carry a stack trace.
+
+### Operating the service
+
+* **Request ids.** Every response carries `X-Request-Id` (the caller's, if it is 1-64 letters, digits, `.`, `_`, `-`; otherwise a generated one). Pass the same id from your gateway to correlate.
+* **Logs.** One JSON line per request on stderr: `ts, level, msg, requestId, method, path, status, durationMs`. Never the query string, headers, body, API key or an exception message (those can carry secrets). An unexpected error logs `internal-error` with the exception class and request id, and the caller gets `500 Internal error`. Probes and `/metrics` are not logged. `WAYANG_ACCESS_LOG=off` silences all of it.
+* **Metrics.** `GET /metrics` (Prometheus text format; needs the API key like `/v1`, so scrape it with a bearer token): `wayang_http_requests_total{route,method,code}`, `wayang_http_request_duration_seconds` (histogram), `wayang_http_in_flight_requests`, `wayang_http_queue_size`, `wayang_ready`, `wayang_draining`, `wayang_missing_secrets` (a count, never names), `wayang_uptime_seconds`, `jvm_memory_heap_used_bytes`, `jvm_threads_live`, `wayang_build_info`. Labels are bounded by construction: routes are a fixed set (`v1_runs`, `v1_agents`, ... `other`), never a path or id.
+* **Graceful shutdown.** On SIGTERM `/readyz` turns 503 (`"draining": true`) while `/healthz` stays 200, new `/v1` and `/hooks` requests are refused with `503` and `Retry-After: 1` (a provider retries a webhook), and requests already running get `WAYANG_SHUTDOWN_GRACE_SECONDS` (default 20, at most 300) to finish before they are interrupted. The generated `deploy/kubernetes.yaml` matches this: `terminationGracePeriodSeconds: 40`, a 5-second `preStop` sleep (Kubernetes 1.30+) so the Service stops routing first, a `startupProbe`, `seccompProfile: RuntimeDefault` and all capabilities dropped.
+* **Not done yet:** distributed tracing (W3C `traceparent` is not propagated or exported), per-API-key rate limits, TLS in the service itself (terminate it at the ingress), an audit trail of who started which run, and durable runs for the SERVICE target (runs are in memory there: use STANDALONE with `WAYANG_STATE_DIR` or the GAMELAN target).
 
 ## Limits you should know about
 
@@ -117,6 +125,8 @@ Enabled triggers of the project travel in the bundle and are served by the gener
 Limits: poll cursors are per process (one replica only, or each replica polls the same source and runs every event); webhook runs are in memory like all runs; nothing here has run against real Slack, WhatsApp, GitHub, Telegram, Gmail or IMAP. Only a local RSS feed and a local webhook caller were used in the tests.
 
 ## The GAMELAN target (durable runs)
+
+> **Quarkus versions.** The Wayang server itself (`wayang-api-rest`) runs on Quarkus 4.0.1. A generated GAMELAN release defaults to `quarkusVersion` 3.32.2 on purpose: it embeds the Gamelan 0.1.1 jars, which are built against Quarkus 3.32.2 and Jackson 2, and Quarkus 4 moved REST to Jackson 3 (`tools.jackson`) and no longer provides the Jackson 2 `ObjectMapper` bean they inject. The server carries a small bridge (`LegacyJacksonProducer`) for that; a generated release does not, so keep its default until Gamelan itself is upgraded, then change `DEFAULT_QUARKUS_VERSION`. Standalone and service releases are JDK-only and not affected.
 
 `target: GAMELAN` generates a **Quarkus** project instead of a plain jar. Its runs are Gamelan's, so they survive a restart of the
 service; everything else is the same API (`/v1/...`, `/hooks/<id>`, `/healthz`, `/readyz`) and the same triggers.
