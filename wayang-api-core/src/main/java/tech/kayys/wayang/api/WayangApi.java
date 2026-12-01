@@ -148,9 +148,11 @@ public final class WayangApi {
         }
         checkSize(doc);
         Studio.check(doc);
-        List<String> schemaErrors = descriptor.validate(Studio.executable(doc));
+        Map<String, Object> copy = new LinkedHashMap<>(doc);
+        copy.put("id", id);
+        List<String> schemaErrors = descriptor.validate(Studio.executable(copy));
         if (!schemaErrors.isEmpty()) throw ApiException.badRequest("Definition does not match " + apiVersion + ": " + String.join("; ", schemaErrors));
-        String projectId = Studio.projectId(doc);
+        String projectId = Studio.projectId(copy);
         requireIn(p, Permission.DEFINITION_WRITE, projectId);
         StoredDefinition existing = store.getDraft(p.tenantId(), apiVersion, id)
                 .or(() -> store.getLatest(p.tenantId(), apiVersion, id)).orElse(null);
@@ -160,8 +162,6 @@ public final class WayangApi {
         if (projectId != null && projects.get(p.tenantId(), projectId).isEmpty()) {
             throw ApiException.badRequest("Unknown project '" + projectId + "'");
         }
-        Map<String, Object> copy = new LinkedHashMap<>(doc);
-        copy.put("id", id);
         return store.putDraft(p.tenantId(), apiVersion, id, copy, expectedRevision, p.userId(), clock.instant());
     }
 
