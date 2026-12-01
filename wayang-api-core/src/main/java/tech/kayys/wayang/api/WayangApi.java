@@ -375,11 +375,10 @@ public final class WayangApi {
         if (projects.get(p.tenantId(), id).isEmpty()) {
             throw ApiException.notFound("Project '" + id + "'");
         }
-        for (DefinitionKind k : DefinitionKind.values()) {
-            if (store.list(p.tenantId(), k).stream().anyMatch(d -> id.equals(d.projectId()))) {
-                throw new ApiException(ApiException.Code.CONFLICT, "Project '" + id + "' still contains " + k.name().toLowerCase()
-                        + " definitions; move or delete them first");
-            }
+        if (store.referencesProject(p.tenantId(), id)) {
+            throw new ApiException(ApiException.Code.CONFLICT,
+                    "Project '" + id + "' is still referenced by one or more drafts or published definition versions; "
+                            + "move or delete the drafts and remove retained published references before deleting the project");
         }
         projects.delete(p.tenantId(), id);
     }
