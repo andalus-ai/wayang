@@ -68,7 +68,9 @@ The legacy `DefinitionKind` enum remains the persistence/API compatibility vocab
 
 The registry exposes stable namespaced identifiers (`wayang.process/v1`, `wayang.agent/v1`, and so on), resolves legacy enum aliases, validates documents against registered JSON schemas, and discovers trusted provider implementations through Java `ServiceLoader`. Duplicate type identifiers and duplicate provider IDs fail fast. Descriptors take a deep immutable schema snapshot.
 
-**Status: partial foundation implemented.** `DefinitionStore`, `StoredDefinition`, REST contracts and JDBC keys still use `DefinitionKind`; therefore a third-party type can be registered and validated but cannot yet be persisted end-to-end through the existing definition APIs. The next M1.3 slice must introduce a string-based canonical type identifier at the persistence boundary, preserve enum overloads/adapters, and define migration/unknown-type behavior before advertising custom document kinds as fully supported. Provider discovery loads trusted code from the deployment classpath; it is not a remote marketplace installer.
+**Status: persistence bridge implemented in the M1.3 follow-up.** `StoredDefinition` and `DefinitionSummary` now expose canonical `apiVersion` while retaining legacy constructors. `DefinitionStore` has canonical type-ID overloads; built-in enum methods remain intact. In-memory and JDBC stores persist extension types, and JDBC uses separate `wayang_typed_definition_draft` / `wayang_typed_definition_version` tables so existing enum-backed tables and installations are not rewritten. `WayangApi` and `/api/v1/typed-definitions` expose tenant/project-authorized draft, publish, list and version operations with registered-schema validation. The old `/api/v1/definitions/{kind}` routes remain compatible. The shared store contract now exercises extension round-trips.
+
+This does not yet make an extension type executable: a capability pack still needs its own compiler/validator/execution adapter and Studio designer contribution. Provider discovery loads trusted code from the deployment classpath; it is not a remote marketplace installer. JDBC schema initialization must apply the updated `schema-definitions.sql` so the two typed tables exist.
 
 ### 3.3 One palette currently describes BPMN elements
 
@@ -272,7 +274,7 @@ Do not replace all current models in one migration. Introduce compatible seams i
 - Moving Gamelan, Andalus or Iket responsibilities into Wayang's neutral core.
 - Changing Community edition into a distributed deployment.
 
-The next implementation slice is the **M1.3 persistence bridge**: introduce canonical namespaced type IDs in the definition store and JDBC schema while preserving `DefinitionKind` compatibility methods. Do not mark custom document kinds end-to-end supported until draft, publish, list, REST and JDBC paths all round-trip the same `apiVersion`.
+The next foundation slice is **M1.4 — neutral node and typed-port descriptor registry**. It should reuse the same trusted capability-pack discovery boundary, define stable node type IDs and schema references, and keep BPMN's existing `NodeCatalog` as a BPMN-specific implementation rather than replacing it with a universal canvas catalog.
 
 
 ## 9. Extension ecosystem dependency
