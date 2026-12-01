@@ -78,7 +78,7 @@ final class ProjectDependencyGraph {
             definitionsByKey.put(definition.kind() + ":" + definition.id(), definition);
         }
         for (ReleaseBundle.Definition definition : bundle.definitions()) {
-            if (definition.kind().equals("AGENT")) {
+            if (definition.kind().equals("AGENT") || definition.kind().equals("SKILL")) {
                 Object rawSkills = definition.document().get("skills");
                 if (rawSkills instanceof List<?> skills) {
                     for (Object rawSkill : skills) {
