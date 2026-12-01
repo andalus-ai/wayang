@@ -130,4 +130,44 @@ class GraphStoreTest {
         assertEquals(1, store.findEntity("tenant-a", "policies", "sales").orElseThrow().evidence().size());
     }
 
+    @Test
+    void authorizedTraversalDoesNotCrossDeniedIntermediateEntities() {
+        InMemoryGraphStore store = new InMemoryGraphStore();
+        store.upsertGraph(
+                List.of(entity("tenant-a", "seed", "Seed"), entity("tenant-a", "private", "Private"),
+                        entity("tenant-a", "public", "Public")),
+                List.of(relation("tenant-a", "seed-private", "seed", "private", "LINKS_TO"),
+                        relation("tenant-a", "private-public", "private", "public", "LINKS_TO")));
+        GraphTraversalPolicy policy = new GraphTraversalPolicy() {
+            @Override public boolean allowEntity(KnowledgeEntity value) { return !value.id().equals("private"); }
+            @Override public boolean allowRelationship(KnowledgeRelationship value) { return true; }
+        };
+        GraphTraversalResult result = store.traverse(new GraphQuery("tenant-a", "policies",
+                Set.of("seed"), GraphQuery.Direction.OUTGOING, Set.of(), 3, 20, 20), policy);
+        assertEquals(List.of("seed"), result.entities().stream().map(KnowledgeEntity::id).toList());
+        assertTrue(result.relationships().isEmpty());
+        assertFalse(result.truncated());
+    }
+
+    @Test
+    void authorizedTraversalFiltersDeniedRelationshipsBeforeFollowingThem() {
+        InMemoryGraphStore store = new InMemoryGraphStore();
+        store.upsertGraph(
+                List.of(entity("tenant-a", "seed", "Seed"), entity("tenant-a", "allowed", "Allowed"),
+                        entity("tenant-a", "blocked", "Blocked")),
+                List.of(relation("tenant-a", "allowed-edge", "seed", "allowed", "LINKS_TO"),
+                        relation("tenant-a", "blocked-edge", "seed", "blocked", "LINKS_TO")));
+        GraphTraversalPolicy policy = new GraphTraversalPolicy() {
+            @Override public boolean allowEntity(KnowledgeEntity value) { return true; }
+            @Override public boolean allowRelationship(KnowledgeRelationship value) {
+                return !value.id().equals("blocked-edge");
+            }
+        };
+        GraphTraversalResult result = store.traverse(new GraphQuery("tenant-a", "policies",
+                Set.of("seed"), GraphQuery.Direction.OUTGOING, Set.of(), 1, 20, 20), policy);
+        assertEquals(Set.of("seed", "allowed"), result.entities().stream().map(KnowledgeEntity::id)
+                .collect(java.util.stream.Collectors.toSet()));
+        assertEquals(List.of("allowed-edge"), result.relationships().stream()
+                .map(KnowledgeRelationship::id).toList());
+    }
 }
