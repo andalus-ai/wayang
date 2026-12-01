@@ -229,7 +229,7 @@ The existing release path already carries published AGENT/SKILL definitions; `Sk
 | Capability | Current state |
 |---|---|
 | Registered connector types exposed as tool types | Implemented via `ToolCatalog` and `GET /api/v1/catalog/tools` |
-| Built-in tool authoring metadata | Implemented for `http`, `graphql`, `mcp`, `slack`, `telegram`, `github`, `smtp`, `resend`, `notion` (and `rag-search` from the knowledge extension); other connectors are listed by name only. Templates for tools with outward side effects start with `needsApproval`; allow-lists and ids are placeholders the author must replace |
+| Built-in tool authoring metadata | Implemented for `http`, `graphql`, `mcp`, `slack`, `teams`, `discord`, `telegram`, `twilio`, `github`, `linear`, `smtp`, `resend`, `gmail` (search), `notion`, `airtable`, `todoist`, `trello` (and `rag-search` from the knowledge extension); other connectors are listed by name only. Templates for tools with outward side effects start with `needsApproval`; allow-lists and ids are placeholders the author must replace |
 | Tools declared directly on agents and skills | Implemented |
 | Skill instruction and tool expansion into agent | Implemented and covered by unit/release tests |
 | Published AGENT/SKILL definitions in release bundle | Implemented |
