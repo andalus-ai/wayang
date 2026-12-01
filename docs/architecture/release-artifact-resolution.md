@@ -38,8 +38,9 @@ The generated POM still uses its existing target-specific dependency declaration
 
 ## Next steps
 
-1. Extend definition-level attribution to reusable agent, skill, decision and pipeline references where those references select runtime capabilities beyond the BPMN element roots.
-2. Add explicit artifact contribution metadata for third-party extensions, without coupling runtime SPI to Maven.
+1. Extend definition-level attribution for DMN decision references, nested EIP pipelines/processors, and storage/RAG backend and embedding/retrieval bindings.
+2. Add publish-time blocking policy for unresolved required references and reconcile agent tool connector types with selected connector implementations and component roots.
+3. Add explicit artifact contribution metadata for third-party extensions, without coupling runtime SPI to Maven.
 4. Parse effective Maven POM models (including dependency management, exclusions, scopes, optional dependencies, and classifiers) rather than maintaining a hand-copied graph.
 5. Reconcile the resolved artifact graph against the generated POM and fail if they diverge.
 6. Split the runtime into smaller deployable modules only where code/package boundaries permit it, then prove that a minimal workflow excludes unrelated runtime features.
