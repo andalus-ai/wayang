@@ -217,6 +217,7 @@ Before changing release dependency analysis, read `docs/architecture/release-art
 - Attribute component roots to the published definitions that select them. Keep connectors and artifact coordinates separate from domain document semantics.
 - Attribute only schema-confirmed cross-definition/capability references: BPMN `AGENT_TASK` `config.agent` to `AGENT`; `BUSINESS_RULE_TASK` `config.model` to `DECISION`; `AGENT.skills[]` to `SKILL`; agent/skill tool `type` to a connector type; `EIP_TASK.config.pipeline` nested `call` steps to connector types; RAG connector `knowledge` and `embedder.type`; and file-storage connectors to the filesystem backend. Do not guess field names for other domain documents.
 - Keep resolved references, unresolved references, and external capability references separate. Never turn a missing target into a resolved edge.
+- Before packaging a release, reject unresolved required in-bundle references (`PROCESS_AGENT`, `PROCESS_DECISION`, `AGENT_SKILL`). Keep externally provisioned knowledge bases, embedding services and storage mounts as deployment prerequisites, not missing bundle definitions.
 - Agent tool reference metadata may include connector type and tool name only; never copy tool configuration, secret/config placeholders, prompts, or credentials into the dependency graph.
 - Connector-type attribution is not proof of connector implementation packaging. Reconcile those references with actual selected connector components before claiming a complete runtime closure.
 
