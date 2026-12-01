@@ -1,0 +1,159 @@
+package tech.kayys.wayang.publish;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
+
+import tech.kayys.wayang.bpmn.ElementType;
+import tech.kayys.wayang.embed.ReleaseBundle;
+import tech.kayys.wayang.runtime.ComponentIdentity;
+import tech.kayys.wayang.runtime.ComponentRequirements;
+import tech.kayys.wayang.runtime.json.Json;
+
+/**
+ * Project-aware view of the already-resolved component lock.
+ *
+ * <p>This records which published definitions introduce component roots and
+ * the dependency edges in the exact lock closure. It deliberately does not
+ * resolve Maven artifacts, connectors, or third-party packages itself.</p>
+ */
+final class ProjectDependencyGraph {
+
+    record Result(String json, String sha256) {
+    }
+
+    private ProjectDependencyGraph() {
+    }
+
+    static Result create(ReleaseBundle bundle, String componentLockJson, Set<String> connectors) {
+        Map<String, Object> lock = object(Json.read(componentLockJson), "component lock");
+        List<Map<String, Object>> definitions = new ArrayList<>();
+        TreeSet<String> definitionRoots = new TreeSet<>();
+
+        for (ReleaseBundle.Definition definition : bundle.definitions()) {
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("id", definition.id());
+            item.put("kind", definition.kind());
+            item.put("publishedVersion", definition.version());
+
+            List<String> roots = definition.kind().equals("PROCESS")
+                    ? processRoots(definition)
+                    : List.of();
+            if (definition.kind().equals("AGENT") && bundle.definitions().stream()
+                    .noneMatch(d -> d.kind().equals("PROCESS"))) {
+                roots = ComponentRequirements.componentIds(List.of(ElementType.AGENT_TASK), List.of());
+            }
+            definitionRoots.addAll(roots);
+            item.put("componentRoots", roots);
+            definitions.add(item);
+        }
+
+        List<Map<String, Object>> components = new ArrayList<>();
+        Object rawComponents = lock.get("components");
+        if (!(rawComponents instanceof List<?> entries)) {
+            throw new IllegalArgumentException("Component lock has no component list");
+        }
+        for (Object raw : entries) {
+            Map<String, Object> component = object(raw, "locked component");
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("id", required(component, "id"));
+            item.put("version", required(component, "version"));
+            item.put("kind", required(component, "kind"));
+            item.put("dependencies", component.getOrDefault("dependencies", List.of()));
+            components.add(item);
+        }
+
+        List<String> roots = strings(lock.get("roots"), "component lock roots");
+        Map<String, Object> document = new LinkedHashMap<>();
+        document.put("format", "wayang.project-dependency-graph");
+        document.put("formatVersion", 1);
+        document.put("projectRoots", roots);
+        document.put("definitionRoots", List.copyOf(definitionRoots));
+        document.put("definitions", definitions);
+        document.put("components", components);
+        document.put("connectors", connectors == null ? List.of() : connectors.stream().sorted().toList());
+        document.put("componentLockSha256", required(lock, "sha256"));
+
+        String digest = sha256(Json.write(canonical(document)));
+        document.put("sha256", digest);
+        return new Result(Json.write(canonical(document)), digest);
+    }
+
+    private static List<String> processRoots(ReleaseBundle.Definition definition) {
+        Object rawElements = definition.document().get("elements");
+        if (!(rawElements instanceof List<?> elements)) {
+            throw new IllegalArgumentException("Process '" + definition.id() + "' has no element list for dependency graph");
+        }
+        List<ElementType> types = new ArrayList<>();
+        List<String> explicit = new ArrayList<>();
+        for (Object raw : elements) {
+            if (!(raw instanceof Map<?, ?> element) || !(element.get("type") instanceof String type)) {
+                throw new IllegalArgumentException("Process '" + definition.id() + "' contains a malformed element");
+            }
+            try {
+                types.add(ElementType.valueOf(type.toUpperCase(java.util.Locale.ROOT)));
+            } catch (IllegalArgumentException e) {
+                throw new IllegalArgumentException("Process '" + definition.id() + "' uses unsupported element type '" + type + "'");
+            }
+            if (element.get("config") instanceof Map<?, ?> config) {
+                Map<String, Object> normalized = new LinkedHashMap<>();
+                config.forEach((key, value) -> normalized.put(String.valueOf(key), value));
+                ComponentIdentity identity = ComponentIdentity.fromConfiguration(normalized);
+                if (identity != null) explicit.add(identity.id());
+            }
+        }
+        return ComponentRequirements.componentIds(types, explicit);
+    }
+
+    private static Map<String, Object> object(Object value, String field) {
+        if (!(value instanceof Map<?, ?> map)) throw new IllegalArgumentException(field + " must be an object");
+        Map<String, Object> result = new LinkedHashMap<>();
+        map.forEach((key, nested) -> {
+            if (!(key instanceof String name)) throw new IllegalArgumentException(field + " keys must be strings");
+            result.put(name, nested);
+        });
+        return result;
+    }
+
+    private static String required(Map<String, Object> map, String field) {
+        Object value = map.get(field);
+        if (!(value instanceof String text) || text.isBlank()) {
+            throw new IllegalArgumentException("Missing " + field + " in dependency graph input");
+        }
+        return text;
+    }
+
+    private static List<String> strings(Object value, String field) {
+        if (!(value instanceof List<?> list)) throw new IllegalArgumentException(field + " must be an array");
+        List<String> result = new ArrayList<>();
+        for (Object item : list) {
+            if (!(item instanceof String text) || text.isBlank()) throw new IllegalArgumentException(field + " contains an invalid entry");
+            result.add(text);
+        }
+        return List.copyOf(result);
+    }
+
+    private static Object canonical(Object value) {
+        if (value instanceof Map<?, ?> map) {
+            Map<String, Object> sorted = new java.util.TreeMap<>();
+            map.forEach((key, nested) -> sorted.put(String.valueOf(key), canonical(nested)));
+            return sorted;
+        }
+        if (value instanceof List<?> list) return list.stream().map(ProjectDependencyGraph::canonical).toList();
+        return value;
+    }
+
+    private static String sha256(String value) {
+        try {
+            return java.util.HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+                    .digest(value.getBytes(StandardCharsets.UTF_8)));
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 is unavailable", e);
+        }
+    }
+}
