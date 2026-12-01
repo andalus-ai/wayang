@@ -31,12 +31,21 @@ The graph contains sorted definition records, their direct component roots, the 
 ```mermaid
 flowchart LR
   P[PROCESS definition] -->|AGENT_TASK config.agent| A[AGENT definition]
+  P -->|BUSINESS_RULE_TASK config.model| D[DECISION definition]
   A -->|skills[]| S[SKILL definition]
   A -->|tool.type| C[External connector type]
+  P -->|EIP_TASK pipeline.call| C
+  P -->|SERVICE_TASK rag-*| K[Named knowledge base]
+  K -->|embedder.type| E[Embedder type]
+  P -->|file-* connector| F[Filesystem backend]
   P -->|BPMN element types| R[Component roots]
-  A -->|known references| G[Project dependency graph]
+  A --> G[Project dependency graph]
   S --> G
+  D --> G
   C --> G
+  K --> G
+  E --> G
+  F --> G
 ```
 
 This slice records only reference shapes confirmed by the current release schemas. EIP `call` steps are traversed through nested `choice`, `multicast`, and `guard` structures with a bounded walk; inline built-in processors do not become fake definition nodes. The connector and storage/backend edges are descriptive: they do not by themselves prove that every connector implementation, external service, vector store, embedding endpoint, or filesystem mount is present in the target deployment. The graph reports unresolved references, but not every unresolved target is publish-blocking yet; required DMN and skill references are validated by release definition loading, while process-to-agent references can remain diagnostics.
