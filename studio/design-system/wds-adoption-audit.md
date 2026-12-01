@@ -87,3 +87,15 @@ These totals cover only the 17 feature-screen files above. They do not include u
 ## Audit limitations
 
 The GitHub tree API supplied the repository file inventory, while file-level source review supplied the exact counts in the measured table. A bulk fetch attempt for every Dart file exceeded the connector's per-execution tool-call limit, so this audit deliberately does not claim a complete repository-wide call-site census. No local Flutter formatter, analyzer or test command was run for this documentation-only milestone. The M24 merge commit had no pull-request workflow runs returned by the workflow lookup; this is not evidence of a passing CI run.
+
+
+## M26 follow-up — prioritized editor migration
+
+Implemented in [PR #758](https://github.com/andalus-ai/wayang/pull/758):
+
+- Definitions now uses WDS page framing, a shared primary action, a surfaced definition list, WDS search and a shared empty state.
+- DMN now uses WDS page framing and empty state, shared grid/evaluation surfaces, semantic no-result badge, section heading and property rows. Dialog radii use WDS tokens.
+- The existing Definitions widget test asserts its WDS composition; a new DMN widget test covers its page and empty-catalog state.
+- The source inventory distinguishes these editors as plugin-backed built-in destinations, not entries in the static `_platformScreenBuilders` table.
+
+The editor lifecycle, graph/decision models, providers, server validation, persistence, keyboard behavior, undo/redo, import/export and evaluation remain feature-owned. PR #758 is open and mergeable at the time of this audit update. Its CI workflow was still in progress when checked; no passing result is claimed.
