@@ -114,6 +114,42 @@ class PublishTest {
         assertFalse(new String(p.files().get("src/main/resources/wayang/bundle.json"), StandardCharsets.UTF_8).contains("Bearer abc"));
     }
 
+
+    @Test
+    void releaseIncludesAProjectAwareDependencyGraphBoundToTheComponentLock() {
+        var p = Publisher.generate(bundle(true, false, "Graph"), OPTS);
+        Map<?, ?> graph = (Map<?, ?>) Json.read(text(p, "src/main/resources/wayang/project-dependency-graph.json"));
+        Map<?, ?> componentLock = (Map<?, ?>) Json.read(text(p, "src/main/resources/wayang/component-lock.json"));
+        Map<?, ?> releaseMeta = (Map<?, ?>) Json.read(text(p, "src/main/resources/wayang/release.json"));
+
+        assertEquals("wayang.project-dependency-graph", graph.get("format"));
+        assertEquals(1, ((Number) graph.get("formatVersion")).intValue());
+        assertEquals(componentLock.get("sha256"), graph.get("componentLockSha256"));
+        assertEquals(graph.get("sha256"), releaseMeta.get("projectDependencyGraphSha256"));
+        assertEquals(List.of("http"), graph.get("connectors"));
+
+        List<?> definitions = (List<?>) graph.get("definitions");
+        Map<?, ?> process = (Map<?, ?>) definitions.get(0);
+        assertEquals("report", process.get("id"));
+        assertEquals("PROCESS", process.get("kind"));
+        assertEquals(List.of("wayang.bpmn.control-flow", "wayang.human.task", "wayang.service.connector"),
+                process.get("componentRoots"));
+
+        List<?> components = (List<?>) graph.get("components");
+        assertEquals(p.components(), components.stream().map(c -> ((Map<?, ?>) c).get("id")).toList());
+        assertTrue(components.stream().map(c -> (Map<?, ?>) c)
+                .anyMatch(c -> ((List<?>) c.get("dependencies")).stream().anyMatch(d ->
+                        "wayang.bpmn.control-flow".equals(((Map<?, ?>) d).get("componentId")))));
+    }
+
+    @Test
+    void projectDependencyGraphIsDeterministicForTheSamePublishedDesign() {
+        var first = Publisher.generate(bundle(true, true, "Stable"), OPTS);
+        var second = Publisher.generate(bundle(true, true, "Stable"), OPTS);
+        assertArrayEquals(first.files().get("src/main/resources/wayang/project-dependency-graph.json"),
+                second.files().get("src/main/resources/wayang/project-dependency-graph.json"));
+    }
+
     @Test
     void agentTasksRunThroughTheBuiltInModelLoopAndSayWhichKeysTheyNeed() {
         var p = Publisher.generate(bundle(false, true, "Agentic"), OPTS);
