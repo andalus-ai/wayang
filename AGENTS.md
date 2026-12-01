@@ -222,7 +222,7 @@ Before changing release dependency analysis, read `docs/architecture/release-art
 - Connector-type attribution is not proof of connector implementation packaging. Reconcile those references with actual selected connector components before claiming a complete runtime closure.
 
 - Never infer unused Studio editors or authoring dependencies as runtime requirements.
-- The current artifact catalog is an internal Wayang module map, not a complete Maven effective-POM resolver or complete SBOM. Preserve this limitation in docs until the effective dependency graph is actually resolved and verified.
+- The publisher's artifact lock is the internal Wayang coordinate contract. Generated POMs run CycloneDX `makeBom` at Maven `verify`; generated `scripts/verify-release-dependencies.py` reconciles the resulting compile/runtime SBOM's internal Wayang coordinates and internal dependency edges with `artifact-lock.json`. Do not claim this locks external repository provenance, evicted conflict candidates, signatures, or final container contents.
 - The generated POM's direct Wayang dependencies must exactly match the artifact lock's `pomRoots` and use the shared `${wayang.version}` property. The lock's `roots` represent component-selected artifacts; `pomRoots` represent direct POM declarations. Use `ReleaseArtifactPomVerifier`; it is a root-consistency check, not a substitute for Maven effective dependency resolution.
 ## Studio capability manifests
 

@@ -50,7 +50,9 @@ flowchart LR
 
 This slice records only reference shapes confirmed by the current release schemas. EIP `call` steps are traversed through nested `choice`, `multicast`, and `guard` structures with a bounded walk; inline built-in processors do not become fake definition nodes. The connector and storage/backend edges are descriptive: they do not by themselves prove that every connector implementation, external service, vector store, embedding endpoint, or filesystem mount is present in the target deployment. The publisher now fails closed on unresolved required in-bundle references (`PROCESS_AGENT`, `PROCESS_DECISION`, and `AGENT_SKILL`) before writing the release artifact. External infrastructure references such as named knowledge bases, embedder endpoints, and filesystem mounts remain deployment prerequisites rather than missing bundle definitions.
 
-The lock currently covers **internal Wayang artifacts only**. It does not resolve external Maven dependencies, repository metadata, classifiers, exclusions, optional scopes, or dependency-management/BOM mediation. It is therefore not a complete Maven lockfile or SBOM.
+The publisher's `artifact-lock.json` remains the deterministic internal Wayang coordinate contract. Generated standalone/service and Gamelan POMs now bind the CycloneDX Maven plugin to `verify`; the plugin resolves the generated project's Maven dependency graph and emits a CycloneDX 1.6 JSON SBOM at `target/bom.json`, including compile and runtime scopes while excluding provided, system and test scopes. The generated `scripts/verify-release-dependencies.py` runs `mvn -B -DskipTests verify`, then compares every resolved `tech.kayys.wayang` coordinate and every internal Wayang-to-Wayang dependency edge in the SBOM against the internal artifact lock. It writes `target/release-dependency-verification.json` with both digests, component counts, and missing/unexpected internal artifacts, and exits non-zero on mismatch.
+
+This is the first Maven-backed effective-runtime check, not yet a full external Maven lockfile. The CycloneDX SBOM records the selected resolved dependency graph, including external components and their dependency relationships. Maven's conflict mediation is reflected in the selected graph; evicted conflict candidates, repository provenance, artifact download checksums/signatures, and reproducibility of mutable remote repositories are not yet separately locked or audited. The internal artifact catalog must remain synchronized with the Maven-resolved Wayang modules, and a mismatch intentionally fails the verification command.
 
 ## Important current limitation
 
@@ -63,7 +65,6 @@ The generated POM still uses target-specific dependency templates, but publish n
 1. Extend definition-level attribution for DMN decision references, nested EIP pipelines/processors, and storage/RAG backend and embedding/retrieval bindings.
 2. Add publish-time blocking policy for unresolved required references and reconcile agent tool connector types with selected connector implementations and component roots.
 3. Add explicit artifact contribution metadata for third-party extensions, without coupling runtime SPI to Maven.
-3. Parse effective Maven POM models (including dependency management, exclusions, scopes, optional dependencies, and classifiers) rather than maintaining a hand-copied graph.
-4. Resolve Maven's effective runtime dependency graph (including dependency management, exclusions, optional scopes and classifiers) and reconcile it against the internal artifact lock.
-5. Split the runtime into smaller deployable modules only where code/package boundaries permit it, then prove that a minimal workflow excludes unrelated runtime features.
-6. Generate a complete CycloneDX SBOM from the effective Maven graph and verify package digests/signatures.
+3. Audit Maven's selected conflict mediation, evicted versions, repository provenance and immutable artifact checksums/signatures; add a reproducible external dependency lock.
+4. Split the runtime into smaller deployable modules only where code/package boundaries permit it, then prove that a minimal workflow excludes unrelated runtime features.
+5. Validate the generated CycloneDX SBOM against packaged runtime contents and container layers, not only Maven's resolved coordinates.
