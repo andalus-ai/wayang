@@ -33,6 +33,25 @@ public final class DefinitionStoreContract {
         documentsRoundTrip(fresh.get());
         concurrentPublishesGetDistinctVersions(fresh.get());
         summariesCarryTheProjectId(fresh.get());
+        extensionTypesRoundTrip(fresh.get());
+    }
+
+    private static void extensionTypesRoundTrip(DefinitionStore s) {
+        String type = "acme.invoice/v1";
+        StoredDefinition draft = s.putDraft("tenant-a", type, "inv-1", doc("Invoice"), null, "author", T);
+        check(draft.kind() == null && type.equals(draft.apiVersion()), "extension definition retains canonical type ID without a legacy enum");
+        expectConflict(() -> s.putDraft("tenant-a", type, "inv-1", doc("duplicate"), null, "author", T),
+                "creating an existing extension draft");
+        StoredDefinition published = s.publish("tenant-a", type, "inv-1", "publisher", T);
+        check(published.version() == 1 && type.equals(published.apiVersion()), "extension draft publishes with canonical type ID");
+        check(s.getVersion("tenant-a", type, "inv-1", 1).orElseThrow().document().get("name").equals("Invoice"),
+                "extension published version is retrievable");
+        check(s.getLatest("tenant-b", type, "inv-1").isEmpty(), "extension definitions are tenant scoped");
+        var summaries = s.list("tenant-a", type);
+        check(summaries.size() == 1 && type.equals(summaries.get(0).apiVersion()) && summaries.get(0).kind() == null,
+                "extension summary exposes apiVersion without inventing a legacy enum");
+        check(s.deleteDraft("tenant-a", type, "inv-1"), "extension draft can be deleted");
+        check(s.getLatest("tenant-a", type, "inv-1").isPresent(), "extension published versions survive draft deletion");
     }
 
     private static void summariesCarryTheProjectId(DefinitionStore s) {
