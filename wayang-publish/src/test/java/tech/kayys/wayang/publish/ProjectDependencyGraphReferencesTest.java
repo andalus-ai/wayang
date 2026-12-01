@@ -1,0 +1,92 @@
+package tech.kayys.wayang.publish;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import org.junit.jupiter.api.Test;
+
+import tech.kayys.wayang.runtime.json.Json;
+
+/** Definition-to-definition attribution in the generated project dependency graph. */
+class ProjectDependencyGraphReferencesTest {
+
+    private static final ReleaseOptions OPTS = new ReleaseOptions(ReleaseOptions.Target.SERVICE, "com.acme",
+            "reference-release", "1.0.0", "com.acme.release", "0.0.1", 8080);
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> bundle(boolean includeSkill) {
+        Map<String, Object> root = (Map<String, Object>) Json.read(PublishTest.bundle(false, true, "References"));
+        List<Object> definitions = (List<Object>) root.get("definitions");
+
+        Map<String, Object> agent = new LinkedHashMap<>();
+        agent.put("id", "helper");
+        agent.put("name", "Helper");
+        agent.put("model", "ollama/test-model");
+        agent.put("systemPrompt", "Help the user.");
+        agent.put("skills", List.of("triage"));
+        agent.put("tools", List.of(Map.of("name", "lookup", "type", "echo",
+                "description", "Look up a record", "config", Map.of("token", "${secret:LOOKUP_TOKEN}"))));
+        definitions.add(Map.of("kind", "AGENT", "id", "helper", "publishedVersion", 2, "document", agent));
+
+        if (includeSkill) {
+            Map<String, Object> skill = Map.of("id", "triage", "name", "Triage",
+                    "instructions", "Classify the incoming request.");
+            definitions.add(Map.of("kind", "SKILL", "id", "triage", "publishedVersion", 3, "document", skill));
+        }
+        return root;
+    }
+
+    private static Map<?, ?> graph(Map<String, Object> bundle) {
+        var project = Publisher.generate(Json.write(bundle), OPTS);
+        byte[] bytes = project.files().get("src/main/resources/wayang/project-dependency-graph.json");
+        assertNotNull(bytes);
+        return (Map<?, ?>) Json.read(new String(bytes, StandardCharsets.UTF_8));
+    }
+
+    @Test
+    void graphAttributesProcessAgentSkillAndToolConnectorReferences() {
+        Map<?, ?> graph = graph(bundle(true));
+
+        List<?> references = (List<?>) graph.get("references");
+        assertTrue(references.stream().anyMatch(value -> {
+            Map<?, ?> ref = (Map<?, ?>) value;
+            return "ask-1".equals(ref.get("from")) && "PROCESS_AGENT".equals(ref.get("type"))
+                    && "helper".equals(ref.get("to")) && "AGENT".equals(ref.get("toKind"));
+        }), references.toString());
+        assertTrue(references.stream().anyMatch(value -> {
+            Map<?, ?> ref = (Map<?, ?>) value;
+            return "helper".equals(ref.get("from")) && "AGENT_SKILL".equals(ref.get("type"))
+                    && "triage".equals(ref.get("to")) && "SKILL".equals(ref.get("toKind"));
+        }), references.toString());
+
+        List<?> external = (List<?>) graph.get("externalReferences");
+        assertTrue(external.stream().anyMatch(value -> {
+            Map<?, ?> ref = (Map<?, ?>) value;
+            return "helper".equals(ref.get("from")) && "AGENT_TOOL".equals(ref.get("type"))
+                    && "echo".equals(ref.get("to")) && "CONNECTOR_TYPE".equals(ref.get("toKind"))
+                    && "lookup".equals(ref.get("tool"));
+        }), external.toString());
+        assertTrue(((List<?>) graph.get("unresolvedReferences")).isEmpty());
+        String serialized = Json.write(graph);
+        assertFalse(serialized.contains("LOOKUP_TOKEN"));
+        assertFalse(serialized.contains("${secret:"));
+    }
+
+    @Test
+    void graphReportsMissingReferencedSkillWithoutInventingItsDependency() {
+        Map<?, ?> graph = graph(bundle(false));
+        List<?> unresolved = (List<?>) graph.get("unresolvedReferences");
+        assertEquals(1, unresolved.size(), unresolved.toString());
+        Map<?, ?> missing = (Map<?, ?>) unresolved.get(0);
+        assertEquals("helper", missing.get("from"));
+        assertEquals("AGENT_SKILL", missing.get("type"));
+        assertEquals("triage", missing.get("to"));
+        assertTrue(((List<?>) graph.get("references")).stream().noneMatch(value ->
+                "triage".equals(((Map<?, ?>) value).get("to"))));
+    }
+}
