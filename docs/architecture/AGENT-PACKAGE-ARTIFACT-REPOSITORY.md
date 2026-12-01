@@ -97,7 +97,7 @@ Candidate selection remains advisory. A concurrent owner can retain a coordinate
 
 - No HTTP upload/download endpoints, marketplace catalog, publisher self-service, search, ranking, or package listing API.
 - No S3-compatible backend yet; the interface is the extension point for one.
-- Owner-reference storage and grace-period candidate selection are implemented, but installed-agent, release, deployment and publication lifecycles are not yet wired to maintain references automatically.
+- Installed-agent JDBC save, upgrade and uninstall now maintain root-package and exact dependency references in the same PostgreSQL transaction as the installation record. Release, deployment and publication lifecycles are not yet wired to maintain references automatically.
 - No package deletion or garbage collection. Candidate queries do not lock rows, reserve digests or prevent concurrent retains.
 - No raw/unverified staging area. Only verifier-produced artifacts can enter through the public put contract.
 - The repository does not persist verification receipts or re-evaluate current publisher revocation on every read. Verification is performed before storage; operators must define a separate re-verification/revocation policy before deployment.
@@ -110,3 +110,17 @@ Candidate selection remains advisory. A concurrent owner can retain a coordinate
 2. Define an atomic GC claim/final-check protocol that handles concurrent retains and shared digests before any deletion is enabled.
 3. Add an S3-compatible object-store adapter without changing the domain contract.
 4. Add authorized upload/download APIs and marketplace publication, discovery and moderation lifecycle.
+
+
+## Installed-agent retention integration (M1.10.1)
+
+The JDBC `InstalledAgentStore` now maintains artifact references in the same PostgreSQL transaction as the installed-agent record:
+
+- Save/upgrade writes the installed-agent record, removes the previous owner reference set and retains the new root package plus every exact dependency coordinate in one transaction.
+- Each locked coordinate must already exist in `wayang_agent_package_artifact` and its stored digest must match the lock. Missing coordinates or digest mismatches abort and roll back the entire installation update.
+- Repeated saves are idempotent, including unchanged coordinates. References are deduplicated when a lock repeats the same package coordinate.
+- The owner type is `installed-agent`. The owner ID is a SHA-256 digest of the canonical tenant, project and installation tuple, keeping the identity bounded while preventing cross-tenant/project collisions.
+- Uninstall deletes the installation and releases only its owner references in one transaction. Shared package coordinates remain protected while any other installation, release or deployment still references them.
+- The in-memory store remains a lightweight implementation and does not participate in the JDBC artifact ledger.
+
+This integration does not install artifact bytes or implicitly trust package coordinates. The artifact must already have been verified and registered by the artifact repository workflow. It also does not yet wire release locks, catalog publication or deployment lifecycle references.
