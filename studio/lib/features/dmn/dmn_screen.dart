@@ -5,7 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/theme.dart';
 import '../../core/unsaved_edits.dart';
 import '../../core/widgets.dart';
-import '../../design_system/inspector.dart';
 import '../../design_system/wds.dart';
 import '../../data/api_client.dart';
 import '../../data/dmn_csv.dart';
