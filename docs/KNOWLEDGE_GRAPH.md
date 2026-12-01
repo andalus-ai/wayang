@@ -461,3 +461,16 @@ EntityResolver entityResolver = new ConfidenceAwareEntityResolver(
 ```
 
 The adapter module has isolated fake-transport contract tests for chat parsing, tenant/collection filtering and batch embedding shape. Those tests do not claim that a live AQLI server or a specific model/runner has been exercised. Model capability and embedding dimensions must be verified against the deployed AQLI model before production rollout.
+
+
+## Authorized relationship-aware traversal (Phase 14 increment)
+
+GraphTraversalPolicy is a provider-neutral authorization SPI evaluated inside traversal, not as a post-filter over a completed graph result. It checks each seed entity, each candidate relationship before following it, and each destination entity before adding the edge or enqueueing the next hop. A denied intermediate entity therefore cannot be used as a bridge to discover downstream entities.
+
+Both InMemoryGraphStore and JdbcGraphStore implement the policy-aware GraphStore.traverse(query, policy) overload. The legacy overload delegates to an explicit allow-all policy for backward compatibility. The new overload on GraphStore fails closed by default, so an adapter that has not implemented in-traversal authorization cannot accidentally ignore a supplied policy.
+
+GraphAwareRetriever accepts an optional GraphTraversalPolicy in its constructor and passes it into the store traversal. Existing callers remain source-compatible; production deployments that require graph-level ACL enforcement should inject a policy derived from the authenticated principal and authoritative ACL service. The policy should be deterministic, bounded and side-effect free during a traversal. The separate GraphEvidenceLookup remains mandatory for source-document ACL, current-version and chunk checks: graph traversal authorization does not replace document authorization.
+
+The policy is invoked before an edge is exposed and before an entity is queued. Denied nodes and edges are omitted without incrementing result counts or setting the truncation flag. The graph query's tenant and collection scope remains enforced independently by every adapter. Policies must not use caller-supplied tenant identity as an authorization grant; tenant scope comes from the trusted runtime context.
+
+This increment does not prescribe a specific ACL model (role, attribute, relationship or document-derived). The application supplies the policy and can consult its authorization service. The graph core remains independent of Keycloak, OPA, Andalus and AQLI.
