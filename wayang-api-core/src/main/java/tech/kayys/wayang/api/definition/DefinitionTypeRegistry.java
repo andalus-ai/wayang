@@ -55,7 +55,8 @@ public final class DefinitionTypeRegistry {
 
     /** Loads providers from the thread context class loader. */
     public static DefinitionTypeRegistry load() {
-        return load(Thread.currentThread().getContextClassLoader());
+        ClassLoader context = Thread.currentThread().getContextClassLoader();
+        return load(context == null ? DefinitionTypeRegistry.class.getClassLoader() : context);
     }
 
     /** Loads providers from the supplied class loader and rejects all collisions. */
