@@ -137,7 +137,9 @@ final class ProjectDependencyGraph {
         Comparator<Map<String, Object>> referenceOrder = Comparator
                 .comparing((Map<String, Object> item) -> String.valueOf(item.get("from")))
                 .thenComparing(item -> String.valueOf(item.get("type")))
-                .thenComparing(item -> String.valueOf(item.get("to")));
+                .thenComparing(item -> String.valueOf(item.get("to")))
+                .thenComparing(item -> String.valueOf(item.get("tool")))
+                .thenComparing(item -> String.valueOf(item.get("path")));
         references.sort(referenceOrder);
         unresolvedReferences.sort(referenceOrder);
         externalReferences.sort(referenceOrder);
