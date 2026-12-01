@@ -57,6 +57,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
     }
 
+    expect(find.byType(WdsSurface), findsWidgets);
     expect(find.byType(WdsExecutionStatusIndicator), findsWidgets);
     expect(find.byType(WdsExecutionTimeline), findsOneWidget);
     expect(find.text('NODE_STARTED'), findsOneWidget);
