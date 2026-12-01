@@ -250,3 +250,8 @@ See [the measured Studio WDS adoption audit](wds-adoption-audit.md) for the curr
 ## M26 — Definitions and DMN
 
 Definitions and DMN now use WDS for page framing, surfaces, search, empty states and decision-result presentation. Their editor models, validation, persistence, keyboard behavior, server evaluation and lifecycle remain feature-owned. See the M26 entry in the [Studio screen inventory](studio-screen-inventory.md).
+
+
+## M27 — Runs and BPMN cleanup
+
+Runs and BPMN now replace two remaining low-risk legacy facade call sites with `WdsSurface` and `WdsEmptyState`. The existing Runs WDS test covers the detail surface, and a focused BPMN test covers the empty process catalog. Editor/runtime behavior remains feature-owned. See the M27 entry in the [Studio screen inventory](studio-screen-inventory.md).
