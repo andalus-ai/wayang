@@ -26,7 +26,29 @@ flowchart LR
   L --> M
 ```
 
-The graph contains sorted definition records, their direct component roots, the full locked component inventory, explicit component dependency edges, selected connector names, trigger identity/type/source/provider metadata, the component-lock digest, and its own SHA-256 digest. Trigger metadata is descriptive; trigger-specific packaging requirements remain handled by the publisher's trigger analysis. The graph contains no workflow payloads, secret values, or Studio editor dependencies.
+The graph contains sorted definition records, their direct component roots, the full locked component inventory, explicit component dependency edges, selected connector names, trigger identity/type/source/provider metadata, the component-lock digest, and its own SHA-256 digest. It also attributes known cross-definition references: BPMN `AGENT_TASK` elements to `AGENT` definitions and `BUSINESS_RULE_TASK` elements to `DECISION` definitions; `AGENT` definitions to referenced `SKILL` definitions; agent/skill tool bindings and process service nodes to connector types; nested EIP `call` steps to their connector types; and RAG bindings to named knowledge bases and embedder types. Missing targets are listed separately in `unresolvedReferences` when graph generation is reached; they are never represented as resolved dependency edges. In the current publisher path, missing skills are rejected earlier by `ReleaseDefinitions`, while missing process-to-agent and process-to-decision targets are retained as unresolved graph diagnostics. Connector references record only the connector type, a non-secret binding identifier, and the schema path. RAG references record the configured knowledge-base name and embedder type, never embedder credentials or the rest of the config. File-storage connector use is attributed to the filesystem backend; the generated runtime still requires operator-provided `WAYANG_FILES_DIR` or `WAYANG_STATE_DIR` configuration. Trigger metadata is descriptive; trigger-specific packaging requirements remain handled by the publisher's trigger analysis. The graph contains no workflow payloads, secret values, or Studio editor dependencies.
+
+```mermaid
+flowchart LR
+  P[PROCESS definition] -->|AGENT_TASK config.agent| A[AGENT definition]
+  P -->|BUSINESS_RULE_TASK config.model| D[DECISION definition]
+  A -->|skills[]| S[SKILL definition]
+  A -->|tool.type| C[External connector type]
+  P -->|EIP_TASK pipeline.call| C
+  P -->|SERVICE_TASK rag-*| K[Named knowledge base]
+  K -->|embedder.type| E[Embedder type]
+  P -->|file-* connector| F[Filesystem backend]
+  P -->|BPMN element types| R[Component roots]
+  A --> G[Project dependency graph]
+  S --> G
+  D --> G
+  C --> G
+  K --> G
+  E --> G
+  F --> G
+```
+
+This slice records only reference shapes confirmed by the current release schemas. EIP `call` steps are traversed through nested `choice`, `multicast`, and `guard` structures with a bounded walk; inline built-in processors do not become fake definition nodes. The connector and storage/backend edges are descriptive: they do not by themselves prove that every connector implementation, external service, vector store, embedding endpoint, or filesystem mount is present in the target deployment. The graph reports unresolved references, but not every unresolved target is publish-blocking yet: missing skill references fail earlier during agent loading, while process-to-agent and process-to-decision references can remain diagnostics.
 
 The lock currently covers **internal Wayang artifacts only**. It does not resolve external Maven dependencies, repository metadata, classifiers, exclusions, optional scopes, or dependency-management/BOM mediation. It is therefore not a complete Maven lockfile or SBOM.
 
@@ -38,8 +60,9 @@ The generated POM still uses its existing target-specific dependency declaration
 
 ## Next steps
 
-1. Extend definition-level attribution to reusable agent, skill, decision and pipeline references where those references select runtime capabilities beyond the BPMN element roots.
-2. Add explicit artifact contribution metadata for third-party extensions, without coupling runtime SPI to Maven.
+1. Extend definition-level attribution for DMN decision references, nested EIP pipelines/processors, and storage/RAG backend and embedding/retrieval bindings.
+2. Add publish-time blocking policy for unresolved required references and reconcile agent tool connector types with selected connector implementations and component roots.
+3. Add explicit artifact contribution metadata for third-party extensions, without coupling runtime SPI to Maven.
 3. Parse effective Maven POM models (including dependency management, exclusions, scopes, optional dependencies, and classifiers) rather than maintaining a hand-copied graph.
 4. Reconcile the resolved artifact graph against the generated POM and fail if they diverge.
 5. Split the runtime into smaller deployable modules only where code/package boundaries permit it, then prove that a minimal workflow excludes unrelated runtime features.

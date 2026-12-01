@@ -58,17 +58,96 @@ final class ProjectDependencyGraph {
             item.put("kind", definition.kind());
             item.put("publishedVersion", definition.version());
 
-            List<String> roots = definition.kind().equals("PROCESS")
-                    ? processRoots(definition, components)
-                    : List.of();
-            if (definition.kind().equals("AGENT") && bundle.definitions().stream()
-                    .noneMatch(d -> d.kind().equals("PROCESS"))) {
-                roots = ComponentRequirements.componentIds(List.of(ElementType.AGENT_TASK), List.of());
-            }
+            List<String> roots = switch (definition.kind()) {
+                case "PROCESS" -> processRoots(definition, components);
+                case "AGENT" -> agentRoots(definition, components);
+                case "SKILL" -> toolConnectorRoots(definition, components);
+                default -> List.of();
+            };
             definitionRoots.addAll(roots);
             item.put("componentRoots", roots);
             definitions.add(item);
         }
+
+        List<Map<String, Object>> references = new ArrayList<>();
+        List<Map<String, Object>> unresolvedReferences = new ArrayList<>();
+        List<Map<String, Object>> externalReferences = new ArrayList<>();
+        Map<String, ReleaseBundle.Definition> definitionsByKey = new LinkedHashMap<>();
+        for (ReleaseBundle.Definition definition : bundle.definitions()) {
+            definitionsByKey.put(definition.kind() + ":" + definition.id(), definition);
+        }
+        for (ReleaseBundle.Definition definition : bundle.definitions()) {
+            if (definition.kind().equals("AGENT")) {
+                Object rawSkills = definition.document().get("skills");
+                if (rawSkills instanceof List<?> skills) {
+                    for (Object rawSkill : skills) {
+                        if (rawSkill instanceof String skillId && !skillId.isBlank()) {
+                            addDefinitionReference(references, unresolvedReferences, definitionsByKey,
+                                    definition, "SKILL", skillId, "AGENT_SKILL", "skills");
+                        }
+                    }
+                }
+                Object rawTools = definition.document().get("tools");
+                if (rawTools instanceof List<?> tools) {
+                    for (Object rawTool : tools) {
+                        if (rawTool instanceof Map<?, ?> tool && tool.get("type") instanceof String type && !type.isBlank()) {
+                            String toolName = tool.get("name") instanceof String name ? name : "unknown";
+                            Map<String, Object> toolConfig = tool.get("config") instanceof Map<?, ?> config
+                                    ? object(config, "agent tool config") : Map.of();
+                            addConnectorReference(externalReferences, definition.id(), definition.kind(), type,
+                                    toolName, toolConfig, "AGENT_TOOL", "tools." + toolName);
+                        }
+                    }
+                }
+            } else if (definition.kind().equals("SKILL")) {
+                Object rawTools = definition.document().get("tools");
+                if (rawTools instanceof List<?> tools) {
+                    for (Object rawTool : tools) {
+                        if (rawTool instanceof Map<?, ?> tool && tool.get("type") instanceof String type && !type.isBlank()) {
+                            String toolName = tool.get("name") instanceof String name ? name : "unknown";
+                            Map<String, Object> toolConfig = tool.get("config") instanceof Map<?, ?> config
+                                    ? object(config, "agent tool config") : Map.of();
+                            addConnectorReference(externalReferences, definition.id(), definition.kind(), type,
+                                    toolName, toolConfig, "AGENT_TOOL", "tools." + toolName);
+                        }
+                    }
+                }
+            } else if (definition.kind().equals("PROCESS")) {
+                Object rawElements = definition.document().get("elements");
+                if (rawElements instanceof List<?> elements) {
+                    for (Object rawElement : elements) {
+                        if (!(rawElement instanceof Map<?, ?> element)) continue;
+                        if (!(element.get("config") instanceof Map<?, ?> config)) continue;
+                        String elementId = element.get("id") instanceof String id ? id : "unknown";
+                        String elementType = String.valueOf(element.get("type")).toUpperCase(java.util.Locale.ROOT);
+                        if ("AGENT_TASK".equals(elementType) && config.get("agent") instanceof String agentId && !agentId.isBlank()) {
+                            addDefinitionReference(references, unresolvedReferences, definitionsByKey,
+                                    definition, "AGENT", agentId, "PROCESS_AGENT", "elements." + elementId + ".config.agent");
+                        } else if ("BUSINESS_RULE_TASK".equals(elementType)
+                                && config.get("model") instanceof String modelId && !modelId.isBlank()) {
+                            addDefinitionReference(references, unresolvedReferences, definitionsByKey,
+                                    definition, "DECISION", modelId, "PROCESS_DECISION", "elements." + elementId + ".config.model");
+                        }
+                        if ("SERVICE_TASK".equals(elementType) && config.get("connector") instanceof String connector) {
+                            addConnectorReference(externalReferences, definition.id(), definition.kind(), connector,
+                                    elementId, config, "PROCESS_CONNECTOR", "elements." + elementId + ".config.connector");
+                        } else if ("EIP_TASK".equals(elementType) && config.get("pipeline") != null) {
+                            collectPipelineReferences(config.get("pipeline"), externalReferences, definition, elementId,
+                                    "elements." + elementId + ".config.pipeline", 0, new int[] { 0 });
+                        }
+                    }
+                }
+            }
+        }
+        Comparator<Map<String, Object>> referenceOrder = Comparator
+                .comparing((Map<String, Object> item) -> String.valueOf(item.get("from")))
+                .thenComparing(item -> String.valueOf(item.get("type")))
+                .thenComparing(item -> String.valueOf(item.get("to")))
+                .thenComparing(item -> String.valueOf(item.get("tool")))
+                .thenComparing(item -> String.valueOf(item.get("path")));
+        references.sort(referenceOrder);
+        unresolvedReferences.sort(referenceOrder);
+        externalReferences.sort(referenceOrder);
 
         List<Map<String, Object>> edges = new ArrayList<>();
         for (Map<String, Object> component : components) {
@@ -95,6 +174,9 @@ final class ProjectDependencyGraph {
         document.put("definitions", definitions);
         document.put("components", components);
         document.put("edges", edges);
+        document.put("references", references);
+        document.put("unresolvedReferences", unresolvedReferences);
+        document.put("externalReferences", externalReferences);
         document.put("connectors", connectors == null ? List.of() : connectors.stream().sorted().toList());
         document.put("triggers", bundle.triggers().stream()
                 .sorted(Comparator.comparing(ReleaseBundle.Trigger::id))
@@ -114,6 +196,123 @@ final class ProjectDependencyGraph {
         String digest = sha256(Json.write(canonical(document)));
         document.put("sha256", digest);
         return new Result(Json.write(canonical(document)), digest);
+    }
+
+    private static final Set<String> RAG_CONNECTORS = Set.of("rag-ingest", "rag-search", "rag-forget", "rag-list");
+    private static final Set<String> FILE_CONNECTORS = Set.of("file-put", "file-fetch", "file-get", "file-list", "file-delete", "file-purge");
+
+    private static void addConnectorReference(List<Map<String, Object>> references, String sourceId, String sourceKind,
+            String connector, String bindingName, Map<String, Object> config, String referenceType, String path) {
+        Map<String, Object> connectorReference = new LinkedHashMap<>();
+        connectorReference.put("from", sourceId);
+        connectorReference.put("fromKind", sourceKind);
+        connectorReference.put("to", connector);
+        connectorReference.put("toKind", "CONNECTOR_TYPE");
+        connectorReference.put("type", referenceType);
+        connectorReference.put("path", path);
+        if (bindingName != null && !bindingName.isBlank()) connectorReference.put("binding", bindingName);
+        references.add(connectorReference);
+
+        if (RAG_CONNECTORS.contains(connector) && config.get("knowledge") instanceof String knowledge && !knowledge.isBlank()) {
+            Map<String, Object> knowledgeReference = new LinkedHashMap<>();
+            knowledgeReference.put("from", sourceId);
+            knowledgeReference.put("fromKind", sourceKind);
+            knowledgeReference.put("to", knowledge);
+            knowledgeReference.put("toKind", "KNOWLEDGE_BASE");
+            knowledgeReference.put("type", "RAG_KNOWLEDGE");
+            knowledgeReference.put("path", path + ".knowledge");
+            references.add(knowledgeReference);
+        }
+        if (RAG_CONNECTORS.contains(connector) && config.get("embedder") instanceof Map<?, ?> embedder
+                && embedder.get("type") instanceof String embedderType && !embedderType.isBlank()) {
+            Map<String, Object> embedderReference = new LinkedHashMap<>();
+            embedderReference.put("from", sourceId);
+            embedderReference.put("fromKind", sourceKind);
+            embedderReference.put("to", embedderType);
+            embedderReference.put("toKind", "EMBEDDER_TYPE");
+            embedderReference.put("type", "RAG_EMBEDDER");
+            embedderReference.put("path", path + ".embedder.type");
+            references.add(embedderReference);
+        }
+        if (FILE_CONNECTORS.contains(connector)) {
+            Map<String, Object> storageReference = new LinkedHashMap<>();
+            storageReference.put("from", sourceId);
+            storageReference.put("fromKind", sourceKind);
+            storageReference.put("to", "filesystem");
+            storageReference.put("toKind", "STORAGE_BACKEND");
+            storageReference.put("type", "FILE_STORAGE");
+            storageReference.put("path", path);
+            references.add(storageReference);
+        }
+    }
+
+    private static void collectPipelineReferences(Object value, List<Map<String, Object>> references,
+            ReleaseBundle.Definition source, String elementId, String path, int depth, int[] visited) {
+        if (depth > 16 || ++visited[0] > 5000) {
+            throw new IllegalArgumentException("EIP pipeline dependency graph traversal exceeded its safety limit in process '"
+                    + source.id() + "', element '" + elementId + "'");
+        }
+        if (value instanceof Map<?, ?> map) {
+            if ("call".equals(map.get("type")) && map.get("connector") instanceof String connector && !connector.isBlank()) {
+                Map<String, Object> config = map.get("config") instanceof Map<?, ?> rawConfig
+                        ? object(rawConfig, "EIP call config") : Map.of();
+                String name = map.get("name") instanceof String n ? n : connector;
+                addConnectorReference(references, source.id(), source.kind(), connector, name, config,
+                        "EIP_PIPELINE_CALL", path);
+            }
+            for (Map.Entry<?, ?> entry : map.entrySet()) {
+                collectPipelineReferences(entry.getValue(), references, source, elementId,
+                        path + "." + String.valueOf(entry.getKey()), depth + 1, visited);
+            }
+        } else if (value instanceof List<?> list) {
+            for (int i = 0; i < list.size(); i++) {
+                collectPipelineReferences(list.get(i), references, source, elementId, path + "[" + i + "]", depth + 1, visited);
+            }
+        }
+    }
+
+    private static void addDefinitionReference(List<Map<String, Object>> references,
+            List<Map<String, Object>> unresolvedReferences, Map<String, ReleaseBundle.Definition> definitionsByKey,
+            ReleaseBundle.Definition source, String targetKind, String targetId, String type, String path) {
+        Map<String, Object> reference = new LinkedHashMap<>();
+        reference.put("from", source.id());
+        reference.put("fromKind", source.kind());
+        reference.put("to", targetId);
+        reference.put("toKind", targetKind);
+        reference.put("type", type);
+        reference.put("path", path);
+        if (definitionsByKey.containsKey(targetKind + ":" + targetId)) {
+            references.add(reference);
+        } else {
+            unresolvedReferences.add(reference);
+        }
+    }
+
+    private static List<String> agentRoots(ReleaseBundle.Definition definition, List<Map<String, Object>> lockedComponents) {
+        TreeSet<String> roots = new TreeSet<>(ComponentRequirements.componentIds(List.of(ElementType.AGENT_TASK), List.of()));
+        roots.addAll(toolConnectorRoots(definition, lockedComponents));
+        return List.copyOf(roots);
+    }
+
+    private static List<String> toolConnectorRoots(ReleaseBundle.Definition definition, List<Map<String, Object>> lockedComponents) {
+        TreeSet<String> connectors = new TreeSet<>();
+        Object rawTools = definition.document().get("tools");
+        if (rawTools instanceof List<?> tools) {
+            for (Object rawTool : tools) {
+                if (rawTool instanceof Map<?, ?> tool && tool.get("type") instanceof String type && !type.isBlank()) {
+                    connectors.add(type);
+                }
+            }
+        }
+        TreeSet<String> roots = new TreeSet<>();
+        for (String connector : connectors) {
+            lockedComponents.stream()
+                    .filter(component -> "CONNECTOR".equals(component.get("kind")))
+                    .map(component -> String.valueOf(component.get("id")))
+                    .filter(id -> id.endsWith("." + connector))
+                    .forEach(roots::add);
+        }
+        return List.copyOf(roots);
     }
 
     private static List<String> processRoots(ReleaseBundle.Definition definition, List<Map<String, Object>> lockedComponents) {
