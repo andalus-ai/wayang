@@ -80,4 +80,49 @@ class SkillExpanderTest {
         assertThrows(AgentSpecException.class, () -> SkillExpander.check(Map.of("id", "x", "instructions", "y",
                 "tools", List.of(Map.of("name", "t"), Map.of("name", "t")))));
     }
+
+    private static Map<String, Object> crm(Object requires) {
+        Map<String, Object> m = new LinkedHashMap<>(Map.of("id", "crm", "instructions", "Look the customer up first."));
+        if (requires != null) m.put("requires", requires);
+        return m;
+    }
+
+    private static Function<String, Map<String, ?>> only(Map<String, Object> skill) {
+        return id -> id.equals("crm") ? skill : null;
+    }
+
+    @Test
+    void aRequirementIsMetByAnAgentToolOrAToolOfAnotherSkillButNeverGranted() {
+        var need = crm(List.of(Map.of("type", "http", "description", "to read the CRM")));
+        // the agent binds an http tool (agent() has one)
+        assertEquals(1, AgentSpecLoader.fromMap(agent(List.of("crm")), only(need)).tools().size(), "nothing is added for a requirement");
+
+        var bare = new LinkedHashMap<>(agent(List.of("crm")));
+        bare.put("tools", List.of());
+        var e = assertThrows(AgentSpecException.class, () -> AgentSpecLoader.fromMap(bare, only(need)));
+        assertTrue(e.getMessage().contains("'crm'") && e.getMessage().contains("'http'") && e.getMessage().contains("'support'"), e.getMessage());
+        assertFalse(e instanceof SkillExpander.MissingSkillException, "an unmet requirement is an error, not the import-order warning");
+
+        // another skill's tool counts
+        Function<String, Map<String, ?>> both = id -> switch (id) {
+            case "crm" -> need;
+            case "refunds" -> REFUNDS;
+            default -> null;
+        };
+        var viaSkill = new LinkedHashMap<>(agent(List.of("crm", "refunds")));
+        viaSkill.put("tools", List.of());
+        assertEquals(1, AgentSpecLoader.fromMap(viaSkill, both).tools().size());
+    }
+
+    @Test
+    void requiresIsValidatedAndBounded() {
+        for (Object bad : new Object[] {"slack", List.of("slack"), List.of(Map.of("type", "Not A Type")), List.of(Map.of("name", "x"))}) {
+            assertThrows(AgentSpecException.class, () -> SkillExpander.check(crm(bad)), String.valueOf(bad));
+        }
+        var many = new java.util.ArrayList<Object>();
+        for (int i = 0; i <= SkillExpander.MAX_REQUIRES; i++) many.add(Map.of("type", "t" + i));
+        assertThrows(AgentSpecException.class, () -> SkillExpander.check(crm(many)));
+        SkillExpander.check(crm(List.of(Map.of("type", "slack"), Map.of("type", "slack"))));
+        SkillExpander.check(crm(null));
+    }
 }
