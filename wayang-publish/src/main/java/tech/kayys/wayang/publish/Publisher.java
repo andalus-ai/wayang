@@ -87,7 +87,7 @@ public final class Publisher {
         ComponentLockfile.Result componentLock = ComponentLockfile.create(bundle, profile, extensions, used);
         ReleaseArtifactLockfile.Result artifactLock = ReleaseArtifactLockfile.create(componentLock.componentIds(), o.wayangVersion(), o.target() == ReleaseOptions.Target.GAMELAN);
         // Fail closed if the generated coordinate graph is inconsistent before packaging it.
-        ReleaseArtifactResolver.verify(artifactLock.json());
+        ReleaseArtifactResolver.VerifiedLock verifiedArtifactLock = ReleaseArtifactResolver.verify(artifactLock.json());
         ProjectDependencyGraph.Result dependencyGraph = ProjectDependencyGraph.create(bundle, componentLock.json(), used);
         ProjectDependencyGraph.validateRequiredReferences(dependencyGraph);
         Set<String> pollSources = new TreeSet<>();
@@ -169,7 +169,12 @@ public final class Publisher {
         List<String> secrets = bundle.requiredSecrets().stream().distinct().sorted().toList();
         Map<String, byte[]> f = new TreeMap<>();
         String pkgPath = o.packageName().replace('.', '/');
-        f.put("pom.xml", (gamelan ? GamelanTemplates.pom(o, bundle, needsConnectors, multimodal, mcp, knowledge) : pom(o, bundle, needsConnectors, multimodal, mcp, knowledge)).getBytes(StandardCharsets.UTF_8));
+        String generatedPom = gamelan
+                ? GamelanTemplates.pom(o, bundle, needsConnectors, multimodal, mcp, knowledge)
+                : pom(o, bundle, needsConnectors, multimodal, mcp, knowledge);
+        // Keep the generated direct Wayang dependencies in lockstep with the publisher's selected roots.
+        ReleaseArtifactPomVerifier.verify(generatedPom, verifiedArtifactLock);
+        f.put("pom.xml", generatedPom.getBytes(StandardCharsets.UTF_8));
         f.put("src/main/resources/wayang/bundle.json", bundleJson.getBytes(StandardCharsets.UTF_8));
         f.put("src/main/resources/wayang/component-lock.json", componentLock.json().getBytes(StandardCharsets.UTF_8));
         f.put("src/main/resources/wayang/project-dependency-graph.json", dependencyGraph.json().getBytes(StandardCharsets.UTF_8));
