@@ -28,6 +28,19 @@ class ReleaseArtifactPomVerifierTest {
     }
 
     @Test
+    void includesDirectPOMRootsInTheLockedArtifactClosure() {
+        var lock = ReleaseArtifactResolver.verify(ReleaseArtifactLockfile.create(
+                List.of("wayang.endpoints.kafka-publish"), "1.2.3", true,
+                List.of("wayang-gamelan-worker", "wayang-connectors", "wayang-endpoints-kafka")).json());
+
+        assertTrue(lock.pomRoots().contains("wayang-connectors"));
+        assertTrue(lock.roots().containsAll(lock.pomRoots()));
+        assertTrue(lock.artifacts().stream().anyMatch(a ->
+                a.coordinate().artifactId().equals("wayang-connectors")));
+        assertDoesNotThrow(() -> ReleaseArtifactPomVerifier.verify(pom(lock.pomRoots()), lock));
+    }
+
+    @Test
     void rejectsMissingAndExtraWayangRoots() {
         var lock = ReleaseArtifactResolver.verify(ReleaseArtifactLockfile.create(
                 List.of("wayang.bpmn.control-flow", "wayang.service.connector"), "1.2.3", false).json());
