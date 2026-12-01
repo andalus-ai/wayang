@@ -411,3 +411,15 @@ The Definitions and DMN screens now use shared WDS framing while retaining their
 - The existing Definitions widget test now asserts the WDS page, surface, search and empty-state composition in addition to its existing editor lifecycle assertions.
 
 This is a presentation migration only; no editor model, provider, repository, API or runtime behavior moves into WDS.
+
+
+## Plugin-backed built-in editor destinations
+
+These platform-owned editors are contributed through the Studio plugin registry rather than `_platformScreenBuilders`, so they are intentionally kept separate from the static registry table above:
+
+| Plugin destination | Source widget | WDS adoption notes | Census status |
+|---|---|---|---|
+| Agents / Skills / Pipelines | `DefinitionsScreen` | Uses `WdsPageHeader`, `WdsButton`, `WdsSurface`, `WdsSearchField` and `WdsEmptyState`; editor forms, graph builder, JSON model and publish lifecycle remain feature-owned | Migrated in M26 |
+| Decision Tables | `DmnScreen` | Uses `WdsPageHeader`, `WdsEmptyState`, `WdsSurface`, `WdsSectionHeader`, `WdsBadge` and `WdsPropertyRow`; DMN rule editor and server evaluation remain feature-owned | Migrated in M26 |
+
+The plugin registry still owns discovery and navigation contribution. This WDS migration changes only the rendered screen content.
