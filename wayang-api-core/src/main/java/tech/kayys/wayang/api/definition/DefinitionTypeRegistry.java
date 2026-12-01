@@ -1,6 +1,9 @@
 package tech.kayys.wayang.api.definition;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashSet;
+import java.util.Set;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -34,8 +37,8 @@ public final class DefinitionTypeRegistry {
                 }
             }
         }
-        this.byApiVersion = Map.copyOf(versions);
-        this.byLegacyKind = Map.copyOf(legacy);
+        this.byApiVersion = Collections.unmodifiableMap(new LinkedHashMap<>(versions));
+        this.byLegacyKind = Collections.unmodifiableMap(new LinkedHashMap<>(legacy));
     }
 
     /** Registry containing the stable built-in document types only. */
@@ -50,12 +53,21 @@ public final class DefinitionTypeRegistry {
         return new DefinitionTypeRegistry(all);
     }
 
+    /** Loads providers from the thread context class loader. */
+    public static DefinitionTypeRegistry load() {
+        return load(Thread.currentThread().getContextClassLoader());
+    }
+
     /** Loads providers from the supplied class loader and rejects all collisions. */
     public static DefinitionTypeRegistry load(ClassLoader classLoader) {
         List<DefinitionTypeDescriptor> all = new ArrayList<>(builtInTypes());
+        Set<String> providerIds = new LinkedHashSet<>();
         ServiceLoader.load(DefinitionTypeProvider.class, classLoader).forEach(provider -> {
             if (provider.id() == null || provider.id().isBlank()) {
                 throw new IllegalStateException("Definition type provider id must not be blank");
+            }
+            if (!providerIds.add(provider.id())) {
+                throw new IllegalStateException("Duplicate definition type provider id '" + provider.id() + "'");
             }
             List<DefinitionTypeDescriptor> contributed = provider.definitionTypes();
             if (contributed == null) {
