@@ -1,12 +1,11 @@
 # From design to release
 
-A project has two phases.
+Wayang is a low-code application generator with two distinct phases.
 
-1. **Design** (the Wayang server, Studio, API): you compose workflows, decisions, agents and integrations, test them, and
-   publish versions. Everything is a definition, in one server, with drafts and tooling around it.
-2. **Release** (this document): the *published* versions are turned into a small project that runs **without** this server,
-   either as a command-line program (`STANDALONE`) or as an HTTP microservice (`SERVICE`), and depends only on what the
-   workflows use.
+1. **Studio authoring/design:** the integrated authoring environment provides the complete supported design-time capability catalog across its Studio realms: editors, schemas, validators, palettes, connector catalogs, preview/test tools, templates and compiler/release tooling. It can be packaged as one monolithic Studio application. This is intentionally a superset of any one project's eventual runtime dependencies.
+2. **Publish/compile/release:** selected immutable published versions are compiled into an application artifact with only the required runtime dependency closure. The generated application runs without Studio. Current release targets documented below include `STANDALONE`, `SERVICE` and `GAMELAN`; a fully decomposed multi-service topology and Console-managed deployment are broader platform targets and must not be inferred from the existence of one HTTP service.
+
+The full Studio distribution is not copied into the generated application. The compiler carries only the selected domain packs, components, connectors, engine adapters and workers needed by the design, plus configuration schemas and secret references (never secret values).
 
 Wayang still does not grow a second workflow engine: a release embeds the same node runner and reference engine used in design.
 
@@ -25,7 +24,7 @@ The input is the project's workspace bundle (see `docs/WORKSPACE.md`) built in *
 * **enabled triggers only** (switched-off ones are dropped, no design-time secret hashes), **no secret values** (only `${secret:NAME}` references), **only the settings the definitions refer to**
   (tenant-wide settings nothing uses are left out), nothing that ties it to this server (no project id).
 
-The publisher resolves each process element to a stable component ID and expands the exact dependency closure from the profile-filtered registry. The component lock is dependency-first, sorted and SHA-256 digested; the digest and component IDs are repeated in release metadata. This is a component contract lock, not yet a full Maven artifact/JAR closure.
+The publisher resolves each process element to a stable component ID and expands the exact dependency closure from the profile-filtered registry. The component lock is dependency-first, sorted and SHA-256 digested; the digest and component IDs are repeated in release metadata. A project dependency graph additionally attributes direct component roots to each published definition and records the resolved component edges; its digest is included in release metadata and it is bound to the component lock digest. This is a component contract graph, not yet a full Maven artifact/JAR closure.
 
 The output is deterministic: the same bundle and options give a byte-identical zip (sorted entries, fixed timestamps), so a release
 can be compared and reproduced.
@@ -69,6 +68,14 @@ POST /v1/tasks/{token}/complete        {"outputs": {...}}
 
 Everything under `/v1` needs `Authorization: Bearer <WAYANG_API_KEY>` (or `WAYANG_API_KEY_FILE`), compared in constant time.
 Without a key it starts only on loopback. Bodies are capped (1 MB), must be JSON objects, and errors never carry a stack trace.
+
+### Operating the service
+
+* **Request ids.** Every response carries `X-Request-Id` (the caller's, if it is 1-64 letters, digits, `.`, `_`, `-`; otherwise a generated one). Pass the same id from your gateway to correlate.
+* **Logs.** One JSON line per request on stderr: `ts, level, msg, requestId, method, path, status, durationMs`. Never the query string, headers, body, API key or an exception message (those can carry secrets). An unexpected error logs `internal-error` with the exception class and request id, and the caller gets `500 Internal error`. Probes and `/metrics` are not logged. `WAYANG_ACCESS_LOG=off` silences all of it.
+* **Metrics.** `GET /metrics` (Prometheus text format; needs the API key like `/v1`, so scrape it with a bearer token): `wayang_http_requests_total{route,method,code}`, `wayang_http_request_duration_seconds` (histogram), `wayang_http_in_flight_requests`, `wayang_http_queue_size`, `wayang_ready`, `wayang_draining`, `wayang_missing_secrets` (a count, never names), `wayang_uptime_seconds`, `jvm_memory_heap_used_bytes`, `jvm_threads_live`, `wayang_build_info`. Labels are bounded by construction: routes are a fixed set (`v1_runs`, `v1_agents`, ... `other`), never a path or id.
+* **Graceful shutdown.** On SIGTERM `/readyz` turns 503 (`"draining": true`) while `/healthz` stays 200, new `/v1` and `/hooks` requests are refused with `503` and `Retry-After: 1` (a provider retries a webhook), and requests already running get `WAYANG_SHUTDOWN_GRACE_SECONDS` (default 20, at most 300) to finish before they are interrupted. The generated `deploy/kubernetes.yaml` matches this: `terminationGracePeriodSeconds: 40`, a 5-second `preStop` sleep (Kubernetes 1.30+) so the Service stops routing first, a `startupProbe`, `seccompProfile: RuntimeDefault` and all capabilities dropped.
+* **Not done yet:** distributed tracing (W3C `traceparent` is not propagated or exported), per-API-key rate limits, TLS in the service itself (terminate it at the ingress), an audit trail of who started which run, and durable runs for the SERVICE target (runs are in memory there: use STANDALONE with `WAYANG_STATE_DIR` or the GAMELAN target).
 
 ## Limits you should know about
 
@@ -118,6 +125,8 @@ Enabled triggers of the project travel in the bundle and are served by the gener
 Limits: poll cursors are per process (one replica only, or each replica polls the same source and runs every event); webhook runs are in memory like all runs; nothing here has run against real Slack, WhatsApp, GitHub, Telegram, Gmail or IMAP. Only a local RSS feed and a local webhook caller were used in the tests.
 
 ## The GAMELAN target (durable runs)
+
+> **Quarkus versions.** The Wayang server itself (`wayang-api-rest`) runs on Quarkus 4.0.1. A generated GAMELAN release defaults to `quarkusVersion` 3.32.2 on purpose: it embeds the Gamelan 0.1.1 jars, which are built against Quarkus 3.32.2 and Jackson 2, and Quarkus 4 moved REST to Jackson 3 (`tools.jackson`) and no longer provides the Jackson 2 `ObjectMapper` bean they inject. The server carries a small bridge (`LegacyJacksonProducer`) for that; a generated release does not, so keep its default until Gamelan itself is upgraded, then change `DEFAULT_QUARKUS_VERSION`. Standalone and service releases are JDK-only and not affected.
 
 `target: GAMELAN` generates a **Quarkus** project instead of a plain jar. Its runs are Gamelan's, so they survive a restart of the
 service; everything else is the same API (`/v1/...`, `/hooks/<id>`, `/healthz`, `/readyz`) and the same triggers.
@@ -234,8 +243,29 @@ It prints `verified sha256=...` (exit 0) or `NOT verified: ...` (exit 1). `$SIGN
 
 ## Connector tools, skills and generated-runtime packaging
 
-In Agent Builder, a connector is exposed through named agent tools. The same connector implementation may also appear as a deterministic Integration / ESB node. Skills add reusable instructions and may contribute tool definitions; published AGENT/SKILL definitions are carried into the release, and the embedded runtime expands the referenced skill instructions and tools.
+In Agent Builder, a connector is exposed through named agent tools. The same connector implementation may also appear as a deterministic Integration / ESB node. Skills add reusable instructions and may contribute tool definitions; published AGENT/SKILL definitions are carried into the release, and the embedded runtime expands the referenced skill instructions and tools. The connector types those tools name are wired into the release (with their optional module); a tool whose type is not available in the release fails generation with the definition and tool named, rather than shipping a tool that can never run.
 
 The current `GET /api/v1/catalog/tools` catalog exposes registered connector types with built-in/extension metadata. This is connector-type discovery, not yet connected-account operation discovery. The future operation-level flow must discover actions from a configured tenant/project connection, filter by granted scopes, and require the author to explicitly bind each operation to the agent. Selecting a skill must not itself grant connector permissions.
 
 The target release compiler resolves the selected skills, tool bindings, exact connector operation/schema versions and transitive runtime dependencies into an immutable capability lock. The generated runtime carries only the selected connector implementation closure and runs without Studio or marketplace access. Secret/config/OAuth values are never packaged; only opaque references and required scopes travel with the release, and credentials are resolved from the deployment environment. The full connected-account discovery and minimal operation-level dependency lock are not yet implemented; see [Agent Tools, Skills and Release Lifecycle](architecture/AGENT-TOOLS-SKILLS-AND-RELEASE.md).
+
+
+## Studio authoring distribution versus generated application
+
+The authoring environment and the generated application are different products at different lifecycle stages.
+
+- **Studio distribution:** broad, integrated and authoring-oriented. It makes all supported design-time realms and tooling available, even if the current project uses only one. A monolithic Studio deployment is acceptable and is the preferred simple authoring experience.
+- **Source project:** portable, versioned design intent. It records the domain documents, capability references, connection/secret references, tests and published versions. It is not a production runtime.
+- **Generated application:** narrow, immutable and deployment-oriented. The compiler resolves the exact selected dependency closure and emits the application artifact, lockfile, configuration contract, deployment manifest and provenance. It excludes unused Studio realms and authoring dependencies.
+
+### Target deployment choices
+
+| Option | Intended result | Current implementation caveat |
+|---|---|---|
+| Standalone application | One self-contained application for local/edge/single-host execution, independent of Studio and Console | The STANDALONE release target exists; see the release verification caveats |
+| Microservices | Several independently deployable services/workers derived from explicit project boundaries and scaling needs | The current SERVICE target creates an HTTP service; that alone does not implement arbitrary multi-service decomposition, distributed placement or discovery |
+| Microservices with Wayang Console | Generated services registered with the separate Console for inventory, deployment coordination, desired/observed state and fleet operations | Console integration is a target architecture; do not claim it is complete merely because a release archive or inventory endpoint exists |
+
+Console is a management plane, not an execution dependency. Generated services must continue to run if Studio, the marketplace or Console is unavailable. The deployment profile must preserve the design's domain semantics and declare any durability, scaling, state-store, engine and availability guarantees it can actually provide.
+
+For the target architecture, see [Studio Authoring to Generated Applications](architecture/STUDIO-AUTHORING-TO-GENERATED-APPLICATIONS.md).

@@ -56,7 +56,7 @@
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <maven.compiler.release>21</maven.compiler.release>
-        <quarkus.platform.version>3.32.2</quarkus.platform.version>
+        <quarkus.platform.version>4.0.1</quarkus.platform.version>
         <gamelan.version>0.1.1</gamelan.version>
         <andalus.version>0.0.1</andalus.version>
         <maven.compiler.plugin.version>3.13.0</maven.compiler.plugin.version>

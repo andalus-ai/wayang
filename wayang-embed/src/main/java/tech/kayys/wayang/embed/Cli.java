@@ -169,6 +169,18 @@ public final class Cli {
         return 0;
     }
 
+    private static long graceSeconds(Function<String, String> env) {
+        String v = env.apply("WAYANG_SHUTDOWN_GRACE_SECONDS");
+        if (v == null || v.isBlank()) {
+            return 20;
+        }
+        try {
+            return Math.max(0, Math.min(300, Long.parseLong(v.strip())));
+        } catch (NumberFormatException e) {
+            throw new IllegalStateException("WAYANG_SHUTDOWN_GRACE_SECONDS must be a number of seconds (0-300)");
+        }
+    }
+
     /**
      * Starts the HTTP service of a release from the environment (WAYANG_API_KEY | WAYANG_API_KEY_FILE, WAYANG_BIND, WAYANG_PORT,
      * WAYANG_REQUIRE_SECRETS) and returns it, already listening.
@@ -201,7 +213,12 @@ public final class Cli {
         }
         HttpService svc;
         try {
-            svc = new HttpService(rt, key, HttpService.address(bind, port), 1_000_000).withTriggers(triggers).start();
+            svc = new HttpService(rt, key, HttpService.address(bind, port), 1_000_000).withTriggers(triggers)
+                    .withShutdownGrace(java.time.Duration.ofSeconds(graceSeconds(env)));
+            if (!"off".equalsIgnoreCase(env.apply("WAYANG_ACCESS_LOG"))) {
+                svc.withLog(err::println);
+            }
+            svc.start();
         } catch (IOException e) {
             throw new IllegalStateException("Cannot listen on " + bind + ":" + port + " (" + e.getClass().getSimpleName() + ")");
         }
