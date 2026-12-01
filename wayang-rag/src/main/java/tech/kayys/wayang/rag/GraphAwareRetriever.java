@@ -15,12 +15,19 @@ public final class GraphAwareRetriever {
     private static final int RRF_K = 60;
     private final GraphStore graphStore;
     private final GraphEvidenceLookup evidenceLookup;
+    private final GraphTraversalPolicy traversalPolicy;
 
     public GraphAwareRetriever(GraphStore graphStore, GraphEvidenceLookup evidenceLookup) {
-        if (graphStore == null || evidenceLookup == null)
-            throw new RagException("graph-aware retrieval requires a graph store and evidence lookup");
+        this(graphStore, evidenceLookup, GraphTraversalPolicy.allowAll());
+    }
+
+    public GraphAwareRetriever(GraphStore graphStore, GraphEvidenceLookup evidenceLookup,
+            GraphTraversalPolicy traversalPolicy) {
+        if (graphStore == null || evidenceLookup == null || traversalPolicy == null)
+            throw new RagException("graph-aware retrieval requires a graph store, evidence lookup and traversal policy");
         this.graphStore = graphStore;
         this.evidenceLookup = evidenceLookup;
+        this.traversalPolicy = traversalPolicy;
     }
 
     public GraphAwareRetrievalResult retrieve(List<Hit> documentHits, GraphAwareRetrievalRequest request) {
@@ -32,7 +39,7 @@ public final class GraphAwareRetriever {
 
         GraphTraversalResult traversal = graphStore.traverse(new GraphQuery(request.tenantId(),
                 request.collectionId(), request.seedEntityIds(), request.direction(), request.predicates(),
-                request.maxDepth(), request.maxNodes(), request.maxEdges()));
+                request.maxDepth(), request.maxNodes(), request.maxEdges()), traversalPolicy);
         List<GraphEvidenceReference> refs = references(traversal, request, request.maxEvidence());
         List<Hit> graphHits = refs.isEmpty() ? List.of() : evidenceLookup.findAuthorizedPassages(
                 request.tenantId(), request.collectionId(), refs, request.maxEvidence());

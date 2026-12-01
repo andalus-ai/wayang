@@ -85,9 +85,6 @@ public final class Publisher {
             throw new IllegalArgumentException("These connectors are not available in a release: " + unknown);
         }
         ComponentLockfile.Result componentLock = ComponentLockfile.create(bundle, profile, extensions, used);
-        ReleaseArtifactLockfile.Result artifactLock = ReleaseArtifactLockfile.create(componentLock.componentIds(), o.wayangVersion(), o.target() == ReleaseOptions.Target.GAMELAN);
-        // Fail closed if the generated coordinate graph is inconsistent before packaging it.
-        ReleaseArtifactResolver.verify(artifactLock.json());
         ProjectDependencyGraph.Result dependencyGraph = ProjectDependencyGraph.create(bundle, componentLock.json(), used);
         ProjectDependencyGraph.validateRequiredReferences(dependencyGraph);
         Set<String> pollSources = new TreeSet<>();
@@ -115,28 +112,50 @@ public final class Publisher {
             throw new IllegalArgumentException("These trigger types are not available in a release: " + unknownTriggers);
         }
         boolean multimodal = used.stream().anyMatch(MULTIMODAL_CONNECTORS::contains);
+        List<String> additionalPomRoots = new ArrayList<>();
         String knowledge = used.stream().anyMatch(KNOWLEDGE_CONNECTORS::contains)
                 ? KNOWLEDGE_DEP + (used.contains("rag-ingest") ? PDF_DEP : "") : "";
+        if (used.stream().anyMatch(KNOWLEDGE_CONNECTORS::contains)) {
+            additionalPomRoots.add("wayang-knowledge");
+            if (used.contains("rag-ingest")) additionalPomRoots.add("wayang-rag-pdf");
+        }
         if (used.stream().anyMatch(ENDPOINTS_CONNECTORS::contains) || pollSources.stream().anyMatch(ENDPOINTS_POLL_SOURCES::contains)) {
             knowledge += ENDPOINTS_DEP; // same mechanism: an extension found through ServiceLoader
+            additionalPomRoots.add("wayang-endpoints");
         }
         if (used.stream().anyMatch(KAFKA_CONNECTORS::contains) || pollSources.stream().anyMatch(KAFKA_POLL_SOURCES::contains)) {
             knowledge += KAFKA_DEP; // brings kafka-clients; the operator sets the permitted brokers and topic prefixes
+            additionalPomRoots.add("wayang-endpoints-kafka");
         }
         if (used.stream().anyMatch(SFTP_CONNECTORS::contains) || pollSources.stream().anyMatch(SFTP_POLL_SOURCES::contains)) {
             knowledge += SFTP_DEP; // brings sshj; the operator sets the permitted servers
+            additionalPomRoots.add("wayang-endpoints-sftp");
         }
         if (used.stream().anyMatch(FTP_CONNECTORS::contains) || pollSources.stream().anyMatch(FTP_POLL_SOURCES::contains)) {
             knowledge += FTP_DEP; // brings commons-net; the operator sets the permitted servers and whether plain FTP is allowed
+            additionalPomRoots.add("wayang-endpoints-ftp");
         }
         if (used.stream().anyMatch(AMQP_CONNECTORS::contains) || pollSources.stream().anyMatch(AMQP_POLL_SOURCES::contains)) {
             knowledge += AMQP_DEP; // brings amqp-client; the operator sets the permitted brokers and exchange prefixes
+            additionalPomRoots.add("wayang-endpoints-amqp");
         }
         if (used.stream().anyMatch(JMS_CONNECTORS::contains)) {
             knowledge += JMS_DEP; // brings the Artemis JMS client; the operator sets the permitted brokers and destination prefixes
+            additionalPomRoots.add("wayang-endpoints-jms");
         }
         boolean mcp = used.stream().anyMatch(MCP_CONNECTORS::contains);
         boolean needsConnectors = !used.isEmpty() || !pollSources.isEmpty() || !providers.isEmpty();
+        boolean mavenGamelanTarget = o.target() == ReleaseOptions.Target.GAMELAN;
+        List<String> pomRoots = new ArrayList<>();
+        pomRoots.add(mavenGamelanTarget ? "wayang-gamelan-worker" : "wayang-embed");
+        if (needsConnectors) pomRoots.add("wayang-connectors");
+        if (multimodal) pomRoots.add("wayang-multimodal");
+        if (mcp) pomRoots.add("wayang-mcp");
+        pomRoots.addAll(additionalPomRoots);
+        ReleaseArtifactLockfile.Result artifactLock = ReleaseArtifactLockfile.create(
+                componentLock.componentIds(), o.wayangVersion(), mavenGamelanTarget, pomRoots);
+        // Verify the immutable internal coordinate graph before rendering the generated POM.
+        ReleaseArtifactResolver.VerifiedLock verifiedArtifactLock = ReleaseArtifactResolver.verify(artifactLock.json());
         List<String> notes = new ArrayList<>();
         List<String> badSecrets = bundle.requiredSecrets().stream().filter(s -> !ReleaseSecrets.supported(s)).toList();
         if (!badSecrets.isEmpty()) {
@@ -169,11 +188,17 @@ public final class Publisher {
         List<String> secrets = bundle.requiredSecrets().stream().distinct().sorted().toList();
         Map<String, byte[]> f = new TreeMap<>();
         String pkgPath = o.packageName().replace('.', '/');
-        f.put("pom.xml", (gamelan ? GamelanTemplates.pom(o, bundle, needsConnectors, multimodal, mcp, knowledge) : pom(o, bundle, needsConnectors, multimodal, mcp, knowledge)).getBytes(StandardCharsets.UTF_8));
+        String generatedPom = gamelan
+                ? GamelanTemplates.pom(o, bundle, needsConnectors, multimodal, mcp, knowledge)
+                : pom(o, bundle, needsConnectors, multimodal, mcp, knowledge);
+        // Keep the generated direct Wayang dependencies in lockstep with the publisher's selected roots.
+        ReleaseArtifactPomVerifier.verify(generatedPom, verifiedArtifactLock);
+        f.put("pom.xml", generatedPom.getBytes(StandardCharsets.UTF_8));
         f.put("src/main/resources/wayang/bundle.json", bundleJson.getBytes(StandardCharsets.UTF_8));
         f.put("src/main/resources/wayang/component-lock.json", componentLock.json().getBytes(StandardCharsets.UTF_8));
         f.put("src/main/resources/wayang/project-dependency-graph.json", dependencyGraph.json().getBytes(StandardCharsets.UTF_8));
         f.put("src/main/resources/wayang/artifact-lock.json", artifactLock.json().getBytes(StandardCharsets.UTF_8));
+        f.put("scripts/verify-release-dependencies.py", dependencyVerificationScript().getBytes(StandardCharsets.UTF_8));
         f.put("src/main/java/" + pkgPath + "/Wiring.java", wiring(o, used, pollSources, providers).getBytes(StandardCharsets.UTF_8));
         if (gamelan) {
             f.put("src/main/java/" + pkgPath + "/ReleaseWiring.java", GamelanTemplates.wiringBean(o, agents).getBytes(StandardCharsets.UTF_8));
@@ -190,7 +215,9 @@ public final class Publisher {
         f.put(".dockerignore", "target\n.git\n.env\n".getBytes(StandardCharsets.UTF_8));
         f.put(".gitignore", "target/\n.env\n".getBytes(StandardCharsets.UTF_8));
         f.put(".env.example", envExample(o, bundle, secrets).getBytes(StandardCharsets.UTF_8));
-        f.put("README.md", readme(o, bundle, processes, componentLock.componentIds(), artifactLock.artifacts(), used, agents, secrets, notes).getBytes(StandardCharsets.UTF_8));
+        String releaseReadme = readme(o, bundle, processes, componentLock.componentIds(), artifactLock.artifacts(), used, agents, secrets, notes)
+                + "\n## Verify the resolved runtime dependencies\n\nRun python3 scripts/verify-release-dependencies.py from the project root. It runs Maven verify, generates target/bom.json from the effective runtime dependency graph, and checks that resolved internal Wayang artifacts match src/main/resources/wayang/artifact-lock.json. The CycloneDX SBOM and verification report are written under target/.\n";
+        f.put("README.md", releaseReadme.getBytes(StandardCharsets.UTF_8));
         Map<String, Object> meta = new LinkedHashMap<>();
         meta.put("format", "wayang.release");
         meta.put("target", o.target().name());
@@ -216,6 +243,113 @@ public final class Publisher {
             f.put("deploy/kubernetes.yaml", GamelanTemplates.kubernetes(o, secrets).getBytes(StandardCharsets.UTF_8));
         }
         return new Project(f, List.copyOf(processes), componentLock.componentIds(), List.copyOf(used), agents, secrets, List.copyOf(notes));
+    }
+
+    /** Build-time Maven/CycloneDX verification for the generated effective runtime graph. */
+    static String dependencyVerificationScript() {
+        return """
+                #!/usr/bin/env python3
+                \"\"\"Build the release, then reconcile its effective runtime SBOM with artifact-lock.json.\"\"\"
+                import hashlib
+                import json
+                import subprocess
+                import sys
+                from pathlib import Path
+
+                ROOT = Path(__file__).resolve().parents[1]
+                LOCK = ROOT / "src/main/resources/wayang/artifact-lock.json"
+                BOM = ROOT / "target/bom.json"
+                REPORT = ROOT / "target/release-dependency-verification.json"
+                WAYANG_GROUP = "tech.kayys.wayang"
+
+                def coordinate(item):
+                    return (str(item.get("groupId", item.get("group", ""))),
+                            str(item.get("artifactId", item.get("name", ""))),
+                            str(item.get("version", "")))
+
+                def main():
+                    command = ["mvn", "-B", "-DskipTests", "verify"]
+                    print("+ " + " ".join(command), flush=True)
+                    result = subprocess.run(command, cwd=ROOT, check=False)
+                    if result.returncode:
+                        print("Maven verify failed; dependency comparison was not performed.", file=sys.stderr)
+                        return result.returncode
+
+                    if not LOCK.is_file():
+                        print(f"Missing artifact lock: {LOCK}", file=sys.stderr)
+                        return 2
+                    if not BOM.is_file():
+                        print(f"Missing CycloneDX SBOM: {BOM}; check the CycloneDX Maven plugin execution.", file=sys.stderr)
+                        return 2
+
+                    lock = json.loads(LOCK.read_text(encoding="utf-8"))
+                    bom_bytes = BOM.read_bytes()
+                    bom = json.loads(bom_bytes)
+                    if bom.get("bomFormat") != "CycloneDX":
+                        print("Maven output is not a CycloneDX BOM.", file=sys.stderr)
+                        return 2
+
+                    lock_artifacts = lock.get("artifacts", [])
+                    bom_components = bom.get("components", [])
+                    expected = {coordinate(item) for item in lock_artifacts}
+                    actual = {coordinate(item) for item in bom_components
+                              if coordinate(item)[0] == WAYANG_GROUP}
+                    missing = sorted(expected - actual)
+                    unexpected = sorted(actual - expected)
+
+                    refs = {item.get("bom-ref"): coordinate(item) for item in bom_components if item.get("bom-ref")}
+                    expected_edges = set()
+                    for item in lock_artifacts:
+                        source = coordinate(item)
+                        for dependency in item.get("dependencies", []):
+                            target = coordinate(dependency)
+                            if target[0] == WAYANG_GROUP:
+                                expected_edges.add(source + target)
+                    actual_edges = set()
+                    for dependency in bom.get("dependencies", []):
+                        source = refs.get(dependency.get("ref"))
+                        if not source or source[0] != WAYANG_GROUP:
+                            continue
+                        for target_ref in dependency.get("dependsOn", []):
+                            target = refs.get(target_ref)
+                            if target and target[0] == WAYANG_GROUP:
+                                actual_edges.add(source + target)
+                    missing_edges = sorted(expected_edges - actual_edges)
+                    unexpected_edges = sorted(actual_edges - expected_edges)
+                    external_count = sum(1 for item in bom_components
+                                         if coordinate(item)[0] != WAYANG_GROUP)
+                    report = {
+                        "format": "wayang.release-dependency-verification",
+                        "formatVersion": 1,
+                        "status": "verified" if not (missing or unexpected or missing_edges or unexpected_edges) else "mismatch",
+                        "artifactLockSha256": lock.get("sha256"),
+                        "sbom": "bom.json",
+                        "sbomSha256": hashlib.sha256(bom_bytes).hexdigest(),
+                        "sbomSpecVersion": bom.get("specVersion"),
+                        "resolvedComponentCount": len(bom_components),
+                        "resolvedExternalComponentCount": external_count,
+                        "expectedInternalWayangArtifactCount": len(expected),
+                        "resolvedInternalWayangArtifactCount": len(actual),
+                        "expectedInternalDependencyEdgeCount": len(expected_edges),
+                        "resolvedInternalDependencyEdgeCount": len(actual_edges),
+                        "missingInternalWayangArtifacts": [":".join(c) for c in missing],
+                        "unexpectedInternalWayangArtifacts": [":".join(c) for c in unexpected],
+                        "missingInternalDependencyEdges": [":".join(edge) for edge in missing_edges],
+                        "unexpectedInternalDependencyEdges": [":".join(edge) for edge in unexpected_edges],
+                    }
+                    REPORT.parent.mkdir(parents=True, exist_ok=True)
+                    REPORT.write_text(json.dumps(report, indent=2, sort_keys=True) + "\\n", encoding="utf-8")
+                    print(json.dumps(report, indent=2, sort_keys=True))
+                    if missing or unexpected or missing_edges or unexpected_edges:
+                        print("Effective Maven dependencies do not match artifact-lock.json.", file=sys.stderr)
+                        return 1
+                    print(f"Verified effective runtime dependency graph. SBOM: {BOM}")
+                    print(f"Verification report: {REPORT}")
+                    return 0
+
+                if __name__ == "__main__":
+                    raise SystemExit(main())
+                """;
     }
 
     /** A deterministic zip (sorted, fixed timestamps) of the project. */
@@ -296,6 +430,28 @@ public final class Publisher {
                                         <configuration>
                                             <outputDirectory>${project.build.directory}/lib</outputDirectory>
                                             <includeScope>runtime</includeScope>
+                                        </configuration>
+                                    </execution>
+                                </executions>
+                            </plugin>
+                            <plugin>
+                                <groupId>org.cyclonedx</groupId>
+                                <artifactId>cyclonedx-maven-plugin</artifactId>
+                                <version>2.9.1</version>
+                                <executions>
+                                    <execution>
+                                        <id>generate-runtime-sbom</id>
+                                        <phase>verify</phase>
+                                        <goals><goal>makeBom</goal></goals>
+                                        <configuration>
+                                            <outputFormat>json</outputFormat>
+                                            <outputName>bom</outputName>
+                                            <schemaVersion>1.6</schemaVersion>
+                                            <includeCompileScope>true</includeCompileScope>
+                                            <includeRuntimeScope>true</includeRuntimeScope>
+                                            <includeProvidedScope>false</includeProvidedScope>
+                                            <includeSystemScope>false</includeSystemScope>
+                                            <includeTestScope>false</includeTestScope>
                                         </configuration>
                                     </execution>
                                 </executions>

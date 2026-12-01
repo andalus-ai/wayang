@@ -32,10 +32,16 @@ public final class ReleaseArtifactResolver {
         }
     }
 
-    public record VerifiedLock(String sha256, List<String> roots, List<Artifact> artifacts) {
+    public record VerifiedLock(String sha256, List<String> roots, List<String> pomRoots, List<Artifact> artifacts) {
         public VerifiedLock {
             roots = List.copyOf(roots);
+            pomRoots = List.copyOf(pomRoots);
             artifacts = List.copyOf(artifacts);
+        }
+
+        /** Source-compatible constructor for callers using pre-pomRoots lock snapshots. */
+        public VerifiedLock(String sha256, List<String> roots, List<Artifact> artifacts) {
+            this(sha256, roots, roots, artifacts);
         }
     }
 
@@ -78,6 +84,12 @@ public final class ReleaseArtifactResolver {
         List<String> roots = stringList(document.get("roots"), "roots");
         if (roots.isEmpty() || new HashSet<>(roots).size() != roots.size()) {
             throw new IllegalArgumentException("Artifact lock roots must be non-empty and unique");
+        }
+        // Older v1 locks predate the separate POM declaration roots; preserve their original interpretation.
+        List<String> pomRoots = document.containsKey("pomRoots")
+                ? stringList(document.get("pomRoots"), "pomRoots") : roots;
+        if (pomRoots.isEmpty() || new HashSet<>(pomRoots).size() != pomRoots.size()) {
+            throw new IllegalArgumentException("Artifact lock pomRoots must be non-empty and unique");
         }
 
         Object rawArtifacts = document.get("artifacts");
@@ -129,6 +141,12 @@ public final class ReleaseArtifactResolver {
                             && a.coordinate().groupId().equals(ReleaseArtifactCatalog.GROUP_ID));
             if (!found) throw new IllegalArgumentException("Artifact lock root is missing: " + root);
         }
+        for (String root : pomRoots) {
+            boolean found = byKey.values().stream().anyMatch(a ->
+                    a.coordinate().artifactId().equals(root)
+                            && a.coordinate().groupId().equals(ReleaseArtifactCatalog.GROUP_ID));
+            if (!found) throw new IllegalArgumentException("Artifact lock POM root is missing: " + root);
+        }
         for (Artifact artifact : byKey.values()) {
             for (Coordinate dependency : artifact.dependencies()) {
                 if (!"compile".equals(dependency.scope())) {
@@ -143,7 +161,9 @@ public final class ReleaseArtifactResolver {
 
         Set<String> reachable = new HashSet<>();
         Set<String> visiting = new HashSet<>();
-        for (String root : roots) {
+        Set<String> closureRoots = new HashSet<>(roots);
+        closureRoots.addAll(pomRoots);
+        for (String root : closureRoots) {
             Coordinate coordinate = byKey.values().stream()
                     .map(Artifact::coordinate)
                     .filter(c -> c.artifactId().equals(root) && c.groupId().equals(ReleaseArtifactCatalog.GROUP_ID))
@@ -159,7 +179,7 @@ public final class ReleaseArtifactResolver {
         List<Artifact> ordered = byKey.values().stream()
                 .sorted(java.util.Comparator.comparing(a -> key(a.coordinate())))
                 .toList();
-        return new VerifiedLock(expectedDigest, roots, ordered);
+        return new VerifiedLock(expectedDigest, roots, pomRoots, ordered);
     }
 
     private static void visit(Coordinate coordinate, Map<String, Artifact> artifacts,

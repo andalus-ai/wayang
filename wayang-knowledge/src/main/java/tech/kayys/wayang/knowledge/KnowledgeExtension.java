@@ -14,6 +14,7 @@ import tech.kayys.wayang.rag.InMemoryGraphStore;
 import tech.kayys.wayang.rag.KnowledgeSchema;
 import tech.kayys.wayang.rag.KnowledgeSchemaRegistry;
 import tech.kayys.wayang.rag.RelationshipExtractor;
+import tech.kayys.wayang.rag.TenantKnowledgeSchemaRegistry;
 import tech.kayys.wayang.runtime.ComponentDescriptor;
 import tech.kayys.wayang.runtime.ConnectorInput;
 import tech.kayys.wayang.runtime.Profile;
@@ -64,18 +65,39 @@ public final class KnowledgeExtension implements WayangExtension {
         this(files, guard, graphStore, entityLookup, entityExtractor, relationshipExtractor, null, schemaRegistry);
     }
 
+    /**
+     * Creates a graph-ingestion extension backed by the tenant-aware schema registry.
+     * The runtime must inject wayang.tenant from authenticated execution context.
+     */
+    public static KnowledgeExtension withTenantSchemaRegistry(FileStore files, UrlGuard guard, GraphStore graphStore,
+            GraphEntityLookup entityLookup, EntityExtractor entityExtractor,
+            RelationshipExtractor relationshipExtractor, TenantKnowledgeSchemaRegistry tenantSchemaRegistry) {
+        return new KnowledgeExtension(files, guard, graphStore, entityLookup, entityExtractor,
+                relationshipExtractor, null, null, tenantSchemaRegistry);
+    }
+
     private KnowledgeExtension(FileStore files, UrlGuard guard, GraphStore graphStore,
             GraphEntityLookup entityLookup, EntityExtractor entityExtractor,
             RelationshipExtractor relationshipExtractor, KnowledgeSchema schema,
             KnowledgeSchemaRegistry schemaRegistry) {
+        this(files, guard, graphStore, entityLookup, entityExtractor, relationshipExtractor,
+                schema, schemaRegistry, null);
+    }
+
+    private KnowledgeExtension(FileStore files, UrlGuard guard, GraphStore graphStore,
+            GraphEntityLookup entityLookup, EntityExtractor entityExtractor,
+            RelationshipExtractor relationshipExtractor, KnowledgeSchema schema,
+            KnowledgeSchemaRegistry schemaRegistry, TenantKnowledgeSchemaRegistry tenantSchemaRegistry) {
         this.registry = new KnowledgeRegistry(
                 guard,
                 files == null ? null : new KnowledgePersistence(files.root().resolve("knowledge")),
                 files == null ? java.time.Clock.systemUTC() : files.clock());
         java.util.Objects.requireNonNull(graphStore, "graphStore");
         boolean anyExtractionDependency = entityLookup != null || entityExtractor != null
-                || relationshipExtractor != null || schema != null || schemaRegistry != null;
-        boolean hasExactlyOneSchemaSource = (schema != null) != (schemaRegistry != null);
+                || relationshipExtractor != null || schema != null || schemaRegistry != null || tenantSchemaRegistry != null;
+        int schemaSources = (schema == null ? 0 : 1) + (schemaRegistry == null ? 0 : 1)
+                + (tenantSchemaRegistry == null ? 0 : 1);
+        boolean hasExactlyOneSchemaSource = schemaSources == 1;
         boolean allExtractionDependencies = entityLookup != null && entityExtractor != null
                 && relationshipExtractor != null && hasExactlyOneSchemaSource;
         if (anyExtractionDependency && !allExtractionDependencies) {
@@ -96,11 +118,14 @@ public final class KnowledgeExtension implements WayangExtension {
         registered.put("graph-query", new GraphQueryConnector(graphStore));
         registered.put("graph-retract", new GraphRetractConnector(graphStore));
         if (allExtractionDependencies) {
-            registered.put("graph-ingest", schemaRegistry != null
-                    ? new RegistryGraphIngestConnector(graphStore, files, entityLookup,
-                            entityExtractor, relationshipExtractor, schemaRegistry)
-                    : new GraphIngestConnector(graphStore, files, entityLookup,
-                            entityExtractor, relationshipExtractor, schema));
+            registered.put("graph-ingest", tenantSchemaRegistry != null
+                    ? new TenantRegistryGraphIngestConnector(graphStore, files, entityLookup,
+                            entityExtractor, relationshipExtractor, tenantSchemaRegistry)
+                    : schemaRegistry != null
+                            ? new RegistryGraphIngestConnector(graphStore, files, entityLookup,
+                                    entityExtractor, relationshipExtractor, schemaRegistry)
+                            : new GraphIngestConnector(graphStore, files, entityLookup,
+                                    entityExtractor, relationshipExtractor, schema));
         }
         this.connectors = Map.copyOf(registered);
     }
