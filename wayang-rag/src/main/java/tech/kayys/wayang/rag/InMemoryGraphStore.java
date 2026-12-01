@@ -154,7 +154,13 @@ public final class InMemoryGraphStore implements GraphStore, GraphEntityLookup {
 
     @Override
     public synchronized GraphTraversalResult traverse(GraphQuery query) {
+        return traverse(query, GraphTraversalPolicy.allowAll());
+    }
+
+    @Override
+    public synchronized GraphTraversalResult traverse(GraphQuery query, GraphTraversalPolicy policy) {
         if (query == null) throw new RagException("graph query is required");
+        if (policy == null) throw new RagException("graph traversal policy is required");
         Scope scope = scope(query.tenantId(), query.collectionId());
         Map<String, KnowledgeEntity> foundEntities = new LinkedHashMap<>();
         Map<String, KnowledgeRelationship> foundRelationships = new LinkedHashMap<>();
@@ -162,10 +168,11 @@ public final class InMemoryGraphStore implements GraphStore, GraphEntityLookup {
         ArrayDeque<Visit> queue = new ArrayDeque<>();
         boolean truncated = false;
         for (String seed : query.seedEntityIds()) {
-            if (entities.containsKey(new EntityKey(scope, seed))) {
+            KnowledgeEntity seedEntity = entities.get(new EntityKey(scope, seed));
+            if (seedEntity != null && policy.allowEntity(seedEntity)) {
                 if (foundEntities.size() >= query.maxNodes()) { truncated = true; break; }
                 visited.add(seed);
-                foundEntities.put(seed, entities.get(new EntityKey(scope, seed)));
+                foundEntities.put(seed, seedEntity);
                 queue.add(new Visit(seed, 0));
             }
         }
@@ -178,10 +185,11 @@ public final class InMemoryGraphStore implements GraphStore, GraphEntityLookup {
                     .filter(r -> touches(r, current.entityId(), query.direction()))
                     .sorted(Comparator.comparing(KnowledgeRelationship::id)).toList();
             for (KnowledgeRelationship edge : adjacent) {
+                if (!policy.allowRelationship(edge)) continue;
                 String next = nextEntity(edge, current.entityId(), query.direction());
                 if (next == null) continue;
                 KnowledgeEntity nextEntity = entities.get(new EntityKey(scope, next));
-                if (nextEntity == null) continue;
+                if (nextEntity == null || !policy.allowEntity(nextEntity)) continue;
                 if (!visited.contains(next) && foundEntities.size() >= query.maxNodes()) {
                     truncated = true; break;
                 }
