@@ -167,9 +167,30 @@ public final class JdbcInstalledAgentStore implements InstalledAgentStore {
             statement.setString(3, coordinate.packageId());
             statement.setString(4, coordinate.version());
             statement.setString(5, coordinate.sha256());
-            if (statement.executeUpdate() == 0) {
+            if (statement.executeUpdate() == 0 && !referenceExists(connection, ownerId, coordinate)) {
                 throw new IllegalStateException("Cannot retain missing or digest-mismatched Agent Package artifact "
                         + coordinate.packageId() + "@" + coordinate.version());
+            }
+        }
+    }
+
+    private static boolean referenceExists(Connection connection, String ownerId, ArtifactCoordinate coordinate)
+            throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement("""
+                SELECT 1
+                FROM wayang_agent_package_reference r
+                JOIN wayang_agent_package_artifact a
+                  ON a.package_id = r.package_id AND a.package_version = r.package_version
+                WHERE r.owner_type = ? AND r.owner_id = ?
+                  AND r.package_id = ? AND r.package_version = ? AND a.artifact_sha256 = ?
+                """)) {
+            statement.setString(1, REFERENCE_OWNER_TYPE);
+            statement.setString(2, ownerId);
+            statement.setString(3, coordinate.packageId());
+            statement.setString(4, coordinate.version());
+            statement.setString(5, coordinate.sha256());
+            try (ResultSet result = statement.executeQuery()) {
+                return result.next();
             }
         }
     }
