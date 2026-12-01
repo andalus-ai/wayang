@@ -828,10 +828,14 @@ public final class Publisher {
                   template:
                     metadata:
                       labels: { app: %1$s }
+                      annotations:
+                        prometheus.io/scrape: "false"   # /metrics needs the API key: scrape it with a bearer-token ServiceMonitor
                     spec:
+                      terminationGracePeriodSeconds: 40  # preStop 5s + drain (WAYANG_SHUTDOWN_GRACE_SECONDS, default 20) + margin
                       securityContext:
                         runAsNonRoot: true
                         runAsUser: 10001
+                        seccompProfile: { type: RuntimeDefault }
                       containers:
                         - name: app
                           image: %1$s:%3$s
@@ -839,6 +843,13 @@ public final class Publisher {
                             - containerPort: %4$d
                           envFrom:
                             - secretRef: { name: %1$s }
+                          lifecycle:
+                            preStop:
+                              sleep: { seconds: 5 }    # let the Service stop routing before the drain starts (Kubernetes 1.30+)
+                          startupProbe:
+                            httpGet: { path: /healthz, port: %4$d }
+                            periodSeconds: 2
+                            failureThreshold: 30
                           readinessProbe:
                             httpGet: { path: /readyz, port: %4$d }
                           livenessProbe:
@@ -849,6 +860,7 @@ public final class Publisher {
                           securityContext:
                             allowPrivilegeEscalation: false
                             readOnlyRootFilesystem: true
+                            capabilities: { drop: [ALL] }
                 ---
                 apiVersion: v1
                 kind: Service
