@@ -216,7 +216,7 @@ public final class Publisher {
         f.put(".gitignore", "target/\n.env\n".getBytes(StandardCharsets.UTF_8));
         f.put(".env.example", envExample(o, bundle, secrets).getBytes(StandardCharsets.UTF_8));
         String releaseReadme = readme(o, bundle, processes, componentLock.componentIds(), artifactLock.artifacts(), used, agents, secrets, notes)
-                + "\n## Verify the resolved runtime dependencies\n\nRun python3 scripts/verify-release-dependencies.py from the project root. It runs Maven verify, generates target/bom.json from the effective runtime dependency graph, and checks that resolved internal Wayang artifacts match src/main/resources/wayang/artifact-lock.json. The complete CycloneDX SBOM and verification report are written under target/.\n";
+                + "\n## Verify the resolved runtime dependencies\n\nRun python3 scripts/verify-release-dependencies.py from the project root. It runs Maven verify, generates target/bom.json from the effective runtime dependency graph, and checks that resolved internal Wayang artifacts match src/main/resources/wayang/artifact-lock.json. The CycloneDX SBOM and verification report are written under target/.\n";
         f.put("README.md", releaseReadme.getBytes(StandardCharsets.UTF_8));
         Map<String, Object> meta = new LinkedHashMap<>();
         meta.put("format", "wayang.release");
@@ -289,32 +289,59 @@ public final class Publisher {
                         print("Maven output is not a CycloneDX BOM.", file=sys.stderr)
                         return 2
 
-                    expected = {coordinate(item) for item in lock.get("artifacts", [])}
-                    actual = {coordinate(item) for item in bom.get("components", [])
+                    lock_artifacts = lock.get("artifacts", [])
+                    bom_components = bom.get("components", [])
+                    expected = {coordinate(item) for item in lock_artifacts}
+                    actual = {coordinate(item) for item in bom_components
                               if coordinate(item)[0] == WAYANG_GROUP}
                     missing = sorted(expected - actual)
                     unexpected = sorted(actual - expected)
-                    external_count = sum(1 for item in bom.get("components", [])
+
+                    refs = {item.get("bom-ref"): coordinate(item) for item in bom_components if item.get("bom-ref")}
+                    expected_edges = set()
+                    for item in lock_artifacts:
+                        source = coordinate(item)
+                        for dependency in item.get("dependencies", []):
+                            target = coordinate(dependency)
+                            if target[0] == WAYANG_GROUP:
+                                expected_edges.add(source + target)
+                    actual_edges = set()
+                    for dependency in bom.get("dependencies", []):
+                        source = refs.get(dependency.get("ref"))
+                        if not source or source[0] != WAYANG_GROUP:
+                            continue
+                        for target_ref in dependency.get("dependsOn", []):
+                            target = refs.get(target_ref)
+                            if target and target[0] == WAYANG_GROUP:
+                                actual_edges.add(source + target)
+                    missing_edges = sorted(expected_edges - actual_edges)
+                    unexpected_edges = sorted(actual_edges - expected_edges)
+                    external_count = sum(1 for item in bom_components
                                          if coordinate(item)[0] != WAYANG_GROUP)
                     report = {
                         "format": "wayang.release-dependency-verification",
                         "formatVersion": 1,
-                        "status": "verified" if not missing and not unexpected else "mismatch",
+                        "status": "verified" if not (missing or unexpected or missing_edges or unexpected_edges) else "mismatch",
                         "artifactLockSha256": lock.get("sha256"),
                         "sbom": "bom.json",
                         "sbomSha256": hashlib.sha256(bom_bytes).hexdigest(),
                         "sbomSpecVersion": bom.get("specVersion"),
-                        "resolvedComponentCount": len(bom.get("components", [])),
+                        "resolvedComponentCount": len(bom_components),
                         "resolvedExternalComponentCount": external_count,
                         "expectedInternalWayangArtifactCount": len(expected),
                         "resolvedInternalWayangArtifactCount": len(actual),
+                        "expectedInternalDependencyEdgeCount": len(expected_edges),
+                        "resolvedInternalDependencyEdgeCount": len(actual_edges),
                         "missingInternalWayangArtifacts": [":".join(c) for c in missing],
                         "unexpectedInternalWayangArtifacts": [":".join(c) for c in unexpected],
+                        "missingInternalDependencyEdges": [":".join(c) for c in edge for edge in []],
                     }
+                    report["missingInternalDependencyEdges"] = [":".join(edge) for edge in missing_edges]
+                    report["unexpectedInternalDependencyEdges"] = [":".join(edge) for edge in unexpected_edges]
                     REPORT.parent.mkdir(parents=True, exist_ok=True)
                     REPORT.write_text(json.dumps(report, indent=2, sort_keys=True) + "\\n", encoding="utf-8")
                     print(json.dumps(report, indent=2, sort_keys=True))
-                    if missing or unexpected:
+                    if missing or unexpected or missing_edges or unexpected_edges:
                         print("Effective Maven dependencies do not match artifact-lock.json.", file=sys.stderr)
                         return 1
                     print(f"Verified effective runtime dependency graph. SBOM: {BOM}")
