@@ -223,6 +223,7 @@ Before changing release dependency analysis, read `docs/architecture/release-art
 
 - Never infer unused Studio editors or authoring dependencies as runtime requirements.
 - The current artifact catalog is an internal Wayang module map, not a complete Maven effective-POM resolver or complete SBOM. Preserve this limitation in docs until the effective dependency graph is actually resolved and verified.
+- The generated POM's direct Wayang dependencies must exactly match the verified artifact-lock roots and use the shared `${wayang.version}` property. Use `ReleaseArtifactPomVerifier`; it is a root-consistency check, not a substitute for Maven effective dependency resolution.
 ## Studio capability manifests
 
 Before changing the Flutter Studio plugin registry, realm contributions or release dependency planning, read docs/architecture/STUDIO-CAPABILITY-MANIFEST.md.
