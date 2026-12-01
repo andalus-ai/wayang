@@ -96,6 +96,19 @@ final class ProjectDependencyGraph {
         document.put("components", components);
         document.put("edges", edges);
         document.put("connectors", connectors == null ? List.of() : connectors.stream().sorted().toList());
+        document.put("triggers", bundle.triggers().stream()
+                .sorted(Comparator.comparing(ReleaseBundle.Trigger::id))
+                .map(trigger -> {
+                    Map<String, Object> item = new LinkedHashMap<>();
+                    item.put("id", trigger.id());
+                    item.put("kind", trigger.kind());
+                    item.put("processId", trigger.processId());
+                    Object source = trigger.config().get("source");
+                    if (source instanceof String name) item.put("source", name);
+                    String provider = trigger.provider();
+                    if (provider != null) item.put("provider", provider);
+                    return item;
+                }).toList());
         document.put("componentLockSha256", required(lock, "sha256"));
 
         String digest = sha256(Json.write(canonical(document)));
