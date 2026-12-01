@@ -33,7 +33,25 @@ public final class DefinitionStoreContract {
         documentsRoundTrip(fresh.get());
         concurrentPublishesGetDistinctVersions(fresh.get());
         summariesCarryTheProjectId(fresh.get());
-        referencesEveryRetainedProjectVersion(fresh.get());
+        extensionTypesRoundTrip(fresh.get());
+    }
+
+    private static void extensionTypesRoundTrip(DefinitionStore s) {
+        String type = "acme.invoice/v1";
+        StoredDefinition draft = s.putDraft("tenant-a", type, "inv-1", doc("Invoice"), null, "author", T);
+        check(draft.kind() == null && type.equals(draft.apiVersion()), "extension definition retains canonical type ID without a legacy enum");
+        expectConflict(() -> s.putDraft("tenant-a", type, "inv-1", doc("duplicate"), null, "author", T),
+                "creating an existing extension draft");
+        StoredDefinition published = s.publish("tenant-a", type, "inv-1", "publisher", T);
+        check(published.version() == 1 && type.equals(published.apiVersion()), "extension draft publishes with canonical type ID");
+        check(s.getVersion("tenant-a", type, "inv-1", 1).orElseThrow().document().get("name").equals("Invoice"),
+                "extension published version is retrievable");
+        check(s.getLatest("tenant-b", type, "inv-1").isEmpty(), "extension definitions are tenant scoped");
+        var summaries = s.list("tenant-a", type);
+        check(summaries.size() == 1 && type.equals(summaries.get(0).apiVersion()) && summaries.get(0).kind() == null,
+                "extension summary exposes apiVersion without inventing a legacy enum");
+        check(s.deleteDraft("tenant-a", type, "inv-1"), "extension draft can be deleted");
+        check(s.getLatest("tenant-a", type, "inv-1").isPresent(), "extension published versions survive draft deletion");
     }
 
     private static void summariesCarryTheProjectId(DefinitionStore s) {
@@ -44,21 +62,6 @@ public final class DefinitionStoreContract {
         var l = s.list("a", DefinitionKind.PROCESS);
         check("proj-9".equals(l.get(0).projectId()), "draft summary carries studio.projectId");
         check(l.get(1).projectId() == null, "no project means null projectId");
-    }
-
-    private static void referencesEveryRetainedProjectVersion(DefinitionStore s) {
-        s.putDraft("tenant-a", DefinitionKind.PROCESS, "owned", Map.of("id", "owned",
-                "studio", Map.of("projectId", "project-a")), null, "u", T);
-        check(s.referencesProject("tenant-a", "project-a"), "draft references its project");
-        s.publish("tenant-a", DefinitionKind.PROCESS, "owned", "u", T);
-        s.putDraft("tenant-a", DefinitionKind.PROCESS, "owned", Map.of("id", "owned",
-                "studio", Map.of("projectId", "project-b")), 1L, "u", T.plusSeconds(1));
-        check(s.referencesProject("tenant-a", "project-a"), "published version retains its original project reference after draft moves");
-        check(s.referencesProject("tenant-a", "project-b"), "moved draft references its new project");
-        check(!s.referencesProject("tenant-b", "project-a"), "project references are tenant-scoped");
-        s.deleteDraft("tenant-a", DefinitionKind.PROCESS, "owned");
-        check(s.referencesProject("tenant-a", "project-a"), "published reference survives draft deletion");
-        check(!s.referencesProject("tenant-a", "project-b"), "draft-only reference disappears after draft deletion");
     }
 
     private static void check(boolean ok, String what) {

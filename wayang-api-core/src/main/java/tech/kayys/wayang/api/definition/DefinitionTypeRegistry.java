@@ -13,9 +13,10 @@ import java.util.ServiceLoader;
 /**
  * Immutable registry of built-in and extension-contributed definition types.
  *
- * <p>The legacy {@link DefinitionKind} enum remains the persistence/API
- * compatibility vocabulary. New extension types are addressed by apiVersion
- * and do not require adding enum constants.</p>
+ * <p>The legacy {@link DefinitionKind} enum remains available as a compatibility
+ * vocabulary. New extension types are addressed by canonical apiVersion and
+ * do not require adding enum constants. Persistence and REST adapters expose
+ * both surfaces.</p>
  */
 public final class DefinitionTypeRegistry {
 
@@ -55,7 +56,8 @@ public final class DefinitionTypeRegistry {
 
     /** Loads providers from the thread context class loader. */
     public static DefinitionTypeRegistry load() {
-        return load(Thread.currentThread().getContextClassLoader());
+        ClassLoader context = Thread.currentThread().getContextClassLoader();
+        return load(context == null ? DefinitionTypeRegistry.class.getClassLoader() : context);
     }
 
     /** Loads providers from the supplied class loader and rejects all collisions. */
