@@ -8,6 +8,7 @@ import '../../core/theme.dart';
 import '../../core/unsaved_edits.dart';
 import '../../core/utils.dart';
 import '../../core/widgets.dart';
+import '../../design_system/wds.dart';
 import '../../data/api_client.dart';
 import '../../data/definition_edit.dart';
 import '../../models/wayang.dart';
@@ -215,21 +216,17 @@ class _DefinitionsScreenState extends ConsumerState<DefinitionsScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          ScreenHeader(
+          WdsPageHeader(
+            eyebrow: 'Definition workspace',
             title: widget.kind.label,
-            subtitle: widget.kind == DefinitionKind.pipeline
+            description: widget.kind == DefinitionKind.pipeline
                 ? 'Compose integration steps visually or edit the underlying JSON. Server validation remains authoritative.'
                 : widget.kind == DefinitionKind.agent
                     ? 'Build an agent with the form or edit the underlying JSON. The server validates before anything can be published.'
                     : widget.kind == DefinitionKind.skill
                         ? 'A skill is reusable know-how: instructions (required) and optional tools. Agents list skills by id; publish a skill before an agent uses it.'
                         : 'JSON editor — the document is validated by the server before it can be published.',
-            icon: widget.kind == DefinitionKind.agent
-                ? Icons.smart_toy_outlined
-                : widget.kind == DefinitionKind.skill
-                    ? Icons.menu_book_outlined
-                    : Icons.hub_outlined,
-            actions: [ElevatedButton.icon(onPressed: _new, icon: const Icon(Icons.add_rounded, size: 18), label: const Text('New'))],
+            actions: [WdsButton(label: 'New', icon: Icons.add_rounded, onPressed: _new)],
           ),
           const SizedBox(height: 16),
           Expanded(
@@ -243,9 +240,11 @@ class _DefinitionsScreenState extends ConsumerState<DefinitionsScreen> {
                     error: (e, _) => ErrorView(message: errText(e), needsSettings: needsSettings(e)),
                     data: (all) {
                       final items = filterDefinitions(all, _query);
-                      return Column(children: [
-                        TextField(
-                          decoration: const InputDecoration(isDense: true, prefixIcon: Icon(Icons.search, size: 18), hintText: 'Search'),
+                      return WdsSurface(
+                        padding: const EdgeInsets.all(12),
+                        child: Column(children: [
+                        WdsSearchField(
+                          hint: 'Search definitions',
                           onChanged: (v) => setState(() => _query = v),
                         ),
                         const SizedBox(height: 8),
@@ -265,14 +264,15 @@ class _DefinitionsScreenState extends ConsumerState<DefinitionsScreen> {
                         ),
                           ]),
                         ),
-                      ]);
+                      ]),
+                      );
                     },
                   ),
                 ),
                 const SizedBox(width: 16),
                 Expanded(
                   child: _id == null
-                      ? const EmptyState(icon: Icons.edit_note_rounded, title: 'Pick or create one')
+                      ? const WdsEmptyState(icon: Icons.edit_note_rounded, title: 'Pick or create one', description: 'Choose a definition from the list or create a new one to start editing.')
                       : _loading
                           ? const LoadingView()
                           : Column(
