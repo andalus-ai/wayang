@@ -1,5 +1,6 @@
 package tech.kayys.wayang.agent;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
@@ -24,8 +25,19 @@ public interface AgentPackageArtifactCatalog {
     /** Removes all package references held by the specified owner. */
     int releaseOwner(String ownerType, String ownerId);
 
-    /** Coordinates with no remaining owners, suitable for a later retention/GC policy. */
+    /**
+     * Lists bounded, currently unreferenced coordinates without an age/grace-period filter.
+     * This is for inspection only; it must not be used as a deletion authorization.
+     */
     List<ArtifactReference> findUnreferenced(int limit);
+
+    /**
+     * Lists unreferenced coordinates registered at or before the supplied cutoff.
+     * Callers implement a grace period by passing {@code now - configuredGracePeriod}.
+     * Results remain advisory: a collector must atomically re-check references and coordinate
+     * with concurrent retains before deleting catalog rows or artifact bytes.
+     */
+    List<ArtifactReference> findUnreferencedBefore(Instant createdBefore, int limit);
 
     record ArtifactReference(String packageId, String version, String sha256) {
         public ArtifactReference {
