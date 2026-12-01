@@ -26,7 +26,7 @@ flowchart LR
   L --> M
 ```
 
-The graph contains sorted definition records, their direct component roots, the full locked component inventory, explicit component dependency edges, selected connector names, trigger identity/type/source/provider metadata, the component-lock digest, and its own SHA-256 digest. Trigger metadata is descriptive; trigger-specific packaging requirements remain handled by the publisher's trigger analysis. The graph contains no workflow payloads, secret values, or Studio editor dependencies.
+The graph contains sorted definition records, their direct component roots, the full locked component inventory, explicit component dependency edges, selected connector names, trigger identity/type/source/provider metadata, the component-lock digest, and its own SHA-256 digest. It also attributes known cross-definition references: BPMN `AGENT_TASK` elements to `AGENT` definitions, `AGENT` definitions to referenced `SKILL` definitions, and agent tool bindings to external connector-type references. Missing agent/skill targets are listed separately in `unresolvedReferences`; they are not represented as resolved dependency edges. Agent tool references record only the connector type and tool name, never the tool configuration. Trigger metadata is descriptive; trigger-specific packaging requirements remain handled by the publisher's trigger analysis. The graph contains no workflow payloads, secret values, or Studio editor dependencies.\n\n```mermaid\nflowchart LR\n  P[PROCESS definition] -->|AGENT_TASK config.agent| A[AGENT definition]\n  A -->|skills[]| S[SKILL definition]\n  A -->|tool.type| C[External connector type]\n  P -->|BPMN element types| R[Component roots]\n  A -->|known references| G[Project dependency graph]\n  S --> G\n  C --> G\n```\n\nThis slice deliberately records only reference shapes confirmed by the current release schemas. EIP pipeline internals, DMN model references, storage/RAG backend bindings, and nested pipeline dependencies still need schema-specific attribution. The connector-type edges are descriptive: they do not yet prove that an agent tool's connector implementation has been selected and packaged. The graph also reports unresolved references but does not yet make all such diagnostics publish-blocking; runtime definition loading remains the final validation boundary.
 
 The lock currently covers **internal Wayang artifacts only**. It does not resolve external Maven dependencies, repository metadata, classifiers, exclusions, optional scopes, or dependency-management/BOM mediation. It is therefore not a complete Maven lockfile or SBOM.
 
@@ -40,7 +40,7 @@ The generated POM still uses its existing target-specific dependency declaration
 
 1. Extend definition-level attribution to reusable agent, skill, decision and pipeline references where those references select runtime capabilities beyond the BPMN element roots.
 2. Add explicit artifact contribution metadata for third-party extensions, without coupling runtime SPI to Maven.
-3. Parse effective Maven POM models (including dependency management, exclusions, scopes, optional dependencies, and classifiers) rather than maintaining a hand-copied graph.
-4. Reconcile the resolved artifact graph against the generated POM and fail if they diverge.
-5. Split the runtime into smaller deployable modules only where code/package boundaries permit it, then prove that a minimal workflow excludes unrelated runtime features.
-6. Generate a complete CycloneDX SBOM from the effective Maven graph and verify package digests/signatures.
+4. Parse effective Maven POM models (including dependency management, exclusions, scopes, optional dependencies, and classifiers) rather than maintaining a hand-copied graph.
+5. Reconcile the resolved artifact graph against the generated POM and fail if they diverge.
+6. Split the runtime into smaller deployable modules only where code/package boundaries permit it, then prove that a minimal workflow excludes unrelated runtime features.
+7. Generate a complete CycloneDX SBOM from the effective Maven graph and verify package digests/signatures.
