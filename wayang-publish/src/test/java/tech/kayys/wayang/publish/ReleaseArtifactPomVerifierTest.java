@@ -31,10 +31,10 @@ class ReleaseArtifactPomVerifierTest {
     void rejectsMissingAndExtraWayangRoots() {
         var lock = ReleaseArtifactResolver.verify(ReleaseArtifactLockfile.create(
                 List.of("wayang.bpmn.control-flow", "wayang.service.connector"), "1.2.3", false).json());
-        String onlyEmbed = pom(List.of("wayang-embed"));
+        String mismatched = pom(List.of("wayang-embed", "wayang-not-selected"));
 
         var error = assertThrows(IllegalArgumentException.class,
-                () -> ReleaseArtifactPomVerifier.verify(onlyEmbed, lock));
+                () -> ReleaseArtifactPomVerifier.verify(mismatched, lock));
         assertTrue(error.getMessage().contains("missing locked Wayang root"));
         assertTrue(error.getMessage().contains("unselected Wayang root"));
     }
