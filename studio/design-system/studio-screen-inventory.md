@@ -423,3 +423,15 @@ These platform-owned editors are contributed through the Studio plugin registry 
 | Decision Tables | `DmnScreen` | Uses `WdsPageHeader`, `WdsEmptyState`, `WdsSurface`, `WdsSectionHeader`, `WdsBadge` and `WdsPropertyRow`; DMN rule editor and server evaluation remain feature-owned | Migrated in M26 |
 
 The plugin registry still owns discovery and navigation contribution. This WDS migration changes only the rendered screen content.
+
+
+## M27 — Runs and BPMN legacy cleanup
+
+Two remaining low-risk adapter call sites identified by the measured audit have been migrated:
+
+- `RunsScreen` now uses `WdsSurface` for the selected run detail panel instead of the `SurfacePanel` compatibility facade. Its existing WDS widget test asserts the detail surface while retaining the live event timeline assertions.
+- `BpmnScreen` now uses `WdsEmptyState` for the no-process catalog state instead of the `EmptyState` facade. A focused widget test covers the icon/title/description presentation.
+
+The Runs polling/WebSocket providers, status mapping, run selection, copy/report actions and detail rendering remain feature-owned. BPMN diagram selection, unsaved-change reporting, shortcuts, editor controller, canvas, palette and inspector remain feature-owned.
+
+The BPMN screen remains a built-in plugin-contributed destination, not a static `_platformScreenBuilders` entry.
