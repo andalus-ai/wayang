@@ -14,6 +14,20 @@ The generated standalone/service project uses `wayang-embed` as its entry-point 
 
 The project dependency graph is a project-aware projection of the existing component registry resolution; it does not introduce a second component resolver. It lets release inspection answer which definition selected a component and which dependency edges complete that component closure. The graph is deterministic and its digest is repeated in `release.json`.
 
+```mermaid
+flowchart LR
+  B[Published workspace bundle] --> D[Definition-to-component roots]
+  D --> R[Profile-filtered ComponentRegistry]
+  R --> C[component-lock.json]
+  C --> G[project-dependency-graph.json]
+  C --> A[ReleaseArtifactCatalog]
+  A --> L[artifact-lock.json]
+  G --> M[Release metadata]
+  L --> M
+```
+
+The graph contains sorted definition records, their direct component roots, the full locked component inventory, explicit component dependency edges, selected connector names, the component-lock digest, and its own SHA-256 digest. It contains no workflow payloads, secret values, or Studio editor dependencies.
+
 The lock currently covers **internal Wayang artifacts only**. It does not resolve external Maven dependencies, repository metadata, classifiers, exclusions, optional scopes, or dependency-management/BOM mediation. It is therefore not a complete Maven lockfile or SBOM.
 
 ## Important current limitation
