@@ -22,7 +22,8 @@ public final class ReleaseService {
 
     /** What a release would contain, without building it. */
     public record Plan(String bundleSha256, List<String> processes, List<String> components, List<String> connectors, boolean usesAgents, List<String> requiredSecrets,
-            List<String> requiredConfig, List<String> files, List<String> notes, String target, String artifactId, String version) {
+            List<String> requiredConfig, List<String> files, List<String> notes, String target, String artifactId, String version,
+            Map<String, Object> dependencyGraph) {
     }
 
     /** @param sha256 of the archive; @param signature HMAC proving it came from a server holding the signing key, null without one */
