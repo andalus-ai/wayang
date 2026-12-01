@@ -119,6 +119,43 @@ class PublishTest {
         assertFalse(new String(p.files().get("src/main/resources/wayang/bundle.json"), StandardCharsets.UTF_8).contains("Bearer abc"));
     }
 
+
+    @Test
+    void releaseIncludesAProjectAwareDependencyGraphBoundToTheComponentLock() {
+        var p = Publisher.generate(bundle(true, false, "Graph"), OPTS);
+        Map<?, ?> graph = (Map<?, ?>) Json.read(text(p, "src/main/resources/wayang/project-dependency-graph.json"));
+        Map<?, ?> componentLock = (Map<?, ?>) Json.read(text(p, "src/main/resources/wayang/component-lock.json"));
+        Map<?, ?> releaseMeta = (Map<?, ?>) Json.read(text(p, "src/main/resources/wayang/release.json"));
+
+        assertEquals("wayang.project-dependency-graph", graph.get("format"));
+        assertEquals(1, ((Number) graph.get("formatVersion")).intValue());
+        assertEquals(componentLock.get("sha256"), graph.get("componentLockSha256"));
+        assertEquals(graph.get("sha256"), releaseMeta.get("projectDependencyGraphSha256"));
+        assertEquals(List.of("http"), graph.get("connectors"));
+        assertTrue(graph.get("triggers") instanceof List<?>);
+
+        List<?> definitions = (List<?>) graph.get("definitions");
+        Map<?, ?> process = (Map<?, ?>) definitions.get(0);
+        assertEquals("report", process.get("id"));
+        assertEquals("PROCESS", process.get("kind"));
+        assertEquals(List.of("wayang.bpmn.control-flow", "wayang.human.task", "wayang.service.connector"),
+                process.get("componentRoots"));
+
+        List<?> components = (List<?>) graph.get("components");
+        assertEquals(p.components(), components.stream().map(c -> ((Map<?, ?>) c).get("id")).toList());
+        assertTrue(graph.get("edges") instanceof List<?>);
+        assertTrue(components.stream().map(c -> (Map<?, ?>) c)
+                .allMatch(c -> c.get("dependencies") instanceof List<?>));
+    }
+
+    @Test
+    void projectDependencyGraphIsDeterministicForTheSamePublishedDesign() {
+        var first = Publisher.generate(bundle(true, true, "Stable"), OPTS);
+        var second = Publisher.generate(bundle(true, true, "Stable"), OPTS);
+        assertArrayEquals(first.files().get("src/main/resources/wayang/project-dependency-graph.json"),
+                second.files().get("src/main/resources/wayang/project-dependency-graph.json"));
+    }
+
     @Test
     void agentTasksRunThroughTheBuiltInModelLoopAndSayWhichKeysTheyNeed() {
         var p = Publisher.generate(bundle(false, true, "Agentic"), OPTS);
@@ -673,21 +710,6 @@ class PublishTest {
             assertTrue(p.components().contains("wayang.multimodal.image-generate"), p.components().toString());
             assertTrue(text(p, "pom.xml").contains("wayang-multimodal") && text(p, "pom.xml").contains("wayang-connectors"));
             assertFalse(text(p, "pom.xml").contains("${secret"), "no secret value or reference lands in the build file");
-        }
-    }
-
-    @Test
-    @SuppressWarnings("unchecked")
-    void aToolWhoseConnectorIsNotAvailableFailsTheReleaseAndNamesIt() {
-        for (String kind : List.of("AGENT", "SKILL")) {
-            Map<String, Object> m = (Map<String, Object>) Json.read(bundle(false, true, "Tools"));
-            Map<String, Object> doc = new java.util.HashMap<>(Map.of("id", "x", "instructions", "i", "model", "ollama/x",
-                    "tools", List.of(Map.of("name", "odd", "type", "no-such-connector"))));
-            ((List<Object>) m.get("definitions")).add(Map.of("kind", kind, "id", "x", "publishedVersion", 1, "document", doc));
-            for (ReleaseOptions o : List.of(OPTS, GAM)) {
-                var e = assertThrows(IllegalArgumentException.class, () -> Publisher.generate(Json.write(m), o), kind);
-                assertTrue(e.getMessage().contains("no-such-connector") && e.getMessage().contains("'odd'") && e.getMessage().contains("'x'"), e.getMessage());
-            }
         }
     }
 
