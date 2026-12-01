@@ -221,6 +221,27 @@ public final class JdbcDefinitionStore implements DefinitionStore {
     }
 
     @Override
+    public boolean referencesProject(String tenant, String projectId) {
+        String[] tables = { "wayang_definition_draft", "wayang_definition_version" };
+        for (String table : tables) {
+            String sql = "SELECT doc_json FROM " + table + " WHERE tenant_id = ?";
+            try (Connection c = ds.getConnection(); PreparedStatement ps = c.prepareStatement(sql)) {
+                ps.setString(1, tenant);
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        if (projectId.equals(projectOf(rs.getString(1)))) {
+                            return true;
+                        }
+                    }
+                }
+            } catch (SQLException e) {
+                throw failure("referencesProject", e);
+            }
+        }
+        return false;
+    }
+
+    @Override
     public boolean deleteDraft(String tenant, DefinitionKind kind, String id) {
         try (Connection c = ds.getConnection();
                 PreparedStatement ps = c.prepareStatement("DELETE FROM wayang_definition_draft WHERE tenant_id = ? AND kind = ? AND def_id = ?")) {
