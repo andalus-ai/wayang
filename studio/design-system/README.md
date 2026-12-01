@@ -245,3 +245,8 @@ host-discovered inventory.
 ## Adoption audit
 
 See [the measured Studio WDS adoption audit](wds-adoption-audit.md) for the current screen-level source census, compatibility findings, accessibility coverage and prioritized migration waves.
+
+
+## M26 — Definitions and DMN
+
+Definitions and DMN now use WDS for page framing, surfaces, search, empty states and decision-result presentation. Their editor models, validation, persistence, keyboard behavior, server evaluation and lifecycle remain feature-owned. See the M26 entry in the [Studio screen inventory](studio-screen-inventory.md).
