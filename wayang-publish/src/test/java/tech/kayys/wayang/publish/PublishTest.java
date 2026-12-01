@@ -137,6 +137,7 @@ class PublishTest {
 
         List<?> components = (List<?>) graph.get("components");
         assertEquals(p.components(), components.stream().map(c -> ((Map<?, ?>) c).get("id")).toList());
+        assertTrue(graph.get("edges") instanceof List<?>);
         assertTrue(components.stream().map(c -> (Map<?, ?>) c)
                 .allMatch(c -> c.get("dependencies") instanceof List<?>));
     }
