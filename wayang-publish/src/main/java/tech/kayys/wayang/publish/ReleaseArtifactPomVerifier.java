@@ -16,7 +16,7 @@ import org.xml.sax.InputSource;
 
 /**
  * Checks that the generated POM declares exactly the direct Wayang artifacts
- * selected as roots by the verified release artifact lock.
+ * declared as direct dependencies by the verified release artifact lock.
  *
  * <p>This is deliberately a direct-root consistency check, not an effective
  * Maven dependency resolver. Transitive external dependencies, BOM mediation,
@@ -37,7 +37,7 @@ final class ReleaseArtifactPomVerifier {
             throw new IllegalArgumentException("Verified artifact lock is required");
         }
 
-        Set<String> expected = new TreeSet<>(lock.roots());
+        Set<String> expected = new TreeSet<>(lock.pomRoots());
         Set<String> actual = new TreeSet<>();
         List<String> errors = new ArrayList<>();
         try {
