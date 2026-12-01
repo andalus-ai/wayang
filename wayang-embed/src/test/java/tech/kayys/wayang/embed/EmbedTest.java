@@ -439,4 +439,82 @@ class EmbedTest {
         s.close();
         assertTrue((System.nanoTime() - t0) / 1_000_000 < 3000, "no waiting for the grace period when idle");
     }
+
+    @Test
+    void auditLinesNameTheActionAndRunButNeverInputsOrTaskTokens() throws Exception {
+        var rt = runtime(Map.of("WAYANG_SECRET_GREET_KEY", "k"), null);
+        var lines = new java.util.concurrent.CopyOnWriteArrayList<String>();
+        try (var s = new HttpService(rt, "sekret", new InetSocketAddress("127.0.0.1", 0), 4096).withLog(lines::add).start()) {
+            var req = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + s.port() + "/v1/processes/hello/runs"))
+                    .header("Authorization", "Bearer sekret").header("Content-Type", "application/json")
+                    .header("traceparent", "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01").header("X-Request-Id", "req-1")
+                    .POST(HttpRequest.BodyPublishers.ofString("{\"input\":{\"person\":\"PRIVATE-NAME\"}}")).build();
+            var r = HttpClient.newHttpClient().send(req, HttpResponse.BodyHandlers.ofString());
+            assertEquals(201, r.statusCode());
+            @SuppressWarnings("unchecked")
+            var run = (Map<String, Object>) Json.read(r.body());
+            String token = (String) ((Map<?, ?>) ((List<?>) run.get("waiting")).get(0)).get("token");
+            assertEquals(200, call(s, "POST", "/v1/tasks/" + token + "/complete", "sekret", "application/json", "{\"outputs\":{\"secret\":\"PRIVATE-OUT\"}}").status());
+            assertEquals(404, call(s, "POST", "/v1/processes/nope/runs", "sekret", "application/json", "{}").status());
+            var all = String.join("\n", lines);
+            assertTrue(all.contains("\"msg\":\"audit\"") && all.contains("\"action\":\"run.start\"") && all.contains("\"processId\":\"hello\"")
+                    && all.contains("\"runId\":\"" + run.get("id") + "\"") && all.contains("\"action\":\"task.complete\""), all);
+            assertTrue(all.contains("\"requestId\":\"req-1\"") && all.contains("\"traceId\":\"4bf92f3577b34da6a3ce929d0e0e4736\""), all);
+            assertEquals(2, all.lines().filter(l -> l.contains("\"msg\":\"audit\"")).count(), "a failed start (404) is not audited as a start");
+            assertFalse(all.contains("PRIVATE") || all.contains(token) || all.contains("sekret"), "no input, output, task token or key: " + all);
+        }
+    }
+
+    @Test
+    void aMalformedOrAllZeroTraceparentIsIgnored() throws Exception {
+        var rt = runtime(Map.of("WAYANG_SECRET_GREET_KEY", "k"), null);
+        var lines = new java.util.concurrent.CopyOnWriteArrayList<String>();
+        try (var s = new HttpService(rt, "sekret", new InetSocketAddress("127.0.0.1", 0), 4096).withLog(lines::add).start()) {
+            for (String bad : new String[] {"garbage", "00-" + "0".repeat(32) + "-00f067aa0ba902b7-01", "00-4BF92F3577B34DA6A3CE929D0E0E4736-00f067aa0ba902b7-01"}) {
+                HttpClient.newHttpClient().send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + s.port() + "/v1/release"))
+                        .header("Authorization", "Bearer sekret").header("traceparent", bad).build(), HttpResponse.BodyHandlers.ofString());
+            }
+            assertFalse(String.join("\n", lines).contains("traceId"));
+        }
+    }
+
+    @Test
+    void theRateLimitAppliesToAuthorisedV1RequestsOnly() throws Exception {
+        var rt = runtime(Map.of("WAYANG_SECRET_GREET_KEY", "k"), null);
+        long[] now = {0};
+        try (var s = new HttpService(rt, "sekret", new InetSocketAddress("127.0.0.1", 0), 4096).withRateLimiter(new RateLimiter(2, () -> now[0])).start()) {
+            assertEquals(200, raw(s, "/v1/release", "sekret", null).statusCode());
+            assertEquals(200, raw(s, "/v1/release", "sekret", null).statusCode());
+            for (int i = 0; i < 5; i++) {
+                assertEquals(401, raw(s, "/v1/release", "wrong", null).statusCode(), "bad keys neither pass nor use the budget");
+            }
+            var limited = raw(s, "/v1/release", "sekret", null);
+            assertEquals(429, limited.statusCode());
+            assertEquals("30", limited.headers().firstValue("Retry-After").orElse(""), "one token at 2/min is 30 seconds away");
+            assertEquals(200, raw(s, "/healthz", null, null).statusCode(), "probes are never limited");
+            assertEquals(200, raw(s, "/metrics", "sekret", null).statusCode(), "metrics are not limited");
+            now[0] += 31_000_000_000L;
+            assertEquals(200, raw(s, "/v1/release", "sekret", null).statusCode(), "the bucket refills");
+        }
+    }
+
+    @Test
+    void theRateLimiterBurstsRefillsAndRejectsNonsense() {
+        long[] now = {0};
+        var l = new RateLimiter(60, () -> now[0]); // one a second
+        for (int i = 0; i < 60; i++) {
+            assertEquals(0, l.tryAcquire(), "burst " + i);
+        }
+        assertEquals(1, l.tryAcquire());
+        now[0] += 1_000_000_000L;
+        assertEquals(0, l.tryAcquire());
+        assertEquals(1, l.tryAcquire());
+        now[0] += 3_600_000_000_000L; // an hour later: capped at the burst, not 3600
+        int ok = 0;
+        while (l.tryAcquire() == 0) {
+            ok++;
+        }
+        assertEquals(60, ok);
+        assertThrows(IllegalArgumentException.class, () -> new RateLimiter(0, () -> 0));
+    }
 }

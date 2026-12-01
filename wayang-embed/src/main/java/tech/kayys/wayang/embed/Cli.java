@@ -170,14 +170,18 @@ public final class Cli {
     }
 
     private static long graceSeconds(Function<String, String> env) {
-        String v = env.apply("WAYANG_SHUTDOWN_GRACE_SECONDS");
+        return boundedLong(env, "WAYANG_SHUTDOWN_GRACE_SECONDS", 20, 0, 300);
+    }
+
+    private static long boundedLong(Function<String, String> env, String name, long dflt, long min, long max) {
+        String v = env.apply(name);
         if (v == null || v.isBlank()) {
-            return 20;
+            return dflt;
         }
         try {
-            return Math.max(0, Math.min(300, Long.parseLong(v.strip())));
+            return Math.max(min, Math.min(max, Long.parseLong(v.strip())));
         } catch (NumberFormatException e) {
-            throw new IllegalStateException("WAYANG_SHUTDOWN_GRACE_SECONDS must be a number of seconds (0-300)");
+            throw new IllegalStateException(name + " must be a number (" + min + "-" + max + ")");
         }
     }
 
@@ -214,7 +218,8 @@ public final class Cli {
         HttpService svc;
         try {
             svc = new HttpService(rt, key, HttpService.address(bind, port), 1_000_000).withTriggers(triggers)
-                    .withShutdownGrace(java.time.Duration.ofSeconds(graceSeconds(env)));
+                    .withShutdownGrace(java.time.Duration.ofSeconds(graceSeconds(env)))
+                    .withRateLimit((int) boundedLong(env, "WAYANG_RATE_LIMIT_PER_MINUTE", 0, 0, 100_000));
             if (!"off".equalsIgnoreCase(env.apply("WAYANG_ACCESS_LOG"))) {
                 svc.withLog(err::println);
             }

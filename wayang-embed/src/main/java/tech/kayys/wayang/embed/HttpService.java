@@ -64,6 +64,8 @@ public final class HttpService implements AutoCloseable {
     private volatile boolean draining;
     private java.util.function.Consumer<String> logger; // nullable: no log
     private java.time.Duration grace = java.time.Duration.ofSeconds(20);
+    private RateLimiter limiter; // nullable: no limit
+    private static final java.util.regex.Pattern TRACEPARENT = java.util.regex.Pattern.compile("00-([0-9a-f]{32})-[0-9a-f]{16}-[0-9a-f]{2}");
     private static final java.util.regex.Pattern REQUEST_ID = java.util.regex.Pattern.compile("[A-Za-z0-9._-]{1,64}");
 
     /** @param apiKey null or blank means no authentication (loopback only) */
@@ -91,6 +93,32 @@ public final class HttpService implements AutoCloseable {
     public HttpService withLog(java.util.function.Consumer<String> sink) {
         this.logger = sink;
         return this;
+    }
+
+    /**
+     * Caps authorised {@code /v1} requests at {@code perMinute} on average (bursts up to that many, at most 600); the rest get
+     * {@code 429} with {@code Retry-After}. 0 means no limit. Unauthorised requests are not counted, so they cannot use up the budget.
+     */
+    public HttpService withRateLimit(int perMinute) {
+        this.limiter = perMinute <= 0 ? null : new RateLimiter(perMinute, System::nanoTime);
+        return this;
+    }
+
+    HttpService withRateLimiter(RateLimiter l) {
+        this.limiter = l;
+        return this;
+    }
+
+    /** One audit line: who-did-what-to-which-run, never inputs, outputs, task tokens or chat ids. */
+    private void audit(HttpExchange ex, String action, Map<String, Object> fields) {
+        Map<String, Object> f = new LinkedHashMap<>();
+        f.put("action", action);
+        f.put("requestId", ex.getAttribute("requestId"));
+        if (ex.getAttribute("traceId") != null) {
+            f.put("traceId", ex.getAttribute("traceId"));
+        }
+        f.putAll(fields);
+        log("info", "audit", f);
     }
 
     /** How long {@link #close()} waits for requests in flight before interrupting them (0 to 300 seconds; default 20). */
@@ -189,6 +217,12 @@ public final class HttpService implements AutoCloseable {
             rid = java.util.UUID.randomUUID().toString();
         }
         ex.getResponseHeaders().set("X-Request-Id", rid);
+        ex.setAttribute("requestId", rid);
+        String tp = ex.getRequestHeaders().getFirst("traceparent");
+        java.util.regex.Matcher tm = tp == null ? null : TRACEPARENT.matcher(tp);
+        if (tm != null && tm.matches() && !tm.group(1).equals("0".repeat(32))) {
+            ex.setAttribute("traceId", tm.group(1)); // W3C trace context: correlate logs with the caller's trace
+        }
         try {
             if (draining && (path.startsWith("/v1/") || path.startsWith("/hooks/"))) {
                 ex.getResponseHeaders().set("Retry-After", "1");
@@ -225,6 +259,13 @@ public final class HttpService implements AutoCloseable {
                     ex.getResponseHeaders().set("WWW-Authenticate", "Bearer");
                     throw new Http(401, "Missing or wrong API key");
                 }
+                if (limiter != null) {
+                    long wait = limiter.tryAcquire();
+                    if (wait > 0) {
+                        ex.getResponseHeaders().set("Retry-After", Long.toString(wait));
+                        throw new Http(429, "Rate limit exceeded");
+                    }
+                }
                 v1(ex, m, path.substring(4).split("/", -1));
             } else {
                 throw new Http(404, "Not found");
@@ -245,6 +286,9 @@ public final class HttpService implements AutoCloseable {
             if (!path.equals("/healthz") && !path.equals("/readyz") && !path.equals("/metrics")) {
                 Map<String, Object> f = new LinkedHashMap<>();
                 f.put("requestId", rid);
+                if (ex.getAttribute("traceId") != null) {
+                    f.put("traceId", ex.getAttribute("traceId"));
+                }
                 f.put("method", m);
                 f.put("path", path.length() > 200 ? path.substring(0, 200) : path);
                 f.put("status", status);
@@ -349,6 +393,7 @@ public final class HttpService implements AutoCloseable {
             out.put("chatId", chatId);
             out.put("runId", run.id());
             out.put("status", run.status());
+            audit(ex, "agent.chat", Map.of("agentId", agent, "runId", run.id()));
             Object reply = replyOf(run.variables());
             if (reply instanceof String) {
                 out.put("reply", reply);
@@ -437,7 +482,9 @@ public final class HttpService implements AutoCloseable {
             try {
                 @SuppressWarnings("unchecked")
                 Map<String, Object> input = in == null ? Map.of() : (Map<String, Object>) in;
-                send(ex, 201, rt.start(id, input).toMap());
+                var started = rt.start(id, input);
+                audit(ex, "run.start", Map.of("processId", id, "runId", started.id()));
+                send(ex, 201, started.toMap());
             } catch (IllegalArgumentException e) {
                 throw new Http(404, "No such process");
             } catch (ReleaseEngine.Unavailable e) {
@@ -469,6 +516,7 @@ public final class HttpService implements AutoCloseable {
             if (!rt.cancel(id(p[1]))) {
                 throw new Http(409, "Only a run that is waiting can be cancelled");
             }
+            audit(ex, "run.cancel", Map.of("runId", p[1]));
             send(ex, 200, rt.get(p[1]).orElseThrow().toMap());
         } else if (p.length == 3 && p[0].equals("tasks") && p[2].equals("complete")) {
             only(ex, m, "POST");
@@ -484,6 +532,7 @@ public final class HttpService implements AutoCloseable {
             if (!rt.completeWait(p[1], outputs)) {
                 throw new Http(404, "No run is waiting on that task");
             }
+            audit(ex, "task.complete", Map.of());
             send(ex, 200, Map.of("completed", true));
         } else {
             throw new Http(404, "Not found");
