@@ -453,7 +453,7 @@ class ReleasePlan {
   /// One line for the card.
   String get summary =>
       '${processes.length} process(es), ${components.length} component(s), ${connectors.isEmpty ? 'no connectors' : 'connectors: ${connectors.join(', ')}'}, '
-      '${requiredSecrets.length} secret(s), ${requiredConfig.length} setting(s)';
+      '${requiredSecrets.length} secret(s), ${requiredConfig.length} setting(s), ${definitionReferences.length} definition link(s)';
 
   String get zipName => '$artifactId-$version.zip';
 }
