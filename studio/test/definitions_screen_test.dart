@@ -7,6 +7,7 @@ import 'package:wayang_studio/data/wayang_repository.dart';
 import 'package:wayang_studio/features/definitions/definitions_screen.dart';
 import 'package:wayang_studio/models/wayang.dart';
 import 'package:wayang_studio/providers/app_providers.dart';
+import 'package:wayang_studio/design_system/wds.dart';
 
 class _FakeRepo extends WayangRepository {
   _FakeRepo() : super(ApiClient(const ApiConfig(baseUrl: 'http://localhost:0')));
@@ -45,6 +46,10 @@ Future<_FakeRepo> _open(WidgetTester tester) async {
     child: const MaterialApp(home: Scaffold(body: DefinitionsScreen(kind: DefinitionKind.decision))),
   ));
   await tester.pumpAndSettle();
+  expect(find.byType(WdsPageHeader), findsOneWidget);
+  expect(find.byType(WdsSurface), findsOneWidget);
+  expect(find.byType(WdsSearchField), findsOneWidget);
+  expect(find.byType(WdsEmptyState), findsOneWidget);
   return repo;
 }
 
