@@ -70,6 +70,62 @@ final class ProjectDependencyGraph {
             definitions.add(item);
         }
 
+        List<Map<String, Object>> references = new ArrayList<>();
+        List<Map<String, Object>> unresolvedReferences = new ArrayList<>();
+        List<Map<String, Object>> externalReferences = new ArrayList<>();
+        Map<String, ReleaseBundle.Definition> definitionsByKey = new LinkedHashMap<>();
+        for (ReleaseBundle.Definition definition : bundle.definitions()) {
+            definitionsByKey.put(definition.kind() + ":" + definition.id(), definition);
+        }
+        for (ReleaseBundle.Definition definition : bundle.definitions()) {
+            if (definition.kind().equals("AGENT")) {
+                Object rawSkills = definition.document().get("skills");
+                if (rawSkills instanceof List<?> skills) {
+                    for (Object rawSkill : skills) {
+                        if (rawSkill instanceof String skillId && !skillId.isBlank()) {
+                            addDefinitionReference(references, unresolvedReferences, definitionsByKey,
+                                    definition, "SKILL", skillId, "AGENT_SKILL", "skills");
+                        }
+                    }
+                }
+                Object rawTools = definition.document().get("tools");
+                if (rawTools instanceof List<?> tools) {
+                    for (Object rawTool : tools) {
+                        if (rawTool instanceof Map<?, ?> tool && tool.get("type") instanceof String type && !type.isBlank()) {
+                            Map<String, Object> reference = new LinkedHashMap<>();
+                            reference.put("from", definition.id());
+                            reference.put("fromKind", definition.kind());
+                            reference.put("to", type);
+                            reference.put("toKind", "CONNECTOR_TYPE");
+                            reference.put("type", "AGENT_TOOL");
+                            if (tool.get("name") instanceof String name && !name.isBlank()) reference.put("tool", name);
+                            externalReferences.add(reference);
+                        }
+                    }
+                }
+            } else if (definition.kind().equals("PROCESS")) {
+                Object rawElements = definition.document().get("elements");
+                if (rawElements instanceof List<?> elements) {
+                    for (Object rawElement : elements) {
+                        if (!(rawElement instanceof Map<?, ?> element) || !"AGENT_TASK".equals(String.valueOf(element.get("type")))) continue;
+                        if (element.get("config") instanceof Map<?, ?> config
+                                && config.get("agent") instanceof String agentId && !agentId.isBlank()) {
+                            String elementId = element.get("id") instanceof String id ? id : "unknown";
+                            addDefinitionReference(references, unresolvedReferences, definitionsByKey,
+                                    definition, "AGENT", agentId, "PROCESS_AGENT", "elements." + elementId + ".config.agent");
+                        }
+                    }
+                }
+            }
+        }
+        Comparator<Map<String, Object>> referenceOrder = Comparator
+                .comparing((Map<String, Object> item) -> String.valueOf(item.get("from")))
+                .thenComparing(item -> String.valueOf(item.get("type")))
+                .thenComparing(item -> String.valueOf(item.get("to")));
+        references.sort(referenceOrder);
+        unresolvedReferences.sort(referenceOrder);
+        externalReferences.sort(referenceOrder);
+
         List<Map<String, Object>> edges = new ArrayList<>();
         for (Map<String, Object> component : components) {
             Object rawDependencies = component.get("dependencies");
@@ -95,6 +151,9 @@ final class ProjectDependencyGraph {
         document.put("definitions", definitions);
         document.put("components", components);
         document.put("edges", edges);
+        document.put("references", references);
+        document.put("unresolvedReferences", unresolvedReferences);
+        document.put("externalReferences", externalReferences);
         document.put("connectors", connectors == null ? List.of() : connectors.stream().sorted().toList());
         document.put("triggers", bundle.triggers().stream()
                 .sorted(Comparator.comparing(ReleaseBundle.Trigger::id))
@@ -114,6 +173,23 @@ final class ProjectDependencyGraph {
         String digest = sha256(Json.write(canonical(document)));
         document.put("sha256", digest);
         return new Result(Json.write(canonical(document)), digest);
+    }
+
+    private static void addDefinitionReference(List<Map<String, Object>> references,
+            List<Map<String, Object>> unresolvedReferences, Map<String, ReleaseBundle.Definition> definitionsByKey,
+            ReleaseBundle.Definition source, String targetKind, String targetId, String type, String path) {
+        Map<String, Object> reference = new LinkedHashMap<>();
+        reference.put("from", source.id());
+        reference.put("fromKind", source.kind());
+        reference.put("to", targetId);
+        reference.put("toKind", targetKind);
+        reference.put("type", type);
+        reference.put("path", path);
+        if (definitionsByKey.containsKey(targetKind + ":" + targetId)) {
+            references.add(reference);
+        } else {
+            unresolvedReferences.add(reference);
+        }
     }
 
     private static List<String> processRoots(ReleaseBundle.Definition definition, List<Map<String, Object>> lockedComponents) {
