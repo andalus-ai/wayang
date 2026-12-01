@@ -29,7 +29,7 @@ class ProjectDependencyGraphReferencesTest {
         agent.put("model", "ollama/test-model");
         agent.put("systemPrompt", "Help the user.");
         agent.put("skills", List.of("triage"));
-        agent.put("tools", List.of(Map.of("name", "lookup", "type", "echo",
+        agent.put("tools", List.of(Map.of("name", "lookup", "type", "http",
                 "description", "Look up a record", "config", Map.of("token", "${secret:LOOKUP_TOKEN}"))));
         definitions.add(Map.of("kind", "AGENT", "id", "helper", "publishedVersion", 2, "document", agent));
 
@@ -68,7 +68,7 @@ class ProjectDependencyGraphReferencesTest {
         assertTrue(external.stream().anyMatch(value -> {
             Map<?, ?> ref = (Map<?, ?>) value;
             return "helper".equals(ref.get("from")) && "AGENT_TOOL".equals(ref.get("type"))
-                    && "echo".equals(ref.get("to")) && "CONNECTOR_TYPE".equals(ref.get("toKind"))
+                    && "http".equals(ref.get("to")) && "CONNECTOR_TYPE".equals(ref.get("toKind"))
                     && "lookup".equals(ref.get("tool"));
         }), external.toString());
         assertTrue(((List<?>) graph.get("unresolvedReferences")).isEmpty());
@@ -78,15 +78,19 @@ class ProjectDependencyGraphReferencesTest {
     }
 
     @Test
-    void graphReportsMissingReferencedSkillWithoutInventingItsDependency() {
-        Map<?, ?> graph = graph(bundle(false));
+    void graphReportsMissingReferencedAgentWithoutInventingItsDependency() {
+        Map<String, Object> input = bundle(true);
+        @SuppressWarnings("unchecked")
+        List<Object> definitions = (List<Object>) input.get("definitions");
+        definitions.removeIf(value -> value instanceof Map<?, ?> definition && "AGENT".equals(definition.get("kind")));
+        Map<?, ?> graph = graph(input);
         List<?> unresolved = (List<?>) graph.get("unresolvedReferences");
         assertEquals(1, unresolved.size(), unresolved.toString());
         Map<?, ?> missing = (Map<?, ?>) unresolved.get(0);
-        assertEquals("helper", missing.get("from"));
-        assertEquals("AGENT_SKILL", missing.get("type"));
-        assertEquals("triage", missing.get("to"));
+        assertEquals("ask-1", missing.get("from"));
+        assertEquals("PROCESS_AGENT", missing.get("type"));
+        assertEquals("helper", missing.get("to"));
         assertTrue(((List<?>) graph.get("references")).stream().noneMatch(value ->
-                "triage".equals(((Map<?, ?>) value).get("to"))));
+                "helper".equals(((Map<?, ?>) value).get("to"))));
     }
 }
