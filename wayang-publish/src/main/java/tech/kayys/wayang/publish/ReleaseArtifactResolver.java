@@ -38,6 +38,11 @@ public final class ReleaseArtifactResolver {
             pomRoots = List.copyOf(pomRoots);
             artifacts = List.copyOf(artifacts);
         }
+
+        /** Source-compatible constructor for callers using pre-pomRoots lock snapshots. */
+        public VerifiedLock(String sha256, List<String> roots, List<Artifact> artifacts) {
+            this(sha256, roots, roots, artifacts);
+        }
     }
 
     private ReleaseArtifactResolver() {
