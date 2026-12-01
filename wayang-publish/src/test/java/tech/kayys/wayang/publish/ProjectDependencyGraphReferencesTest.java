@@ -10,6 +10,9 @@ import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
+import tech.kayys.wayang.bpmn.ElementType;
+import tech.kayys.wayang.bpmn.ProcessMaps;
+import tech.kayys.wayang.bpmn.ProcessModel;
 import tech.kayys.wayang.runtime.json.Json;
 
 /** Definition-to-definition attribution in the generated project dependency graph. */
@@ -38,6 +41,22 @@ class ProjectDependencyGraphReferencesTest {
                     "instructions", "Classify the incoming request.");
             definitions.add(Map.of("kind", "SKILL", "id", "triage", "publishedVersion", 3, "document", skill));
         }
+        ProcessModel automation = ProcessModel.builder("automation").name("Automation").start("start")
+                .task("decide", ElementType.BUSINESS_RULE_TASK, Map.of("model", "loan-decision"))
+                .task("route", ElementType.EIP_TASK, Map.of("pipeline", Map.of("delivery", "AT_LEAST_ONCE", "steps", List.of(
+                        Map.of("type", "choice", "branches", List.of(Map.of("when", "body.ok",
+                                "steps", List.of(Map.of("type", "call", "connector", "http",
+                                        "config", Map.of("url", "${config:API_URL}"))))))))))
+                .task("ingest", ElementType.SERVICE_TASK, Map.of("connector", "rag-ingest", "knowledge", "contracts",
+                        "embedder", Map.of("type", "hashing")))
+                .task("store", ElementType.SERVICE_TASK, Map.of("connector", "file-put"))
+                .end("end").flow("start", "decide").flow("decide", "route").flow("route", "ingest")
+                .flow("ingest", "store").flow("store", "end").build();
+        definitions.add(Map.of("kind", "PROCESS", "id", "automation", "publishedVersion", 1,
+                "document", ProcessMaps.toMap(automation)));
+        Map<String, Object> decision = Map.of("id", "loan-decision", "decisions",
+                List.of(Map.of("name", "approved", "type", "literal", "expression", "true")));
+        definitions.add(Map.of("kind", "DECISION", "id", "loan-decision", "publishedVersion", 1, "document", decision));
         return root;
     }
 
@@ -75,6 +94,39 @@ class ProjectDependencyGraphReferencesTest {
         String serialized = Json.write(graph);
         assertFalse(serialized.contains("LOOKUP_TOKEN"));
         assertFalse(serialized.contains("${secret:"));
+    }
+
+    @Test
+    void graphAttributesDecisionEipRagAndFileStorageDependencies() {
+        Map<?, ?> graph = graph(bundle(true));
+        List<?> references = (List<?>) graph.get("references");
+        assertTrue(references.stream().anyMatch(value -> {
+            Map<?, ?> ref = (Map<?, ?>) value;
+            return "automation".equals(ref.get("from")) && "PROCESS_DECISION".equals(ref.get("type"))
+                    && "loan-decision".equals(ref.get("to")) && "DECISION".equals(ref.get("toKind"));
+        }), references.toString());
+
+        List<?> external = (List<?>) graph.get("externalReferences");
+        assertTrue(external.stream().anyMatch(value -> {
+            Map<?, ?> ref = (Map<?, ?>) value;
+            return "automation".equals(ref.get("from")) && "EIP_PIPELINE_CALL".equals(ref.get("type"))
+                    && "http".equals(ref.get("to"));
+        }), external.toString());
+        assertTrue(external.stream().anyMatch(value -> {
+            Map<?, ?> ref = (Map<?, ?>) value;
+            return "automation".equals(ref.get("from")) && "RAG_KNOWLEDGE".equals(ref.get("type"))
+                    && "contracts".equals(ref.get("to")) && "KNOWLEDGE_BASE".equals(ref.get("toKind"));
+        }), external.toString());
+        assertTrue(external.stream().anyMatch(value -> {
+            Map<?, ?> ref = (Map<?, ?>) value;
+            return "automation".equals(ref.get("from")) && "RAG_EMBEDDER".equals(ref.get("type"))
+                    && "hashing".equals(ref.get("to")) && "EMBEDDER_TYPE".equals(ref.get("toKind"));
+        }), external.toString());
+        assertTrue(external.stream().anyMatch(value -> {
+            Map<?, ?> ref = (Map<?, ?>) value;
+            return "automation".equals(ref.get("from")) && "FILE_STORAGE".equals(ref.get("type"))
+                    && "filesystem".equals(ref.get("to")) && "STORAGE_BACKEND".equals(ref.get("toKind"));
+        }), external.toString());
     }
 
     @Test
