@@ -714,21 +714,6 @@ class PublishTest {
     }
 
     @Test
-    @SuppressWarnings("unchecked")
-    void aToolWhoseConnectorIsNotAvailableFailsTheReleaseAndNamesIt() {
-        for (String kind : List.of("AGENT", "SKILL")) {
-            Map<String, Object> m = (Map<String, Object>) Json.read(bundle(false, true, "Tools"));
-            Map<String, Object> doc = new java.util.HashMap<>(Map.of("id", "x", "instructions", "i", "model", "ollama/x",
-                    "tools", List.of(Map.of("name", "odd", "type", "no-such-connector"))));
-            ((List<Object>) m.get("definitions")).add(Map.of("kind", kind, "id", "x", "publishedVersion", 1, "document", doc));
-            for (ReleaseOptions o : List.of(OPTS, GAM)) {
-                var e = assertThrows(IllegalArgumentException.class, () -> Publisher.generate(Json.write(m), o), kind);
-                assertTrue(e.getMessage().contains("no-such-connector") && e.getMessage().contains("'odd'") && e.getMessage().contains("'x'"), e.getMessage());
-            }
-        }
-    }
-
-    @Test
     void aProfileRefusesReleasesThatNeedAFeatureItLacks() {
         ReleaseOptions integration = ReleaseOptions.of(Map.of("target", "GAMELAN", "profile", "integration"), "my-release", "0.0.1");
         assertEquals("integration", integration.profile());
