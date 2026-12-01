@@ -103,6 +103,22 @@ final class ProjectDependencyGraph {
                         }
                     }
                 }
+            } else if (definition.kind().equals("SKILL")) {
+                Object rawTools = definition.document().get("tools");
+                if (rawTools instanceof List<?> tools) {
+                    for (Object rawTool : tools) {
+                        if (rawTool instanceof Map<?, ?> tool && tool.get("type") instanceof String type && !type.isBlank()) {
+                            Map<String, Object> reference = new LinkedHashMap<>();
+                            reference.put("from", definition.id());
+                            reference.put("fromKind", definition.kind());
+                            reference.put("to", type);
+                            reference.put("toKind", "CONNECTOR_TYPE");
+                            reference.put("type", "AGENT_TOOL");
+                            if (tool.get("name") instanceof String name && !name.isBlank()) reference.put("tool", name);
+                            externalReferences.add(reference);
+                        }
+                    }
+                }
             } else if (definition.kind().equals("PROCESS")) {
                 Object rawElements = definition.document().get("elements");
                 if (rawElements instanceof List<?> elements) {
