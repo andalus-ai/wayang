@@ -107,7 +107,7 @@ final class ProjectDependencyGraph {
                 Object rawElements = definition.document().get("elements");
                 if (rawElements instanceof List<?> elements) {
                     for (Object rawElement : elements) {
-                        if (!(rawElement instanceof Map<?, ?> element) || !"AGENT_TASK".equals(String.valueOf(element.get("type")))) continue;
+                        if (!(rawElement instanceof Map<?, ?> element) || !"AGENT_TASK".equalsIgnoreCase(String.valueOf(element.get("type")))) continue;
                         if (element.get("config") instanceof Map<?, ?> config
                                 && config.get("agent") instanceof String agentId && !agentId.isBlank()) {
                             String elementId = element.get("id") instanceof String id ? id : "unknown";
