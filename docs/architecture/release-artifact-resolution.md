@@ -56,7 +56,7 @@ The lock currently covers **internal Wayang artifacts only**. It does not resolv
 
 The existing POM graph is not yet component-minimal. `wayang-embed` depends on `wayang-runtime`, and `wayang-runtime` currently depends on the BPMN, DMN, EIP, and agent modules. Consequently even a simple release currently resolves those modules transitively. The lock records that fact instead of claiming that those modules have been pruned.
 
-The generated POM still uses target-specific dependency templates, but publish now parses the generated XML and verifies that its direct Wayang dependencies exactly match the verified artifact-lock roots, with every Wayang version bound to `${wayang.version}`. Duplicate, missing, extra, or version-divergent direct Wayang declarations fail release generation. This is a root-consistency check only: it does not resolve Maven transitive dependencies, imported BOM mediation, exclusions, optional dependencies, classifiers, or external repositories.
+The generated POM still uses target-specific dependency templates, but publish now parses the generated XML and verifies that its direct Wayang dependencies exactly match the artifact lock's separate `pomRoots` list, with every Wayang version bound to `${wayang.version}`. The lock's `roots` continue to represent component-selected artifact roots; `pomRoots` records the actual direct Wayang dependencies declared in the generated POM. Both sets are included in the locked artifact closure. Duplicate, missing, extra, or version-divergent direct Wayang declarations fail release generation. This is a root-consistency check only: it does not resolve Maven transitive dependencies, imported BOM mediation, exclusions, optional dependencies, classifiers, or external repositories.
 
 ## Next steps
 

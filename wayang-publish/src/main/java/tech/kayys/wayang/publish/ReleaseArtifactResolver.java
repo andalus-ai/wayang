@@ -38,6 +38,11 @@ public final class ReleaseArtifactResolver {
             pomRoots = List.copyOf(pomRoots);
             artifacts = List.copyOf(artifacts);
         }
+
+        /** Source-compatible constructor for callers using pre-pomRoots lock snapshots. */
+        public VerifiedLock(String sha256, List<String> roots, List<Artifact> artifacts) {
+            this(sha256, roots, roots, artifacts);
+        }
     }
 
     private ReleaseArtifactResolver() {
@@ -156,7 +161,9 @@ public final class ReleaseArtifactResolver {
 
         Set<String> reachable = new HashSet<>();
         Set<String> visiting = new HashSet<>();
-        for (String root : roots) {
+        Set<String> closureRoots = new HashSet<>(roots);
+        closureRoots.addAll(pomRoots);
+        for (String root : closureRoots) {
             Coordinate coordinate = byKey.values().stream()
                     .map(Artifact::coordinate)
                     .filter(c -> c.artifactId().equals(root) && c.groupId().equals(ReleaseArtifactCatalog.GROUP_ID))

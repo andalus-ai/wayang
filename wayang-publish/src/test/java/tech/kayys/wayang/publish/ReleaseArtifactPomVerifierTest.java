@@ -14,7 +14,7 @@ class ReleaseArtifactPomVerifierTest {
     void acceptsPomWhoseWayangRootsMatchTheVerifiedLock() {
         var lock = ReleaseArtifactResolver.verify(ReleaseArtifactLockfile.create(
                 List.of("wayang.bpmn.control-flow", "wayang.service.connector"), "1.2.3", false).json());
-        String pom = pom(lock.roots());
+        String pom = pom(lock.pomRoots());
 
         assertDoesNotThrow(() -> ReleaseArtifactPomVerifier.verify(pom, lock));
     }
@@ -24,7 +24,21 @@ class ReleaseArtifactPomVerifierTest {
         var lock = ReleaseArtifactResolver.verify(ReleaseArtifactLockfile.create(
                 List.of("wayang.endpoints.kafka-publish"), "1.2.3", true).json());
 
-        assertDoesNotThrow(() -> ReleaseArtifactPomVerifier.verify(pom(lock.roots()), lock));
+        assertDoesNotThrow(() -> ReleaseArtifactPomVerifier.verify(pom(lock.pomRoots()), lock));
+    }
+
+    @Test
+    void includesDirectPOMRootsInTheLockedArtifactClosure() {
+        var lock = ReleaseArtifactResolver.verify(ReleaseArtifactLockfile.create(
+                List.of("wayang.endpoints.kafka-publish"), "1.2.3", true,
+                List.of("wayang-gamelan-worker", "wayang-connectors", "wayang-endpoints-kafka")).json());
+
+        assertTrue(lock.pomRoots().contains("wayang-connectors"));
+        assertTrue(lock.roots().contains("wayang-endpoints-kafka"));
+        assertTrue(!lock.roots().contains("wayang-connectors"), "connector is a direct POM root, not a component-selected root");
+        assertTrue(lock.artifacts().stream().anyMatch(a ->
+                a.coordinate().artifactId().equals("wayang-connectors")));
+        assertDoesNotThrow(() -> ReleaseArtifactPomVerifier.verify(pom(lock.pomRoots()), lock));
     }
 
     @Test
