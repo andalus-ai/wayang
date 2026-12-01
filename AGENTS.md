@@ -215,5 +215,10 @@ Before changing release dependency analysis, read `docs/architecture/release-art
 - Keep three levels distinct: definition-to-component roots, component dependency closure, and Maven artifact closure.
 - The project dependency graph is a deterministic, auditable projection of the component lock. Bind it to the component-lock digest and repeat its own digest in release metadata.
 - Attribute component roots to the published definitions that select them. Keep connectors and artifact coordinates separate from domain document semantics.
+- Attribute only schema-confirmed cross-definition references: BPMN `AGENT_TASK` `config.agent` to `AGENT`, `AGENT.skills[]` to `SKILL`, and agent tool `type` to an external connector-type reference. Do not guess field names for DMN, EIP, storage or RAG documents.
+- Keep resolved references, unresolved references, and external capability references separate. Never turn a missing target into a resolved edge.
+- Agent tool reference metadata may include connector type and tool name only; never copy tool configuration, secret/config placeholders, prompts, or credentials into the dependency graph.
+- Connector-type attribution is not proof of connector implementation packaging. Reconcile those references with actual selected connector components before claiming a complete runtime closure.
+
 - Never infer unused Studio editors or authoring dependencies as runtime requirements.
 - The current artifact catalog is an internal Wayang module map, not a complete Maven effective-POM resolver or complete SBOM. Preserve this limitation in docs until the effective dependency graph is actually resolved and verified.
