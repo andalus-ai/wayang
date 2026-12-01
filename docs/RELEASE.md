@@ -69,6 +69,14 @@ POST /v1/tasks/{token}/complete        {"outputs": {...}}
 Everything under `/v1` needs `Authorization: Bearer <WAYANG_API_KEY>` (or `WAYANG_API_KEY_FILE`), compared in constant time.
 Without a key it starts only on loopback. Bodies are capped (1 MB), must be JSON objects, and errors never carry a stack trace.
 
+### Operating the service
+
+* **Request ids.** Every response carries `X-Request-Id` (the caller's, if it is 1-64 letters, digits, `.`, `_`, `-`; otherwise a generated one). Pass the same id from your gateway to correlate.
+* **Logs.** One JSON line per request on stderr: `ts, level, msg, requestId, method, path, status, durationMs`. Never the query string, headers, body, API key or an exception message (those can carry secrets). An unexpected error logs `internal-error` with the exception class and request id, and the caller gets `500 Internal error`. Probes and `/metrics` are not logged. `WAYANG_ACCESS_LOG=off` silences all of it.
+* **Metrics.** `GET /metrics` (Prometheus text format; needs the API key like `/v1`, so scrape it with a bearer token): `wayang_http_requests_total{route,method,code}`, `wayang_http_request_duration_seconds` (histogram), `wayang_http_in_flight_requests`, `wayang_http_queue_size`, `wayang_ready`, `wayang_draining`, `wayang_missing_secrets` (a count, never names), `wayang_uptime_seconds`, `jvm_memory_heap_used_bytes`, `jvm_threads_live`, `wayang_build_info`. Labels are bounded by construction: routes are a fixed set (`v1_runs`, `v1_agents`, ... `other`), never a path or id.
+* **Graceful shutdown.** On SIGTERM `/readyz` turns 503 (`"draining": true`) while `/healthz` stays 200, new `/v1` and `/hooks` requests are refused with `503` and `Retry-After: 1` (a provider retries a webhook), and requests already running get `WAYANG_SHUTDOWN_GRACE_SECONDS` (default 20, at most 300) to finish before they are interrupted. The generated `deploy/kubernetes.yaml` matches this: `terminationGracePeriodSeconds: 40`, a 5-second `preStop` sleep (Kubernetes 1.30+) so the Service stops routing first, a `startupProbe`, `seccompProfile: RuntimeDefault` and all capabilities dropped.
+* **Not done yet:** distributed tracing (W3C `traceparent` is not propagated or exported), per-API-key rate limits, TLS in the service itself (terminate it at the ingress), an audit trail of who started which run, and durable runs for the SERVICE target (runs are in memory there: use STANDALONE with `WAYANG_STATE_DIR` or the GAMELAN target).
+
 ## Limits you should know about
 
 * **SERVICE/STANDALONE: runs live in memory** and are lost on restart; one replica only. For durable or long-running workflows use

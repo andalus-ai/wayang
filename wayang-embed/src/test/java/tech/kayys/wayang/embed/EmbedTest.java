@@ -362,4 +362,81 @@ class EmbedTest {
         var e = assertThrows(IllegalArgumentException.class, () -> ReleaseBundle.parse(sweepBundle("nowhere")));
         assertTrue(e.getMessage().contains("nowhere"), e.getMessage());
     }
+
+    private static java.net.http.HttpResponse<String> raw(HttpService s, String path, String key, String requestId) throws Exception {
+        HttpRequest.Builder rb = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + s.port() + path));
+        if (key != null) {
+            rb.header("Authorization", "Bearer " + key);
+        }
+        if (requestId != null) {
+            rb.header("X-Request-Id", requestId);
+        }
+        return HttpClient.newHttpClient().send(rb.build(), HttpResponse.BodyHandlers.ofString());
+    }
+
+    @Test
+    void everyResponseCarriesARequestIdAndTheAccessLogHoldsNoQueryOrSecret() throws Exception {
+        var rt = runtime(Map.of("WAYANG_SECRET_GREET_KEY", "k"), null);
+        var lines = new java.util.concurrent.CopyOnWriteArrayList<String>();
+        try (var s = new HttpService(rt, "sekret", new InetSocketAddress("127.0.0.1", 0), 4096).withLog(lines::add).start()) {
+            var echoed = raw(s, "/v1/release?token=SUPERSECRET", "sekret", "trace-42");
+            assertEquals("trace-42", echoed.headers().firstValue("X-Request-Id").orElse(""));
+            var generated = raw(s, "/v1/release", "sekret", "bad id with spaces");
+            assertTrue(generated.headers().firstValue("X-Request-Id").orElse("").matches("[0-9a-f-]{36}"), "an unsafe id is replaced");
+            assertEquals(401, raw(s, "/v1/release", "wrong", null).statusCode());
+            raw(s, "/healthz", null, null);
+            var all = String.join("\n", lines);
+            assertTrue(all.contains("\"requestId\":\"trace-42\"") && all.contains("\"status\":200") && all.contains("\"status\":401"), all);
+            assertFalse(all.contains("SUPERSECRET") || all.contains("sekret") || all.contains("token="), "no query, key or credential in the log: " + all);
+            assertFalse(all.contains("healthz"), "probes are not logged");
+        }
+    }
+
+    @Test
+    void metricsNeedTheApiKeyAndHaveBoundedLabels() throws Exception {
+        var rt = runtime(Map.of("WAYANG_SECRET_GREET_KEY", "k"), null);
+        try (var s = new HttpService(rt, "sekret", new InetSocketAddress("127.0.0.1", 0), 4096).start()) {
+            assertEquals(401, raw(s, "/metrics", null, null).statusCode());
+            raw(s, "/v1/release", "sekret", null);
+            for (String junk : new String[] {"/v1/zz-attacker-1", "/nope/attacker-2", "/hooks/attacker-3"}) {
+                raw(s, junk, "sekret", null);
+            }
+            var r = raw(s, "/metrics", "sekret", null);
+            assertEquals(200, r.statusCode());
+            assertTrue(r.headers().firstValue("Content-Type").orElse("").startsWith("text/plain; version=0.0.4"));
+            String b = r.body();
+            assertTrue(b.contains("wayang_http_requests_total{route=\"v1_release\",method=\"GET\",code=\"2xx\"} 1"), b);
+            assertTrue(b.contains("route=\"v1_other\"") && b.contains("route=\"other\"") && b.contains("route=\"hooks\""), b);
+            assertFalse(b.contains("attacker"), "paths never become labels");
+            assertTrue(b.contains("wayang_http_request_duration_seconds_bucket{route=\"v1_release\",le=\"+Inf\"} 1"), b);
+            assertTrue(b.contains("wayang_ready 1") && b.contains("wayang_draining 0") && b.contains("wayang_build_info{"), b);
+            assertFalse(b.contains("sekret") || b.contains("WAYANG_SECRET"), "no key or secret names");
+        }
+    }
+
+    @Test
+    void aDrainingServiceReportsNotReadyKeepsLivenessAndRefusesNewWork() throws Exception {
+        var rt = runtime(Map.of("WAYANG_SECRET_GREET_KEY", "k"), null);
+        try (var s = new HttpService(rt, "sekret", new InetSocketAddress("127.0.0.1", 0), 4096).start()) {
+            assertEquals(200, raw(s, "/readyz", null, null).statusCode());
+            s.beginDrain();
+            var ready = raw(s, "/readyz", null, null);
+            assertEquals(503, ready.statusCode());
+            assertTrue(ready.body().contains("\"draining\":true"), ready.body());
+            assertEquals(200, raw(s, "/healthz", null, null).statusCode(), "liveness must not fail during a drain");
+            var refused = raw(s, "/v1/release", "sekret", null);
+            assertEquals(503, refused.statusCode());
+            assertEquals("1", refused.headers().firstValue("Retry-After").orElse(""));
+            assertEquals(503, raw(s, "/hooks/any", null, null).statusCode());
+        }
+    }
+
+    @Test
+    void closeReturnsPromptlyWhenNothingIsInFlight() throws Exception {
+        var rt = runtime(Map.of("WAYANG_SECRET_GREET_KEY", "k"), null);
+        var s = new HttpService(rt, "sekret", new InetSocketAddress("127.0.0.1", 0), 4096).withShutdownGrace(java.time.Duration.ofSeconds(30)).start();
+        long t0 = System.nanoTime();
+        s.close();
+        assertTrue((System.nanoTime() - t0) / 1_000_000 < 3000, "no waiting for the grace period when idle");
+    }
 }
