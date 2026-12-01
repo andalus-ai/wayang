@@ -88,6 +88,7 @@ public final class Publisher {
         ReleaseArtifactLockfile.Result artifactLock = ReleaseArtifactLockfile.create(componentLock.componentIds(), o.wayangVersion(), o.target() == ReleaseOptions.Target.GAMELAN);
         // Fail closed if the generated coordinate graph is inconsistent before packaging it.
         ReleaseArtifactResolver.verify(artifactLock.json());
+        ProjectDependencyGraph.Result dependencyGraph = ProjectDependencyGraph.create(bundle, componentLock.json(), used);
         Set<String> pollSources = new TreeSet<>();
         Set<String> providers = new TreeSet<>();
         for (ReleaseBundle.Trigger t : bundle.triggers()) {
@@ -170,6 +171,7 @@ public final class Publisher {
         f.put("pom.xml", (gamelan ? GamelanTemplates.pom(o, bundle, needsConnectors, multimodal, mcp, knowledge) : pom(o, bundle, needsConnectors, multimodal, mcp, knowledge)).getBytes(StandardCharsets.UTF_8));
         f.put("src/main/resources/wayang/bundle.json", bundleJson.getBytes(StandardCharsets.UTF_8));
         f.put("src/main/resources/wayang/component-lock.json", componentLock.json().getBytes(StandardCharsets.UTF_8));
+        f.put("src/main/resources/wayang/project-dependency-graph.json", dependencyGraph.json().getBytes(StandardCharsets.UTF_8));
         f.put("src/main/resources/wayang/artifact-lock.json", artifactLock.json().getBytes(StandardCharsets.UTF_8));
         f.put("src/main/java/" + pkgPath + "/Wiring.java", wiring(o, used, pollSources, providers).getBytes(StandardCharsets.UTF_8));
         if (gamelan) {
@@ -201,6 +203,7 @@ public final class Publisher {
         meta.put("processes", processes);
         meta.put("components", componentLock.componentIds());
         meta.put("componentLockSha256", componentLock.sha256());
+        meta.put("projectDependencyGraphSha256", dependencyGraph.sha256());
         meta.put("artifacts", artifactLock.artifacts().stream().map(ReleaseArtifactCatalog.Artifact::artifactId).toList());
         meta.put("artifactLockSha256", artifactLock.sha256());
         meta.put("connectors", new ArrayList<>(used));
@@ -828,10 +831,14 @@ public final class Publisher {
                   template:
                     metadata:
                       labels: { app: %1$s }
+                      annotations:
+                        prometheus.io/scrape: "false"   # /metrics needs the API key: scrape it with a bearer-token ServiceMonitor
                     spec:
+                      terminationGracePeriodSeconds: 40  # preStop 5s + drain (WAYANG_SHUTDOWN_GRACE_SECONDS, default 20) + margin
                       securityContext:
                         runAsNonRoot: true
                         runAsUser: 10001
+                        seccompProfile: { type: RuntimeDefault }
                       containers:
                         - name: app
                           image: %1$s:%3$s
@@ -839,6 +846,13 @@ public final class Publisher {
                             - containerPort: %4$d
                           envFrom:
                             - secretRef: { name: %1$s }
+                          lifecycle:
+                            preStop:
+                              sleep: { seconds: 5 }    # let the Service stop routing before the drain starts (Kubernetes 1.30+)
+                          startupProbe:
+                            httpGet: { path: /healthz, port: %4$d }
+                            periodSeconds: 2
+                            failureThreshold: 30
                           readinessProbe:
                             httpGet: { path: /readyz, port: %4$d }
                           livenessProbe:
@@ -849,6 +863,7 @@ public final class Publisher {
                           securityContext:
                             allowPrivilegeEscalation: false
                             readOnlyRootFilesystem: true
+                            capabilities: { drop: [ALL] }
                 ---
                 apiVersion: v1
                 kind: Service
