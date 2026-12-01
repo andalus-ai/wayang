@@ -1,0 +1,58 @@
+# Studio Capability Manifest
+
+> Status: first built-in Studio metadata contract. This inventories built-in Studio plugin contributions. It is metadata only, not a dynamic installer, trust verifier, runtime resolver or release compiler.
+
+## Purpose
+
+The integrated Studio needs an inspectable inventory of design-time capabilities. The release compiler needs a separate view of runtime dependencies selected by a published design. A single undifferentiated dependency list would either ship Studio editors in generated applications or omit execution engines.
+
+Each registered Studio plugin exposes a versioned manifest containing a stable capability ID and version, display metadata, versioned contributions, dependencies classified as authoring or runtime, and domain engine IDs as declarations only.
+
+## Current built-in inventory
+
+| Capability | Contribution | Document kind | Engine declaration |
+|---|---|---|---|
+| BPMN | Process editor and document schema | wayang.process/v1 | wayang.bpmn |
+| DMN | Decision editor and document schema | wayang.decision/v1 | wayang.dmn |
+| Agents | Agent definition editor | wayang.agent/v1 | andalus.agent |
+| Skills | Skill definition editor | wayang.skill/v1 | None declared |
+| Pipelines | Integration pipeline editor | wayang.pipeline/v1 | wayang.integration |
+
+These IDs describe current built-in editor contributions. They do not assert that every schema or engine is independently installable, nor that a generated runtime currently resolves these manifests.
+
+## Dependency scope rules
+
+- authoring: needed to edit, inspect, validate, preview or compile in Studio. Never include it in a generated runtime merely because the realm is present in Studio.
+- runtime: needed by a generated application only when a selected document/component references it and the compiler includes it in the transitive closure.
+- Optional dependencies may be absent; consumers must show a capability diagnostic.
+- Version constraints are metadata only at this stage. Deterministic resolution and lockfile integration are later work.
+
+## Architecture boundaries
+
+```mermaid
+flowchart TB
+  REG[Studio plugin registry] --> MAN[Capability manifests]
+  MAN --> UI[Authoring inventory]
+  MAN --> PLAN[Future release dependency planner]
+  UI --> EDIT[Editors / schemas / validators]
+  PLAN --> LOCK[Future runtime dependency lock]
+  LOCK --> APP[Generated application]
+```
+
+- This Flutter manifest is not the JVM runtime PluginManifest. The two contracts serve different environments; a future shared extension package may reference both.
+- The Studio registry constructs Flutter UI contributions.
+- Domain schemas, graph semantics and execution engines remain domain-owned.
+- The manifest does not load code, install artifacts, grant permissions, verify signatures or prove remote worker availability.
+- A realm's engine is not automatically required by every project; project usage analysis belongs to the compiler.
+
+## Validation
+
+The Studio validates non-empty lowercase capability IDs, unique capability IDs, non-empty versions, unique contribution IDs, complete and unique dependency declarations, and equality between UI plugin and manifest IDs. This is structural validation only.
+
+## Next steps
+
+1. Add manifests to declarative capability packs without executing their code in Studio.
+2. Inventory project document references and component/connector usage.
+3. Build a project dependency graph from selected contributions to runtime components and engine adapters.
+4. Resolve and pin the runtime dependency closure during release compilation.
+5. Verify generated standalone and distributed artifacts exclude authoring-only assets and unused runtime dependencies.

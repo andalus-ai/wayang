@@ -90,6 +90,11 @@ class PublishTest {
         assertTrue(p.files().containsKey("src/main/resources/wayang/component-lock.json"));
         assertTrue(text(p, "README.md").contains("Resolved components:"));
         assertTrue(p.files().containsKey("deploy/kubernetes.yaml"));
+        String k8s = text(p, "deploy/kubernetes.yaml");
+        for (String must : new String[] {"terminationGracePeriodSeconds: 40", "preStop:", "startupProbe:", "path: /readyz", "path: /healthz",
+                "runAsNonRoot: true", "readOnlyRootFilesystem: true", "drop: [ALL]", "RuntimeDefault"}) {
+            assertTrue(k8s.contains(must), must + "\n" + k8s);
+        }
     }
 
     @Test

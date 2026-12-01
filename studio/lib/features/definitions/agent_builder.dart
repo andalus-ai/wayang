@@ -183,6 +183,14 @@ class _AgentBuilderState extends State<AgentBuilder> {
         ),
         for (final h in hints) Padding(padding: const EdgeInsets.only(bottom: 4), child: Text(h, style: const TextStyle(fontSize: 11, color: AppColors.warning))),
         _preview(skillPreview(doc, widget.id)),
+        _section('Needs (connector types, one per line)'),
+        const Padding(
+          padding: EdgeInsets.only(bottom: 8),
+          child: Text(
+              'Tools this skill expects the agent to have, e.g. slack. It does not add or authorise them: an agent that lists this skill without such a tool fails validation.',
+              style: TextStyle(fontSize: 11, color: AppColors.textMutedDark)),
+        ),
+        _field('requires', readRequires(doc).join('\n'), 'Connector types', (v) => _put(withRequires(_doc ?? doc, v.split('\n'))), lines: 2),
         _section('Tools this skill gives the agent'),
         const Padding(
           padding: EdgeInsets.only(bottom: 8),
