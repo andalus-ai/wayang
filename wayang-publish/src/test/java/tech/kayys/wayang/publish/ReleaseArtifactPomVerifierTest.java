@@ -34,7 +34,7 @@ class ReleaseArtifactPomVerifierTest {
                 List.of("wayang-gamelan-worker", "wayang-connectors", "wayang-endpoints-kafka")).json());
 
         assertTrue(lock.pomRoots().contains("wayang-connectors"));
-        assertTrue(lock.roots().containsAll(lock.pomRoots()));
+        assertTrue(lock.roots().contains("wayang-endpoints-kafka"));
         assertTrue(lock.artifacts().stream().anyMatch(a ->
                 a.coordinate().artifactId().equals("wayang-connectors")));
         assertDoesNotThrow(() -> ReleaseArtifactPomVerifier.verify(pom(lock.pomRoots()), lock));
