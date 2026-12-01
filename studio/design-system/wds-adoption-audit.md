@@ -9,7 +9,7 @@
 - The repository tree contains **98** Dart files under `studio/lib/` and **68** Dart test files under `studio/test/` at this baseline.
 - **17** feature-screen source files were inspected directly.
 - Those 17 files contain **217 WDS-prefixed identifier references** (raw identifier occurrences, not unique component types).
-- The same inspected files contain **17 references** to the legacy identifiers tracked below. These are source occurrences, not necessarily all rendered widget instances.
+- The same inspected files contain **15 references** to the legacy identifiers tracked below. These are source occurrences, not necessarily all rendered widget instances.
 - Remaining legacy usage is concentrated in the BPMN/DMN/Definitions editor family. Most catalog, operations, configuration and administration screens inspected already use WDS directly.
 - The legacy compatibility layer remains valuable for incremental migration; it should not be removed until callers and tests prove it is unused.
 
@@ -43,7 +43,7 @@ Counts below are exact token occurrences in each named file at the baseline. The
 |---|---:|
 | `SurfacePanel` | 3 |
 | `ScreenHeader` | 2 |
-| `EmptyState` | 2 |
+| `EmptyState` | 3 |
 | `KeyValueRow` | 1 |
 | `PanelSectionLabel` | 1 |
 | `StatusPill` | 1 |
