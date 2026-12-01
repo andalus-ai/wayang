@@ -18,10 +18,26 @@ import java.util.Map;
  * snapshot so callers cannot mutate a stored draft or published version
  * through nested maps or lists.</p>
  */
-public record StoredDefinition(String tenantId, DefinitionKind kind, String id, int version, long revision,
+public record StoredDefinition(String tenantId, String apiVersion, DefinitionKind kind, String id, int version, long revision,
         Map<String, Object> document, Instant updatedAt, String updatedBy) {
     public StoredDefinition {
+        if (apiVersion == null || apiVersion.isBlank()) {
+            throw new IllegalArgumentException("Definition apiVersion must not be blank");
+        }
         document = immutableObject(document);
+    }
+
+    /** Backward-compatible constructor for enum-backed definitions. */
+    public StoredDefinition(String tenantId, DefinitionKind kind, String id, int version, long revision,
+            Map<String, Object> document, Instant updatedAt, String updatedBy) {
+        this(tenantId, DefinitionTypeRegistry.builtins().find(kind).orElseThrow().apiVersion(),
+                kind, id, version, revision, document, updatedAt, updatedBy);
+    }
+
+    /** Constructor for extension-defined types that have no legacy enum value. */
+    public static StoredDefinition extension(String tenantId, String apiVersion, String id, int version, long revision,
+            Map<String, Object> document, Instant updatedAt, String updatedBy) {
+        return new StoredDefinition(tenantId, apiVersion, null, id, version, revision, document, updatedAt, updatedBy);
     }
 
     public boolean isDraft() {

@@ -27,4 +27,9 @@ public interface GraphStore {
 
     /** Performs a breadth-first traversal bounded by the limits in {@link GraphQuery}. */
     GraphTraversalResult traverse(GraphQuery query);
+
+    /** Traverses only through authorized entities and relationships; unsupported adapters fail closed. */
+    default GraphTraversalResult traverse(GraphQuery query, GraphTraversalPolicy policy) {
+        throw new UnsupportedOperationException("authorized graph traversal is not supported by this adapter");
+    }
 }

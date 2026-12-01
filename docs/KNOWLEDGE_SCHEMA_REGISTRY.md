@@ -39,3 +39,29 @@ A compatible result is not automatic approval to activate a schema. Deployments 
 - No implicit "latest" lookup or active-version pointer exists. Pin exact schema versions in workflow/deployment configuration.
 - Schema activation, migration plans, rollback, audit/provenance and tenant-aware connector wiring remain separate control-plane work.
 - Do not store secrets or executable expressions in schema definitions.
+
+
+## Tenant-bound graph ingestion
+
+For multi-tenant deployments, construct the knowledge extension with
+`KnowledgeExtension.withTenantSchemaRegistry(..., TenantKnowledgeSchemaRegistry)`.
+This publishes `graph-ingest` with tenant-aware exact-version resolution. The
+connector reads the tenant only from `config["wayang.tenant"]`, which
+`ServiceHandler` supplies for connectors declaring `tenantScoped() == true`.
+It does not read a tenant from node properties or connector inputs.
+
+The runtime integration must establish `wayang.tenant` from authenticated
+server-side run context and overwrite/remove any caller-provided value before
+dispatch. In particular, a multi-tenant production adapter must not treat
+arbitrary workflow variables as an authenticated identity. The lightweight
+`ReferenceEngine` is a local semantics/test engine, not an authentication
+boundary. Missing tenant context and schema versions not registered for that
+tenant fail before extraction or graph writes.
+
+The older `KnowledgeExtension` constructor accepting the unscoped
+`KnowledgeSchemaRegistry` remains for compatibility and single-tenant/local
+deployments. Do not use that constructor for multi-tenant graph ingestion.
+The tenant-aware connector performs tenant namespace isolation; it does not
+replace application-level authorization to invoke graph ingestion or to
+administer schema definitions. Schema registration should remain a privileged
+control-plane operation, not a workflow node operation.

@@ -631,6 +631,28 @@ class PublishTest {
     private static final ReleaseOptions GAM = new ReleaseOptions(ReleaseOptions.Target.GAMELAN, "com.acme", "my-release", "1.2.3", "com.acme.release", "0.0.1", 8080);
 
     @Test
+    void everyGeneratedTargetProvidesEffectiveRuntimeSbomVerification() {
+        for (ReleaseOptions options : List.of(OPTS, GAM)) {
+            var project = Publisher.generate(bundle(false, false, "Sbom"), options);
+            String pom = text(project, "pom.xml");
+            assertTrue(pom.contains("<artifactId>cyclonedx-maven-plugin</artifactId>"), options.target().toString());
+            assertTrue(pom.contains("<phase>verify</phase>") && pom.contains("<outputFormat>json</outputFormat>"), options.target().toString());
+            assertTrue(project.files().containsKey("scripts/verify-release-dependencies.py"));
+            String script = text(project, "scripts/verify-release-dependencies.py");
+            assertTrue(script.contains("target/bom.json"));
+            assertTrue(script.contains("artifact-lock.json"));
+            assertTrue(script.contains("missingInternalWayangArtifacts"));
+            assertTrue(script.contains("unexpectedInternalWayangArtifacts"));
+            assertTrue(script.contains("missingInternalDependencyEdges"));
+            assertTrue(script.contains("unexpectedInternalDependencyEdges"));
+            assertTrue(script.contains("mvn"));
+            assertTrue(script.contains("verify"));
+            assertTrue(script.contains("release-dependency-verification.json"));
+            assertTrue(text(project, "README.md").contains("verify-release-dependencies.py"));
+        }
+    }
+
+    @Test
     void theGamelanTargetIsAQuarkusProjectThatHostsTheExecutorsAndServesTheSameApi() {
         String b = withTriggers(bundle(true, false, "Durable"), List.of(trigger("plain", "WEBHOOK", Map.of())), List.of("API_TOKEN"));
         var p = Publisher.generate(b, GAM);

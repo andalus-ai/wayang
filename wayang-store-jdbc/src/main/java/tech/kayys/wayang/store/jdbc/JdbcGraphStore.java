@@ -126,7 +126,13 @@ public final class JdbcGraphStore implements GraphStore {
 
     @Override
     public GraphTraversalResult traverse(GraphQuery query) {
+        return traverse(query, tech.kayys.wayang.rag.GraphTraversalPolicy.allowAll());
+    }
+
+    @Override
+    public GraphTraversalResult traverse(GraphQuery query, tech.kayys.wayang.rag.GraphTraversalPolicy policy) {
         if (query == null) throw new IllegalArgumentException("query is required");
+        if (policy == null) throw new IllegalArgumentException("traversal policy is required");
         return withConnection(connection -> {
             Map<String, KnowledgeEntity> foundEntities = new LinkedHashMap<>();
             Map<String, KnowledgeRelationship> foundRelationships = new LinkedHashMap<>();
@@ -136,7 +142,7 @@ public final class JdbcGraphStore implements GraphStore {
             for (String seed : query.seedEntityIds().stream().sorted().toList()) {
                 Optional<KnowledgeEntity> entity = findEntity(connection, query.tenantId(),
                         query.collectionId(), seed, false);
-                if (entity.isPresent()) {
+                if (entity.isPresent() && policy.allowEntity(entity.get())) {
                     if (foundEntities.size() >= query.maxNodes()) {
                         truncated = true;
                         break;
@@ -160,10 +166,11 @@ public final class JdbcGraphStore implements GraphStore {
                             query.tenantId(), query.collectionId(), edgeId, false);
                     if (found.isEmpty()) continue;
                     KnowledgeRelationship edge = found.get();
+                    if (!policy.allowRelationship(edge)) continue;
                     String next = nextEntity(edge, current.entityId(), query.direction());
                     Optional<KnowledgeEntity> nextEntity = findEntity(connection,
                             query.tenantId(), query.collectionId(), next, false);
-                    if (nextEntity.isEmpty()) continue;
+                    if (nextEntity.isEmpty() || !policy.allowEntity(nextEntity.get())) continue;
                     foundRelationships.putIfAbsent(edge.id(), edge);
                     if (!visited.contains(next)) {
                         if (foundEntities.size() >= query.maxNodes()) {

@@ -63,6 +63,7 @@ public final class WayangApi {
     private final WaitRegistry waits;
     private final EventBus bus;
     private final Clock clock;
+    private final tech.kayys.wayang.api.definition.DefinitionTypeRegistry definitionTypes;
 
     private volatile tech.kayys.wayang.runtime.Profile profile = tech.kayys.wayang.runtime.Profile.fromEnvironment();
     private volatile ComponentRegistry componentRegistry;
@@ -122,9 +123,104 @@ public final class WayangApi {
         this.waits = waits;
         this.bus = bus;
         this.clock = clock;
+        this.definitionTypes = tech.kayys.wayang.api.definition.DefinitionTypeRegistry.load();
     }
 
     // ------------------------------------------------------------- definitions
+
+    /**
+     * Saves a document using its canonical, registered apiVersion. This path
+     * supports extension-defined document types without expanding DefinitionKind.
+     */
+    public StoredDefinition saveTypedDraft(Principal p, String apiVersion, String id, Map<String, Object> doc,
+            Long expectedRevision) {
+        requireAnywhere(p, Permission.DEFINITION_WRITE);
+        checkId(id);
+        var descriptor = definitionTypes.find(apiVersion)
+                .orElseThrow(() -> ApiException.badRequest("Unknown definition apiVersion '" + apiVersion + "'"));
+        if (descriptor.legacyKind() != null) {
+            return saveDraft(p, descriptor.legacyKind(), id, doc, expectedRevision);
+        }
+        if (doc == null) throw ApiException.badRequest("Missing document");
+        Object docId = doc.get("id");
+        if (docId != null && !id.equals(String.valueOf(docId))) {
+            throw ApiException.badRequest("Document id '" + docId + "' does not match path id '" + id + "'");
+        }
+        checkSize(doc);
+        Studio.check(doc);
+        Map<String, Object> copy = new LinkedHashMap<>(doc);
+        copy.put("id", id);
+        List<String> schemaErrors = descriptor.validate(Studio.executable(copy));
+        if (!schemaErrors.isEmpty()) throw ApiException.badRequest("Definition does not match " + apiVersion + ": " + String.join("; ", schemaErrors));
+        String projectId = Studio.projectId(copy);
+        requireIn(p, Permission.DEFINITION_WRITE, projectId);
+        StoredDefinition existing = store.getDraft(p.tenantId(), apiVersion, id)
+                .or(() -> store.getLatest(p.tenantId(), apiVersion, id)).orElse(null);
+        if (existing != null && !java.util.Objects.equals(Studio.projectId(existing.document()), projectId)) {
+            requireIn(p, Permission.DEFINITION_WRITE, Studio.projectId(existing.document()));
+        }
+        if (projectId != null && projects.get(p.tenantId(), projectId).isEmpty()) {
+            throw ApiException.badRequest("Unknown project '" + projectId + "'");
+        }
+        return store.putDraft(p.tenantId(), apiVersion, id, copy, expectedRevision, p.userId(), clock.instant());
+    }
+
+    public StoredDefinition getTypedDraft(Principal p, String apiVersion, String id) {
+        requireAnywhere(p, Permission.DEFINITION_READ);
+        requireRegisteredType(apiVersion);
+        StoredDefinition d = store.getDraft(p.tenantId(), apiVersion, id)
+                .orElseThrow(() -> ApiException.notFound(apiVersion + " draft '" + id + "'"));
+        return visible(p, Permission.DEFINITION_READ, d, () -> ApiException.notFound(apiVersion + " draft '" + id + "'"));
+    }
+
+    public StoredDefinition getTypedVersion(Principal p, String apiVersion, String id, Integer version) {
+        requireAnywhere(p, Permission.DEFINITION_READ);
+        requireRegisteredType(apiVersion);
+        Optional<StoredDefinition> found = version == null ? store.getLatest(p.tenantId(), apiVersion, id)
+                : store.getVersion(p.tenantId(), apiVersion, id, version);
+        StoredDefinition d = found.orElseThrow(() -> ApiException.notFound(apiVersion + " '" + id + "'"));
+        return visible(p, Permission.DEFINITION_READ, d, () -> ApiException.notFound(apiVersion + " '" + id + "'"));
+    }
+
+    public List<DefinitionSummary> listTyped(Principal p, String apiVersion, String projectId) {
+        requireAnywhere(p, Permission.DEFINITION_READ);
+        requireRegisteredType(apiVersion);
+        List<DefinitionSummary> all = store.list(p.tenantId(), apiVersion);
+        if (!p.can(Permission.DEFINITION_READ)) {
+            all = all.stream().filter(d -> d.projectId() != null && p.can(Permission.DEFINITION_READ, d.projectId())).toList();
+        }
+        return projectId == null || projectId.isBlank() ? all
+                : all.stream().filter(d -> projectId.equals(d.projectId())).toList();
+    }
+
+    public boolean deleteTypedDraft(Principal p, String apiVersion, String id) {
+        requireAnywhere(p, Permission.DEFINITION_WRITE);
+        requireRegisteredType(apiVersion);
+        StoredDefinition d = store.getDraft(p.tenantId(), apiVersion, id).orElse(null);
+        if (d != null) visible(p, Permission.DEFINITION_WRITE, d,
+                () -> ApiException.notFound(apiVersion + " draft '" + id + "'"));
+        return store.deleteDraft(p.tenantId(), apiVersion, id);
+    }
+
+    public StoredDefinition publishTyped(Principal p, String apiVersion, String id) {
+        requireAnywhere(p, Permission.DEFINITION_WRITE);
+        var descriptor = requireRegisteredType(apiVersion);
+        if (descriptor.legacyKind() != null) return publish(p, descriptor.legacyKind(), id);
+        StoredDefinition draft = store.getDraft(p.tenantId(), apiVersion, id)
+                .orElseThrow(() -> ApiException.notFound(apiVersion + " draft '" + id + "'"));
+        visible(p, Permission.DEFINITION_WRITE, draft, () -> ApiException.notFound(apiVersion + " draft '" + id + "'"));
+        List<String> errors = descriptor.validate(Studio.executable(draft.document()));
+        if (!errors.isEmpty()) {
+            throw new ApiException(ApiException.Code.VALIDATION_FAILED,
+                    "Cannot publish: definition does not match " + apiVersion, errors);
+        }
+        return store.publish(p.tenantId(), apiVersion, id, p.userId(), clock.instant());
+    }
+
+    private tech.kayys.wayang.api.definition.DefinitionTypeDescriptor requireRegisteredType(String apiVersion) {
+        return definitionTypes.find(apiVersion)
+                .orElseThrow(() -> ApiException.badRequest("Unknown definition apiVersion '" + apiVersion + "'"));
+    }
 
     public StoredDefinition saveDraft(Principal p, DefinitionKind kind, String id, Map<String, Object> doc,
             Long expectedRevision) {
@@ -375,10 +471,10 @@ public final class WayangApi {
         if (projects.get(p.tenantId(), id).isEmpty()) {
             throw ApiException.notFound("Project '" + id + "'");
         }
-        for (DefinitionKind k : DefinitionKind.values()) {
-            if (store.list(p.tenantId(), k).stream().anyMatch(d -> id.equals(d.projectId()))) {
-                throw new ApiException(ApiException.Code.CONFLICT, "Project '" + id + "' still contains " + k.name().toLowerCase()
-                        + " definitions; move or delete them first");
+        for (var descriptor : definitionTypes.descriptors()) {
+            if (store.list(p.tenantId(), descriptor.apiVersion()).stream().anyMatch(d -> id.equals(d.projectId()))) {
+                throw new ApiException(ApiException.Code.CONFLICT, "Project '" + id + "' still contains "
+                        + descriptor.kind().toLowerCase() + " definitions; move or delete them first");
             }
         }
         projects.delete(p.tenantId(), id);
