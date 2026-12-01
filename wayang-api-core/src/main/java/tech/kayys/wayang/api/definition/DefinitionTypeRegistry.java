@@ -43,6 +43,13 @@ public final class DefinitionTypeRegistry {
         return new DefinitionTypeRegistry(builtInTypes());
     }
 
+    /** Builds a registry from built-ins plus explicit contributions (useful for embedding and tests). */
+    public static DefinitionTypeRegistry withDescriptors(List<DefinitionTypeDescriptor> contributed) {
+        List<DefinitionTypeDescriptor> all = new ArrayList<>(builtInTypes());
+        all.addAll(contributed);
+        return new DefinitionTypeRegistry(all);
+    }
+
     /** Loads providers from the supplied class loader and rejects all collisions. */
     public static DefinitionTypeRegistry load(ClassLoader classLoader) {
         List<DefinitionTypeDescriptor> all = new ArrayList<>(builtInTypes());
