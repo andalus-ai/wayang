@@ -643,6 +643,8 @@ class PublishTest {
             assertTrue(script.contains("artifact-lock.json"));
             assertTrue(script.contains("missingInternalWayangArtifacts"));
             assertTrue(script.contains("unexpectedInternalWayangArtifacts"));
+            assertTrue(script.contains("missingInternalDependencyEdges"));
+            assertTrue(script.contains("unexpectedInternalDependencyEdges"));
             assertTrue(script.contains("mvn"));
             assertTrue(script.contains("verify"));
             assertTrue(script.contains("release-dependency-verification.json"));
