@@ -643,6 +643,9 @@ class PublishTest {
             assertTrue(script.contains("artifact-lock.json"));
             assertTrue(script.contains("missingInternalWayangArtifacts"));
             assertTrue(script.contains("unexpectedInternalWayangArtifacts"));
+            assertTrue(script.contains("mvn"));
+            assertTrue(script.contains("verify"));
+            assertTrue(script.contains("release-dependency-verification.json"));
             assertTrue(text(project, "README.md").contains("verify-release-dependencies.py"));
         }
     }
