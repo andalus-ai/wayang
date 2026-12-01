@@ -41,6 +41,12 @@ public interface DefinitionStore {
 
     boolean deleteDraft(String tenant, DefinitionKind kind, String id);
 
+    /**
+     * Checks every retained definition revision, not only the current list summary.
+     * A published version remains a project reference even after its draft is moved.
+     */
+    boolean referencesProject(String tenant, String projectId);
+
     final class InMemory implements DefinitionStore {
         private record Key(String tenant, DefinitionKind kind, String id) {
         }
@@ -112,6 +118,17 @@ public interface DefinitionStore {
                         latest == null ? 0 : latest.version(), newest.updatedAt(), newest.updatedBy(), Studio.projectId(newest.document())));
             }
             return out;
+        }
+
+        @Override
+        public synchronized boolean referencesProject(String tenant, String projectId) {
+            return drafts.entrySet().stream()
+                    .anyMatch(e -> e.getKey().tenant().equals(tenant)
+                            && projectId.equals(Studio.projectId(e.getValue().document())))
+                    || versions.entrySet().stream()
+                            .filter(e -> e.getKey().tenant().equals(tenant))
+                            .anyMatch(e -> e.getValue().values().stream()
+                                    .anyMatch(v -> projectId.equals(Studio.projectId(v.document()))));
         }
 
         @Override
