@@ -3,6 +3,7 @@ package tech.kayys.wayang.publish;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -35,7 +36,8 @@ final class ProjectDependencyGraph {
         List<Map<String, Object>> definitions = new ArrayList<>();
         TreeSet<String> definitionRoots = new TreeSet<>();
 
-        for (ReleaseBundle.Definition definition : bundle.definitions()) {
+        for (ReleaseBundle.Definition definition : bundle.definitions().stream()
+                .sorted(Comparator.comparing(ReleaseBundle.Definition::kind).thenComparing(ReleaseBundle.Definition::id)).toList()) {
             Map<String, Object> item = new LinkedHashMap<>();
             item.put("id", definition.id());
             item.put("kind", definition.kind());
@@ -68,6 +70,22 @@ final class ProjectDependencyGraph {
             components.add(item);
         }
 
+        List<Map<String, Object>> edges = new ArrayList<>();
+        for (Map<String, Object> component : components) {
+            Object rawDependencies = component.get("dependencies");
+            if (rawDependencies instanceof List<?> dependencies) {
+                for (Object rawDependency : dependencies) {
+                    Map<String, Object> dependency = object(rawDependency, "component dependency");
+                    Map<String, Object> edge = new LinkedHashMap<>();
+                    edge.put("from", component.get("id"));
+                    edge.put("to", required(dependency, "componentId"));
+                    edge.put("version", required(dependency, "version"));
+                    edges.add(edge);
+                }
+            }
+        }
+        edges.sort(Comparator.comparing(edge -> String.valueOf(edge.get("from")) + "->" + edge.get("to")));
+
         List<String> roots = strings(lock.get("roots"), "component lock roots");
         Map<String, Object> document = new LinkedHashMap<>();
         document.put("format", "wayang.project-dependency-graph");
@@ -76,6 +94,7 @@ final class ProjectDependencyGraph {
         document.put("definitionRoots", List.copyOf(definitionRoots));
         document.put("definitions", definitions);
         document.put("components", components);
+        document.put("edges", edges);
         document.put("connectors", connectors == null ? List.of() : connectors.stream().sorted().toList());
         document.put("componentLockSha256", required(lock, "sha256"));
 
