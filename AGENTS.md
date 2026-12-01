@@ -205,3 +205,15 @@ Read [Studio Authoring to Generated Applications](docs/architecture/STUDIO-AUTHO
 - A single generated HTTP service is not by itself proof of a distributed microservices topology. Describe actual supported release targets separately from future multi-service decomposition, placement, discovery and Console orchestration.
 - Generated artifacts never require the full Studio, unused authoring editors, marketplace availability or secret values. Preserve immutable dependency locks, provenance, configuration schemas and secret references.
 - A project is a source design; a release is a compiled application. Do not treat the project export, Studio distribution and generated runtime as interchangeable artifacts.
+
+
+## Project dependency graph and release resolution
+
+Before changing release dependency analysis, read `docs/architecture/release-artifact-resolution.md` and `docs/RELEASE.md`.
+
+- Reuse `ComponentRegistry`, `ComponentRequirements`, `ComponentLockfile`, `ReleaseArtifactCatalog` and `ReleaseArtifactResolver`; do not create a parallel component or artifact resolver.
+- Keep three levels distinct: definition-to-component roots, component dependency closure, and Maven artifact closure.
+- The project dependency graph is a deterministic, auditable projection of the component lock. Bind it to the component-lock digest and repeat its own digest in release metadata.
+- Attribute component roots to the published definitions that select them. Keep connectors and artifact coordinates separate from domain document semantics.
+- Never infer unused Studio editors or authoring dependencies as runtime requirements.
+- The current artifact catalog is an internal Wayang module map, not a complete Maven effective-POM resolver or complete SBOM. Preserve this limitation in docs until the effective dependency graph is actually resolved and verified.
