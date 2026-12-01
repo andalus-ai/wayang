@@ -1,0 +1,89 @@
+# WDS adoption audit
+
+**Audit date:** 2026-12-01  
+**Baseline:** `main` at the audit start (tree SHA `500531f1352f03e74c4eac250e0076fba6d61ecc`)  
+**Scope:** Static Studio Dart source, focused on the 17 platform feature-screen files listed below. This is a source-reviewed sample, not a claim that every Dart file or every dynamic plugin screen was exhaustively inspected.
+
+## Executive findings
+
+- The repository tree contains **98** Dart files under `studio/lib/` and **68** Dart test files under `studio/test/` at this baseline.
+- **17** feature-screen source files were inspected directly.
+- Those 17 files contain **217 WDS-prefixed identifier references** (raw identifier occurrences, not unique component types).
+- The same inspected files contain **15 references** to the legacy identifiers tracked below. These are source occurrences, not necessarily all rendered widget instances.
+- Remaining legacy usage is concentrated in the BPMN/DMN/Definitions editor family. Most catalog, operations, configuration and administration screens inspected already use WDS directly.
+- The legacy compatibility layer remains valuable for incremental migration; it should not be removed until callers and tests prove it is unused.
+
+## Measured feature-screen inventory
+
+Counts below are exact token occurrences in each named file at the baseline. The WDS column counts identifiers matching `Wds[A-Z]…`; it is not a count of distinct components.
+
+| Feature screen | WDS identifier refs | Legacy identifier refs | Assessment |
+|---|---:|---:|---|
+| BPMN | 0 | 1 (`EmptyState`) | Specialized canvas/editor; keep its diagram interaction primitives feature-owned, migrate the generic empty state |
+| Channels | 14 | 0 | WDS adopted; lifecycle and OAuth remain feature-owned |
+| Component catalog | 13 | 0 | WDS adopted |
+| Dashboard | 18 | 0 | WDS adopted; KPI/data aggregation remains feature-owned |
+| Definitions | 0 | 2 (`ScreenHeader`, `EmptyState`) | High-value generic-shell migration candidate |
+| DMN | 0 | 11 (`SurfacePanel` ×2, `ScreenHeader`, `EmptyState`, `KeyValueRow`, `PanelSectionLabel`, `StatusPill`, `AppRadius` ×4) | High-value migration candidate; preserve decision-table semantics and specialized editor behavior |
+| Feedback | 13 | 0 | WDS adopted |
+| Mapper | 4 | 0 | WDS adopted for page/workspace composition; mapping builders remain specialized |
+| MCP | 9 | 0 | WDS adopted |
+| Projects | 17 | 0 | WDS adopted |
+| Runs | 41 | 1 (`SurfacePanel`) | WDS adopted; one remaining compatibility-surface use |
+| Secrets | 18 | 0 | WDS adopted; preserve write-only secret contract |
+| Settings | 8 | 0 | WDS adopted |
+| Surfaces | 16 | 0 | WDS adopted; pasted surface safety stays feature-owned |
+| Tasks | 18 | 0 | WDS adopted |
+| Config | 12 | 0 | WDS adopted |
+| Workspace | 16 | 0 | WDS adopted |
+
+### Legacy token totals in the inspected screens
+
+| Legacy identifier | Occurrences |
+|---|---:|
+| `SurfacePanel` | 3 |
+| `ScreenHeader` | 2 |
+| `EmptyState` | 3 |
+| `KeyValueRow` | 1 |
+| `PanelSectionLabel` | 1 |
+| `StatusPill` | 1 |
+| `AppRadius` | 4 |
+| `AppSearchField` | 0 |
+
+These totals cover only the 17 feature-screen files above. They do not include usages in editor subpanels, shared widgets, dialogs, tests, providers, or other Dart files. The 98-file tree count must not be mistaken for a completed 98-file token census.
+
+## Compatibility and design-system observations
+
+- `studio/lib/core/widgets.dart` keeps the old API surface. `EmptyState` delegates to `WdsEmptyState`; `ScreenHeader` composes `WdsSectionHeader`; `KeyValueRow` delegates to `WdsPropertyRow`; `SurfacePanel` delegates to `WdsSurface`; and `AppSearchField` delegates to `WdsSearchField`.
+- `StatusPill` is still a caller-colored implementation rather than a semantic WDS adapter. Do not blindly map arbitrary colors to badge tones; inspect each caller's meaning and use explicit semantic mapping.
+- `AppRadius` aliases WDS radius tokens, so its presence is not by itself evidence of duplicated styling. Prefer direct WDS token use in new code, but do not force a risky mass replacement.
+- `PanelSectionLabel` is still a bespoke visual primitive. Evaluate whether its uppercase/compact treatment is meaningfully distinct from `WdsSectionHeader` before adding a new generic component.
+- `KpiCard`, loading/error views, confirm dialogs and toast helpers in the legacy widgets file are not automatically WDS migration targets: they combine composition or interaction patterns that need separate ownership decisions.
+
+## Test and accessibility evidence
+
+- The WDS core test suite (`design_system_test.dart`) covers token relationships, button callbacks/loading, badge labels, navigation selection, command filtering/selection, page headers, compact filter wrapping, empty states, data-table sorting/selection/loading/empty states, and inspector composition.
+- The focused accessibility suite (`design_system_accessibility_test.dart`) currently checks navigation selected-state semantics, labels, empty compact navigation and light-scheme behavior. This is useful but narrower than the full component inventory.
+- Legacy adapter tests cover `EmptyState`, `ScreenHeader`, `KeyValueRow`, `SurfacePanel` and search facade compatibility.
+- Feature-level WDS composition tests exist for Feedback and several migrated screens (including Channels, MCP, Runs, Tasks, Config, Secrets and Surfaces). Coverage is not uniform across every WDS-adopting screen.
+- The inspected evidence does not establish automated contrast-ratio coverage, keyboard traversal/focus-order coverage for every interactive component, large-text stress coverage, or broad light/dark screenshot coverage. Treat these as gaps to verify, not as proven defects.
+
+## Prioritized next steps
+
+1. **M26 — migrate generic Definitions and DMN framing.** Replace generic page heading, empty state, surface, key/value and status presentation with WDS equivalents. Keep BPMN/DMN canvas, decision-table editing, mapping semantics, keyboard shortcuts and domain validation in their feature modules.
+2. **M27 — finish low-risk legacy call sites.** Replace the Runs `SurfacePanel` and BPMN `EmptyState` usages where behavior and visual parity are confirmed. Revisit `StatusPill` call sites individually with semantic status mappings.
+3. **M28 — broaden component accessibility tests.** Add focused keyboard/focus, semantic-action, text-scaling, light/dark and compact/expanded tests for the remaining interactive WDS primitives. Add contrast checks where deterministic color tokens permit reliable assertions.
+4. **M29 — complete the mechanical source census.** Run a local repository-wide `rg` census over all `studio/lib/**/*.dart` and `studio/test/**/*.dart`, separate declarations/imports/comments from actual call sites, and publish generated counts. Re-run after each migration wave.
+5. **Plugin-contributed UI audit.** Inventory installed plugin manifests and contributed destinations at runtime; static source enumeration cannot describe screens supplied by separately installed extensions.
+
+## Migration acceptance criteria
+
+- No feature-owned state, API calls, authorization, persistence, plugin discovery, route resolution or execution lifecycle moves into WDS.
+- Preserve keyboard and pointer interactions, semantics, disabled/loading behavior, responsive layout and theme behavior.
+- Add or update focused widget tests for each migrated screen.
+- Keep old facades until all call sites are migrated and compatibility tests demonstrate that removal is safe.
+- Report analyzer/test/CI results only when they were actually run and observed.
+
+## Audit limitations
+
+The GitHub tree API supplied the repository file inventory, while file-level source review supplied the exact counts in the measured table. A bulk fetch attempt for every Dart file exceeded the connector's per-execution tool-call limit, so this audit deliberately does not claim a complete repository-wide call-site census. No local Flutter formatter, analyzer or test command was run for this documentation-only milestone. The M24 merge commit had no pull-request workflow runs returned by the workflow lookup; this is not evidence of a passing CI run.

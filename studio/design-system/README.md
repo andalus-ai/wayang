@@ -240,3 +240,8 @@ WDS as documented in M17. The remaining repository-wide legacy call-site
 count still requires a local source scan; no counts are inferred from
 incomplete code-search results. Plugin-contributed screens remain a separate,
 host-discovered inventory.
+
+
+## Adoption audit
+
+See [the measured Studio WDS adoption audit](wds-adoption-audit.md) for the current screen-level source census, compatibility findings, accessibility coverage and prioritized migration waves.
