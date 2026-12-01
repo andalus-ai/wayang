@@ -148,7 +148,7 @@ public final class WayangApi {
         }
         checkSize(doc);
         Studio.check(doc);
-        List<String> schemaErrors = descriptor.validate(doc);
+        List<String> schemaErrors = descriptor.validate(Studio.executable(doc));
         if (!schemaErrors.isEmpty()) throw ApiException.badRequest("Definition does not match " + apiVersion + ": " + String.join("; ", schemaErrors));
         String projectId = Studio.projectId(doc);
         requireIn(p, Permission.DEFINITION_WRITE, projectId);
