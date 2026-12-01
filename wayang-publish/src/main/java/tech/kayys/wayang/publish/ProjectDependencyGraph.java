@@ -58,13 +58,12 @@ final class ProjectDependencyGraph {
             item.put("kind", definition.kind());
             item.put("publishedVersion", definition.version());
 
-            List<String> roots = definition.kind().equals("PROCESS")
-                    ? processRoots(definition, components)
-                    : List.of();
-            if (definition.kind().equals("AGENT") && bundle.definitions().stream()
-                    .noneMatch(d -> d.kind().equals("PROCESS"))) {
-                roots = ComponentRequirements.componentIds(List.of(ElementType.AGENT_TASK), List.of());
-            }
+            List<String> roots = switch (definition.kind()) {
+                case "PROCESS" -> processRoots(definition, components);
+                case "AGENT" -> agentRoots(definition, components);
+                case "SKILL" -> toolConnectorRoots(definition, components);
+                default -> List.of();
+            };
             definitionRoots.addAll(roots);
             item.put("componentRoots", roots);
             definitions.add(item);
@@ -287,6 +286,33 @@ final class ProjectDependencyGraph {
         } else {
             unresolvedReferences.add(reference);
         }
+    }
+
+    private static List<String> agentRoots(ReleaseBundle.Definition definition, List<Map<String, Object>> lockedComponents) {
+        TreeSet<String> roots = new TreeSet<>(ComponentRequirements.componentIds(List.of(ElementType.AGENT_TASK), List.of()));
+        roots.addAll(toolConnectorRoots(definition, lockedComponents));
+        return List.copyOf(roots);
+    }
+
+    private static List<String> toolConnectorRoots(ReleaseBundle.Definition definition, List<Map<String, Object>> lockedComponents) {
+        TreeSet<String> connectors = new TreeSet<>();
+        Object rawTools = definition.document().get("tools");
+        if (rawTools instanceof List<?> tools) {
+            for (Object rawTool : tools) {
+                if (rawTool instanceof Map<?, ?> tool && tool.get("type") instanceof String type && !type.isBlank()) {
+                    connectors.add(type);
+                }
+            }
+        }
+        TreeSet<String> roots = new TreeSet<>();
+        for (String connector : connectors) {
+            lockedComponents.stream()
+                    .filter(component -> "CONNECTOR".equals(component.get("kind")))
+                    .map(component -> String.valueOf(component.get("id")))
+                    .filter(id -> id.endsWith("." + connector))
+                    .forEach(roots::add);
+        }
+        return List.copyOf(roots);
     }
 
     private static List<String> processRoots(ReleaseBundle.Definition definition, List<Map<String, Object>> lockedComponents) {
