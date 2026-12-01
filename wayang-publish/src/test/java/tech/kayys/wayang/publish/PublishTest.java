@@ -127,6 +127,7 @@ class PublishTest {
         assertEquals(componentLock.get("sha256"), graph.get("componentLockSha256"));
         assertEquals(graph.get("sha256"), releaseMeta.get("projectDependencyGraphSha256"));
         assertEquals(List.of("http"), graph.get("connectors"));
+        assertTrue(graph.get("triggers") instanceof List<?>);
 
         List<?> definitions = (List<?>) graph.get("definitions");
         Map<?, ?> process = (Map<?, ?>) definitions.get(0);
