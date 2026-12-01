@@ -298,7 +298,7 @@ class _RunDetail extends ConsumerWidget {
     return run.when(
       loading: () => const LoadingView(),
       error: (e, _) => ErrorView(message: errText(e), needsSettings: needsSettings(e)),
-      data: (r) => SurfacePanel(
+      data: (r) => WdsSurface(
         padding: const EdgeInsets.all(16),
         child: ListView(
           children: [
