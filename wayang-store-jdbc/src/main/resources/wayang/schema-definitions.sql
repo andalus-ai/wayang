@@ -1,4 +1,29 @@
 -- Wayang definition store schema (standard SQL, run against PostgreSQL 16).
+-- Extension-defined document types use separate tables so existing enum-backed
+-- keys and installations remain compatible. api_version is the canonical type ID.
+CREATE TABLE IF NOT EXISTS wayang_typed_definition_draft (
+    tenant_id   VARCHAR(128) NOT NULL,
+    api_version VARCHAR(128) NOT NULL,
+    def_id      VARCHAR(128) NOT NULL,
+    revision    BIGINT       NOT NULL,
+    doc_json    TEXT         NOT NULL,
+    updated_ms  BIGINT       NOT NULL,
+    updated_by  VARCHAR(128) NOT NULL,
+    PRIMARY KEY (tenant_id, api_version, def_id)
+);
+
+CREATE TABLE IF NOT EXISTS wayang_typed_definition_version (
+    tenant_id   VARCHAR(128) NOT NULL,
+    api_version VARCHAR(128) NOT NULL,
+    def_id      VARCHAR(128) NOT NULL,
+    version     INTEGER      NOT NULL,
+    revision    BIGINT       NOT NULL,
+    doc_json    TEXT         NOT NULL,
+    updated_ms  BIGINT       NOT NULL,
+    updated_by  VARCHAR(128) NOT NULL,
+    PRIMARY KEY (tenant_id, api_version, def_id, version)
+);
+
 CREATE TABLE IF NOT EXISTS wayang_definition_draft (
     tenant_id   VARCHAR(128) NOT NULL,
     kind        VARCHAR(16)  NOT NULL,
