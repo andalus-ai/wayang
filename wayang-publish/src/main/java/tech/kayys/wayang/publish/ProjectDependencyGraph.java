@@ -130,7 +130,8 @@ final class ProjectDependencyGraph {
                         }
                         if ("SERVICE_TASK".equals(elementType) && config.get("connector") instanceof String connector) {
                             addConnectorReference(externalReferences, definition.id(), definition.kind(), connector,
-                                    elementId, config, "PROCESS_CONNECTOR", "elements." + elementId + ".config.connector");
+                                    elementId, object(config, "process connector config"), "PROCESS_CONNECTOR",
+                                    "elements." + elementId + ".config.connector");
                         } else if ("EIP_TASK".equals(elementType) && config.get("pipeline") != null) {
                             collectPipelineReferences(config.get("pipeline"), externalReferences, definition, elementId,
                                     "elements." + elementId + ".config.pipeline", 0, new int[] { 0 });
