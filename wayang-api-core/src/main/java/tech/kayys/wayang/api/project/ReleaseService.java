@@ -73,11 +73,22 @@ public final class ReleaseService {
         Map<String, Object> req = bundle.get("requires") instanceof Map<?, ?> r ? (Map<String, Object>) r : Map.of();
         List<String> cfg = req.get("config") instanceof List<?> l ? l.stream().map(String::valueOf).toList() : List.of();
         Object integrity = bundle.get("integrity") instanceof Map<?, ?> i ? i.get("sha256") : null;
+        byte[] graphBytes = gen.files().get("src/main/resources/wayang/project-dependency-graph.json");
+        Map<String, Object> dependencyGraph = graphBytes == null ? Map.of()
+                : object(Json.read(new String(graphBytes, java.nio.charset.StandardCharsets.UTF_8)));
         Plan plan = new Plan(integrity == null ? "" : String.valueOf(integrity), gen.processes(), gen.components(), gen.connectors(), gen.usesAgents(),
-                gen.requiredSecrets(), cfg, gen.files().keySet().stream().sorted().toList(), gen.notes(), o.target().name(), o.artifactId(), o.version());
+                gen.requiredSecrets(), cfg, gen.files().keySet().stream().sorted().toList(), gen.notes(), o.target().name(), o.artifactId(), o.version(),
+                dependencyGraph);
         byte[] zip = Publisher.zip(gen);
         return new Release(plan, zip, o.artifactId() + "-" + o.version() + ".zip", WorkspaceBundle.sha256Hex(zip), workspace.signRelease(zip),
                 signer == null ? null : signer.sign(zip), signer == null ? null : signer.keyId());
+    }
+
+    private static Map<String, Object> object(Object value) {
+        if (!(value instanceof Map<?, ?> map)) return Map.of();
+        java.util.LinkedHashMap<String, Object> result = new java.util.LinkedHashMap<>();
+        map.forEach((key, nested) -> result.put(String.valueOf(key), nested));
+        return Map.copyOf(result);
     }
 
     static String defaultArtifact(String projectName) {
