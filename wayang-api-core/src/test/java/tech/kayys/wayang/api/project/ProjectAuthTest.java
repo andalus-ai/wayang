@@ -133,6 +133,27 @@ class ProjectAuthTest {
     }
 
     @Test
+    void deletingProjectChecksDraftsAndEveryPublishedVersionEvenAfterDraftMoves() {
+        // A draft-only reference blocks deletion.
+        api.saveDraft(admin, DefinitionKind.PROCESS, "draft-only", proc("draft-only", a), null);
+        assertEquals(ApiException.Code.CONFLICT, code(() -> api.deleteProject(admin, a)));
+        assertTrue(api.deleteDraft(admin, DefinitionKind.PROCESS, "draft-only"));
+        assertDoesNotThrow(() -> api.deleteProject(admin, a));
+
+        // A published version keeps its original project association forever,
+        // even if its editable draft is subsequently moved to another project.
+        String project = api.createProject(admin, "Published owner", null).id();
+        api.saveDraft(admin, DefinitionKind.PROCESS, "published-owner", proc("published-owner", project), null);
+        api.publish(admin, DefinitionKind.PROCESS, "published-owner");
+        long revision = api.getDraft(admin, DefinitionKind.PROCESS, "published-owner").revision();
+        api.saveDraft(admin, DefinitionKind.PROCESS, "published-owner", proc("published-owner", b), revision);
+
+        assertEquals(ApiException.Code.CONFLICT, code(() -> api.deleteProject(admin, project)));
+        assertEquals(project, api.getVersion(admin, DefinitionKind.PROCESS, "published-owner", 1).document()
+                .get("studio") instanceof Map<?, ?> studio ? studio.get("projectId") : null);
+    }
+
+    @Test
     void runsTasksAndEventsAreConfinedToTheCallersProjects() {
         publish("pa", a);
         publish("pb", b);

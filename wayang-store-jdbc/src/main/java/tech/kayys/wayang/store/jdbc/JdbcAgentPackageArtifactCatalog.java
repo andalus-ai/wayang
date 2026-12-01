@@ -4,6 +4,7 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -120,7 +121,18 @@ public final class JdbcAgentPackageArtifactCatalog implements AgentPackageArtifa
 
     @Override
     public List<ArtifactReference> findUnreferenced(int limit) {
+        return findUnreferenced(null, limit);
+    }
+
+    @Override
+    public List<ArtifactReference> findUnreferencedBefore(Instant createdBefore, int limit) {
+        java.util.Objects.requireNonNull(createdBefore, "createdBefore");
+        return findUnreferenced(createdBefore, limit);
+    }
+
+    private List<ArtifactReference> findUnreferenced(Instant createdBefore, int limit) {
         if (limit < 1 || limit > 10_000) throw new IllegalArgumentException("limit must be between 1 and 10000");
+        String ageFilter = createdBefore == null ? "" : "AND a.created_ms <= ? ";
         String sql = """
                 SELECT a.package_id, a.package_version, a.artifact_sha256
                 FROM wayang_agent_package_artifact a
@@ -128,12 +140,15 @@ public final class JdbcAgentPackageArtifactCatalog implements AgentPackageArtifa
                     SELECT 1 FROM wayang_agent_package_reference r
                     WHERE r.package_id = a.package_id AND r.package_version = a.package_version
                 )
+                """ + ageFilter + """
                 ORDER BY a.created_ms, a.package_id, a.package_version
                 LIMIT ?
                 """;
         try (Connection connection = dataSource.getConnection();
                 PreparedStatement statement = connection.prepareStatement(sql)) {
-            statement.setInt(1, limit);
+            int parameter = 1;
+            if (createdBefore != null) statement.setLong(parameter++, createdBefore.toEpochMilli());
+            statement.setInt(parameter, limit);
             List<ArtifactReference> result = new ArrayList<>();
             try (ResultSet rs = statement.executeQuery()) {
                 while (rs.next()) result.add(new ArtifactReference(

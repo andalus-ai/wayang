@@ -1,6 +1,6 @@
 # M1 — Foundation Contract Audit
 
-> Status: **audit / proposed alignment**. This document records the current repository contracts inspected on 2026-11-24 and the changes recommended before expanding the Studio into multiple product modes. It does not claim that proposed contracts are implemented.
+> Status: **living foundation audit**. Baseline observations were made on 2026-11-24; implementation status below is updated as M1 work lands. Proposed target contracts remain explicitly distinguished from implemented code.
 
 ## 1. Purpose
 
@@ -30,7 +30,7 @@ The audit inspected the current `main` source and the existing architecture/rele
 |---|---|---|
 | Project | `Project` and tenant-scoped `ProjectStore` exist | Useful workspace root, but definition ownership is indirect |
 | Definition documents | `StoredDefinition`, `DefinitionStore`, draft revision CAS, immutable published version numbers | Good versioning foundation; document envelope and deep immutability need strengthening |
-| Definition kinds | Fixed enum: `PROCESS`, `DECISION`, `AGENT`, `PIPELINE` | Supports current domains but is not an extension-friendly type registry |
+| Definition kinds | Legacy enum plus `DefinitionTypeDescriptor`, `DefinitionTypeProvider` and `DefinitionTypeRegistry` in `wayang-api-core` | Built-in namespaced types and a ServiceLoader contribution seam now exist; persistence/API storage is still enum-backed |
 | Studio metadata | `studio.projectId`, layout, tags, UI metadata are embedded in each document and stripped by `Studio.executable` | UI/execution separation is valuable; project association should become first-class |
 | Process graph | `ProcessModel`, `Element`, `SequenceFlow`, `ProcessCompiler` | A BPMN-oriented acyclic graph with explicit validation; must not become the universal graph model |
 | Node palette | Static `NodeCatalog` keyed by BPMN `ElementType`; schemas describe config and connection counts | Current palette is process-centric, not a general multi-mode node/port registry |
@@ -62,11 +62,15 @@ Today a definition associates to a project through `studio.projectId` inside the
 
 **Direction:** retain the UI-only `studio` metadata for layout and editor preferences, but make tenant/project ownership part of definition metadata and store operations. Enforce tenant + project membership at the persistence boundary. Define explicit behavior for project deletion (reject while non-empty, archive, or cascade only by explicit operation).
 
-### 3.2 Definition kind is closed
+### 3.2 Definition kind is transitioning from a closed enum
 
-The enum is a reasonable built-in vocabulary, but new capability packs cannot safely contribute a new document kind without changing the core enum and branching code.
+The legacy `DefinitionKind` enum remains the persistence/API compatibility vocabulary. M1.3 now adds `DefinitionTypeDescriptor`, `DefinitionTypeProvider` and `DefinitionTypeRegistry` in `wayang-api-core`.
 
-**Direction:** use a namespaced, versioned document type identifier (for example `wayang.process/v1`, `wayang.agent/v1`, `wayang.integration.pipeline/v1`) resolved through a document-kind/schema registry. Keep built-in constants and compatibility parsing for existing values. A pack may register schemas, validators, migrations and compiler adapters; it must not silently register arbitrary executable code from an uploaded document.
+The registry exposes stable namespaced identifiers (`wayang.process/v1`, `wayang.agent/v1`, and so on), resolves legacy enum aliases, validates documents against registered JSON schemas, and discovers trusted provider implementations through Java `ServiceLoader`. Duplicate type identifiers and duplicate provider IDs fail fast. Descriptors take a deep immutable schema snapshot.
+
+**Status: persistence bridge implemented in the M1.3 follow-up.** `StoredDefinition` and `DefinitionSummary` now expose canonical `apiVersion` while retaining legacy constructors. `DefinitionStore` has canonical type-ID overloads; built-in enum methods remain intact. In-memory and JDBC stores persist extension types, and JDBC uses separate `wayang_typed_definition_draft` / `wayang_typed_definition_version` tables so existing enum-backed tables and installations are not rewritten. `WayangApi` and `/api/v1/typed-definitions` expose tenant/project-authorized draft, publish, list and version operations with registered-schema validation. The old `/api/v1/definitions/{kind}` routes remain compatible. The shared store contract now exercises extension round-trips.
+
+This does not yet make an extension type executable: a capability pack still needs its own compiler/validator/execution adapter and Studio designer contribution. Provider discovery loads trusted code from the deployment classpath; it is not a remote marketplace installer. JDBC schema initialization must apply the updated `schema-definitions.sql` so the two typed tables exist.
 
 ### 3.3 One palette currently describes BPMN elements
 
@@ -145,7 +149,7 @@ Use a stable envelope with a domain-owned `spec`:
 }
 ```
 
-The example is illustrative. Preserve backward compatibility for existing `PROCESS`, `DECISION`, `AGENT` and `PIPELINE` documents through explicit adapters/migrations. Domain `spec` schemas are registered by packs. Studio metadata remains excluded from executable compilation.
+The example is illustrative. `DefinitionTypeRegistry` currently registers built-in aliases for `PROCESS`, `DECISION`, `AGENT`, `PIPELINE` and `SKILL`; its descriptors are the initial schema registry seam. Preserve backward compatibility for existing documents through explicit adapters/migrations. Full custom-type persistence requires the follow-up string-keyed store contract described in §3.2. Studio metadata remains excluded from executable compilation.
 
 ### 4.3 Node and port descriptor
 
@@ -232,18 +236,9 @@ The design-time contribution must not require loading runtime implementation cod
 
 Do not replace all current models in one migration. Introduce compatible seams in this order:
 
-1. **Document immutability and envelope compatibility**
-   - deep-copy/canonicalize JSON documents;
-   - add schema/API version metadata with a legacy adapter;
-   - test immutable published snapshots.
-2. **First-class project association**
-   - add project reference to stored definition metadata and persistence SPI;
-   - migrate from `studio.projectId`;
-   - enforce tenant/project membership and define delete semantics.
-3. **Extensible document-kind registry**
-   - preserve existing built-in kinds;
-   - register schema, validator, migration and compiler adapter per kind;
-   - reject unknown kinds with a precise diagnostic.
+1. **Document immutability and envelope compatibility** — deep immutable snapshots and regression coverage are implemented; canonical envelope/API-version persistence remains follow-up work.
+2. **First-class project association** — existing project association is retained and project-reference integrity is being hardened across drafts and published versions (see the dedicated M1.2 change).
+3. **Extensible document-kind registry** — initial descriptor/provider/registry contract is implemented; next add string-keyed persistence and explicit legacy migration/unknown-type behavior. Schema validation is available through the registry; per-kind compiler adapters and migrations remain future contributions.
 4. **Neutral node/port descriptor SPI**
    - retain `NodeCatalog` as the BPMN catalog;
    - add descriptor registry and typed ports;
@@ -279,7 +274,7 @@ Do not replace all current models in one migration. Introduce compatible seams i
 - Moving Gamelan, Andalus or Iket responsibilities into Wayang's neutral core.
 - Changing Community edition into a distributed deployment.
 
-The next implementation slice should be **M1.1 — immutable, versioned document envelope**, followed by **M1.2 — first-class project/document ownership**. These changes are prerequisites for safe multi-mode authoring and deterministic Phase 2 artifact generation.
+The next foundation slice is **M1.4 — neutral node and typed-port descriptor registry**. It should reuse the same trusted capability-pack discovery boundary, define stable node type IDs and schema references, and keep BPMN's existing `NodeCatalog` as a BPMN-specific implementation rather than replacing it with a universal canvas catalog.
 
 
 ## 9. Extension ecosystem dependency

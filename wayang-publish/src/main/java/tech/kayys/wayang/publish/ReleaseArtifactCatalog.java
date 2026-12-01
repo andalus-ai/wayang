@@ -107,7 +107,13 @@ final class ReleaseArtifactCatalog {
     }
 
     static List<Artifact> resolve(Collection<String> componentIds, String version, boolean gamelan) {
+        return resolve(componentIds, version, gamelan, List.of());
+    }
+
+    static List<Artifact> resolve(Collection<String> componentIds, String version, boolean gamelan,
+            Collection<String> additionalRoots) {
         Objects.requireNonNull(componentIds, "componentIds");
+        Objects.requireNonNull(additionalRoots, "additionalRoots");
         if (version == null || version.isBlank()) throw new IllegalArgumentException("Wayang artifact version is required");
 
         TreeSet<String> roots = new TreeSet<>();
@@ -119,6 +125,7 @@ final class ReleaseArtifactCatalog {
             }
             roots.addAll(mapped);
         }
+        roots.addAll(additionalRoots);
 
         LinkedHashSet<String> ordered = new LinkedHashSet<>();
         Set<String> visiting = new LinkedHashSet<>();

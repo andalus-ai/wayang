@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/theme.dart';
 import '../../core/unsaved_edits.dart';
 import '../../core/widgets.dart';
+import '../../design_system/wds.dart';
 import '../../data/api_client.dart';
 import '../../models/wayang.dart';
 import '../../providers/bpmn_provider.dart';
@@ -65,10 +66,10 @@ class BpmnScreen extends ConsumerWidget {
             error: (e, _) => ErrorView(message: _msg(e), onRetry: () => ref.invalidate(bpmnDiagramListProvider)),
             data: (_) {
               if (activeId == null) {
-                return EmptyState(
+                return const WdsEmptyState(
                   icon: Icons.account_tree_rounded,
                   title: 'No process yet',
-                  message: 'Create a process or import BPMN 2.0 XML to start designing.',
+                  description: 'Create a process or import BPMN 2.0 XML to start designing.',
                 );
               }
               if (state.loading) return const LoadingView(label: 'Loading process…');

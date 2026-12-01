@@ -90,6 +90,28 @@ final class GamelanTemplates {
                                     </execution>
                                 </executions>
                             </plugin>
+                            <plugin>
+                                <groupId>org.cyclonedx</groupId>
+                                <artifactId>cyclonedx-maven-plugin</artifactId>
+                                <version>2.9.1</version>
+                                <executions>
+                                    <execution>
+                                        <id>generate-runtime-sbom</id>
+                                        <phase>verify</phase>
+                                        <goals><goal>makeBom</goal></goals>
+                                        <configuration>
+                                            <outputFormat>json</outputFormat>
+                                            <outputName>bom</outputName>
+                                            <schemaVersion>1.6</schemaVersion>
+                                            <includeCompileScope>true</includeCompileScope>
+                                            <includeRuntimeScope>true</includeRuntimeScope>
+                                            <includeProvidedScope>false</includeProvidedScope>
+                                            <includeSystemScope>false</includeSystemScope>
+                                            <includeTestScope>false</includeTestScope>
+                                        </configuration>
+                                    </execution>
+                                </executions>
+                            </plugin>
                         </plugins>
                     </build>
                 </project>

@@ -240,3 +240,18 @@ WDS as documented in M17. The remaining repository-wide legacy call-site
 count still requires a local source scan; no counts are inferred from
 incomplete code-search results. Plugin-contributed screens remain a separate,
 host-discovered inventory.
+
+
+## Adoption audit
+
+See [the measured Studio WDS adoption audit](wds-adoption-audit.md) for the current screen-level source census, compatibility findings, accessibility coverage and prioritized migration waves.
+
+
+## M26 — Definitions and DMN
+
+Definitions and DMN now use WDS for page framing, surfaces, search, empty states and decision-result presentation. Their editor models, validation, persistence, keyboard behavior, server evaluation and lifecycle remain feature-owned. See the M26 entry in the [Studio screen inventory](studio-screen-inventory.md).
+
+
+## M27 — Runs and BPMN cleanup
+
+Runs and BPMN now replace two remaining low-risk legacy facade call sites with `WdsSurface` and `WdsEmptyState`. The existing Runs WDS test covers the detail surface, and a focused BPMN test covers the empty process catalog. Editor/runtime behavior remains feature-owned. See the M27 entry in the [Studio screen inventory](studio-screen-inventory.md).

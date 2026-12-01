@@ -160,11 +160,21 @@ void main() {
       'files': ['pom.xml'],
       'notes': ['n1'],
       'bundleSha256': 'abc',
+      'dependencyGraph': {
+        'definitions': [{'kind': 'PROCESS', 'id': 'orders', 'componentRoots': ['wayang.bpmn.control-flow']}],
+        'references': [{'from': 'orders', 'fromKind': 'PROCESS', 'to': 'risk', 'toKind': 'DECISION', 'type': 'PROCESS_DECISION'}],
+        'externalReferences': [{'from': 'orders', 'to': 'slack', 'toKind': 'CONNECTOR_TYPE', 'type': 'PROCESS_CONNECTOR'}],
+        'edges': [{'from': 'wayang.bpmn.control-flow', 'to': 'wayang.dmn.decision', 'version': '1'}],
+      },
     });
     expect(p.components, ['wayang.bpmn.control-flow', 'wayang.service.connector']);
-    expect(p.summary, '1 process(es), 2 component(s), connectors: slack, 1 secret(s), 1 setting(s)');
+    expect(p.definitionReferences, hasLength(1));
+    expect(p.externalReferences, hasLength(1));
+    expect(p.componentEdges, hasLength(1));
+    expect(p.graphDefinitions, hasLength(1));
+    expect(p.summary, '1 process(es), 2 component(s), connectors: slack, 1 secret(s), 1 setting(s), 1 definition link(s)');
     expect(p.zipName, 'shop-1.0.0.zip');
-    expect(ReleasePlan.fromJson({}).summary, '0 process(es), 0 component(s), no connectors, 0 secret(s), 0 setting(s)');
+    expect(ReleasePlan.fromJson({}).summary, '0 process(es), 0 component(s), no connectors, 0 secret(s), 0 setting(s), 0 definition link(s)');
     final cmd = releaseDownloadCommand('https://w.example.com/', 'p1', const ReleaseForm(artifactId: "it's"), p.zipName);
     expect(cmd, contains("https://w.example.com/api/v1/projects/p1/release'"));
     expect(cmd, contains(r'Bearer $WAYANG_TOKEN'));

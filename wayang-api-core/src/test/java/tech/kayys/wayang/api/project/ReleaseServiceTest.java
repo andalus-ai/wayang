@@ -222,6 +222,12 @@ class ReleaseServiceTest {
         assertEquals("my-app", plan.artifactId());
         assertTrue(plan.files().contains("pom.xml") && !plan.files().contains("deploy/kubernetes.yaml"));
         assertTrue(plan.files().contains("src/main/resources/wayang/component-lock.json"));
+        assertTrue(plan.dependencyGraph().containsKey("definitions"));
+        assertTrue(plan.dependencyGraph().containsKey("components"));
+        assertTrue(plan.dependencyGraph().containsKey("edges"));
+        assertTrue(plan.dependencyGraph().containsKey("references"));
+        assertTrue(plan.dependencyGraph().containsKey("externalReferences"));
+        assertTrue(plan.dependencyGraph().containsKey("componentLockSha256"));
         assertThrows(ApiException.class, () -> releases.plan(acme, pid, Map.of("groupId", "Not Valid")));
         assertThrows(ApiException.class, () -> releases.plan(acme, pid, Map.of("target", "LAMBDA")));
         assertThrows(ApiException.class, () -> releases.plan(acme, pid, Map.of("package", "com.class")));

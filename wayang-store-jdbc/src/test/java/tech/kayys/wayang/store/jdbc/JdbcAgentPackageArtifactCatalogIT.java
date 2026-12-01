@@ -2,6 +2,9 @@ package tech.kayys.wayang.store.jdbc;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.time.Instant;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
@@ -66,5 +69,48 @@ class JdbcAgentPackageArtifactCatalogIT {
         assertFalse(catalog.findUnreferenced(10_000).contains(artifact));
         assertEquals(1, catalog.releaseOwner("installed-agent", ownerB));
         assertTrue(catalog.findUnreferenced(10_000).contains(artifact));
+    }
+
+    @Test
+    void gracePeriodExcludesRecentAndStillReferencedCoordinates() throws Exception {
+        String url = System.getenv("WAYANG_TEST_JDBC_URL");
+        if (url == null || url.isBlank()) return;
+        var dataSource = new JdbcWaitRegistryIT.DriverManagerDataSource(url);
+        JdbcSchema.apply(dataSource);
+        AgentPackageArtifactCatalog catalog = new JdbcAgentPackageArtifactCatalog(dataSource);
+        String suffix = UUID.randomUUID().toString();
+        String oldPackage = "acme:old-" + suffix;
+        String recentPackage = "acme:recent-" + suffix;
+        String owner = "tenant-a/release/" + suffix;
+        var oldArtifact = new AgentPackageArtifactCatalog.ArtifactReference(oldPackage, "1.0.0", "d".repeat(64));
+        var recentArtifact = new AgentPackageArtifactCatalog.ArtifactReference(recentPackage, "1.0.0", "e".repeat(64));
+        catalog.register(oldArtifact);
+        catalog.register(recentArtifact);
+
+        Instant cutoff = Instant.now().minusSeconds(60);
+        try (Connection connection = dataSource.getConnection();
+                PreparedStatement statement = connection.prepareStatement("""
+                        UPDATE wayang_agent_package_artifact
+                        SET created_ms = ?
+                        WHERE package_id = ? AND package_version = ?
+                        """)) {
+            statement.setLong(1, cutoff.minusSeconds(3600).toEpochMilli());
+            statement.setString(2, oldPackage);
+            statement.setString(3, "1.0.0");
+            assertEquals(1, statement.executeUpdate());
+        }
+
+        catalog.retain("release", owner, oldPackage, "1.0.0");
+        assertFalse(catalog.findUnreferencedBefore(cutoff, 100).contains(oldArtifact),
+                "a live reference protects even an old coordinate");
+        assertFalse(catalog.findUnreferencedBefore(cutoff, 100).contains(recentArtifact),
+                "a recently registered coordinate remains inside the grace period");
+
+        assertEquals(1, catalog.releaseOwner("release", owner));
+        var candidates = catalog.findUnreferencedBefore(cutoff, 100);
+        assertTrue(candidates.contains(oldArtifact), "an old unreferenced coordinate is eligible for review");
+        assertFalse(candidates.contains(recentArtifact), "recent coordinates are not GC candidates");
+        assertThrows(IllegalArgumentException.class, () -> catalog.findUnreferencedBefore(cutoff, 0));
+        assertThrows(NullPointerException.class, () -> catalog.findUnreferencedBefore(null, 10));
     }
 }
