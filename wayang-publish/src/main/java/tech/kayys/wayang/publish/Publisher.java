@@ -85,9 +85,6 @@ public final class Publisher {
             throw new IllegalArgumentException("These connectors are not available in a release: " + unknown);
         }
         ComponentLockfile.Result componentLock = ComponentLockfile.create(bundle, profile, extensions, used);
-        ReleaseArtifactLockfile.Result artifactLock = ReleaseArtifactLockfile.create(componentLock.componentIds(), o.wayangVersion(), o.target() == ReleaseOptions.Target.GAMELAN);
-        // Fail closed if the generated coordinate graph is inconsistent before packaging it.
-        ReleaseArtifactResolver.verify(artifactLock.json());
         ProjectDependencyGraph.Result dependencyGraph = ProjectDependencyGraph.create(bundle, componentLock.json(), used);
         ProjectDependencyGraph.validateRequiredReferences(dependencyGraph);
         Set<String> pollSources = new TreeSet<>();
@@ -115,28 +112,50 @@ public final class Publisher {
             throw new IllegalArgumentException("These trigger types are not available in a release: " + unknownTriggers);
         }
         boolean multimodal = used.stream().anyMatch(MULTIMODAL_CONNECTORS::contains);
+        List<String> additionalPomRoots = new ArrayList<>();
         String knowledge = used.stream().anyMatch(KNOWLEDGE_CONNECTORS::contains)
                 ? KNOWLEDGE_DEP + (used.contains("rag-ingest") ? PDF_DEP : "") : "";
+        if (used.stream().anyMatch(KNOWLEDGE_CONNECTORS::contains)) {
+            additionalPomRoots.add("wayang-knowledge");
+            if (used.contains("rag-ingest")) additionalPomRoots.add("wayang-rag-pdf");
+        }
         if (used.stream().anyMatch(ENDPOINTS_CONNECTORS::contains) || pollSources.stream().anyMatch(ENDPOINTS_POLL_SOURCES::contains)) {
             knowledge += ENDPOINTS_DEP; // same mechanism: an extension found through ServiceLoader
+            additionalPomRoots.add("wayang-endpoints");
         }
         if (used.stream().anyMatch(KAFKA_CONNECTORS::contains) || pollSources.stream().anyMatch(KAFKA_POLL_SOURCES::contains)) {
             knowledge += KAFKA_DEP; // brings kafka-clients; the operator sets the permitted brokers and topic prefixes
+            additionalPomRoots.add("wayang-endpoints-kafka");
         }
         if (used.stream().anyMatch(SFTP_CONNECTORS::contains) || pollSources.stream().anyMatch(SFTP_POLL_SOURCES::contains)) {
             knowledge += SFTP_DEP; // brings sshj; the operator sets the permitted servers
+            additionalPomRoots.add("wayang-endpoints-sftp");
         }
         if (used.stream().anyMatch(FTP_CONNECTORS::contains) || pollSources.stream().anyMatch(FTP_POLL_SOURCES::contains)) {
             knowledge += FTP_DEP; // brings commons-net; the operator sets the permitted servers and whether plain FTP is allowed
+            additionalPomRoots.add("wayang-endpoints-ftp");
         }
         if (used.stream().anyMatch(AMQP_CONNECTORS::contains) || pollSources.stream().anyMatch(AMQP_POLL_SOURCES::contains)) {
             knowledge += AMQP_DEP; // brings amqp-client; the operator sets the permitted brokers and exchange prefixes
+            additionalPomRoots.add("wayang-endpoints-amqp");
         }
         if (used.stream().anyMatch(JMS_CONNECTORS::contains)) {
             knowledge += JMS_DEP; // brings the Artemis JMS client; the operator sets the permitted brokers and destination prefixes
+            additionalPomRoots.add("wayang-endpoints-jms");
         }
         boolean mcp = used.stream().anyMatch(MCP_CONNECTORS::contains);
         boolean needsConnectors = !used.isEmpty() || !pollSources.isEmpty() || !providers.isEmpty();
+        boolean mavenGamelanTarget = o.target() == ReleaseOptions.Target.GAMELAN;
+        List<String> pomRoots = new ArrayList<>();
+        pomRoots.add(mavenGamelanTarget ? "wayang-gamelan-worker" : "wayang-embed");
+        if (needsConnectors) pomRoots.add("wayang-connectors");
+        if (multimodal) pomRoots.add("wayang-multimodal");
+        if (mcp) pomRoots.add("wayang-mcp");
+        pomRoots.addAll(additionalPomRoots);
+        ReleaseArtifactLockfile.Result artifactLock = ReleaseArtifactLockfile.create(
+                componentLock.componentIds(), o.wayangVersion(), mavenGamelanTarget, pomRoots);
+        // Verify the immutable internal coordinate graph before rendering the generated POM.
+        ReleaseArtifactResolver.VerifiedLock verifiedArtifactLock = ReleaseArtifactResolver.verify(artifactLock.json());
         List<String> notes = new ArrayList<>();
         List<String> badSecrets = bundle.requiredSecrets().stream().filter(s -> !ReleaseSecrets.supported(s)).toList();
         if (!badSecrets.isEmpty()) {
@@ -169,7 +188,12 @@ public final class Publisher {
         List<String> secrets = bundle.requiredSecrets().stream().distinct().sorted().toList();
         Map<String, byte[]> f = new TreeMap<>();
         String pkgPath = o.packageName().replace('.', '/');
-        f.put("pom.xml", (gamelan ? GamelanTemplates.pom(o, bundle, needsConnectors, multimodal, mcp, knowledge) : pom(o, bundle, needsConnectors, multimodal, mcp, knowledge)).getBytes(StandardCharsets.UTF_8));
+        String generatedPom = gamelan
+                ? GamelanTemplates.pom(o, bundle, needsConnectors, multimodal, mcp, knowledge)
+                : pom(o, bundle, needsConnectors, multimodal, mcp, knowledge);
+        // Keep the generated direct Wayang dependencies in lockstep with the publisher's selected roots.
+        ReleaseArtifactPomVerifier.verify(generatedPom, verifiedArtifactLock);
+        f.put("pom.xml", generatedPom.getBytes(StandardCharsets.UTF_8));
         f.put("src/main/resources/wayang/bundle.json", bundleJson.getBytes(StandardCharsets.UTF_8));
         f.put("src/main/resources/wayang/component-lock.json", componentLock.json().getBytes(StandardCharsets.UTF_8));
         f.put("src/main/resources/wayang/project-dependency-graph.json", dependencyGraph.json().getBytes(StandardCharsets.UTF_8));

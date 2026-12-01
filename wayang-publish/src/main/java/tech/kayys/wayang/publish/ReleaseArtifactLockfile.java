@@ -17,6 +17,10 @@ final class ReleaseArtifactLockfile {
     private ReleaseArtifactLockfile() {}
 
     static Result create(List<String> componentIds, String version, boolean gamelan) {
+        return create(componentIds, version, gamelan, ReleaseArtifactCatalog.roots(componentIds, gamelan));
+    }
+
+    static Result create(List<String> componentIds, String version, boolean gamelan, List<String> pomRoots) {
         List<ReleaseArtifactCatalog.Artifact> artifacts = ReleaseArtifactCatalog.resolve(componentIds, version, gamelan);
         List<Map<String, Object>> entries = artifacts.stream().map(artifact -> {
             Map<String, Object> item = new LinkedHashMap<>();
@@ -37,6 +41,7 @@ final class ReleaseArtifactLockfile {
         document.put("formatVersion", 1);
         document.put("versionPolicy", "wayangVersion");
         document.put("roots", ReleaseArtifactCatalog.roots(componentIds, gamelan));
+        document.put("pomRoots", pomRoots.stream().sorted().distinct().toList());
         document.put("artifacts", entries);
         String digest = sha256(Json.write(canonical(document)));
         document.put("sha256", digest);

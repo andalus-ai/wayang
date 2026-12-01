@@ -56,7 +56,7 @@ The lock currently covers **internal Wayang artifacts only**. It does not resolv
 
 The existing POM graph is not yet component-minimal. `wayang-embed` depends on `wayang-runtime`, and `wayang-runtime` currently depends on the BPMN, DMN, EIP, and agent modules. Consequently even a simple release currently resolves those modules transitively. The lock records that fact instead of claiming that those modules have been pruned.
 
-The generated POM still uses its existing target-specific dependency declarations. The artifact lock is currently an auditable resolution contract and metadata output; it does not yet rewrite the POM from a complete Maven dependency graph.
+The generated POM still uses target-specific dependency templates, but publish now parses the generated XML and verifies that its direct Wayang dependencies exactly match the verified artifact-lock roots, with every Wayang version bound to `${wayang.version}`. Duplicate, missing, extra, or version-divergent direct Wayang declarations fail release generation. This is a root-consistency check only: it does not resolve Maven transitive dependencies, imported BOM mediation, exclusions, optional dependencies, classifiers, or external repositories.
 
 ## Next steps
 
@@ -64,6 +64,6 @@ The generated POM still uses its existing target-specific dependency declaration
 2. Add publish-time blocking policy for unresolved required references and reconcile agent tool connector types with selected connector implementations and component roots.
 3. Add explicit artifact contribution metadata for third-party extensions, without coupling runtime SPI to Maven.
 3. Parse effective Maven POM models (including dependency management, exclusions, scopes, optional dependencies, and classifiers) rather than maintaining a hand-copied graph.
-4. Reconcile the resolved artifact graph against the generated POM and fail if they diverge.
+4. Resolve Maven's effective runtime dependency graph (including dependency management, exclusions, optional scopes and classifiers) and reconcile it against the internal artifact lock.
 5. Split the runtime into smaller deployable modules only where code/package boundaries permit it, then prove that a minimal workflow excludes unrelated runtime features.
 6. Generate a complete CycloneDX SBOM from the effective Maven graph and verify package digests/signatures.
