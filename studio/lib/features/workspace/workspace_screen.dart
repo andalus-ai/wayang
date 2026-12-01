@@ -516,6 +516,24 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
               for (final x in xs) Text('• $x', style: const TextStyle(fontSize: 12)),
             ]),
           );
+    String referenceLabel(dynamic value) {
+      final item = asMap(value);
+      final from = '${item['fromKind'] ?? 'definition'}:${item['from'] ?? '?'}';
+      final to = '${item['toKind'] ?? 'target'}:${item['to'] ?? '?'}';
+      final type = item['type'] == null ? '' : ' (${item['type']})';
+      return '$from → $to$type';
+    }
+    String componentEdgeLabel(dynamic value) {
+      final item = asMap(value);
+      return '${item['from'] ?? '?'} → ${item['to'] ?? '?'}'
+          '${item['version'] == null ? '' : ' @ ${item['version']}'}';
+    }
+    String definitionLabel(dynamic value) {
+      final item = asMap(value);
+      final roots = asList(item['componentRoots']).map((x) => '$x').toList();
+      return '${item['kind'] ?? 'DEFINITION'}:${item['id'] ?? '?'}'
+          '${roots.isEmpty ? '' : ' · roots: ${roots.join(', ')}'}';
+    }
     return WdsSurface(padding: EdgeInsets.zero,
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -563,6 +581,10 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
             const SizedBox(height: 10),
             Text(plan.summary, style: const TextStyle(fontWeight: FontWeight.w600)),
             lines('Resolved runtime components', plan.components),
+            lines('Published definitions and their component roots', [for (final item in plan.graphDefinitions) definitionLabel(item)]),
+            lines('Definition dependencies', [for (final item in plan.definitionReferences) referenceLabel(item)]),
+            lines('External capabilities and infrastructure', [for (final item in plan.externalReferences) referenceLabel(item)]),
+            lines('Component dependency edges', [for (final item in plan.componentEdges) componentEdgeLabel(item)]),
             lines('Secrets to provide at run time (WAYANG_SECRET_<NAME>)', plan.requiredSecrets),
             lines('Settings (WAYANG_CONFIG_<NAME>, bundled value is the default)', plan.requiredConfig),
             lines('Know before you deploy', plan.notes),
