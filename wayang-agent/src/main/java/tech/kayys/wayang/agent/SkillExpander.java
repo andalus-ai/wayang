@@ -15,12 +15,19 @@ import java.util.regex.Pattern;
  * an agent's) and optional {@code requireApproval} (tool names of the skill). Expansion happens once, when the agent is loaded, and
  * yields an ordinary agent document, so guardrails, schema checks and the approval allow-list treat skill tools like the agent's own.
  *
+ * <p>A skill may also declare {@code requires}: {@code [{"type": "slack", "description": "why"}]}, the connector types of tools it needs.
+ * A requirement is not a grant: the skill does not add the tool, the agent author binds it (a tool of that type on the agent or on any
+ * of its skills). An agent that lists the skill without such a tool fails expansion naming the skill and the type, so a skill cannot be
+ * attached to an agent that would have to improvise without its tools.
+ *
  * <p>Limits: at most {@value #MAX_SKILLS} skills per agent, {@value #MAX_INSTRUCTIONS} characters of instructions per skill. A tool
  * name defined twice (agent and skill, or two skills) is an error rather than a silent override.
  */
 public final class SkillExpander {
     public static final int MAX_SKILLS = 8;
     public static final int MAX_INSTRUCTIONS = 20_000;
+    public static final int MAX_REQUIRES = 16;
+    private static final Pattern TYPE = Pattern.compile("[a-z][a-z0-9-]{0,63}");
     private static final Pattern ID = Pattern.compile("[A-Za-z][A-Za-z0-9_-]{0,63}");
 
     private SkillExpander() {
@@ -77,6 +84,7 @@ public final class SkillExpander {
             ra.forEach(x -> approval.add(String.valueOf(x)));
         }
         Set<String> seen = new LinkedHashSet<>();
+        Map<String, String> required = new LinkedHashMap<>(); // "skill/type" -> type, in order
         for (Object o : ids) {
             if (!(o instanceof String id) || !ID.matcher(id).matches()) {
                 throw new AgentSpecException("Agent '" + agentId + "': a skill id must match " + ID.pattern());
@@ -102,6 +110,21 @@ public final class SkillExpander {
             }
             if (skill.get("requireApproval") instanceof List<?> ra) {
                 ra.forEach(x -> approval.add(String.valueOf(x)));
+            }
+            for (String type : requiredTypes(skill)) {
+                required.put(id + "/" + type, type);
+            }
+        }
+        Set<String> bound = new LinkedHashSet<>();
+        for (Object t : tools) {
+            if (t instanceof Map<?, ?> tm && tm.get("type") != null) {
+                bound.add(String.valueOf(tm.get("type")));
+            }
+        }
+        for (Map.Entry<String, String> r : required.entrySet()) {
+            if (!bound.contains(r.getValue())) {
+                throw new AgentSpecException("Agent '" + agentId + "': the skill '" + r.getKey().substring(0, r.getKey().indexOf('/'))
+                        + "' requires a tool of type '" + r.getValue() + "', which the agent does not have");
             }
         }
         out.put("systemPrompt", prompt.toString());
@@ -135,6 +158,7 @@ public final class SkillExpander {
                 throw new AgentSpecException("Skill '" + id + "': the tool '" + n + "' is defined twice");
             }
         }
+        requiredTypes(skill);
         if (skill.get("requireApproval") instanceof List<?> ra) {
             for (Object x : ra) {
                 if (!names.contains(String.valueOf(x))) {
@@ -144,6 +168,31 @@ public final class SkillExpander {
         } else if (skill.get("requireApproval") != null) {
             throw new AgentSpecException("Skill '" + id + "': 'requireApproval' must be a list");
         }
+    }
+
+    /** The connector types a skill requires; validates the shape. */
+    private static List<String> requiredTypes(Map<String, ?> skill) {
+        Object r = skill.get("requires");
+        if (r == null) {
+            return List.of();
+        }
+        Object id = skill.get("id");
+        if (!(r instanceof List<?> l)) {
+            throw new AgentSpecException("Skill '" + id + "': 'requires' must be a list");
+        }
+        if (l.size() > MAX_REQUIRES) {
+            throw new AgentSpecException("Skill '" + id + "' requires more than " + MAX_REQUIRES + " tool types");
+        }
+        List<String> out = new ArrayList<>();
+        for (Object x : l) {
+            if (!(x instanceof Map<?, ?> m) || !(m.get("type") instanceof String t) || !TYPE.matcher(t).matches()) {
+                throw new AgentSpecException("Skill '" + id + "': each requirement must be an object with a connector 'type' like \"slack\"");
+            }
+            if (!out.contains(t)) {
+                out.add(t);
+            }
+        }
+        return out;
     }
 
     private static Map<String, ?> withoutSkills(Map<String, ?> agent) {

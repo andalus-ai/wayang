@@ -38,6 +38,15 @@ void main() {
     expect(skillPreview({'instructions': 'x'}, 'r'), '## Skill: r\nx');
   });
 
+  test('requires are read, written de-duplicated with their other keys kept, and removed when empty', () {
+    final doc = {'id': 's', 'requires': [{'type': 'slack', 'description': 'to notify'}, 'junk']};
+    expect(readRequires(doc), ['slack']);
+    final out = withRequires(doc, ['slack', ' crm ', 'slack', '']);
+    expect(out['requires'], [{'type': 'slack', 'description': 'to notify'}, {'type': 'crm'}]);
+    expect(withRequires(out, []).containsKey('requires'), false);
+    expect(skillHints({'instructions': 'x', 'requires': [{'type': 'Bad Type'}]}).single, contains('not a connector type'));
+  });
+
   test('suggestions never carry a credential and unique names are kept', () {
     for (final s in toolSuggestions()) {
       expect(toolHints(s.tool).where((h) => h.contains('credential')), isEmpty, reason: s.label);

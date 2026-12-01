@@ -405,6 +405,31 @@ List<ReusableTool> reusableTools(Map<String, Map<String, dynamic>> docs, {int li
   return out;
 }
 
+/// The connector types a skill declares it needs (`requires: [{type}]`).
+List<String> readRequires(Map<String, dynamic> doc) {
+  final r = doc['requires'];
+  return r is List ? [for (final x in r) if (x is Map && x['type'] is String && (x['type'] as String).trim().isNotEmpty) (x['type'] as String).trim()] : <String>[];
+}
+
+/// Writes the requirement list back (de-duplicated, entries for kept types keep their other keys such as `description`); empty removes the key.
+Map<String, dynamic> withRequires(Map<String, dynamic> doc, List<String> types) {
+  final old = <String, Map<String, dynamic>>{};
+  if (doc['requires'] is List) {
+    for (final x in doc['requires'] as List) {
+      if (x is Map && x['type'] is String) old.putIfAbsent((x['type'] as String).trim(), () => Map<String, dynamic>.from(x));
+    }
+  }
+  final seen = <String>{};
+  final ids = [for (final t in types) if (t.trim().isNotEmpty && seen.add(t.trim())) t.trim()];
+  final out = _copy(doc);
+  if (ids.isEmpty) {
+    out.remove('requires');
+  } else {
+    out['requires'] = [for (final t in ids) old[t] ?? {'type': t}];
+  }
+  return out;
+}
+
 const maxSkillInstructions = 20000;
 
 /// Early hints for a skill document, mirroring the server (SkillExpander.check); the server stays authoritative.
@@ -419,6 +444,9 @@ List<String> skillHints(Map<String, dynamic> doc) {
   final names = <String>{};
   for (final t in readTools(doc)) {
     if (t.name.isNotEmpty && !names.add(t.name)) out.add('The tool name "${t.name}" is used twice.');
+  }
+  for (final r in readRequires(doc)) {
+    if (!RegExp(r'^[a-z][a-z0-9-]{0,63}$').hasMatch(r)) out.add('"$r" is not a connector type (lowercase letters, digits and "-").');
   }
   return out;
 }

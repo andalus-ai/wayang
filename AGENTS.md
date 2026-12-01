@@ -100,7 +100,9 @@ Wayang is **one extensible low-code platform with specialized modes**, not a col
 - **Integration / ESB:** endpoints, routes, processors, messaging and EIP.
 - **Business Automation:** BPMN process modeling and DMN decisions, preserving native domain semantics.
 - **Intelligent Business Automation:** composition of agents, BPMN/DMN, EIP, data and human work; it is not a separate execution engine.
-- **Creative Content:** future media-generation and multimodal pipeline mode; do not treat it as an initial-release dependency.
+- **Data Integration:** future specialized ETL/ELT, CDC, batch/stream, mapping, data-quality and lineage authoring realm.
+- **Content Intelligence:** future content-ingestion, extraction, enrichment, multimodal indexing, retrieval and knowledge-pipeline realm.
+- **Creative Content:** future generative/editing media pipelines (ComfyUI-like graph authoring); keep distinct from Content Intelligence and do not treat either as an initial-release dependency.
 
 Traditional BI/analytics is not implied by the Intelligent Business Automation mode; treat a future BI experience as a separately scoped mode if approved.
 
@@ -189,3 +191,44 @@ Required invariants:
 - A release must pin selected skills, tool bindings, connector operation/schema versions and transitive runtime dependencies by immutable version/digest. Generated runtimes include only the selected capability closure and do not depend on Studio or marketplace availability.
 - Keep the current implementation/target gap honest: registered connector-type catalog, agent/skill tool definitions, skill expansion and release carrying AGENT/SKILL definitions exist; connected-account operation discovery, operation-level lock resolution and minimal connector dependency pruning remain planned until tested.
 - Before changing shared tool/connection/operation DTOs, inspect `andalus-ai/wayang-core` for an existing canonical contract. Do not create a competing shared schema.
+
+
+## Studio authoring and generated-application lifecycle
+
+Read [Studio Authoring to Generated Applications](docs/architecture/STUDIO-AUTHORING-TO-GENERATED-APPLICATIONS.md) before changing Studio packaging, capability-pack loading, project compilation, release profiles, generated runtimes or Console integration.
+
+- Phase 1 is the **full authoring environment**: a complete integrated Studio distribution with all supported first-party design-time modes, editors, schemas, validators, capability catalogs, test/preview tools and compiler tooling available. It may be deployed as a monolithic application for a cohesive authoring experience.
+- "All dependencies available" means the complete supported authoring/design-time capability set is available to authors. It does not mean every possible third-party engine, external service, secret, production connector credential or GPU model is bundled into the Studio process.
+- The monolithic Studio distribution is a packaging/deployment choice, not a universal domain model or a requirement that every execution engine runs inside the Studio process.
+- Publishing compiles immutable project/document versions into an application artifact. Resolve only the selected domain packs, connectors/operations, engine adapters, workers and transitive runtime dependencies required by the design.
+- Phase 2 deployment choices include a self-contained standalone application; independently deployable microservices; and microservices integrated with the separate Wayang Console management plane. Console is optional for execution and never sits in the synchronous data/control path of an already-running application.
+- A single generated HTTP service is not by itself proof of a distributed microservices topology. Describe actual supported release targets separately from future multi-service decomposition, placement, discovery and Console orchestration.
+- Generated artifacts never require the full Studio, unused authoring editors, marketplace availability or secret values. Preserve immutable dependency locks, provenance, configuration schemas and secret references.
+- A project is a source design; a release is a compiled application. Do not treat the project export, Studio distribution and generated runtime as interchangeable artifacts.
+
+
+## Project dependency graph and release resolution
+
+Before changing release dependency analysis, read `docs/architecture/release-artifact-resolution.md` and `docs/RELEASE.md`.
+
+- Reuse `ComponentRegistry`, `ComponentRequirements`, `ComponentLockfile`, `ReleaseArtifactCatalog` and `ReleaseArtifactResolver`; do not create a parallel component or artifact resolver.
+- Keep three levels distinct: definition-to-component roots, component dependency closure, and Maven artifact closure.
+- The project dependency graph is a deterministic, auditable projection of the component lock. Bind it to the component-lock digest and repeat its own digest in release metadata.
+- Attribute component roots to the published definitions that select them. Keep connectors and artifact coordinates separate from domain document semantics.
+- Attribute only schema-confirmed cross-definition/capability references: BPMN `AGENT_TASK` `config.agent` to `AGENT`; `BUSINESS_RULE_TASK` `config.model` to `DECISION`; `AGENT.skills[]` to `SKILL`; agent/skill tool `type` to a connector type; `EIP_TASK.config.pipeline` nested `call` steps to connector types; RAG connector `knowledge` and `embedder.type`; and file-storage connectors to the filesystem backend. Do not guess field names for other domain documents.
+- Keep resolved references, unresolved references, and external capability references separate. Never turn a missing target into a resolved edge.
+- Agent tool reference metadata may include connector type and tool name only; never copy tool configuration, secret/config placeholders, prompts, or credentials into the dependency graph.
+- Connector-type attribution is not proof of connector implementation packaging. Reconcile those references with actual selected connector components before claiming a complete runtime closure.
+
+- Never infer unused Studio editors or authoring dependencies as runtime requirements.
+- The current artifact catalog is an internal Wayang module map, not a complete Maven effective-POM resolver or complete SBOM. Preserve this limitation in docs until the effective dependency graph is actually resolved and verified.
+## Studio capability manifests
+
+Before changing the Flutter Studio plugin registry, realm contributions or release dependency planning, read docs/architecture/STUDIO-CAPABILITY-MANIFEST.md.
+
+- Every registered StudioPlugin exposes a stable, versioned StudioCapabilityManifest whose ID matches the UI plugin ID.
+- Keep authoring dependencies separate from runtime dependencies. Studio editors, inspectors, validators and previews must not leak into generated runtime artifacts.
+- Capability manifests are declarative metadata; they do not install code, grant permissions, prove engine availability or implement dependency resolution.
+- Keep domain document kinds and engine ownership separate. Do not turn BPMN/DMN/agent/integration definitions into one universal graph model.
+- The Flutter Studio manifest is not a replacement for the JVM runtime PluginManifest. Align them only through an explicit future extension-package contract.
+- Validate stable IDs, versions, duplicate contributions and dependency declarations. Keep future/unsupported realms out of the built-in registry until their authoring capabilities exist.

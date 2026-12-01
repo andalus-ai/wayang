@@ -22,10 +22,11 @@ class BuiltInToolTypesTest {
     @Test
     void sideEffectingToolsStartWithApprovalAndNothingStartsWithACredential() {
         var byType = BuiltInToolTypes.all().stream().collect(java.util.stream.Collectors.toMap(t -> t.type(), t -> t));
-        for (String t : new String[] {"slack", "telegram", "github", "smtp", "resend", "notion"}) {
+        for (String t : new String[] {"slack", "telegram", "github", "smtp", "resend", "notion", "teams", "discord", "twilio", "airtable", "todoist", "linear", "trello"}) {
             assertTrue(byType.get(t).template().needsApproval(), t + " writes to the outside world: approval by default");
         }
         assertFalse(byType.get("http").template().needsApproval());
+        assertFalse(byType.get("gmail").template().needsApproval(), "the Gmail template only searches");
         // the descriptors are built (and so credential-checked) once at class load; names are distinct per type
         assertEquals(BuiltInToolTypes.all().size(), byType.size());
     }
