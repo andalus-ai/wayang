@@ -147,7 +147,7 @@ class DmnScreen extends ConsumerWidget {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: AppColors.darkSurfaceRaised,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.lg)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(WdsRadius.lg)),
         title: const Text('DMN 1.3 XML'),
         content: SizedBox(
           width: 560,
@@ -392,7 +392,7 @@ class _DecisionGrid extends StatelessWidget {
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
                 color: AppColors.warning.withValues(alpha: 0.08),
-                borderRadius: BorderRadius.circular(AppRadius.sm),
+                borderRadius: BorderRadius.circular(WdsRadius.sm),
                 border: Border.all(color: AppColors.warning.withValues(alpha: 0.3)),
               ),
               child: Column(
@@ -592,7 +592,7 @@ class _DecisionGrid extends StatelessWidget {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: AppColors.darkSurfaceRaised,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.lg)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(WdsRadius.lg)),
         title: Text(title),
         content: TextField(controller: ctrl, autofocus: true, decoration: const InputDecoration(hintText: 'Column label')),
         actions: [
@@ -733,7 +733,7 @@ class _TestPanelState extends ConsumerState<_TestPanel> {
   @override
   Widget build(BuildContext context) {
     final table = widget.table;
-    return SurfacePanel(
+    return WdsSurface(
       padding: const EdgeInsets.all(18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
