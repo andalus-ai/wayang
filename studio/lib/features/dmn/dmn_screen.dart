@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/theme.dart';
 import '../../core/unsaved_edits.dart';
 import '../../core/widgets.dart';
+import '../../design_system/inspector.dart';
+import '../../design_system/wds.dart';
 import '../../data/api_client.dart';
 import '../../data/dmn_csv.dart';
 import '../../models/dmn.dart';
@@ -25,10 +27,10 @@ class DmnScreen extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          ScreenHeader(
-            icon: Icons.table_chart_rounded,
+          WdsPageHeader(
+            eyebrow: 'Business automation',
             title: 'DMN Decision Tables',
-            subtitle: 'Model business rules as decision tables. Publish a table, then pick it in a Business rule task of a process.',
+            description: 'Model business rules as decision tables. Publish a table, then pick it in a Business rule task of a process.',
             actions: [
               tablesAsync.maybeWhen(
                 data: (tables) => Row(
@@ -74,7 +76,7 @@ class DmnScreen extends ConsumerWidget {
               error: (e, _) => ErrorView(message: '$e'),
               data: (tables) {
                 if (tables.isEmpty) {
-                  return const EmptyState(icon: Icons.table_chart_outlined, title: 'No decision tables yet');
+                  return const WdsEmptyState(icon: Icons.table_chart_outlined, title: 'No decision tables yet', description: 'Create a decision table to model and publish business rules.');
                 }
                 final resolvedId = activeId ?? tables.first.id;
                 if (activeId == null) {
@@ -129,7 +131,7 @@ class DmnScreen extends ConsumerWidget {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: AppColors.darkSurfaceRaised,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.lg)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(WdsRadius.lg)),
         title: Text(title),
         content: TextField(controller: ctrl, autofocus: true),
         actions: [
@@ -273,7 +275,7 @@ class _DecisionGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final visible = filterRuleIndexes(table, filter);
-    return SurfacePanel(
+    return WdsSurface(
       padding: const EdgeInsets.all(18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -763,9 +765,13 @@ class _TestPanelState extends ConsumerState<_TestPanel> {
             const SizedBox(height: 16),
             const Divider(height: 1),
             const SizedBox(height: 14),
-            const PanelSectionLabel('Output'),
-            if (_result!.isEmpty) const StatusPill(label: 'No result', color: AppColors.textMutedDark, dense: true),
-            ..._result!.entries.map((e) => KeyValueRow(label: e.key, value: '${e.value}', mono: true)),
+            const WdsSectionHeader(title: 'Output'),
+            if (_result!.isEmpty) const WdsBadge(label: 'No result', tone: WdsBadgeTone.neutral, dense: true),
+            ..._result!.entries.map((e) => WdsPropertyRow(
+                  label: e.key,
+                  value: Text('${e.value}', style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontFamily: 'monospace', fontSize: 12.5)),
+                  valueAlignment: CrossAxisAlignment.start,
+                )),
           ],
         ],
       ),
