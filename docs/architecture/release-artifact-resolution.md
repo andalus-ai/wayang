@@ -26,7 +26,20 @@ flowchart LR
   L --> M
 ```
 
-The graph contains sorted definition records, their direct component roots, the full locked component inventory, explicit component dependency edges, selected connector names, trigger identity/type/source/provider metadata, the component-lock digest, and its own SHA-256 digest. It also attributes known cross-definition references: BPMN `AGENT_TASK` elements to `AGENT` definitions, `AGENT` definitions to referenced `SKILL` definitions, and agent tool bindings to external connector-type references. Missing agent/skill targets are listed separately in `unresolvedReferences`; they are not represented as resolved dependency edges. Agent tool references record only the connector type and tool name, never the tool configuration. Trigger metadata is descriptive; trigger-specific packaging requirements remain handled by the publisher's trigger analysis. The graph contains no workflow payloads, secret values, or Studio editor dependencies.\n\n```mermaid\nflowchart LR\n  P[PROCESS definition] -->|AGENT_TASK config.agent| A[AGENT definition]\n  A -->|skills[]| S[SKILL definition]\n  A -->|tool.type| C[External connector type]\n  P -->|BPMN element types| R[Component roots]\n  A -->|known references| G[Project dependency graph]\n  S --> G\n  C --> G\n```\n\nThis slice deliberately records only reference shapes confirmed by the current release schemas. EIP pipeline internals, DMN model references, storage/RAG backend bindings, and nested pipeline dependencies still need schema-specific attribution. The connector-type edges are descriptive: they do not yet prove that an agent tool's connector implementation has been selected and packaged. The graph also reports unresolved references but does not yet make all such diagnostics publish-blocking; runtime definition loading remains the final validation boundary.
+The graph contains sorted definition records, their direct component roots, the full locked component inventory, explicit component dependency edges, selected connector names, trigger identity/type/source/provider metadata, the component-lock digest, and its own SHA-256 digest. It also attributes known cross-definition references: BPMN `AGENT_TASK` elements to `AGENT` definitions, `AGENT` definitions to referenced `SKILL` definitions, and agent tool bindings to external connector-type references. Missing agent/skill targets are listed separately in `unresolvedReferences`; they are not represented as resolved dependency edges. Agent tool references record only the connector type and tool name, never the tool configuration. Trigger metadata is descriptive; trigger-specific packaging requirements remain handled by the publisher's trigger analysis. The graph contains no workflow payloads, secret values, or Studio editor dependencies.
+
+```mermaid
+flowchart LR
+  P[PROCESS definition] -->|AGENT_TASK config.agent| A[AGENT definition]
+  A -->|skills[]| S[SKILL definition]
+  A -->|tool.type| C[External connector type]
+  P -->|BPMN element types| R[Component roots]
+  A -->|known references| G[Project dependency graph]
+  S --> G
+  C --> G
+```
+
+This slice deliberately records only reference shapes confirmed by the current release schemas. EIP pipeline internals, DMN model references, storage/RAG backend bindings, and nested pipeline dependencies still need schema-specific attribution. The connector-type edges are descriptive: they do not yet prove that an agent tool's connector implementation has been selected and packaged. The graph also reports unresolved references but does not yet make all such diagnostics publish-blocking; runtime definition loading remains the final validation boundary.
 
 The lock currently covers **internal Wayang artifacts only**. It does not resolve external Maven dependencies, repository metadata, classifiers, exclusions, optional scopes, or dependency-management/BOM mediation. It is therefore not a complete Maven lockfile or SBOM.
 
