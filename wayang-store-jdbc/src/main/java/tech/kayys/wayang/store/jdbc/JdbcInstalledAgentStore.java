@@ -1,11 +1,15 @@
 package tech.kayys.wayang.store.jdbc;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -18,17 +22,22 @@ import tech.kayys.wayang.agent.InstalledAgent;
 import tech.kayys.wayang.api.project.InstalledAgentStore;
 import tech.kayys.wayang.runtime.json.Json;
 
-/** PostgreSQL persistence for project-scoped installed agent definitions and exact package locks. */
+/**
+ * PostgreSQL persistence for project-scoped installed agent definitions and exact package locks.
+ * Installed-agent state and its artifact retention references are changed in one database transaction.
+ */
 public final class JdbcInstalledAgentStore implements InstalledAgentStore {
 
+    private static final String REFERENCE_OWNER_TYPE = "installed-agent";
     private final DataSource dataSource;
 
     public JdbcInstalledAgentStore(DataSource dataSource) {
-        this.dataSource = dataSource;
+        this.dataSource = java.util.Objects.requireNonNull(dataSource, "dataSource");
     }
 
     @Override
     public InstalledAgent save(InstalledAgent installedAgent) {
+        java.util.Objects.requireNonNull(installedAgent, "installedAgent");
         String document = Json.write(toDocument(installedAgent));
         String sql = """
                 INSERT INTO wayang_installed_agent
@@ -46,21 +55,38 @@ public final class JdbcInstalledAgentStore implements InstalledAgentStore {
                   AND wayang_installed_agent.installed_ms = EXCLUDED.installed_ms
                   AND wayang_installed_agent.package_id = EXCLUDED.package_id
                 """;
-        try (Connection connection = dataSource.getConnection(); PreparedStatement statement = connection.prepareStatement(sql)) {
-            statement.setString(1, installedAgent.tenantId());
-            statement.setString(2, installedAgent.projectId());
-            statement.setString(3, installedAgent.installationId());
-            statement.setString(4, installedAgent.lock().packageId());
-            statement.setString(5, installedAgent.lock().version());
-            statement.setString(6, installedAgent.lock().artifactSha256());
-            statement.setString(7, installedAgent.lock().sha256());
-            statement.setString(8, document);
-            statement.setLong(9, installedAgent.installedAt().toEpochMilli());
-            statement.setLong(10, installedAgent.updatedAt().toEpochMilli());
-            if (statement.executeUpdate() == 0) {
-                throw new IllegalArgumentException("A stale installed agent update cannot replace a newer record");
+        try (Connection connection = dataSource.getConnection()) {
+            connection.setAutoCommit(false);
+            try {
+                try (PreparedStatement statement = connection.prepareStatement(sql)) {
+                    statement.setString(1, installedAgent.tenantId());
+                    statement.setString(2, installedAgent.projectId());
+                    statement.setString(3, installedAgent.installationId());
+                    statement.setString(4, installedAgent.lock().packageId());
+                    statement.setString(5, installedAgent.lock().version());
+                    statement.setString(6, installedAgent.lock().artifactSha256());
+                    statement.setString(7, installedAgent.lock().sha256());
+                    statement.setString(8, document);
+                    statement.setLong(9, installedAgent.installedAt().toEpochMilli());
+                    statement.setLong(10, installedAgent.updatedAt().toEpochMilli());
+                    if (statement.executeUpdate() == 0) {
+                        throw new IllegalArgumentException("A stale installed agent update cannot replace a newer record");
+                    }
+                }
+
+                String ownerId = ownerId(installedAgent.tenantId(), installedAgent.projectId(),
+                        installedAgent.installationId());
+                releaseOwner(connection, ownerId);
+                for (ArtifactCoordinate coordinate : coordinates(installedAgent.lock())) {
+                    retain(connection, ownerId, coordinate);
+                }
+                connection.commit();
+                return installedAgent;
+            } catch (SQLException | RuntimeException failure) {
+                rollback(connection, failure);
+                if (failure instanceof RuntimeException runtime) throw runtime;
+                throw failure("save", failure);
             }
-            return installedAgent;
         } catch (SQLException e) {
             throw failure("save", e);
         }
@@ -100,15 +126,103 @@ public final class JdbcInstalledAgentStore implements InstalledAgentStore {
     @Override
     public boolean delete(String tenantId, String projectId, String installationId) {
         String sql = "DELETE FROM wayang_installed_agent WHERE tenant_id = ? AND project_id = ? AND installation_id = ?";
-        try (Connection connection = dataSource.getConnection(); PreparedStatement statement = connection.prepareStatement(sql)) {
-            statement.setString(1, tenantId);
-            statement.setString(2, projectId);
-            statement.setString(3, installationId);
-            return statement.executeUpdate() > 0;
+        try (Connection connection = dataSource.getConnection()) {
+            connection.setAutoCommit(false);
+            try {
+                int deleted;
+                try (PreparedStatement statement = connection.prepareStatement(sql)) {
+                    statement.setString(1, tenantId);
+                    statement.setString(2, projectId);
+                    statement.setString(3, installationId);
+                    deleted = statement.executeUpdate();
+                }
+                if (deleted > 0) {
+                    releaseOwner(connection, ownerId(tenantId, projectId, installationId));
+                }
+                connection.commit();
+                return deleted > 0;
+            } catch (SQLException | RuntimeException failure) {
+                rollback(connection, failure);
+                if (failure instanceof RuntimeException runtime) throw runtime;
+                throw failure("delete", failure);
+            }
         } catch (SQLException e) {
             throw failure("delete", e);
         }
     }
+
+    private static void retain(Connection connection, String ownerId, ArtifactCoordinate coordinate)
+            throws SQLException {
+        String sql = """
+                INSERT INTO wayang_agent_package_reference
+                    (owner_type, owner_id, package_id, package_version, created_ms)
+                SELECT ?, ?, package_id, package_version, (extract(epoch from clock_timestamp()) * 1000)::bigint
+                FROM wayang_agent_package_artifact
+                WHERE package_id = ? AND package_version = ? AND artifact_sha256 = ?
+                ON CONFLICT (owner_type, owner_id, package_id, package_version) DO NOTHING
+                """;
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setString(1, REFERENCE_OWNER_TYPE);
+            statement.setString(2, ownerId);
+            statement.setString(3, coordinate.packageId());
+            statement.setString(4, coordinate.version());
+            statement.setString(5, coordinate.sha256());
+            if (statement.executeUpdate() == 0) {
+                throw new IllegalStateException("Cannot retain missing or digest-mismatched Agent Package artifact "
+                        + coordinate.packageId() + "@" + coordinate.version());
+            }
+        }
+    }
+
+    private static void releaseOwner(Connection connection, String ownerId) throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement("""
+                DELETE FROM wayang_agent_package_reference WHERE owner_type = ? AND owner_id = ?
+                """)) {
+            statement.setString(1, REFERENCE_OWNER_TYPE);
+            statement.setString(2, ownerId);
+            statement.executeUpdate();
+        }
+    }
+
+    private static List<ArtifactCoordinate> coordinates(AgentPackageLock lock) {
+        Map<String, ArtifactCoordinate> coordinates = new LinkedHashMap<>();
+        addCoordinate(coordinates, new ArtifactCoordinate(lock.packageId(), lock.version(), lock.artifactSha256()));
+        for (AgentPackageLock.LockedDependency dependency : lock.dependencies()) {
+            addCoordinate(coordinates, new ArtifactCoordinate(
+                    dependency.packageId(), dependency.version(), dependency.artifactSha256()));
+        }
+        return List.copyOf(coordinates.values());
+    }
+
+    private static void addCoordinate(Map<String, ArtifactCoordinate> coordinates, ArtifactCoordinate coordinate) {
+        String key = coordinate.packageId() + "\n" + coordinate.version();
+        ArtifactCoordinate previous = coordinates.putIfAbsent(key, coordinate);
+        if (previous != null && !previous.sha256().equals(coordinate.sha256())) {
+            throw new IllegalArgumentException("Agent Package lock contains conflicting digests for "
+                    + coordinate.packageId() + "@" + coordinate.version());
+        }
+    }
+
+    /** A bounded, deterministic opaque owner ID that scopes tenant, project and installation together. */
+    private static String ownerId(String tenantId, String projectId, String installationId) {
+        String canonical = tenantId + "\n" + projectId + "\n" + installationId;
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+                    .digest(canonical.getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 is unavailable", e);
+        }
+    }
+
+    private static void rollback(Connection connection, Throwable failure) {
+        try {
+            connection.rollback();
+        } catch (SQLException rollbackFailure) {
+            failure.addSuppressed(rollbackFailure);
+        }
+    }
+
+    private record ArtifactCoordinate(String packageId, String version, String sha256) { }
 
     private static Map<String, Object> toDocument(InstalledAgent installed) {
         Map<String, Object> root = new LinkedHashMap<>();
@@ -183,7 +297,6 @@ public final class JdbcInstalledAgentStore implements InstalledAgentStore {
                 Instant.parse(string(root, "updatedAt")), receipt);
     }
 
-    @SuppressWarnings("unchecked")
     private static Map<String, Object> object(Object value, String name) {
         if (!(value instanceof Map<?, ?> map)) throw new IllegalArgumentException(name + " must be an object");
         Map<String, Object> result = new LinkedHashMap<>();
