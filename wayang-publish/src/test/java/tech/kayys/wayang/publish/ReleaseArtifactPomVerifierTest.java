@@ -35,6 +35,7 @@ class ReleaseArtifactPomVerifierTest {
 
         assertTrue(lock.pomRoots().contains("wayang-connectors"));
         assertTrue(lock.roots().contains("wayang-endpoints-kafka"));
+        assertTrue(!lock.roots().contains("wayang-connectors"), "connector is a direct POM root, not a component-selected root");
         assertTrue(lock.artifacts().stream().anyMatch(a ->
                 a.coordinate().artifactId().equals("wayang-connectors")));
         assertDoesNotThrow(() -> ReleaseArtifactPomVerifier.verify(pom(lock.pomRoots()), lock));
