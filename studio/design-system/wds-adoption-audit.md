@@ -99,3 +99,17 @@ Implemented in [PR #758](https://github.com/andalus-ai/wayang/pull/758):
 - The source inventory distinguishes these editors as plugin-backed built-in destinations, not entries in the static `_platformScreenBuilders` table.
 
 The editor lifecycle, graph/decision models, providers, server validation, persistence, keyboard behavior, undo/redo, import/export and evaluation remain feature-owned. PR #758 is open and mergeable at the time of this audit update. Its CI workflow was still in progress when checked; no passing result is claimed.
+
+
+## M27 follow-up — low-risk legacy call sites
+
+Implemented in the M27 WDS cleanup:
+
+- `studio/lib/features/runs/runs_screen.dart`: the selected run detail panel changes from `SurfacePanel` to `WdsSurface`. This is a direct adapter substitution; padding and child composition are unchanged.
+- `studio/lib/features/bpmn/bpmn_screen.dart`: the no-process state changes from `EmptyState` to `WdsEmptyState`. The existing icon, title and explanatory message are preserved as WDS icon/title/description.
+- `runs_screen_wds_test.dart` now asserts that the selected detail view includes a WDS surface.
+- `bpmn_screen_wds_test.dart` covers the empty process catalog state.
+
+No further `StatusPill` migration is included. GitHub code search returned no indexed matches for that symbol, which is not sufficient evidence to claim there are no remaining callers. The M26 DMN change replaces its verified caller; any other caller requires a complete local source census before semantic remapping.
+
+This is a focused call-site cleanup, not a repository-wide zero-legacy claim. A full local `rg` census remains required.
