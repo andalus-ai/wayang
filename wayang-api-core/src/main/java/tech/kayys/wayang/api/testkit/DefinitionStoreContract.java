@@ -33,6 +33,7 @@ public final class DefinitionStoreContract {
         documentsRoundTrip(fresh.get());
         concurrentPublishesGetDistinctVersions(fresh.get());
         summariesCarryTheProjectId(fresh.get());
+        referencesEveryRetainedProjectVersion(fresh.get());
     }
 
     private static void summariesCarryTheProjectId(DefinitionStore s) {
@@ -43,6 +44,21 @@ public final class DefinitionStoreContract {
         var l = s.list("a", DefinitionKind.PROCESS);
         check("proj-9".equals(l.get(0).projectId()), "draft summary carries studio.projectId");
         check(l.get(1).projectId() == null, "no project means null projectId");
+    }
+
+    private static void referencesEveryRetainedProjectVersion(DefinitionStore s) {
+        s.putDraft("tenant-a", DefinitionKind.PROCESS, "owned", Map.of("id", "owned",
+                "studio", Map.of("projectId", "project-a")), null, "u", T);
+        check(s.referencesProject("tenant-a", "project-a"), "draft references its project");
+        s.publish("tenant-a", DefinitionKind.PROCESS, "owned", "u", T);
+        s.putDraft("tenant-a", DefinitionKind.PROCESS, "owned", Map.of("id", "owned",
+                "studio", Map.of("projectId", "project-b")), 1L, "u", T.plusSeconds(1));
+        check(s.referencesProject("tenant-a", "project-a"), "published version retains its original project reference after draft moves");
+        check(s.referencesProject("tenant-a", "project-b"), "moved draft references its new project");
+        check(!s.referencesProject("tenant-b", "project-a"), "project references are tenant-scoped");
+        s.deleteDraft("tenant-a", DefinitionKind.PROCESS, "owned");
+        check(s.referencesProject("tenant-a", "project-a"), "published reference survives draft deletion");
+        check(!s.referencesProject("tenant-a", "project-b"), "draft-only reference disappears after draft deletion");
     }
 
     private static void check(boolean ok, String what) {
