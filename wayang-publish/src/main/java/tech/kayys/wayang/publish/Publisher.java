@@ -334,10 +334,9 @@ public final class Publisher {
                         "resolvedInternalDependencyEdgeCount": len(actual_edges),
                         "missingInternalWayangArtifacts": [":".join(c) for c in missing],
                         "unexpectedInternalWayangArtifacts": [":".join(c) for c in unexpected],
-                        "missingInternalDependencyEdges": [":".join(c) for c in edge for edge in []],
+                        "missingInternalDependencyEdges": [":".join(edge) for edge in missing_edges],
+                        "unexpectedInternalDependencyEdges": [":".join(edge) for edge in unexpected_edges],
                     }
-                    report["missingInternalDependencyEdges"] = [":".join(edge) for edge in missing_edges]
-                    report["unexpectedInternalDependencyEdges"] = [":".join(edge) for edge in unexpected_edges]
                     REPORT.parent.mkdir(parents=True, exist_ok=True)
                     REPORT.write_text(json.dumps(report, indent=2, sort_keys=True) + "\\n", encoding="utf-8")
                     print(json.dumps(report, indent=2, sort_keys=True))
