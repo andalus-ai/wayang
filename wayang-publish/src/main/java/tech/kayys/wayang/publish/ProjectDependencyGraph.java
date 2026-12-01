@@ -130,7 +130,8 @@ final class ProjectDependencyGraph {
                         }
                         if ("SERVICE_TASK".equals(elementType) && config.get("connector") instanceof String connector) {
                             addConnectorReference(externalReferences, definition.id(), definition.kind(), connector,
-                                    elementId, config, "PROCESS_CONNECTOR", "elements." + elementId + ".config.connector");
+                                    elementId, object(config, "process connector config"), "PROCESS_CONNECTOR",
+                                    "elements." + elementId + ".config.connector");
                         } else if ("EIP_TASK".equals(elementType) && config.get("pipeline") != null) {
                             collectPipelineReferences(config.get("pipeline"), externalReferences, definition, elementId,
                                     "elements." + elementId + ".config.pipeline", 0, new int[] { 0 });
@@ -196,6 +197,31 @@ final class ProjectDependencyGraph {
         String digest = sha256(Json.write(canonical(document)));
         document.put("sha256", digest);
         return new Result(Json.write(canonical(document)), digest);
+    }
+
+    /**
+     * Reject missing in-bundle references required to execute a published process or agent.
+     * External infrastructure references (knowledge bases, embedder endpoints and storage) remain
+     * deployment prerequisites and are deliberately not treated as missing bundle definitions.
+     */
+    static void validateRequiredReferences(Result result) {
+        Map<String, Object> graph = object(Json.read(result.json()), "project dependency graph");
+        Object raw = graph.get("unresolvedReferences");
+        if (!(raw instanceof List<?> unresolved)) return;
+        List<String> errors = new ArrayList<>();
+        for (Object value : unresolved) {
+            Map<String, Object> reference = object(value, "unresolved definition reference");
+            String type = String.valueOf(reference.get("type"));
+            if (!Set.of("PROCESS_AGENT", "PROCESS_DECISION", "AGENT_SKILL").contains(type)) continue;
+            errors.add(String.format("%s '%s' references missing %s '%s' at %s",
+                    reference.get("fromKind"), reference.get("from"), reference.get("toKind"),
+                    reference.get("to"), reference.get("path")));
+        }
+        if (!errors.isEmpty()) {
+            errors.sort(String::compareTo);
+            throw new IllegalArgumentException("Release contains unresolved required definition references: "
+                    + String.join("; ", errors));
+        }
     }
 
     private static final Set<String> RAG_CONNECTORS = Set.of("rag-ingest", "rag-search", "rag-forget", "rag-list");

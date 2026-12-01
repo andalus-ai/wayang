@@ -89,6 +89,7 @@ public final class Publisher {
         // Fail closed if the generated coordinate graph is inconsistent before packaging it.
         ReleaseArtifactResolver.verify(artifactLock.json());
         ProjectDependencyGraph.Result dependencyGraph = ProjectDependencyGraph.create(bundle, componentLock.json(), used);
+        ProjectDependencyGraph.validateRequiredReferences(dependencyGraph);
         Set<String> pollSources = new TreeSet<>();
         Set<String> providers = new TreeSet<>();
         for (ReleaseBundle.Trigger t : bundle.triggers()) {

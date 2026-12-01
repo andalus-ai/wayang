@@ -147,19 +147,31 @@ class ProjectDependencyGraphReferencesTest {
     }
 
     @Test
-    void graphReportsMissingReferencedAgentWithoutInventingItsDependency() {
+    void publishRejectsMissingRequiredAgentReference() {
         Map<String, Object> input = bundle(true);
         @SuppressWarnings("unchecked")
         List<Object> definitions = (List<Object>) input.get("definitions");
         definitions.removeIf(value -> value instanceof Map<?, ?> definition && "AGENT".equals(definition.get("kind")));
-        Map<?, ?> graph = graph(input);
-        List<?> unresolved = (List<?>) graph.get("unresolvedReferences");
-        assertEquals(1, unresolved.size(), unresolved.toString());
-        Map<?, ?> missing = (Map<?, ?>) unresolved.get(0);
-        assertEquals("ask-1", missing.get("from"));
-        assertEquals("PROCESS_AGENT", missing.get("type"));
-        assertEquals("helper", missing.get("to"));
-        assertTrue(((List<?>) graph.get("references")).stream().noneMatch(value ->
-                "helper".equals(((Map<?, ?>) value).get("to"))));
+
+        IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
+                () -> Publisher.generate(Json.write(input), OPTS));
+        assertTrue(error.getMessage().contains("unresolved required definition references"), error.getMessage());
+        assertTrue(error.getMessage().contains("PROCESS_AGENT"), error.getMessage());
+        assertTrue(error.getMessage().contains("ask-1"), error.getMessage());
+        assertTrue(error.getMessage().contains("helper"), error.getMessage());
+    }
+
+    @Test
+    void publishRejectsMissingRequiredDecisionReference() {
+        Map<String, Object> input = bundle(true);
+        @SuppressWarnings("unchecked")
+        List<Object> definitions = (List<Object>) input.get("definitions");
+        definitions.removeIf(value -> value instanceof Map<?, ?> definition && "DECISION".equals(definition.get("kind")));
+
+        IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
+                () -> Publisher.generate(Json.write(input), OPTS));
+        assertTrue(error.getMessage().contains("unresolved required definition references"), error.getMessage());
+        assertTrue(error.getMessage().contains("PROCESS_DECISION"), error.getMessage());
+        assertTrue(error.getMessage().contains("loan-decision"), error.getMessage());
     }
 }
