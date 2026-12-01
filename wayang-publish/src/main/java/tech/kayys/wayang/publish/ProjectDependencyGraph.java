@@ -33,28 +33,6 @@ final class ProjectDependencyGraph {
 
     static Result create(ReleaseBundle bundle, String componentLockJson, Set<String> connectors) {
         Map<String, Object> lock = object(Json.read(componentLockJson), "component lock");
-        List<Map<String, Object>> definitions = new ArrayList<>();
-        TreeSet<String> definitionRoots = new TreeSet<>();
-
-        for (ReleaseBundle.Definition definition : bundle.definitions().stream()
-                .sorted(Comparator.comparing(ReleaseBundle.Definition::kind).thenComparing(ReleaseBundle.Definition::id)).toList()) {
-            Map<String, Object> item = new LinkedHashMap<>();
-            item.put("id", definition.id());
-            item.put("kind", definition.kind());
-            item.put("publishedVersion", definition.version());
-
-            List<String> roots = definition.kind().equals("PROCESS")
-                    ? processRoots(definition)
-                    : List.of();
-            if (definition.kind().equals("AGENT") && bundle.definitions().stream()
-                    .noneMatch(d -> d.kind().equals("PROCESS"))) {
-                roots = ComponentRequirements.componentIds(List.of(ElementType.AGENT_TASK), List.of());
-            }
-            definitionRoots.addAll(roots);
-            item.put("componentRoots", roots);
-            definitions.add(item);
-        }
-
         List<Map<String, Object>> components = new ArrayList<>();
         Object rawComponents = lock.get("components");
         if (!(rawComponents instanceof List<?> entries)) {
@@ -68,6 +46,28 @@ final class ProjectDependencyGraph {
             item.put("kind", required(component, "kind"));
             item.put("dependencies", component.getOrDefault("dependencies", List.of()));
             components.add(item);
+        }
+
+        List<Map<String, Object>> definitions = new ArrayList<>();
+        TreeSet<String> definitionRoots = new TreeSet<>();
+
+        for (ReleaseBundle.Definition definition : bundle.definitions().stream()
+                .sorted(Comparator.comparing(ReleaseBundle.Definition::kind).thenComparing(ReleaseBundle.Definition::id)).toList()) {
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("id", definition.id());
+            item.put("kind", definition.kind());
+            item.put("publishedVersion", definition.version());
+
+            List<String> roots = definition.kind().equals("PROCESS")
+                    ? processRoots(definition, components)
+                    : List.of();
+            if (definition.kind().equals("AGENT") && bundle.definitions().stream()
+                    .noneMatch(d -> d.kind().equals("PROCESS"))) {
+                roots = ComponentRequirements.componentIds(List.of(ElementType.AGENT_TASK), List.of());
+            }
+            definitionRoots.addAll(roots);
+            item.put("componentRoots", roots);
+            definitions.add(item);
         }
 
         List<Map<String, Object>> edges = new ArrayList<>();
@@ -103,7 +103,7 @@ final class ProjectDependencyGraph {
         return new Result(Json.write(canonical(document)), digest);
     }
 
-    private static List<String> processRoots(ReleaseBundle.Definition definition) {
+    private static List<String> processRoots(ReleaseBundle.Definition definition, List<Map<String, Object>> lockedComponents) {
         Object rawElements = definition.document().get("elements");
         if (!(rawElements instanceof List<?> elements)) {
             throw new IllegalArgumentException("Process '" + definition.id() + "' has no element list for dependency graph");
@@ -126,7 +126,31 @@ final class ProjectDependencyGraph {
                 if (identity != null) explicit.add(identity.id());
             }
         }
-        return ComponentRequirements.componentIds(types, explicit);
+        TreeSet<String> roots = new TreeSet<>(ComponentRequirements.componentIds(types, explicit));
+        Set<String> connectorNames = new TreeSet<>();
+        collectConnectorNames(rawElements, connectorNames);
+        for (String connector : connectorNames) {
+            lockedComponents.stream()
+                    .filter(component -> "CONNECTOR".equals(component.get("kind")))
+                    .map(component -> String.valueOf(component.get("id")))
+                    .filter(id -> id.endsWith("." + connector))
+                    .forEach(roots::add);
+        }
+        return List.copyOf(roots);
+    }
+
+    private static void collectConnectorNames(Object value, Set<String> names) {
+        if (value instanceof Map<?, ?> map) {
+            map.forEach((key, nested) -> {
+                if ("connector".equals(key) && nested instanceof String name && !name.isBlank()) {
+                    names.add(name);
+                } else {
+                    collectConnectorNames(nested, names);
+                }
+            });
+        } else if (value instanceof List<?> list) {
+            list.forEach(item -> collectConnectorNames(item, names));
+        }
     }
 
     private static Map<String, Object> object(Object value, String field) {
