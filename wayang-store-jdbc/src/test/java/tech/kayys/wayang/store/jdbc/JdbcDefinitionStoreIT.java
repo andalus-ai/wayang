@@ -43,6 +43,8 @@ class JdbcDefinitionStoreIT {
             try (Connection c = ds.getConnection(); Statement st = c.createStatement()) {
                 st.execute("DELETE FROM wayang_definition_draft");
                 st.execute("DELETE FROM wayang_definition_version");
+                st.execute("DELETE FROM wayang_typed_definition_draft");
+                st.execute("DELETE FROM wayang_typed_definition_version");
                 st.execute("DELETE FROM wayang_project");
             } catch (SQLException e) {
                 throw new IllegalStateException(e);
