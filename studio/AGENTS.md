@@ -26,6 +26,13 @@ the repository-root AGENTS.md as well.
   DMN, EIP and agent editors may share primitives but must preserve their
   domain semantics.
 
+## Release planning
+
+- The release plan is the authoritative preview returned by the server publisher. Render its dependency graph from the returned schema; do not reconstruct dependency edges from Studio draft documents.
+- Keep definition references, external capability/infrastructure references, and component artifact edges visibly distinct. A connector type or external knowledge-base name is not proof that its service is deployed.
+- Show stable identifiers and reference types/paths where useful, but never render tool config, prompt bodies, secret values, or raw connector credentials from graph metadata.
+- A release plan is based on published definitions only. Explain that the graph describes the release closure, not unused Studio editors or every external runtime service.
+
 ## Verification
 
 - Run `flutter analyze` from `studio/`.
