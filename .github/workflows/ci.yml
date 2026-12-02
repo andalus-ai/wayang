@@ -37,7 +37,7 @@ jobs:
           repository: andalus-ai/gamelan
           path: deps/gamelan
       - name: Install Gamelan
-        run: mvn -B -q -f deps/gamelan/pom.xml install -Dmaven.test.skip=true # -DskipTests still compiles Gamelan's tests, which break on its main at times
+        run: mvn -B -q -f deps/gamelan/pom.xml install -DskipTests
       - name: Build and test Wayang
         env:
           WAYANG_TEST_JDBC_URL: jdbc:postgresql://localhost/wayang?user=postgres&password=pw
