@@ -165,7 +165,7 @@ void main() {
     test('an unknown project keeps its id as the name and non-agents are ignored', () {
       final list = agentChoices([
         _agent('x', name: 'X', project: 'gone'),
-        DefinitionSummary(kind: DefinitionKind.process, id: 'proc', name: 'Proc', hasDraft: false, latestVersion: 1),
+        const DefinitionSummary(kind: DefinitionKind.process, id: 'proc', name: 'Proc', hasDraft: false, latestVersion: 1),
       ], projects);
       expect(list.map((c) => c.label), ['X · gone']);
     });
