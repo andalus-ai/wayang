@@ -17,6 +17,7 @@ import '../../providers/app_providers.dart';
 import '../../providers/bpmn_provider.dart';
 import '../feedback/feedback_dialog.dart';
 import '../surfaces/surface_view.dart';
+import '../../data/project_contents.dart' show modeForOpening;
 import '../../data/studio_modes.dart';
 import '../../data/surface_model.dart';
 
