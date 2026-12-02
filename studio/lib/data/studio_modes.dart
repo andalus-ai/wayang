@@ -66,6 +66,15 @@ enum StudioMode {
   bool shows(String key) => navKeys == null || common.contains(key) || navKeys!.contains(key);
 }
 
+/// The mode named [name] (as stored by [StudioMode.name]), or null for anything else, so an old or edited value is ignored.
+StudioMode? studioModeFromName(String? name) {
+  if (name == null) return null;
+  for (final m in StudioMode.values) {
+    if (m.name == name) return m;
+  }
+  return null;
+}
+
 /// The steps for someone new, per mode: connect, make the first thing of this mode's kind, run it. Empty once all are done. A
 /// design-only server ([executes] false) has no run step. [processes], [agents] and [pipelines] are how many exist.
 List<FirstRunStep> firstRunStepsFor(

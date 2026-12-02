@@ -3,7 +3,7 @@
 ## Workspace mode
 
 The top bar shows the **mode**: what you are building. A mode only hides sections, it never changes what the server stores or allows,
-and **Everything** shows all of them. The choice is kept for the browser session only (nothing is stored on the server or in the browser).
+and **Everything** shows all of them. The choice is remembered in this browser (localStorage key `wayang.mode`, the mode name only; nothing is stored on the server). A blocked or cleared storage just brings the welcome back.
 
 | Mode | Sections it adds | Opens first |
 |---|---|---|

@@ -42,6 +42,16 @@ void main() {
       }
     });
 
+    test('a stored mode name maps back, and anything else is ignored', () {
+      for (final m in StudioMode.values) {
+        expect(studioModeFromName(m.name), m);
+      }
+      expect(studioModeFromName(null), isNull);
+      expect(studioModeFromName(''), isNull);
+      expect(studioModeFromName('Agent'), isNull);
+      expect(studioModeFromName('nonsense'), isNull);
+    });
+
     test('every mode has a label, a tagline and a description', () {
       for (final m in StudioMode.values) {
         expect(m.label, isNotEmpty);
