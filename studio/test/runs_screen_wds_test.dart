@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wayang_studio/design_system/wds.dart';
 import 'package:wayang_studio/data/run_events.dart';
+import 'package:wayang_studio/data/studio_modes.dart';
+import 'package:wayang_studio/providers/app_providers.dart' show selectedNavKeyProvider, studioModeProvider;
 import 'package:wayang_studio/features/runs/runs_screen.dart';
 import 'package:wayang_studio/models/wayang.dart';
 
@@ -19,8 +21,26 @@ void main() {
     expect(find.byType(WdsPageHeader), findsOneWidget);
     expect(find.byType(WdsFilterToolbar), findsOneWidget);
     expect(find.byType(WdsSearchField), findsOneWidget);
-    expect(find.byType(WdsButton), findsOneWidget);
+    expect(find.byType(WdsButton), findsNWidgets(2)); // the header action and the empty state's "open the process designer"
     expect(find.byType(WdsEmptyState), findsOneWidget);
+  });
+
+  testWidgets('the empty Runs screen points to the process designer and says how the mode takes part', (tester) async {
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        runsProvider.overrideWith((ref) async => <RunView>[]),
+        studioModeProvider.overrideWith((ref) => StudioMode.agent),
+      ],
+      child: const MaterialApp(home: Scaffold(body: RunsScreen())),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('agent task'), findsOneWidget);
+    final c = ProviderScope.containerOf(tester.element(find.byType(RunsScreen)));
+
+    await tester.tap(find.byKey(const ValueKey('runs-open-designer')));
+    await tester.pump();
+    expect(c.read(selectedNavKeyProvider), 'bpmn');
+    expect(c.read(studioModeProvider), StudioMode.all, reason: 'Agent builder hides the designer, so opening it widens the mode');
   });
   testWidgets('selected run renders the shared event timeline', (tester) async {
     final run = RunView(
