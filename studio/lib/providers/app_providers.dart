@@ -5,6 +5,7 @@ import '../data/agent_form.dart';
 import '../data/api_client.dart';
 import '../data/feedback_model.dart';
 import '../data/wayang_repository.dart';
+import '../data/studio_modes.dart';
 import '../data/workspace_model.dart';
 import '../models/wayang.dart';
 
@@ -29,6 +30,22 @@ final executesProvider = FutureProvider<bool>((ref) => ref.watch(repositoryProvi
 
 /// Optional project filter for the explorers (null = all).
 final activeProjectIdProvider = StateProvider<String?>((ref) => null);
+
+/// What the person is building (see [StudioMode]); null until they choose, which shows the welcome and every section. Kept for the
+/// session only: nothing is stored on the server or in the browser.
+final studioModeProvider = StateProvider<StudioMode?>((ref) => null);
+
+/// The mode that decides which sections show: the choice, or everything before one is made.
+final effectiveModeProvider = Provider<StudioMode>((ref) => ref.watch(studioModeProvider) ?? StudioMode.all);
+
+/// Every saved agent in every project, for choosing the agent a process step runs. Deliberately ignores the project filter: an agent
+/// saved in another project is a valid choice.
+final agentChoicesProvider = FutureProvider.autoDispose<List<AgentChoice>>((ref) async {
+  final repo = ref.watch(repositoryProvider);
+  final defs = await repo.listDefinitions(DefinitionKind.agent);
+  final projects = await repo.listProjects().catchError((Object _) => <Project>[]);
+  return agentChoices(defs, projects, currentProject: ref.watch(activeProjectIdProvider));
+});
 
 final templatesProvider = FutureProvider.autoDispose<List<TemplateInfo>>((ref) => ref.watch(repositoryProvider).listTemplates());
 

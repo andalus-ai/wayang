@@ -162,7 +162,12 @@ class _BpmnToolbar extends ConsumerWidget {
       height: 56,
       padding: const EdgeInsets.symmetric(horizontal: 16),
       decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.darkBorder))),
-      child: Row(
+      // On a narrow window the toolbar scrolls sideways instead of overflowing; at full width it fills the bar as before.
+      child: LayoutBuilder(builder: (context, c) => SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minWidth: c.maxWidth),
+          child: IntrinsicWidth(child: Row(
         children: [
           Icon(Icons.account_tree_rounded, size: 18, color: AppColors.primaryBright),
           const SizedBox(width: 10),
@@ -262,7 +267,7 @@ class _BpmnToolbar extends ConsumerWidget {
             label: Text(state.saving ? 'Working…' : 'Publish'),
           ),
         ],
-      ),
+      ))))),
     );
   }
 
