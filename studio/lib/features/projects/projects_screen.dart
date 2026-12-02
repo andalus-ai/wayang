@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/widgets.dart';
 import '../../data/api_client.dart';
+import '../../data/project_contents.dart';
 import '../../data/project_edit.dart';
 import '../../design_system/wds.dart';
 import '../../models/wayang.dart';
@@ -32,6 +33,7 @@ class _ProjectsScreenState extends ConsumerState<ProjectsScreen> {
   Widget build(BuildContext context) {
     final projects = ref.watch(projectsProvider);
     final active = ref.watch(activeProjectIdProvider);
+    final contents = ref.watch(projectContentsProvider);
     return Padding(
       padding: const EdgeInsets.all(20),
       child: Column(
@@ -42,6 +44,12 @@ class _ProjectsScreenState extends ConsumerState<ProjectsScreen> {
             title: 'Projects',
             description: 'Group definitions. Selecting one filters the designers and new definitions join it.',
             actions: [
+              WdsButton(
+                label: 'From a template',
+                icon: Icons.dashboard_customize_outlined,
+                variant: WdsButtonVariant.secondary,
+                onPressed: () => ref.read(selectedNavKeyProvider.notifier).state = 'workspace',
+              ),
               WdsButton(
                 label: 'New project',
                 icon: Icons.add_rounded,
@@ -118,6 +126,21 @@ class _ProjectsScreenState extends ConsumerState<ProjectsScreen> {
                       ),
                     ),
                     WdsDataColumn<Project>(
+                      label: 'Contains',
+                      cellBuilder: (context, project) => ConstrainedBox(
+                        key: ValueKey('contains-${project.id}'),
+                        constraints: const BoxConstraints(minWidth: 120, maxWidth: 260),
+                        child: Text(
+                          contents.when(
+                            data: (m) => (m[project.id] ?? const ProjectContents({})).summary,
+                            loading: () => '…',
+                            error: (_, __) => '—',
+                          ),
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ),
+                    ),
+                    WdsDataColumn<Project>(
                       label: 'Selection',
                       cellBuilder: (context, project) => Row(
                         mainAxisSize: MainAxisSize.min,
@@ -136,6 +159,11 @@ class _ProjectsScreenState extends ConsumerState<ProjectsScreen> {
                   rowActionsBuilder: (context, project) => Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
+                      WdsIconButton(
+                        tooltip: 'Open project',
+                        icon: Icons.open_in_new_rounded,
+                        onPressed: () => _open(ref, project, contents.valueOrNull?[project.id]),
+                      ),
                       WdsIconButton(
                         tooltip: 'Rename project',
                         icon: Icons.edit_outlined,
@@ -156,6 +184,16 @@ class _ProjectsScreenState extends ConsumerState<ProjectsScreen> {
         ],
       ),
     );
+  }
+
+  /// Makes [project] the active one and opens the section that suits what it holds (the designers then show only its definitions).
+  void _open(WidgetRef ref, Project project, ProjectContents? held) {
+    final section = (held ?? const ProjectContents({})).openKey;
+    ref.read(activeProjectIdProvider.notifier).state = project.id;
+    final mode = ref.read(effectiveModeProvider);
+    final next = modeForOpening(mode, section);
+    if (next != mode) ref.read(studioModeProvider.notifier).state = next;
+    ref.read(selectedNavKeyProvider.notifier).state = section;
   }
 
   Future<void> _delete(BuildContext context, WidgetRef ref, Project project) async {

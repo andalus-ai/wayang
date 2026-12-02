@@ -6,6 +6,7 @@ import '../data/agent_form.dart';
 import '../data/api_client.dart';
 import '../data/feedback_model.dart';
 import '../data/wayang_repository.dart';
+import '../data/project_contents.dart';
 import '../data/studio_modes.dart';
 import '../data/workspace_model.dart';
 import '../models/wayang.dart';
@@ -48,6 +49,16 @@ final agentChoicesProvider = FutureProvider.autoDispose<List<AgentChoice>>((ref)
   final defs = await repo.listDefinitions(DefinitionKind.agent);
   final projects = await repo.listProjects().catchError((Object _) => <Project>[]);
   return agentChoices(defs, projects, currentProject: ref.watch(activeProjectIdProvider));
+});
+
+/// What each project holds, from the definition lists of every kind. A kind that cannot be listed counts as none, so one failing
+/// request does not hide the rest.
+final projectContentsProvider = FutureProvider.autoDispose<Map<String?, ProjectContents>>((ref) async {
+  final repo = ref.watch(repositoryProvider);
+  final lists = await Future.wait([
+    for (final k in DefinitionKind.values) repo.listDefinitions(k).catchError((Object _) => <DefinitionSummary>[]),
+  ]);
+  return projectContents([for (final l in lists) ...l]);
 });
 
 final templatesProvider = FutureProvider.autoDispose<List<TemplateInfo>>((ref) => ref.watch(repositoryProvider).listTemplates());
