@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/preferences.dart';
 import '../data/agent_form.dart';
 import '../data/api_client.dart';
 import '../data/feedback_model.dart';
@@ -31,9 +32,11 @@ final executesProvider = FutureProvider<bool>((ref) => ref.watch(repositoryProvi
 /// Optional project filter for the explorers (null = all).
 final activeProjectIdProvider = StateProvider<String?>((ref) => null);
 
-/// What the person is building (see [StudioMode]); null until they choose, which shows the welcome and every section. Kept for the
-/// session only: nothing is stored on the server or in the browser.
-final studioModeProvider = StateProvider<StudioMode?>((ref) => null);
+/// What the person is building (see [StudioMode]); null until they choose, which shows the welcome and every section. Remembered in
+/// this browser only (the mode name under `wayang.mode`, written by the shell); nothing is stored on the server.
+final studioModeProvider = StateProvider<StudioMode?>((ref) => studioModeFromName(readPreference(studioModePreferenceKey)));
+
+const studioModePreferenceKey = 'mode';
 
 /// The mode that decides which sections show: the choice, or everything before one is made.
 final effectiveModeProvider = Provider<StudioMode>((ref) => ref.watch(studioModeProvider) ?? StudioMode.all);
