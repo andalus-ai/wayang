@@ -61,6 +61,21 @@ void main() {
     });
   });
 
+  group('overview figures', () {
+    test('everything keeps the original four, each mode shows its own kinds', () {
+      expect(overviewKpis(StudioMode.all), [Kpi.processes, Kpi.decisions, Kpi.agents, Kpi.tasks]);
+      expect(overviewKpis(StudioMode.agent), [Kpi.agents, Kpi.skills, Kpi.runs, Kpi.tasks]);
+      expect(overviewKpis(StudioMode.process), [Kpi.processes, Kpi.decisions, Kpi.runs, Kpi.tasks]);
+      expect(overviewKpis(StudioMode.integration), [Kpi.pipelines, Kpi.runs]);
+    });
+
+    test('a design-only server drops runs and tasks', () {
+      expect(overviewKpis(StudioMode.agent, executes: false), [Kpi.agents, Kpi.skills]);
+      expect(overviewKpis(StudioMode.integration, executes: false), [Kpi.pipelines]);
+      expect(overviewKpis(StudioMode.all, executes: false), [Kpi.processes, Kpi.decisions, Kpi.agents]);
+    });
+  });
+
   group('first run steps per mode', () {
     List<String> keys(StudioMode m, {int processes = 0, int agents = 0, int pipelines = 0, int runs = 0, bool connected = true, bool executes = true}) =>
         firstRunStepsFor(m, connected: connected, processes: processes, agents: agents, pipelines: pipelines, runs: runs, executes: executes).map((s) => s.navKey).toList();

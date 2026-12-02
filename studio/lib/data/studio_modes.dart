@@ -66,6 +66,21 @@ enum StudioMode {
   bool shows(String key) => navKeys == null || common.contains(key) || navKeys!.contains(key);
 }
 
+/// A figure on the overview.
+enum Kpi { processes, decisions, agents, skills, pipelines, runs, tasks }
+
+/// The figures the overview shows in [mode], in order. Everything keeps the original four; each mode shows its own kinds, then runs.
+/// [executes] false (a design-only server) drops the ones that need execution.
+List<Kpi> overviewKpis(StudioMode mode, {bool executes = true}) {
+  final all = switch (mode) {
+    StudioMode.all => [Kpi.processes, Kpi.decisions, Kpi.agents, Kpi.tasks],
+    StudioMode.agent => [Kpi.agents, Kpi.skills, Kpi.runs, Kpi.tasks],
+    StudioMode.process => [Kpi.processes, Kpi.decisions, Kpi.runs, Kpi.tasks],
+    StudioMode.integration => [Kpi.pipelines, Kpi.runs],
+  };
+  return [for (final k in all) if (executes || (k != Kpi.runs && k != Kpi.tasks)) k];
+}
+
 /// The mode named [name] (as stored by [StudioMode.name]), or null for anything else, so an old or edited value is ignored.
 StudioMode? studioModeFromName(String? name) {
   if (name == null) return null;
