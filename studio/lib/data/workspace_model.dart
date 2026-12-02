@@ -544,7 +544,15 @@ class TemplateParam {
 
 /// A starter template: what it is, which secrets it needs, and the parameters to ask for.
 class TemplateInfo {
-  const TemplateInfo({required this.id, required this.name, required this.description, required this.params, required this.secrets});
+  const TemplateInfo({
+    required this.id,
+    required this.name,
+    required this.description,
+    required this.params,
+    required this.secrets,
+    this.category,
+    this.modes = const [],
+  });
 
   factory TemplateInfo.fromJson(Map<String, dynamic> j) => TemplateInfo(
         id: '${j['id'] ?? ''}',
@@ -555,6 +563,8 @@ class TemplateInfo {
             if (p is Map) TemplateParam.fromJson(Map<String, dynamic>.from(p)),
         ],
         secrets: [for (final s in (j['secrets'] is List ? j['secrets'] as List : const [])) '$s'],
+        category: j['category'] is String ? j['category'] as String : null,
+        modes: [for (final m in (j['modes'] is List ? j['modes'] as List : const [])) '$m'],
       );
 
   final String id;
@@ -562,6 +572,11 @@ class TemplateInfo {
   final String description;
   final List<TemplateParam> params;
   final List<String> secrets;
+
+  /// Optional grouping and mode names (`agent`, `process`, `integration`) a newer server may send; Studio guesses from the id when
+  /// they are absent.
+  final String? category;
+  final List<String> modes;
 
   /// Per-parameter problems for [values] (parameter name to text); empty when the form can be sent.
   Map<String, String> problems(Map<String, String> values) => {

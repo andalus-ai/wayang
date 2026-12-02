@@ -4,9 +4,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../data/api_client.dart';
+import '../../data/studio_modes.dart';
 import '../../models/wayang.dart';
 import '../../design_system/wds.dart';
 import '../../providers/app_providers.dart';
+import '../shell/mode_picker.dart';
 
 WdsExecutionStatus dashboardRunStatus(RunStatus status) => switch (status) {
       RunStatus.running => WdsExecutionStatus.running,
@@ -24,25 +26,10 @@ Color runStatusColor(RunStatus status) => switch (status) {
       RunStatus.cancelled => AppColors.textMutedDark,
     };
 
-/// One step of the first-run guide on the overview.
-class FirstRunStep {
-  const FirstRunStep(this.title, this.detail, this.done, this.navKey);
-  final String title;
-  final String detail;
-  final bool done;
-  final String navKey;
-}
-
-/// The guide for someone new: connect, design a process, run it. [connected] means at least one overview request succeeded.
+/// The guide for someone new in the full workspace: connect, design a process, run it ([firstRunStepsFor] has the other modes).
 /// A design-only server has no "run" step. Empty when everything is done (the guide then disappears).
-List<FirstRunStep> firstRunSteps({required bool connected, required int processes, required int runs, bool executes = true}) {
-  final steps = [
-    FirstRunStep('Connect to a server', 'Set the API address and key in Settings.', connected, 'settings'),
-    FirstRunStep('Design a process', 'Open the process designer and draw a first flow.', processes > 0, 'bpmn'),
-    if (executes) FirstRunStep('Run it', 'Start a run and follow it in Runs.', runs > 0, 'runs'),
-  ];
-  return steps.every((s) => s.done) ? const [] : steps;
-}
+List<FirstRunStep> firstRunSteps({required bool connected, required int processes, required int runs, bool executes = true}) =>
+    firstRunStepsFor(StudioMode.all, connected: connected, processes: processes, agents: 0, pipelines: 0, runs: runs, executes: executes);
 
 /// Compose-mode overview. Every metric and activity item comes from the API;
 /// refresh revalidates the same providers used by the rest of Studio.
@@ -152,15 +139,21 @@ class DashboardScreen extends ConsumerWidget {
               ),
               const SizedBox(height: 16),
             ],
+            if (ref.watch(studioModeProvider) == null) ...[const ModeWelcome(), const SizedBox(height: 16)],
             Builder(builder: (context) {
-              final steps = firstRunSteps(
+              final mode = ref.watch(effectiveModeProvider);
+              final pipelines = mode == StudioMode.integration ? ref.watch(definitionsProvider(DefinitionKind.pipeline)) : null;
+              final steps = firstRunStepsFor(
+                mode,
                 connected: runs.hasValue || tasks.hasValue || processes.hasValue || decisions.hasValue || agents.hasValue,
                 processes: processes.valueOrNull?.length ?? 0,
+                agents: agents.valueOrNull?.length ?? 0,
+                pipelines: pipelines?.valueOrNull?.length ?? 0,
                 runs: runs.valueOrNull?.length ?? 0,
                 executes: ref.watch(executesProvider).maybeWhen(data: (v) => v, orElse: () => true),
               );
               // Wait for the answers so the guide does not flash up while the counts are still loading.
-              if (steps.isEmpty || processes.isLoading || runs.isLoading) return const SizedBox.shrink();
+              if (steps.isEmpty || processes.isLoading || runs.isLoading || agents.isLoading || (pipelines?.isLoading ?? false)) return const SizedBox.shrink();
               return Padding(
                 padding: const EdgeInsets.only(bottom: 16),
                 child: WdsSurface(
@@ -182,6 +175,15 @@ class DashboardScreen extends ConsumerWidget {
                           trailing: step.done ? null : const Icon(Icons.chevron_right_rounded),
                           onTap: step.done ? null : () => ref.read(selectedNavKeyProvider.notifier).state = step.navKey,
                         ),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: TextButton.icon(
+                          key: const ValueKey('start-from-template'),
+                          onPressed: () => ref.read(selectedNavKeyProvider.notifier).state = 'workspace',
+                          icon: const Icon(Icons.dashboard_customize_outlined, size: 18),
+                          label: const Text('Or start from a template (Workspace)'),
+                        ),
+                      ),
                     ],
                   ),
                 ),

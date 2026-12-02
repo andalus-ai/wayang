@@ -266,6 +266,36 @@ class _NodeInspectorState extends ConsumerState<_NodeInspector> {
 
   /// A dropdown of published/draft definition ids of [kind]; keeps an unknown current value selectable so a
   /// reference to a not-yet-listed definition is never silently dropped.
+  /// The agent a step runs, from every project: "Name · Project", the current project's agents first. A saved agent in another
+  /// project works the same (it is referred to by id), which is how one saved project serves as a sub-agent of another process.
+  FieldBuilder _agentPicker() {
+    return (context, value, onChanged) => Consumer(builder: (context, ref, _) {
+          final list = ref.watch(agentChoicesProvider);
+          return list.when(
+            loading: () => const LinearProgressIndicator(minHeight: 2),
+            error: (e, _) => Text('$e', style: const TextStyle(fontSize: 11, color: AppColors.danger)),
+            data: (items) {
+              final ids = items.map((d) => d.id).toList();
+              final current = value is String ? value : null;
+              if (value != null && value is! String) {
+                return const Text('Inline spec — edit it in the Agents editor.', style: TextStyle(fontSize: 11, color: AppColors.textMutedDark));
+              }
+              return DropdownButtonFormField<String>(
+                key: ValueKey('agent-$current'),
+                value: current,
+                isExpanded: true,
+                decoration: const InputDecoration(isDense: true, hintText: 'Select an agent (any project)'),
+                items: [
+                  for (final d in items) DropdownMenuItem(value: d.id, child: Text(d.label, overflow: TextOverflow.ellipsis)),
+                  if (current != null && !ids.contains(current)) DropdownMenuItem(value: current, child: Text('$current (not found)')),
+                ],
+                onChanged: onChanged,
+              );
+            },
+          );
+        });
+  }
+
   FieldBuilder _definitionPicker(DefinitionKind kind) {
     return (context, value, onChanged) => Consumer(builder: (context, ref, _) {
           final list = ref.watch(definitionsProvider(kind));
@@ -384,7 +414,7 @@ class _NodeInspectorState extends ConsumerState<_NodeInspector> {
             advancedKeys: _policyKeys,
             overrides: {
               if (node.type == BpmnElementType.businessRuleTask) 'model': _definitionPicker(DefinitionKind.decision),
-              if (node.type == BpmnElementType.agentTask) 'agent': _definitionPicker(DefinitionKind.agent),
+              if (node.type == BpmnElementType.agentTask) 'agent': _agentPicker(),
               if (node.type == BpmnElementType.businessRuleTask) 'inputs': mappingFieldBuilder(output: false, nodeId: node.id, props: node.properties, decisionInputs: true),
               if (node.type == BpmnElementType.serviceTask) 'inputMapping': mappingFieldBuilder(output: false, nodeId: node.id, props: node.properties),
               if (node.type == BpmnElementType.serviceTask) 'outputMapping': mappingFieldBuilder(output: true, nodeId: node.id, props: node.properties),

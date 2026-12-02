@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme.dart';
+import '../../data/studio_modes.dart';
 import '../../design_system/navigation.dart';
 import '../../design_system/components.dart';
 import '../../plugins/plugin.dart';
@@ -18,6 +19,7 @@ import '../projects/projects_screen.dart';
 import '../runs/runs_screen.dart';
 import '../channels/channels_screen.dart';
 import '../mapper/mapper_screen.dart';
+import 'mode_picker.dart';
 import '../mcp/mcp_screen.dart';
 import '../secrets/secrets_screen.dart';
 import '../workspace/config_screen.dart';
@@ -99,7 +101,8 @@ class AppShell extends ConsumerWidget {
     final plugins = ref.watch(pluginRegistryProvider);
     // Until the answer arrives (or when the server is older) everything is shown; a design-only server hides what it would refuse.
     final executes = ref.watch(executesProvider).maybeWhen(data: (v) => v, orElse: () => true);
-    final navItems = _buildNavItems(plugins).where((n) => executes || !_executionKeys.contains(n.key)).toList();
+    final mode = ref.watch(effectiveModeProvider);
+    final navItems = _buildNavItems(plugins).where((n) => (executes || !_executionKeys.contains(n.key)) && mode.shows(n.key)).toList();
     final selectedKey = ref.watch(selectedNavKeyProvider);
     final selectedIndex = navItems.indexWhere((n) => n.key == selectedKey);
     final effectiveIndex = selectedIndex >= 0 ? selectedIndex : 0;
@@ -151,7 +154,7 @@ class AppShell extends ConsumerWidget {
       bottomNavigationBar: compact
           ? WdsCompactNavigationBar(
               items: [
-                for (final key in _compactVisibleKeys)
+                for (final key in compactKeys(mode))
                   for (final item in navItems.where((item) => item.key == key))
                     WdsNavigationItem(key: item.key, label: item.label, icon: item.icon),
               ],
@@ -165,7 +168,8 @@ class AppShell extends ConsumerWidget {
   }
 }
 
-const _compactVisibleKeys = ['dashboard', 'bpmn', 'runs', 'tasks', 'settings'];
+/// The sections on the compact bottom bar: the mode's own first section in place of the process designer.
+List<String> compactKeys(StudioMode mode) => ['dashboard', mode.startKey ?? 'bpmn', 'runs', 'tasks', 'settings'];
 
 class _TopBar extends ConsumerWidget {
   const _TopBar({required this.title, required this.onGoTo});
@@ -194,12 +198,7 @@ class _TopBar extends ConsumerWidget {
             ),
           ),
           const SizedBox(width: 10),
-          const WdsBadge(
-            label: 'COMPOSE',
-            tone: WdsBadgeTone.brand,
-            dense: true,
-            icon: Icons.edit_note_rounded,
-          ),
+          const ModeMenuButton(),
           const SizedBox(width: 10),
           if (MediaQuery.sizeOf(context).width >= 680)
             Flexible(
