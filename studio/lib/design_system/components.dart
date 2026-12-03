@@ -56,7 +56,7 @@ class WdsBadge extends StatelessWidget {
       return switch (tone) {
         WdsBadgeTone.neutral => theme.colorScheme.onSurface.withValues(alpha: 0.72),
         WdsBadgeTone.brand => const Color(0xFF5746C8),
-        WdsBadgeTone.success => const Color(0xFF167A45),
+        WdsBadgeTone.success => const Color(0xFF136B3C), // 5.2:1 on the tinted badge (the lighter 167A45 gave 4.35:1)
         WdsBadgeTone.warning => const Color(0xFF855400),
         WdsBadgeTone.danger => const Color(0xFFB4233C),
         WdsBadgeTone.info => const Color(0xFF145EA8),
@@ -111,10 +111,15 @@ class WdsButton extends StatelessWidget {
               child: CircularProgressIndicator(strokeWidth: 2),
             ),
           )
-        : Row(mainAxisSize: MainAxisSize.min, children: [
-            if (icon != null) ...[Icon(icon, size: 16), const SizedBox(width: WdsSpacing.sm)],
-            Text(label),
-          ]);
+        // Without an icon the label is the button's child itself, so it wraps inside the width the button is given (a header at a
+        // narrow width or a large text scale) instead of running out of a Row.
+        : icon == null
+            ? Text(label, textAlign: TextAlign.center)
+            : Row(mainAxisSize: MainAxisSize.min, children: [
+                Icon(icon, size: 16),
+                const SizedBox(width: WdsSpacing.sm),
+                Text(label),
+              ]);
     final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(WdsRadius.md));
     final button = switch (variant) {
       WdsButtonVariant.primary => FilledButton(onPressed: isLoading ? null : onPressed,
@@ -138,7 +143,7 @@ class WdsIconButton extends StatelessWidget {
   final VoidCallback? onPressed;
   final bool selected;
   @override
-  Widget build(BuildContext context) => IconButton(tooltip: tooltip, onPressed: onPressed, isSelected: selected, icon: Icon(icon));
+  Widget build(BuildContext context) => IconButton(tooltip: tooltip, onPressed: onPressed, isSelected: selected, icon: Icon(icon, semanticLabel: tooltip));
 }
 
 /// Shared page/section heading with optional supporting text and actions.
