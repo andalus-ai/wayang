@@ -140,39 +140,37 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
 
-      await tester.pumpWidget(
-        MediaQuery(
+      await tester.pumpWidget(MaterialApp(
+        theme: ThemeData(useMaterial3: true),
+        home: MediaQuery(
           data: const MediaQueryData(size: Size(320, 900), textScaler: TextScaler.linear(2)),
-          child: MaterialApp(
-            theme: ThemeData(useMaterial3: true),
-            home: Scaffold(
-              body: SingleChildScrollView(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    WdsPageHeader(
-                      title: 'Customer onboarding automation',
-                      description: 'Design and manage reusable customer onboarding workflows.',
-                      actions: [
-                        WdsButton(label: 'Create workflow', onPressed: () {}),
-                      ],
-                    ),
-                    const SizedBox(height: 24),
-                    WdsSectionHeader(
-                      title: 'Execution history',
-                      description: 'Review recent workflow executions.',
-                      actions: [
-                        WdsButton(label: 'Refresh history', onPressed: () {}),
-                      ],
-                    ),
-                  ],
-                ),
+          child: Scaffold(
+            body: SingleChildScrollView(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  WdsPageHeader(
+                    title: 'Customer onboarding automation',
+                    description: 'Design and manage reusable customer onboarding workflows.',
+                    actions: [
+                      WdsButton(label: 'Create workflow', onPressed: () {}),
+                    ],
+                  ),
+                  const SizedBox(height: 24),
+                  WdsSectionHeader(
+                    title: 'Execution history',
+                    description: 'Review recent workflow executions.',
+                    actions: [
+                      WdsButton(label: 'Refresh history', onPressed: () {}),
+                    ],
+                  ),
+                ],
               ),
             ),
           ),
         ),
-      );
+      ));
 
       expect(find.text('Customer onboarding automation'), findsOneWidget);
       expect(find.text('Execution history'), findsOneWidget);
