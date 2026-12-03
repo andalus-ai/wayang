@@ -198,8 +198,12 @@ public final class JdbcGraphStore implements GraphStore {
                         }
                     }
                     if (!exhausted && scannedCandidates >= MAX_TRAVERSAL_CANDIDATES) {
-                        throw new tech.kayys.wayang.rag.RagException(
-                                "graph traversal resource budget exceeded");
+                        // Distinguish an exactly-full final page from work that remains beyond the hard scan cap.
+                        if (!adjacentIds(connection, query, current.entityId(), afterId, 1).isEmpty()) {
+                            throw new tech.kayys.wayang.rag.RagException(
+                                    "graph traversal resource budget exceeded");
+                        }
+                        exhausted = true;
                     }
                 }
             }
