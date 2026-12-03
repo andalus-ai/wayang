@@ -25,6 +25,7 @@ class ProjectDependencyGraphReferencesTest {
     private static Map<String, Object> bundle(boolean includeSkill) {
         Map<String, Object> root = (Map<String, Object>) Json.read(PublishTest.bundle(false, true, "References"));
         List<Object> definitions = (List<Object>) root.get("definitions");
+        definitions.removeIf(d -> d instanceof Map<?, ?> x && "AGENT".equals(x.get("kind"))); // this test defines its own helper
 
         Map<String, Object> agent = new LinkedHashMap<>();
         agent.put("id", "helper");
