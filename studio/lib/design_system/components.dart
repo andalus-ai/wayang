@@ -102,11 +102,19 @@ class WdsButton extends StatelessWidget {
   final bool isLoading, expand;
   @override
   Widget build(BuildContext context) {
-    final child = isLoading ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-      : Row(mainAxisSize: MainAxisSize.min, children: [
-          if (icon != null) ...[Icon(icon, size: 16), const SizedBox(width: WdsSpacing.sm)],
-          Text(label),
-        ]);
+    final child = isLoading
+        ? Semantics(
+            label: label,
+            child: const SizedBox(
+              width: 16,
+              height: 16,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
+          )
+        : Row(mainAxisSize: MainAxisSize.min, children: [
+            if (icon != null) ...[Icon(icon, size: 16), const SizedBox(width: WdsSpacing.sm)],
+            Text(label),
+          ]);
     final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(WdsRadius.md));
     final button = switch (variant) {
       WdsButtonVariant.primary => FilledButton(onPressed: isLoading ? null : onPressed,
