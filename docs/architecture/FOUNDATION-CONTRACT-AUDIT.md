@@ -239,10 +239,7 @@ Do not replace all current models in one migration. Introduce compatible seams i
 1. **Document immutability and envelope compatibility** — deep immutable snapshots and regression coverage are implemented; canonical envelope/API-version persistence remains follow-up work.
 2. **First-class project association** — existing project association is retained and project-reference integrity is being hardened across drafts and published versions (see the dedicated M1.2 change).
 3. **Extensible document-kind registry** — initial descriptor/provider/registry contract is implemented; next add string-keyed persistence and explicit legacy migration/unknown-type behavior. Schema validation is available through the registry; per-kind compiler adapters and migrations remain future contributions.
-4. **Neutral node/port descriptor SPI**
-   - retain `NodeCatalog` as the BPMN catalog;
-   - add descriptor registry and typed ports;
-   - implement advisory versus blocking missing-input diagnostics.
+4. **Neutral node/port descriptor SPI** — descriptor, typed-port, provider and registry foundations are implemented; BPMN `NodeCatalog` remains the source of BPMN metadata. Studio palette integration and graph-level port validation remain follow-up work.
 5. **Capability-pack and designer contribution contract**
    - define pack manifest, version compatibility and Studio extension metadata;
    - do not yet implement dynamic remote plugin installation.
@@ -274,7 +271,7 @@ Do not replace all current models in one migration. Introduce compatible seams i
 - Moving Gamelan, Andalus or Iket responsibilities into Wayang's neutral core.
 - Changing Community edition into a distributed deployment.
 
-The next foundation slice is **M1.4 — neutral node and typed-port descriptor registry**. It should reuse the same trusted capability-pack discovery boundary, define stable node type IDs and schema references, and keep BPMN's existing `NodeCatalog` as a BPMN-specific implementation rather than replacing it with a universal canvas catalog.
+M1.4 has established the neutral node and typed-port descriptor registry foundation (see §10). The next foundation slice is **M1.5 — capability-pack and mode registry**, including designer contributions and explicit domain validator/compiler bindings. Continue to keep BPMN's existing `NodeCatalog` as a BPMN-specific implementation rather than replacing it with a universal canvas catalog.
 
 
 ## 9. Extension ecosystem dependency
