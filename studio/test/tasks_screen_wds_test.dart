@@ -42,7 +42,7 @@ void main() {
     ));
     await tester.pumpAndSettle();
     expect(find.text('Nothing waiting'), findsOneWidget);
-    expect(find.textContaining('human task'), findsOneWidget);
+    expect(find.textContaining('A task appears here'), findsOneWidget);
     final c = ProviderScope.containerOf(tester.element(find.byType(TasksScreen)));
     await tester.tap(find.byKey(const ValueKey('tasks-open-runs')));
     await tester.pump();
