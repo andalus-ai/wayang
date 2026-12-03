@@ -28,6 +28,10 @@ class NodeDescriptorRegistryTest {
             assertEquals(NodeCatalog.entry(element).configSchema(), descriptor.configSchema());
             assertEquals(element.isWait(), descriptor.attributes().get("waits"));
         }
+        assertEquals(NodePortDescriptor.Cardinality.SINGLE,
+                registry.require("wayang.bpmn/start-event").ports().getFirst().cardinality());
+        assertEquals(NodePortDescriptor.Cardinality.MANY,
+                registry.require("wayang.bpmn/exclusive-gateway").ports().getFirst().cardinality());
     }
 
     @Test
