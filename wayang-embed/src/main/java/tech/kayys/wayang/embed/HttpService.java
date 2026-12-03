@@ -290,7 +290,7 @@ public final class HttpService implements AutoCloseable {
                     f.put("traceId", ex.getAttribute("traceId"));
                 }
                 f.put("method", m);
-                f.put("path", path.length() > 200 ? path.substring(0, 200) : path);
+                f.put("path", logPath(path));
                 f.put("status", status);
                 f.put("durationMs", took / 1_000_000);
                 log("info", "request", f);
@@ -725,5 +725,21 @@ public final class HttpService implements AutoCloseable {
         } catch (java.net.UnknownHostException e) {
             throw new IllegalArgumentException("Cannot resolve the bind address");
         }
+    }
+
+    /**
+     * The path as written to the access log. A task token (a capability to complete a task) and a webhook name are not logged:
+     * {@code /v1/tasks/<token>/complete} becomes {@code /v1/tasks/{token}/complete} and {@code /hooks/<name>} becomes
+     * {@code /hooks/{hook}}. Anything else is kept, cut to 200 characters.
+     */
+    static String logPath(String path) {
+        String p = path;
+        if (p.startsWith("/v1/tasks/")) {
+            int next = p.indexOf('/', "/v1/tasks/".length());
+            p = "/v1/tasks/{token}" + (next < 0 ? "" : p.substring(next));
+        } else if (p.startsWith("/hooks/")) {
+            p = "/hooks/{hook}";
+        }
+        return p.length() > 200 ? p.substring(0, 200) : p;
     }
 }
