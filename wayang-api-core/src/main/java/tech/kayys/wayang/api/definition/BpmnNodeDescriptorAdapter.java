@@ -36,6 +36,7 @@ final class BpmnNodeDescriptorAdapter {
             }
             Map<String, Object> attributes = new LinkedHashMap<>();
             attributes.put("waits", entry.waits());
+            attributes.put("defaultExecutorType", element.defaultExecutorType());
             attributes.put("description", entry.description());
             attributes.put("category", entry.category());
             attributes.put("legacyMaxIncoming", entry.maxIncoming());
@@ -45,7 +46,7 @@ final class BpmnNodeDescriptorAdapter {
                     "1.0.0",
                     entry.label(),
                     "bpmn",
-                    element.defaultExecutorType(),
+                    "wayang-bpmn",
                     entry.type(),
                     entry.configSchema(),
                     ports,
