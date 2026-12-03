@@ -245,7 +245,7 @@ class _BpmnToolbar extends ConsumerWidget {
             icon: Icon(Icons.redo_rounded, size: 18, color: state.canRedo ? AppColors.textSecondaryDark : AppColors.textMutedDark.withValues(alpha: 0.4)),
             onPressed: state.canRedo ? controller.redo : null,
           ),
-          const Spacer(),
+          const SizedBox(width: 24),
           IconButton(
             tooltip: 'Debug a run of this process',
             icon: Icon(Icons.bug_report_outlined, size: 18, color: ref.watch(bpmnDebugOpenProvider) ? AppColors.primaryBright : AppColors.textSecondaryDark),
