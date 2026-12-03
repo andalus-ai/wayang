@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:wayang_studio/design_system/wds.dart';
 import 'package:wayang_studio/features/tasks/tasks_screen.dart';
 import 'package:wayang_studio/models/wayang.dart';
+import 'package:wayang_studio/providers/app_providers.dart' show selectedNavKeyProvider;
 
 void main() {
   testWidgets('Tasks uses WDS inbox controls and semantic task badges', (tester) async {
@@ -32,5 +33,19 @@ void main() {
     expect(find.byType(WdsBadge), findsNWidgets(2));
     expect(find.byType(WdsButton), findsNWidgets(2));
     expect(find.text('OVERDUE'), findsOneWidget);
+  });
+
+  testWidgets('an empty inbox says when tasks appear and links to Runs', (tester) async {
+    await tester.pumpWidget(ProviderScope(
+      overrides: [tasksProvider.overrideWith((ref) async => <TaskView>[])],
+      child: const MaterialApp(home: Scaffold(body: TasksScreen())),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('Nothing waiting'), findsOneWidget);
+    expect(find.textContaining('human task'), findsOneWidget);
+    final c = ProviderScope.containerOf(tester.element(find.byType(TasksScreen)));
+    await tester.tap(find.byKey(const ValueKey('tasks-open-runs')));
+    await tester.pump();
+    expect(c.read(selectedNavKeyProvider), 'runs');
   });
 }

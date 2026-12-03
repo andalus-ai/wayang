@@ -133,6 +133,15 @@ class RunsScreen extends ConsumerWidget {
     final selected = ref.watch(selectedRunIdProvider);
     final query = ref.watch(_runQueryProvider);
     final statusFilter = ref.watch(_runStatusFilterProvider);
+    final requested = ref.watch(startRunRequestProvider);
+    if (requested != null) {
+      // Asked from another screen (the designer after a publish): open the start dialog once, with that process chosen.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!context.mounted || ref.read(startRunRequestProvider) == null) return;
+        ref.read(startRunRequestProvider.notifier).state = null;
+        _startDialog(context, ref, preselect: requested);
+      });
+    }
     return Padding(
       padding: const EdgeInsets.all(20),
       child: Column(
@@ -234,11 +243,12 @@ class RunsScreen extends ConsumerWidget {
     );
   }
 
-  Future<void> _startDialog(BuildContext context, WidgetRef ref) async {
+  Future<void> _startDialog(BuildContext context, WidgetRef ref, {String? preselect}) async {
+    if (preselect != null) ref.invalidate(definitionsProvider(DefinitionKind.process)); // a process published a moment ago must show as published
     final processes = await ref.read(definitionsProvider(DefinitionKind.process).future).catchError((Object _) => <DefinitionSummary>[]);
     if (!context.mounted) return;
     final published = processes.where((p) => p.isPublished).toList();
-    String? processId = published.isEmpty ? null : published.first.id;
+    String? processId = published.isEmpty ? null : published.where((p) => p.id == preselect).firstOrNull?.id ?? published.first.id;
     final input = TextEditingController(text: '{}');
     String? error;
     var starting = false; // guards against a double click starting two runs
