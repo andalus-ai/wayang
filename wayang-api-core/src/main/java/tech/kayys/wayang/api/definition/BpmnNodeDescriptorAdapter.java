@@ -27,12 +27,12 @@ final class BpmnNodeDescriptorAdapter {
             if (entry.maxIncoming() > 0) {
                 ports.add(new NodePortDescriptor("control.in", NodePortDescriptor.Direction.INPUT,
                         CONTROL_FLOW_SCHEMA, false, false, NodePortDescriptor.MissingInputPolicy.ADVISORY,
-                        NodePortDescriptor.Cardinality.MANY, entry.maxIncoming(), false));
+                        (entry.maxIncoming() == 1 ? NodePortDescriptor.Cardinality.SINGLE : NodePortDescriptor.Cardinality.MANY), entry.maxIncoming(), false));
             }
             if (entry.maxOutgoing() > 0) {
                 ports.add(new NodePortDescriptor("control.out", NodePortDescriptor.Direction.OUTPUT,
                         CONTROL_FLOW_SCHEMA, false, false, NodePortDescriptor.MissingInputPolicy.ADVISORY,
-                        NodePortDescriptor.Cardinality.MANY, entry.maxOutgoing(), false));
+                        (entry.maxOutgoing() == 1 ? NodePortDescriptor.Cardinality.SINGLE : NodePortDescriptor.Cardinality.MANY), entry.maxOutgoing(), false));
             }
             Map<String, Object> attributes = new LinkedHashMap<>();
             attributes.put("waits", entry.waits());
