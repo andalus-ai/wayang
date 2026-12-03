@@ -89,7 +89,7 @@ class ProjectDependencyGraphReferencesTest {
             Map<?, ?> ref = (Map<?, ?>) value;
             return "helper".equals(ref.get("from")) && "AGENT_TOOL".equals(ref.get("type"))
                     && "http".equals(ref.get("to")) && "CONNECTOR_TYPE".equals(ref.get("toKind"))
-                    && "lookup".equals(ref.get("tool"));
+                    && "lookup".equals(ref.get("binding"));
         }), external.toString());
         assertTrue(((List<?>) graph.get("unresolvedReferences")).isEmpty());
 
