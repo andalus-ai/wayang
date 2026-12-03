@@ -280,3 +280,21 @@ The next foundation slice is **M1.4 — neutral node and typed-port descriptor r
 ## 9. Extension ecosystem dependency
 
 The neutral node/port descriptor, document-kind registry, capability-pack contract and deterministic artifact lock are also the foundation for a future collaborator marketplace. The detailed target architecture is documented in [Extension Platform and Collaborator Marketplace](EXTENSION-PLATFORM-AND-MARKETPLACE.md). Reuse the existing runtime plugin/extension contracts; do not create a second plugin manager or marketplace-specific component identity system.
+
+
+## 10. M1.4 — neutral node and typed-port registry
+
+**Implementation status: foundation implemented on the M1.4 branch; verification pending.**
+
+The new wayang-api-core contracts are:
+
+- NodeDescriptor: stable namespaced typeId, semantic descriptorVersion, domain, capability-pack attribution, legacy alias, config schema, ports and immutable editor/domain attributes.
+- NodePortDescriptor: direction, schema reference, required/optional, nullable, single/many cardinality, connection limit, streaming flag and explicit missing-input policy.
+- NodeDescriptorProvider / NodeDescriptorRegistry: trusted ServiceLoader contribution boundary with deterministic duplicate provider/type rejection.
+- BpmnNodeDescriptorAdapter: compatibility projection of the existing BPMN NodeCatalog into neutral descriptors. The BPMN catalog and ElementType remain authoritative for BPMN graph rules, wait behavior and execution mapping.
+
+Required data inputs default to ADVISORY; BLOCKING is explicit and cannot be assigned to an optional input. Configuration schemas remain independent from graph ports. The descriptor registry does not execute nodes, validate domain-specific graph topology, resolve schema references, or imply runtime placement.
+
+**Not yet implemented:** Studio palette consumption of the neutral registry, schema-reference resolution/compatibility checks, graph-level port validation, domain-specific node providers (Agent/ESB/Storage), and generated-runtime dependency resolution. The first-class Storage/File node remains a capability-pack contribution to be delivered in a later slice; this registry provides its contract seam without hard-coding a storage backend into core.
+
+Tests have been added for BPMN catalog adaptation, port semantics, duplicate rejection, immutable metadata and unknown type behavior. Build/test status is pending until the module test command is run.
