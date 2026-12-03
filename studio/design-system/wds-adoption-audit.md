@@ -112,4 +112,20 @@ Implemented on the M26-stacked branch:
 
 No further `StatusPill` migration is included. The GitHub code-search endpoint returned no indexed matches for that symbol, which is not sufficient evidence to claim there are no remaining callers. The M26 DMN change replaces its verified caller; any other caller requires a complete local source census before semantic remapping.
 
-The M26 CI run was still active when inspected. Its Andalus dependency-install job failed because Maven Central returned HTTP 429 while resolving `maven-enforcer-plugin:3.5.0`; this is an external rate-limit failure, not a Flutter/WDS compile result. The Studio job had progressed to `flutter test` and was still running at the last check. No overall CI pass is claimed.
+The M26 CI run's Andalus dependency-install job failed because Maven Central returned HTTP 429 while resolving `maven-enforcer-plugin:3.5.0`; this was an external rate-limit failure. The subsequent M27 CI run completed the Wayang Core adapter and Andalus jobs successfully, while the Java job failed during container initialization and the Studio job failed one new BPMN test: its default 800px test viewport caused the existing BPMN toolbar to overflow by 28px. The failure was in the test viewport, not in the WDS empty-state assertion. M28 explicitly sizes that test viewport to 1280px and expands the accessibility regression suite. No passing M28 result is claimed before its CI completes.
+
+
+## M28 follow-up — accessibility and responsive regression suite
+
+Implemented in the M28 WDS quality pass:
+
+- Navigation rail selected-state and accessible-label semantics remain covered.
+- WDS buttons are checked for accessible names and enabled/disabled semantics. Loading buttons now retain their action label in the semantics tree even while the visual child is a progress indicator.
+- Icon-only actions are checked for tooltip-derived accessible names.
+- Keyboard activation is exercised through Flutter's focus traversal and Enter key.
+- Page and section headings are exercised at a 320px viewport with 200% text scaling.
+- Semantic badge foreground/background contrast is measured in both light and dark themes against a 4.5:1 WCAG AA text threshold.
+- Light-theme badge tones now use darker semantic foreground colors; dark-theme tones retain their dark-surface palette.
+- The M27 BPMN empty-state test uses an explicit wide viewport so it tests the empty-state contract without coupling it to the existing BPMN toolbar's compact-width behavior.
+
+This is a focused component contract suite, not a claim of full WCAG certification. It does not replace manual assistive-technology testing, visual review, or a full-screen responsive audit. No Flutter format/analyzer/test result is claimed until CI completes.
