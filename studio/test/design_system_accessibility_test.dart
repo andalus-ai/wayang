@@ -189,6 +189,8 @@ void main() {
         );
         await tester.pumpWidget(MaterialApp(
           theme: theme,
+          // the second pump switches theme: without this MaterialApp animates from the first one and the badges still use its colours
+          themeAnimationDuration: Duration.zero,
           home: Scaffold(
             body: Wrap(
               children: [
