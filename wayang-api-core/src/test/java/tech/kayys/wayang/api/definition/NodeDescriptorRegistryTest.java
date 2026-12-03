@@ -24,7 +24,8 @@ class NodeDescriptorRegistryTest {
             NodeDescriptor descriptor = registry.require(
                     "wayang.bpmn/" + element.name().toLowerCase(java.util.Locale.ROOT).replace('_', '-'));
             assertEquals(element.name(), descriptor.legacyType());
-            assertEquals(element.defaultExecutorType(), descriptor.capabilityPack());
+            assertEquals("wayang-bpmn", descriptor.capabilityPack());
+            assertEquals(element.defaultExecutorType(), descriptor.attributes().get("defaultExecutorType"));
             assertEquals(NodeCatalog.entry(element).configSchema(), descriptor.configSchema());
             assertEquals(element.isWait(), descriptor.attributes().get("waits"));
         }
