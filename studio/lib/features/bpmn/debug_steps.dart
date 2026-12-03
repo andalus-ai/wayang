@@ -53,3 +53,15 @@ enum PlaybackSpeed {
   /// The next speed, wrapping from the fastest to the slowest.
   PlaybackSpeed get next => PlaybackSpeed.values[(index + 1) % PlaybackSpeed.values.length];
 }
+
+/// What node [nodeId] produced in a run. The engine stores a node's outputs as run variables named "<nodeId>.<name>"; this returns
+/// them keyed by <name>. [nodeIds] are the other nodes of the run: a key that belongs to a longer id that starts with this one (node
+/// "a" and node "a.b") is left to that node.
+Map<String, Object?> nodeOutputs(Map<String, dynamic> variables, String nodeId, {Iterable<String> nodeIds = const []}) {
+  final prefix = '$nodeId.';
+  final longer = [for (final n in nodeIds) if (n.length > nodeId.length && n.startsWith(prefix)) '$n.'];
+  return {
+    for (final e in variables.entries)
+      if (e.key.startsWith(prefix) && e.key.length > prefix.length && !longer.any(e.key.startsWith)) e.key.substring(prefix.length): e.value,
+  };
+}

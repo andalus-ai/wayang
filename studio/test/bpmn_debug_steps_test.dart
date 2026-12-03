@@ -75,4 +75,18 @@ void main() {
     expect(PlaybackSpeed.slow.next, PlaybackSpeed.normal);
     expect(PlaybackSpeed.fast.next, PlaybackSpeed.slow);
   });
+
+  test('a node\'s output is the variables the engine stored under its id', () {
+    final vars = {'amount': 5, 'review.verdict': 'ok', 'review.score': 0.9, 'approve.by': 'ann', 'review': 'not an output'};
+    expect(nodeOutputs(vars, 'review'), {'verdict': 'ok', 'score': 0.9});
+    expect(nodeOutputs(vars, 'approve'), {'by': 'ann'});
+    expect(nodeOutputs(vars, 'end'), isEmpty);
+  });
+
+  test('an id that is a prefix of another leaves that other node its keys', () {
+    final vars = {'a.x': 1, 'a.b.y': 2};
+    expect(nodeOutputs(vars, 'a'), {'x': 1, 'b.y': 2}, reason: 'without knowing the other node it cannot tell');
+    expect(nodeOutputs(vars, 'a', nodeIds: ['a', 'a.b']), {'x': 1});
+    expect(nodeOutputs(vars, 'a.b', nodeIds: ['a', 'a.b']), {'y': 2});
+  });
 }

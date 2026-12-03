@@ -219,7 +219,18 @@ class _BpmnDebugPanelState extends ConsumerState<BpmnDebugPanel> {
           const SizedBox(width: 14),
           Expanded(
             child: ListView(children: [
-              const PanelSectionLabel('Variables'),
+              if (cur != null) ...[
+                PanelSectionLabel('Output of $cur'),
+                Builder(builder: (_) {
+                  final out = nodeOutputs(r.variables, cur, nodeIds: _steps.executed);
+                  return out.isEmpty
+                      ? const Text('This node stored no output.', key: ValueKey('debug-node-no-output'), style: TextStyle(fontSize: 12))
+                      : SelectableText(const JsonEncoder.withIndent('  ').convert(out),
+                          key: const ValueKey('debug-node-output'), style: const TextStyle(fontFamily: 'monospace', fontSize: 11));
+                }),
+                const SizedBox(height: 10),
+              ],
+              const PanelSectionLabel('All variables'),
               SelectableText(const JsonEncoder.withIndent('  ').convert(r.variables), style: const TextStyle(fontFamily: 'monospace', fontSize: 11)),
             ]),
           ),

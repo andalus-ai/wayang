@@ -16,6 +16,7 @@ void main() {
     version: 1,
     status: RunStatus.completed,
     executedNodes: ['start', 'review', 'end'],
+    variables: {'amount': 5, 'review.verdict': 'ok'},
   );
 
   Future<ProviderContainer> open(WidgetTester tester) async {
@@ -86,5 +87,17 @@ void main() {
     expect(c.read(bpmnControllerProvider).highlight, {'start', 'review'});
     await tester.pump(const Duration(milliseconds: 400));
     expect(c.read(bpmnControllerProvider).highlight, {'start', 'review', 'end'});
+  });
+
+  testWidgets('the current step shows what that node stored, and says so when it stored nothing', (tester) async {
+    await open(tester);
+    expect(find.byKey(const ValueKey('debug-node-output')), findsNothing, reason: 'whole path: no single node');
+    await tester.tap(find.byTooltip('Next step')); // start
+    await tester.pump();
+    expect(find.byKey(const ValueKey('debug-node-no-output')), findsOneWidget);
+    await tester.tap(find.byTooltip('Next step')); // review
+    await tester.pump();
+    expect(find.text('OUTPUT OF REVIEW'), findsOneWidget); // section labels are upper-cased
+    expect(tester.widget<SelectableText>(find.byKey(const ValueKey('debug-node-output'))).data, contains('"verdict": "ok"'));
   });
 }
