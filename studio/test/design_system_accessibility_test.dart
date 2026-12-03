@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wayang_studio/design_system/wds.dart';
 
@@ -29,7 +30,6 @@ void main() {
 
       final semantics = tester.getSemantics(find.text('Home').first);
       expect(semantics.label, contains('Home'));
-      // containsSemantics does not name the flag enum, which newer Flutter versions renamed (SemanticsFlag is undefined there).
       expect(semantics, containsSemantics(isButton: true, isSelected: true));
     });
 
@@ -72,6 +72,171 @@ void main() {
       );
       expect((railContainer.decoration as BoxDecoration).color, surface);
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('buttons expose labels and enabled state to assistive technology', (tester) async {
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: Column(
+            children: [
+              WdsButton(label: 'Save workflow', onPressed: () {}),
+              WdsButton(label: 'Saving workflow', isLoading: true, onPressed: () {}),
+            ],
+          ),
+        ),
+      ));
+
+      expect(
+        tester.getSemantics(find.byType(FilledButton).first),
+        containsSemantics(isButton: true, isEnabled: true, label: 'Save workflow'),
+      );
+      expect(
+        tester.getSemantics(find.byType(FilledButton).last),
+        containsSemantics(isButton: true, isEnabled: false, label: 'Saving workflow'),
+      );
+    });
+
+    testWidgets('icon actions expose their tooltip as an accessible name', (tester) async {
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: WdsIconButton(
+            icon: Icons.tune,
+            tooltip: 'Open inspector',
+            onPressed: () {},
+          ),
+        ),
+      ));
+
+      expect(
+        tester.getSemantics(find.byType(IconButton)),
+        containsSemantics(isButton: true, label: 'Open inspector'),
+      );
+    });
+
+    testWidgets('primary WDS button can be activated with the keyboard', (tester) async {
+      var activated = false;
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: FocusTraversalGroup(
+            child: WdsButton(
+              label: 'Run workflow',
+              onPressed: () => activated = true,
+            ),
+          ),
+        ),
+      ));
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+
+      expect(activated, isTrue);
+    });
+
+    testWidgets('page and section headers remain usable at compact width and 200% text scale', (tester) async {
+      tester.view.physicalSize = const Size(320, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(
+        MediaQuery(
+          data: const MediaQueryData(size: Size(320, 900), textScaler: TextScaler.linear(2)),
+          child: MaterialApp(
+            theme: ThemeData(useMaterial3: true),
+            home: Scaffold(
+              body: SingleChildScrollView(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    WdsPageHeader(
+                      title: 'Customer onboarding automation',
+                      description: 'Design and manage reusable customer onboarding workflows.',
+                      actions: [
+                        WdsButton(label: 'Create workflow', onPressed: () {}),
+                      ],
+                    ),
+                    const SizedBox(height: 24),
+                    WdsSectionHeader(
+                      title: 'Execution history',
+                      description: 'Review recent workflow executions.',
+                      actions: [
+                        WdsButton(label: 'Refresh history', onPressed: () {}),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      expect(find.text('Customer onboarding automation'), findsOneWidget);
+      expect(find.text('Execution history'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('semantic badge tones meet WCAG AA text contrast in light and dark themes', (tester) async {
+      const tones = WdsBadgeTone.values;
+      for (final brightness in [Brightness.light, Brightness.dark]) {
+        final theme = ThemeData(
+          useMaterial3: true,
+          colorScheme: ColorScheme.fromSeed(
+            seedColor: Colors.indigo,
+            brightness: brightness,
+          ),
+        );
+        await tester.pumpWidget(MaterialApp(
+          theme: theme,
+          home: Scaffold(
+            body: Wrap(
+              children: [
+                for (final tone in tones)
+                  WdsBadge(
+                    key: ValueKey('${brightness.name}-${tone.name}'),
+                    label: tone.name,
+                    tone: tone,
+                    icon: Icons.circle,
+                  ),
+              ],
+            ),
+          ),
+        ));
+
+        for (final tone in tones) {
+          final badge = find.byKey(ValueKey('${brightness.name}-${tone.name}'));
+          final decoration = tester.widget<Container>(
+            find.descendant(of: badge, matching: find.byType(Container)).first,
+          ).decoration! as BoxDecoration;
+          final text = tester.widget<Text>(
+            find.descendant(of: badge, matching: find.byType(Text)),
+          );
+          final tintedBackground = Color.alphaBlend(
+            decoration.color!,
+            theme.colorScheme.surface,
+          );
+          final foreground = Color.alphaBlend(
+            text.style!.color!,
+            tintedBackground,
+          );
+          final lighter = foreground.computeLuminance() > tintedBackground.computeLuminance()
+              ? foreground.computeLuminance()
+              : tintedBackground.computeLuminance();
+          final darker = foreground.computeLuminance() > tintedBackground.computeLuminance()
+              ? tintedBackground.computeLuminance()
+              : foreground.computeLuminance();
+          final contrast = (lighter + 0.05) / (darker + 0.05);
+
+          expect(
+            contrast,
+            greaterThanOrEqualTo(4.5),
+            reason: '${tone.name} badge contrast in ${brightness.name} theme was ${contrast.toStringAsFixed(2)}:1',
+          );
+        }
+      }
     });
   });
 }
