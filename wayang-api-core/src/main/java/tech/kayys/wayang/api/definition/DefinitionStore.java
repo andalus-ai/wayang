@@ -42,6 +42,12 @@ public interface DefinitionStore {
     boolean deleteDraft(String tenant, DefinitionKind kind, String id);
 
     /**
+     * Whether any draft or any published version, of any definition type (built-in or extension), still carries the project.
+     * A published version keeps the project it was published in even after its draft moves, so this is wider than {@link #list}.
+     */
+    boolean referencesProject(String tenant, String projectId);
+
+    /**
      * Canonical type-id API. Legacy stores remain source-compatible: the default
      * adapter routes built-in identifiers to the original enum methods and fails
      * explicitly for extension types until the implementation supports them.
@@ -183,6 +189,18 @@ public interface DefinitionStore {
                         Studio.projectId(newest.document())));
             }
             return out;
+        }
+
+        @Override
+        public synchronized boolean referencesProject(String tenant, String projectId) {
+            return drafts.entrySet().stream()
+                    .anyMatch(e -> e.getKey().tenant().equals(tenant) && projectId.equals(Studio.projectId(e.getValue().document())))
+                    || versions.entrySet().stream().filter(e -> e.getKey().tenant().equals(tenant))
+                            .anyMatch(e -> e.getValue().values().stream().anyMatch(v -> projectId.equals(Studio.projectId(v.document()))))
+                    || extensionDrafts.entrySet().stream()
+                            .anyMatch(e -> e.getKey().tenant().equals(tenant) && projectId.equals(Studio.projectId(e.getValue().document())))
+                    || extensionVersions.entrySet().stream().filter(e -> e.getKey().tenant().equals(tenant))
+                            .anyMatch(e -> e.getValue().values().stream().anyMatch(v -> projectId.equals(Studio.projectId(v.document()))));
         }
 
         @Override

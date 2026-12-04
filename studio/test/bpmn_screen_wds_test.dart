@@ -9,6 +9,12 @@ import 'package:wayang_studio/providers/bpmn_provider.dart';
 
 void main() {
   testWidgets('BPMN empty process catalog uses the shared WDS empty state', (tester) async {
+    // This test targets the empty-state composition, not the BPMN editor toolbar.
+    tester.view.physicalSize = const Size(1280, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
     final repository = WayangRepository(
       ApiClient(const ApiConfig(baseUrl: 'http://127.0.0.1:1')),
     );
