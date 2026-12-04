@@ -3,7 +3,7 @@
 ## Workspace mode
 
 The top bar shows the **mode**: what you are building. A mode only hides sections, it never changes what the server stores or allows,
-and **Everything** shows all of them. The choice is kept for the browser session only (nothing is stored on the server or in the browser).
+and **Everything** shows all of them. The choice is remembered in this browser (localStorage key `wayang.mode`, the mode name only; nothing is stored on the server). A blocked or cleared storage just brings the welcome back.
 
 | Mode | Sections it adds | Opens first |
 |---|---|---|
@@ -37,7 +37,7 @@ A process's **agent task** can run any saved agent: the picker lists agents from
 not only the active project filter. The step refers to the agent by id, so two projects holding the same id appear once. In the other direction,
 a published process can be exposed as an MCP tool that an agent calls (the "Expose as MCP tool" switch in the process designer's start-event settings).
 
-**Not built:** an agent calling another saved agent directly (an `agent` tool type). That needs a new tool type resolved by every runtime
+**Not built:** an agent calling another saved agent directly (an `agent` tool type); the design is in [AGENT-AS-TOOL](architecture/AGENT-AS-TOOL.md). That needs a new tool type resolved by every runtime
 (in-memory server, standalone and service releases, Gamelan worker, Andalus), with depth and cycle limits, tenant scoping and packaging of the
 referenced agent in a release. Until then, put the sub-agent behind a process: a process whose agent tasks run the agents, exposed as an MCP tool.
 

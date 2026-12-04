@@ -51,6 +51,8 @@ class DashboardScreen extends ConsumerWidget {
     final processes = ref.watch(definitionsProvider(DefinitionKind.process));
     final decisions = ref.watch(definitionsProvider(DefinitionKind.decision));
     final agents = ref.watch(definitionsProvider(DefinitionKind.agent));
+    final mode = ref.watch(effectiveModeProvider);
+    final executes = ref.watch(executesProvider).maybeWhen(data: (v) => v, orElse: () => true);
 
     String count(AsyncValue<List<Object?>> value) => value.when(
           data: (items) => '${items.length}',
@@ -93,14 +95,14 @@ class DashboardScreen extends ConsumerWidget {
             ),
             const SizedBox(height: 12),
             Row(
-              children: const [
+              children: [
                 WdsBadge(
-                  label: 'COMPOSE MODE',
+                  label: mode == StudioMode.all ? 'COMPOSE MODE' : mode.label,
                   tone: WdsBadgeTone.brand,
-                  icon: Icons.edit_note_rounded,
+                  icon: mode == StudioMode.all ? Icons.edit_note_rounded : mode.icon,
                 ),
-                SizedBox(width: 8),
-                Expanded(
+                const SizedBox(width: 8),
+                const Expanded(
                   child: Text(
                     'Design and validate here. Deployments run in purpose-built Wayang runtimes.',
                     style: TextStyle(fontSize: 11.5, color: AppColors.textMutedDark),
@@ -150,7 +152,7 @@ class DashboardScreen extends ConsumerWidget {
                 agents: agents.valueOrNull?.length ?? 0,
                 pipelines: pipelines?.valueOrNull?.length ?? 0,
                 runs: runs.valueOrNull?.length ?? 0,
-                executes: ref.watch(executesProvider).maybeWhen(data: (v) => v, orElse: () => true),
+                executes: executes,
               );
               // Wait for the answers so the guide does not flash up while the counts are still loading.
               if (steps.isEmpty || processes.isLoading || runs.isLoading || agents.isLoading || (pipelines?.isLoading ?? false)) return const SizedBox.shrink();
@@ -202,41 +204,19 @@ class DashboardScreen extends ConsumerWidget {
                   spacing: spacing,
                   runSpacing: spacing,
                   children: [
-                    SizedBox(
-                      width: width,
-                      child: KpiCard(
-                        label: 'Processes',
-                        value: count(processes),
-                        icon: Icons.account_tree_rounded,
+                    for (final k in overviewKpis(mode, executes: executes))
+                      SizedBox(
+                        width: width,
+                        child: switch (k) {
+                          Kpi.processes => KpiCard(label: 'Processes', value: count(processes), icon: Icons.account_tree_rounded),
+                          Kpi.decisions => KpiCard(label: 'Decision tables', value: count(decisions), icon: Icons.rule_folder_rounded, accent: AppColors.secondary),
+                          Kpi.agents => KpiCard(label: 'Agent definitions', value: count(agents), icon: Icons.smart_toy_outlined, accent: AppColors.tertiary),
+                          Kpi.skills => KpiCard(label: 'Skills', value: count(ref.watch(definitionsProvider(DefinitionKind.skill))), icon: Icons.extension_outlined, accent: AppColors.secondary),
+                          Kpi.pipelines => KpiCard(label: 'Pipelines', value: count(ref.watch(definitionsProvider(DefinitionKind.pipeline))), icon: Icons.swap_horiz_rounded),
+                          Kpi.runs => KpiCard(label: 'Runs', value: count(runs), icon: Icons.play_circle_outline_rounded, accent: AppColors.secondary),
+                          Kpi.tasks => KpiCard(label: 'Open tasks', value: count(tasks), icon: Icons.inbox_rounded, accent: AppColors.warning),
+                        },
                       ),
-                    ),
-                    SizedBox(
-                      width: width,
-                      child: KpiCard(
-                        label: 'Decision tables',
-                        value: count(decisions),
-                        icon: Icons.rule_folder_rounded,
-                        accent: AppColors.secondary,
-                      ),
-                    ),
-                    SizedBox(
-                      width: width,
-                      child: KpiCard(
-                        label: 'Agent definitions',
-                        value: count(agents),
-                        icon: Icons.smart_toy_outlined,
-                        accent: AppColors.tertiary,
-                      ),
-                    ),
-                    SizedBox(
-                      width: width,
-                      child: KpiCard(
-                        label: 'Open tasks',
-                        value: count(tasks),
-                        icon: Icons.inbox_rounded,
-                        accent: AppColors.warning,
-                      ),
-                    ),
                   ],
                 );
               },

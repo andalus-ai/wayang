@@ -36,10 +36,25 @@ public final class Pipeline {
         return runBatch(List.of(in), scope);
     }
 
+    /** Told what each top-level step produced, in order (nested steps of a choice or loop are not reported separately). */
+    @FunctionalInterface
+    public interface Observer {
+        void after(int index, Step step, List<Message> produced);
+    }
+
     public List<Message> runBatch(List<Message> batch, Scope scope) {
+        return runBatch(batch, scope, null);
+    }
+
+    /** As {@link #runBatch(List, Scope)}, reporting the messages after every step to {@code observer} (may be null). */
+    public List<Message> runBatch(List<Message> batch, Scope scope, Observer observer) {
         List<Message> current = new ArrayList<>(batch);
-        for (Step s : steps) {
+        for (int i = 0; i < steps.size(); i++) {
+            Step s = steps.get(i);
             current = s.applyAll(current, scope);
+            if (observer != null) {
+                observer.after(i, s, List.copyOf(current));
+            }
             if (current.size() > Step.MAX_FANOUT) {
                 throw new EipException("Pipeline produced more than " + Step.MAX_FANOUT + " messages");
             }

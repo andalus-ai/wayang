@@ -42,6 +42,16 @@ void main() {
       }
     });
 
+    test('a stored mode name maps back, and anything else is ignored', () {
+      for (final m in StudioMode.values) {
+        expect(studioModeFromName(m.name), m);
+      }
+      expect(studioModeFromName(null), isNull);
+      expect(studioModeFromName(''), isNull);
+      expect(studioModeFromName('Agent'), isNull);
+      expect(studioModeFromName('nonsense'), isNull);
+    });
+
     test('every mode has a label, a tagline and a description', () {
       for (final m in StudioMode.values) {
         expect(m.label, isNotEmpty);
@@ -49,6 +59,31 @@ void main() {
         expect(m.description, isNotEmpty);
       }
     });
+  });
+
+  group('overview figures', () {
+    test('everything keeps the original four, each mode shows its own kinds', () {
+      expect(overviewKpis(StudioMode.all), [Kpi.processes, Kpi.decisions, Kpi.agents, Kpi.tasks]);
+      expect(overviewKpis(StudioMode.agent), [Kpi.agents, Kpi.skills, Kpi.runs, Kpi.tasks]);
+      expect(overviewKpis(StudioMode.process), [Kpi.processes, Kpi.decisions, Kpi.runs, Kpi.tasks]);
+      expect(overviewKpis(StudioMode.integration), [Kpi.pipelines, Kpi.runs]);
+    });
+
+    test('a design-only server drops runs and tasks', () {
+      expect(overviewKpis(StudioMode.agent, executes: false), [Kpi.agents, Kpi.skills]);
+      expect(overviewKpis(StudioMode.integration, executes: false), [Kpi.pipelines]);
+      expect(overviewKpis(StudioMode.all, executes: false), [Kpi.processes, Kpi.decisions, Kpi.agents]);
+    });
+  });
+
+  test('the empty Runs hint always points to the process designer and names the mode\'s part', () {
+    for (final m in StudioMode.values) {
+      expect(noRunsHint(m).navKey, 'bpmn');
+      expect(noRunsHint(m).description, isNotEmpty);
+    }
+    expect(noRunsHint(StudioMode.agent).description, contains('agent task'));
+    expect(noRunsHint(StudioMode.integration).description, contains('EIP task'));
+    expect(noRunsHint(StudioMode.process).description, 'Publish a process and start it.');
   });
 
   group('first run steps per mode', () {

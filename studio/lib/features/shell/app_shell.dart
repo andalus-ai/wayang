@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/preferences.dart';
 import '../../core/theme.dart';
 import '../../data/studio_modes.dart';
 import '../../design_system/navigation.dart';
@@ -111,6 +112,7 @@ class AppShell extends ConsumerWidget {
     final extended = width >= 1200;
     final compact = width < 820;
 
+    ref.listen<StudioMode?>(studioModeProvider, (_, next) => writePreference(studioModePreferenceKey, next?.name));
     ref.listen<Set<String>>(unsavedEditorsProvider, (_, next) => setBrowserCloseGuard(hasUnsaved(next)));
     final goTo = [for (final n in navItems) GoToEntry(n.key, n.label, n.icon)];
     void openGoTo() => showGoTo(context, ref, goTo);

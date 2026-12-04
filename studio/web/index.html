@@ -48,6 +48,16 @@
     window.addEventListener('beforeunload', function (e) {
       if (window.__wayangDirty) { e.preventDefault(); e.returnValue = ''; }
     });
+    // Per-browser preferences (the workspace mode). Values are short names, never secrets; a blocked storage just means "not remembered".
+    window.wayangPrefGet = function (k) {
+      try { return window.localStorage.getItem('wayang.' + k); } catch (e) { return null; }
+    };
+    window.wayangPrefSet = function (k, v) {
+      try {
+        if (v === null || v === undefined) window.localStorage.removeItem('wayang.' + k);
+        else window.localStorage.setItem('wayang.' + k, String(v));
+      } catch (e) { /* ignore */ }
+    };
   </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>

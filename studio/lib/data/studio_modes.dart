@@ -66,6 +66,42 @@ enum StudioMode {
   bool shows(String key) => navKeys == null || common.contains(key) || navKeys!.contains(key);
 }
 
+/// A figure on the overview.
+enum Kpi { processes, decisions, agents, skills, pipelines, runs, tasks }
+
+/// The figures the overview shows in [mode], in order. Everything keeps the original four; each mode shows its own kinds, then runs.
+/// [executes] false (a design-only server) drops the ones that need execution.
+List<Kpi> overviewKpis(StudioMode mode, {bool executes = true}) {
+  final all = switch (mode) {
+    StudioMode.all => [Kpi.processes, Kpi.decisions, Kpi.agents, Kpi.tasks],
+    StudioMode.agent => [Kpi.agents, Kpi.skills, Kpi.runs, Kpi.tasks],
+    StudioMode.process => [Kpi.processes, Kpi.decisions, Kpi.runs, Kpi.tasks],
+    StudioMode.integration => [Kpi.pipelines, Kpi.runs],
+  };
+  return [for (final k in all) if (executes || (k != Kpi.runs && k != Kpi.tasks)) k];
+}
+
+/// What the empty Runs screen says. Runs are process runs: an agent runs as an agent task and a pipeline as an EIP task inside a
+/// process, so every mode points to the process designer; the text adds how the mode's own kind takes part.
+({String description, String actionLabel, String navKey}) noRunsHint(StudioMode mode) => (
+      description: switch (mode) {
+        StudioMode.agent => 'Runs lists process runs. An agent runs as an agent task in a process: publish one that uses your agent, then start it.',
+        StudioMode.integration => 'Runs lists process runs. A pipeline runs as an EIP task in a process: publish one that uses your pipeline, then start it.',
+        StudioMode.process || StudioMode.all => 'Publish a process and start it.',
+      },
+      actionLabel: 'Open the process designer',
+      navKey: 'bpmn',
+    );
+
+/// The mode named [name] (as stored by [StudioMode.name]), or null for anything else, so an old or edited value is ignored.
+StudioMode? studioModeFromName(String? name) {
+  if (name == null) return null;
+  for (final m in StudioMode.values) {
+    if (m.name == name) return m;
+  }
+  return null;
+}
+
 /// The steps for someone new, per mode: connect, make the first thing of this mode's kind, run it. Empty once all are done. A
 /// design-only server ([executes] false) has no run step. [processes], [agents] and [pipelines] are how many exist.
 List<FirstRunStep> firstRunStepsFor(
