@@ -435,3 +435,8 @@ Two remaining low-risk adapter call sites identified by the measured audit have 
 The Runs polling/WebSocket providers, status mapping, run selection, copy/report actions and detail rendering remain feature-owned. BPMN diagram selection, unsaved-change reporting, shortcuts, editor controller, canvas, palette and inspector remain feature-owned.
 
 The static navigation inventory continues to list BPMN as a plugin-contributed destination; the screen itself is a built-in plugin contribution and is not a static `_platformScreenBuilders` entry.
+
+
+## M28 — WDS accessibility and responsive contracts
+
+The shared WDS accessibility suite now verifies selected navigation semantics, accessible labels and disabled states for buttons, tooltip names for icon actions, keyboard activation, 200% text scaling at compact width, and semantic badge contrast in light/dark themes. WDS remains a presentation library; host applications retain focus policy, route behavior and business validation.
