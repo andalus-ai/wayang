@@ -176,4 +176,51 @@ class TestRunServiceTest {
         assertEquals(0, api.list(acme, DefinitionKind.PROCESS, null).stream().filter(d -> d.id().equals("orders")).findFirst().orElseThrow().latestVersion(),
                 "and nothing was published");
     }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void aPipelineDraftRunsAsOneNodeAndShowsTheMessagesAfterEachStep() {
+        api.saveDraft(acme, DefinitionKind.PIPELINE, "calc", Map.of("id", "calc", "name", "calc", "steps", List.of(
+                Map.of("type", "transform", "body", "{total: body.price * body.qty}"),
+                Map.of("type", "filter", "when", "body.total > 100"))), null);
+        var r = service().runPipeline(acme, "calc", Map.of("message", Map.of("price", 30, "qty", 5)));
+        assertEquals("COMPLETED", r.get("status"), String.valueOf(r.get("error")));
+        var eip = list(r, "steps").stream().filter(x -> "eip".equals(x.get("nodeId"))).findFirst().orElseThrow();
+        var trace = (List<Map<String, Object>>) ((Map<String, Object>) eip.get("outputs")).get("trace");
+        assertEquals(2, trace.size());
+        assertEquals(1, ((Number) trace.get(1).get("count")).intValue());
+        // the same pipeline with a message the filter drops
+        var dropped = service().runPipeline(acme, "calc", Map.of("message", Map.of("price", 1, "qty", 1)));
+        var eip2 = list(dropped, "steps").stream().filter(x -> "eip".equals(x.get("nodeId"))).findFirst().orElseThrow();
+        assertEquals(0, ((Number) ((List<Map<String, Object>>) ((Map<String, Object>) eip2.get("outputs")).get("trace")).get(1).get("count")).intValue());
+    }
+
+    @Test
+    void aPipelineWithACredentialWrittenOutIsRefusedAndNotEchoed() {
+        api.saveDraft(acme, DefinitionKind.PIPELINE, "leaky", Map.of("id", "leaky", "name", "leaky", "apiKey", "sk-live-abcdef0123456789",
+                "steps", List.of(Map.of("type", "transform", "body", "body"))), null);
+        var e = assertThrows(ApiException.class, () -> service().runPipeline(acme, "leaky", Map.of()));
+        assertEquals(ApiException.Code.VALIDATION_FAILED, e.code());
+        assertFalse((e.getMessage() + e.details()).contains("sk-live-abcdef"));
+    }
+
+    @Test
+    void anAgentDraftShowsWhatItWouldBeAskedWithItsModelMocked() {
+        String pid = api.createProject(acme, "Desk", "helpdesk").id();
+        api.saveDraft(acme, DefinitionKind.AGENT, "helper", withProject(Map.of("id", "helper", "name", "Helper", "model", "ollama/x",
+                "systemPrompt", "Be brief.", "inputTemplate", "Summarise {{topic}}"), pid), null);
+        var r = service().runAgent(acme, "helper", Map.of("input", Map.of("topic", "refunds"), "defaultAgentReply", "Done."));
+        assertEquals("COMPLETED", r.get("status"), String.valueOf(r.get("error")));
+        assertEquals(List.of("helper"), r.get("mockedAgents"));
+        var call = list(r, "calls").get(0);
+        assertEquals("agent", call.get("kind"));
+        assertEquals("Summarise refunds", ((Map<?, ?>) call.get("inputs")).get("prompt"));
+        assertEquals("Done.", String.valueOf(r.get("variables")).contains("Done.") ? "Done." : r.get("variables"));
+    }
+
+    @Test
+    void aPipelineOrAgentThatDoesNotExistIsNotFound() {
+        assertEquals(ApiException.Code.NOT_FOUND, assertThrows(ApiException.class, () -> service().runPipeline(acme, "nope", Map.of())).code());
+        assertEquals(ApiException.Code.NOT_FOUND, assertThrows(ApiException.class, () -> service().runAgent(acme, "nope", Map.of())).code());
+    }
 }

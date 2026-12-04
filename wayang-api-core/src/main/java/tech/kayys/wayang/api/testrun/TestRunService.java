@@ -45,6 +45,59 @@ public final class TestRunService {
      * @return {@link DryRun.Result#toMap()} plus {@code notes}
      */
     public Map<String, Object> run(Principal p, String processId, Map<String, Object> request) {
+        Request r = begin(p, request);
+        StoredDefinition draft = api.getDraft(p, DefinitionKind.PROCESS, processId);
+        String projectId = Studio.projectId(draft.document());
+        Map<String, Object> bundle = projectId != null ? workspace.export(p, projectId, false, false) : single("PROCESS", processId, draft);
+        List<String> notes = new ArrayList<>();
+        notes.add(projectId != null ? "Ran the drafts of this project, and the published version of definitions that have no draft."
+                : "This process is in no project, so only it was bundled: anything it refers to is missing.");
+        return execute(bundle, processId, r.input(), r.options(), notes);
+    }
+
+    /**
+     * A test run of one pipeline draft: a message in, the messages out of every top-level step, with the connectors the pipeline calls
+     * mocked. The pipeline runs as the only node of a throw-away process; {@code request.message} (any JSON, default an empty object)
+     * is the message body. Each step's messages are in the {@code trace} output of node {@code eip}.
+     */
+    public Map<String, Object> runPipeline(Principal p, String pipelineId, Map<String, Object> request) {
+        Request r = begin(p, request);
+        StoredDefinition draft = api.getDraft(p, DefinitionKind.PIPELINE, pipelineId);
+        Object message = request == null ? null : request.get("message");
+        if (message != null && Json.write(message).length() > MAX_INPUT_CHARS) {
+            throw ApiException.badRequest("message is too large for a test run");
+        }
+        Map<String, Object> pipeline = new LinkedHashMap<>(draft.document());
+        pipeline.remove("studio");
+        Map<String, Object> eip = new LinkedHashMap<>();
+        eip.put("pipeline", pipeline);
+        eip.put("message", "input");
+        Map<String, Object> bundle = single("PROCESS", WRAPPER, wrapper("EIP_TASK", eip));
+        Map<String, Object> input = new LinkedHashMap<>();
+        input.put("input", message == null ? Map.of() : message);
+        return execute(bundle, WRAPPER, input, r.options(),
+                List.of("The pipeline ran as the only node (eip) of a throw-away process; the messages after each step are in its trace."));
+    }
+
+    /**
+     * A test run of one agent draft: what the agent would be asked, with the model replaced by a canned reply. The agent runs as the only
+     * node of a throw-away process, in the bundle of its project so that its skills resolve. {@code request.input} are the variables its
+     * input template can read. No model and no tool is called: the recorded call shows the rendered system prompt and prompt.
+     */
+    public Map<String, Object> runAgent(Principal p, String agentId, Map<String, Object> request) {
+        Request r = begin(p, request);
+        StoredDefinition draft = api.getDraft(p, DefinitionKind.AGENT, agentId);
+        String projectId = Studio.projectId(draft.document());
+        Map<String, Object> bundle = projectId != null ? workspace.export(p, projectId, false, false) : single("AGENT", agentId, draft);
+        addWrapper(bundle, wrapper("AGENT_TASK", Map.of("agent", agentId)));
+        List<String> notes = List.of("The agent ran as the only node (agent) of a throw-away process with its model mocked; tools are listed, not called.");
+        return execute(bundle, WRAPPER, r.input(), r.options(), notes);
+    }
+
+    private record Request(DryRun.Options options, Map<String, Object> input) {
+    }
+
+    private Request begin(Principal p, Map<String, Object> request) {
         if (limiter != null) {
             limiter.check(p);
         }
@@ -54,15 +107,17 @@ public final class TestRunService {
         if (Json.write(input).length() > MAX_INPUT_CHARS) {
             throw ApiException.badRequest("input is too large for a test run");
         }
+        return new Request(options, input);
+    }
 
-        StoredDefinition draft = api.getDraft(p, DefinitionKind.PROCESS, processId);
-        String projectId = Studio.projectId(draft.document());
-        Map<String, Object> bundle = projectId != null ? workspace.export(p, projectId, false, false) : single(processId, draft);
-        List<String> notes = new ArrayList<>();
-        notes.add(projectId != null ? "Ran the drafts of this project, and the published version of definitions that have no draft."
-                : "This process is in no project, so only it was bundled: anything it refers to is missing.");
+    private Map<String, Object> execute(Map<String, Object> bundle, String processId, Map<String, Object> input, DryRun.Options options,
+            List<String> notes) {
+        List<String> leaks = new ArrayList<>(WorkspaceBundle.literalCredentials("definitions", bundle.get("definitions")));
+        if (!leaks.isEmpty()) {
+            throw new ApiException(ApiException.Code.VALIDATION_FAILED,
+                    "Not run: these look like credentials written out in full. Store them as secrets and use ${secret:NAME}", leaks);
+        }
         releasable(bundle);
-
         ReleaseBundle parsed;
         try {
             parsed = ReleaseBundle.parse(Json.write(bundle));
@@ -97,21 +152,50 @@ public final class TestRunService {
         bundle.put("integrity", integrity);
     }
 
-    private static Map<String, Object> single(String processId, StoredDefinition draft) {
+    private static Map<String, Object> single(String kind, String id, StoredDefinition draft) {
+        return single(kind, id, new LinkedHashMap<>(draft.document()));
+    }
+
+    private static Map<String, Object> single(String kind, String id, Map<String, Object> document) {
         Map<String, Object> bundle = new LinkedHashMap<>();
         bundle.put("format", WorkspaceBundle.FORMAT);
         bundle.put("formatVersion", WorkspaceBundle.VERSION);
-        bundle.put("project", Map.of("name", processId));
+        bundle.put("project", Map.of("name", id));
         Map<String, Object> def = new LinkedHashMap<>();
-        def.put("kind", "PROCESS");
-        def.put("id", processId);
+        def.put("kind", kind);
+        def.put("id", id);
         def.put("publishedVersion", 1);
-        def.put("document", new LinkedHashMap<>(draft.document()));
+        def.put("document", document);
         bundle.put("definitions", new ArrayList<>(List.of(def)));
         bundle.put("triggers", List.of());
         bundle.put("config", Map.of("project", Map.of(), "tenant", Map.of()));
         bundle.put("requires", Map.of("secrets", List.of(), "externalSecrets", List.of(), "oauthConnections", List.of(), "config", List.of()));
         return bundle;
+    }
+
+    /** Id of the throw-away process that wraps a pipeline or an agent. */
+    static final String WRAPPER = "wayang-test-run";
+
+    /** start -> one node (id {@code eip} or {@code agent}) -> end. */
+    private static Map<String, Object> wrapper(String type, Map<String, Object> config) {
+        String node = "EIP_TASK".equals(type) ? "eip" : "agent";
+        Map<String, Object> doc = new LinkedHashMap<>();
+        doc.put("id", WRAPPER);
+        doc.put("name", "Test run");
+        doc.put("elements", List.of(Map.of("id", "start", "type", "START_EVENT"), Map.of("id", node, "type", type, "config", config),
+                Map.of("id", "end", "type", "END_EVENT")));
+        doc.put("flows", List.of(Map.of("id", "f1", "source", "start", "target", node), Map.of("id", "f2", "source", node, "target", "end")));
+        return doc;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void addWrapper(Map<String, Object> bundle, Map<String, Object> process) {
+        Map<String, Object> def = new LinkedHashMap<>();
+        def.put("kind", "PROCESS");
+        def.put("id", WRAPPER);
+        def.put("publishedVersion", 1);
+        def.put("document", process);
+        ((List<Object>) bundle.get("definitions")).add(def);
     }
 
     private static DryRun.Options options(Map<String, Object> req) {
