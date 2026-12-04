@@ -10,6 +10,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 
+import tech.kayys.wayang.agent.SubAgentGraph;
 import tech.kayys.wayang.bpmn.ElementType;
 import tech.kayys.wayang.embed.ReleaseBundle;
 import tech.kayys.wayang.runtime.ComponentIdentity;
@@ -94,6 +95,14 @@ final class ProjectDependencyGraph {
                             String toolName = tool.get("name") instanceof String name ? name : "unknown";
                             Map<String, Object> toolConfig = tool.get("config") instanceof Map<?, ?> config
                                     ? object(config, "agent tool config") : Map.of();
+                            if (type.equals(SubAgentGraph.TOOL_TYPE)) {
+                                // a sub-agent call is a reference to another definition of the release, not an outside connector
+                                if (toolConfig.get("agent") instanceof String callee && !callee.isBlank()) {
+                                    addDefinitionReference(references, unresolvedReferences, definitionsByKey,
+                                            definition, "AGENT", callee, "AGENT_AS_TOOL", "tools." + toolName + ".config.agent");
+                                }
+                                continue;
+                            }
                             addConnectorReference(externalReferences, definition.id(), definition.kind(), type,
                                     toolName, toolConfig, "AGENT_TOOL", "tools." + toolName);
                         }
@@ -107,6 +116,9 @@ final class ProjectDependencyGraph {
                             String toolName = tool.get("name") instanceof String name ? name : "unknown";
                             Map<String, Object> toolConfig = tool.get("config") instanceof Map<?, ?> config
                                     ? object(config, "agent tool config") : Map.of();
+                            if (type.equals(SubAgentGraph.TOOL_TYPE)) {
+                                continue; // resolved where the skill is folded into an agent
+                            }
                             addConnectorReference(externalReferences, definition.id(), definition.kind(), type,
                                     toolName, toolConfig, "AGENT_TOOL", "tools." + toolName);
                         }
@@ -212,7 +224,7 @@ final class ProjectDependencyGraph {
         for (Object value : unresolved) {
             Map<String, Object> reference = object(value, "unresolved definition reference");
             String type = String.valueOf(reference.get("type"));
-            if (!Set.of("PROCESS_AGENT", "PROCESS_DECISION", "AGENT_SKILL").contains(type)) continue;
+            if (!Set.of("PROCESS_AGENT", "PROCESS_DECISION", "AGENT_SKILL", "AGENT_AS_TOOL").contains(type)) continue;
             errors.add(String.format("%s '%s' references missing %s '%s' at %s (%s)",
                     reference.get("fromKind"), reference.get("from"), reference.get("toKind"),
                     reference.get("to"), reference.get("path"), type));
@@ -325,7 +337,8 @@ final class ProjectDependencyGraph {
         Object rawTools = definition.document().get("tools");
         if (rawTools instanceof List<?> tools) {
             for (Object rawTool : tools) {
-                if (rawTool instanceof Map<?, ?> tool && tool.get("type") instanceof String type && !type.isBlank()) {
+                if (rawTool instanceof Map<?, ?> tool && tool.get("type") instanceof String type && !type.isBlank()
+                        && !type.equals(SubAgentGraph.TOOL_TYPE)) {
                     connectors.add(type);
                 }
             }

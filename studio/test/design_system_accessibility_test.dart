@@ -109,7 +109,7 @@ void main() {
 
       expect(
         tester.getSemantics(find.byType(IconButton)),
-        containsSemantics(isButton: true, label: 'Open inspector'),
+        containsSemantics(isButton: true, tooltip: 'Open inspector'),
       );
     });
 
@@ -154,7 +154,7 @@ void main() {
                     title: 'Customer onboarding automation',
                     description: 'Design and manage reusable customer onboarding workflows.',
                     actions: [
-                      WdsButton(label: 'Create workflow', onPressed: () {}),
+                      WdsButton(label: 'Create workflow', onPressed: () {}, expand: true),
                     ],
                   ),
                   const SizedBox(height: 24),
@@ -162,7 +162,7 @@ void main() {
                     title: 'Execution history',
                     description: 'Review recent workflow executions.',
                     actions: [
-                      WdsButton(label: 'Refresh history', onPressed: () {}),
+                      WdsButton(label: 'Refresh history', onPressed: () {}, expand: true),
                     ],
                   ),
                 ],
