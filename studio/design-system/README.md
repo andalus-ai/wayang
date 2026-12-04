@@ -260,3 +260,8 @@ Runs and BPMN now replace two remaining low-risk legacy facade call sites with `
 ## M28 — Accessibility and responsive regression coverage
 
 The WDS accessibility suite now covers navigation semantics, named and disabled button states (including loading labels), icon-button tooltips, keyboard activation, compact layouts at 200% text scale, and WCAG AA contrast for semantic badges in light and dark themes. Light-theme badge tones use accessible darker foreground colors. M27's BPMN empty-state test now sets an explicit wide viewport so its assertion is isolated from the unrelated editor-toolbar width.
+
+
+## M29 — Reproducible legacy source census
+
+The repository-wide legacy-widget census now has a checked-in scanner and review protocol. Run `python3 studio/tool/wds_legacy_census.py` from the repository root; use `--json` to retain machine-readable file/line evidence. The scanner covers `studio/lib/` and `studio/test/`, separates likely declarations/imports/comments/calls/references, and explicitly does not count raw token matches as rendered widget instances. See [WDS legacy source census](wds-legacy-census.md). A full count is intentionally not claimed until the scanner is run against a local checkout and ambiguous production matches are reviewed. Dynamic plugin-contributed destinations remain a separate runtime inventory.
