@@ -1,7 +1,8 @@
 # Design: test run (dry run) of a draft process
 
-> Status: **proposal, not implemented.** What exists today is only the Studio debug dock, which replays a *finished real run*
-> (Previous/Next, Play/Pause, the current node's output). Everything below is checked against the source on 2026-12-04 and is a plan.
+> Status: **built, increments 1-5** (engine trace, `DryRun`, `POST /api/v1/test-runs`, Studio Test run for processes, pipelines and agents).
+> Not yet exercised against a running server or a rendered Studio: CI covers the Java logic (`core`) and the Studio unit/widget tests only.
+> Pipeline traces list top-level steps; an agent test run renders the prompt and a canned reply, it calls no model and no tool.
 
 ## What the person gets
 
@@ -48,7 +49,9 @@ So a test run is "build a bundle from the draft and what it references, run it w
 4. **Studio**: a Test run button and input/mocks dialog in the designer, result loaded into the debug dock (labelled), with the mocks
    shown. Pure parts unit tested; widget tests with provider overrides.
 5. **Pipelines and agents**: the same call for a single EIP pipeline (message in, per-step message out) and a single agent turn
-   (mock tools), reusing 2.
+   (mock tools), reusing 2. Server: `pipelineId` + `message` and `agentId` + `input` on the same endpoint (the single definition runs as the
+   only node of a throw-away process; `EipHandler.traced()` adds the per-step messages). Studio: a "Test run" button next to Validate on
+   the Pipelines and Agents screens (saves the draft first) opening a dialog that shows each step's messages, or the rendered prompt and reply.
 
 ## Open questions
 

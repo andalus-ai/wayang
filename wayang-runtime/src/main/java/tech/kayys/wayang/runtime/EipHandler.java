@@ -21,7 +21,11 @@ import tech.kayys.wayang.expression.Expressions;
  */
 public final class EipHandler implements DomainHandler {
 
+    /** Most messages kept per step in a trace, and most steps. */
+    static final int TRACE_MESSAGES_PER_STEP = 20;
+
     private final tech.kayys.wayang.eip.Services base;
+    private final boolean trace;
 
     public EipHandler(IdempotencyStore store) {
         this(store, Map.of());
@@ -56,6 +60,20 @@ public final class EipHandler implements DomainHandler {
             }
         };
         this.base = new tech.kayys.wayang.eip.Services(store, invoker, claims, aggregation, state, "", null, null);
+        this.trace = false;
+    }
+
+    private EipHandler(tech.kayys.wayang.eip.Services base, boolean trace) {
+        this.base = base;
+        this.trace = trace;
+    }
+
+    /**
+     * The same handler, but every node also outputs {@code trace}: for each top-level step its index, type, message count and the first
+     * {@value #TRACE_MESSAGES_PER_STEP} messages. For test runs: a normal run does not keep the intermediate messages.
+     */
+    public EipHandler traced() {
+        return new EipHandler(base, true);
     }
 
     @Override
@@ -82,12 +100,25 @@ public final class EipHandler implements DomainHandler {
             var scope = FlowRuntime.scopeOf(vars);
             String src = node.config().get("message") == null ? "input" : String.valueOf(node.config().get("message"));
             Object body = Expressions.parse(src).evaluate(scope);
-            List<Message> out = p.run(Message.of(body), scope);
+            List<Object> steps = trace ? new ArrayList<>() : null;
+            List<Message> out = p.runBatch(List.of(Message.of(body)), scope, steps == null ? null : (i, step, produced) -> {
+                Map<String, Object> t = new LinkedHashMap<>();
+                t.put("index", i);
+                t.put("step", step.getClass().getSimpleName());
+                t.put("count", produced.size());
+                List<Object> kept = new ArrayList<>();
+                produced.stream().limit(TRACE_MESSAGES_PER_STEP).forEach(m -> kept.add(m.toMap()));
+                t.put("messages", kept);
+                steps.add(t);
+            });
             List<Object> msgs = new ArrayList<>();
             out.forEach(m -> msgs.add(m.toMap()));
             Map<String, Object> o = new LinkedHashMap<>();
             o.put("messages", msgs);
             o.put("count", out.size());
+            if (steps != null) {
+                o.put("trace", steps);
+            }
             return new NodeOutcome.Completed(o);
         } catch (EipException e) {
             return new NodeOutcome.Failed(e.getMessage(), false);
