@@ -213,9 +213,9 @@ final class ProjectDependencyGraph {
             Map<String, Object> reference = object(value, "unresolved definition reference");
             String type = String.valueOf(reference.get("type"));
             if (!Set.of("PROCESS_AGENT", "PROCESS_DECISION", "AGENT_SKILL").contains(type)) continue;
-            errors.add(String.format("%s '%s' references missing %s '%s' at %s",
+            errors.add(String.format("%s '%s' references missing %s '%s' at %s (%s)",
                     reference.get("fromKind"), reference.get("from"), reference.get("toKind"),
-                    reference.get("to"), reference.get("path")));
+                    reference.get("to"), reference.get("path"), type));
         }
         if (!errors.isEmpty()) {
             errors.sort(String::compareTo);
