@@ -1,6 +1,6 @@
 # Design: an agent that calls another saved agent (sub-agent)
 
-> Status: **proposal, not implemented.** Nothing here exists in the code. It is written against the current seams (checked in the source on 2026-12-03) so it can be built in small, separately testable steps. The Studio side (agents from any project in the process agent-task picker, `agentChoices`) already exists; see [Studio modes](../STUDIO-MODES.md).
+> Status: **increment 1 built** (`SubAgentGraph` in `wayang-agent`: the static graph checks, not yet called by anything). The tool type, connector, publisher closure and Studio picker below do not exist yet. It is written against the current seams (checked in the source on 2026-12-03) so it can be built in small, separately testable steps. The Studio side (agents from any project in the process agent-task picker, `agentChoices`) already exists; see [Studio modes](../STUDIO-MODES.md).
 
 ## Why a tool type, not a new mechanism
 
@@ -31,7 +31,7 @@ An agent's tools are already `type` + `config` + model-supplied arguments, and `
 
 ## Increments (each shippable and testable alone)
 
-1. Static pieces, JDK-only: the `agent`-tool graph walk (cycle, missing callee, approval-gated callee) with unit tests. This is also what Studio and the Publisher call.
+1. **Built:** static pieces, JDK-only: `SubAgentGraph` (`wayang-agent`): the `agent`-tool graph walk (cycle, missing callee, a callee that is not a plain agent id, approval-gated callee), `closure(root, agents)` and a per-root check so saving one agent is not blocked by an unrelated broken one. Messages name agents and tools only. This is also what Studio and the Publisher will call.
 2. The connector plus depth and budget handling in `wayang-embed`, tested with a scripted `AgentInvoker` (no network): happy path, depth limit, cycle, timeout cap, callee failure, secret never in output.
 3. Publisher closure and the release test.
 4. Server engine wiring and the catalog descriptor.
