@@ -112,7 +112,8 @@ class TestRunServiceTest {
         api.publish(acme, DefinitionKind.PROCESS, "orders");
         Map<String, Object> changed = new LinkedHashMap<>(slack());
         changed.put("connector", "email");
-        api.saveDraft(acme, DefinitionKind.PROCESS, "orders", withProject(process("orders", changed), pid), null);
+        long revision = api.getDraft(acme, DefinitionKind.PROCESS, "orders").revision();
+        api.saveDraft(acme, DefinitionKind.PROCESS, "orders", withProject(process("orders", changed), pid), revision);
         var r = service().run(acme, "orders", Map.of("input", Map.of("amount", 1)));
         assertEquals(List.of("email"), r.get("mockedConnectors"));
     }
