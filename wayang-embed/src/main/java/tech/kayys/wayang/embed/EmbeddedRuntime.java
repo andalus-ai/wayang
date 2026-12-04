@@ -135,9 +135,10 @@ public final class EmbeddedRuntime implements ReleaseEngine {
         AgentInvoker inv = invoker != null ? invoker : (spec, input) -> {
             throw new IllegalStateException("No agent runtime is configured in this release");
         };
+        EipHandler eip = new EipHandler(new IdempotencyStore.InMemory(100_000), all, new ClaimStore.InMemory(10_000),
+                aggregation, new EipState());
         NodeRunner runner = new NodeRunner(List.of(new ControlHandler(waits, clock), new HumanHandler(waits), new DmnHandler(decisions),
-                new EipHandler(new IdempotencyStore.InMemory(100_000), all, new ClaimStore.InMemory(10_000),
-                        aggregation, new EipState()),
+                dryRun ? eip.traced() : eip,
                 new AgentHandler(inv, agents).withMemory(memory != null ? memory : new tech.kayys.wayang.agent.ConversationMemory.InMemory(10_000)),
                 new ServiceHandler(all)));
         runner.withProfile(profile).withExtensions(ext);
