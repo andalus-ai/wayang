@@ -85,13 +85,27 @@ public final class EmbeddedRuntime implements ReleaseEngine {
     /** @param memory what agents with a {@code memory} option remember between runs; null keeps it in memory only */
     public EmbeddedRuntime(ReleaseBundle bundle, Map<String, ServiceHandler.Connector> connectors, AgentInvoker invoker, SecretResolver secrets,
             ConfigResolver config, Clock clock, tech.kayys.wayang.agent.ConversationMemory memory) {
+        this(bundle, connectors, invoker, secrets, config, clock, memory, false);
+    }
+
+    /**
+     * A runtime for {@link DryRun}: it reaches only the connectors, agent invoker and resolvers it is given. No extension is loaded (their
+     * real connectors and handlers are never merged in), and every run records a step trace.
+     */
+    static EmbeddedRuntime forDryRun(ReleaseBundle bundle, Map<String, ServiceHandler.Connector> mocks, AgentInvoker invoker,
+            SecretResolver secrets, ConfigResolver config, Clock clock) {
+        return new EmbeddedRuntime(bundle, mocks, invoker, secrets, config, clock, null, true);
+    }
+
+    private EmbeddedRuntime(ReleaseBundle bundle, Map<String, ServiceHandler.Connector> connectors, AgentInvoker invoker, SecretResolver secrets,
+            ConfigResolver config, Clock clock, tech.kayys.wayang.agent.ConversationMemory memory, boolean dryRun) {
         this.bundle = bundle;
         this.clock = clock;
         this.secrets = secrets;
         ReleaseDefinitions defs = new ReleaseDefinitions(bundle);
         plans.putAll(defs.plans());
         Profile profile = Profile.fromEnvironment();
-        Extensions ext = Extensions.load(profile);
+        Extensions ext = dryRun ? Extensions.none() : Extensions.load(profile);
         for (ExecutionPlan plan : plans.values()) {
             List<String> bad = profile.violations(plan);
             if (!bad.isEmpty()) {
@@ -133,7 +147,13 @@ public final class EmbeddedRuntime implements ReleaseEngine {
         if (config != null) {
             runner.withConfig(config);
         }
-        this.engine = new ReferenceEngine(runner, waits);
+        this.engine = dryRun ? new ReferenceEngine(runner, waits).traced() : new ReferenceEngine(runner, waits);
+    }
+
+    /** The engine-level run behind {@code runId} (with its step trace for a dry-run runtime), or null. */
+    synchronized ReferenceEngine.Run engineRun(String runId) {
+        State st = runs.get(runId);
+        return st == null ? null : st.run;
     }
 
     @Override
