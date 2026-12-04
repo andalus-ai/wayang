@@ -16,6 +16,7 @@ import javax.sql.DataSource;
 import org.junit.jupiter.api.Test;
 
 import tech.kayys.wayang.rag.GraphQuery;
+import tech.kayys.wayang.rag.GraphTraversalPolicy;
 import tech.kayys.wayang.rag.KnowledgeEntity;
 import tech.kayys.wayang.rag.KnowledgeEvidence;
 import tech.kayys.wayang.rag.KnowledgeRelationship;
@@ -74,6 +75,38 @@ class JdbcGraphStoreTest {
         assertTrue(restarted.traverse(new GraphQuery("tenant-a", "default",
                 Set.of("policy"), GraphQuery.Direction.OUTGOING, Set.of(), 1, 10, 10))
                 .relationships().stream().anyMatch(edge -> edge.id().equals("curated-edge")));
+    }
+
+    @Test
+    void deniedJdbcEdgesDoNotConsumeVisibleEdgeLimitOrSetTruncation() throws Exception {
+        String url = System.getenv("WAYANG_TEST_JDBC_URL");
+        if (url == null || url.isBlank()) return;
+
+        DataSource dataSource = new JdbcWaitRegistryIT.DriverManagerDataSource(url);
+        JdbcSchema.apply(dataSource);
+        clearGraph(dataSource);
+        JdbcGraphStore store = new JdbcGraphStore(dataSource);
+        store.upsertGraph(
+                List.of(entity("tenant-a", "seed", "Seed", List.of()),
+                        entity("tenant-a", "hidden", "Hidden", List.of()),
+                        entity("tenant-a", "visible", "Visible", List.of())),
+                List.of(
+                        new KnowledgeRelationship("tenant-a", "default", "a-hidden", "seed", "LINKS_TO",
+                                "hidden", Map.of(), List.of(), 0.9),
+                        new KnowledgeRelationship("tenant-a", "default", "z-visible", "seed", "LINKS_TO",
+                                "visible", Map.of(), List.of(), 0.9)));
+        GraphTraversalPolicy policy = new GraphTraversalPolicy() {
+            @Override public boolean allowEntity(KnowledgeEntity value) { return !value.id().equals("hidden"); }
+            @Override public boolean allowRelationship(KnowledgeRelationship value) { return true; }
+        };
+
+        var result = store.traverse(new GraphQuery("tenant-a", "default",
+                Set.of("seed"), GraphQuery.Direction.OUTGOING, Set.of(), 1, 10, 1), policy);
+
+        assertEquals(List.of("seed", "visible"), result.entities().stream().map(KnowledgeEntity::id).toList());
+        assertEquals(List.of("z-visible"), result.relationships().stream()
+                .map(KnowledgeRelationship::id).toList());
+        assertFalse(result.truncated());
     }
 
     private static void clearGraph(DataSource dataSource) throws Exception {

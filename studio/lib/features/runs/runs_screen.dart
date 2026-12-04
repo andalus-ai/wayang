@@ -17,6 +17,8 @@ import '../../providers/app_providers.dart';
 import '../../providers/bpmn_provider.dart';
 import '../feedback/feedback_dialog.dart';
 import '../surfaces/surface_view.dart';
+import '../../data/project_contents.dart' show modeForOpening;
+import '../../data/studio_modes.dart';
 import '../../data/surface_model.dart';
 
 final runsProvider = FutureProvider.autoDispose<List<RunView>>((ref) => ref.watch(repositoryProvider).listRuns());
@@ -131,6 +133,15 @@ class RunsScreen extends ConsumerWidget {
     final selected = ref.watch(selectedRunIdProvider);
     final query = ref.watch(_runQueryProvider);
     final statusFilter = ref.watch(_runStatusFilterProvider);
+    final requested = ref.watch(startRunRequestProvider);
+    if (requested != null) {
+      // Asked from another screen (the designer after a publish): open the start dialog once, with that process chosen.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!context.mounted || ref.read(startRunRequestProvider) == null) return;
+        ref.read(startRunRequestProvider.notifier).state = null;
+        _startDialog(context, ref, preselect: requested);
+      });
+    }
     return Padding(
       padding: const EdgeInsets.all(20),
       child: Column(
@@ -171,7 +182,26 @@ class RunsScreen extends ConsumerWidget {
               loading: () => const LoadingView(),
               error: (e, _) => ErrorView(message: errText(e), needsSettings: needsSettings(e), onRetry: () => ref.invalidate(runsProvider)),
               data: (all) => all.isEmpty
-                  ? const WdsEmptyState(icon: Icons.play_circle_outline_rounded, title: 'No runs yet', description: 'Publish a process and start it.')
+                  ? Builder(builder: (context) {
+                      final hint = noRunsHint(ref.watch(effectiveModeProvider));
+                      return WdsEmptyState(
+                        icon: Icons.play_circle_outline_rounded,
+                        title: 'No runs yet',
+                        description: hint.description,
+                        action: WdsButton(
+                          key: const ValueKey('runs-open-designer'),
+                          label: hint.actionLabel,
+                          icon: Icons.account_tree_outlined,
+                          variant: WdsButtonVariant.secondary,
+                          onPressed: () {
+                            final mode = ref.read(effectiveModeProvider);
+                            final next = modeForOpening(mode, hint.navKey);
+                            if (next != mode) ref.read(studioModeProvider.notifier).state = next;
+                            ref.read(selectedNavKeyProvider.notifier).state = hint.navKey;
+                          },
+                        ),
+                      );
+                    })
                   : Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -213,11 +243,12 @@ class RunsScreen extends ConsumerWidget {
     );
   }
 
-  Future<void> _startDialog(BuildContext context, WidgetRef ref) async {
+  Future<void> _startDialog(BuildContext context, WidgetRef ref, {String? preselect}) async {
+    if (preselect != null) ref.invalidate(definitionsProvider(DefinitionKind.process)); // a process published a moment ago must show as published
     final processes = await ref.read(definitionsProvider(DefinitionKind.process).future).catchError((Object _) => <DefinitionSummary>[]);
     if (!context.mounted) return;
     final published = processes.where((p) => p.isPublished).toList();
-    String? processId = published.isEmpty ? null : published.first.id;
+    String? processId = published.isEmpty ? null : published.where((p) => p.id == preselect).firstOrNull?.id ?? published.first.id;
     final input = TextEditingController(text: '{}');
     String? error;
     var starting = false; // guards against a double click starting two runs

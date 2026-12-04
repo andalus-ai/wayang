@@ -255,3 +255,8 @@ Definitions and DMN now use WDS for page framing, surfaces, search, empty states
 ## M27 — Runs and BPMN cleanup
 
 Runs and BPMN now replace two remaining low-risk legacy facade call sites with `WdsSurface` and `WdsEmptyState`. The existing Runs WDS test covers the detail surface, and a focused BPMN test covers the empty process catalog. Editor/runtime behavior remains feature-owned. See the M27 entry in the [Studio screen inventory](studio-screen-inventory.md).
+
+
+## M28 — Accessibility and responsive regression coverage
+
+The WDS accessibility suite now covers navigation semantics, named and disabled button states (including loading labels), icon-button tooltips, keyboard activation, compact layouts at 200% text scale, and WCAG AA contrast for semantic badges in light and dark themes. Light-theme badge tones use accessible darker foreground colors. M27's BPMN empty-state test now sets an explicit wide viewport so its assertion is isolated from the unrelated editor-toolbar width.

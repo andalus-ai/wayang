@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart' hide DiagnosticLevel;
@@ -40,6 +41,51 @@ class _BpmnDebugPanelState extends ConsumerState<BpmnDebugPanel> {
   final List<RunEventView> _events = [];
   String? _eventsFor;
 
+  /// Playback: a timer that moves to the next executed node while [_playing]. Anything the person does by hand pauses it.
+  Timer? _timer;
+  bool _playing = false;
+  PlaybackSpeed _speed = PlaybackSpeed.normal;
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  void _pause() {
+    _timer?.cancel();
+    _timer = null;
+    if (_playing && mounted) setState(() => _playing = false);
+  }
+
+  void _play() {
+    final start = _steps.forPlay();
+    if (start.length == 0) return;
+    _timer?.cancel();
+    setState(() => _playing = true);
+    _apply(start);
+    _timer = Timer.periodic(_speed.interval, (_) {
+      final next = _steps.tick();
+      if (next == null) {
+        _pause();
+      } else {
+        _apply(next);
+        if (next.atEnd) _pause();
+      }
+    });
+  }
+
+  void _setSpeed() {
+    setState(() => _speed = _speed.next);
+    if (_playing) _play();
+  }
+
+  /// A step the person asked for: playback stops, then the canvas moves.
+  void _manual(DebugSteps steps) {
+    _pause();
+    _apply(steps);
+  }
+
   void _apply(DebugSteps steps) {
     setState(() => _steps = steps);
     final controller = ref.read(bpmnControllerProvider.notifier);
@@ -78,6 +124,7 @@ class _BpmnDebugPanelState extends ConsumerState<BpmnDebugPanel> {
                         DropdownMenuItem(value: r.id, child: Text('${r.id.length > 10 ? r.id.substring(0, 10) : r.id}  v${r.version}  ${r.status.name}')),
                     ],
                     onChanged: (v) {
+                      _pause();
                       setState(() {
                         _events.clear();
                         _eventsFor = null;
@@ -97,6 +144,7 @@ class _BpmnDebugPanelState extends ConsumerState<BpmnDebugPanel> {
             tooltip: 'Close debug',
             icon: const Icon(Icons.close_rounded, size: 16),
             onPressed: () {
+              _pause();
               ref.read(bpmnDebugOpenProvider.notifier).state = false;
               ref.read(bpmnControllerProvider.notifier).setHighlight(const {});
             },
@@ -144,10 +192,21 @@ class _BpmnDebugPanelState extends ConsumerState<BpmnDebugPanel> {
               ]),
               if (r.error != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(r.error!, style: const TextStyle(color: AppColors.danger, fontSize: 12))),
               const SizedBox(height: 8),
-              Row(children: [
-                IconButton(tooltip: 'Previous step', icon: const Icon(Icons.skip_previous_rounded, size: 18), onPressed: _steps.length == 0 ? null : () => _apply(_steps.previous())),
-                IconButton(tooltip: 'Next step', icon: const Icon(Icons.skip_next_rounded, size: 18), onPressed: _steps.length == 0 ? null : () => _apply(_steps.next())),
-                TextButton(onPressed: _steps.length == 0 || _steps.all ? null : () => _apply(_steps.showAll()), child: const Text('Whole path')),
+              Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
+                IconButton(tooltip: 'Previous step', icon: const Icon(Icons.skip_previous_rounded, size: 18), onPressed: _steps.length == 0 ? null : () => _manual(_steps.previous())),
+                IconButton(
+                  key: const ValueKey('debug-play'),
+                  tooltip: _playing ? 'Pause' : 'Play the run step by step',
+                  icon: Icon(_playing ? Icons.pause_rounded : Icons.play_arrow_rounded, size: 18),
+                  onPressed: _steps.length == 0 ? null : (_playing ? _pause : _play),
+                ),
+                IconButton(tooltip: 'Next step', icon: const Icon(Icons.skip_next_rounded, size: 18), onPressed: _steps.length == 0 ? null : () => _manual(_steps.next())),
+                TextButton(
+                  key: const ValueKey('debug-speed'),
+                  onPressed: _steps.length == 0 ? null : _setSpeed,
+                  child: Text(_speed.label),
+                ),
+                TextButton(onPressed: _steps.length == 0 || _steps.all ? null : () => _manual(_steps.showAll()), child: const Text('Whole path')),
               ]),
               Text(_steps.length == 0 ? 'No node has run yet.' : (cur == null ? '${_steps.length} steps (whole path)' : 'Step ${_steps.index + 1} of ${_steps.length}: $cur'), style: const TextStyle(fontSize: 12)),
               if (r.waiting.isNotEmpty) ...[
@@ -160,7 +219,18 @@ class _BpmnDebugPanelState extends ConsumerState<BpmnDebugPanel> {
           const SizedBox(width: 14),
           Expanded(
             child: ListView(children: [
-              const PanelSectionLabel('Variables'),
+              if (cur != null) ...[
+                PanelSectionLabel('Output of $cur'),
+                Builder(builder: (_) {
+                  final out = nodeOutputs(r.variables, cur, nodeIds: _steps.executed);
+                  return out.isEmpty
+                      ? const Text('This node stored no output.', key: ValueKey('debug-node-no-output'), style: TextStyle(fontSize: 12))
+                      : SelectableText(const JsonEncoder.withIndent('  ').convert(out),
+                          key: const ValueKey('debug-node-output'), style: const TextStyle(fontFamily: 'monospace', fontSize: 11));
+                }),
+                const SizedBox(height: 10),
+              ],
+              const PanelSectionLabel('All variables'),
               SelectableText(const JsonEncoder.withIndent('  ').convert(r.variables), style: const TextStyle(fontFamily: 'monospace', fontSize: 11)),
             ]),
           ),

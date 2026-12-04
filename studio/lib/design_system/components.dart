@@ -48,14 +48,29 @@ class WdsBadge extends StatelessWidget {
   final WdsBadgeTone tone;
   final bool dense;
   final IconData? icon;
-  Color _toneColor(ThemeData theme) => switch (tone) {
-    WdsBadgeTone.neutral => theme.colorScheme.onSurface.withValues(alpha: 0.65),
-    WdsBadgeTone.brand => theme.colorScheme.primary,
-    WdsBadgeTone.success => AppColors.success,
-    WdsBadgeTone.warning => AppColors.warning,
-    WdsBadgeTone.danger => AppColors.danger,
-    WdsBadgeTone.info => AppColors.info,
-  };
+  Color _toneColor(ThemeData theme) {
+    if (theme.brightness == Brightness.light) {
+      // The vivid semantic palette is designed for dark surfaces. Use darker
+      // foregrounds in light mode so badge labels retain readable contrast
+      // against their lightly tinted backgrounds.
+      return switch (tone) {
+        WdsBadgeTone.neutral => theme.colorScheme.onSurface.withValues(alpha: 0.72),
+        WdsBadgeTone.brand => const Color(0xFF5746C8),
+        WdsBadgeTone.success => const Color(0xFF136B3C), // 5.2:1 on the tinted badge (the lighter 167A45 gave 4.35:1)
+        WdsBadgeTone.warning => const Color(0xFF855400),
+        WdsBadgeTone.danger => const Color(0xFFB4233C),
+        WdsBadgeTone.info => const Color(0xFF145EA8),
+      };
+    }
+    return switch (tone) {
+      WdsBadgeTone.neutral => theme.colorScheme.onSurface.withValues(alpha: 0.75),
+      WdsBadgeTone.brand => theme.colorScheme.primary,
+      WdsBadgeTone.success => AppColors.success,
+      WdsBadgeTone.warning => AppColors.warning,
+      WdsBadgeTone.danger => AppColors.danger,
+      WdsBadgeTone.info => AppColors.info,
+    };
+  }
   @override
   Widget build(BuildContext context) {
     final color = _toneColor(Theme.of(context));
@@ -87,11 +102,24 @@ class WdsButton extends StatelessWidget {
   final bool isLoading, expand;
   @override
   Widget build(BuildContext context) {
-    final child = isLoading ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-      : Row(mainAxisSize: MainAxisSize.min, children: [
-          if (icon != null) ...[Icon(icon, size: 16), const SizedBox(width: WdsSpacing.sm)],
-          Text(label),
-        ]);
+    final child = isLoading
+        ? Semantics(
+            label: label,
+            child: const SizedBox(
+              width: 16,
+              height: 16,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
+          )
+        // Without an icon the label is the button's child itself, so it wraps inside the width the button is given (a header at a
+        // narrow width or a large text scale) instead of running out of a Row.
+        : icon == null
+            ? Text(label, textAlign: TextAlign.center)
+            : Row(mainAxisSize: MainAxisSize.min, children: [
+                Icon(icon, size: 16),
+                const SizedBox(width: WdsSpacing.sm),
+                Text(label),
+              ]);
     final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(WdsRadius.md));
     final button = switch (variant) {
       WdsButtonVariant.primary => FilledButton(onPressed: isLoading ? null : onPressed,
@@ -115,7 +143,7 @@ class WdsIconButton extends StatelessWidget {
   final VoidCallback? onPressed;
   final bool selected;
   @override
-  Widget build(BuildContext context) => IconButton(tooltip: tooltip, onPressed: onPressed, isSelected: selected, icon: Icon(icon));
+  Widget build(BuildContext context) => IconButton(tooltip: tooltip, onPressed: onPressed, isSelected: selected, icon: Icon(icon, semanticLabel: tooltip));
 }
 
 /// Shared page/section heading with optional supporting text and actions.
@@ -200,7 +228,7 @@ class WdsEmptyState extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Center(child: Padding(padding: const EdgeInsets.all(WdsSpacing.xxxl), child: Column(mainAxisSize: MainAxisSize.min, children: [
+    final content = Center(child: Padding(padding: const EdgeInsets.all(WdsSpacing.xxxl), child: Column(mainAxisSize: MainAxisSize.min, children: [
       DecoratedBox(decoration: BoxDecoration(color: theme.colorScheme.primary.withValues(alpha: 0.10), shape: BoxShape.circle),
         child: Padding(padding: const EdgeInsets.all(WdsSpacing.lg), child: Icon(icon, size: 28, color: theme.colorScheme.primary))),
       const SizedBox(height: WdsSpacing.lg),
@@ -209,6 +237,11 @@ class WdsEmptyState extends StatelessWidget {
         ConstrainedBox(constraints: const BoxConstraints(maxWidth: 420), child: Text(description!, style: theme.textTheme.bodySmall, textAlign: TextAlign.center))],
       if (action != null) ...[const SizedBox(height: WdsSpacing.lg), action!],
     ])));
+    // In a bounded area that is too short (a small window, an action button) the empty state scrolls instead of overflowing; in an
+    // unbounded one (inside a list) it is laid out as it is.
+    return LayoutBuilder(builder: (context, box) => box.hasBoundedHeight
+        ? SingleChildScrollView(child: ConstrainedBox(constraints: BoxConstraints(minHeight: box.maxHeight), child: content))
+        : content);
   }
 }
 

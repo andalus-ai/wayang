@@ -61,6 +61,9 @@ final projectContentsProvider = FutureProvider.autoDispose<Map<String?, ProjectC
   return projectContents([for (final l in lists) ...l]);
 });
 
+/// A process another screen wants started: the Runs screen opens its start dialog with this process chosen, then clears it.
+final startRunRequestProvider = StateProvider<String?>((ref) => null);
+
 final templatesProvider = FutureProvider.autoDispose<List<TemplateInfo>>((ref) => ref.watch(repositoryProvider).listTemplates());
 
 final projectsProvider = FutureProvider.autoDispose<List<Project>>((ref) {
