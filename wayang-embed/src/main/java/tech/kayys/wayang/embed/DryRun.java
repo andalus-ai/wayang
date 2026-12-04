@@ -57,8 +57,11 @@ public final class DryRun {
         }
     }
 
-    /** One call a mock answered: {@code kind} is "connector" or "agent". */
-    public record Call(String kind, String name, Map<String, Object> inputs) {
+    /**
+     * One call a mock answered: {@code kind} is "connector" or "agent". {@code config} is the node's static configuration as the
+     * connector would have received it (secrets and settings as placeholders), empty for an agent.
+     */
+    public record Call(String kind, String name, Map<String, Object> config, Map<String, Object> inputs) {
     }
 
     /** One node of the run, see {@link ReferenceEngine.Step}. */
@@ -94,7 +97,7 @@ public final class DryRun {
             m.put("variables", variables);
             List<Object> callList = new ArrayList<>();
             for (Call c : calls) {
-                callList.add(Map.of("kind", c.kind(), "name", c.name(), "inputs", c.inputs()));
+                callList.add(Map.of("kind", c.kind(), "name", c.name(), "config", c.config(), "inputs", c.inputs()));
             }
             m.put("calls", callList);
             m.put("callsTruncated", callsTruncated);
@@ -133,7 +136,7 @@ public final class DryRun {
         AgentInvoker invoker = (spec, in) -> {
             agentsUsed.add(spec.id());
             Object prompt = in == null ? null : in.get("prompt");
-            rec.add(new Call("agent", spec.id(), Map.of("prompt", cut(prompt == null ? "" : String.valueOf(prompt)))));
+            rec.add(new Call("agent", spec.id(), Map.of(), Map.of("prompt", cut(prompt == null ? "" : String.valueOf(prompt)))));
             return Map.of("output", opts.agentReplies().getOrDefault(spec.id(), opts.defaultAgentReply()));
         };
         // Secrets and settings are never read: the node sees a visible placeholder, never a value.
@@ -186,7 +189,12 @@ public final class DryRun {
     private record MockConnector(String name, Map<String, Object> canned, Recorder rec) implements ServiceHandler.Connector {
         @Override
         public Map<String, Object> call(Map<String, Object> inputs) {
-            rec.add(new Call("connector", name, clean(inputs)));
+            return call(Map.of(), inputs);
+        }
+
+        @Override
+        public Map<String, Object> call(Map<String, Object> config, Map<String, Object> inputs) {
+            rec.add(new Call("connector", name, clean(config), clean(inputs)));
             return new LinkedHashMap<>(canned);
         }
     }
