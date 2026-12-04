@@ -104,8 +104,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(repo.bodies.single, {'pipelineId': 'orders', 'message': {'amount': 1200}});
     expect(find.byKey(const ValueKey('def-test-status')), findsOneWidget);
-    expect(find.textContaining('Step 1 · Filter'), findsOneWidget);
-    expect(find.textContaining('Step 2 · Enricher'), findsOneWidget);
+    expect(find.textContaining('STEP 1 · FILTER'), findsOneWidget);
+    expect(find.textContaining('STEP 2 · ENRICHER'), findsOneWidget);
     expect(find.byKey(const ValueKey('def-test-out')), findsOneWidget);
     expect(find.text('slack'), findsOneWidget);
     expect(find.textContaining('not stored'), findsOneWidget);
