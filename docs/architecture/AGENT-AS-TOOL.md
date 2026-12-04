@@ -1,6 +1,6 @@
 # Design: an agent that calls another saved agent (sub-agent)
 
-> Status: **increments 1-2 built.** `SubAgentGraph` (`wayang-agent`) checks the graph; `SubAgents` (`wayang-embed`) is the connector plus the depth/fan-out/time guard, and `EmbeddedRuntime` registers it only when some agent has an `agent` tool and refuses to start on a bad graph. Not built: the catalog descriptor and the server and Gamelan runtimes (4-5), the publisher closure (3), the Studio picker (5), nested approvals (6). It is written against the current seams (checked in the source on 2026-12-03) so it can be built in small, separately testable steps. The Studio side (agents from any project in the process agent-task picker, `agentChoices`) already exists; see [Studio modes](../STUDIO-MODES.md).
+> Status: **increments 1-3 built.** `SubAgentGraph` (`wayang-agent`) checks the graph; `SubAgents` (`wayang-embed`) is the connector plus the depth/fan-out/time guard, and `EmbeddedRuntime` registers it only when some agent has an `agent` tool and refuses to start on a bad graph. The publisher refuses a release with a cycle, a missing callee or an approval-gated callee, lists who can call whom in the release notes, and records each call as an `AGENT_AS_TOOL` reference in the dependency graph (no outside connector). Not built: the catalog descriptor and the server and Gamelan runtimes (4), the Studio picker (5), nested approvals (6). It is written against the current seams (checked in the source on 2026-12-03) so it can be built in small, separately testable steps. The Studio side (agents from any project in the process agent-task picker, `agentChoices`) already exists; see [Studio modes](../STUDIO-MODES.md).
 
 ## Why a tool type, not a new mechanism
 
@@ -33,7 +33,7 @@ An agent's tools are already `type` + `config` + model-supplied arguments, and `
 
 1. **Built:** static pieces, JDK-only: `SubAgentGraph` (`wayang-agent`): the `agent`-tool graph walk (cycle, missing callee, a callee that is not a plain agent id, approval-gated callee), `closure(root, agents)` and a per-root check so saving one agent is not blocked by an unrelated broken one. Messages name agents and tools only. This is also what Studio and the Publisher will call.
 2. **Built:** the connector plus depth, fan-out and time handling in `wayang-embed` (`SubAgents`), tested with a scripted `AgentInvoker` and end to end with the real `LlmAgentInvoker` against a scripted local model. Depth is counted per thread by the guard that wraps the invoker (tools run on the calling thread), so nothing the model sends can change it; default 3, at most 5. Fan-out: at most 20 sub-agent calls under one top-level run. Time: a callee's timeout is cut to what is left of its parent's. **Not enforced:** a run-wide cap on tool calls (each agent keeps its own `maxToolCalls`; the invoker's daily token budget is shared by every call anyway).
-3. Publisher closure and the release test.
+3. **Built:** publisher check and closure (`Publisher.subAgentNote`; the `agent` tool type needs no connector, so it is neither locked as a component nor listed for wiring) and the release test (`PublishSubAgentsTest`).
 4. Server engine wiring and the catalog descriptor.
 5. Studio picker and tests.
 6. Nested approval propagation.
