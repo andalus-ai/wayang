@@ -126,15 +126,29 @@ public final class EmbeddedRuntime implements ReleaseEngine {
                 (tenant, process, node) -> TENANT.equals(tenant) ? tech.kayys.wayang.eip.CollectSweeper.find(tenant, processDocs.get(process), node) : null,
                 (tenant, process, input) -> start(process, input), clock, null);
         Map<String, ServiceHandler.Connector> withExtensions = ext.mergeConnectors(connectors == null ? Map.of() : connectors);
-        Map<String, ServiceHandler.Connector> all = AgentActions.with(withExtensions, secrets, config, agents.values());
+        // Agents that call other agents: the graph must be sound (no cycle, no missing or approval-gated callee) before anything runs.
+        SubAgents subAgents = SubAgents.used(agents.values()) ? new SubAgents(agents) : null;
+        Map<String, ServiceHandler.Connector> toolConnectors = withExtensions;
+        if (subAgents != null) {
+            List<String> graph = tech.kayys.wayang.agent.SubAgentGraph.problems(agents);
+            if (!graph.isEmpty()) {
+                throw new IllegalStateException("Agents calling agents: " + String.join("; ", graph));
+            }
+            toolConnectors = new LinkedHashMap<>(withExtensions);
+            toolConnectors.put(tech.kayys.wayang.agent.SubAgentGraph.TOOL_TYPE, subAgents.connector());
+        }
+        Map<String, ServiceHandler.Connector> all = AgentActions.with(toolConnectors, secrets, config, agents.values());
         this.allConnectors = all;
         // An agent's tools run through the release's connectors, extension ones (rag-search...) included; the invoker was built without them.
         if (invoker instanceof LlmAgentInvoker llm) {
-            invoker = llm.withConnectors(withExtensions);
+            invoker = llm.withConnectors(toolConnectors);
         }
         AgentInvoker inv = invoker != null ? invoker : (spec, input) -> {
             throw new IllegalStateException("No agent runtime is configured in this release");
         };
+        if (subAgents != null) {
+            inv = subAgents.guard(inv); // top-level agents and callees both run through the guard: depth, fan-out and time are counted there
+        }
         EipHandler eip = new EipHandler(new IdempotencyStore.InMemory(100_000), all, new ClaimStore.InMemory(10_000),
                 aggregation, new EipState());
         NodeRunner runner = new NodeRunner(List.of(new ControlHandler(waits, clock), new HumanHandler(waits), new DmnHandler(decisions),

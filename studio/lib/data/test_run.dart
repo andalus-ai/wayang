@@ -92,6 +92,26 @@ class TestRunResult {
     return const {};
   }
 
+  /// The messages after each top-level step of a pipeline test run (node `eip`), in order; empty for anything else.
+  List<PipelineStepTrace> get pipelineTrace => [for (final t in asList(outputsOf('eip')['trace'])) PipelineStepTrace.fromJson(asMap(t))];
+
+  /// The messages a pipeline test run ended with.
+  List<Map<String, dynamic>> get pipelineMessages => [for (final m in asList(outputsOf('eip')['messages'])) asMap(m)];
+
+  /// What the agent of an agent test run was asked (its rendered prompt), or null when it was never called.
+  String? get agentPrompt {
+    for (final c in calls) {
+      if (c.kind == 'agent') return c.inputs['prompt'] == null ? null : '${c.inputs['prompt']}';
+    }
+    return null;
+  }
+
+  /// The canned reply the mocked model gave, or null.
+  String? get agentReply {
+    final o = outputsOf('agent')['output'];
+    return o == null ? null : '$o';
+  }
+
   /// How the node ended, or null when it has no step.
   String? outcomeOf(String nodeId) {
     for (var i = steps.length - 1; i >= 0; i--) {
@@ -99,6 +119,22 @@ class TestRunResult {
     }
     return null;
   }
+}
+
+/// The messages after one top-level step of a pipeline: how many there were and the first few (the server bounds both).
+class PipelineStepTrace {
+  const PipelineStepTrace({required this.index, required this.step, required this.count, this.messages = const []});
+  final int index;
+  final String step;
+  final int count;
+  final List<Map<String, dynamic>> messages;
+
+  factory PipelineStepTrace.fromJson(Map<String, dynamic> j) => PipelineStepTrace(
+        index: (j['index'] as num?)?.toInt() ?? 0,
+        step: '${j['step'] ?? ''}',
+        count: (j['count'] as num?)?.toInt() ?? 0,
+        messages: [for (final m in asList(j['messages'])) asMap(m)],
+      );
 }
 
 /// A JSON object typed by the person: [value] when it is one (empty text means `{}`), else [error] says what is wrong.
@@ -127,4 +163,18 @@ Map<String, dynamic> testRunBody({
       'input': input,
       if (connectors.isNotEmpty) 'connectors': connectors,
       if (waits.isNotEmpty) 'waits': waits,
+    };
+
+/// The request body for a test run of one pipeline: [message] is the body of the message sent in.
+Map<String, dynamic> pipelineTestBody({required String pipelineId, Object? message, Map<String, dynamic> connectors = const {}}) => {
+      'pipelineId': pipelineId,
+      'message': message ?? <String, dynamic>{},
+      if (connectors.isNotEmpty) 'connectors': connectors,
+    };
+
+/// The request body for a test run of one agent: [input] are the variables its prompt template reads, [reply] the canned model answer.
+Map<String, dynamic> agentTestBody({required String agentId, Map<String, dynamic> input = const {}, String reply = ''}) => {
+      'agentId': agentId,
+      'input': input,
+      if (reply.trim().isNotEmpty) 'defaultAgentReply': reply,
     };
