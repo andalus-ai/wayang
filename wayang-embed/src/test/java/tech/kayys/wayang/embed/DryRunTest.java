@@ -6,7 +6,6 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -71,7 +70,6 @@ class DryRunTest {
 
     @Test
     void secretsAndSettingsAreNeverReadAndTheirPlaceholdersAreVisible() {
-        var seen = new ArrayList<Map<String, Object>>();
         // a node whose own input quotes the secret and the setting: the mock records its inputs
         ProcessModel m = ProcessModel.builder("leaky").name("Leaky").start("s")
                 .task("call", ElementType.SERVICE_TASK, Map.of("connector", "greet",
@@ -80,7 +78,6 @@ class DryRunTest {
         var r = DryRun.run(bundleOf(ProcessMaps.toMap(m), "leaky"), "leaky", Map.of(), null);
         assertEquals("COMPLETED", r.status(), String.valueOf(r.error()));
         var inputs = r.calls().get(0).inputs();
-        seen.add(inputs);
         assertEquals("<secret:GREET_KEY>", inputs.get("key"));
         assertEquals("<config:GREETING>", inputs.get("greeting"));
     }
