@@ -104,6 +104,10 @@ Candidate selection remains advisory. A concurrent owner can retain a coordinate
 - Artifact bytes are not tenant-isolated at the storage layer. Authorization must be enforced by the future API/catalog layer; storage must not be exposed directly to clients.
 - Filesystem atomic-move support is required. Use a durable mounted volume in container deployments; do not use ephemeral container storage for production packages.
 
+## Release dependency boundary
+
+The generated Maven release lock and the Agent Package installation lock are different contracts. A Maven module lock does not identify Agent Package archives. Before release-owned references can be retained, published definitions must declare explicit Agent Package dependencies and the release planner must resolve those declarations to exact package IDs, versions and SHA-256 digests. See [Agent Package Dependencies in Generated Releases](AGENT-PACKAGE-RELEASE-DEPENDENCIES.md) for the decision and implementation sequence. Do not retain every package installed in a project: unused installations are not release dependencies.
+
 ## Next increments
 
 1. Wire installed-agent persistence and release/deployment/catalog publication lifecycles to retain and release references transactionally with their own state changes.

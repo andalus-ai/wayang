@@ -81,6 +81,18 @@ List<Kpi> overviewKpis(StudioMode mode, {bool executes = true}) {
   return [for (final k in all) if (executes || (k != Kpi.runs && k != Kpi.tasks)) k];
 }
 
+/// What the empty Runs screen says. Runs are process runs: an agent runs as an agent task and a pipeline as an EIP task inside a
+/// process, so every mode points to the process designer; the text adds how the mode's own kind takes part.
+({String description, String actionLabel, String navKey}) noRunsHint(StudioMode mode) => (
+      description: switch (mode) {
+        StudioMode.agent => 'Runs lists process runs. An agent runs as an agent task in a process: publish one that uses your agent, then start it.',
+        StudioMode.integration => 'Runs lists process runs. A pipeline runs as an EIP task in a process: publish one that uses your pipeline, then start it.',
+        StudioMode.process || StudioMode.all => 'Publish a process and start it.',
+      },
+      actionLabel: 'Open the process designer',
+      navKey: 'bpmn',
+    );
+
 /// The mode named [name] (as stored by [StudioMode.name]), or null for anything else, so an old or edited value is ignored.
 StudioMode? studioModeFromName(String? name) {
   if (name == null) return null;

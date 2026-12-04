@@ -466,6 +466,16 @@ class EmbedTest {
     }
 
     @Test
+    void theAccessLogKeepsTaskTokensAndWebhookNamesOut() {
+        assertEquals("/v1/tasks/{token}/complete", HttpService.logPath("/v1/tasks/1cb8fc43-7329/complete"));
+        assertEquals("/v1/tasks/{token}", HttpService.logPath("/v1/tasks/1cb8fc43-7329"));
+        assertEquals("/hooks/{hook}", HttpService.logPath("/hooks/orders-secret-name"));
+        assertEquals("/v1/processes/hello/runs", HttpService.logPath("/v1/processes/hello/runs"));
+        assertEquals("/v1/tasks", HttpService.logPath("/v1/tasks"));
+        assertEquals(200, HttpService.logPath("/v1/" + "x".repeat(500)).length());
+    }
+
+    @Test
     void aMalformedOrAllZeroTraceparentIsIgnored() throws Exception {
         var rt = runtime(Map.of("WAYANG_SECRET_GREET_KEY", "k"), null);
         var lines = new java.util.concurrent.CopyOnWriteArrayList<String>();

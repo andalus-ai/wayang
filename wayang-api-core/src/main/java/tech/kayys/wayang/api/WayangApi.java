@@ -477,6 +477,10 @@ public final class WayangApi {
                         + descriptor.kind().toLowerCase() + " definitions; move or delete them first");
             }
         }
+        if (store.referencesProject(p.tenantId(), id)) {
+            throw new ApiException(ApiException.Code.CONFLICT, "Project '" + id + "' is still referenced by one or more drafts or "
+                    + "published definition versions; move or delete the drafts and remove retained published references first");
+        }
         projects.delete(p.tenantId(), id);
     }
 

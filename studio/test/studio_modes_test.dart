@@ -76,6 +76,16 @@ void main() {
     });
   });
 
+  test('the empty Runs hint always points to the process designer and names the mode\'s part', () {
+    for (final m in StudioMode.values) {
+      expect(noRunsHint(m).navKey, 'bpmn');
+      expect(noRunsHint(m).description, isNotEmpty);
+    }
+    expect(noRunsHint(StudioMode.agent).description, contains('agent task'));
+    expect(noRunsHint(StudioMode.integration).description, contains('EIP task'));
+    expect(noRunsHint(StudioMode.process).description, 'Publish a process and start it.');
+  });
+
   group('first run steps per mode', () {
     List<String> keys(StudioMode m, {int processes = 0, int agents = 0, int pipelines = 0, int runs = 0, bool connected = true, bool executes = true}) =>
         firstRunStepsFor(m, connected: connected, processes: processes, agents: agents, pipelines: pipelines, runs: runs, executes: executes).map((s) => s.navKey).toList();
