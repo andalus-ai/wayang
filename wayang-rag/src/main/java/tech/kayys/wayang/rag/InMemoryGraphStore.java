@@ -14,6 +14,7 @@ import java.util.Set;
 public final class InMemoryGraphStore implements GraphStore, GraphEntityLookup {
     public static final int DEFAULT_MAX_ENTITIES = 20_000;
     public static final int DEFAULT_MAX_RELATIONSHIPS = 100_000;
+    private static final int MAX_TRAVERSAL_CANDIDATES = 10_000;
 
     private record Scope(String tenantId, String collectionId) {}
     private record EntityKey(Scope scope, String id) {}
@@ -167,7 +168,8 @@ public final class InMemoryGraphStore implements GraphStore, GraphEntityLookup {
         Set<String> visited = new LinkedHashSet<>();
         ArrayDeque<Visit> queue = new ArrayDeque<>();
         boolean truncated = false;
-        for (String seed : query.seedEntityIds()) {
+        int scannedCandidates = 0;
+        for (String seed : query.seedEntityIds().stream().sorted().toList()) {
             KnowledgeEntity seedEntity = entities.get(new EntityKey(scope, seed));
             if (seedEntity != null && policy.allowEntity(seedEntity)) {
                 if (foundEntities.size() >= query.maxNodes()) { truncated = true; break; }
@@ -184,7 +186,11 @@ public final class InMemoryGraphStore implements GraphStore, GraphEntityLookup {
                     .filter(r -> query.predicates().isEmpty() || query.predicates().contains(r.predicate()))
                     .filter(r -> touches(r, current.entityId(), query.direction()))
                     .sorted(Comparator.comparing(KnowledgeRelationship::id)).toList();
+            if (adjacent.size() > MAX_TRAVERSAL_CANDIDATES - scannedCandidates) {
+                throw new RagException("graph traversal resource budget exceeded");
+            }
             for (KnowledgeRelationship edge : adjacent) {
+                scannedCandidates++;
                 if (!policy.allowRelationship(edge)) continue;
                 String next = nextEntity(edge, current.entityId(), query.direction());
                 if (next == null) continue;

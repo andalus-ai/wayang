@@ -18,6 +18,12 @@ class _FakeRepo extends WayangRepository {
   @override
   Future<List<Project>> listProjects() async => List.of(projects);
 
+  List<DefinitionSummary> definitions = const [];
+
+  @override
+  Future<List<DefinitionSummary>> listDefinitions(DefinitionKind kind, {String? projectId}) async =>
+      [for (final d in definitions) if (d.kind == kind) d];
+
   @override
   Future<Project> createProject(String name, {String? description}) async {
     created.add(name);
@@ -101,4 +107,37 @@ void main() {
     expect(filterProjects(projects, '  '), projects);
   });
 
+
+  testWidgets('each project says what it contains', (tester) async {
+    final repo = _FakeRepo([const Project(id: 'a', name: 'Billing'), const Project(id: 'b', name: 'Empty one')])
+      ..definitions = const [
+        DefinitionSummary(kind: DefinitionKind.agent, id: 'x', name: 'x', hasDraft: false, latestVersion: 1, projectId: 'a'),
+        DefinitionSummary(kind: DefinitionKind.process, id: 'y', name: 'y', hasDraft: false, latestVersion: 1, projectId: 'a'),
+      ];
+    await _pump(tester, repo);
+    expect(find.descendant(of: find.byKey(const ValueKey('contains-a')), matching: find.text('1 agent · 1 process')), findsOneWidget);
+    expect(find.descendant(of: find.byKey(const ValueKey('contains-b')), matching: find.text('Empty')), findsOneWidget);
+  });
+
+  testWidgets('opening a project selects it and goes to the section for what it holds', (tester) async {
+    final repo = _FakeRepo([const Project(id: 'a', name: 'Billing')])
+      ..definitions = const [
+        DefinitionSummary(kind: DefinitionKind.agent, id: 'x', name: 'x', hasDraft: false, latestVersion: 1, projectId: 'a'),
+      ];
+    await _pump(tester, repo);
+    final c = ProviderScope.containerOf(tester.element(find.byType(ProjectsScreen)));
+    await tester.tap(find.byTooltip('Open project'));
+    await tester.pump();
+    expect(c.read(activeProjectIdProvider), 'a');
+    expect(c.read(selectedNavKeyProvider), 'agents');
+    expect(c.read(studioModeProvider), isNull, reason: 'the mode is untouched when it already shows the section');
+  });
+
+  testWidgets('"From a template" opens the workspace gallery', (tester) async {
+    await _pump(tester, _FakeRepo([const Project(id: 'a', name: 'Billing')]));
+    final c = ProviderScope.containerOf(tester.element(find.byType(ProjectsScreen)));
+    await tester.tap(find.text('From a template'));
+    await tester.pump();
+    expect(c.read(selectedNavKeyProvider), 'workspace');
+  });
 }

@@ -8,6 +8,7 @@ import '../../core/widgets.dart';
 import '../../design_system/wds.dart';
 import '../../data/api_client.dart';
 import '../../models/wayang.dart';
+import '../../providers/app_providers.dart' show executesProvider, selectedNavKeyProvider, startRunRequestProvider;
 import '../../providers/bpmn_provider.dart';
 import 'bpmn_canvas.dart';
 import 'bpmn_panels.dart';
@@ -58,7 +59,22 @@ class BpmnScreen extends ConsumerWidget {
       children: [
         const _BpmnToolbar(),
         if (state.errorMessage != null) _Banner(text: state.errorMessage!, isError: true),
-        if (state.publishedVersion != null && !state.dirty) _Banner(text: 'Published as version ${state.publishedVersion}.', isError: false),
+        if (state.publishedVersion != null && !state.dirty)
+          _Banner(
+            text: 'Published as version ${state.publishedVersion}.',
+            isError: false,
+            action: ref.watch(executesProvider).maybeWhen(data: (v) => v, orElse: () => false)
+                ? TextButton.icon(
+                    key: const ValueKey('start-run-after-publish'),
+                    onPressed: () {
+                      ref.read(startRunRequestProvider.notifier).state = state.diagram.id;
+                      ref.read(selectedNavKeyProvider.notifier).state = 'runs';
+                    },
+                    icon: const Icon(Icons.play_arrow_rounded, size: 16),
+                    label: const Text('Start a run'),
+                  )
+                : null,
+          ),
         Expanded(
           child: Column(children: [
             Expanded(child: list.when(
@@ -131,9 +147,10 @@ class BpmnScreen extends ConsumerWidget {
 }
 
 class _Banner extends StatelessWidget {
-  const _Banner({required this.text, required this.isError});
+  const _Banner({required this.text, required this.isError, this.action});
   final String text;
   final bool isError;
+  final Widget? action;
 
   @override
   Widget build(BuildContext context) {
@@ -142,7 +159,10 @@ class _Banner extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       color: color.withValues(alpha: 0.12),
-      child: Text(text, style: TextStyle(fontSize: 12, color: color)),
+      child: Row(children: [
+        Expanded(child: Text(text, style: TextStyle(fontSize: 12, color: color))),
+        if (action != null) action!,
+      ]),
     );
   }
 }
@@ -225,7 +245,7 @@ class _BpmnToolbar extends ConsumerWidget {
             icon: Icon(Icons.redo_rounded, size: 18, color: state.canRedo ? AppColors.textSecondaryDark : AppColors.textMutedDark.withValues(alpha: 0.4)),
             onPressed: state.canRedo ? controller.redo : null,
           ),
-          const Spacer(),
+          const SizedBox(width: 24),
           IconButton(
             tooltip: 'Debug a run of this process',
             icon: Icon(Icons.bug_report_outlined, size: 18, color: ref.watch(bpmnDebugOpenProvider) ? AppColors.primaryBright : AppColors.textSecondaryDark),

@@ -130,3 +130,19 @@ flowchart LR
 | Gamelan and Andalus adapters | `wayang-gamelan-worker`, `wayang-adapter-gamelan`, `wayang-adapter-andalus` |
 | deployment ledger, Management Agent client | `wayang-deployment`, `wayang-management-client` |
 | UI | `studio/` |
+
+
+## Recipe: contribute a capability-pack node descriptor
+
+Use the neutral descriptor SPI when a capability pack adds an authoring node without changing BPMN process semantics. Keep the domain graph model and its validator in the owning pack.
+
+- Give the node a stable namespaced ID (for example, acme.storage/read) and a semantic descriptor version.
+- Set domain and capabilityPack to stable lowercase identifiers.
+- Keep configSchema for node configuration only; declare graph data/control contracts in NodePortDescriptor entries.
+- Reference a versioned schema ID on every port. Declare direction, nullability, cardinality, connection limits and streaming behavior explicitly.
+- A required input should use ADVISORY unless the domain establishes a genuine hard execution precondition. Optional ports cannot be blocking.
+- Implement NodeDescriptorProvider, return immutable descriptors, and register the provider under META-INF/services/tech.kayys.wayang.api.definition.NodeDescriptorProvider.
+- Treat provider code as trusted deployment-classpath code. ServiceLoader discovery is not marketplace installation or a sandbox.
+- Add descriptor, port-contract, compatibility and domain-graph tests. A descriptor alone does not make the node executable; the pack still needs its validator/compiler, implementation binding, runtime dependencies and Studio editor contribution.
+
+The BPMN NodeCatalog remains BPMN-specific. NodeDescriptorRegistry adapts its entries for shared discovery without changing BPMN engine semantics.

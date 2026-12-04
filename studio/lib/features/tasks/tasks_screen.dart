@@ -97,7 +97,20 @@ class TasksScreen extends ConsumerWidget {
               data: (all) {
                 final now = DateTime.now();
                 final list = visibleTasks(all, filter, now);
-                if (all.isEmpty) return const WdsEmptyState(icon: Icons.done_all_rounded, title: 'Nothing waiting', description: 'There are no open human tasks or message waits.');
+                if (all.isEmpty) {
+                  return WdsEmptyState(
+                    icon: Icons.done_all_rounded,
+                    title: 'Nothing waiting',
+                    description: 'A task appears here when a running process reaches a human task or waits for a message.',
+                    action: WdsButton(
+                      key: const ValueKey('tasks-open-runs'),
+                      label: 'See runs',
+                      icon: Icons.play_circle_outline_rounded,
+                      variant: WdsButtonVariant.secondary,
+                      onPressed: () => ref.read(selectedNavKeyProvider.notifier).state = 'runs',
+                    ),
+                  );
+                }
                 if (list.isEmpty) return const WdsEmptyState(icon: Icons.filter_alt_off_rounded, title: 'No task matches', description: 'Clear the search or choose All.');
                 return ListView(children: [
                       for (final t in list)
