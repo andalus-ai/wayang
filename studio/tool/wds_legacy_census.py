@@ -21,7 +21,7 @@ LEGACY = (
     "PanelSectionLabel", "showConfirmDialog", "showToast",
     "confirmDiscardEdits", "AppRadius",
 )
-PATTERN = re.compile(r"\\b(" + "|".join(map(re.escape, LEGACY)) + r")\\b")
+PATTERN = re.compile(r"\b(" + "|".join(map(re.escape, LEGACY)) + r")\b")
 GENERATED_SUFFIXES = (".g.dart", ".freezed.dart", ".mocks.dart")
 
 
@@ -29,15 +29,15 @@ def classify(line: str, symbol: str, in_block_comment: bool) -> str:
     stripped = line.strip()
     if in_block_comment or stripped.startswith(("//", "/*", "*", "*/")):
         return "comment"
-    if re.match(r"^(import|export|part)\\s", stripped):
+    if re.match(r"^(import|export|part)\s", stripped):
         return "import-or-directive"
-    if re.match(r"^(abstract\\s+)?(class|mixin|enum|extension|typedef)\\s+" + re.escape(symbol) + r"\\b", stripped):
+    if re.match(r"^(abstract\s+)?(class|mixin|enum|extension|typedef)\s+" + re.escape(symbol) + r"\b", stripped):
         return "declaration"
-    if re.match(r"^(?:const|final|var|late|static)\\s+" + re.escape(symbol) + r"\\b", stripped):
+    if re.match(r"^(?:const|final|var|late|static)\s+" + re.escape(symbol) + r"\b", stripped):
         return "declaration"
-    if re.search(r"\\b" + re.escape(symbol) + r"\\s*\\(", line):
+    if re.search(r"\b" + re.escape(symbol) + r"\s*\(", line):
         return "constructor-or-function-call"
-    if re.search(r"\\b" + re.escape(symbol) + r"\\s*\\.", line):
+    if re.search(r"\b" + re.escape(symbol) + r"\s*\.", line):
         return "qualified-reference"
     return "other-reference"
 
@@ -123,17 +123,17 @@ def main():
     print("Wayang Studio WDS legacy identifier census")
     print(f"Dart files scanned: {report['dart_files_scanned']}")
     print(f"Legacy identifier occurrences: {report['total_occurrences']}")
-    print("\\nBy identifier:")
+    print("\nBy identifier:")
     for symbol in LEGACY:
         print(f"  {symbol}: {by_symbol[symbol]}")
-    print("\\nBy occurrence kind:")
+    print("\nBy occurrence kind:")
     for kind, count in sorted(by_kind.items()):
         print(f"  {kind}: {count}")
-    print("\\nOccurrences (path:line [kind] symbol):")
+    print("\nOccurrences (path:line [kind] symbol):")
     for item in occurrences:
         print(f"  {item['file']}:{item['line']} [{item['kind']}] {item['symbol']}")
     if errors:
-        print("\\nScan errors:")
+        print("\nScan errors:")
         for error in errors:
             print(f"  {error}")
 
