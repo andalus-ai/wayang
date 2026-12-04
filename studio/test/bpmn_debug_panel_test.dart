@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wayang_studio/data/api_client.dart';
 import 'package:wayang_studio/data/run_events.dart';
+import 'package:wayang_studio/data/test_run.dart';
 import 'package:wayang_studio/data/wayang_repository.dart';
 import 'package:wayang_studio/features/bpmn/debug_panel.dart';
 import 'package:wayang_studio/features/runs/runs_screen.dart' show runDetailProvider, runEventsProvider;
@@ -19,7 +20,7 @@ void main() {
     variables: {'amount': 5, 'review.verdict': 'ok'},
   );
 
-  Future<ProviderContainer> open(WidgetTester tester) async {
+  Future<ProviderContainer> open(WidgetTester tester, {TestRunResult? test}) async {
     tester.view.physicalSize = const Size(1600, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -29,6 +30,7 @@ void main() {
       overrides: [
         bpmnControllerProvider.overrideWith((ref) => BpmnController(repository, '')),
         bpmnDebugRunIdProvider.overrideWith((ref) => 'r1'),
+        if (test != null) bpmnTestRunProvider.overrideWith((ref) => test),
         processRunsProvider('p').overrideWith((ref) async => const [run]),
         runDetailProvider('r1').overrideWith((ref) => Stream.value(run)),
         runEventsProvider('r1').overrideWith((ref) => const Stream<RunEventView>.empty()),
@@ -99,5 +101,46 @@ void main() {
     await tester.pump();
     expect(find.text('OUTPUT OF REVIEW'), findsOneWidget); // section labels are upper-cased
     expect(tester.widget<SelectableText>(find.byKey(const ValueKey('debug-node-output'))).data, contains('"verdict": "ok"'));
+  });
+
+  final testRun = TestRunResult.fromJson({
+    'processId': 'p',
+    'status': 'COMPLETED',
+    'steps': [
+      {'nodeId': 'start', 'outcome': 'COMPLETED', 'outputs': {}},
+      {'nodeId': 'review', 'outcome': 'COMPLETED', 'outputs': {'verdict': 'mocked-ok'}},
+    ],
+    'variables': {'amount': 5},
+    'calls': [
+      {'kind': 'connector', 'name': 'slack', 'config': {'botToken': '<secret:SLACK>'}, 'inputs': {'text': 'hi'}},
+    ],
+    'notes': ['Ran the drafts of this project.'],
+  });
+
+  testWidgets('a test run opens in the dock labelled as not stored, with the same stepping and what the mocks answered', (tester) async {
+    final c = await open(tester, test: testRun);
+    expect(find.text('Test run · not stored'), findsOneWidget);
+    expect(find.text('Back to runs'), findsOneWidget);
+    expect(find.byTooltip('Refresh runs'), findsNothing, reason: 'real runs are not what this view is about');
+    expect(find.byWidgetPredicate((w) => w is SelectableText && (w.data ?? '').contains('connector slack')), findsOneWidget,
+        reason: 'the call a mock answered');
+    expect(find.byWidgetPredicate((w) => w is SelectableText && (w.data ?? '').contains('<secret:SLACK>')), findsOneWidget,
+        reason: 'only the placeholder, never a value');
+
+    await tester.tap(find.byTooltip('Next step')); // start
+    await tester.pump();
+    await tester.tap(find.byTooltip('Next step')); // review
+    await tester.pump();
+    expect(c.read(bpmnControllerProvider).highlight, contains('review'));
+    expect(tester.widget<SelectableText>(find.byKey(const ValueKey('debug-node-output'))).data, contains('mocked-ok'));
+  });
+
+  testWidgets('Back to runs leaves the test run and returns to the run picker', (tester) async {
+    final c = await open(tester, test: testRun);
+    await tester.tap(find.byKey(const ValueKey('debug-back-to-runs')));
+    await tester.pump();
+    expect(c.read(bpmnTestRunProvider), isNull);
+    expect(find.text('Test run · not stored'), findsNothing);
+    expect(find.byTooltip('Refresh runs'), findsOneWidget);
   });
 }

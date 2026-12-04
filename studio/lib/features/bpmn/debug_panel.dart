@@ -9,6 +9,7 @@ import '../../core/utils.dart';
 import '../../core/widgets.dart';
 import '../../data/api_client.dart' show errText, needsSettings;
 import '../../data/run_events.dart';
+import '../../data/test_run.dart';
 import '../../models/wayang.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/bpmn_provider.dart';
@@ -20,6 +21,9 @@ final bpmnDebugOpenProvider = StateProvider<bool>((ref) => false);
 
 /// The run being inspected in the debug dock, or null.
 final bpmnDebugRunIdProvider = StateProvider<String?>((ref) => null);
+
+/// The result of a test run (mocks only, never stored) shown in the dock instead of a real run, or null.
+final bpmnTestRunProvider = StateProvider<TestRunResult?>((ref) => null);
 
 /// Recent runs of the open process.
 final processRunsProvider = FutureProvider.autoDispose.family<List<RunView>, String>((ref, processId) {
@@ -98,6 +102,7 @@ class _BpmnDebugPanelState extends ConsumerState<BpmnDebugPanel> {
   Widget build(BuildContext context) {
     final runId = ref.watch(bpmnDebugRunIdProvider);
     final runs = ref.watch(processRunsProvider(widget.processId));
+    final test = ref.watch(bpmnTestRunProvider);
     return Container(
       height: 280,
       decoration: const BoxDecoration(color: AppColors.darkSurface, border: Border(top: BorderSide(color: AppColors.darkBorder))),
@@ -108,6 +113,10 @@ class _BpmnDebugPanelState extends ConsumerState<BpmnDebugPanel> {
           const SizedBox(width: 8),
           const Text('Debug', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
           const SizedBox(width: 14),
+          if (test != null) ...[
+            const StatusPill(label: 'Test run · not stored', color: AppColors.warning, dense: true),
+            TextButton(key: const ValueKey('debug-back-to-runs'), onPressed: _leaveTest, child: const Text('Back to runs')),
+          ] else
           runs.when(
             loading: () => const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2)),
             error: (e, _) => Text(errText(e), style: const TextStyle(color: AppColors.danger, fontSize: 12)),
@@ -134,11 +143,12 @@ class _BpmnDebugPanelState extends ConsumerState<BpmnDebugPanel> {
                     },
                   ),
           ),
-          IconButton(
-            tooltip: 'Refresh runs',
-            icon: const Icon(Icons.refresh_rounded, size: 16),
-            onPressed: () => ref.invalidate(processRunsProvider(widget.processId)),
-          ),
+          if (test == null)
+            IconButton(
+              tooltip: 'Refresh runs',
+              icon: const Icon(Icons.refresh_rounded, size: 16),
+              onPressed: () => ref.invalidate(processRunsProvider(widget.processId)),
+            ),
           const Spacer(),
           IconButton(
             tooltip: 'Close debug',
@@ -151,7 +161,13 @@ class _BpmnDebugPanelState extends ConsumerState<BpmnDebugPanel> {
           ),
         ]),
         const SizedBox(height: 4),
-        Expanded(child: runId == null ? const Text('Pick a run to step through the path it took.', style: TextStyle(fontSize: 12)) : _body(runId)),
+        Expanded(
+          child: test != null
+              ? _testBody(test)
+              : runId == null
+                  ? const Text('Pick a run to step through the path it took.', style: TextStyle(fontSize: 12))
+                  : _body(runId),
+        ),
       ]),
     );
   }
@@ -174,85 +190,139 @@ class _BpmnDebugPanelState extends ConsumerState<BpmnDebugPanel> {
       loading: () => const LoadingView(),
       error: (e, _) => ErrorView(message: errText(e), needsSettings: needsSettings(e)),
       data: (r) {
-        if (_steps.executed.length != r.executedNodes.length || !_sameList(_steps.executed, r.executedNodes)) {
-          final next = _steps.withExecuted(r.executedNodes);
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted) _apply(next);
-          });
-        }
-        final cur = _steps.current;
-        return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          SizedBox(
-            width: 280,
-            child: ListView(children: [
-              Row(children: [
-                StatusPill(label: r.status.name, color: runStatusColor(r.status), dense: true),
-                const SizedBox(width: 8),
-                Text('${r.processId} v${r.version}', style: Theme.of(context).textTheme.bodySmall),
-              ]),
-              if (r.error != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(r.error!, style: const TextStyle(color: AppColors.danger, fontSize: 12))),
-              const SizedBox(height: 8),
-              Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
-                IconButton(tooltip: 'Previous step', icon: const Icon(Icons.skip_previous_rounded, size: 18), onPressed: _steps.length == 0 ? null : () => _manual(_steps.previous())),
-                IconButton(
-                  key: const ValueKey('debug-play'),
-                  tooltip: _playing ? 'Pause' : 'Play the run step by step',
-                  icon: Icon(_playing ? Icons.pause_rounded : Icons.play_arrow_rounded, size: 18),
-                  onPressed: _steps.length == 0 ? null : (_playing ? _pause : _play),
+        _syncExecuted(r.executedNodes);
+        return _layout(
+          statusPill: StatusPill(label: r.status.name, color: runStatusColor(r.status), dense: true),
+          title: '${r.processId} v${r.version}',
+          error: r.error,
+          waiting: [for (final t in r.waiting) '${t.kind}: ${t.title ?? t.messageName ?? t.nodeId}'],
+          outputsOf: (node) => nodeOutputs(r.variables, node, nodeIds: _steps.executed),
+          variables: r.variables,
+          right: [
+            const PanelSectionLabel('Live events (click a node to select it)'),
+            if (_events.isEmpty) const Text('Waiting for events…', style: TextStyle(fontSize: 12)),
+            for (final e in _events.reversed.take(60))
+              InkWell(
+                onTap: e.nodeId == null ? null : () => ref.read(bpmnControllerProvider.notifier).selectNode(e.nodeId!),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 1),
+                  child: Text('${e.time == null ? '' : formatDateShort(e.time!)}  ${e.type}${e.nodeId == null ? '' : '  ${e.nodeId}'}',
+                      style: const TextStyle(fontFamily: 'monospace', fontSize: 11)),
                 ),
-                IconButton(tooltip: 'Next step', icon: const Icon(Icons.skip_next_rounded, size: 18), onPressed: _steps.length == 0 ? null : () => _manual(_steps.next())),
-                TextButton(
-                  key: const ValueKey('debug-speed'),
-                  onPressed: _steps.length == 0 ? null : _setSpeed,
-                  child: Text(_speed.label),
-                ),
-                TextButton(onPressed: _steps.length == 0 || _steps.all ? null : () => _manual(_steps.showAll()), child: const Text('Whole path')),
-              ]),
-              Text(_steps.length == 0 ? 'No node has run yet.' : (cur == null ? '${_steps.length} steps (whole path)' : 'Step ${_steps.index + 1} of ${_steps.length}: $cur'), style: const TextStyle(fontSize: 12)),
-              if (r.waiting.isNotEmpty) ...[
-                const SizedBox(height: 8),
-                const PanelSectionLabel('Waiting on'),
-                for (final t in r.waiting) Text('${t.kind}: ${t.title ?? t.messageName ?? t.nodeId}', style: const TextStyle(fontSize: 12)),
-              ],
-            ]),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: ListView(children: [
-              if (cur != null) ...[
-                PanelSectionLabel('Output of $cur'),
-                Builder(builder: (_) {
-                  final out = nodeOutputs(r.variables, cur, nodeIds: _steps.executed);
-                  return out.isEmpty
-                      ? const Text('This node stored no output.', key: ValueKey('debug-node-no-output'), style: TextStyle(fontSize: 12))
-                      : SelectableText(const JsonEncoder.withIndent('  ').convert(out),
-                          key: const ValueKey('debug-node-output'), style: const TextStyle(fontFamily: 'monospace', fontSize: 11));
-                }),
-                const SizedBox(height: 10),
-              ],
-              const PanelSectionLabel('All variables'),
-              SelectableText(const JsonEncoder.withIndent('  ').convert(r.variables), style: const TextStyle(fontFamily: 'monospace', fontSize: 11)),
-            ]),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: ListView(children: [
-              const PanelSectionLabel('Live events (click a node to select it)'),
-              if (_events.isEmpty) const Text('Waiting for events…', style: TextStyle(fontSize: 12)),
-              for (final e in _events.reversed.take(60))
-                InkWell(
-                  onTap: e.nodeId == null ? null : () => ref.read(bpmnControllerProvider.notifier).selectNode(e.nodeId!),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 1),
-                    child: Text('${e.time == null ? '' : formatDateShort(e.time!)}  ${e.type}${e.nodeId == null ? '' : '  ${e.nodeId}'}',
-                        style: const TextStyle(fontFamily: 'monospace', fontSize: 11)),
-                  ),
-                ),
-            ]),
-          ),
-        ]);
+              ),
+          ],
+        );
       },
     );
+  }
+
+  /// The test run in the dock: the same step controls and per-node output as a real run, with what the mocks answered instead of live events.
+  Widget _testBody(TestRunResult t) {
+    _syncExecuted(t.executed);
+    final failed = t.status == 'FAILED';
+    return _layout(
+      statusPill: StatusPill(label: t.status.toLowerCase(), color: failed ? AppColors.danger : t.status == 'WAITING' ? AppColors.warning : AppColors.success, dense: true),
+      title: t.processId,
+      error: t.error,
+      waiting: [for (final w in t.waiting) '${w['kind']}: ${w['title'] ?? w['message'] ?? w['nodeId']} (parked: give it outputs to carry on)'],
+      outputsOf: t.outputsOf,
+      variables: t.variables,
+      right: [
+        const PanelSectionLabel('Answered by mocks'),
+        if (t.calls.isEmpty) const Text('No connector or agent was called.', style: TextStyle(fontSize: 12)),
+        for (final c in t.calls)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: SelectableText(
+              '${c.kind} ${c.name}\n${const JsonEncoder.withIndent('  ').convert({if (c.config.isNotEmpty) 'config': c.config, 'inputs': c.inputs})}',
+              style: const TextStyle(fontFamily: 'monospace', fontSize: 11),
+            ),
+          ),
+        if (t.callsTruncated || t.stepsTruncated) const Text('Some steps or calls were left out (too many).', style: TextStyle(fontSize: 12)),
+        for (final n in t.notes) Padding(padding: const EdgeInsets.only(top: 4), child: Text(n, style: const TextStyle(fontSize: 11.5))),
+      ],
+    );
+  }
+
+  /// Re-reads the executed nodes into the stepper when they changed (a live run adds nodes; a new test run replaces them).
+  void _syncExecuted(List<String> executed) {
+    if (_steps.executed.length != executed.length || !_sameList(_steps.executed, executed)) {
+      final next = _steps.withExecuted(executed);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _apply(next);
+      });
+    }
+  }
+
+  void _leaveTest() {
+    _pause();
+    ref.read(bpmnTestRunProvider.notifier).state = null;
+    _apply(const DebugSteps([]));
+  }
+
+  Widget _layout({
+    required Widget statusPill,
+    required String title,
+    required String? error,
+    required List<String> waiting,
+    required Map<String, dynamic> Function(String node) outputsOf,
+    required Map<String, dynamic> variables,
+    required List<Widget> right,
+  }) {
+    final cur = _steps.current;
+    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      SizedBox(
+        width: 280,
+        child: ListView(children: [
+          Row(children: [statusPill, const SizedBox(width: 8), Text(title, style: Theme.of(context).textTheme.bodySmall)]),
+          if (error != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(error, style: const TextStyle(color: AppColors.danger, fontSize: 12))),
+          const SizedBox(height: 8),
+          Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
+            IconButton(tooltip: 'Previous step', icon: const Icon(Icons.skip_previous_rounded, size: 18), onPressed: _steps.length == 0 ? null : () => _manual(_steps.previous())),
+            IconButton(
+              key: const ValueKey('debug-play'),
+              tooltip: _playing ? 'Pause' : 'Play the run step by step',
+              icon: Icon(_playing ? Icons.pause_rounded : Icons.play_arrow_rounded, size: 18),
+              onPressed: _steps.length == 0 ? null : (_playing ? _pause : _play),
+            ),
+            IconButton(tooltip: 'Next step', icon: const Icon(Icons.skip_next_rounded, size: 18), onPressed: _steps.length == 0 ? null : () => _manual(_steps.next())),
+            TextButton(
+              key: const ValueKey('debug-speed'),
+              onPressed: _steps.length == 0 ? null : _setSpeed,
+              child: Text(_speed.label),
+            ),
+            TextButton(onPressed: _steps.length == 0 || _steps.all ? null : () => _manual(_steps.showAll()), child: const Text('Whole path')),
+          ]),
+          Text(_steps.length == 0 ? 'No node has run yet.' : (cur == null ? '${_steps.length} steps (whole path)' : 'Step ${_steps.index + 1} of ${_steps.length}: $cur'),
+              style: const TextStyle(fontSize: 12)),
+          if (waiting.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            const PanelSectionLabel('Waiting on'),
+            for (final w in waiting) Text(w, style: const TextStyle(fontSize: 12)),
+          ],
+        ]),
+      ),
+      const SizedBox(width: 14),
+      Expanded(
+        child: ListView(children: [
+          if (cur != null) ...[
+            PanelSectionLabel('Output of $cur'),
+            Builder(builder: (_) {
+              final out = outputsOf(cur);
+              return out.isEmpty
+                  ? const Text('This node stored no output.', key: ValueKey('debug-node-no-output'), style: TextStyle(fontSize: 12))
+                  : SelectableText(const JsonEncoder.withIndent('  ').convert(out),
+                      key: const ValueKey('debug-node-output'), style: const TextStyle(fontFamily: 'monospace', fontSize: 11));
+            }),
+            const SizedBox(height: 10),
+          ],
+          const PanelSectionLabel('All variables'),
+          SelectableText(const JsonEncoder.withIndent('  ').convert(variables), style: const TextStyle(fontFamily: 'monospace', fontSize: 11)),
+        ]),
+      ),
+      const SizedBox(width: 14),
+      Expanded(child: ListView(children: right)),
+    ]);
   }
 
   static bool _sameList(List<String> a, List<String> b) {
