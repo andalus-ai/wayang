@@ -25,7 +25,8 @@ class DryRunTest {
     }
 
     private static DryRun.Step step(DryRun.Result r, String nodeId) {
-        return r.steps().stream().filter(s -> s.nodeId().equals(nodeId)).findFirst().orElseThrow();
+        var of = r.steps().stream().filter(s -> s.nodeId().equals(nodeId)).toList(); // a wait has two: parked, then completed
+        return of.get(of.size() - 1);
     }
 
     @Test
@@ -70,16 +71,17 @@ class DryRunTest {
 
     @Test
     void secretsAndSettingsAreNeverReadAndTheirPlaceholdersAreVisible() {
-        // a node whose own input quotes the secret and the setting: the mock records its inputs
+        // secrets and settings sit in a node's configuration, like the hello process's apiKey and greeting
         ProcessModel m = ProcessModel.builder("leaky").name("Leaky").start("s")
-                .task("call", ElementType.SERVICE_TASK, Map.of("connector", "greet",
-                        "inputs", Map.of("key", "${secret:GREET_KEY}", "greeting", "${config:GREETING}")))
+                .task("call", ElementType.SERVICE_TASK, Map.of("connector", "greet", "apiKey", "${secret:GREET_KEY}",
+                        "greeting", "${config:GREETING}", "inputs", Map.of("name", "person")))
                 .end("e").flow("s", "call").flow("call", "e").build();
-        var r = DryRun.run(bundleOf(ProcessMaps.toMap(m), "leaky"), "leaky", Map.of(), null);
+        var r = DryRun.run(bundleOf(ProcessMaps.toMap(m), "leaky"), "leaky", Map.of("person", "Ann"), null);
         assertEquals("COMPLETED", r.status(), String.valueOf(r.error()));
-        var inputs = r.calls().get(0).inputs();
-        assertEquals("<secret:GREET_KEY>", inputs.get("key"));
-        assertEquals("<config:GREETING>", inputs.get("greeting"));
+        var config = r.calls().get(0).config();
+        assertEquals("<secret:GREET_KEY>", config.get("apiKey"));
+        assertEquals("<config:GREETING>", config.get("greeting"));
+        assertEquals("Ann", r.calls().get(0).inputs().get("name"));
     }
 
     @Test
