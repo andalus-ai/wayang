@@ -324,3 +324,11 @@ from `WdsSectionHeader` (page/section heading) and `WdsInspectorSection`
 BPMN palette, inspector, node-test, OpenAPI and SOAP panel call sites now use
 the WDS primitive directly. The old `PanelSectionLabel` remains as a thin
 compatibility facade delegating to WDS; it does not own a second visual style.
+
+
+## M34 — Responsive definition workspace
+
+The shared definition workspace uses a two-pane library/editor layout on wide
+screens and a guarded library-to-editor transition on compact screens. The
+editor toolbar wraps rather than overflowing, and the library exposes its
+search scope and result count. See [responsive builder workspace](builder-workspace.md).
