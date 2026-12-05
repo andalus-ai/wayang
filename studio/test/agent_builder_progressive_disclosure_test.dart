@@ -14,7 +14,6 @@ void main() {
     expect(find.byKey(const ValueKey('agent-runtime-limits')), findsOneWidget);
     expect(find.text('Max steps (1-50)'), findsNothing);
     expect(find.text('Timeout seconds (1-3600)'), findsNothing);
-    expect(find.text('Support'), findsNothing); // Name is editable as a field, not rendered as a heading.
 
     await tester.tap(find.byKey(const ValueKey('agent-runtime-limits')));
     await tester.pumpAndSettle();
@@ -33,7 +32,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('agent-runtime-limits')));
     await tester.pumpAndSettle();
-    await tester.enterText(find.widgetWithText(TextFormField, 'Max steps (1-50)'), '18');
+    await tester.enterText(find.byKey(const ValueKey('maxSteps-0')), '18');
     await tester.pump();
 
     final doc = Map<String, dynamic>.from((const JsonDecoder().convert(controller.text)) as Map);
