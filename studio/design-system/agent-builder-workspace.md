@@ -99,3 +99,18 @@ documents. It does not imply that files can be uploaded or ingested from the
 agent tool. Ingestion remains a separate workflow operation using
 `rag-ingest` (or the documented file-storage flow). The server remains
 authoritative for validation and runtime availability.
+
+ 
+## Skill requirement picker
+
+The Skill editor renders `requires` connector types as removable chips and offers
+additional types from the same server-provided connector catalog used by tool
+authoring. Existing requirement object metadata is preserved when adding or
+removing a type. A requirement absent from the currently loaded catalog is
+retained and visibly marked rather than silently deleted.
+
+These requirements are prerequisites, not grants: they do not add a tool, select
+a connection, or authorize an operation. Agent authors must explicitly bind
+matching tools, and server-side validation remains authoritative. If the catalog
+cannot be loaded, existing requirements remain intact and JSON editing remains
+available.

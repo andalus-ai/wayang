@@ -186,7 +186,7 @@ class _AgentBuilderState extends State<AgentBuilder> {
               'Tools this skill expects the agent to have, e.g. slack. It does not add or authorise them: an agent that lists this skill without such a tool fails validation.',
               style: TextStyle(fontSize: 11, color: AppColors.textMutedDark)),
         ),
-        _field('requires', readRequires(doc).join('\n'), 'Connector types', (v) => _put(withRequires(_doc ?? doc, v.split('\n'))), lines: 2),
+        _skillRequirements(doc),
         _section('Tools this skill gives the agent'),
         const Padding(
           padding: EdgeInsets.only(bottom: 8),
@@ -198,6 +198,38 @@ class _AgentBuilderState extends State<AgentBuilder> {
         const SizedBox(height: 24),
       ],
     );
+  }
+
+  /// Connector-type requirements are discoverable from the same server catalog used by tool authoring.
+  /// They describe prerequisites only; they never grant a tool or connection.
+  Widget _skillRequirements(Map<String, dynamic> doc) {
+    final required = readRequires(_doc ?? doc);
+    final catalog = _types.map((t) => t.type).toSet().toList()..sort();
+    final available = catalog.where((type) => !required.contains(type)).toList();
+    void write(List<String> next) => _put(withRequires(_doc ?? doc, next), rebuild: true);
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Wrap(spacing: 8, runSpacing: 4, children: [
+        for (final type in required)
+          InputChip(
+            key: ValueKey('skill-requirement-$type'),
+            avatar: Icon(catalog.contains(type) ? Icons.extension_outlined : Icons.warning_amber_rounded, size: 14, color: catalog.contains(type) ? AppColors.primaryBright : AppColors.warning),
+            label: Text(type),
+            tooltip: catalog.contains(type) ? 'Required connector type' : 'Not present in the current connector catalog',
+            onDeleted: () => write(required.where((x) => x != type).toList()),
+          ),
+      ]),
+      if (available.isNotEmpty) ...[
+        const SizedBox(height: 8),
+        const Text('Add a requirement from the connector catalog', style: TextStyle(fontSize: 11, color: AppColors.textMutedDark)),
+        const SizedBox(height: 4),
+        Wrap(spacing: 6, runSpacing: 4, children: [
+          for (final type in available)
+            ActionChip(key: ValueKey('add-skill-requirement-$type'), label: Text(type), onPressed: () => write([...required, type])),
+        ]),
+      ] else if (catalog.isEmpty)
+        const Text('Connector catalog is unavailable. You can still edit requirements in JSON; existing requirements are retained.', style: TextStyle(fontSize: 11, color: AppColors.warning)),
+      const Padding(padding: EdgeInsets.only(top: 8), child: Text('Requirements are connector-type prerequisites only. They do not add tools, select a connection, or grant authorization. The agent must explicitly bind matching tools; server validation remains authoritative.', style: TextStyle(fontSize: 11, color: AppColors.textMutedDark))),
+    ]);
   }
 
   Widget _skillSuggestions(Map<String, dynamic> doc) {
