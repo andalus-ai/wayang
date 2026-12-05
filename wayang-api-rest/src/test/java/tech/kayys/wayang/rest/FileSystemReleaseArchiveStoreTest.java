@@ -30,7 +30,7 @@ class FileSystemReleaseArchiveStoreTest {
         Path object = temporary.resolve("archives").resolve(digest.substring(0, 2))
                 .resolve(digest.substring(2, 4)).resolve(digest + ".zip");
         Files.write(object, "tampered".getBytes(StandardCharsets.UTF_8));
-        assertThrows(IllegalArgumentException.class, () -> store.get(digest),
+        assertThrows(IllegalStateException.class, () -> store.get(digest),
                 "a corrupted object must never be returned");
         assertThrows(IllegalStateException.class, () -> store.put(digest, bytes),
                 "a corrupted content-addressed object must not be overwritten");
@@ -42,7 +42,9 @@ class FileSystemReleaseArchiveStoreTest {
         byte[] bytes = "too large".getBytes(StandardCharsets.UTF_8);
         assertThrows(IllegalArgumentException.class, () -> store.put("not-a-digest", bytes));
         assertThrows(IllegalArgumentException.class, () -> store.put(sha256(bytes), bytes));
-        assertTrue(Files.list(temporary.resolve("bounded")).findAny().isEmpty());
+        try (var files = Files.list(temporary.resolve("bounded"))) {
+            assertTrue(files.findAny().isEmpty());
+        }
     }
 
     private static String sha256(byte[] bytes) throws Exception {
