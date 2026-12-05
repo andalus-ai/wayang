@@ -12,7 +12,7 @@ import tech.kayys.wayang.agent.AgentPackageArtifactCatalog;
 import tech.kayys.wayang.api.project.ReleaseRecord;
 
 /** PostgreSQL transaction test; skipped unless WAYANG_TEST_JDBC_URL is configured. */
-class JdbcReleaseRecordStoreIT {
+class JdbcReleaseRecordStoreTest {
 
     @Test
     void releaseMetadataAndPackageReferencesCommitAtomicallyAndRemainImmutable() {
@@ -97,6 +97,53 @@ class JdbcReleaseRecordStoreIT {
         assertProtected(catalog, artifact);
         assertEquals(first, store.get("tenant-a", "project-a", first.releaseId()).orElseThrow());
         assertEquals(second, store.get("tenant-b", "project-a", second.releaseId()).orElseThrow());
+    }
+
+
+    @Test
+    void retirementReleasesOnlyTheSelectedReleaseOwnerAndKeepsHistory() {
+        String url = System.getenv("WAYANG_TEST_JDBC_URL");
+        if (url == null || url.isBlank()) return;
+        var dataSource = new JdbcWaitRegistryIT.DriverManagerDataSource(url);
+        JdbcSchema.apply(dataSource);
+        String suffix = UUID.randomUUID().toString();
+        var catalog = new JdbcAgentPackageArtifactCatalog(dataSource);
+        var artifact = new AgentPackageArtifactCatalog.ArtifactReference(
+                "acme:retire-" + suffix, "1.0.0", "a".repeat(64));
+        catalog.register(artifact);
+        catalog.retain("installed-agent", "installation-" + suffix, artifact.packageId(), artifact.version());
+
+        var store = new JdbcReleaseRecordStore(dataSource);
+        Instant created = Instant.parse("2026-12-05T00:00:00Z");
+        var release = new ReleaseRecord("tenant-a", "project-a", "release-" + suffix,
+                "orders", "1.0.0", "d".repeat(64), "e".repeat(64),
+                "f".repeat(64), "1".repeat(64), null, null, null, "user-a", created);
+        store.save(release, List.of(artifact));
+
+        Instant retiredAt = created.plusSeconds(600);
+        var retired = store.retire("tenant-a", "project-a", release.releaseId(), "operator-a", retiredAt).orElseThrow();
+        assertTrue(retired.retired());
+        assertEquals("operator-a", retired.retiredBy());
+        assertEquals(retiredAt, retired.retiredAt());
+        assertEquals(release, retired.record());
+        assertEquals(retired, store.status("tenant-a", "project-a", release.releaseId()).orElseThrow());
+        assertEquals(1, store.list("tenant-a", "project-a", 10).size());
+        assertFalse(catalog.findUnreferenced(10_000).contains(artifact),
+                "the independent installed-agent owner must continue protecting the shared artifact");
+
+        var repeated = store.retire("tenant-a", "project-a", release.releaseId(),
+                "operator-b", retiredAt.plusSeconds(60)).orElseThrow();
+        assertEquals(retired, repeated, "the first retirement actor and timestamp are immutable");
+        assertThrows(IllegalStateException.class, () -> store.save(release, List.of()),
+                "a retired release cannot be persisted again, even with an empty reference list");
+        assertTrue(store.retire("tenant-b", "project-a", release.releaseId(), "operator-c", retiredAt).isEmpty());
+        assertTrue(store.retire("tenant-a", "project-a", "missing-" + suffix, "operator-a", retiredAt).isEmpty());
+
+        catalog.releaseOwner("installed-agent", "installation-" + suffix);
+        assertTrue(catalog.findUnreferenced(10_000).contains(artifact),
+                "after the other owner releases it, the retired release no longer protects the artifact");
+        assertTrue(store.get("tenant-a", "project-a", release.releaseId()).isPresent(),
+                "retirement preserves immutable release metadata for history");
     }
 
     private static ReleaseRecord record(String tenant, String project, String id, String suffix, Instant created) {

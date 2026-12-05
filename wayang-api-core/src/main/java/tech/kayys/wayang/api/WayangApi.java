@@ -26,6 +26,7 @@ import java.util.function.Consumer;
 import java.util.regex.Pattern;
 
 import tech.kayys.wayang.agent.AgentSpecLoader;
+import tech.kayys.wayang.agent.AgentPackageDependencyDeclaration;
 import tech.kayys.wayang.bpmn.ElementType;
 import tech.kayys.wayang.bpmn.ExecutionPlan;
 import tech.kayys.wayang.bpmn.Issue;
@@ -148,6 +149,7 @@ public final class WayangApi {
         }
         checkSize(doc);
         Studio.check(doc);
+        validateAgentPackageDependencies(doc);
         Map<String, Object> copy = new LinkedHashMap<>(doc);
         copy.put("id", id);
         List<String> schemaErrors = descriptor.validate(Studio.executable(copy));
@@ -235,6 +237,7 @@ public final class WayangApi {
         }
         checkSize(doc);
         Studio.check(doc);
+        validateAgentPackageDependencies(doc);
         String projectId = Studio.projectId(doc);
         requireIn(p, Permission.DEFINITION_WRITE, projectId);
         // Moving a definition out of a project needs write access there too.
@@ -299,6 +302,7 @@ public final class WayangApi {
         requireAnywhere(p, Permission.DEFINITION_READ);
         checkSize(doc);
         Studio.check(doc);
+        validateAgentPackageDependencies(doc);
         return validateDoc(p.tenantId(), kind, doc, java.util.Set.of());
     }
 
@@ -307,6 +311,7 @@ public final class WayangApi {
         requireAnywhere(p, Permission.DEFINITION_READ);
         checkSize(doc);
         Studio.check(doc);
+        validateAgentPackageDependencies(doc);
         return validateDoc(p.tenantId(), kind, doc, bundleSkills);
     }
 
@@ -316,6 +321,7 @@ public final class WayangApi {
         StoredDefinition draft = store.getDraft(p.tenantId(), kind, id)
                 .orElseThrow(() -> ApiException.notFound(kind + " draft '" + id + "'"));
         visible(p, Permission.DEFINITION_WRITE, draft, () -> ApiException.notFound(kind + " draft '" + id + "'"));
+        validateAgentPackageDependencies(draft.document());
         ValidationReport r = validateDoc(p.tenantId(), kind, draft.document(), java.util.Set.of());
         if (!r.valid()) {
             List<String> details = new ArrayList<>();
@@ -760,6 +766,14 @@ public final class WayangApi {
     private static void checkId(String id) {
         if (id == null || !ID.matcher(id).matches()) {
             throw ApiException.badRequest("Invalid id; use 1-100 of letters, digits, '_', '.', '-'");
+        }
+    }
+
+    private static void validateAgentPackageDependencies(Map<String, Object> document) {
+        try {
+            AgentPackageDependencyDeclaration.fromDefinition(document);
+        } catch (IllegalArgumentException e) {
+            throw ApiException.badRequest("Invalid Agent Package dependency declaration: " + e.getMessage());
         }
     }
 

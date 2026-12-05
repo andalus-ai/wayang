@@ -319,6 +319,35 @@ class ReleaseServiceTest {
     }
 
 
+
+    @Test
+    void releaseHistoryIsScopedAndRetirementIsPermanentAndPermissionChecked() {
+        String pid = project();
+        var records = new ReleaseRecordStore.InMemory();
+        var service = new ReleaseService(ws, api, "0.0.1").withReleaseRecordStore(records);
+        var release = service.release(acme, pid, null);
+
+        var history = service.history(acme, pid, 20);
+        assertEquals(1, history.size());
+        assertEquals(release.releaseId(), history.get(0).record().releaseId());
+        assertFalse(history.get(0).retired());
+
+        assertThrows(ApiException.class, () -> service.retire(viewer, pid, release.releaseId()));
+        var retired = service.retire(acme, pid, release.releaseId());
+        assertTrue(retired.retired());
+        assertEquals("ann", retired.retiredBy());
+        assertEquals(release.releaseId(), retired.record().releaseId());
+
+        var repeated = service.retire(acme, pid, release.releaseId());
+        assertEquals(retired, repeated, "retirement is idempotent and preserves the first actor/time");
+        assertTrue(service.history(acme, pid, 20).get(0).retired());
+        assertThrows(IllegalStateException.class, () -> records.save(retired.record(), List.of()),
+                "a retired release cannot be persisted again");
+        assertThrows(ApiException.class, () -> service.history(other, pid, 20),
+                "another tenant cannot see the project's release history");
+        assertThrows(ApiException.class, () -> service.retire(acme, pid, "missing-release"));
+    }
+
     @Test
     void releaseRecordsArePersistedOnlyForReleaseNotPlan() {
         String pid = project();

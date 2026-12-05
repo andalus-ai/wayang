@@ -20,6 +20,7 @@ import javax.sql.DataSource;
 import tech.kayys.wayang.agent.AgentPackageArtifactCatalog;
 import tech.kayys.wayang.api.project.ReleaseRecord;
 import tech.kayys.wayang.api.project.ReleaseRecordStore;
+import tech.kayys.wayang.api.project.ReleaseRecordStatus;
 
 /** PostgreSQL release metadata store; release identity and Agent Package references commit together. */
 public final class JdbcReleaseRecordStore implements ReleaseRecordStore {
@@ -61,6 +62,9 @@ public final class JdbcReleaseRecordStore implements ReleaseRecordStore {
                     if (!existing.equals(record)) {
                         throw new IllegalStateException("Release identity is immutable and already has different metadata");
                     }
+                    if (retired(connection, record.tenantId(), record.projectId(), record.releaseId())) {
+                        throw new IllegalStateException("A retired release cannot be persisted again");
+                    }
                 }
                 String ownerId = ownerId(record.tenantId(), record.projectId(), record.releaseId());
                 if (inserted == 0) {
@@ -93,25 +97,168 @@ public final class JdbcReleaseRecordStore implements ReleaseRecordStore {
         }
     }
 
-    private static Optional<ReleaseRecord> find(Connection connection, String tenantId, String projectId, String releaseId)
+    @Override
+    public List<ReleaseRecordStatus> list(String tenantId, String projectId, int limit) {
+        if (limit < 1 || limit > 500) throw new IllegalArgumentException("limit must be between 1 and 500");
+        String sql = """
+                SELECT r.tenant_id, r.project_id, r.release_id, r.artifact_id, r.artifact_version,
+                       r.source_bundle_sha256, r.zip_sha256, r.agent_package_lock_sha256, r.maven_artifact_lock_sha256,
+                       r.signature_algorithm, r.signing_key_id, r.public_signature, r.created_by, r.created_ms,
+                       t.retired_by, t.retired_ms
+                FROM wayang_release_record r
+                LEFT JOIN wayang_release_retirement t
+                  ON t.tenant_id = r.tenant_id AND t.project_id = r.project_id AND t.release_id = r.release_id
+                WHERE r.tenant_id = ? AND r.project_id = ?
+                ORDER BY r.created_ms DESC, r.release_id
+                LIMIT ?
+                """;
+        try (Connection connection = dataSource.getConnection();
+                PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setString(1, tenantId);
+            statement.setString(2, projectId);
+            statement.setInt(3, limit);
+            List<ReleaseRecordStatus> result = new ArrayList<>();
+            try (ResultSet rs = statement.executeQuery()) {
+                while (rs.next()) result.add(status(rs));
+            }
+            return List.copyOf(result);
+        } catch (SQLException e) {
+            throw failure("list", e);
+        }
+    }
+
+    @Override
+    public Optional<ReleaseRecordStatus> status(String tenantId, String projectId, String releaseId) {
+        try (Connection connection = dataSource.getConnection()) {
+            return status(connection, tenantId, projectId, releaseId);
+        } catch (SQLException e) {
+            throw failure("status", e);
+        }
+    }
+
+    @Override
+    public Optional<ReleaseRecordStatus> retire(String tenantId, String projectId, String releaseId,
+            String retiredBy, Instant retiredAt) {
+        if (retiredBy == null || retiredBy.isBlank() || retiredBy.length() > 128) {
+            throw new IllegalArgumentException("retiredBy is required");
+        }
+        java.util.Objects.requireNonNull(retiredAt, "retiredAt");
+        String insert = """
+                INSERT INTO wayang_release_retirement
+                    (tenant_id, project_id, release_id, retired_by, retired_ms)
+                VALUES (?, ?, ?, ?, ?)
+                ON CONFLICT (tenant_id, project_id, release_id) DO NOTHING
+                """;
+        try (Connection connection = dataSource.getConnection()) {
+            connection.setAutoCommit(false);
+            try {
+                Optional<ReleaseRecord> record = find(connection, tenantId, projectId, releaseId, true);
+                if (record.isEmpty()) {
+                    connection.commit();
+                    return Optional.empty();
+                }
+                try (PreparedStatement statement = connection.prepareStatement(insert)) {
+                    statement.setString(1, tenantId);
+                    statement.setString(2, projectId);
+                    statement.setString(3, releaseId);
+                    statement.setString(4, retiredBy);
+                    statement.setLong(5, retiredAt.toEpochMilli());
+                    statement.executeUpdate();
+                }
+                String ownerId = ownerId(tenantId, projectId, releaseId);
+                try (PreparedStatement statement = connection.prepareStatement(
+                        "DELETE FROM wayang_agent_package_reference WHERE owner_type = ? AND owner_id = ?")) {
+                    statement.setString(1, OWNER_TYPE);
+                    statement.setString(2, ownerId);
+                    statement.executeUpdate();
+                }
+                ReleaseRecordStatus result = status(connection, tenantId, projectId, releaseId)
+                        .orElseThrow(() -> new IllegalStateException("Retired release record disappeared"));
+                connection.commit();
+                return Optional.of(result);
+            } catch (SQLException | RuntimeException failure) {
+                rollback(connection, failure);
+                if (failure instanceof RuntimeException runtime) throw runtime;
+                throw failure("retire", failure);
+            }
+        } catch (SQLException e) {
+            throw failure("retire", e);
+        }
+    }
+
+    private static ReleaseRecordStatus status(ResultSet rs) throws SQLException {
+        ReleaseRecord record = record(rs);
+        String retiredBy = rs.getString(15);
+        long retiredMs = rs.getLong(16);
+        Instant retiredAt = rs.wasNull() ? null : Instant.ofEpochMilli(retiredMs);
+        return new ReleaseRecordStatus(record, retiredAt, retiredBy);
+    }
+
+    private static ReleaseRecord record(ResultSet rs) throws SQLException {
+        return new ReleaseRecord(rs.getString(1), rs.getString(2), rs.getString(3),
+                rs.getString(4), rs.getString(5), trim(rs.getString(6)), trim(rs.getString(7)),
+                trimNullable(rs.getString(8)), trim(rs.getString(9)), rs.getString(10), rs.getString(11),
+                rs.getString(12), rs.getString(13), Instant.ofEpochMilli(rs.getLong(14)));
+    }
+
+    private Optional<ReleaseRecordStatus> status(Connection connection, String tenantId, String projectId, String releaseId)
             throws SQLException {
         String sql = """
-                SELECT tenant_id, project_id, release_id, artifact_id, artifact_version,
-                       source_bundle_sha256, zip_sha256, agent_package_lock_sha256, maven_artifact_lock_sha256,
-                       signature_algorithm, signing_key_id, public_signature, created_by, created_ms
-                FROM wayang_release_record
-                WHERE tenant_id = ? AND project_id = ? AND release_id = ?
+                SELECT r.tenant_id, r.project_id, r.release_id, r.artifact_id, r.artifact_version,
+                       r.source_bundle_sha256, r.zip_sha256, r.agent_package_lock_sha256, r.maven_artifact_lock_sha256,
+                       r.signature_algorithm, r.signing_key_id, r.public_signature, r.created_by, r.created_ms,
+                       t.retired_by, t.retired_ms
+                FROM wayang_release_record r
+                LEFT JOIN wayang_release_retirement t
+                  ON t.tenant_id = r.tenant_id AND t.project_id = r.project_id AND t.release_id = r.release_id
+                WHERE r.tenant_id = ? AND r.project_id = ? AND r.release_id = ?
                 """;
         try (PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setString(1, tenantId);
             statement.setString(2, projectId);
             statement.setString(3, releaseId);
             try (ResultSet rs = statement.executeQuery()) {
+                return rs.next() ? Optional.of(status(rs)) : Optional.empty();
+            }
+        }
+    }
+
+    private static Optional<ReleaseRecord> find(Connection connection, String tenantId, String projectId, String releaseId)
+            throws SQLException {
+        return find(connection, tenantId, projectId, releaseId, false);
+    }
+
+    private static Optional<ReleaseRecord> find(Connection connection, String tenantId, String projectId,
+            String releaseId, boolean forUpdate) throws SQLException {
+        String sql = """
+                SELECT tenant_id, project_id, release_id, artifact_id, artifact_version,
+                       source_bundle_sha256, zip_sha256, agent_package_lock_sha256, maven_artifact_lock_sha256,
+                       signature_algorithm, signing_key_id, public_signature, created_by, created_ms
+                FROM wayang_release_record
+                WHERE tenant_id = ? AND project_id = ? AND release_id = ?
+                """ + (forUpdate ? " FOR UPDATE" : "");
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setString(1, tenantId);
+            statement.setString(2, projectId);
+            statement.setString(3, releaseId);
+            try (ResultSet rs = statement.executeQuery()) {
                 if (!rs.next()) return Optional.empty();
-                return Optional.of(new ReleaseRecord(rs.getString(1), rs.getString(2), rs.getString(3),
-                        rs.getString(4), rs.getString(5), trim(rs.getString(6)), trim(rs.getString(7)),
-                        trimNullable(rs.getString(8)), trim(rs.getString(9)), rs.getString(10), rs.getString(11),
-                        rs.getString(12), rs.getString(13), Instant.ofEpochMilli(rs.getLong(14))));
+                return Optional.of(record(rs));
+            }
+        }
+    }
+
+    private static boolean retired(Connection connection, String tenantId, String projectId, String releaseId)
+            throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement("""
+                SELECT 1 FROM wayang_release_retirement
+                WHERE tenant_id = ? AND project_id = ? AND release_id = ?
+                """)) {
+            statement.setString(1, tenantId);
+            statement.setString(2, projectId);
+            statement.setString(3, releaseId);
+            try (ResultSet rs = statement.executeQuery()) {
+                return rs.next();
             }
         }
     }
@@ -241,7 +388,7 @@ public final class JdbcReleaseRecordStore implements ReleaseRecordStore {
     private static String trim(String value) { return value == null ? null : value.trim(); }
     private static String trimNullable(String value) { return value == null ? null : value.trim(); }
 
-    private static IllegalStateException failure(String operation, SQLException cause) {
+    private static IllegalStateException failure(String operation, Exception cause) {
         return new IllegalStateException("Release record store " + operation + " failed: " + cause.getMessage(), cause);
     }
 }
