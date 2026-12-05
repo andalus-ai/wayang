@@ -75,8 +75,14 @@ class AppRadius {
 class AppTheme {
   AppTheme._();
 
-  static TextTheme _textTheme(Color primaryText, Color secondaryText) {
-    final base = GoogleFonts.manropeTextTheme();
+  static TextTheme _textTheme(
+    Color primaryText,
+    Color secondaryText, {
+    required bool useGoogleFonts,
+  }) {
+    final base = useGoogleFonts
+        ? GoogleFonts.manropeTextTheme()
+        : ThemeData().textTheme;
     return base
         .copyWith(
           displaySmall: base.displaySmall?.copyWith(
@@ -97,10 +103,14 @@ class AppTheme {
           labelMedium: base.labelMedium?.copyWith(color: secondaryText),
           labelSmall: base.labelSmall?.copyWith(color: secondaryText),
         )
-        .apply(fontFamily: GoogleFonts.manrope().fontFamily);
+        .apply(
+          fontFamily: useGoogleFonts ? GoogleFonts.manrope().fontFamily : null,
+        );
   }
 
-  static ThemeData dark() {
+  /// Builds the dark theme. Set [useGoogleFonts] to false in tests or
+  /// environments that intentionally avoid runtime font loading.
+  static ThemeData dark({bool useGoogleFonts = true}) {
     final scheme = const ColorScheme.dark(
       brightness: Brightness.dark,
       primary: AppColors.primaryBright,
@@ -120,8 +130,12 @@ class AppTheme {
       scaffoldBackgroundColor: AppColors.darkBg,
       canvasColor: AppColors.darkBg,
       dividerColor: AppColors.darkBorder,
-      textTheme: _textTheme(AppColors.textPrimaryDark, AppColors.textSecondaryDark),
-      fontFamily: GoogleFonts.manrope().fontFamily,
+      textTheme: _textTheme(
+        AppColors.textPrimaryDark,
+        AppColors.textSecondaryDark,
+        useGoogleFonts: useGoogleFonts,
+      ),
+      fontFamily: useGoogleFonts ? GoogleFonts.manrope().fontFamily : null,
       splashFactory: InkSparkle.splashFactory,
       cardTheme: CardThemeData(
         color: AppColors.darkSurfaceAlt,
@@ -214,7 +228,9 @@ class AppTheme {
     );
   }
 
-  static ThemeData light() {
+  /// Builds the light theme. Set [useGoogleFonts] to false in tests or
+  /// environments that intentionally avoid runtime font loading.
+  static ThemeData light({bool useGoogleFonts = true}) {
     final scheme = const ColorScheme.light(
       brightness: Brightness.light,
       primary: AppColors.primary,
@@ -233,8 +249,12 @@ class AppTheme {
       extensions: const [WdsSemanticColors.light],
       scaffoldBackgroundColor: AppColors.lightBg,
       dividerColor: AppColors.lightBorder,
-      textTheme: _textTheme(AppColors.textPrimaryLight, AppColors.textSecondaryLight),
-      fontFamily: GoogleFonts.manrope().fontFamily,
+      textTheme: _textTheme(
+        AppColors.textPrimaryLight,
+        AppColors.textSecondaryLight,
+        useGoogleFonts: useGoogleFonts,
+      ),
+      fontFamily: useGoogleFonts ? GoogleFonts.manrope().fontFamily : null,
       cardTheme: CardThemeData(
         color: AppColors.lightSurface,
         elevation: 0,
