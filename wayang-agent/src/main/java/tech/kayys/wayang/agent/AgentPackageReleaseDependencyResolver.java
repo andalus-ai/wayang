@@ -114,6 +114,9 @@ public final class AgentPackageReleaseDependencyResolver {
             }
             artifactSha256 = artifactSha256.toLowerCase(java.util.Locale.ROOT);
             interfaceId = interfaceId == null ? "" : interfaceId;
+            if (root && interfaceId.isBlank()) {
+                throw new IllegalArgumentException("Root entries must declare an invocation interface");
+            }
             if (!root && !interfaceId.isEmpty()) {
                 throw new IllegalArgumentException("Only root entries declare an invocation interface");
             }
@@ -138,6 +141,44 @@ public final class AgentPackageReleaseDependencyResolver {
 
         static ReleaseLock create(List<ReleaseEntry> entries) {
             return new ReleaseLock(1, entries, null);
+        }
+
+        /** Strictly parses and re-hashes a portable lock document before it is consumed by a publisher or store. */
+        public static ReleaseLock fromDocument(Map<?, ?> document) {
+            Objects.requireNonNull(document, "document");
+            if (!"wayang.agent-packages-lock".equals(document.get("format"))
+                    || !(document.get("formatVersion") instanceof Number version)
+                    || version.doubleValue() != 1.0
+                    || !(document.get("entries") instanceof List<?> rawEntries)
+                    || !(document.get("sha256") instanceof String digest)) {
+                throw new IllegalArgumentException("Malformed or unsupported Agent Package release lock");
+            }
+            for (Object key : document.keySet()) {
+                if (!(key instanceof String name)
+                        || !List.of("format", "formatVersion", "entries", "sha256").contains(name)) {
+                    throw new IllegalArgumentException("Unknown Agent Package release lock field: " + key);
+                }
+            }
+            List<ReleaseEntry> entries = new ArrayList<>(rawEntries.size());
+            for (Object raw : rawEntries) {
+                if (!(raw instanceof Map<?, ?> item)
+                        || !(item.get("rootAlias") instanceof String rootAlias)
+                        || !(item.get("packageId") instanceof String packageId)
+                        || !(item.get("version") instanceof String packageVersion)
+                        || !(item.get("artifactSha256") instanceof String artifactSha256)
+                        || !(item.get("root") instanceof Boolean root)) {
+                    throw new IllegalArgumentException("Malformed Agent Package release lock entry");
+                }
+                String interfaceId = item.get("interfaceId") instanceof String text ? text : "";
+                for (Object key : item.keySet()) {
+                    if (!(key instanceof String name)
+                            || !List.of("rootAlias", "packageId", "version", "artifactSha256", "root", "interfaceId").contains(name)) {
+                        throw new IllegalArgumentException("Unknown Agent Package release lock entry field: " + key);
+                    }
+                }
+                entries.add(new ReleaseEntry(rootAlias, packageId, packageVersion, artifactSha256, root, interfaceId));
+            }
+            return new ReleaseLock(version.intValue(), entries, digest);
         }
 
         /** Portable JSON-compatible representation for inclusion in a generated release. */

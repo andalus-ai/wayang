@@ -59,6 +59,26 @@ The REST `ReleaseConfig` now creates JDBC-backed installed-agent and artifact-ca
 
 Durable release records and release-owned reference retention are not part of this increment.
 
+## M1.10.4 durable release records and retention
+
+When the REST runtime has a configured JDBC DataSource, `ReleaseConfig` installs a `JdbcReleaseRecordStore`. A successful release (not a plan request) creates a fresh immutable release ID and persists:
+
+- tenant and project scope, release ID, artifact ID and version;
+- source workspace bundle SHA-256 and generated ZIP SHA-256;
+- Agent Package lock digest (when present) and Maven artifact lock digest;
+- public signature algorithm, key ID and signature (when configured);
+- creator and creation time.
+
+The generated ZIP bytes are returned to the caller and are not stored by this record store. The release ID is returned in the `X-Wayang-Release-Id` response header.
+
+The JDBC store writes the release record and all exact Agent Package references under owner type `release` in one database transaction. Every package coordinate is checked against the immutable artifact catalog, including its SHA-256. A missing or mismatched coordinate rolls back the record and every reference inserted by that attempt.
+
+Replaying the same release ID is idempotent only when the complete immutable record and its exact package-reference set match. Reusing the identity with different metadata or dependencies fails. The reference owner ID is a SHA-256 of tenant, project and release ID, preventing cross-tenant/project collisions.
+
+`ReleaseService.plan(...)` remains side-effect free. `ReleaseService.release(...)` persists metadata when a durable store is configured. The REST bootstrap wires the JDBC record store whenever a DataSource is available; embedded callers can supply an alternative `ReleaseRecordStore`.
+
+Release history APIs, archive-byte storage/download, retirement, reference release and garbage collection are intentionally not implemented here. Project deletion must not release a release owner's references.
+
 ## Deliberate boundaries
 
 - Installed packages not explicitly declared are excluded.

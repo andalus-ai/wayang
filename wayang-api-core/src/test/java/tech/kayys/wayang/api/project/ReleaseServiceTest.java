@@ -281,10 +281,16 @@ class ReleaseServiceTest {
             @Override public List<ArtifactReference> findUnreferenced(int limit) { return List.of(); }
             @Override public List<ArtifactReference> findUnreferencedBefore(Instant before, int limit) { return List.of(); }
         };
+        var records = new ReleaseRecordStore.InMemory();
         var service = new ReleaseService(ws, api, "0.0.1")
-                .withAgentPackageDependencyResolution(installedStore, catalog, agent -> true);
+                .withAgentPackageDependencyResolution(installedStore, catalog, agent -> true)
+                .withReleaseRecordStore(records);
 
         var release = service.release(acme, pid, null);
+        var record = records.get(acme.tenantId(), pid, release.releaseId()).orElseThrow();
+        assertNotNull(record.agentPackageLockSha256());
+        assertEquals(1, records.references(acme.tenantId(), pid, release.releaseId()).size());
+        assertEquals("acme:classifier", records.references(acme.tenantId(), pid, release.releaseId()).get(0).packageId());
         Map<String, String> files = unzip(release.zip());
         assertTrue(files.containsKey("src/main/resources/wayang/agent-packages.lock.json"));
         String packageLock = files.get("src/main/resources/wayang/agent-packages.lock.json");
@@ -310,6 +316,29 @@ class ReleaseServiceTest {
         api.publish(acme, DefinitionKind.PROCESS, "orders");
         var failure = assertThrows(ApiException.class, () -> releases.release(acme, pid, null));
         assertTrue(failure.getMessage().contains("not configured"));
+    }
+
+
+    @Test
+    void releaseRecordsArePersistedOnlyForReleaseNotPlan() {
+        String pid = project();
+        var records = new ReleaseRecordStore.InMemory();
+        var service = new ReleaseService(ws, api, "0.0.1").withReleaseRecordStore(records);
+
+        var plan = service.plan(acme, pid, null);
+        assertEquals(0, records.size(), "planning must remain side-effect free");
+
+        var release = service.release(acme, pid, null);
+        var record = records.get(acme.tenantId(), pid, release.releaseId()).orElseThrow();
+        assertEquals(release.releaseId(), record.releaseId());
+        assertEquals(release.plan().artifactId(), record.artifactId());
+        assertEquals(release.plan().version(), record.version());
+        assertEquals(release.plan().bundleSha256(), record.sourceBundleSha256());
+        assertEquals(release.sha256(), record.zipSha256());
+        assertEquals("ann", record.createdBy());
+        assertEquals(64, record.mavenArtifactLockSha256().length());
+        assertNull(record.agentPackageLockSha256());
+        assertEquals(1, records.size());
     }
 
     @Test

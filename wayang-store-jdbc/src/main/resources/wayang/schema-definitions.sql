@@ -242,3 +242,24 @@ CREATE TABLE IF NOT EXISTS wayang_agent_package_reference (
 );
 CREATE INDEX IF NOT EXISTS wayang_agent_package_reference_coordinate
     ON wayang_agent_package_reference (package_id, package_version);
+
+-- Immutable release metadata. Package bytes are delivered to the caller; this record protects identity and dependencies.
+CREATE TABLE IF NOT EXISTS wayang_release_record (
+    tenant_id                  VARCHAR(128) NOT NULL,
+    project_id                 VARCHAR(128) NOT NULL,
+    release_id                 VARCHAR(64)  NOT NULL,
+    artifact_id                VARCHAR(128) NOT NULL,
+    artifact_version           VARCHAR(64)  NOT NULL,
+    source_bundle_sha256        CHAR(64)     NOT NULL,
+    zip_sha256                  CHAR(64)     NOT NULL,
+    agent_package_lock_sha256   CHAR(64),
+    maven_artifact_lock_sha256  CHAR(64)     NOT NULL,
+    signature_algorithm        VARCHAR(32),
+    signing_key_id             VARCHAR(128),
+    public_signature           TEXT,
+    created_by                 VARCHAR(128) NOT NULL,
+    created_ms                 BIGINT       NOT NULL,
+    PRIMARY KEY (tenant_id, project_id, release_id)
+);
+CREATE INDEX IF NOT EXISTS wayang_release_record_artifact
+    ON wayang_release_record (tenant_id, project_id, artifact_id, artifact_version, created_ms);

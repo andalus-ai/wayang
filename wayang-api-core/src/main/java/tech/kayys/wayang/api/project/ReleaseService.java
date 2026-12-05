@@ -7,6 +7,7 @@ import tech.kayys.wayang.agent.AgentPackageArtifactCatalog;
 import tech.kayys.wayang.agent.AgentPackageDependencyDeclaration;
 import tech.kayys.wayang.agent.AgentPackageReleaseDependencyResolver;
 import tech.kayys.wayang.agent.InstalledAgent;
+import tech.kayys.wayang.agent.AgentPackageReleaseDependencyResolver.ReleaseLock;
 
 import java.util.List;
 import java.util.Locale;
@@ -31,7 +32,8 @@ public final class ReleaseService {
     }
 
     /** @param sha256 of the archive; @param signature HMAC proving it came from a server holding the signing key, null without one */
-    public record Release(Plan plan, byte[] zip, String filename, String sha256, String signature, String publicSignature, String keyId) {
+    public record Release(Plan plan, byte[] zip, String filename, String sha256, String signature,
+            String publicSignature, String keyId, String releaseId) {
     }
 
     private final WorkspaceService workspace;
@@ -41,6 +43,7 @@ public final class ReleaseService {
     private volatile InstalledAgentStore installedAgents;
     private volatile AgentPackageArtifactCatalog agentPackageArtifacts;
     private volatile AgentPackageReleaseDependencyResolver.PackageTrustPolicy packageTrustPolicy;
+    private volatile ReleaseRecordStore releaseRecords;
 
     public ReleaseService(WorkspaceService workspace, WayangApi api, String wayangVersion) {
         this.workspace = workspace;
@@ -67,16 +70,22 @@ public final class ReleaseService {
         return this;
     }
 
+    /** Persist immutable release metadata and package retention references when a durable store is configured. */
+    public ReleaseService withReleaseRecordStore(ReleaseRecordStore releaseRecords) {
+        this.releaseRecords = java.util.Objects.requireNonNull(releaseRecords, "releaseRecords");
+        return this;
+    }
+
     public Plan plan(Principal p, String projectId, Map<String, Object> options) {
-        return build(p, projectId, options).plan();
+        return build(p, projectId, options, false).plan();
     }
 
     public Release release(Principal p, String projectId, Map<String, Object> options) {
-        return build(p, projectId, options);
+        return build(p, projectId, options, true);
     }
 
     @SuppressWarnings("unchecked")
-    private Release build(Principal p, String projectId, Map<String, Object> options) {
+    private Release build(Principal p, String projectId, Map<String, Object> options, boolean persist) {
         Project project = api.getProject(p, projectId);
         Map<String, Object> bundle = workspace.export(p, projectId, true, true);
         resolveAgentPackageDependencies(p, projectId, bundle);
@@ -102,10 +111,49 @@ public final class ReleaseService {
                 gen.requiredSecrets(), cfg, gen.files().keySet().stream().sorted().toList(), gen.notes(), o.target().name(), o.artifactId(), o.version(),
                 dependencyGraph);
         byte[] zip = Publisher.zip(gen);
-        return new Release(plan, zip, o.artifactId() + "-" + o.version() + ".zip", WorkspaceBundle.sha256Hex(zip), workspace.signRelease(zip),
-                signer == null ? null : signer.sign(zip), signer == null ? null : signer.keyId());
+        String zipSha256 = WorkspaceBundle.sha256Hex(zip);
+        String releaseId = java.util.UUID.randomUUID().toString();
+        String publicSignature = signer == null ? null : signer.sign(zip);
+        String keyId = signer == null ? null : signer.keyId();
+        Release release = new Release(plan, zip, o.artifactId() + "-" + o.version() + ".zip", zipSha256,
+                workspace.signRelease(zip), publicSignature, keyId, releaseId);
+        if (persist && releaseRecords != null) {
+            String mavenLockSha256 = lockDigest(gen.files().get("src/main/resources/wayang/artifact-lock.json"));
+            ReleaseLock packageLock = packageLock(bundle);
+            String packageLockSha256 = packageLock == null ? null : packageLock.sha256();
+            ReleaseRecord record = new ReleaseRecord(p.tenantId(), projectId, releaseId, o.artifactId(), o.version(),
+                    plan.bundleSha256(), zipSha256, packageLockSha256, mavenLockSha256,
+                    publicSignature == null ? null : "Ed25519", keyId, publicSignature, p.userId(), java.time.Instant.now());
+            releaseRecords.save(record, packageArtifacts(packageLock));
+        }
+        return release;
     }
 
+
+    private static String lockDigest(byte[] lockBytes) {
+        if (lockBytes == null) throw new IllegalStateException("Generated release is missing its Maven artifact lock");
+        Object parsed = Json.read(new String(lockBytes, java.nio.charset.StandardCharsets.UTF_8));
+        if (!(parsed instanceof Map<?, ?> document) || !(document.get("sha256") instanceof String digest)
+                || !digest.matches("[0-9a-f]{64}")) {
+            throw new IllegalStateException("Generated Maven artifact lock has no valid SHA-256 digest");
+        }
+        return digest;
+    }
+
+    private static ReleaseLock packageLock(Map<String, Object> bundle) {
+        Object raw = bundle.get("agentPackageLock");
+        if (raw == null) return null;
+        if (!(raw instanceof Map<?, ?> document)) {
+            throw new IllegalStateException("Workspace Agent Package lock is malformed");
+        }
+        return ReleaseLock.fromDocument(document);
+    }
+
+    private static List<AgentPackageArtifactCatalog.ArtifactReference> packageArtifacts(ReleaseLock lock) {
+        if (lock == null) return List.of();
+        return lock.entries().stream().map(entry -> new AgentPackageArtifactCatalog.ArtifactReference(
+                entry.packageId(), entry.version(), entry.artifactSha256())).distinct().toList();
+    }
 
     @SuppressWarnings("unchecked")
     private void resolveAgentPackageDependencies(Principal principal, String projectId, Map<String, Object> bundle) {

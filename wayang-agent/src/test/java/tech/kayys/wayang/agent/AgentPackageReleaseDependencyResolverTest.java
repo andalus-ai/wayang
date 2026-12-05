@@ -97,6 +97,32 @@ class AgentPackageReleaseDependencyResolverTest {
                                         "acme:root", "1.0.0", "b".repeat(64)))));
     }
 
+
+    @Test
+    void portableReleaseLockRoundTripsAndRejectsTampering() {
+        String digest = "a".repeat(64);
+        var entry = new AgentPackageReleaseDependencyResolver.ReleaseEntry(
+                "process:orders/classifier", "acme:classifier", "1.2.0", digest, true, "classifier.invoke.v1");
+        var original = new AgentPackageReleaseDependencyResolver.ReleaseLock(1, List.of(entry), null);
+        var decoded = AgentPackageReleaseDependencyResolver.ReleaseLock.fromDocument(original.toDocument());
+        assertEquals(original, decoded);
+
+        var tampered = new java.util.LinkedHashMap<>(original.toDocument());
+        tampered.put("sha256", "b".repeat(64));
+        assertThrows(IllegalArgumentException.class,
+                () -> AgentPackageReleaseDependencyResolver.ReleaseLock.fromDocument(tampered));
+
+        var missingInterface = new java.util.LinkedHashMap<>(original.toDocument());
+        missingInterface.put("entries", List.of(Map.of(
+                "rootAlias", "process:orders/classifier",
+                "packageId", "acme:classifier",
+                "version", "1.2.0",
+                "artifactSha256", digest,
+                "root", true)));
+        assertThrows(IllegalArgumentException.class,
+                () -> AgentPackageReleaseDependencyResolver.ReleaseLock.fromDocument(missingInterface));
+    }
+
     @Test
     void rejectsInvalidOrDuplicateDefinitionDeclarations() {
         assertThrows(IllegalArgumentException.class,
