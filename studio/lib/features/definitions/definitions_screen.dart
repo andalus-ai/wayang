@@ -15,6 +15,7 @@ import '../../models/wayang.dart';
 import '../../providers/app_providers.dart';
 import '../mapper/pipeline_builder.dart';
 import 'agent_builder.dart';
+import 'definition_test_dialog.dart';
 
 /// Definition editor for agents and pipelines. Pipelines expose a visual EIP graph
 /// projection alongside JSON editing; both use the same canonical document and API.
@@ -144,6 +145,14 @@ class _DefinitionsScreenState extends ConsumerState<DefinitionsScreen> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  /// The server runs the saved draft, so unsaved edits are saved first.
+  Future<void> _testRun() async {
+    final id = _id;
+    if (id == null || _busy) return;
+    if (_dirty && !await _save()) return;
+    if (mounted) await showDefinitionTestDialog(context, kind: widget.kind, id: id);
   }
 
   Future<void> _publish() async {
@@ -299,6 +308,15 @@ class _DefinitionsScreenState extends ConsumerState<DefinitionsScreen> {
                                   if (_busy) const Padding(padding: EdgeInsets.only(right: 10), child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))),
                                   OutlinedButton(onPressed: _busy ? null : _validate, child: const Text('Validate')),
                                   const SizedBox(width: 8),
+                                  if (widget.kind == DefinitionKind.pipeline || widget.kind == DefinitionKind.agent) ...[
+                                    OutlinedButton.icon(
+                                      key: const ValueKey('definition-test-run'),
+                                      onPressed: _busy || _id == null ? null : _testRun,
+                                      icon: const Icon(Icons.science_outlined, size: 15),
+                                      label: const Text('Test run'),
+                                    ),
+                                    const SizedBox(width: 8),
+                                  ],
                                   OutlinedButton(onPressed: _busy ? null : _save, child: Text(_dirty ? 'Save draft *' : 'Save draft')),
                                   const SizedBox(width: 8),
                                   ElevatedButton(onPressed: _busy ? null : _publish, child: const Text('Publish')),

@@ -13,6 +13,7 @@ import java.util.TreeSet;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
+import tech.kayys.wayang.agent.SubAgentGraph;
 import tech.kayys.wayang.connectors.Connectors;
 import tech.kayys.wayang.embed.ReleaseBundle;
 import tech.kayys.wayang.embed.ReleaseSecrets;
@@ -80,6 +81,7 @@ public final class Publisher {
         Set<String> known = Connectors.defaults(new tech.kayys.wayang.connectors.UrlGuard(false, Set.of()), extensions).keySet();
         addAgentToolConnectors(bundle, used, known);
         used.remove(tech.kayys.wayang.embed.AgentActions.NAME); // built in: it only needs the other connectors and the secrets
+        String subAgents = subAgentNote(bundle);
         List<String> unknown = used.stream().filter(c -> !known.contains(c)).toList();
         if (!unknown.isEmpty()) {
             throw new IllegalArgumentException("These connectors are not available in a release: " + unknown);
@@ -165,6 +167,9 @@ public final class Publisher {
         if (agents) {
             notes.add("The workflows use agent tasks: they run through the built-in chat-model loop in Agents.java (model provider/model; key = secret llm.<provider>.api-key; endpoint "
                     + "WAYANG_LLM_<PROVIDER>_URL; tools = the connectors of this release; a tool listed in requireApproval is recorded and only run by the agent-actions step after a person approves). Replace Agents.invoker to use another runtime such as Andalus.");
+        }
+        if (subAgents != null) {
+            notes.add(subAgents);
         }
         if (!bundle.triggers().isEmpty()) {
             notes.add("Triggers run in `serve` only. Webhooks are served at /hooks/<id> (shared-secret ones read the secret trigger.<id>, i.e. WAYANG_SECRET_TRIGGER_<ID>; "
@@ -809,6 +814,9 @@ public final class Publisher {
             if ((d.kind().equals("AGENT") || d.kind().equals("SKILL")) && d.document().get("tools") instanceof List<?> tl) {
                 for (Object t : tl) {
                     if (t instanceof Map<?, ?> tm && tm.get("type") instanceof String type) {
+                        if (type.equals(SubAgentGraph.TOOL_TYPE)) {
+                            continue; // calls another agent of this release: built in, no connector (checked by subAgentNote)
+                        }
                         if (known.contains(type) || type.equals(tech.kayys.wayang.embed.AgentActions.NAME)) {
                             used.add(type);
                         } else {
@@ -821,6 +829,41 @@ public final class Publisher {
         if (!unavailable.isEmpty()) {
             throw new IllegalArgumentException("These tools use a connector type that is not available in this release: " + unavailable);
         }
+    }
+
+    /**
+     * Agents that call other agents ({@code agent} tools): the graph must be sound, or the release is refused here rather than at run
+     * time: no cycle, no callee missing from the bundle, no callee with approval-gated tools. Returns the release note listing who can
+     * call whom, or null when no agent calls another.
+     */
+    private static String subAgentNote(ReleaseBundle b) {
+        boolean any = false;
+        for (ReleaseBundle.Definition d : b.definitions()) {
+            if ((d.kind().equals("AGENT") || d.kind().equals("SKILL")) && d.document().get("tools") instanceof List<?> tl) {
+                for (Object t : tl) {
+                    any |= t instanceof Map<?, ?> tm && SubAgentGraph.TOOL_TYPE.equals(tm.get("type"));
+                }
+            }
+        }
+        if (!any) {
+            return null;
+        }
+        Map<String, tech.kayys.wayang.agent.AgentSpec> agents = new tech.kayys.wayang.embed.ReleaseDefinitions(b).agents();
+        List<String> problems = SubAgentGraph.problems(agents);
+        if (!problems.isEmpty()) {
+            throw new IllegalArgumentException("Agents calling agents: " + String.join("; ", problems));
+        }
+        List<String> lines = new ArrayList<>();
+        for (String id : new TreeSet<>(agents.keySet())) {
+            List<String> closure = SubAgentGraph.closure(id, agents);
+            if (!closure.isEmpty()) {
+                lines.add(id + " -> " + String.join(", ", closure));
+            }
+        }
+        return "Agents call other agents of this release (agent -> every agent it can reach): " + String.join("; ", lines)
+                + ". Each call is a fresh conversation answered by the callee with its own prompt, persona and guardrails; at most "
+                + tech.kayys.wayang.embed.SubAgents.DEFAULT_MAX_DEPTH + " levels deep and " + tech.kayys.wayang.embed.SubAgents.DEFAULT_MAX_CALLS
+                + " sub-agent calls per run, and a callee never outlives its caller's timeout.";
     }
 
     private static String connectorList(ReleaseBundle b) {

@@ -1,7 +1,8 @@
 # Design: test run (dry run) of a draft process
 
-> Status: **proposal, not implemented.** What exists today is only the Studio debug dock, which replays a *finished real run*
-> (Previous/Next, Play/Pause, the current node's output). Everything below is checked against the source on 2026-12-04 and is a plan.
+> Status: **built, increments 1-5** (engine trace, `DryRun`, `POST /api/v1/test-runs`, Studio Test run for processes, pipelines and agents).
+> Not yet exercised against a running server or a rendered Studio: CI covers the Java logic (`core`) and the Studio unit/widget tests only.
+> Pipeline traces list top-level steps; an agent test run renders the prompt and a canned reply, it calls no model and no tool.
 
 ## What the person gets
 
@@ -32,7 +33,7 @@ So a test run is "build a bundle from the draft and what it references, run it w
 | Human tasks | Either parked (the trace ends `WAITING`, the person may complete it from the dock with outputs they type) or auto-completed with a supplied output. Default: parked. |
 | Timers | Fire immediately in a test run (no real wait), recorded as such. |
 | Bounds | Max nodes executed (default 500), max trace bytes (default 256 KiB, values cut with a marker), wall-clock limit (default 10 s). Loops hit the node limit and fail cleanly. |
-| Who and where | Same permission as editing the draft; same tenant and project rules as the editor. The server only reads definitions; it writes nothing. |
+| Who and where | The permission to read the draft and its project (the export rules, including the refusal of credentials written out in full); rate limited per user; same tenant and project rules as the editor. The server only reads definitions; it writes nothing. |
 | Honesty | The result says `mode: "dry-run"`, lists the mocked connectors and agents used, and the dock labels it "test run, not stored". A dry run proves routing, conditions, mappings and decisions. It does **not** prove that a real connector, model or credential works. |
 
 ## Increments (each small, merged only with CI green)
@@ -41,14 +42,16 @@ So a test run is "build a bundle from the draft and what it references, run it w
    (`nodeId`, outcome, the outputs the node added). Tests: order, bound, a failing node, a waiting node.
 2. **`DryRun`** (`wayang-embed`, JDK only): mock connectors and invoker, node/byte/time bounds, auto-timers, parked or completed human tasks.
    Tests in `core`, including "a connector without a mock is not executed" and "an extension connector is not reached".
-3. **Service + endpoint** (`wayang-api-core`, `wayang-api-rest`): `POST /v1/definitions/process/{id}/test-run` with `{input, mocks, humanTasks}`; the
+3. **Service + endpoint** (`wayang-api-core`, `wayang-api-rest`): `POST /api/v1/test-runs` with `{processId, input, connectors, agents, waits, autoMock}` (a path under `/definitions/process/` would shadow the definition routes); the
    bundle is built from the draft plus the definitions it references (the same closure the publisher uses, `ProjectDependencyGraph`),
    with unresolved references reported like a failed publish. The service is tested in `core`; the REST resource is thin (and, being in a
    Gamelan-dependent module, is only compiled in the `java` job).
 4. **Studio**: a Test run button and input/mocks dialog in the designer, result loaded into the debug dock (labelled), with the mocks
    shown. Pure parts unit tested; widget tests with provider overrides.
 5. **Pipelines and agents**: the same call for a single EIP pipeline (message in, per-step message out) and a single agent turn
-   (mock tools), reusing 2.
+   (mock tools), reusing 2. Server: `pipelineId` + `message` and `agentId` + `input` on the same endpoint (the single definition runs as the
+   only node of a throw-away process; `EipHandler.traced()` adds the per-step messages). Studio: a "Test run" button next to Validate on
+   the Pipelines and Agents screens (saves the draft first) opening a dialog that shows each step's messages, or the rendered prompt and reply.
 
 ## Open questions
 
