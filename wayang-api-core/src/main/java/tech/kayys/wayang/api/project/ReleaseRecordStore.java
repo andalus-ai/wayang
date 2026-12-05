@@ -27,8 +27,16 @@ public interface ReleaseRecordStore {
         public synchronized ReleaseRecord save(ReleaseRecord record,
                 List<AgentPackageArtifactCatalog.ArtifactReference> packageArtifacts) {
             java.util.Objects.requireNonNull(record, "record");
-            List<AgentPackageArtifactCatalog.ArtifactReference> refs = List.copyOf(
-                    packageArtifacts == null ? List.of() : packageArtifacts);
+            Map<String, AgentPackageArtifactCatalog.ArtifactReference> unique = new LinkedHashMap<>();
+            for (AgentPackageArtifactCatalog.ArtifactReference artifact : packageArtifacts == null
+                    ? List.<AgentPackageArtifactCatalog.ArtifactReference>of() : packageArtifacts) {
+                String coordinate = artifact.packageId() + "\n" + artifact.version();
+                var previousCoordinate = unique.putIfAbsent(coordinate, artifact);
+                if (previousCoordinate != null && !previousCoordinate.sha256().equals(artifact.sha256())) {
+                    throw new IllegalArgumentException("Release lock contains conflicting package artifact digests");
+                }
+            }
+            List<AgentPackageArtifactCatalog.ArtifactReference> refs = List.copyOf(unique.values());
             Key key = new Key(record.tenantId(), record.projectId(), record.releaseId());
             ReleaseRecord previous = records.get(key);
             if (previous != null && !previous.equals(record)) {
