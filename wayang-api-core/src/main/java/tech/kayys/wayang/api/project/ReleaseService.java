@@ -2,6 +2,7 @@ package tech.kayys.wayang.api.project;
 
 import tech.kayys.wayang.api.ApiException;
 import tech.kayys.wayang.api.Principal;
+import tech.kayys.wayang.api.Permission;
 import tech.kayys.wayang.api.WayangApi;
 import tech.kayys.wayang.agent.AgentPackageArtifactCatalog;
 import tech.kayys.wayang.agent.AgentPackageDependencyDeclaration;
@@ -82,6 +83,23 @@ public final class ReleaseService {
 
     public Release release(Principal p, String projectId, Map<String, Object> options) {
         return build(p, projectId, options, true);
+    }
+
+
+    /** Tenant/project-scoped release history; requires project read access. */
+    public List<ReleaseRecordStatus> history(Principal p, String projectId, int limit) {
+        api.getProject(p, projectId);
+        if (releaseRecords == null) throw new ApiException(ApiException.Code.UNAVAILABLE, "Release history is not configured");
+        return releaseRecords.list(p.tenantId(), projectId, limit);
+    }
+
+    /** Permanently retires one release; metadata remains visible and only that release's references are released. */
+    public ReleaseRecordStatus retire(Principal p, String projectId, String releaseId) {
+        api.getProject(p, projectId);
+        if (!p.can(Permission.DEFINITION_WRITE, projectId)) throw ApiException.forbidden(Permission.DEFINITION_WRITE);
+        if (releaseRecords == null) throw new ApiException(ApiException.Code.UNAVAILABLE, "Release history is not configured");
+        return releaseRecords.retire(p.tenantId(), projectId, releaseId, p.userId(), java.time.Instant.now())
+                .orElseThrow(() -> ApiException.notFound("Release '" + releaseId + "'"));
     }
 
     @SuppressWarnings("unchecked")
