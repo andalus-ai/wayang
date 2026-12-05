@@ -49,7 +49,11 @@ Future<_FakeRepo> _open(WidgetTester tester, {Size size = const Size(1600, 1200)
   expect(find.byType(WdsPageHeader), findsOneWidget);
   expect(find.byType(WdsSurface), findsOneWidget);
   expect(find.byType(WdsSearchField), findsOneWidget);
-  expect(find.byType(WdsEmptyState), findsOneWidget);
+  if (size.width >= 900) {
+    expect(find.byType(WdsEmptyState), findsOneWidget);
+  } else {
+    expect(find.byKey(const ValueKey('definition-back-to-list')), findsNothing);
+  }
   return repo;
 }
 
