@@ -404,6 +404,7 @@ class DashboardScreen extends ConsumerWidget {
           ],
           ),
         ),
+        ),
       ),
     );
   }
