@@ -275,7 +275,7 @@ public final class Publisher {
         manifest.put("deployment", Map.of(
                 "target", options.target().name(),
                 "wayangVersion", options.wayangVersion(),
-                "runtimeArtifactRoots", artifactLock.artifacts().stream()
+                "runtimeArtifacts", artifactLock.artifacts().stream()
                         .map(a -> Map.of("groupId", ReleaseArtifactCatalog.GROUP_ID,
                                 "artifactId", a.artifactId(), "version", a.version()))
                         .toList()));
