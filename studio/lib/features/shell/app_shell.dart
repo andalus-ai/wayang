@@ -6,7 +6,6 @@ import '../../core/preferences.dart';
 import '../../core/theme.dart';
 import '../../data/studio_modes.dart';
 import '../../design_system/navigation.dart';
-import '../../design_system/components.dart';
 import '../../plugins/plugin.dart';
 import '../../plugins/registry.dart';
 import '../../providers/app_providers.dart';
