@@ -332,3 +332,14 @@ The shared definition workspace uses a two-pane library/editor layout on wide
 screens and a guarded library-to-editor transition on compact screens. The
 editor toolbar wraps rather than overflowing, and the library exposes its
 search scope and result count. See [responsive builder workspace](builder-workspace.md).
+
+
+## M35 — Workspace navigation and overview
+
+The Studio shell groups destinations by user intent: Workspace, Build, Connect,
+Operate and Manage. Agent and Skill authoring remain first-class destinations
+in the sidebar, alongside MCP servers, channels and secrets. The Overview uses
+a centered, maximum-width content canvas so wide monitors do not stretch cards
+and reading lines across the entire viewport.
+
+See [navigation and home experience](navigation-and-home.md).
