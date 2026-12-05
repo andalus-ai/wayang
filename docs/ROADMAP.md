@@ -576,5 +576,5 @@ See [Agent Package Artifact Repository](architecture/AGENT-PACKAGE-ARTIFACT-REPO
 - [ ] Add S3/object-storage backend and replicated storage.
 - [ ] Add archive owner accounting, orphan reconciliation, retention and garbage collection only after the complete ownership/atomic-claim design.
 
-**Status:** implementation is in [PR #890](https://github.com/andalus-ai/wayang/pull/890); CI pending.
+**Status:** implementation is in [PR #892](https://github.com/andalus-ai/wayang/pull/890); CI pending.
 
