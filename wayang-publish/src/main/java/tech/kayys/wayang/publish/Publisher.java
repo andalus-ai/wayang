@@ -242,12 +242,77 @@ public final class Publisher {
         meta.put("connectors", new ArrayList<>(used));
         meta.put("triggers", bundle.triggers().stream().map(ReleaseBundle.Trigger::id).toList());
         f.put("src/main/resources/wayang/release.json", Json.write(meta).getBytes(StandardCharsets.UTF_8));
+        f.put("src/main/resources/wayang/release-manifest.json", releaseManifest(bundle, o, componentLock, dependencyGraph, artifactLock, used, secrets).getBytes(StandardCharsets.UTF_8));
         if (o.target() == ReleaseOptions.Target.SERVICE) {
             f.put("deploy/kubernetes.yaml", kubernetes(o, secrets).getBytes(StandardCharsets.UTF_8));
         } else if (gamelan) {
             f.put("deploy/kubernetes.yaml", GamelanTemplates.kubernetes(o, secrets).getBytes(StandardCharsets.UTF_8));
         }
         return new Project(f, List.copyOf(processes), componentLock.componentIds(), List.copyOf(used), agents, secrets, List.copyOf(notes));
+    }
+
+
+    /**
+     * Canonical source-to-runtime provenance record. It intentionally records only
+     * inputs that the current workspace and compiler contracts can prove; missing
+     * capability-pack and node-descriptor versions are called out, never guessed.
+     */
+    private static String releaseManifest(ReleaseBundle bundle, ReleaseOptions options,
+            ComponentLockfile.Result componentLock, ProjectDependencyGraph.Result dependencyGraph,
+            ReleaseArtifactLockfile.Result artifactLock, Set<String> connectors, List<String> secretRefs) {
+        Map<String, Object> manifest = new LinkedHashMap<>();
+        manifest.put("format", "wayang.release-manifest");
+        manifest.put("formatVersion", 1);
+        manifest.put("source", Map.of(
+                "workspaceFormat", "wayang.workspace",
+                "workspaceSha256", bundle.sha256(),
+                "projectName", bundle.name(),
+                "definitions", bundle.definitions().stream()
+                        .sorted(java.util.Comparator.comparing(ReleaseBundle.Definition::kind)
+                                .thenComparing(ReleaseBundle.Definition::id))
+                        .map(d -> Map.of("kind", d.kind(), "id", d.id(), "publishedVersion", d.version()))
+                        .toList()));
+        manifest.put("deployment", Map.of(
+                "target", options.target().name(),
+                "wayangVersion", options.wayangVersion(),
+                "runtimeArtifactRoots", artifactLock.artifacts().stream()
+                        .map(a -> Map.of("groupId", ReleaseArtifactCatalog.GROUP_ID,
+                                "artifactId", a.artifactId(), "version", a.version()))
+                        .toList()));
+        manifest.put("resolvedComponents", componentLock.componentIds().stream().sorted().toList());
+        manifest.put("connectors", connectors.stream().sorted().toList());
+        manifest.put("requiredSecretRefs", secretRefs.stream().distinct().sorted().toList());
+        manifest.put("locks", Map.of(
+                "componentLockSha256", componentLock.sha256(),
+                "projectDependencyGraphSha256", dependencyGraph.sha256(),
+                "artifactLockSha256", artifactLock.sha256()));
+        manifest.put("unresolvedContractInputs", Map.of(
+                "capabilityPackVersions", "not-carried-by-wayang.workspace/v1",
+                "nodeDescriptorVersions", "not-carried-by-wayang.workspace/v1",
+                "tenantAndProjectIds", "not-carried-by-wayang.workspace/v1",
+                "binaryArtifactDigests", "provided separately by signed wayang.artifact-digests manifest"));
+        String digest = sha256(Json.write(canonicalManifest(manifest)));
+        manifest.put("sha256", digest);
+        return Json.write(canonicalManifest(manifest));
+    }
+
+    private static Object canonicalManifest(Object value) {
+        if (value instanceof Map<?, ?> map) {
+            Map<String, Object> sorted = new TreeMap<>();
+            map.forEach((key, nested) -> sorted.put(String.valueOf(key), canonicalManifest(nested)));
+            return sorted;
+        }
+        if (value instanceof List<?> list) return list.stream().map(Publisher::canonicalManifest).toList();
+        return value;
+    }
+
+    private static String sha256(String value) {
+        try {
+            return java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256")
+                    .digest(value.getBytes(StandardCharsets.UTF_8)));
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 is unavailable", e);
+        }
     }
 
     /** Build-time Maven/CycloneDX verification for the generated effective runtime graph. */
