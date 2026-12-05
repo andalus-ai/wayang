@@ -397,6 +397,186 @@ class _DefinitionsScreenState extends ConsumerState<DefinitionsScreen> {
     );
   }
 
+  Future<void> _backToList() async {
+    if (!await _canLeave() || !mounted) return;
+    setState(() => _id = null);
+  }
+
+  Widget _buildListPane(AsyncValue<List<DefinitionSummary>> list) {
+    return list.when(
+      loading: () => const LoadingView(),
+      error: (e, _) => ErrorView(message: errText(e), needsSettings: needsSettings(e)),
+      data: (all) {
+        final items = filterDefinitions(all, _query);
+        return WdsSurface(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(child: Text('Library', style: Theme.of(context).textTheme.titleSmall)),
+                  WdsBadge(label: '\${items.length}', tone: WdsBadgeTone.neutral, dense: true),
+                ],
+              ),
+              const SizedBox(height: 10),
+              WdsSearchField(
+                hint: 'Search \${widget.kind.label.toLowerCase()}',
+                onChanged: (value) => setState(() => _query = value),
+              ),
+              const SizedBox(height: 8),
+              if (all.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Text('No \${widget.kind.label.toLowerCase()} yet. Create one with New.', style: Theme.of(context).textTheme.bodySmall),
+                )
+              else if (items.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Text('Nothing matches your search.', style: Theme.of(context).textTheme.bodySmall),
+                ),
+              Expanded(
+                child: ListView(
+                  children: [
+                    for (final definition in items)
+                      ListTile(
+                        dense: true,
+                        selected: definition.id == _id,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        title: Text(
+                          '\${definition.id == _id && _dirty ? '• ' : ''}\${definition.name}',
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        subtitle: Text(
+                          definition.isPublished
+                              ? 'v\${definition.latestVersion}\${definition.hasDraft ? ' · Draft changes' : ''}'
+                              : 'Draft only',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                        onTap: () => _open(definition.id),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildEditorPane(BuildContext context) {
+    if (_id == null) {
+      return const WdsEmptyState(
+        icon: Icons.edit_note_rounded,
+        title: 'Pick or create a definition',
+        description: 'Choose an item from the library or create a new one to start editing.',
+      );
+    }
+    if (_loading) return const LoadingView();
+
+    final supportsVisualBuilder = widget.kind == DefinitionKind.pipeline ||
+        widget.kind == DefinitionKind.agent ||
+        widget.kind == DefinitionKind.skill;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          runSpacing: 10,
+          spacing: 12,
+          children: [
+            Text(_id!, style: Theme.of(context).textTheme.titleMedium),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                if (supportsVisualBuilder)
+                  SegmentedButton<bool>(
+                    showSelectedIcon: false,
+                    segments: [
+                      ButtonSegment(
+                        value: true,
+                        icon: Icon(widget.kind == DefinitionKind.pipeline ? Icons.account_tree_outlined : Icons.tune_rounded, size: 15),
+                        label: Text(widget.kind == DefinitionKind.pipeline ? 'Graph' : 'Form'),
+                      ),
+                      const ButtonSegment(value: false, icon: Icon(Icons.code_rounded, size: 15), label: Text('JSON')),
+                    ],
+                    selected: {_visualBuilder},
+                    onSelectionChanged: (value) => setState(() => _visualBuilder = value.first),
+                  ),
+                if (_busy) const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
+                OutlinedButton(onPressed: _busy ? null : _validate, child: const Text('Validate')),
+                if (widget.kind == DefinitionKind.pipeline || widget.kind == DefinitionKind.agent)
+                  OutlinedButton.icon(
+                    key: const ValueKey('definition-test-run'),
+                    onPressed: _busy ? null : _testRun,
+                    icon: const Icon(Icons.science_outlined, size: 15),
+                    label: const Text('Test run'),
+                  ),
+                OutlinedButton(onPressed: _busy ? null : _save, child: Text(_dirty ? 'Save draft *' : 'Save draft')),
+                FilledButton(onPressed: _busy ? null : _publish, child: const Text('Publish')),
+              ],
+            ),
+          ],
+        ),
+        if (_error != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: WdsAlert(message: _error!, tone: WdsAlertTone.danger),
+          ),
+        if (_info != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: WdsAlert(message: _info!, tone: WdsAlertTone.success),
+          ),
+        for (final item in _items)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
+              '\${item.isError ? 'Error' : 'Warning'}\${item.elementId == null ? '' : ' (\${item.elementId})'}: \${item.message}',
+              style: TextStyle(fontSize: 12, color: item.isError ? AppColors.danger : AppColors.warning),
+            ),
+          ),
+        const SizedBox(height: 10),
+        Expanded(
+          child: widget.kind == DefinitionKind.skill && _visualBuilder
+              ? AgentBuilder(
+                  controller: _text,
+                  skill: true,
+                  id: _id!,
+                  loadReusable: () => ref.read(reusableToolsProvider.future),
+                  loadToolTypes: () => ref.read(toolTypesProvider.future),
+                )
+              : widget.kind == DefinitionKind.agent && _visualBuilder
+                  ? AgentBuilder(
+                      controller: _text,
+                      loadReusable: () => ref.read(reusableToolsProvider.future),
+                      loadToolTypes: () => ref.read(toolTypesProvider.future),
+                      loadSkillIds: () async => [
+                        for (final definition in await ref.read(definitionsProvider(DefinitionKind.skill).future))
+                          if (definition.isPublished) definition.id,
+                      ],
+                    )
+                  : widget.kind == DefinitionKind.pipeline && _visualBuilder
+                      ? PipelineBuilder(controller: _text)
+                      : TextField(
+                          controller: _text,
+                          expands: true,
+                          maxLines: null,
+                          minLines: null,
+                          textAlignVertical: TextAlignVertical.top,
+                          style: const TextStyle(fontFamily: 'monospace', fontSize: 12.5),
+                          decoration: const InputDecoration(border: OutlineInputBorder(), alignLabelWithHint: true),
+                        ),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final list = ref.watch(definitionsProvider(widget.kind));
