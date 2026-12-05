@@ -140,6 +140,25 @@ public final class AgentPackageReleaseDependencyResolver {
             return new ReleaseLock(1, entries, null);
         }
 
+        /** Portable JSON-compatible representation for inclusion in a generated release. */
+        public Map<String, Object> toDocument() {
+            Map<String, Object> document = new LinkedHashMap<>();
+            document.put("format", "wayang.agent-packages-lock");
+            document.put("formatVersion", formatVersion);
+            document.put("entries", entries.stream().map(entry -> {
+                Map<String, Object> item = new LinkedHashMap<>();
+                item.put("rootAlias", entry.rootAlias());
+                item.put("packageId", entry.packageId());
+                item.put("version", entry.version());
+                item.put("artifactSha256", entry.artifactSha256());
+                item.put("root", entry.root());
+                if (entry.root()) item.put("interfaceId", entry.interfaceId());
+                return Map.copyOf(item);
+            }).toList());
+            document.put("sha256", sha256);
+            return Map.copyOf(document);
+        }
+
         private static String digest(int version, List<ReleaseEntry> entries) {
             StringBuilder canonical = new StringBuilder("wayang.agent-package-release-lock\n").append(version).append('\n');
             entries.forEach(e -> canonical.append(e.rootAlias()).append('|').append(e.packageId()).append('|')
