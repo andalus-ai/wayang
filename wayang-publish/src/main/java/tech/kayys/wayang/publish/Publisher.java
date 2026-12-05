@@ -276,7 +276,7 @@ public final class Publisher {
                 || !(lock.get("sha256") instanceof String digest) || !digest.matches("[0-9a-f]{64}")) {
             throw new IllegalArgumentException("agentPackageLock has an unsupported format or is malformed");
         }
-        return Map.copyOf(lock);
+        return java.util.Collections.unmodifiableMap(new java.util.TreeMap<>(lock));
     }
 
     /** Build-time Maven/CycloneDX verification for the generated effective runtime graph. */
