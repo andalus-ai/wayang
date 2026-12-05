@@ -25,7 +25,8 @@ The semantic light/dark palette is exposed by `WdsSemanticColors` through the pu
 
 - studio/lib/design_system/tokens.dart: spacing, radius, control sizes, motion,
   breakpoints and layout dimensions.
-- studio/lib/design_system/components.dart: reusable controls and primitives.
+- studio/lib/design_system/components.dart: reusable surfaces, actions and page composition primitives.
+- studio/lib/design_system/controls.dart: reusable form controls, semantic alerts, progress and skeleton loading primitives.
 - studio/lib/design_system/navigation.dart: reusable navigation destinations, desktop rail and compact navigation bar.
 - studio/lib/design_system/command_palette.dart: searchable command model, filtering and modal palette.
 - studio/lib/design_system/data_table.dart: controlled sorting/selection data table with loading and empty states.
@@ -40,7 +41,7 @@ The semantic light/dark palette is exposed by `WdsSemanticColors` through the pu
 ## Initial component inventory
 
 Implemented: WdsSurface, WdsBadge, WdsButton, WdsIconButton,
-WdsSectionHeader, WdsSearchField, WdsEmptyState, WdsNavigationRail,
+WdsSectionHeader, WdsSearchField, WdsEmptyState, WdsTextField, WdsSelectField, WdsCheckboxField, WdsSwitchField, WdsAlert, WdsProgressBar, WdsSkeleton, WdsNavigationRail,
 WdsCompactNavigationBar, WdsBreadcrumbs, WdsPageHeader, WdsFilterToolbar,
 WdsCommandPalette, WdsDataTable, WdsInspectorSection, WdsFieldGroup,
 WdsPropertyRow, WdsFieldMessage, WdsEditorToolbar, WdsEditorPanel,
@@ -269,3 +270,14 @@ The WDS accessibility suite now covers navigation semantics, named and disabled 
 ## M29 — Reproducible legacy source census
 
 The repository-wide legacy-widget census now has a checked-in scanner and review protocol. Run `python3 studio/tool/wds_legacy_census.py` from the repository root; use `--json` to retain machine-readable file/line evidence. The scanner covers `studio/lib/` and `studio/test/`, separates likely declarations/imports/comments/calls/references, and explicitly does not count raw token matches as rendered widget instances. See [WDS legacy source census](wds-legacy-census.md). A full count is intentionally not claimed until the scanner is run against a local checkout and ambiguous production matches are reviewed. Dynamic plugin-contributed destinations remain a separate runtime inventory.
+
+
+## M29 — Core form and feedback controls
+
+The core controls package adds typed select options, theme-aware text fields,
+controlled checkbox and switch rows, semantic inline alerts, accessible
+progress bars and decorative skeleton placeholders. The host feature owns
+controllers, validation rules, selected values, recovery actions and loading
+state. The searchable component showcase includes representative text field,
+select, alert, progress and skeleton examples. See [core controls](core-controls.md)
+for API guidance and ownership rules.
