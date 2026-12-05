@@ -67,6 +67,7 @@ public class ReleaseConfig {
             }
         }
         return service;
+    }
 
     private static boolean currentlyTrusted(tech.kayys.wayang.agent.InstalledAgent installed,
             AgentPackageTrustStore trustStore) {
