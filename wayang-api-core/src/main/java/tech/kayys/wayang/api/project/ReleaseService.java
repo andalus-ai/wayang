@@ -89,6 +89,7 @@ public final class ReleaseService {
     /** Tenant/project-scoped release history; requires project read access. */
     public List<ReleaseRecordStatus> history(Principal p, String projectId, int limit) {
         api.getProject(p, projectId);
+        if (limit < 1 || limit > 500) throw ApiException.badRequest("limit must be between 1 and 500");
         if (releaseRecords == null) throw new ApiException(ApiException.Code.UNAVAILABLE, "Release history is not configured");
         return releaseRecords.list(p.tenantId(), projectId, limit);
     }
