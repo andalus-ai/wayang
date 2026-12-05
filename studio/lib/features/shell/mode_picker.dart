@@ -84,7 +84,9 @@ class ModeCard extends StatelessWidget {
 
 /// The top-bar control that shows the current mode and switches it.
 class ModeMenuButton extends ConsumerWidget {
-  const ModeMenuButton({super.key});
+  const ModeMenuButton({super.key, this.compact = false});
+
+  final bool compact;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -110,7 +112,12 @@ class ModeMenuButton extends ConsumerWidget {
             ),
           ),
       ],
-      child: WdsBadge(label: mode.label, tone: WdsBadgeTone.brand, dense: true, icon: mode.icon),
+      child: compact
+          ? Padding(
+              padding: const EdgeInsets.all(8),
+              child: Icon(mode.icon, size: 18, color: Theme.of(context).colorScheme.primary),
+            )
+          : WdsBadge(label: mode.label, tone: WdsBadgeTone.brand, dense: true, icon: mode.icon),
     );
   }
 }
