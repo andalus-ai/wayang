@@ -295,3 +295,23 @@ Required data inputs default to ADVISORY; BLOCKING is explicit and cannot be ass
 **Not yet implemented:** Studio palette consumption of the neutral registry, schema-reference resolution/compatibility checks, graph-level port validation, domain-specific node providers (Agent/ESB/Storage), and generated-runtime dependency resolution. The first-class Storage/File node remains a capability-pack contribution to be delivered in a later slice; this registry provides its contract seam without hard-coding a storage backend into core.
 
 Tests have been added for BPMN catalog adaptation, port semantics, duplicate rejection, immutable metadata and unknown type behavior. Build/test status is pending until the module test command is run.
+
+
+## 11. M1.5 — capability-pack and Studio mode registry
+
+**Studio authoring registry implemented; runtime pack installation and project dependency resolution remain proposed.**
+
+The existing Studio capability manifest is the design-time inventory and now explicitly associates built-in contributions with Studio modes. `StudioModeRegistry` provides a read-only mapping from the existing modes (`all`, `agent`, `process`, `integration`) to capability IDs. A manifest with no mode association is shared across specific modes; `all` includes every registered capability. The registry is exposed through Riverpod and validates unknown mode references before building.
+
+Current built-in associations:
+
+- Agent Builder: Agents and Skills
+- Business Automation: BPMN, DMN and Agents (agent tasks are usable from process design)
+- Integration / ESB: Pipelines
+- Everything: all built-in capabilities
+
+This registry is an authoring/navigation projection only. It does not enable server `Profile.Feature` values, grant runtime permissions, make an engine available, or affect the generated dependency closure. The Flutter Studio manifest remains distinct from the JVM runtime `PluginManifest`; the two are not yet a shared package contract. The existing `WayangExtension`, definition-type and node-descriptor provider SPIs remain the trusted code-contribution boundary.
+
+**Remaining work:** external declarative pack discovery, cross-manifest compatibility validation, project-specific capability activation, operation/permission governance, signed package provenance, and runtime dependency resolution. Do not describe these as implemented.
+
+The next slice is **M1.6 — artifact manifest and dependency-lock alignment**: bind immutable document versions, selected capability contributions, exact component versions and transitive artifact closure into a deterministic release manifest without including authoring-only assets.
