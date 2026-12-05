@@ -124,8 +124,6 @@ void main() {
     expect(doc['skills'], ['tone']);
     expect(doc['custom'], {'keep': true});
   });
-
-}
   testWidgets('rag-search exposes guided knowledge settings and preserves other connector configuration', (tester) async {
     final controller = TextEditingController(text: jsonEncode({
       'id': 'assistant',
@@ -210,3 +208,4 @@ testWidgets('mcp tools expose guided endpoint and operation settings while prese
   expect(config['tool'], 'find_customer');
   expect(config['customOption'], 'keep-me');
 });
+}
