@@ -329,33 +329,15 @@ class KeyValueRow extends StatelessWidget {
       );
 }
 
-/// Section label used inside panels (e.g. "DIAGNOSTICS", "DEPENDENCIES").
+/// Compatibility facade for the compact WDS panel section label.
+/// New code should depend on [WdsPanelSectionLabel] directly.
 class PanelSectionLabel extends StatelessWidget {
   const PanelSectionLabel(this.text, {super.key, this.trailing});
   final String text;
   final Widget? trailing;
 
   @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Text(
-            text.toUpperCase(),
-            style: const TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0.8,
-              color: AppColors.textMutedDark,
-            ),
-          ),
-          if (trailing != null) trailing!,
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => WdsPanelSectionLabel(text, trailing: trailing);
 }
 
 Future<bool> showConfirmDialog(

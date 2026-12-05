@@ -312,11 +312,15 @@ and project data remain owned by the host application. See
 [application shell](application-shell.md) for responsive behavior and ownership.
 
 
-## M33 — Overview dashboard
+## M33 — Compact panel section labels
 
-The Studio Overview composes existing project-scoped definition, run and task
-providers into a mode-aware operational landing page. It includes contextual
-quick actions, API reachability (not worker health), human-task preview,
-recently updated definitions and recent runs. See
-[overview dashboard](overview-dashboard.md) for data ownership, failure states
-and verification guidance.
+The reusable `WdsPanelSectionLabel` now covers compact uppercase labels used
+inside editor and inspector panels. It supports a host-owned trailing widget,
+uses the active theme's `onSurfaceVariant` role, truncates long labels safely,
+and defaults to the existing 8px bottom spacing. It is deliberately distinct
+from `WdsSectionHeader` (page/section heading) and `WdsInspectorSection`
+(titled inspector group with optional disclosure behavior).
+
+BPMN palette, inspector, node-test, OpenAPI and SOAP panel call sites now use
+the WDS primitive directly. The old `PanelSectionLabel` remains as a thin
+compatibility facade delegating to WDS; it does not own a second visual style.

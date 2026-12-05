@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme.dart';
-import '../../core/widgets.dart';
+import '../../design_system/wds.dart';
 import '../../data/api_client.dart';
 import '../../data/node_test_model.dart';
 import '../../providers/app_providers.dart';
@@ -88,7 +88,7 @@ class _NodeTestSectionState extends ConsumerState<NodeTestSection> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const SizedBox(height: 12),
-        const PanelSectionLabel('Test node (read only)'),
+        const WdsPanelSectionLabel('Test node (read only)'),
         const SizedBox(height: 4),
         TextField(
           controller: _inputs,

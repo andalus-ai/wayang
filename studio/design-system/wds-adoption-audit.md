@@ -161,3 +161,20 @@ No compatibility facade is removed in M31. The scan does not resolve Dart import
 The BPMN debug dock now uses `WdsBadge` for the non-persisted test-run banner and both run/test result statuses. The feature owns the explicit mapping: persisted running/waiting/completed/failed/cancelled states map to info/warning/success/danger/neutral; draft test outcomes map known completed/succeeded, waiting and failed values, with unknown/skipped values neutral. This avoids presenting an unrecognized test status as success. Mapping tests cover every persisted state, known test outcomes, unknown outcomes and case-insensitive values.
 
 The BPMN debug screen no longer calls the shared `StatusPill` facade. Runtime status parsing, event subscriptions, test-run lifecycle and debug playback remain feature-owned. No WDS API or runtime behavior was added.
+
+
+## M33 — Panel section label contract
+
+The shared `PanelSectionLabel` implementation was compared with the existing
+WDS section and inspector primitives. It is a compact uppercase in-panel label
+with an optional trailing widget and fixed bottom spacing. It is not equivalent
+to the larger `WdsSectionHeader` or the titled/optionally collapsible
+`WdsInspectorSection`, so M33 adds the narrowly scoped `WdsPanelSectionLabel`
+contract instead of stretching either existing component. The component is
+theme-aware, keeps the trailing slot host-owned and truncates long labels.
+
+Verified BPMN editor call sites use the new WDS primitive directly. The legacy
+facade remains for compatibility and delegates to the new component. This
+milestone does not claim to resolve every feature-local declaration noted in
+the M31 census; those variants require their own source-level contract review
+before consolidation.
