@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme.dart';
+import '../../design_system/wds.dart';
 import '../../data/api_client.dart';
-import '../../core/widgets.dart';
 import '../../data/soap_model.dart';
 import '../../providers/app_providers.dart';
 
@@ -60,7 +60,7 @@ class _SoapSectionState extends ConsumerState<SoapSection> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const SizedBox(height: 8),
-        const PanelSectionLabel('SOAP operations'),
+        const WdsPanelSectionLabel('SOAP operations'),
         const SizedBox(height: 4),
         Align(
           alignment: Alignment.centerLeft,
