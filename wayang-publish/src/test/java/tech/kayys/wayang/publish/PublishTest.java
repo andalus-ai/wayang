@@ -114,6 +114,17 @@ class PublishTest {
         Map<?, ?> releaseMeta = (Map<?, ?>) Json.read(text(p, "src/main/resources/wayang/release.json"));
         assertEquals(p.components(), releaseMeta.get("components"));
         assertEquals(lock.get("sha256"), releaseMeta.get("componentLockSha256"));
+        Map<?, ?> manifest = (Map<?, ?>) Json.read(text(p, "src/main/resources/wayang/release-manifest.json"));
+        assertEquals("wayang.release-manifest", manifest.get("format"));
+        assertEquals(1, ((Number) manifest.get("formatVersion")).intValue());
+        assertEquals("deadbeef", ((Map<?, ?>) manifest.get("source")).get("workspaceSha256"));
+        assertEquals(List.of(Map.of("kind", "PROCESS", "id", "report", "publishedVersion", 4)),
+                ((List<?>) ((Map<?, ?>) manifest.get("source")).get("definitions")));
+        assertEquals(List.of("API_TOKEN"), manifest.get("requiredSecretRefs"));
+        assertEquals("not-carried-by-wayang.workspace/v1",
+                ((Map<?, ?>) manifest.get("unresolvedContractInputs")).get("capabilityPackVersions"));
+        assertTrue(manifest.get("sha256") instanceof String digest && digest.matches("[0-9a-f]{64}"));
+        assertFalse(text(p, "src/main/resources/wayang/release-manifest.json").contains("Bearer abc"));
         assertEquals(List.of("API_TOKEN"), p.requiredSecrets());
         assertTrue(text(p, "src/main/java/com/acme/release/Processes.java").contains("Set.of(\"http\")"));
         assertTrue(text(p, ".env.example").contains("WAYANG_SECRET_API_TOKEN="));
