@@ -62,6 +62,9 @@ public final class JdbcReleaseRecordStore implements ReleaseRecordStore {
                     if (!existing.equals(record)) {
                         throw new IllegalStateException("Release identity is immutable and already has different metadata");
                     }
+                    if (retired(connection, record.tenantId(), record.projectId(), record.releaseId())) {
+                        throw new IllegalStateException("A retired release cannot be persisted again");
+                    }
                 }
                 String ownerId = ownerId(record.tenantId(), record.projectId(), record.releaseId());
                 if (inserted == 0) {
@@ -241,6 +244,21 @@ public final class JdbcReleaseRecordStore implements ReleaseRecordStore {
             try (ResultSet rs = statement.executeQuery()) {
                 if (!rs.next()) return Optional.empty();
                 return Optional.of(record(rs));
+            }
+        }
+    }
+
+    private static boolean retired(Connection connection, String tenantId, String projectId, String releaseId)
+            throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement("""
+                SELECT 1 FROM wayang_release_retirement
+                WHERE tenant_id = ? AND project_id = ? AND release_id = ?
+                """)) {
+            statement.setString(1, tenantId);
+            statement.setString(2, projectId);
+            statement.setString(3, releaseId);
+            try (ResultSet rs = statement.executeQuery()) {
+                return rs.next();
             }
         }
     }
