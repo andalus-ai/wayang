@@ -52,6 +52,11 @@ class JdbcReleaseRecordStoreIT {
                 "reusing an immutable release ID with a different reference set must fail");
         assertTrue(catalog.findUnreferenced(10_000).contains(rollbackCandidate));
 
+        assertThrows(IllegalStateException.class, () -> store.save(record, List.of(root, dependency, rollbackCandidate)),
+                "an idempotent replay must not add references to an existing release identity");
+        assertTrue(catalog.findUnreferenced(10_000).contains(rollbackCandidate),
+                "a mismatched replay must not mutate the original release's reference set");
+
         var conflictingRecord = new ReleaseRecord("tenant-a", "project-a", record.releaseId(),
                 "orders", "1.0.0", "d".repeat(64), "2".repeat(64),
                 "f".repeat(64), "1".repeat(64), "Ed25519", "release-key",
