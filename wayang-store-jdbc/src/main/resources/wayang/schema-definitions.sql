@@ -263,3 +263,15 @@ CREATE TABLE IF NOT EXISTS wayang_release_record (
 );
 CREATE INDEX IF NOT EXISTS wayang_release_record_artifact
     ON wayang_release_record (tenant_id, project_id, artifact_id, artifact_version, created_ms);
+
+-- Retirement is a separate monotonic lifecycle event; release metadata remains immutable and auditable.
+CREATE TABLE IF NOT EXISTS wayang_release_retirement (
+    tenant_id    VARCHAR(128) NOT NULL,
+    project_id   VARCHAR(128) NOT NULL,
+    release_id   VARCHAR(64)  NOT NULL,
+    retired_by   VARCHAR(128) NOT NULL,
+    retired_ms   BIGINT       NOT NULL,
+    PRIMARY KEY (tenant_id, project_id, release_id),
+    FOREIGN KEY (tenant_id, project_id, release_id)
+        REFERENCES wayang_release_record (tenant_id, project_id, release_id)
+);
