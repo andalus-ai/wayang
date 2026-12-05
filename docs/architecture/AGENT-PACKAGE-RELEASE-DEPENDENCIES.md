@@ -26,6 +26,7 @@ A published definition may declare an optional top-level `agentPackageDependenci
 - `interfaceId` identifies the invocation contract expected by the published definition.
 - Unknown fields, missing values, duplicate aliases and malformed arrays are rejected.
 - The field is outside `AgentSpec`; existing agent invocation documents remain source-compatible.
+- Wayang validates the declaration when saving/publishing, but strips it from executable process/agent models; workspace export preserves it for release planning, and `ReleaseBundle` strips it before runtime compilation.
 
 ## Resolution contract
 
