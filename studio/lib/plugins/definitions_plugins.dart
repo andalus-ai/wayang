@@ -47,6 +47,7 @@ class PipelinesPlugin extends StudioPlugin {
     id: 'pipelines', version: '1.0.0', name: 'Pipelines', description: 'Enterprise integration pipeline authoring.',
     contributions: [StudioCapabilityContribution(id: 'integration.pipeline-editor', kind: StudioContributionKind.editor, version: '1.0.0', documentKind: 'wayang.pipeline/v1')],
     engineIds: ['wayang.integration'],
+    studioModes: {'integration'},
   );
   @override PluginNavEntry get navEntry => PluginNavEntry(label: 'Pipelines', icon: Icons.hub_outlined, builder: (context) => const DefinitionsScreen(kind: DefinitionKind.pipeline));
 }
