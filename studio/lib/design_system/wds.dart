@@ -13,3 +13,5 @@ export 'editor.dart';
 export 'execution.dart';
 export 'node.dart';
 export 'showcase.dart';
+
+export 'semantic_colors.dart';

@@ -4,6 +4,10 @@ WDS is the shared presentation foundation for Wayang Studio and its product
 modes. It is UI-only: it must not depend on workflow engines, API clients,
 persistence, plugin activation, or execution services.
 
+## Semantic themes
+
+The semantic light/dark palette is exposed by `WdsSemanticColors` through the public `wds.dart` entry point. New shared components should use semantic roles for surfaces, borders, text, focus and feedback rather than selecting literal colors. See [theme foundations](theme-foundations.md) for the role inventory, usage guidance and migration rules. Light appearance is the default for new sessions; dark appearance remains supported.
+
 ## Principles
 
 - One coherent visual language across Agent Builder, Integration / ESB,

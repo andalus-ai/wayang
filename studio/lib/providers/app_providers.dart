@@ -132,7 +132,8 @@ const platformSectionsAfterPlugins = [
 /// The nav key of the section currently shown: a [PlatformSection.key] or a plugin's id.
 final selectedNavKeyProvider = StateProvider<String>((ref) => platformSectionDashboard.key);
 
-final themeModeProvider = StateProvider<ThemeMode>((ref) => ThemeMode.dark);
+/// Light is the default workspace appearance; users can switch to dark mode.
+final themeModeProvider = StateProvider<ThemeMode>((ref) => ThemeMode.light);
 
 
 /// Reusable runtime component contracts exposed by the active Wayang profile.
