@@ -272,7 +272,7 @@ The WDS accessibility suite now covers navigation semantics, named and disabled 
 The repository-wide legacy-widget census now has a checked-in scanner and review protocol. Run `python3 studio/tool/wds_legacy_census.py` from the repository root; use `--json` to retain machine-readable file/line evidence. The scanner covers `studio/lib/` and `studio/test/`, separates likely declarations/imports/comments/calls/references, and explicitly does not count raw token matches as rendered widget instances. See [WDS legacy source census](wds-legacy-census.md). A full count is intentionally not claimed until the scanner is run against a local checkout and ambiguous production matches are reviewed. Dynamic plugin-contributed destinations remain a separate runtime inventory.
 
 
-## M29 — Core form and feedback controls
+## M30 — Core form and feedback controls
 
 The core controls package adds typed select options, theme-aware text fields,
 controlled checkbox and switch rows, semantic inline alerts, accessible
