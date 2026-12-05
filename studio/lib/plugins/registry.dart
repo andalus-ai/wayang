@@ -4,6 +4,7 @@ import 'capability_manifest.dart';
 import 'dmn_plugin.dart';
 import 'definitions_plugins.dart';
 import 'plugin.dart';
+import 'mode_registry.dart';
 
 final pluginRegistryProvider = Provider<List<StudioPlugin>>((ref) => const [BpmnPlugin(), DmnPlugin(), AgentsPlugin(), SkillsPlugin(), PipelinesPlugin()]);
 List<StudioDockTab> allDockTabs(List<StudioPlugin> plugins) => [for (final p in plugins) ...p.dockTabs];
@@ -19,3 +20,8 @@ List<String> validateStudioPlugins(List<StudioPlugin> plugins) {
   errors.addAll(validateStudioCapabilityManifests(manifests));
   return List.unmodifiable(errors);
 }
+
+/// Mode-to-capability projection built from the same validated plugin inventory.
+final studioModeRegistryProvider = Provider<StudioModeRegistry>(
+  (ref) => StudioModeRegistry.fromPlugins(ref.watch(pluginRegistryProvider)),
+);
