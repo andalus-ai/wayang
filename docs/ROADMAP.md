@@ -564,7 +564,7 @@ See [Agent Package Artifact Repository](architecture/AGENT-PACKAGE-ARTIFACT-REPO
 - [x] Preserve references held by independent owners, such as installed agents.
 - [ ] Archive-byte storage/download and retirement audit event streaming remain future work.
 
-**Status:** [PR #889](https://github.com/andalus-ai/wayang/pull/889) is open; CI is in progress. PostgreSQL integration tests require `WAYANG_TEST_JDBC_URL` to execute their database bodies.
+**Status:** [PR #889](https://github.com/andalus-ai/wayang/pull/889) merged. The core CI job passed, including the PostgreSQL `JdbcReleaseRecordStoreTest` (3 tests); the separate Studio analyzer and Gamelan test-executor jobs still have unrelated failures.
 
 ### M1.10.6 — Content-addressed release archives and downloads
 
