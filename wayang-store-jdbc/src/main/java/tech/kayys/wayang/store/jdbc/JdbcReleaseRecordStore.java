@@ -63,10 +63,15 @@ public final class JdbcReleaseRecordStore implements ReleaseRecordStore {
                     }
                 }
                 String ownerId = ownerId(record.tenantId(), record.projectId(), record.releaseId());
-                for (AgentPackageArtifactCatalog.ArtifactReference coordinate : coordinates) {
-                    retain(connection, ownerId, coordinate);
+                if (inserted == 0) {
+                    // An idempotent replay must match the existing reference set before any writes occur.
+                    verifyOwnerReferences(connection, ownerId, coordinates);
+                } else {
+                    for (AgentPackageArtifactCatalog.ArtifactReference coordinate : coordinates) {
+                        retain(connection, ownerId, coordinate);
+                    }
+                    verifyOwnerReferences(connection, ownerId, coordinates);
                 }
-                verifyOwnerReferences(connection, ownerId, coordinates);
                 connection.commit();
                 return record;
             } catch (SQLException | RuntimeException failure) {
