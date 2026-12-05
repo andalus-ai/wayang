@@ -575,7 +575,7 @@ class _QuickActions extends StatelessWidget {
         return Wrap(spacing: gap, runSpacing: gap, children: [
           for (final action in actions)
             SizedBox(width: width, child: OutlinedButton(
-              key: ValueKey('dashboard-action-\${action.navKey}'),
+              key: ValueKey('dashboard-action-${action.navKey}'),
               onPressed: () => onOpen(action.navKey),
               style: OutlinedButton.styleFrom(padding: const EdgeInsets.all(14), alignment: Alignment.centerLeft, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
               child: Row(children: [
@@ -626,8 +626,8 @@ class _TaskQueueCard extends StatelessWidget {
             ListTile(
               dense: true,
               leading: const Icon(Icons.assignment_turned_in_outlined, color: AppColors.warning),
-              title: Text(pending[i].title?.trim().isNotEmpty == true ? pending[i].title! : 'Human task · \${pending[i].nodeId}'),
-              subtitle: Text('Run \${pending[i].runId} · \${pending[i].assignee ?? 'Unassigned'}', maxLines: 1, overflow: TextOverflow.ellipsis),
+              title: Text(pending[i].title?.trim().isNotEmpty == true ? pending[i].title! : 'Human task · ${pending[i].nodeId}'),
+              subtitle: Text('Run ${pending[i].runId} · ${pending[i].assignee ?? 'Unassigned'}', maxLines: 1, overflow: TextOverflow.ellipsis),
               trailing: const Icon(Icons.chevron_right_rounded),
               onTap: onOpen,
             ),
@@ -666,7 +666,7 @@ class _RecentDefinitions extends StatelessWidget {
             DefinitionKind.pipeline => Icons.schema_outlined,
           }),
           title: Text(recent[i].name, maxLines: 1, overflow: TextOverflow.ellipsis),
-          subtitle: Text('\${recent[i].kind.label} · \${recent[i].isPublished ? 'Published v\${recent[i].latestVersion}' : 'Draft'}'),
+          subtitle: Text('${recent[i].kind.label} · ${recent[i].isPublished ? 'Published v${recent[i].latestVersion}' : 'Draft'}'),
           trailing: const Icon(Icons.chevron_right_rounded),
           onTap: () => onOpen(recent[i].kind),
         ),

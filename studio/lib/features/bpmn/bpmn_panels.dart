@@ -31,7 +31,7 @@ class BpmnPalette extends ConsumerWidget {
       width: 220,
       decoration: const BoxDecoration(color: AppColors.darkSurface, border: Border(right: BorderSide(color: AppColors.darkBorder))),
       child: catalog.when(
-        loading: () => const LoadingView(),
+        loading: () => const Center(child: CircularProgressIndicator()),
         // The palette needs only the type list; fall back to the built-in one so the designer stays usable
         // (offline editing) — the inspector then has no schema and says so.
         error: (e, _) => _list(_fallbackGroups()),
