@@ -1,0 +1,66 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:wayang_studio/data/api_client.dart';
+import 'package:wayang_studio/data/wayang_repository.dart';
+import 'package:wayang_studio/models/wayang.dart';
+import 'package:wayang_studio/providers/app_providers.dart';
+import 'package:wayang_studio/features/shell/workspace_project_switcher.dart';
+
+class _Repository extends WayangRepository {
+  _Repository() : super(ApiClient(const ApiConfig(baseUrl: 'http://localhost:0')));
+
+  @override
+  Future<List<Project>> listProjects() async => const [
+        Project(id: 'alpha', name: 'Alpha workspace'),
+        Project(id: 'beta', name: 'Beta workspace'),
+      ];
+}
+
+void main() {
+  testWidgets('switcher displays the active project and changes scope', (tester) async {
+    final container = ProviderContainer(overrides: [
+      repositoryProvider.overrideWithValue(_Repository()),
+    ]);
+    addTearDown(container.dispose);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(
+          home: Scaffold(body: WorkspaceProjectSwitcher()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('All projects'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('workspace-project-switcher')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Alpha workspace').last);
+    await tester.pumpAndSettle();
+    expect(container.read(activeProjectIdProvider), 'alpha');
+    expect(find.text('Alpha workspace'), findsOneWidget);
+  });
+
+  testWidgets('manage projects navigates to the projects section', (tester) async {
+    final container = ProviderContainer(overrides: [
+      repositoryProvider.overrideWithValue(_Repository()),
+    ]);
+    addTearDown(container.dispose);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(
+          home: Scaffold(body: WorkspaceProjectSwitcher()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('workspace-project-switcher')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Manage projects'));
+    await tester.pumpAndSettle();
+    expect(container.read(selectedNavKeyProvider), 'projects');
+  });
+}

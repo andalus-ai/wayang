@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme.dart';
-import '../../core/widgets.dart';
+import '../../design_system/wds.dart';
 import '../../data/api_client.dart';
 import '../../data/openapi_model.dart';
 import '../../providers/app_providers.dart';
@@ -66,7 +66,7 @@ class _OpenApiSectionState extends ConsumerState<OpenApiSection> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const SizedBox(height: 8),
-        const PanelSectionLabel('API operations'),
+        const WdsPanelSectionLabel('API operations'),
         const SizedBox(height: 4),
         Align(
           alignment: Alignment.centerLeft,

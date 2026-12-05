@@ -43,3 +43,12 @@ The lockfile deliberately contains coordinates and dependency edges, not binary 
 Runtime tooling must verify the lock first, then verify the manifest with a configured trusted Ed25519 public key. Verification rejects a mismatched lock digest, invalid signature, duplicate or extra coordinates, missing locked coordinates, unsupported scopes, and malformed POM/JAR digests. The public key is an external trust input; a key embedded beside an unsigned manifest does not establish trust.
 
 `VerifiedArtifactFetcher` connects the verified manifest to Maven location planning and `VerifiedArtifactCache`. It fetches POM and JAR bytes only with their separately signed expected digests, preserves repository priority for failover, and relies on the cache to enforce the repository allow-list, size/time limits, no-redirect policy, and byte verification. It does not download or trust repository checksum sidecars. Signature/key rotation and key distribution remain responsibilities of the release trust configuration.
+
+
+## Canonical release provenance versus binary digest trust
+
+Generated releases also include `wayang.release-manifest.json` (`wayang.release-manifest/v1`). It binds the published workspace digest and exact definition versions to the selected deployment target, component inventory, connector types, secret *references*, and the three lock digests (component, project dependency graph and internal artifact lock). Its canonical SHA-256 detects accidental or unauthorized edits when compared with a trusted copy.
+
+This provenance digest is not a signature and does not authenticate its own source. It is also not a binary checksum manifest. The detached Ed25519-signed `wayang.artifact-digests` remains the trust input for POM/JAR byte verification. Do not substitute one manifest for the other.
+
+The current workspace v1 contract does not carry tenant/project IDs, capability-pack versions or node-descriptor versions. The provenance manifest explicitly reports these as unresolved inputs; they must be added to the workspace/export and pack contracts before a release can make those claims. Secret values are never emitted; only required secret names are recorded.

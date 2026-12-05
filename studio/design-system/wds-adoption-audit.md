@@ -145,3 +145,36 @@ This milestone makes the next census reproducible; it does not claim that the co
 ## M30 — CI census artifact
 
 The Studio GitHub Actions job now runs the M29 scanner after Flutter analysis and tests, prints summary counts, and uploads the raw JSON report as the `wds-legacy-census` artifact for 14 days. This makes the source inventory reproducible on every pull request and main-branch run. The report remains a textual identifier census and requires manual review before its totals can be described as actual legacy widget call sites.
+
+
+## M31 — Reviewed CI census and migration disposition
+
+M30's merged CI run (47460916213) scanned 186 Dart files and produced 187 raw identifier occurrences: 179 in production source and 8 in tests, with zero scanner read errors. The JSON artifact was successfully uploaded even though the Studio test step failed on a remote Manrope font-load exception (398 tests passed, 1 failed). Core, Java, Wayang Core adapter and Andalus adapter jobs passed. The overall workflow is not green.
+
+The first reviewed all-source report is [WDS reviewed legacy census — 2026-12-05](wds-legacy-census-results-2026-12-05.md). It separates actual candidate call sites from declarations, comments, helper functions, token aliases and test-only references. The actionable residual presentation work is narrow: two BPMN debug `StatusPill` calls require explicit semantic status mapping; four shared `PanelSectionLabel` call-shaped uses require comparison with same-named feature-local declarations before deciding whether a shared WDS contract exists. `KpiCard` remains dashboard-owned. Loading/error, confirmation, toast and unsaved-edit helpers remain host/feature-owned because they carry behavior or navigation. `AppRadius` is a token alias, not widget debt.
+
+No compatibility facade is removed in M31. The scan does not resolve Dart imports or dynamic plugin destinations; downstream API compatibility and installed-plugin screens require separate review.
+
+
+## M32 — BPMN debug status badges
+
+The BPMN debug dock now uses `WdsBadge` for the non-persisted test-run banner and both run/test result statuses. The feature owns the explicit mapping: persisted running/waiting/completed/failed/cancelled states map to info/warning/success/danger/neutral; draft test outcomes map known completed/succeeded, waiting and failed values, with unknown/skipped values neutral. This avoids presenting an unrecognized test status as success. Mapping tests cover every persisted state, known test outcomes, unknown outcomes and case-insensitive values.
+
+The BPMN debug screen no longer calls the shared `StatusPill` facade. Runtime status parsing, event subscriptions, test-run lifecycle and debug playback remain feature-owned. No WDS API or runtime behavior was added.
+
+
+## M33 — Panel section label contract
+
+The shared `PanelSectionLabel` implementation was compared with the existing
+WDS section and inspector primitives. It is a compact uppercase in-panel label
+with an optional trailing widget and fixed bottom spacing. It is not equivalent
+to the larger `WdsSectionHeader` or the titled/optionally collapsible
+`WdsInspectorSection`, so M33 adds the narrowly scoped `WdsPanelSectionLabel`
+contract instead of stretching either existing component. The component is
+theme-aware, keeps the trailing slot host-owned and truncates long labels.
+
+Verified BPMN editor call sites use the new WDS primitive directly. The legacy
+facade remains for compatibility and delegates to the new component. This
+milestone does not claim to resolve every feature-local declaration noted in
+the M31 census; those variants require their own source-level contract review
+before consolidation.

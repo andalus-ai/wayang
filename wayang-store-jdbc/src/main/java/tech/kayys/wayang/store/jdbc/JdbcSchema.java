@@ -17,7 +17,8 @@ public final class JdbcSchema {
             "/wayang/schema-wait-registry.sql",
             "/wayang/schema-definitions.sql",
             "/wayang/schema-knowledge-graph.sql",
-            "/wayang/schema-knowledge-schema-registry.sql");
+            "/wayang/schema-knowledge-schema-registry.sql",
+            "/wayang/schema-knowledge-schema-governance.sql");
 
     private JdbcSchema() {
     }
@@ -27,17 +28,13 @@ public final class JdbcSchema {
             for (String script : SCRIPTS) {
                 String ddl;
                 try (InputStream in = JdbcSchema.class.getResourceAsStream(script)) {
-                    if (in == null) {
-                        throw new IllegalStateException("Missing resource " + script);
-                    }
+                    if (in == null) throw new IllegalStateException("Missing resource " + script);
                     ddl = new String(in.readAllBytes(), StandardCharsets.UTF_8);
                 } catch (IOException e) {
                     throw new IllegalStateException(e);
                 }
                 for (String stmt : ddl.replaceAll("--[^\\n]*", "").split(";")) {
-                    if (!stmt.isBlank()) {
-                        st.execute(stmt);
-                    }
+                    if (!stmt.isBlank()) st.execute(stmt);
                 }
             }
         } catch (SQLException e) {

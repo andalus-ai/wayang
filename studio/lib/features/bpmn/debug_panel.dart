@@ -7,14 +7,34 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/theme.dart';
 import '../../core/utils.dart';
 import '../../core/widgets.dart';
+import '../../design_system/wds.dart';
 import '../../data/api_client.dart' show errText, needsSettings;
 import '../../data/run_events.dart';
 import '../../data/test_run.dart';
 import '../../models/wayang.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/bpmn_provider.dart';
-import '../runs/runs_screen.dart' show runDetailProvider, runEventsProvider, runStatusColor;
+import '../runs/runs_screen.dart' show runDetailProvider, runEventsProvider;
 import 'debug_steps.dart';
+
+/// Maps persisted run lifecycle states to presentation-only WDS badge tones.
+/// Keep this mapping in the BPMN feature: WDS does not own runtime semantics.
+WdsBadgeTone bpmnRunStatusTone(RunStatus status) => switch (status) {
+      RunStatus.running => WdsBadgeTone.info,
+      RunStatus.waiting => WdsBadgeTone.warning,
+      RunStatus.completed => WdsBadgeTone.success,
+      RunStatus.failed => WdsBadgeTone.danger,
+      RunStatus.cancelled => WdsBadgeTone.neutral,
+    };
+
+/// Maps draft test-run wire statuses to presentation-only WDS badge tones.
+/// Unknown values remain neutral rather than being presented as successful.
+WdsBadgeTone bpmnTestStatusTone(String status) => switch (status.toUpperCase()) {
+      'FAILED' => WdsBadgeTone.danger,
+      'WAITING' => WdsBadgeTone.warning,
+      'COMPLETED' || 'SUCCEEDED' => WdsBadgeTone.success,
+      _ => WdsBadgeTone.neutral,
+    };
 
 /// Whether the debug dock under the BPMN canvas is open.
 final bpmnDebugOpenProvider = StateProvider<bool>((ref) => false);
@@ -114,7 +134,7 @@ class _BpmnDebugPanelState extends ConsumerState<BpmnDebugPanel> {
           const Text('Debug', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
           const SizedBox(width: 14),
           if (test != null) ...[
-            const StatusPill(label: 'Test run · not stored', color: AppColors.warning, dense: true),
+            const WdsBadge(label: 'Test run · not stored', tone: WdsBadgeTone.warning, dense: true),
             TextButton(key: const ValueKey('debug-back-to-runs'), onPressed: _leaveTest, child: const Text('Back to runs')),
           ] else
           runs.when(
@@ -192,7 +212,7 @@ class _BpmnDebugPanelState extends ConsumerState<BpmnDebugPanel> {
       data: (r) {
         _syncExecuted(r.executedNodes);
         return _layout(
-          statusPill: StatusPill(label: r.status.name, color: runStatusColor(r.status), dense: true),
+          statusBadge: WdsBadge(label: r.status.name, tone: bpmnRunStatusTone(r.status), dense: true),
           title: '${r.processId} v${r.version}',
           error: r.error,
           waiting: [for (final t in r.waiting) '${t.kind}: ${t.title ?? t.messageName ?? t.nodeId}'],
@@ -219,9 +239,8 @@ class _BpmnDebugPanelState extends ConsumerState<BpmnDebugPanel> {
   /// The test run in the dock: the same step controls and per-node output as a real run, with what the mocks answered instead of live events.
   Widget _testBody(TestRunResult t) {
     _syncExecuted(t.executed);
-    final failed = t.status == 'FAILED';
     return _layout(
-      statusPill: StatusPill(label: t.status.toLowerCase(), color: failed ? AppColors.danger : t.status == 'WAITING' ? AppColors.warning : AppColors.success, dense: true),
+      statusBadge: WdsBadge(label: t.status.toLowerCase(), tone: bpmnTestStatusTone(t.status), dense: true),
       title: t.processId,
       error: t.error,
       waiting: [for (final w in t.waiting) '${w['kind']}: ${w['title'] ?? w['message'] ?? w['nodeId']} (parked: give it outputs to carry on)'],
@@ -261,7 +280,7 @@ class _BpmnDebugPanelState extends ConsumerState<BpmnDebugPanel> {
   }
 
   Widget _layout({
-    required Widget statusPill,
+    required Widget statusBadge,
     required String title,
     required String? error,
     required List<String> waiting,
@@ -274,7 +293,7 @@ class _BpmnDebugPanelState extends ConsumerState<BpmnDebugPanel> {
       SizedBox(
         width: 280,
         child: ListView(children: [
-          Row(children: [statusPill, const SizedBox(width: 8), Text(title, style: Theme.of(context).textTheme.bodySmall)]),
+          Row(children: [statusBadge, const SizedBox(width: 8), Text(title, style: Theme.of(context).textTheme.bodySmall)]),
           if (error != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(error, style: const TextStyle(color: AppColors.danger, fontSize: 12))),
           const SizedBox(height: 8),
           Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [

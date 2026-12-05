@@ -3,6 +3,11 @@ package tech.kayys.wayang.api.project;
 import tech.kayys.wayang.api.ApiException;
 import tech.kayys.wayang.api.Principal;
 import tech.kayys.wayang.api.WayangApi;
+import tech.kayys.wayang.agent.AgentPackageArtifactCatalog;
+import tech.kayys.wayang.agent.AgentPackageDependencyDeclaration;
+import tech.kayys.wayang.agent.AgentPackageReleaseDependencyResolver;
+import tech.kayys.wayang.agent.InstalledAgent;
+import tech.kayys.wayang.agent.AgentPackageReleaseDependencyResolver.ReleaseLock;
 
 import java.util.List;
 import java.util.Locale;
@@ -27,13 +32,18 @@ public final class ReleaseService {
     }
 
     /** @param sha256 of the archive; @param signature HMAC proving it came from a server holding the signing key, null without one */
-    public record Release(Plan plan, byte[] zip, String filename, String sha256, String signature, String publicSignature, String keyId) {
+    public record Release(Plan plan, byte[] zip, String filename, String sha256, String signature,
+            String publicSignature, String keyId, String releaseId) {
     }
 
     private final WorkspaceService workspace;
     private final WayangApi api;
     private final String wayangVersion;
     private volatile ReleaseSigner signer; // optional public-key signer
+    private volatile InstalledAgentStore installedAgents;
+    private volatile AgentPackageArtifactCatalog agentPackageArtifacts;
+    private volatile AgentPackageReleaseDependencyResolver.PackageTrustPolicy packageTrustPolicy;
+    private volatile ReleaseRecordStore releaseRecords;
 
     public ReleaseService(WorkspaceService workspace, WayangApi api, String wayangVersion) {
         this.workspace = workspace;
@@ -47,18 +57,38 @@ public final class ReleaseService {
         return this;
     }
 
+    /**
+     * Enable release-time resolution of explicitly declared Agent Package dependencies.
+     * The trust policy must consult current operator trust/revocation state, not only the stored verification receipt.
+     */
+    public ReleaseService withAgentPackageDependencyResolution(InstalledAgentStore installedAgents,
+            AgentPackageArtifactCatalog artifacts,
+            AgentPackageReleaseDependencyResolver.PackageTrustPolicy trustPolicy) {
+        this.installedAgents = java.util.Objects.requireNonNull(installedAgents, "installedAgents");
+        this.agentPackageArtifacts = java.util.Objects.requireNonNull(artifacts, "artifacts");
+        this.packageTrustPolicy = java.util.Objects.requireNonNull(trustPolicy, "trustPolicy");
+        return this;
+    }
+
+    /** Persist immutable release metadata and package retention references when a durable store is configured. */
+    public ReleaseService withReleaseRecordStore(ReleaseRecordStore releaseRecords) {
+        this.releaseRecords = java.util.Objects.requireNonNull(releaseRecords, "releaseRecords");
+        return this;
+    }
+
     public Plan plan(Principal p, String projectId, Map<String, Object> options) {
-        return build(p, projectId, options).plan();
+        return build(p, projectId, options, false).plan();
     }
 
     public Release release(Principal p, String projectId, Map<String, Object> options) {
-        return build(p, projectId, options);
+        return build(p, projectId, options, true);
     }
 
     @SuppressWarnings("unchecked")
-    private Release build(Principal p, String projectId, Map<String, Object> options) {
+    private Release build(Principal p, String projectId, Map<String, Object> options, boolean persist) {
         Project project = api.getProject(p, projectId);
         Map<String, Object> bundle = workspace.export(p, projectId, true, true);
+        resolveAgentPackageDependencies(p, projectId, bundle);
         ReleaseOptions o;
         try {
             o = ReleaseOptions.of(options, defaultArtifact(project.name()), wayangVersion);
@@ -81,8 +111,89 @@ public final class ReleaseService {
                 gen.requiredSecrets(), cfg, gen.files().keySet().stream().sorted().toList(), gen.notes(), o.target().name(), o.artifactId(), o.version(),
                 dependencyGraph);
         byte[] zip = Publisher.zip(gen);
-        return new Release(plan, zip, o.artifactId() + "-" + o.version() + ".zip", WorkspaceBundle.sha256Hex(zip), workspace.signRelease(zip),
-                signer == null ? null : signer.sign(zip), signer == null ? null : signer.keyId());
+        String zipSha256 = WorkspaceBundle.sha256Hex(zip);
+        String releaseId = java.util.UUID.randomUUID().toString();
+        String publicSignature = signer == null ? null : signer.sign(zip);
+        String keyId = signer == null ? null : signer.keyId();
+        Release release = new Release(plan, zip, o.artifactId() + "-" + o.version() + ".zip", zipSha256,
+                workspace.signRelease(zip), publicSignature, keyId, releaseId);
+        if (persist && releaseRecords != null) {
+            String mavenLockSha256 = lockDigest(gen.files().get("src/main/resources/wayang/artifact-lock.json"));
+            ReleaseLock packageLock = packageLock(bundle);
+            String packageLockSha256 = packageLock == null ? null : packageLock.sha256();
+            ReleaseRecord record = new ReleaseRecord(p.tenantId(), projectId, releaseId, o.artifactId(), o.version(),
+                    plan.bundleSha256(), zipSha256, packageLockSha256, mavenLockSha256,
+                    publicSignature == null ? null : "Ed25519", keyId, publicSignature, p.userId(), java.time.Instant.now());
+            releaseRecords.save(record, packageArtifacts(packageLock));
+        }
+        return release;
+    }
+
+
+    private static String lockDigest(byte[] lockBytes) {
+        if (lockBytes == null) throw new IllegalStateException("Generated release is missing its Maven artifact lock");
+        Object parsed = Json.read(new String(lockBytes, java.nio.charset.StandardCharsets.UTF_8));
+        if (!(parsed instanceof Map<?, ?> document) || !(document.get("sha256") instanceof String digest)
+                || !digest.matches("[0-9a-f]{64}")) {
+            throw new IllegalStateException("Generated Maven artifact lock has no valid SHA-256 digest");
+        }
+        return digest;
+    }
+
+    private static ReleaseLock packageLock(Map<String, Object> bundle) {
+        Object raw = bundle.get("agentPackageLock");
+        if (raw == null) return null;
+        if (!(raw instanceof Map<?, ?> document)) {
+            throw new IllegalStateException("Workspace Agent Package lock is malformed");
+        }
+        return ReleaseLock.fromDocument(document);
+    }
+
+    private static List<AgentPackageArtifactCatalog.ArtifactReference> packageArtifacts(ReleaseLock lock) {
+        if (lock == null) return List.of();
+        return lock.entries().stream().map(entry -> new AgentPackageArtifactCatalog.ArtifactReference(
+                entry.packageId(), entry.version(), entry.artifactSha256())).distinct().toList();
+    }
+
+    @SuppressWarnings("unchecked")
+    private void resolveAgentPackageDependencies(Principal principal, String projectId, Map<String, Object> bundle) {
+        List<?> definitions = bundle.get("definitions") instanceof List<?> list ? list : List.of();
+        List<AgentPackageDependencyDeclaration> declarations = new java.util.ArrayList<>();
+        for (Object raw : definitions) {
+            if (!(raw instanceof Map<?, ?> definition)
+                    || !(definition.get("document") instanceof Map<?, ?> rawDocument)) {
+                continue;
+            }
+            Map<String, Object> document = (Map<String, Object>) rawDocument;
+            List<AgentPackageDependencyDeclaration> local;
+            try {
+                local = AgentPackageDependencyDeclaration.fromDefinition(document);
+            } catch (IllegalArgumentException e) {
+                throw ApiException.badRequest("Invalid Agent Package dependency declaration: " + e.getMessage());
+            }
+            String kind = String.valueOf(definition.get("kind") == null ? "definition" : definition.get("kind")).toLowerCase(Locale.ROOT);
+            String id = String.valueOf(definition.get("id") == null ? "unknown" : definition.get("id"));
+            for (AgentPackageDependencyDeclaration dependency : local) {
+                // Aliases are scoped to their definition; qualify them in the release lock to avoid cross-definition collisions.
+                declarations.add(new AgentPackageDependencyDeclaration(
+                        kind + ":" + id + "/" + dependency.alias(), dependency.installationId(),
+                        dependency.packageId(), dependency.versionRange(), dependency.interfaceId()));
+            }
+        }
+        if (declarations.isEmpty()) return;
+        if (installedAgents == null || agentPackageArtifacts == null || packageTrustPolicy == null) {
+            throw ApiException.badRequest("This Wayang instance is not configured to resolve Agent Package dependencies for releases");
+        }
+        try {
+            List<InstalledAgent> installed = installedAgents.list(principal.tenantId(), projectId);
+            AgentPackageReleaseDependencyResolver resolver = new AgentPackageReleaseDependencyResolver(packageTrustPolicy);
+            AgentPackageReleaseDependencyResolver.ReleaseLock lock = resolver.resolve(
+                    principal.tenantId(), projectId, declarations, installed, agentPackageArtifacts);
+            bundle.put("agentPackageLock", lock.toDocument());
+            workspace.refreshIntegrity(bundle);
+        } catch (IllegalArgumentException e) {
+            throw ApiException.badRequest("Agent Package release dependency resolution failed: " + e.getMessage());
+        }
     }
 
     private static Map<String, Object> object(Object value) {

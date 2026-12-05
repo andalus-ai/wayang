@@ -25,8 +25,10 @@ The semantic light/dark palette is exposed by `WdsSemanticColors` through the pu
 
 - studio/lib/design_system/tokens.dart: spacing, radius, control sizes, motion,
   breakpoints and layout dimensions.
-- studio/lib/design_system/components.dart: reusable controls and primitives.
+- studio/lib/design_system/components.dart: reusable surfaces, actions and page composition primitives.
+- studio/lib/design_system/controls.dart: reusable form controls, semantic alerts, progress and skeleton loading primitives.
 - studio/lib/design_system/navigation.dart: reusable navigation destinations, desktop rail and compact navigation bar.
+- studio/lib/features/shell/: host-owned application shell, mode filtering, project scope switcher and navigation orchestration.
 - studio/lib/design_system/command_palette.dart: searchable command model, filtering and modal palette.
 - studio/lib/design_system/data_table.dart: controlled sorting/selection data table with loading and empty states.
 - studio/lib/design_system/inspector.dart: reusable inspector sections, field groups, property rows and field messages.
@@ -40,7 +42,7 @@ The semantic light/dark palette is exposed by `WdsSemanticColors` through the pu
 ## Initial component inventory
 
 Implemented: WdsSurface, WdsBadge, WdsButton, WdsIconButton,
-WdsSectionHeader, WdsSearchField, WdsEmptyState, WdsNavigationRail,
+WdsSectionHeader, WdsSearchField, WdsEmptyState, WdsTextField, WdsSelectField, WdsCheckboxField, WdsSwitchField, WdsAlert, WdsProgressBar, WdsSkeleton, WdsNavigationRail,
 WdsCompactNavigationBar, WdsBreadcrumbs, WdsPageHeader, WdsFilterToolbar,
 WdsCommandPalette, WdsDataTable, WdsInspectorSection, WdsFieldGroup,
 WdsPropertyRow, WdsFieldMessage, WdsEditorToolbar, WdsEditorPanel,
@@ -269,3 +271,56 @@ The WDS accessibility suite now covers navigation semantics, named and disabled 
 ## M29 — Reproducible legacy source census
 
 The repository-wide legacy-widget census now has a checked-in scanner and review protocol. Run `python3 studio/tool/wds_legacy_census.py` from the repository root; use `--json` to retain machine-readable file/line evidence. The scanner covers `studio/lib/` and `studio/test/`, separates likely declarations/imports/comments/calls/references, and explicitly does not count raw token matches as rendered widget instances. See [WDS legacy source census](wds-legacy-census.md). A full count is intentionally not claimed until the scanner is run against a local checkout and ambiguous production matches are reviewed. Dynamic plugin-contributed destinations remain a separate runtime inventory.
+
+
+## M30 — Core form and feedback controls
+
+The core controls package adds typed select options, theme-aware text fields,
+controlled checkbox and switch rows, semantic inline alerts, accessible
+progress bars and decorative skeleton placeholders. The host feature owns
+controllers, validation rules, selected values, recovery actions and loading
+state. The searchable component showcase includes representative text field,
+select, alert, progress and skeleton examples. See [core controls](core-controls.md)
+for API guidance and ownership rules.
+
+
+## M31 — Reviewed legacy census
+
+The first CI-generated, manually reviewed all-source census is recorded in
+[WDS reviewed legacy census — 2026-12-05](wds-legacy-census-results-2026-12-05.md).
+It distinguishes real candidate presentation call sites from compatibility
+facades, feature-local declarations, app helpers and token aliases. Do not
+remove compatibility APIs based on raw scanner totals.
+
+
+## M32 — BPMN debug status presentation
+
+The BPMN debug dock uses semantic `WdsBadge` components for stored run status,
+draft test status and the non-persisted test-run marker. Status-to-tone mapping
+is feature-owned and covered by focused tests; unknown test outcomes are neutral.
+See the [WDS adoption audit](wds-adoption-audit.md) for ownership details.
+## M32 — Application shell navigation
+
+The Studio shell now supports a user-controlled expanded/collapsed desktop rail,
+with the preference stored locally as a non-sensitive browser setting. Compact
+layouts retain the bottom navigation for primary destinations and add an
+all-sections menu so plugin and less-frequent destinations remain reachable.
+The header project switcher is backed by the existing projects provider and
+active-project scope; it supports returning to all projects and opening project
+management. Mode filtering, plugin discovery, routing, execution permissions,
+and project data remain owned by the host application. See
+[application shell](application-shell.md) for responsive behavior and ownership.
+
+
+## M33 — Compact panel section labels
+
+The reusable `WdsPanelSectionLabel` now covers compact uppercase labels used
+inside editor and inspector panels. It supports a host-owned trailing widget,
+uses the active theme's `onSurfaceVariant` role, truncates long labels safely,
+and defaults to the existing 8px bottom spacing. It is deliberately distinct
+from `WdsSectionHeader` (page/section heading) and `WdsInspectorSection`
+(titled inspector group with optional disclosure behavior).
+
+BPMN palette, inspector, node-test, OpenAPI and SOAP panel call sites now use
+the WDS primitive directly. The old `PanelSectionLabel` remains as a thin
+compatibility facade delegating to WDS; it does not own a second visual style.

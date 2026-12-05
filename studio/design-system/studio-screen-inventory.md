@@ -445,3 +445,11 @@ The shared WDS accessibility suite now verifies selected navigation semantics, a
 ## M29 — Repository-wide legacy census tooling
 
 The source-wide inventory now has a reproducible local scanner at `studio/tool/wds_legacy_census.py` and a review protocol in [WDS legacy source census](wds-legacy-census.md). It scans `studio/lib/` and `studio/test/`, reports each tracked legacy identifier with file/line evidence and a preliminary occurrence category, and supports JSON output. No global totals are published until the scanner is run against a local checkout and production matches are manually classified. This avoids treating imports, declarations, comments, token aliases or test-only references as rendered legacy widgets. Plugin-contributed destinations still require a separate runtime inventory.
+
+
+## M32 — BPMN debug status adoption
+
+BPMN debug run/test status labels and the non-persisted test-run marker now use
+WDS semantic badges. The BPMN feature retains lifecycle-to-tone mapping, debug
+playback, event subscriptions and test-run behavior. Focused status mapping
+tests cover persisted and draft test outcomes.

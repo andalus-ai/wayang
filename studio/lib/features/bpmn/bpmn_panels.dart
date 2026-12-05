@@ -4,7 +4,7 @@ import 'package:flutter/material.dart' hide DiagnosticLevel;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme.dart';
-import '../../core/widgets.dart';
+import '../../design_system/wds.dart';
 import '../../data/component_inputs.dart';
 import '../../models/bpmn.dart';
 import '../../models/wayang.dart';
@@ -31,7 +31,7 @@ class BpmnPalette extends ConsumerWidget {
       width: 220,
       decoration: const BoxDecoration(color: AppColors.darkSurface, border: Border(right: BorderSide(color: AppColors.darkBorder))),
       child: catalog.when(
-        loading: () => const LoadingView(),
+        loading: () => const Center(child: CircularProgressIndicator()),
         // The palette needs only the type list; fall back to the built-in one so the designer stays usable
         // (offline editing) — the inspector then has no schema and says so.
         error: (e, _) => _list(_fallbackGroups()),
@@ -58,7 +58,7 @@ class BpmnPalette extends ConsumerWidget {
       padding: const EdgeInsets.all(14),
       children: [
         for (final g in groups.entries) ...[
-          PanelSectionLabel(g.key),
+          WdsPanelSectionLabel(g.key),
           ...g.value.map((t) => _PaletteItem(type: t)),
           const SizedBox(height: 16),
         ],
@@ -139,7 +139,7 @@ class _ComponentBindingSection extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const PanelSectionLabel('Runtime component'),
+        const WdsPanelSectionLabel('Runtime component'),
         catalog.when(
           loading: () => const LinearProgressIndicator(minHeight: 2),
           error: (error, _) => Text('Component catalog unavailable: $error',
@@ -369,7 +369,7 @@ class _NodeInspectorState extends ConsumerState<_NodeInspector> {
           Text(entry.description, style: const TextStyle(fontSize: 11, color: AppColors.textMutedDark)),
         ],
         const SizedBox(height: 18),
-        const PanelSectionLabel('Label'),
+        const WdsPanelSectionLabel('Label'),
         TextField(
           controller: _labelController,
           style: const TextStyle(fontSize: 13),
@@ -379,7 +379,7 @@ class _NodeInspectorState extends ConsumerState<_NodeInspector> {
         ),
         if (diagram.lanes.isNotEmpty) ...[
           const SizedBox(height: 16),
-          const PanelSectionLabel('Lane'),
+          const WdsPanelSectionLabel('Lane'),
           DropdownButtonFormField<String>(
             value: node.laneId,
             decoration: const InputDecoration(isDense: true),
@@ -398,7 +398,7 @@ class _NodeInspectorState extends ConsumerState<_NodeInspector> {
           ),
         ],
         const SizedBox(height: 16),
-        const PanelSectionLabel('Configuration'),
+        const WdsPanelSectionLabel('Configuration'),
         if (entry == null)
           Text(
             catalog.isLoading ? 'Loading schema…' : 'The element schema is not available (is the server reachable?). Existing configuration is kept as is.',
@@ -450,7 +450,7 @@ class _ExpectedInputsSection extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const PanelSectionLabel('Expected inputs'),
+          const WdsPanelSectionLabel('Expected inputs'),
           for (final i in inputs)
             Padding(
               padding: const EdgeInsets.only(bottom: 6),
@@ -558,7 +558,7 @@ class _FlowInspectorState extends ConsumerState<_FlowInspector> {
           ],
         ),
         const SizedBox(height: 18),
-        const PanelSectionLabel('Condition expression'),
+        const WdsPanelSectionLabel('Condition expression'),
         TextField(
           controller: _conditionController,
           style: const TextStyle(fontSize: 13, fontFamily: 'monospace'),
@@ -598,7 +598,7 @@ class _DiagramInspector extends ConsumerWidget {
         const SizedBox(height: 4),
         Text('${state.diagram.nodeCount} elements · ${state.diagram.flowList.length} flows', style: Theme.of(context).textTheme.bodySmall),
         const SizedBox(height: 18),
-        PanelSectionLabel(
+        WdsPanelSectionLabel(
           'Lanes (${state.diagram.lanes.length})',
           trailing: TextButton.icon(
             onPressed: controller.addLane,
@@ -630,10 +630,10 @@ class _DiagramInspector extends ConsumerWidget {
               ),
             )),
         const SizedBox(height: 18),
-        const PanelSectionLabel('MCP tool'),
+        const WdsPanelSectionLabel('MCP tool'),
         _McpSection(key: ValueKey(jsonEncode(state.diagram.mcp)), mcp: state.diagram.mcp, onChanged: controller.setMcp),
         const SizedBox(height: 18),
-        PanelSectionLabel('Diagnostics (${state.diagnostics.length})'),
+        WdsPanelSectionLabel('Diagnostics (${state.diagnostics.length})'),
         if (state.diagnostics.isEmpty)
           const Text('No issues found.', style: TextStyle(fontSize: 12, color: AppColors.textSecondaryDark))
         else

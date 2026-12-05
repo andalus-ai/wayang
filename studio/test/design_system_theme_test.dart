@@ -4,6 +4,9 @@ import 'package:wayang_studio/core/theme.dart';
 import 'package:wayang_studio/design_system/semantic_colors.dart';
 
 void main() {
+  // These tests exercise theme semantics, not external font delivery.
+  // Disable Google Fonts explicitly so CI does not need network access or
+  // bundled font assets.
   group('WdsSemanticColors', () {
     test('provides distinct light and dark semantic palettes', () {
       expect(WdsSemanticColors.light.canvas, isNot(WdsSemanticColors.dark.canvas));
@@ -32,11 +35,11 @@ void main() {
 
     test('is registered by both application themes', () {
       expect(
-        AppTheme.light().extension<WdsSemanticColors>(),
+        AppTheme.light(useGoogleFonts: false).extension<WdsSemanticColors>(),
         WdsSemanticColors.light,
       );
       expect(
-        AppTheme.dark().extension<WdsSemanticColors>(),
+        AppTheme.dark(useGoogleFonts: false).extension<WdsSemanticColors>(),
         WdsSemanticColors.dark,
       );
     });
@@ -47,7 +50,7 @@ void main() {
 
       await tester.pumpWidget(
         MaterialApp(
-          theme: AppTheme.light(),
+          theme: AppTheme.light(useGoogleFonts: false),
           home: Builder(
             builder: (context) {
               resolved = WdsSemanticColors.of(context);

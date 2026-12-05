@@ -103,7 +103,7 @@ public final class AgentDependencyResolver {
         visiting.remove(currentId);
     }
 
-    static boolean matches(String version, String range) {
+    public static boolean matches(String version, String range) {
         parts(version); // validate the candidate even when the range is a wildcard
         String expression = range == null ? "" : range.trim();
         if (expression.equals("*") || expression.equalsIgnoreCase("x")) return true;
