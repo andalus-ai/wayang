@@ -355,3 +355,12 @@ See [navigation and home experience](navigation-and-home.md).
 
 See [Agent Builder workspace](agent-builder-workspace.md) for the first-run
 editing order, progressive-disclosure rules and contract boundaries.
+
+
+## M34 — BPMN debug panel labels
+
+All five remaining in-repository feature call sites of the legacy
+`PanelSectionLabel` were migrated from the BPMN debug panel to
+`WdsPanelSectionLabel`. The shared facade remains as a compatibility adapter.
+See [the reviewed census report](wds-legacy-census-results-2026-12-05.md) for
+the source-review scope and migration note.

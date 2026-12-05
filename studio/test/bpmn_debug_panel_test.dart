@@ -91,6 +91,16 @@ void main() {
     expect(c.read(bpmnControllerProvider).highlight, {'start', 'review', 'end'});
   });
 
+  testWidgets('debug dock sections use the shared WDS panel label', (tester) async {
+    await open(tester);
+    expect(find.text('LIVE EVENTS (CLICK A NODE TO SELECT IT)'), findsOneWidget);
+    expect(find.text('ALL VARIABLES'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Next step'));
+    await tester.pump();
+    expect(find.text('OUTPUT OF START'), findsOneWidget);
+  });
+
   testWidgets('the current step shows what that node stored, and says so when it stored nothing', (tester) async {
     await open(tester);
     expect(find.byKey(const ValueKey('debug-node-output')), findsNothing, reason: 'whole path: no single node');
@@ -120,6 +130,7 @@ void main() {
   testWidgets('a test run opens in the dock labelled as not stored, with the same stepping and what the mocks answered', (tester) async {
     final c = await open(tester, test: testRun);
     expect(find.text('Test run · not stored'), findsOneWidget);
+    expect(find.text('ANSWERED BY MOCKS'), findsOneWidget);
     expect(find.text('Back to runs'), findsOneWidget);
     expect(find.byTooltip('Refresh runs'), findsNothing, reason: 'real runs are not what this view is about');
     expect(find.byWidgetPredicate((w) => w is SelectableText && (w.data ?? '').contains('connector slack')), findsOneWidget,
