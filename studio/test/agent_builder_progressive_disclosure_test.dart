@@ -53,6 +53,7 @@ void main() {
   testWidgets('agent editor gives each configuration area a clear visual heading', (tester) async {
     final controller = TextEditingController(text: '{"name":"Support","model":"provider/model"}');
     addTearDown(controller.dispose);
+    tallViewport(tester);
 
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: AgentBuilder(controller: controller))));
     await tester.pumpAndSettle();
@@ -82,12 +83,12 @@ void main() {
 
     final advanced = find.byKey(const ValueKey('tool0-advanced-config'));
     expect(advanced, findsOneWidget);
-    expect(find.text('Config (JSON; use ${secret:NAME} for credentials)'), findsNothing);
+    expect(find.text(r'Config (JSON; use ${secret:NAME} for credentials)'), findsNothing);
 
     await tester.tap(advanced);
     await tester.pumpAndSettle();
 
-    expect(find.text('Config (JSON; use ${secret:NAME} for credentials)'), findsOneWidget);
+    expect(find.text(r'Config (JSON; use ${secret:NAME} for credentials)'), findsOneWidget);
     final doc = Map<String, dynamic>.from(jsonDecode(controller.text) as Map);
     expect((doc['tools'] as List).first['config'], {'url': 'https://example.test', 'method': 'GET'});
   });
