@@ -169,3 +169,44 @@ void main() {
   });
 
 
+
+testWidgets('mcp tools expose guided endpoint and operation settings while preserving advanced config', (tester) async {
+  final controller = TextEditingController(text: jsonEncode({
+    'id': 'assistant',
+    'tools': [{
+      'name': 'remote_lookup', 'type': 'mcp', 'description': 'Use a remote tool',
+      'config': {
+        'url': 'https://mcp.example.test/mcp', 'tool': 'find_customer',
+        'headers': {'Authorization': r'Bearer ${secret:MCP_TOKEN}'},
+        'timeoutMs': 12000, 'customOption': 'keep-me',
+      },
+    }],
+  }));
+  addTearDown(controller.dispose);
+  tester.view.physicalSize = const Size(900, 2200);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.resetPhysicalSize);
+
+  await tester.pumpWidget(MaterialApp(home: Scaffold(body: AgentBuilder(controller: controller))));
+  await tester.pumpAndSettle();
+  expect(find.text('MCP server connection'), findsOneWidget);
+  expect(find.textContaining('does not create, authenticate or health-check'), findsOneWidget);
+  await tester.enterText(find.byKey(const ValueKey('mcp-remote_lookup-url-0')), 'https://mcp-v2.example.test/mcp');
+  await tester.pump();
+  var doc = jsonDecode(controller.text) as Map;
+  var config = (doc['tools'] as List).single['config'] as Map;
+  expect(config['url'], 'https://mcp-v2.example.test/mcp');
+  expect(config['headers'], {'Authorization': r'Bearer ${secret:MCP_TOKEN}'});
+  expect(config['timeoutMs'], 12000);
+  expect(config['customOption'], 'keep-me');
+
+  await tester.tap(find.byKey(const ValueKey('mcp-remote_lookup-operation')));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('List available tools').last);
+  await tester.pumpAndSettle();
+  doc = jsonDecode(controller.text) as Map;
+  config = (doc['tools'] as List).single['config'] as Map;
+  expect(config['operation'], 'listTools');
+  expect(config['tool'], 'find_customer');
+  expect(config['customOption'], 'keep-me');
+});
