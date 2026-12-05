@@ -40,4 +40,20 @@ void main() {
     expect(doc['custom'], {'flag': true});
     expect(doc['name'], 'Support');
   });
+  testWidgets('agent editor gives each configuration area a clear visual heading', (tester) async {
+    final controller = TextEditingController(text: '{"name":"Support","model":"provider/model"}');
+    addTearDown(controller.dispose);
+
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: AgentBuilder(controller: controller))));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('agent-section-basics')), findsOneWidget);
+    expect(find.byKey(const ValueKey('agent-section-persona')), findsOneWidget);
+    expect(find.byKey(const ValueKey('agent-section-instructions')), findsOneWidget);
+    expect(find.byKey(const ValueKey('agent-section-guardrails')), findsOneWidget);
+    expect(find.byKey(const ValueKey('agent-section-skills')), findsOneWidget);
+    expect(find.byKey(const ValueKey('agent-section-tools')), findsOneWidget);
+    expect(find.text('Give your agent a name and choose its model'), findsOneWidget);
+  });
+
 }

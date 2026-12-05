@@ -47,3 +47,14 @@ editors are backed by authoritative schemas.
 - Editing persona, guardrails, skills or tools does not remove unrelated keys.
 - The editor remains usable at compact widths; paired numeric fields may wrap
   naturally with the available width.
+
+## Section hierarchy
+
+The editor uses a consistent icon, title, short purpose statement and divider
+for each major configuration area. The headings are visual landmarks, not a
+new wizard or a second navigation model: the form remains one continuous,
+keyboard- and screen-reader-friendly document. Skills retain their distinct
+editor and do not show agent-only sections. Keep section copy concise and
+describe the actual fields beneath it; do not imply that MCP, knowledge or
+policy capabilities are configured here unless their authoritative editor is
+present.
