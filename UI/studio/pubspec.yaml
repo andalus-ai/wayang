@@ -1,0 +1,44 @@
+name: wayang_studio
+description: Wayang Studio — one Flutter app for designing processes, decisions and agents, running them and handling tasks, over the Wayang API.
+publish_to: none
+version: 0.1.0
+
+environment:
+  sdk: ">=3.4.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_riverpod: ^3.5.0
+  http: ^1.2.0
+  web_socket_channel: ^3.0.1
+  intl: ^0.20.3
+  google_fonts: ^9.0.0
+  material_ui: ^1.12.0
+
+  wds:
+    path: ../packages/wds
+  wy_core:
+    path: ../packages/wy_core
+  wy_plugin_core:
+    path: ../packages/wy_plugin_core
+  wy_bpmn_plugin:
+    path: ../packages/wy_bpmn_plugin
+  wy_dmn_plugin:
+    path: ../packages/wy_dmn_plugin
+  wy_agent_plugin:
+    path: ../packages/wy_agent_plugin
+  wy_eip_plugin:
+    path: ../packages/wy_eip_plugin
+  wy_schema:
+    path: ../packages/wy_schema
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/pipeline_steps.json
