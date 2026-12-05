@@ -34,11 +34,14 @@ public interface ReleaseRecordStore {
             if (previous != null && !previous.equals(record)) {
                 throw new IllegalStateException("Release identity is immutable and already has different metadata");
             }
-            records.putIfAbsent(key, record);
             List<AgentPackageArtifactCatalog.ArtifactReference> previousRefs = references.get(key);
             if (previousRefs != null && !previousRefs.equals(refs)) {
                 throw new IllegalStateException("Release identity is immutable and already has different package references");
             }
+            if (record.agentPackageLockSha256() == null && !refs.isEmpty()) {
+                throw new IllegalArgumentException("A release without an Agent Package lock cannot retain package artifacts");
+            }
+            records.putIfAbsent(key, record);
             references.putIfAbsent(key, refs);
             return record;
         }
