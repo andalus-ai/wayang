@@ -102,3 +102,15 @@ OpenAPI and SOAP section call sites use the WDS API directly. The historical
 M30 census counts remain unchanged; this follow-up records the subsequent
 migration and does not imply that all feature-local same-named variants were
 consolidated.
+
+
+## M34 follow-up — debug panel adoption completed
+
+A fresh source review of all 46 Dart files under `studio/lib/features/`
+identified five residual `PanelSectionLabel` constructor calls, all in
+`bpmn/debug_panel.dart`. No feature-local class declaration remained. M34
+migrates those five labels to `WdsPanelSectionLabel` and adds widget assertions
+for the live-events, answered-by-mocks, output and variables sections. The
+M30 census table remains a historical commit-pinned snapshot; this follow-up
+records the subsequent source review and migration. The compatibility facade
+is retained for downstream consumers.

@@ -114,3 +114,20 @@ a connection, or authorize an operation. Agent authors must explicitly bind
 matching tools, and server-side validation remains authoritative. If the catalog
 cannot be loaded, existing requirements remain intact and JSON editing remains
 available.
+## MCP client tool configuration
+
+The Agent Builder has a guided editor for the documented `mcp` connector fields:
+the remote Streamable HTTP endpoint, operation (`callTool` or `listTools`),
+remote tool name for calls, and whether MCP tool errors fail the agent step.
+The default operation is `callTool`; the default error behavior is fail-fast.
+The editor omits default-valued keys and preserves unrelated configuration.
+
+This is authoring assistance, not a connection manager or health check. Saving
+an endpoint does not prove that the remote server is reachable, that credentials
+are valid, or that the caller is authorized. Credentials, custom headers,
+timeouts, response limits and output mappings remain in Advanced configuration.
+Use supported `${secret:NAME}` references for credential values; never store
+literal tokens in an agent definition. Runtime URL/egress protections and
+server-side validation remain authoritative. `listTools` discovers remote
+tool metadata at execution time; it does not automatically grant every
+discovered tool to the agent.
