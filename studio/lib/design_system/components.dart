@@ -56,7 +56,7 @@ class WdsBadge extends StatelessWidget {
       return switch (tone) {
         WdsBadgeTone.neutral => theme.colorScheme.onSurface.withValues(alpha: 0.72),
         WdsBadgeTone.brand => const Color(0xFF5746C8),
-        WdsBadgeTone.success => const Color(0xFF136B3C), // 5.2:1 on the tinted badge (the lighter 167A45 gave 4.35:1)
+        WdsBadgeTone.success => const Color(0xFF0F6337), // darker foreground keeps the tinted light badge above 4.5:1
         WdsBadgeTone.warning => const Color(0xFF855400),
         WdsBadgeTone.danger => const Color(0xFFB4233C),
         WdsBadgeTone.info => const Color(0xFF145EA8),

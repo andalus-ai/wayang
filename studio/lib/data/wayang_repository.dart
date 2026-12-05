@@ -9,6 +9,7 @@ import 'bpmn_mapper.dart';
 import 'dmn_mapper.dart';
 import 'feedback_model.dart';
 import 'surface_model.dart';
+import 'test_run.dart';
 import 'workspace_model.dart';
 
 /// Everything the Studio and the management screens ask of the Wayang API, one method per endpoint
@@ -145,6 +146,10 @@ class WayangRepository {
     final j = await _api.getJson('/api/v1/runs', query: {'processId': processId, 'limit': '$limit'});
     return [for (final e in asList(j)) RunView.fromJson(asMap(e))];
   }
+
+  /// Runs the saved draft of a process against mocks only (nothing is stored or sent); see `docs/architecture/DRY-RUN.md`.
+  Future<TestRunResult> testRun(Map<String, dynamic> body) async =>
+      TestRunResult.fromJson(asMap(await _api.sendJson('POST', '/api/v1/test-runs', body: body)));
 
   Future<RunView> getRun(String id) async => RunView.fromJson(asMap(await _api.getJson('/api/v1/runs/$id')));
 

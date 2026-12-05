@@ -108,6 +108,37 @@ class DryRunTest {
         assertFalse(String.valueOf(r.variables()).length() > 4 * DryRun.MAX_VALUE_CHARS, "variables stay bounded too");
     }
 
+    @Test
+    @SuppressWarnings("unchecked")
+    void aPipelineNodeShowsTheMessagesAfterEachStep() {
+        Map<String, Object> pipeline = Map.of("steps", List.of(
+                Map.of("type", "transform", "body", "{total: body.price * body.qty}"),
+                Map.of("type", "filter", "when", "body.total > 100")));
+        ProcessModel m = ProcessModel.builder("flow").name("Flow").start("s")
+                .task("eip", ElementType.EIP_TASK, Map.of("pipeline", pipeline, "message", "input"))
+                .end("e").flow("s", "eip").flow("eip", "e").build();
+        var r = DryRun.run(bundleOf(ProcessMaps.toMap(m), "flow"), "flow", Map.of("input", Map.of("price", 30, "qty", 5)), null);
+        assertEquals("COMPLETED", r.status(), String.valueOf(r.error()));
+        var trace = (List<Map<String, Object>>) step(r, "eip").outputs().get("trace");
+        assertEquals(2, trace.size());
+        assertEquals("Transform", trace.get(0).get("step"));
+        assertEquals(1, trace.get(0).get("count"));
+        assertEquals("Filter", trace.get(1).get("step"));
+        assertEquals(1, trace.get(1).get("count"));
+    }
+
+    @Test
+    void aNormalRuntimeKeepsNoIntermediateMessages() {
+        Map<String, Object> pipeline = Map.of("steps", List.of(Map.of("type", "transform", "body", "{n: 1}")));
+        ProcessModel m = ProcessModel.builder("flow").name("Flow").start("s")
+                .task("eip", ElementType.EIP_TASK, Map.of("pipeline", pipeline, "message", "input"))
+                .end("e").flow("s", "eip").flow("eip", "e").build();
+        var rt = new EmbeddedRuntime(bundleOf(ProcessMaps.toMap(m), "flow"), Map.of(), null, null, null, java.time.Clock.systemUTC(), null);
+        var info = rt.start("flow", Map.of("input", Map.of()));
+        assertEquals("COMPLETED", info.status(), String.valueOf(info.error()));
+        assertFalse(info.variables().containsKey("eip.trace"), "only a test run records the per-step trace");
+    }
+
     private static ReleaseBundle bundleOf(Map<String, Object> process, String id) {
         Map<String, Object> b = new LinkedHashMap<>();
         b.put("format", "wayang.workspace");
