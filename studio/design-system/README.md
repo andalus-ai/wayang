@@ -334,6 +334,12 @@ editor toolbar wraps rather than overflowing, and the library exposes its
 search scope and result count. See [responsive builder workspace](builder-workspace.md).
 
 
+## M36 — Overview command center
+
+The Overview uses a centered responsive content canvas and mode-aware quick
+actions. MCP connections and Skills are accessible directly from the home
+page while retaining their dedicated resource screens. See
+[overview command center](overview-command-center.md).
 ## M35 — Workspace navigation and overview
 
 The Studio shell groups destinations by user intent: Workspace, Build, Connect,
