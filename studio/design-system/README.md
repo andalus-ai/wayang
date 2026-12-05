@@ -281,3 +281,12 @@ controllers, validation rules, selected values, recovery actions and loading
 state. The searchable component showcase includes representative text field,
 select, alert, progress and skeleton examples. See [core controls](core-controls.md)
 for API guidance and ownership rules.
+
+
+## M31 — Reviewed legacy census
+
+The first CI-generated, manually reviewed all-source census is recorded in
+[WDS reviewed legacy census — 2026-12-05](wds-legacy-census-results-2026-12-05.md).
+It distinguishes real candidate presentation call sites from compatibility
+facades, feature-local declarations, app helpers and token aliases. Do not
+remove compatibility APIs based on raw scanner totals.
