@@ -297,13 +297,16 @@ class _AgentBuilderState extends State<AgentBuilder> {
       runSpacing: 4,
       children: [
         for (final id in selected)
-          InputChip(
-            key: ValueKey('selected-skill-$id'),
-            avatar: Icon(unavailable.contains(id) ? Icons.warning_amber_rounded : Icons.menu_book_outlined,
-                size: 14, color: unavailable.contains(id) ? AppColors.warning : AppColors.primaryBright),
-            label: Text(id),
-            tooltip: unavailable.contains(id) ? 'This skill is not in the published skill catalog' : 'Selected skill',
-            onDeleted: () => _put(withSkills(_doc ?? doc, readSkills(_doc ?? doc).where((x) => x != id).toList()), rebuild: true),
+          // An explicit Tooltip: InputChip.tooltip is only shown for a chip that has onPressed or onSelected, and this one has neither.
+          Tooltip(
+            message: unavailable.contains(id) ? 'This skill is not in the published skill catalog' : 'Selected skill',
+            child: InputChip(
+              key: ValueKey('selected-skill-$id'),
+              avatar: Icon(unavailable.contains(id) ? Icons.warning_amber_rounded : Icons.menu_book_outlined,
+                  size: 14, color: unavailable.contains(id) ? AppColors.warning : AppColors.primaryBright),
+              label: Text(id),
+              onDeleted: () => _put(withSkills(_doc ?? doc, readSkills(_doc ?? doc).where((x) => x != id).toList()), rebuild: true),
+            ),
           ),
       ],
     );

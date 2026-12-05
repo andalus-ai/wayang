@@ -11,34 +11,6 @@ Future<void> _fromCatalog(WidgetTester t, String type) async {
   await _tap(t, find.byKey(const ValueKey('tool-catalog')));
   await t.tap(find.byKey(ValueKey('suggest-$type')));
   await t.pumpAndSettle();
-  testWidgets('skill requirements can be selected from the connector catalog and preserve requirement metadata', (tester) async {
-    _tall(tester);
-    final c = TextEditingController(text: jsonEncode({
-      'id': 'customer-support',
-      'instructions': 'Help customers.',
-      'requires': [{'type': 'slack', 'description': 'notify the team'}],
-      'custom': {'keep': true},
-    }));
-    await tester.pumpWidget(MaterialApp(home: Scaffold(body: AgentBuilder(
-      controller: c, skill: true, id: 'customer-support',
-      loadToolTypes: () async => [
-        ToolTypeInfo.fromJson({'type': 'slack', 'category': 'Chat'})!,
-        ToolTypeInfo.fromJson({'type': 'github', 'category': 'Development'})!,
-      ],
-    ))));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('skill-requirement-slack')), findsOneWidget);
-    expect(find.byKey(const ValueKey('add-skill-requirement-github')), findsOneWidget);
-    await _tap(tester, find.byKey(const ValueKey('add-skill-requirement-github')));
-    final doc = _doc(c);
-    expect(doc['requires'], [
-      {'type': 'slack', 'description': 'notify the team'},
-      {'type': 'github'},
-    ]);
-    expect(doc['custom'], {'keep': true});
-    expect(find.textContaining('do not add tools'), findsOneWidget);
-  });
-
 }
 
 void _tall(WidgetTester t) {
@@ -189,5 +161,33 @@ void main() {
     expect(find.byKey(const ValueKey('skill-tone')), findsNothing, reason: 'already chosen');
     await _tap(tester, find.byKey(const ValueKey('skill-refunds')));
     expect(_doc(c)['skills'], ['tone', 'refunds']);
+  });
+
+  testWidgets('skill requirements can be selected from the connector catalog and preserve requirement metadata', (tester) async {
+    _tall(tester);
+    final c = TextEditingController(text: jsonEncode({
+      'id': 'customer-support',
+      'instructions': 'Help customers.',
+      'requires': [{'type': 'slack', 'description': 'notify the team'}],
+      'custom': {'keep': true},
+    }));
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: AgentBuilder(
+      controller: c, skill: true, id: 'customer-support',
+      loadToolTypes: () async => [
+        ToolTypeInfo.fromJson({'type': 'slack', 'category': 'Chat'})!,
+        ToolTypeInfo.fromJson({'type': 'github', 'category': 'Development'})!,
+      ],
+    ))));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('skill-requirement-slack')), findsOneWidget);
+    expect(find.byKey(const ValueKey('add-skill-requirement-github')), findsOneWidget);
+    await _tap(tester, find.byKey(const ValueKey('add-skill-requirement-github')));
+    final doc = _doc(c);
+    expect(doc['requires'], [
+      {'type': 'slack', 'description': 'notify the team'},
+      {'type': 'github'},
+    ]);
+    expect(doc['custom'], {'keep': true});
+    expect(find.textContaining('do not add tools'), findsOneWidget);
   });
 }

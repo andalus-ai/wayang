@@ -118,7 +118,8 @@ void main() {
     // The unavailable reference is retained until the user explicitly removes it.
     expect((jsonDecode(controller.text) as Map)['skills'], ['tone', 'legacy-skill']);
 
-    await tester.tap(find.byTooltip('This skill is not in the published skill catalog'));
+    expect(find.byTooltip('This skill is not in the published skill catalog'), findsOneWidget);
+    await tester.tap(find.descendant(of: find.byKey(const ValueKey('selected-skill-legacy-skill')), matching: find.byTooltip('Delete')));
     await tester.pumpAndSettle();
     final doc = jsonDecode(controller.text) as Map;
     expect(doc['skills'], ['tone']);
