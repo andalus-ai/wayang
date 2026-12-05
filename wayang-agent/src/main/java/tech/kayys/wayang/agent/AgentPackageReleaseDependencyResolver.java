@@ -131,7 +131,9 @@ public final class AgentPackageReleaseDependencyResolver {
                     .sorted(Comparator.comparing(ReleaseEntry::rootAlias)
                             .thenComparing(entry -> !entry.root())
                             .thenComparing(ReleaseEntry::packageId)
-                            .thenComparing(ReleaseEntry::version)).toList());
+                            .thenComparing(ReleaseEntry::version)
+                            .thenComparing(ReleaseEntry::artifactSha256)
+                            .thenComparing(ReleaseEntry::interfaceId)).toList());
             String expected = digest(formatVersion, entries);
             if (sha256 == null || sha256.isBlank()) sha256 = expected;
             else if (!expected.equalsIgnoreCase(sha256)) {
