@@ -37,7 +37,7 @@ jobs:
           repository: andalus-ai/gamelan
           path: deps/gamelan
       - name: Install Gamelan
-        run: mvn -B -q -f deps/gamelan/pom.xml install -DskipTests -Dmaven.compiler.failOnError=false # Gamelan's own test sources currently fail to compile on its main; main sources are still checked when Wayang builds
+        run: mvn -B -q -f deps/gamelan/pom.xml install -DskipTests # Compile Gamelan main and test sources; its own CI executes the Gamelan test suite
       - name: Build and test Wayang
         env:
           WAYANG_TEST_JDBC_URL: jdbc:postgresql://localhost/wayang?user=postgres&password=pw
@@ -178,3 +178,28 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos # deprecation/const hints are not failures; warnings and errors are
       - run: flutter test
+      - name: Generate WDS legacy census
+        if: always()
+        run: |
+          mkdir -p build/wds-census
+          python3 tool/wds_legacy_census.py --json > build/wds-census/legacy-census.json
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          report = json.loads(Path("build/wds-census/legacy-census.json").read_text())
+          print(f"Scanned {report['dart_files_scanned']} Dart files")
+          print(f"Found {report['total_occurrences']} legacy identifier occurrences")
+          print("By source root:")
+          for root, counts in sorted(report["by_root_and_kind"].items()):
+              print(f"  {root}: {sum(counts.values())} occurrences")
+          if report["errors"]:
+              raise SystemExit("Census reported read errors: " + "; ".join(report["errors"]))
+          PY
+      - name: Upload WDS legacy census
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: wds-legacy-census
+          path: studio/build/wds-census/legacy-census.json
+          if-no-files-found: warn
+          retention-days: 14

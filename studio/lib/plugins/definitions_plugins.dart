@@ -16,6 +16,7 @@ class AgentsPlugin extends StudioPlugin {
     description: 'Agent definition authoring backed by the Andalus execution adapter.',
     contributions: [StudioCapabilityContribution(id: 'agents.definition-editor', kind: StudioContributionKind.editor, version: '1.0.0', documentKind: 'wayang.agent/v1')],
     engineIds: ['andalus.agent'],
+    studioModes: {'agent', 'process'},
   );
   @override PluginNavEntry get navEntry => PluginNavEntry(label: 'Agents', icon: Icons.smart_toy_outlined, builder: (context) => const DefinitionsScreen(kind: DefinitionKind.agent));
 }
@@ -30,6 +31,7 @@ class SkillsPlugin extends StudioPlugin {
   StudioCapabilityManifest get capabilityManifest => const StudioCapabilityManifest(
     id: 'skills', version: '1.0.0', name: 'Skills', description: 'Reusable agent skill authoring.',
     contributions: [StudioCapabilityContribution(id: 'skills.definition-editor', kind: StudioContributionKind.editor, version: '1.0.0', documentKind: 'wayang.skill/v1')],
+    studioModes: {'agent'},
   );
   @override PluginNavEntry get navEntry => PluginNavEntry(label: 'Skills', icon: Icons.menu_book_outlined, builder: (context) => const DefinitionsScreen(kind: DefinitionKind.skill));
 }
@@ -45,6 +47,7 @@ class PipelinesPlugin extends StudioPlugin {
     id: 'pipelines', version: '1.0.0', name: 'Pipelines', description: 'Enterprise integration pipeline authoring.',
     contributions: [StudioCapabilityContribution(id: 'integration.pipeline-editor', kind: StudioContributionKind.editor, version: '1.0.0', documentKind: 'wayang.pipeline/v1')],
     engineIds: ['wayang.integration'],
+    studioModes: {'integration'},
   );
   @override PluginNavEntry get navEntry => PluginNavEntry(label: 'Pipelines', icon: Icons.hub_outlined, builder: (context) => const DefinitionsScreen(kind: DefinitionKind.pipeline));
 }

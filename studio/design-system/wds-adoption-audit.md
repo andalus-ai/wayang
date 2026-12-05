@@ -133,10 +133,31 @@ This is a focused component contract suite, not a claim of full WCAG certificati
 
 ## M28 CI follow-up and M29 census tooling
 
-PR #792 was merged, but its associated CI run (47030294239) completed with a failed Studio test job (361 passed, 3 failed) and a failed Java job. The Studio failures were: the icon-button assertion expected a semantics `label` while Flutter exposed the accessible tooltip in the `tooltip` field; the 320px / 200% text-scale test overflowed its action row; and the light-theme success badge measured 4.35:1 against the test's 4.5:1 threshold. A focused correction is proposed in [PR #838](https://github.com/andalus-ai/wayang/pull/838); its workflow result has not yet been observed. The Java job failed during Gamelan installation because Quarkus Arc could not resolve a Jackson `ObjectMapper` for `PostgresEventStore`; this is a separate build/dependency issue and is not addressed by the WDS source-census change. The Andalus and Wayang Core adapter jobs passed.
+PR #792 was merged, but its associated CI run (47030294239) completed with a failed Studio test job (361 passed, 3 failed) and a failed Java job. The Studio failures were: the icon-button assertion expected a semantics `label` while Flutter exposed the accessible tooltip in the `tooltip` field; the 320px / 200% text-scale test overflowed its action row; and the light-theme success badge measured 4.35:1 against the test's 4.5:1 threshold. These Studio failures were corrected in [PR #838](https://github.com/andalus-ai/wayang/pull/838), whose CI run passed Studio analyze/tests and the Wayang Core adapter. The Java job still failed during Gamelan installation, specifically compiling `gamelan-sdk-client-remote` tests because `DatabindCodec.prettyMapper()` was not found; this is a Gamelan source/test compatibility issue, not a WDS regression. The core job passed. On the subsequent M29 CI run (47447016550), the Andalus adapter job failed before adapter compilation because Maven Central returned HTTP 429 while resolving `maven-enforcer-plugin:3.5.0`; the Studio and core jobs passed, as did the Wayang Core adapter.
 
 ## M29 — Reproducible source census tooling
 
 Added `studio/tool/wds_legacy_census.py` and [the census procedure](wds-legacy-census.md). The scanner walks all Dart files under `studio/lib/` and `studio/test/`, excludes generated/build paths, and emits per-occurrence file/line/symbol evidence with preliminary classifications for declarations, directives, comments, constructor/function calls, qualified references and other references. JSON output is available for CI artifact retention and trend comparisons.
 
 This milestone makes the next census reproducible; it does not claim that the complete census has already been executed. The GitHub connector could inspect the tree and selected files but did not provide an executable local checkout for a full source scan. Do not infer a repository-wide total from the earlier 17-screen audit or from GitHub code-search results. The next validation step is to run the script on a checkout, manually resolve ambiguous production matches, and publish reviewed call-site totals. Dynamic plugin screens remain outside static source scope.
+
+
+## M30 — CI census artifact
+
+The Studio GitHub Actions job now runs the M29 scanner after Flutter analysis and tests, prints summary counts, and uploads the raw JSON report as the `wds-legacy-census` artifact for 14 days. This makes the source inventory reproducible on every pull request and main-branch run. The report remains a textual identifier census and requires manual review before its totals can be described as actual legacy widget call sites.
+
+
+## M31 — Reviewed CI census and migration disposition
+
+M30's merged CI run (47460916213) scanned 186 Dart files and produced 187 raw identifier occurrences: 179 in production source and 8 in tests, with zero scanner read errors. The JSON artifact was successfully uploaded even though the Studio test step failed on a remote Manrope font-load exception (398 tests passed, 1 failed). Core, Java, Wayang Core adapter and Andalus adapter jobs passed. The overall workflow is not green.
+
+The first reviewed all-source report is [WDS reviewed legacy census — 2026-12-05](wds-legacy-census-results-2026-12-05.md). It separates actual candidate call sites from declarations, comments, helper functions, token aliases and test-only references. The actionable residual presentation work is narrow: two BPMN debug `StatusPill` calls require explicit semantic status mapping; four shared `PanelSectionLabel` call-shaped uses require comparison with same-named feature-local declarations before deciding whether a shared WDS contract exists. `KpiCard` remains dashboard-owned. Loading/error, confirmation, toast and unsaved-edit helpers remain host/feature-owned because they carry behavior or navigation. `AppRadius` is a token alias, not widget debt.
+
+No compatibility facade is removed in M31. The scan does not resolve Dart imports or dynamic plugin destinations; downstream API compatibility and installed-plugin screens require separate review.
+
+
+## M32 — BPMN debug status badges
+
+The BPMN debug dock now uses `WdsBadge` for the non-persisted test-run banner and both run/test result statuses. The feature owns the explicit mapping: persisted running/waiting/completed/failed/cancelled states map to info/warning/success/danger/neutral; draft test outcomes map known completed/succeeded, waiting and failed values, with unknown/skipped values neutral. This avoids presenting an unrecognized test status as success. Mapping tests cover every persisted state, known test outcomes, unknown outcomes and case-insensitive values.
+
+The BPMN debug screen no longer calls the shared `StatusPill` facade. Runtime status parsing, event subscriptions, test-run lifecycle and debug playback remain feature-owned. No WDS API or runtime behavior was added.

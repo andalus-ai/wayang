@@ -18,6 +18,7 @@ class DmnPlugin extends StudioPlugin {
       StudioCapabilityContribution(id: 'dmn.decision-document', kind: StudioContributionKind.documentSchema, version: '1.0.0', documentKind: 'wayang.decision/v1'),
     ],
     engineIds: ['wayang.dmn'],
+    studioModes: {'process'},
   );
   @override PluginNavEntry get navEntry => PluginNavEntry(label: 'Decision Tables', icon: Icons.table_chart_rounded, builder: (context) => const DmnScreen());
 }

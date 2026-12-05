@@ -295,3 +295,36 @@ Required data inputs default to ADVISORY; BLOCKING is explicit and cannot be ass
 **Not yet implemented:** Studio palette consumption of the neutral registry, schema-reference resolution/compatibility checks, graph-level port validation, domain-specific node providers (Agent/ESB/Storage), and generated-runtime dependency resolution. The first-class Storage/File node remains a capability-pack contribution to be delivered in a later slice; this registry provides its contract seam without hard-coding a storage backend into core.
 
 Tests have been added for BPMN catalog adaptation, port semantics, duplicate rejection, immutable metadata and unknown type behavior. Build/test status is pending until the module test command is run.
+
+
+## 11. M1.5 — capability-pack and Studio mode registry
+
+**Studio authoring registry implemented; runtime pack installation and project dependency resolution remain proposed.**
+
+The existing Studio capability manifest is the design-time inventory and now explicitly associates built-in contributions with Studio modes. `StudioModeRegistry` provides a read-only mapping from the existing modes (`all`, `agent`, `process`, `integration`) to capability IDs. A manifest with no mode association is shared across specific modes; `all` includes every registered capability. The registry is exposed through Riverpod and validates unknown mode references before building.
+
+Current built-in associations:
+
+- Agent Builder: Agents and Skills
+- Business Automation: BPMN, DMN and Agents (agent tasks are usable from process design)
+- Integration / ESB: Pipelines
+- Everything: all built-in capabilities
+
+This registry is an authoring/navigation projection only. It does not enable server `Profile.Feature` values, grant runtime permissions, make an engine available, or affect the generated dependency closure. The Flutter Studio manifest remains distinct from the JVM runtime `PluginManifest`; the two are not yet a shared package contract. The existing `WayangExtension`, definition-type and node-descriptor provider SPIs remain the trusted code-contribution boundary.
+
+**Remaining work:** external declarative pack discovery, cross-manifest compatibility validation, project-specific capability activation, operation/permission governance, signed package provenance, and runtime dependency resolution. Do not describe these as implemented.
+
+The next slice is **M1.6 — artifact manifest and dependency-lock alignment**: bind immutable document versions, selected capability contributions, exact component versions and transitive artifact closure into a deterministic release manifest without including authoring-only assets.
+
+
+## 12. M1.6 — release provenance and dependency-lock alignment
+
+**Initial provenance manifest implemented; full contract alignment remains partial.**
+
+Generated releases now contain `wayang.release-manifest.json` (`wayang.release-manifest/v1`). It deterministically binds the source workspace digest and exact published definition versions to the selected target, runtime version, resolved component inventory, connector types, required secret references (names only), and the component/project-graph/artifact lock digests. Its canonical SHA-256 is calculated with the digest field omitted. It is separate from `release.json` (human/inspection metadata) and from the signed `wayang.artifact-digests` manifest (POM/JAR byte integrity).
+
+The initial implementation deliberately reports contract inputs that the current `wayang.workspace/v1` export cannot prove: tenant/project IDs, selected capability-pack versions and node-descriptor versions. It does not invent these values. Binary checksums remain separately authenticated by the existing Ed25519 artifact-digest manifest.
+
+**Remaining M1.6 work:** extend the workspace/export contract to carry tenant/project identity, pack IDs and exact versions, node type IDs and descriptor versions, and engine adapter requirements; validate these against trusted registries; add a signature/provenance policy for the complete release envelope; reconcile Gamelan/Quarkus target metadata; and test end-to-end reproducibility and tamper detection across all release files. Maven external dependency mediation, provenance and checksums also remain a separate gap documented in [release artifact resolution](release-artifact-resolution.md).
+
+The next M1.6 iteration should close the missing source-contract inputs before M2 starts; this PR is the first implementation seam, not completion of M1.6.

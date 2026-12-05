@@ -6,17 +6,17 @@
 
 The integrated Studio needs an inspectable inventory of design-time capabilities. The release compiler needs a separate view of runtime dependencies selected by a published design. A single undifferentiated dependency list would either ship Studio editors in generated applications or omit execution engines.
 
-Each registered Studio plugin exposes a versioned manifest containing a stable capability ID and version, display metadata, versioned contributions, dependencies classified as authoring or runtime, and domain engine IDs as declarations only.
+Each registered Studio plugin exposes a versioned manifest containing a stable capability ID and version, display metadata, versioned contributions, explicit Studio mode associations, dependencies classified as authoring or runtime, and domain engine IDs as declarations only. The `StudioModeRegistry` projects the validated plugin inventory into a read-only mode-to-capability map. A capability with no mode association is shared across all modes; `all` always includes every registered capability.
 
 ## Current built-in inventory
 
-| Capability | Contribution | Document kind | Engine declaration |
-|---|---|---|---|
-| BPMN | Process editor and document schema | wayang.process/v1 | wayang.bpmn |
-| DMN | Decision editor and document schema | wayang.decision/v1 | wayang.dmn |
-| Agents | Agent definition editor | wayang.agent/v1 | andalus.agent |
-| Skills | Skill definition editor | wayang.skill/v1 | None declared |
-| Pipelines | Integration pipeline editor | wayang.pipeline/v1 | wayang.integration |
+| Capability | Contribution | Document kind | Studio mode(s) | Engine declaration |
+|---|---|---|---|---|
+| BPMN | Process editor and document schema | wayang.process/v1 | process | wayang.bpmn |
+| DMN | Decision editor and document schema | wayang.decision/v1 | process | wayang.dmn |
+| Agents | Agent definition editor | wayang.agent/v1 | agent, process | andalus.agent |
+| Skills | Skill definition editor | wayang.skill/v1 | agent | None declared |
+| Pipelines | Integration pipeline editor | wayang.pipeline/v1 | integration | wayang.integration |
 
 These IDs describe current built-in editor contributions. They do not assert that every schema or engine is independently installable, nor that a generated runtime currently resolves these manifests.
 
@@ -40,7 +40,8 @@ flowchart TB
 ```
 
 - This Flutter manifest is not the JVM runtime PluginManifest. The two contracts serve different environments; a future shared extension package may reference both.
-- The Studio registry constructs Flutter UI contributions.
+- The Studio plugin registry constructs Flutter UI contributions; the mode registry filters the inventory for the selected authoring experience.
+- Mode association is a navigation/authoring visibility declaration only. It does not enable a server `Profile.Feature`, grant access to an engine, authorize an operation, or change deployment packaging.
 - Domain schemas, graph semantics and execution engines remain domain-owned.
 - The manifest does not load code, install artifacts, grant permissions, verify signatures or prove remote worker availability.
 - A realm's engine is not automatically required by every project; project usage analysis belongs to the compiler.
@@ -49,9 +50,15 @@ flowchart TB
 
 The Studio validates non-empty lowercase capability IDs, unique capability IDs, non-empty versions, unique contribution IDs, complete and unique dependency declarations, and equality between UI plugin and manifest IDs. This is structural validation only.
 
+## M1.5 implementation status
+
+**Implemented in the Studio authoring layer:** built-in capability manifests now declare their Studio mode associations; `StudioModeRegistry` exposes immutable mode descriptors and capability IDs; the Riverpod provider exposes the registry; manifest validation rejects unknown mode IDs. Existing `StudioMode` navigation, server profiles and runtime `PluginManifest` remain separate and backward compatible.
+
+**Not implemented by this slice:** dynamically installing external capability packs, a shared cross-process pack manifest, signature verification, server-side authorization, project-specific capability activation, or runtime dependency resolution. The current built-in manifests remain compiled into Studio.
+
 ## Next steps
 
-1. Add manifests to declarative capability packs without executing their code in Studio.
+1. Add declarative capability-pack contributions through the existing trusted extension boundary without executing third-party code in Studio.
 2. Inventory project document references and component/connector usage.
 3. Build a project dependency graph from selected contributions to runtime components and engine adapters.
 4. Resolve and pin the runtime dependency closure during release compilation.

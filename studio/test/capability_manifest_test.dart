@@ -4,6 +4,8 @@ import 'package:wayang_studio/plugins/capability_manifest.dart';
 import 'package:wayang_studio/plugins/definitions_plugins.dart';
 import 'package:wayang_studio/plugins/dmn_plugin.dart';
 import 'package:wayang_studio/plugins/registry.dart';
+import 'package:wayang_studio/plugins/mode_registry.dart';
+import 'package:wayang_studio/data/studio_modes.dart';
 
 void main() {
   group('Studio capability manifests', () {
@@ -12,6 +14,38 @@ void main() {
       expect(validateStudioPlugins(plugins), isEmpty);
       expect(allCapabilityManifests(plugins).map((m) => m.id), ['bpmn', 'dmn', 'agents', 'skills', 'pipelines']);
     });
+
+    test('built-in capabilities declare their intended Studio modes', () {
+      const plugins = [BpmnPlugin(), DmnPlugin(), AgentsPlugin(), SkillsPlugin(), PipelinesPlugin()];
+      final manifests = allCapabilityManifests(plugins);
+      final byId = {for (final manifest in manifests) manifest.id: manifest};
+      expect(byId['bpmn']!.studioModes, {'process'});
+      expect(byId['dmn']!.studioModes, {'process'});
+      expect(byId['agents']!.studioModes, {'agent', 'process'});
+      expect(byId['skills']!.studioModes, {'agent'});
+      expect(byId['pipelines']!.studioModes, {'integration'});
+    });
+
+    test('mode registry projects capability packs without changing runtime permissions', () {
+      const plugins = [BpmnPlugin(), DmnPlugin(), AgentsPlugin(), SkillsPlugin(), PipelinesPlugin()];
+      final registry = StudioModeRegistry.fromPlugins(plugins);
+      expect(registry.capabilitiesFor('all'), {'bpmn', 'dmn', 'agents', 'skills', 'pipelines'});
+      expect(registry.capabilitiesFor('agent'), {'agents', 'skills'});
+      expect(registry.capabilitiesFor('process'), {'bpmn', 'dmn', 'agents'});
+      expect(registry.capabilitiesFor('integration'), {'pipelines'});
+      expect(registry.require('agent').label, StudioMode.agent.label);
+      expect(() => registry.require('future-mode'), throwsArgumentError);
+    });
+
+    test('unknown mode references fail manifest validation', () {
+      const manifest = StudioCapabilityManifest(
+        id: 'example', version: '1.0.0', name: 'Example', description: 'Test',
+        contributions: [], studioModes: {'agent', 'creative'},
+      );
+      expect(validateStudioCapabilityManifests([manifest]), hasLength(1));
+      expect(validateStudioCapabilityManifests([manifest]).single, contains('unknown Studio mode "creative"'));
+    });
+
     test('keeps authoring and runtime dependencies independently queryable', () {
       const manifest = StudioCapabilityManifest(
         id: 'example', version: '1.0.0', name: 'Example', description: 'Test', contributions: [],
