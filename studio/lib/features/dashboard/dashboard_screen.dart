@@ -611,7 +611,7 @@ class _TaskQueueCard extends StatelessWidget {
         TextButton(onPressed: onOpen, child: const Text('Open inbox')),
       ])),
       data: (items) {
-        final pending = items.where((task) => task.kind == 'human').take(4).toList();
+        final pending = items.where((task) => task.kind.toLowerCase() == 'human').take(4).toList();
         if (pending.isEmpty) {
           return WdsSurface(child: Row(children: [
             const Icon(Icons.check_circle_outline_rounded, color: AppColors.success),
