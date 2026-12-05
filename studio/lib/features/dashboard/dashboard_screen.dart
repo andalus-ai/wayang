@@ -66,8 +66,11 @@ class DashboardScreen extends ConsumerWidget {
     final connection = firstError != null && needsSettings(firstError);
 
     return Padding(
-      padding: const EdgeInsets.all(20),
-      child: RefreshIndicator(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1480),
+          child: RefreshIndicator(
         onRefresh: () async {
           _refresh(ref);
           await Future.wait([
@@ -399,6 +402,7 @@ class DashboardScreen extends ConsumerWidget {
               ),
             ),
           ],
+          ),
         ),
       ),
     );
@@ -443,7 +447,14 @@ class _DashboardHero extends StatelessWidget {
           final copy = Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(mode.tagline.toUpperCase(), style: const TextStyle(color: Colors.white70, fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 1.1)),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.auto_awesome_rounded, color: Colors.white70, size: 14),
+                  const SizedBox(width: 7),
+                  Text(mode.tagline.toUpperCase(), style: const TextStyle(color: Colors.white70, fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 1.1)),
+                ],
+              ),
               const SizedBox(height: 8),
               Text(title, style: Theme.of(context).textTheme.headlineSmall?.copyWith(color: Colors.white, fontWeight: FontWeight.w800, height: 1.12)),
               const SizedBox(height: 8),
@@ -563,6 +574,8 @@ class _QuickActions extends StatelessWidget {
         _DashboardAction('New agent', 'Build an AI-powered agent', Icons.smart_toy_outlined, 'agents'),
         _DashboardAction('New process', 'Design a business workflow', Icons.account_tree_outlined, 'bpmn'),
         _DashboardAction('New pipeline', 'Connect systems and data', Icons.schema_outlined, 'pipelines'),
+        _DashboardAction('Connect MCP', 'Add tools and external services', Icons.hub_outlined, 'mcp'),
+        _DashboardAction('Create a skill', 'Package reusable capabilities', Icons.auto_awesome_outlined, 'skills'),
       ],
     };
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

@@ -37,8 +37,16 @@ void main() {
     await tester.scrollUntilVisible(find.text('Quick actions'), 300, scrollable: find.byType(Scrollable).first);
     expect(find.text('Quick actions'), findsOneWidget);
     expect(find.text('Workspace connected'), findsOneWidget);
+    await tester.scrollUntilVisible(find.byKey(const ValueKey('dashboard-action-mcp')), 240, scrollable: find.byType(Scrollable).first);
+    expect(find.text('Connect MCP'), findsOneWidget);
+    expect(find.text('Create a skill'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('dashboard-action-mcp')));
+    await tester.pumpAndSettle();
+    expect(container.read(selectedNavKeyProvider), 'mcp');
 
     await tester.tap(find.byKey(const ValueKey('dashboard-action-agents')));
+
     await tester.pumpAndSettle();
     expect(container.read(selectedNavKeyProvider), 'agents');
   });
