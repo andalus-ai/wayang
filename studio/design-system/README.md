@@ -330,5 +330,5 @@ compatibility facade delegating to WDS; it does not own a second visual style.
 
 The shared definition workspace uses a two-pane library/editor layout on wide
 screens and a guarded library-to-editor transition on compact screens. The
-editor toolbar wraps rather than overflowing. See
-[responsive builder workspace](builder-workspace.md).
+editor toolbar wraps rather than overflowing, and the library exposes its
+search scope and result count. See [responsive builder workspace](builder-workspace.md).

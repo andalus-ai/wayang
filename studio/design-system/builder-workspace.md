@@ -1,38 +1,41 @@
 # Responsive definition builder workspace
 
-The shared Agent, Skill, Pipeline and Decision definition workspace adapts its
-master/detail layout to the available width while preserving the existing
-document and API lifecycle.
+The shared Definitions screen hosts the Agent, Skill, Pipeline and Decision
+definition workspaces. It keeps the existing JSON document, API, validation,
+revision and publish behavior while adapting the master/detail layout to the
+available width.
 
 ## Layout behavior
 
 - Wide layouts (900px and above in the available content area) retain a
   two-pane library/editor workspace.
 - Compact layouts show the library first. Selecting a definition transitions
-  to the editor instead of squeezing both panes into a narrow row.
-- The editor exposes a back-to-library action. It uses the existing unsaved-edit
-  guard, so edits cannot be silently discarded.
-- The editor toolbar wraps so Graph/Form/JSON, Validate, Test run, Save draft
-  and Publish remain reachable.
-- The library exposes a heading, result count and kind-specific search hint.
+  to the editor view instead of squeezing both panes into a narrow row.
+- The editor view exposes an explicit back-to-library action. It uses the same
+  unsaved-edit guard as switching definitions, so users cannot silently lose
+  edits.
+- The editor toolbar wraps onto additional lines when needed; Graph/Form/JSON,
+  Validate, Test run, Save draft and Publish remain available.
+- The library has a visible heading, result count and kind-specific search hint.
 
-## Ownership
+## Ownership and compatibility
 
-- The feature owns the definition document and editing lifecycle.
-- The server remains authoritative for validation, revision handling, saving
-  and publishing.
-- The JSON document remains the source of truth for visual builders.
-- WDS owns reusable presentation only; no API or runtime behavior changes.
+- The feature continues to own the definition document and editing lifecycle.
+- The server remains authoritative for validation, saving and publishing.
+- The existing JSON document remains the source of truth for visual Agent,
+  Skill and Pipeline builders.
+- WDS owns reusable page, surface, badge, alert and search presentation only.
+- No API or runtime contract changes are introduced.
 
 ## Verification
 
-From studio/:
+Run from studio/:
 
 ```sh
 flutter analyze
 flutter test test/definitions_screen_test.dart
-flutter test test/dashboard_screen_test.dart
 ```
 
-Check compact and wide layouts, all definition kinds, unsaved-edit confirmation,
-and the dashboard sections that appear below the initial viewport.
+Check both wide and narrow widths for agents, skills, pipelines and decisions.
+Verify that the back action respects unsaved edits, and that editor actions stay
+reachable when the toolbar wraps.
