@@ -3,10 +3,19 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wayang_studio/features/definitions/agent_builder.dart';
 
+/// The builder is a lazy list: a tall viewport builds every section, so the runtime limits are there to find without scrolling.
+void tallViewport(WidgetTester tester) {
+  tester.view.physicalSize = const Size(900, 4000);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+}
+
 void main() {
   testWidgets('runtime limits are progressively disclosed and retain stored values', (tester) async {
     final controller = TextEditingController(text: '{"id":"support","name":"Support","model":"provider/model","maxSteps":12,"timeoutSeconds":90}');
     addTearDown(controller.dispose);
+    tallViewport(tester);
 
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: AgentBuilder(controller: controller))));
     await tester.pumpAndSettle();
@@ -27,6 +36,7 @@ void main() {
   testWidgets('runtime limits can be changed without discarding unrelated fields', (tester) async {
     final controller = TextEditingController(text: '{"id":"support","name":"Support","model":"provider/model","custom":{"flag":true}}');
     addTearDown(controller.dispose);
+    tallViewport(tester);
 
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: AgentBuilder(controller: controller))));
     await tester.pumpAndSettle();

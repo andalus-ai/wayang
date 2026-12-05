@@ -45,6 +45,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(container.read(selectedNavKeyProvider), 'mcp');
 
+    // The agents action sits below the fold of the default test viewport: a tap there would miss.
+    await tester.ensureVisible(find.byKey(const ValueKey('dashboard-action-agents')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('dashboard-action-agents')));
 
     await tester.pumpAndSettle();
