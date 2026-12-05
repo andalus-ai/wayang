@@ -167,6 +167,8 @@ class PublishTest {
         var second = Publisher.generate(bundle(true, true, "Stable"), OPTS);
         assertArrayEquals(first.files().get("src/main/resources/wayang/project-dependency-graph.json"),
                 second.files().get("src/main/resources/wayang/project-dependency-graph.json"));
+        assertArrayEquals(first.files().get("src/main/resources/wayang/release-manifest.json"),
+                second.files().get("src/main/resources/wayang/release-manifest.json"));
     }
 
     @Test
