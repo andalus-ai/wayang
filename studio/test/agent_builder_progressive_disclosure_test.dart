@@ -149,9 +149,9 @@ void main() {
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: AgentBuilder(controller: controller))));
     await tester.pumpAndSettle();
     expect(find.text('Knowledge retrieval'), findsOneWidget);
-    expect(find.text('It does not upload or ingest files.'), findsOneWidget);
+    expect(find.textContaining('It does not upload or ingest files.'), findsOneWidget);
 
-    await tester.enterText(find.byKey(const ValueKey('rag-search_docs-knowledge')), 'handbook-v2');
+    await tester.enterText(find.byKey(const ValueKey('rag-search_docs-knowledge-0')), 'handbook-v2');
     await tester.pump();
     var doc = jsonDecode(controller.text) as Map;
     var config = (doc['tools'] as List).single['config'] as Map;
