@@ -90,3 +90,15 @@ this follow-up records the subsequent migration rather than rewriting the
 original raw counts. Feature-owned mappings are covered by
 `studio/test/bpmn_debug_status_test.dart`. The shared compatibility facade is
 retained for any remaining downstream consumers.
+
+
+## M33 follow-up — compact panel label
+
+M33 introduces `WdsPanelSectionLabel` after confirming that the existing
+`WdsSectionHeader` and `WdsInspectorSection` have different layout and
+interaction contracts. The shared compatibility `PanelSectionLabel` now
+adapts to WDS, while the verified BPMN palette/inspector and node-test,
+OpenAPI and SOAP section call sites use the WDS API directly. The historical
+M30 census counts remain unchanged; this follow-up records the subsequent
+migration and does not imply that all feature-local same-named variants were
+consolidated.
