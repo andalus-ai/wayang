@@ -1,0 +1,43 @@
+import 'dart:convert';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:wayang_studio/features/definitions/agent_builder.dart';
+
+void main() {
+  testWidgets('runtime limits are progressively disclosed and retain stored values', (tester) async {
+    final controller = TextEditingController(text: '{"id":"support","name":"Support","model":"provider/model","maxSteps":12,"timeoutSeconds":90}');
+    addTearDown(controller.dispose);
+
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: AgentBuilder(controller: controller))));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('agent-runtime-limits')), findsOneWidget);
+    expect(find.text('Max steps (1-50)'), findsNothing);
+    expect(find.text('Timeout seconds (1-3600)'), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('agent-runtime-limits')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Max steps (1-50)'), findsOneWidget);
+    expect(find.text('Timeout seconds (1-3600)'), findsOneWidget);
+    expect(find.text('12'), findsOneWidget);
+    expect(find.text('90'), findsOneWidget);
+  });
+
+  testWidgets('runtime limits can be changed without discarding unrelated fields', (tester) async {
+    final controller = TextEditingController(text: '{"id":"support","name":"Support","model":"provider/model","custom":{"flag":true}}');
+    addTearDown(controller.dispose);
+
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: AgentBuilder(controller: controller))));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('agent-runtime-limits')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('maxSteps-0')), '18');
+    await tester.pump();
+
+    final doc = Map<String, dynamic>.from((const JsonDecoder().convert(controller.text)) as Map);
+    expect(doc['maxSteps'], 18);
+    expect(doc['custom'], {'flag': true});
+    expect(doc['name'], 'Support');
+  });
+}
