@@ -36,6 +36,9 @@ public final class JdbcReleaseRecordStore implements ReleaseRecordStore {
             List<AgentPackageArtifactCatalog.ArtifactReference> packageArtifacts) {
         java.util.Objects.requireNonNull(record, "record");
         List<AgentPackageArtifactCatalog.ArtifactReference> coordinates = coordinates(packageArtifacts);
+        if (record.agentPackageLockSha256() == null && !coordinates.isEmpty()) {
+            throw new IllegalArgumentException("A release without an Agent Package lock cannot retain package artifacts");
+        }
         String insert = """
                 INSERT INTO wayang_release_record
                     (tenant_id, project_id, release_id, artifact_id, artifact_version,
