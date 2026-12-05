@@ -383,10 +383,19 @@ class _AgentBuilderState extends State<AgentBuilder> {
             value: t.needsApproval,
             onChanged: (on) => update(AgentToolForm(name: t.name, type: t.type, description: t.description, config: t.config, needsApproval: on), rebuild: true),
           ),
-          _ConfigField(
-            key: ValueKey('tool$i-config-$_epoch'),
-            initial: t.config,
-            onValid: (m) => update(AgentToolForm(name: t.name, type: t.type, description: t.description, config: m, needsApproval: t.needsApproval)),
+          ExpansionTile(
+            key: ValueKey('tool$i-advanced-config'),
+            tilePadding: EdgeInsets.zero,
+            childrenPadding: const EdgeInsets.only(top: 4, bottom: 8),
+            title: const Text('Advanced configuration', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+            subtitle: const Text('Connector settings and parameters · JSON', style: TextStyle(fontSize: 11)),
+            children: [
+              _ConfigField(
+                key: ValueKey('tool$i-config-$_epoch'),
+                initial: t.config,
+                onValid: (m) => update(AgentToolForm(name: t.name, type: t.type, description: t.description, config: m, needsApproval: t.needsApproval)),
+              ),
+            ],
           ),
           for (final h in hints) Padding(padding: const EdgeInsets.only(top: 4), child: Text(h, style: const TextStyle(fontSize: 11, color: AppColors.warning))),
         ]),
