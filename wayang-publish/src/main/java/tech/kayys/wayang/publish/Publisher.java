@@ -271,13 +271,10 @@ public final class Publisher {
             if (!(key instanceof String name)) throw new IllegalArgumentException("Agent Package lock has a non-string key");
             lock.put(name, value);
         });
-        if (!"wayang.agent-packages-lock".equals(lock.get("format"))
-                || !(lock.get("formatVersion") instanceof Number version) || version.intValue() != 1
-                || !(lock.get("entries") instanceof List<?>)
-                || !(lock.get("sha256") instanceof String digest) || !digest.matches("[0-9a-f]{64}")) {
-            throw new IllegalArgumentException("agentPackageLock has an unsupported format or is malformed");
-        }
-        return java.util.Collections.unmodifiableMap(new java.util.TreeMap<>(lock));
+        return new java.util.TreeMap<>(
+                tech.kayys.wayang.agent.AgentPackageReleaseDependencyResolver.ReleaseLock.fromDocument(lock).toDocument());
+    }
+
     /**
      * Canonical source-to-runtime provenance record. It intentionally records only
      * inputs that the current workspace and compiler contracts can prove; missing
