@@ -179,6 +179,7 @@ jobs:
       - run: flutter analyze --no-fatal-infos # deprecation/const hints are not failures; warnings and errors are
       - run: flutter test
       - name: Generate WDS legacy census
+        if: always()
         run: |
           mkdir -p build/wds-census
           python3 tool/wds_legacy_census.py --json > build/wds-census/legacy-census.json
