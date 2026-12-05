@@ -154,3 +154,10 @@ M30's merged CI run (47460916213) scanned 186 Dart files and produced 187 raw id
 The first reviewed all-source report is [WDS reviewed legacy census — 2026-12-05](wds-legacy-census-results-2026-12-05.md). It separates actual candidate call sites from declarations, comments, helper functions, token aliases and test-only references. The actionable residual presentation work is narrow: two BPMN debug `StatusPill` calls require explicit semantic status mapping; four shared `PanelSectionLabel` call-shaped uses require comparison with same-named feature-local declarations before deciding whether a shared WDS contract exists. `KpiCard` remains dashboard-owned. Loading/error, confirmation, toast and unsaved-edit helpers remain host/feature-owned because they carry behavior or navigation. `AppRadius` is a token alias, not widget debt.
 
 No compatibility facade is removed in M31. The scan does not resolve Dart imports or dynamic plugin destinations; downstream API compatibility and installed-plugin screens require separate review.
+
+
+## M32 — BPMN debug status badges
+
+The BPMN debug dock now uses `WdsBadge` for the non-persisted test-run banner and both run/test result statuses. The feature owns the explicit mapping: persisted running/waiting/completed/failed/cancelled states map to info/warning/success/danger/neutral; draft test outcomes map known completed/succeeded, waiting and failed values, with unknown/skipped values neutral. This avoids presenting an unrecognized test status as success. Mapping tests cover every persisted state, known test outcomes, unknown outcomes and case-insensitive values.
+
+The BPMN debug screen no longer calls the shared `StatusPill` facade. Runtime status parsing, event subscriptions, test-run lifecycle and debug playback remain feature-owned. No WDS API or runtime behavior was added.
