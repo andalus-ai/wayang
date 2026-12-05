@@ -44,7 +44,11 @@ public interface ReleaseArchiveStore {
             String digest = normalizeDigest(sha256);
             byte[] stored = archives.get(digest);
             if (stored == null) return Optional.empty();
-            verify(digest, stored);
+            try {
+                verify(digest, stored);
+            } catch (IllegalArgumentException corrupted) {
+                throw new IllegalStateException("Stored release archive failed integrity verification", corrupted);
+            }
             return Optional.of(stored.clone());
         }
     }
