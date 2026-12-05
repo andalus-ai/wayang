@@ -66,4 +66,30 @@ void main() {
     expect(find.text('Give your agent a name and choose its model'), findsOneWidget);
   });
 
+  testWidgets('tool JSON configuration is tucked into an advanced section and retains its values', (tester) async {
+    final controller = TextEditingController(text: jsonEncode({
+      'name': 'Support',
+      'model': 'provider/model',
+      'tools': [
+        {'name': 'lookup', 'type': 'http', 'description': 'Look up a record', 'config': {'url': 'https://example.test', 'method': 'GET'}}
+      ]
+    }));
+    addTearDown(controller.dispose);
+    tallViewport(tester);
+
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: AgentBuilder(controller: controller))));
+    await tester.pumpAndSettle();
+
+    final advanced = find.byKey(const ValueKey('tool0-advanced-config'));
+    expect(advanced, findsOneWidget);
+    expect(find.text('Config (JSON; use ${secret:NAME} for credentials)'), findsNothing);
+
+    await tester.tap(advanced);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Config (JSON; use ${secret:NAME} for credentials)'), findsOneWidget);
+    final doc = Map<String, dynamic>.from(jsonDecode(controller.text) as Map);
+    expect((doc['tools'] as List).first['config'], {'url': 'https://example.test', 'method': 'GET'});
+  });
+
 }

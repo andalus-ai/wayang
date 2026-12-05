@@ -58,3 +58,16 @@ editor and do not show agent-only sections. Keep section copy concise and
 describe the actual fields beneath it; do not imply that MCP, knowledge or
 policy capabilities are configured here unless their authoritative editor is
 present.
+
+## Tool configuration disclosure
+
+Each tool keeps its name, connector type, description and human-approval
+requirement visible in the main editor. Connector-specific JSON is placed in a
+collapsed **Advanced configuration** section within that tool card. Expanding
+it reveals the existing JSON editor; this is a presentation change only.
+
+Do not remove or rename configuration keys, infer connector schemas, or
+replace this editor with guessed per-connector fields. Typed configuration
+forms should be introduced only when the connector publishes an authoritative
+schema that Studio can consume. Secrets continue to use supported references,
+never literal credentials.
