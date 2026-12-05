@@ -52,6 +52,10 @@ public interface ReleaseRecordStore {
                 String tenantId, String projectId, String releaseId) {
             return references.getOrDefault(new Key(tenantId, projectId, releaseId), List.of());
         }
+
+        public synchronized int size() {
+            return records.size();
+        }
     }
 
     record Key(String tenantId, String projectId, String releaseId) { }
