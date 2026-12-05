@@ -34,7 +34,7 @@ public final class Studio {
      * but are consumed by the release planner rather than process/agent execution.
      */
     public static Map<String, Object> executable(Map<String, Object> doc) {
-        if (doc == null) return null;
+        if (doc == null || (!doc.containsKey(KEY) && !doc.containsKey("agentPackageDependencies"))) return doc;
         Map<String, Object> copy = new LinkedHashMap<>(doc);
         copy.remove(KEY);
         copy.remove("agentPackageDependencies");
