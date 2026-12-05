@@ -200,6 +200,10 @@ public final class Publisher {
         ReleaseArtifactPomVerifier.verify(generatedPom, verifiedArtifactLock);
         f.put("pom.xml", generatedPom.getBytes(StandardCharsets.UTF_8));
         f.put("src/main/resources/wayang/bundle.json", bundleJson.getBytes(StandardCharsets.UTF_8));
+        Map<String, Object> agentPackageLock = agentPackageLock(bundleJson);
+        if (!agentPackageLock.isEmpty()) {
+            f.put("src/main/resources/wayang/agent-packages.lock.json", Json.write(agentPackageLock).getBytes(StandardCharsets.UTF_8));
+        }
         f.put("src/main/resources/wayang/component-lock.json", componentLock.json().getBytes(StandardCharsets.UTF_8));
         f.put("src/main/resources/wayang/project-dependency-graph.json", dependencyGraph.json().getBytes(StandardCharsets.UTF_8));
         f.put("src/main/resources/wayang/artifact-lock.json", artifactLock.json().getBytes(StandardCharsets.UTF_8));
@@ -239,6 +243,9 @@ public final class Publisher {
         meta.put("projectDependencyGraphSha256", dependencyGraph.sha256());
         meta.put("artifacts", artifactLock.artifacts().stream().map(ReleaseArtifactCatalog.Artifact::artifactId).toList());
         meta.put("artifactLockSha256", artifactLock.sha256());
+        if (!agentPackageLock.isEmpty()) {
+            meta.put("agentPackageLockSha256", agentPackageLock.get("sha256"));
+        }
         meta.put("connectors", new ArrayList<>(used));
         meta.put("triggers", bundle.triggers().stream().map(ReleaseBundle.Trigger::id).toList());
         f.put("src/main/resources/wayang/release.json", Json.write(meta).getBytes(StandardCharsets.UTF_8));
@@ -252,6 +259,25 @@ public final class Publisher {
     }
 
 
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> agentPackageLock(String bundleJson) {
+        Object parsed = Json.read(bundleJson);
+        if (!(parsed instanceof Map<?, ?> bundle) || bundle.get("agentPackageLock") == null) return Map.of();
+        if (!(bundle.get("agentPackageLock") instanceof Map<?, ?> raw)) {
+            throw new IllegalArgumentException("agentPackageLock must be an object");
+        }
+        Map<String, Object> lock = new java.util.TreeMap<>();
+        raw.forEach((key, value) -> {
+            if (!(key instanceof String name)) throw new IllegalArgumentException("Agent Package lock has a non-string key");
+            lock.put(name, value);
+        });
+        if (!"wayang.agent-packages-lock".equals(lock.get("format"))
+                || !(lock.get("formatVersion") instanceof Number version) || version.intValue() != 1
+                || !(lock.get("entries") instanceof List<?>)
+                || !(lock.get("sha256") instanceof String digest) || !digest.matches("[0-9a-f]{64}")) {
+            throw new IllegalArgumentException("agentPackageLock has an unsupported format or is malformed");
+        }
+        return java.util.Collections.unmodifiableMap(new java.util.TreeMap<>(lock));
     /**
      * Canonical source-to-runtime provenance record. It intentionally records only
      * inputs that the current workspace and compiler contracts can prove; missing

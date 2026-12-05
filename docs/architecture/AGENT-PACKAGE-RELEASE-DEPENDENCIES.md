@@ -39,6 +39,26 @@ A published definition may declare an optional top-level `agentPackageDependenci
 
 The resolver does not query a network, download or install packages, execute code, grant permissions, deploy agents or retain artifacts. Callers must authorize the tenant/project before invoking it.
 
+## M1.10.3 release export integration
+
+The release planner now supports an opt-in integration configured through
+`ReleaseService.withAgentPackageDependencyResolution(installedAgentStore, artifactCatalog, trustPolicy)`.
+
+- It scans only published definition documents already selected for the release.
+- It qualifies dependency aliases by definition kind and ID, since aliases are local to each definition.
+- It reads installations through the tenant/project-scoped `InstalledAgentStore.list(tenantId, projectId)`.
+- It resolves exact installation locks and verifies all root/transitive coordinates against the immutable artifact catalog.
+- It adds `agentPackageLock` to the workspace bundle and recomputes the bundle SHA-256/HMAC before passing the bundle to the publisher.
+- The publisher emits `src/main/resources/wayang/agent-packages.lock.json` and records its digest in `wayang/release.json`.
+
+When declarations are present but the release service has not been configured with the installed-agent store, artifact catalog and current-trust policy, release generation fails closed. Releases without declarations preserve their previous behavior.
+
+The Maven `src/main/resources/wayang/artifact-lock.json` is still generated independently and is not modified by this feature.
+
+The REST `ReleaseConfig` now creates JDBC-backed installed-agent and artifact-catalog adapters when an operator-provided CDI `AgentPackageTrustStore` bean is available. It checks the receipt's publisher/key identity, current validity/revocation, package namespace and public-key fingerprint before allowing a release. If no trust-store bean is present, declarations fail closed. Durable trust administration and trust-store persistence remain operator/platform responsibilities.
+
+Durable release records and release-owned reference retention are not part of this increment.
+
 ## Deliberate boundaries
 
 - Installed packages not explicitly declared are excluded.

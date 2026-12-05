@@ -20,7 +20,7 @@ public record AgentPackageDependencyDeclaration(
         String interfaceId) {
 
     public AgentPackageDependencyDeclaration {
-        require(alias, "alias", 128);
+        require(alias, "alias", 384);
         require(installationId, "installationId", 128);
         require(packageId, "packageId", 256);
         require(versionRange, "versionRange", 128);

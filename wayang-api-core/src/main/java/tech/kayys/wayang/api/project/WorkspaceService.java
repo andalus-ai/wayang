@@ -49,6 +49,15 @@ public final class WorkspaceService {
     public String signRelease(byte[] zip) {
         return signingKey == null ? null : WorkspaceBundle.releaseSignature(zip, signingKey);
     }
+
+    /** Recompute bundle integrity after a release planner adds signed dependency metadata. */
+    public void refreshIntegrity(Map<String, Object> bundle) {
+        if (bundle == null) throw new IllegalArgumentException("bundle is required");
+        Map<String, Object> integrity = new LinkedHashMap<>();
+        integrity.put("sha256", WorkspaceBundle.sha256(bundle));
+        if (signingKey != null) integrity.put("hmac", WorkspaceBundle.hmac(bundle, signingKey));
+        bundle.put("integrity", integrity);
+    }
     private final Clock clock;
 
     public WorkspaceService(WayangApi api, TriggerService triggers, ConfigService config, SecretService secrets, byte[] signingKey,
