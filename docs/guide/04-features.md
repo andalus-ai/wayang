@@ -42,7 +42,8 @@ mindmap
 | DMN tables and graphs, hit policies, aggregators | tested with `POST /tools/decision-test` | [STUDIO-DMN](../STUDIO-DMN.md) |
 | EIP pipelines and the declarative mapper | pattern catalog mapped to steps | [EIP](../EIP.md) |
 | Agent specs and `AgentTemplate` | tools are connectors | [STUDIO-AGENTS](../STUDIO-AGENTS.md) |
-| Starter templates | `GET /templates`, `POST /templates/{id}/instantiate` (dry run first); for example `assistant-telegram`, `knowledge-assistant` | [API](../API.md) |
+| Starter templates | `GET /templates`, `POST /templates/{id}/instantiate` (dry run first); for example `assistant-telegram`, `knowledge-assistant`; a searchable gallery in Studio | [API](../API.md), [STUDIO-MODES](../STUDIO-MODES.md) |
+| Workspace modes and onboarding | Agent builder, Process & decisions, Integration (EIP) or Everything filter the sections; a per-mode first-run guide; an agent task picks a saved agent from any project | [STUDIO-MODES](../STUDIO-MODES.md) |
 | Live validation, schema-generated inspector, auto layout | the palette and forms come from `GET /catalog/nodes` | [STUDIO-CANVAS](../STUDIO-CANVAS.md) |
 
 ## Run

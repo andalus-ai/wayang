@@ -25,6 +25,7 @@ class ProjectDependencyGraphReferencesTest {
     private static Map<String, Object> bundle(boolean includeSkill) {
         Map<String, Object> root = (Map<String, Object>) Json.read(PublishTest.bundle(false, true, "References"));
         List<Object> definitions = (List<Object>) root.get("definitions");
+        definitions.removeIf(d -> d instanceof Map<?, ?> x && "AGENT".equals(x.get("kind"))); // this test defines its own helper
 
         Map<String, Object> agent = new LinkedHashMap<>();
         agent.put("id", "helper");
@@ -33,13 +34,14 @@ class ProjectDependencyGraphReferencesTest {
         agent.put("systemPrompt", "Help the user.");
         agent.put("skills", List.of("triage"));
         agent.put("tools", List.of(Map.of("name", "lookup", "type", "http",
-                "description", "Look up a record", "config", Map.of("token", "${secret:LOOKUP_TOKEN}"))));
+                "description", "Look up a record", "config", Map.of("token", "${secret:LOOKUP_TOKEN}")),
+                Map.of("name", "draw", "type", "image-generate", "config", Map.of("model", "m", "apiKey", "${secret:LOOKUP_TOKEN}"))));
         definitions.add(Map.of("kind", "AGENT", "id", "helper", "publishedVersion", 2, "document", agent));
 
         if (includeSkill) {
             Map<String, Object> skill = Map.of("id", "triage", "name", "Triage",
                     "instructions", "Classify the incoming request.",
-                    "tools", List.of(Map.of("name", "ping", "type", "http")));
+                    "tools", List.of(Map.of("name", "ping", "type", "http"), Map.of("name", "draw", "type", "image-generate")));
             definitions.add(Map.of("kind", "SKILL", "id", "triage", "publishedVersion", 3, "document", skill));
         }
         ProcessModel automation = ProcessModel.builder("automation").name("Automation").start("start")
@@ -89,14 +91,14 @@ class ProjectDependencyGraphReferencesTest {
             Map<?, ?> ref = (Map<?, ?>) value;
             return "helper".equals(ref.get("from")) && "AGENT_TOOL".equals(ref.get("type"))
                     && "http".equals(ref.get("to")) && "CONNECTOR_TYPE".equals(ref.get("toKind"))
-                    && "lookup".equals(ref.get("tool"));
+                    && "lookup".equals(ref.get("binding"));
         }), external.toString());
         assertTrue(((List<?>) graph.get("unresolvedReferences")).isEmpty());
 
         List<?> components = (List<?>) graph.get("components");
-        String httpComponent = components.stream().map(value -> (Map<?, ?>) value)
+        String imageComponent = components.stream().map(value -> (Map<?, ?>) value)
                 .filter(component -> "CONNECTOR".equals(component.get("kind"))
-                        && String.valueOf(component.get("id")).endsWith(".http"))
+                        && String.valueOf(component.get("id")).endsWith(".image-generate"))
                 .map(component -> String.valueOf(component.get("id"))).findFirst().orElseThrow();
         List<?> definitions = (List<?>) graph.get("definitions");
         Map<?, ?> helper = definitions.stream().map(value -> (Map<?, ?>) value)
@@ -105,8 +107,8 @@ class ProjectDependencyGraphReferencesTest {
         Map<?, ?> skill = definitions.stream().map(value -> (Map<?, ?>) value)
                 .filter(value -> "SKILL".equals(value.get("kind")) && "triage".equals(value.get("id")))
                 .findFirst().orElseThrow();
-        assertTrue(((List<?>) helper.get("componentRoots")).contains(httpComponent));
-        assertTrue(((List<?>) skill.get("componentRoots")).contains(httpComponent));
+        assertTrue(((List<?>) helper.get("componentRoots")).contains(imageComponent));
+        assertTrue(((List<?>) skill.get("componentRoots")).contains(imageComponent));
 
         String serialized = Json.write(graph);
         assertFalse(serialized.contains("LOOKUP_TOKEN"));

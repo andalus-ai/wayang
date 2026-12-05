@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/widgets.dart';
 import '../../design_system/wds.dart';
 import '../../data/api_client.dart';
+import '../../data/studio_modes.dart';
 import '../../data/workspace_model.dart';
 import '../../providers/app_providers.dart';
 import 'report_view.dart';
@@ -26,9 +27,13 @@ class _TemplateGalleryState extends ConsumerState<TemplateGallery> {
   final Map<String, bool> _flags = {};
   ImportReport? _report;
   bool _busy = false;
+  final _search = TextEditingController();
+  String? _category;
+  bool _showAll = false;
 
   @override
   void dispose() {
+    _search.dispose();
     for (final c in _text.values) {
       c.dispose();
     }
@@ -86,6 +91,7 @@ class _TemplateGalleryState extends ConsumerState<TemplateGallery> {
   @override
   Widget build(BuildContext context) {
     final templates = ref.watch(templatesProvider);
+    final mode = ref.watch(effectiveModeProvider);
     return WdsSurface(padding: EdgeInsets.zero,
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -97,16 +103,76 @@ class _TemplateGalleryState extends ConsumerState<TemplateGallery> {
             error: (e, _) => Text(errText(e)),
             data: (list) {
               if (list.isEmpty) return const WdsEmptyState(icon: Icons.dashboard_customize_outlined, title: 'No templates available', description: 'This server offers no templates (its profile has no agents).');
+              final shown = filterTemplates(list, query: _search.text, category: _category, mode: mode, showAll: _showAll);
+              final hidden = _showAll ? 0 : hiddenByMode(list, query: _search.text, category: _category, mode: mode);
               final t = list.where((x) => x.id == _selected).firstOrNull;
               return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Wrap(spacing: 8, runSpacing: 8, children: [
-                  for (final x in list) ChoiceChip(label: Text(x.name), selected: x.id == _selected, onSelected: (_) => _select(x)),
+                TextField(
+                  key: const ValueKey('template-search'),
+                  controller: _search,
+                  decoration: const InputDecoration(isDense: true, prefixIcon: Icon(Icons.search_rounded), hintText: 'Search templates'),
+                  onChanged: (_) => setState(() {}),
+                ),
+                const SizedBox(height: 8),
+                Wrap(spacing: 8, runSpacing: 4, children: [
+                  ChoiceChip(key: const ValueKey('template-cat-all'), label: const Text('All'), selected: _category == null, onSelected: (_) => setState(() => _category = null)),
+                  for (final c in templateCategories(list))
+                    ChoiceChip(key: ValueKey('template-cat-$c'), label: Text(c), selected: _category == c, onSelected: (_) => setState(() => _category = _category == c ? null : c)),
                 ]),
+                if (mode != StudioMode.all && (hidden > 0 || _showAll))
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton(
+                      key: const ValueKey('template-show-all'),
+                      onPressed: () => setState(() => _showAll = !_showAll),
+                      child: Text(_showAll ? 'Only templates for ${mode.label}' : 'Showing templates for ${mode.label}. Show $hidden more'),
+                    ),
+                  ),
+                const SizedBox(height: 8),
+                if (shown.isEmpty)
+                  const WdsEmptyState(icon: Icons.search_off_rounded, title: 'No template matches', description: 'Clear the search or the category.')
+                else
+                  Wrap(spacing: 10, runSpacing: 10, children: [for (final x in shown) _card(x, x.id == _selected)]),
                 if (t != null) ..._form(t),
               ]);
             },
           ),
         ]),
+      ),
+    );
+  }
+
+  Widget _card(TemplateInfo x, bool selected) {
+    final scheme = Theme.of(context).colorScheme;
+    return SizedBox(
+      width: 280,
+      child: Semantics(
+        button: true,
+        selected: selected,
+        label: x.name,
+        child: InkWell(
+          key: ValueKey('template-${x.id}'),
+          borderRadius: BorderRadius.circular(12),
+          onTap: () => _select(x),
+          child: Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: selected ? scheme.primary : scheme.outlineVariant, width: selected ? 1.6 : 1),
+            ),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(x.name, style: const TextStyle(fontWeight: FontWeight.w700)),
+              const SizedBox(height: 4),
+              Text(x.description, maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12)),
+              const SizedBox(height: 8),
+              Wrap(spacing: 6, runSpacing: 4, children: [
+                WdsBadge(label: templateCategory(x), dense: true),
+                if (x.secrets.isNotEmpty) WdsBadge(label: '${x.secrets.length} secret${x.secrets.length == 1 ? '' : 's'}', tone: WdsBadgeTone.warning, dense: true, icon: Icons.key_rounded),
+                WdsBadge(label: '${x.params.length} option${x.params.length == 1 ? '' : 's'}', dense: true),
+              ]),
+            ]),
+          ),
+        ),
       ),
     );
   }

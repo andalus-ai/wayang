@@ -38,6 +38,8 @@ public final class JdbcGraphStore implements GraphStore {
             "entity_type, canonical_name, aliases_json, properties_json";
     private static final String RELATIONSHIP_COLUMNS =
             "from_entity_id, predicate, to_entity_id, properties_json, confidence";
+    private static final int MAX_TRAVERSAL_CANDIDATES = 10_000;
+    private static final int TRAVERSAL_PAGE_SIZE = 128;
 
     private final DataSource dataSource;
 
@@ -139,6 +141,7 @@ public final class JdbcGraphStore implements GraphStore {
             Set<String> visited = new LinkedHashSet<>();
             ArrayDeque<Visit> queue = new ArrayDeque<>();
             boolean truncated = false;
+            int scannedCandidates = 0;
             for (String seed : query.seedEntityIds().stream().sorted().toList()) {
                 Optional<KnowledgeEntity> entity = findEntity(connection, query.tenantId(),
                         query.collectionId(), seed, false);
@@ -155,31 +158,52 @@ public final class JdbcGraphStore implements GraphStore {
             while (!queue.isEmpty() && !truncated) {
                 Visit current = queue.removeFirst();
                 if (current.depth() >= query.maxDepth()) continue;
-                int remaining = query.maxEdges() - foundRelationships.size();
-                List<String> edgeIds = adjacentIds(connection, query, current.entityId(), remaining + 1, foundRelationships.keySet());
-                if (edgeIds.size() > remaining) {
-                    edgeIds = edgeIds.subList(0, remaining);
-                    truncated = true;
-                }
-                for (String edgeId : edgeIds) {
-                    Optional<KnowledgeRelationship> found = findRelationship(connection,
-                            query.tenantId(), query.collectionId(), edgeId, false);
-                    if (found.isEmpty()) continue;
-                    KnowledgeRelationship edge = found.get();
-                    if (!policy.allowRelationship(edge)) continue;
-                    String next = nextEntity(edge, current.entityId(), query.direction());
-                    Optional<KnowledgeEntity> nextEntity = findEntity(connection,
-                            query.tenantId(), query.collectionId(), next, false);
-                    if (nextEntity.isEmpty() || !policy.allowEntity(nextEntity.get())) continue;
-                    foundRelationships.putIfAbsent(edge.id(), edge);
-                    if (!visited.contains(next)) {
-                        if (foundEntities.size() >= query.maxNodes()) {
+                String afterId = null;
+                boolean exhausted = false;
+                while (!exhausted && !truncated) {
+                    int pageSize = Math.min(TRAVERSAL_PAGE_SIZE,
+                            MAX_TRAVERSAL_CANDIDATES - scannedCandidates);
+                    if (pageSize <= 0) {
+                        throw new tech.kayys.wayang.rag.RagException(
+                                "graph traversal resource budget exceeded");
+                    }
+                    List<String> edgeIds = adjacentIds(connection, query, current.entityId(), afterId, pageSize);
+                    if (edgeIds.isEmpty()) break;
+                    exhausted = edgeIds.size() < pageSize;
+                    for (String edgeId : edgeIds) {
+                        scannedCandidates++;
+                        afterId = edgeId;
+                        Optional<KnowledgeRelationship> found = findRelationship(connection,
+                                query.tenantId(), query.collectionId(), edgeId, false);
+                        if (found.isEmpty()) continue;
+                        KnowledgeRelationship edge = found.get();
+                        if (!policy.allowRelationship(edge)) continue;
+                        String next = nextEntity(edge, current.entityId(), query.direction());
+                        Optional<KnowledgeEntity> nextEntity = findEntity(connection,
+                                query.tenantId(), query.collectionId(), next, false);
+                        if (nextEntity.isEmpty() || !policy.allowEntity(nextEntity.get())) continue;
+                        if (foundRelationships.containsKey(edge.id())) continue;
+                        if (foundRelationships.size() >= query.maxEdges()) {
                             truncated = true;
                             break;
                         }
-                        visited.add(next);
-                        foundEntities.put(next, nextEntity.get());
-                        queue.addLast(new Visit(next, current.depth() + 1));
+                        if (!visited.contains(next) && foundEntities.size() >= query.maxNodes()) {
+                            truncated = true;
+                            break;
+                        }
+                        foundRelationships.put(edge.id(), edge);
+                        if (visited.add(next)) {
+                            foundEntities.put(next, nextEntity.get());
+                            queue.addLast(new Visit(next, current.depth() + 1));
+                        }
+                    }
+                    if (!exhausted && scannedCandidates >= MAX_TRAVERSAL_CANDIDATES) {
+                        // Distinguish an exactly-full final page from work that remains beyond the hard scan cap.
+                        if (!adjacentIds(connection, query, current.entityId(), afterId, 1).isEmpty()) {
+                            throw new tech.kayys.wayang.rag.RagException(
+                                    "graph traversal resource budget exceeded");
+                        }
+                        exhausted = true;
                     }
                 }
             }
@@ -188,8 +212,8 @@ public final class JdbcGraphStore implements GraphStore {
         });
     }
 
-    private static List<String> adjacentIds(Connection connection, GraphQuery query, String entityId, int limit,
-            Set<String> excludedIds) throws SQLException {
+    private static List<String> adjacentIds(
+            Connection connection, GraphQuery query, String entityId, String afterId, int limit) throws SQLException {
         String predicate = query.predicates().isEmpty() ? "" : " AND predicate IN ("
                 + String.join(",", java.util.Collections.nCopies(query.predicates().size(), "?")) + ")";
         String direction = switch (query.direction()) {
@@ -197,10 +221,9 @@ public final class JdbcGraphStore implements GraphStore {
             case INCOMING -> "to_entity_id = ?";
             case BOTH -> "(from_entity_id = ? OR to_entity_id = ?)";
         };
-        String excluded = excludedIds.isEmpty() ? "" : " AND relationship_id NOT IN ("
-                + String.join(",", java.util.Collections.nCopies(excludedIds.size(), "?")) + ")";
+        String cursor = afterId == null ? "" : " AND relationship_id > ?";
         String sql = "SELECT relationship_id FROM wayang_kg_relationship WHERE tenant_id = ?"
-                + " AND collection_id = ? AND " + direction + predicate + excluded
+                + " AND collection_id = ? AND " + direction + predicate + cursor
                 + " ORDER BY relationship_id LIMIT ?";
         try (PreparedStatement statement = connection.prepareStatement(sql)) {
             int index = 1;
@@ -209,7 +232,7 @@ public final class JdbcGraphStore implements GraphStore {
             statement.setString(index++, entityId);
             if (query.direction() == GraphQuery.Direction.BOTH) statement.setString(index++, entityId);
             for (String value : query.predicates().stream().sorted().toList()) statement.setString(index++, value);
-            for (String value : excludedIds.stream().sorted().toList()) statement.setString(index++, value);
+            if (afterId != null) statement.setString(index++, afterId);
             statement.setInt(index, Math.max(1, limit));
             List<String> ids = new ArrayList<>();
             try (ResultSet result = statement.executeQuery()) {

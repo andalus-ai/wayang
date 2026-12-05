@@ -56,6 +56,8 @@ class PublishTest {
             ProcessModel a = ProcessModel.builder("ask").name("Ask").start("s").task("think", ElementType.AGENT_TASK, Map.of("agent", "helper"))
                     .end("e").flow("s", "think").flow("think", "e").build();
             defs.add(Map.of("kind", "PROCESS", "id", "ask-1", "publishedVersion", 1, "document", ProcessMaps.toMap(a)));
+            // the agent the process runs must be in the bundle (a missing required reference fails the release); tests that need a richer one replace it
+            defs.add(Map.of("kind", "AGENT", "id", "helper", "publishedVersion", 1, "document", Map.of("id", "helper", "model", "ollama/x")));
         }
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("format", "wayang.workspace");
@@ -709,6 +711,7 @@ class PublishTest {
     @SuppressWarnings("unchecked")
     void aConnectorOnlyAnAgentToolUsesIsStillWiredIn() {
         Map<String, Object> m = (Map<String, Object>) Json.read(bundle(false, true, "Tools"));
+        ((List<Object>) m.get("definitions")).removeIf(d -> d instanceof Map<?, ?> x && "AGENT".equals(x.get("kind")));
         ((List<Object>) m.get("definitions")).add(Map.of("kind", "AGENT", "id", "helper", "publishedVersion", 1, "document", Map.of("id", "helper", "model", "ollama/x",
                 "tools", List.of(Map.of("name", "lookup", "type", "http", "config", Map.of("url", "https://example.com/"))))));
         var p = Publisher.generate(Json.write(m), OPTS);
@@ -722,6 +725,7 @@ class PublishTest {
     void aConnectorOnlyASkillsToolUsesIsWiredInAndBringsItsModule() {
         Map<String, Object> m = (Map<String, Object>) Json.read(bundle(false, true, "Skilled"));
         List<Object> defs = (List<Object>) m.get("definitions");
+        defs.removeIf(d -> d instanceof Map<?, ?> x && "AGENT".equals(x.get("kind")));
         defs.add(Map.of("kind", "SKILL", "id", "ops", "publishedVersion", 1, "document", Map.of("id", "ops", "instructions", "Tell the team.",
                 "tools", List.of(Map.of("name", "tell", "type", "slack", "config", Map.of("botToken", "${secret:SLACK_BOT_TOKEN}")),
                         Map.of("name", "draw", "type", "image-generate", "config", Map.of("model", "m", "apiKey", "${secret:IMAGE_API_KEY}"))))));

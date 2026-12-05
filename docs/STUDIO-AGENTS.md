@@ -4,6 +4,7 @@ The **Agents** and **Skills** screens have a **Form** view next to the JSON view
 every form edit rewrites it, keys the form does not know are kept, and a change made in the JSON view or by opening another definition refills the form.
 Nothing is sent anywhere until you use Save draft, Validate or Publish, and the server's validation is authoritative.
 
+Modes, the template gallery and using a saved agent from a process are in [STUDIO-MODES](STUDIO-MODES.md).
 The concept (connectors as tools, skills, release packaging, what is still planned) is in
 [AGENT-TOOLS-SKILLS-AND-RELEASE](architecture/AGENT-TOOLS-SKILLS-AND-RELEASE.md).
 
