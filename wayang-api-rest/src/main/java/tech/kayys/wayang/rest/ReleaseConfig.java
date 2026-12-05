@@ -19,6 +19,7 @@ import tech.kayys.wayang.api.WayangApi;
 import tech.kayys.wayang.agent.AgentPackageTrustStore;
 import tech.kayys.wayang.store.jdbc.JdbcAgentPackageArtifactCatalog;
 import tech.kayys.wayang.store.jdbc.JdbcInstalledAgentStore;
+import tech.kayys.wayang.store.jdbc.JdbcReleaseRecordStore;
 
 /** Release generation (the second phase: from a designed project to a standalone or service project). {@code wayang.release.wayang-version} is the Wayang version the generated pom depends on. */
 @ApplicationScoped
@@ -48,13 +49,16 @@ public class ReleaseConfig {
     public synchronized ReleaseService service() {
         if (service == null) {
             service = new ReleaseService(workspace.service(), api, wayangVersion);
-            if (packageTrustStores.isResolvable() && dataSources.isResolvable()) {
-                AgentPackageTrustStore trustStore = packageTrustStores.get();
+            if (dataSources.isResolvable()) {
                 DataSource dataSource = dataSources.get();
-                service.withAgentPackageDependencyResolution(
-                        new JdbcInstalledAgentStore(dataSource),
-                        new JdbcAgentPackageArtifactCatalog(dataSource),
-                        installed -> currentlyTrusted(installed, trustStore));
+                service.withReleaseRecordStore(new JdbcReleaseRecordStore(dataSource));
+                if (packageTrustStores.isResolvable()) {
+                    AgentPackageTrustStore trustStore = packageTrustStores.get();
+                    service.withAgentPackageDependencyResolution(
+                            new JdbcInstalledAgentStore(dataSource),
+                            new JdbcAgentPackageArtifactCatalog(dataSource),
+                            installed -> currentlyTrusted(installed, trustStore));
+                }
             }
             if (privateKeyFile.isPresent() != publicKeyFile.isPresent()) {
                 throw new IllegalStateException("Set both wayang.release.signing-private-key-file and wayang.release.signing-public-key-file, or neither");
