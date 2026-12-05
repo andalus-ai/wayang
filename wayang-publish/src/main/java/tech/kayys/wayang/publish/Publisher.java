@@ -265,7 +265,7 @@ public final class Publisher {
         if (!(bundle.get("agentPackageLock") instanceof Map<?, ?> raw)) {
             throw new IllegalArgumentException("agentPackageLock must be an object");
         }
-        Map<String, Object> lock = new LinkedHashMap<>();
+        Map<String, Object> lock = new java.util.TreeMap<>();
         raw.forEach((key, value) -> {
             if (!(key instanceof String name)) throw new IllegalArgumentException("Agent Package lock has a non-string key");
             lock.put(name, value);
