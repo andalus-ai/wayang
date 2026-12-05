@@ -21,6 +21,8 @@ import '../runs/runs_screen.dart';
 import '../channels/channels_screen.dart';
 import '../mapper/mapper_screen.dart';
 import 'mode_picker.dart';
+import 'workspace_project_switcher.dart';
+
 import '../mcp/mcp_screen.dart';
 import '../secrets/secrets_screen.dart';
 import '../workspace/config_screen.dart';
@@ -109,10 +111,12 @@ class AppShell extends ConsumerWidget {
     final effectiveIndex = selectedIndex >= 0 ? selectedIndex : 0;
 
     final width = MediaQuery.sizeOf(context).width;
-    final extended = width >= 1200;
     final compact = width < 820;
+    final sidebarExpanded = ref.watch(sidebarExpandedProvider);
+    final extended = width >= 1200 && sidebarExpanded;
 
     ref.listen<StudioMode?>(studioModeProvider, (_, next) => writePreference(studioModePreferenceKey, next?.name));
+    ref.listen<bool>(sidebarExpandedProvider, (_, next) => writePreference(sidebarExpandedPreferenceKey, next ? 'true' : 'false'));
     ref.listen<Set<String>>(unsavedEditorsProvider, (_, next) => setBrowserCloseGuard(hasUnsaved(next)));
     final goTo = [for (final n in navItems) GoToEntry(n.key, n.label, n.icon)];
     void openGoTo() => showGoTo(context, ref, goTo);
@@ -141,7 +145,15 @@ class AppShell extends ConsumerWidget {
           Expanded(
             child: Column(
               children: [
-                _TopBar(title: navItems[effectiveIndex].label, onGoTo: openGoTo),
+                _TopBar(
+                  title: navItems[effectiveIndex].label,
+                  onGoTo: openGoTo,
+                  compact: compact,
+                  sidebarExpanded: sidebarExpanded,
+                  navigationItems: navItems,
+                  onNavigate: (key) => ref.read(selectedNavKeyProvider.notifier).state = key,
+                  onToggleSidebar: () => ref.read(sidebarExpandedProvider.notifier).state = !sidebarExpanded,
+                ),
                 Expanded(
                   child: IndexedStack(
                     index: effectiveIndex,
@@ -174,13 +186,25 @@ class AppShell extends ConsumerWidget {
 List<String> compactKeys(StudioMode mode) => ['dashboard', mode.startKey ?? 'bpmn', 'runs', 'tasks', 'settings'];
 
 class _TopBar extends ConsumerWidget {
-  const _TopBar({required this.title, required this.onGoTo});
+  const _TopBar({
+    required this.title,
+    required this.onGoTo,
+    required this.compact,
+    required this.sidebarExpanded,
+    required this.navigationItems,
+    required this.onNavigate,
+    required this.onToggleSidebar,
+  });
   final String title;
   final VoidCallback onGoTo;
+  final bool compact;
+  final bool sidebarExpanded;
+  final List<_NavItem> navigationItems;
+  final ValueChanged<String> onNavigate;
+  final VoidCallback onToggleSidebar;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final project = ref.watch(activeProjectIdProvider);
     final themeMode = ref.watch(themeModeProvider);
 
     return Container(
@@ -191,6 +215,29 @@ class _TopBar extends ConsumerWidget {
       ),
       child: Row(
         children: [
+          if (!compact && MediaQuery.sizeOf(context).width >= 1200)
+            IconButton(
+              tooltip: sidebarExpanded ? 'Collapse sidebar' : 'Expand sidebar',
+              icon: Icon(sidebarExpanded ? Icons.left_panel_close_rounded : Icons.left_panel_open_rounded),
+              onPressed: onToggleSidebar,
+            ),
+          if (compact)
+            PopupMenuButton<String>(
+              tooltip: 'All sections',
+              icon: const Icon(Icons.menu_rounded),
+              onSelected: onNavigate,
+              itemBuilder: (context) => [
+                for (final item in navigationItems)
+                  PopupMenuItem<String>(
+                    value: item.key,
+                    child: Row(children: [
+                      Icon(item.icon, size: 18),
+                      const SizedBox(width: 12),
+                      Expanded(child: Text(item.label)),
+                    ]),
+                  ),
+              ],
+            ),
           Flexible(
             child: Text(
               title,
@@ -203,9 +250,10 @@ class _TopBar extends ConsumerWidget {
           const ModeMenuButton(),
           const SizedBox(width: 10),
           if (MediaQuery.sizeOf(context).width >= 680)
-            Flexible(
-              child: _EnvPill(
-                label: project == null ? 'All projects' : 'Project: $project',
+            const Flexible(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: 240),
+                child: WorkspaceProjectSwitcher(),
               ),
             ),
           const Spacer(),
@@ -230,17 +278,3 @@ class _TopBar extends ConsumerWidget {
   }
 }
 
-class _EnvPill extends StatelessWidget {
-  const _EnvPill({required this.label});
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return WdsBadge(
-      label: label,
-      tone: WdsBadgeTone.neutral,
-      dense: true,
-      icon: Icons.folder_open_outlined,
-    );
-  }
-}
