@@ -246,7 +246,7 @@ class _TopBar extends ConsumerWidget {
             ),
           ),
           const SizedBox(width: 10),
-          const ModeMenuButton(),
+          ModeMenuButton(compact: MediaQuery.sizeOf(context).width < 480),
           const SizedBox(width: 10),
           if (MediaQuery.sizeOf(context).width >= 680)
             const Flexible(
@@ -257,20 +257,42 @@ class _TopBar extends ConsumerWidget {
             ),
           const Spacer(),
           IconButton(tooltip: 'Go to… (Ctrl/Cmd+K)', onPressed: onGoTo, icon: const Icon(Icons.search_rounded)),
-          Builder(builder: (context) {
-            final caught = ref.watch(lastErrorProvider);
-            return IconButton(
-              tooltip: caught == null ? 'Send feedback' : 'Something went wrong: report it',
-              icon: Icon(caught == null ? Icons.feedback_outlined : Icons.report_problem_rounded, size: 19, color: caught == null ? null : AppColors.danger),
-              onPressed: () => showFeedbackDialog(context, error: caught),
-            );
-          }),
-          IconButton(
-            tooltip: 'Toggle theme',
-            icon: Icon(themeMode == ThemeMode.dark ? Icons.dark_mode_rounded : Icons.light_mode_rounded, size: 19),
-            onPressed: () => ref.read(themeModeProvider.notifier).state =
-                themeMode == ThemeMode.dark ? ThemeMode.light : ThemeMode.dark,
-          ),
+          if (MediaQuery.sizeOf(context).width < 480)
+            PopupMenuButton<String>(
+              tooltip: 'More options',
+              icon: const Icon(Icons.more_horiz_rounded),
+              onSelected: (value) {
+                if (value == 'feedback') {
+                  showFeedbackDialog(context, error: ref.read(lastErrorProvider));
+                } else if (value == 'theme') {
+                  ref.read(themeModeProvider.notifier).state =
+                      themeMode == ThemeMode.dark ? ThemeMode.light : ThemeMode.dark;
+                }
+              },
+              itemBuilder: (context) => [
+                const PopupMenuItem(value: 'feedback', child: Text('Send feedback')),
+                PopupMenuItem(
+                  value: 'theme',
+                  child: Text(themeMode == ThemeMode.dark ? 'Switch to light theme' : 'Switch to dark theme'),
+                ),
+              ],
+            )
+          else ...[
+            Builder(builder: (context) {
+              final caught = ref.watch(lastErrorProvider);
+              return IconButton(
+                tooltip: caught == null ? 'Send feedback' : 'Something went wrong: report it',
+                icon: Icon(caught == null ? Icons.feedback_outlined : Icons.report_problem_rounded, size: 19, color: caught == null ? null : AppColors.danger),
+                onPressed: () => showFeedbackDialog(context, error: caught),
+              );
+            }),
+            IconButton(
+              tooltip: 'Toggle theme',
+              icon: Icon(themeMode == ThemeMode.dark ? Icons.dark_mode_rounded : Icons.light_mode_rounded, size: 19),
+              onPressed: () => ref.read(themeModeProvider.notifier).state =
+                  themeMode == ThemeMode.dark ? ThemeMode.light : ThemeMode.dark,
+            ),
+          ],
         ],
       ),
     );
