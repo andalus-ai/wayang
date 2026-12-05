@@ -66,8 +66,11 @@ class DashboardScreen extends ConsumerWidget {
     final connection = firstError != null && needsSettings(firstError);
 
     return Padding(
-      padding: const EdgeInsets.all(20),
-      child: RefreshIndicator(
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 22),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1480),
+          child: RefreshIndicator(
         onRefresh: () async {
           _refresh(ref);
           await Future.wait([
@@ -399,6 +402,7 @@ class DashboardScreen extends ConsumerWidget {
               ),
             ),
           ],
+          ),
         ),
       ),
     );

@@ -13,11 +13,13 @@ class WdsNavigationItem {
     required this.key,
     required this.label,
     required this.icon,
+    this.group,
   });
 
   final String key;
   final String label;
   final IconData icon;
+  final String? group;
 }
 
 /// Responsive side navigation for desktop and tablet application shells.
@@ -110,13 +112,33 @@ class WdsNavigationRail extends StatelessWidget {
               child: ListView(
                 padding: const EdgeInsets.symmetric(vertical: WdsSpacing.md, horizontal: WdsSpacing.sm),
                 children: [
-                  for (final item in items)
+                  for (var index = 0; index < items.length; index++) ...[
+                    if (extended &&
+                        (index == 0 || items[index].group != items[index - 1].group) &&
+                        items[index].group != null)
+                      Padding(
+                        padding: EdgeInsets.fromLTRB(
+                          WdsSpacing.md,
+                          index == 0 ? WdsSpacing.sm : WdsSpacing.lg,
+                          WdsSpacing.md,
+                          WdsSpacing.xs,
+                        ),
+                        child: Text(
+                          items[index].group!.toUpperCase(),
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.9,
+                          ),
+                        ),
+                      ),
                     _WdsRailItem(
-                      item: item,
-                      selected: item.key == selectedKey,
+                      item: items[index],
+                      selected: items[index].key == selectedKey,
                       extended: extended,
-                      onTap: () => onSelected(item.key),
+                      onTap: () => onSelected(items[index].key),
                     ),
+                  ],
                 ],
               ),
             ),
