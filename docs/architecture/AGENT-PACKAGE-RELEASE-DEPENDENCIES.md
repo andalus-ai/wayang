@@ -79,6 +79,16 @@ Replaying the same release ID is idempotent only when the complete immutable rec
 
 Release history APIs, archive-byte storage/download, retirement, reference release and garbage collection are intentionally not implemented here. Project deletion must not release a release owner's references.
 
+## M1.10.5 release history and retirement
+
+The REST API exposes tenant/project-scoped release history at `GET /api/v1/projects/{projectId}/releases?limit=50`. The response includes immutable release metadata and retirement state. It requires project read access and enforces a bounded limit of 1–500.
+
+An explicit `POST /api/v1/projects/{projectId}/releases/{releaseId}/retire` operation requires project write access. Retirement is a separate, monotonic lifecycle event: the immutable release record remains in history, while only the matching `release` owner rows are deleted from the Agent Package reference ledger in the same transaction as the retirement event. Repeated retirement preserves the first actor/time and is idempotent. Missing or cross-tenant/project release IDs are not found.
+
+Project deletion does not retire releases or release their references. A retired release cannot reacquire references through a replay. Artifacts remain protected if any independent owner (for example, an installed agent) still references them.
+
+The generated ZIP is not retained by the current record store, so history is metadata-only and does not offer a download endpoint. Archive-byte storage and authorized download require a separate immutable blob-store integration.
+
 ## Deliberate boundaries
 
 - Installed packages not explicitly declared are excluded.
