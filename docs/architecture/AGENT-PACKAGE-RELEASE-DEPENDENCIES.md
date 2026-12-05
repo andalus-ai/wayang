@@ -55,7 +55,9 @@ When declarations are present but the release service has not been configured wi
 
 The Maven `src/main/resources/wayang/artifact-lock.json` is still generated independently and is not modified by this feature.
 
-This is a service-level integration point. The hosting application's dependency-injection/bootstrap layer must supply the production stores and an operator-backed trust policy. Durable release records and release-owned reference retention are not part of this increment.
+The REST `ReleaseConfig` now creates JDBC-backed installed-agent and artifact-catalog adapters when an operator-provided CDI `AgentPackageTrustStore` bean is available. It checks the receipt's publisher/key identity, current validity/revocation, package namespace and public-key fingerprint before allowing a release. If no trust-store bean is present, declarations fail closed. Durable trust administration and trust-store persistence remain operator/platform responsibilities.
+
+Durable release records and release-owned reference retention are not part of this increment.
 
 ## Deliberate boundaries
 
