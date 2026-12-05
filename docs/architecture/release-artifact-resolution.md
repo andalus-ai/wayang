@@ -54,6 +54,23 @@ The publisher's `artifact-lock.json` remains the deterministic internal Wayang c
 
 This is the first Maven-backed effective-runtime check, not yet a full external Maven lockfile. The CycloneDX SBOM records the selected resolved dependency graph, including external components and their dependency relationships. Maven's conflict mediation is reflected in the selected graph; evicted conflict candidates, repository provenance, artifact download checksums/signatures, and reproducibility of mutable remote repositories are not yet separately locked or audited. The internal artifact catalog must remain synchronized with the Maven-resolved Wayang modules, and a mismatch intentionally fails the verification command.
 
+## Canonical release provenance manifest
+
+Every generated release now includes `src/main/resources/wayang/release-manifest.json` (`wayang.release-manifest/v1`). This is the source-to-runtime provenance envelope, distinct from the existing `release.json` display/inspection summary and the signed `wayang.artifact-digests` binary-integrity manifest.
+
+The provenance manifest binds:
+
+- the source workspace format, source bundle SHA-256 and project display name;
+- every carried published definition, sorted by kind and ID, with its exact published version;
+- deployment target and Wayang runtime version;
+- the resolved component inventory, connector types and required secret references (names only);
+- the component-lock, project-dependency-graph and artifact-lock digests;
+- a canonical SHA-256 over the manifest with its own `sha256` field omitted.
+
+Map keys and set-like lists are canonicalized before hashing. The manifest contains secret *references*, never secret values. It does not claim to be a detached signature or a binary artifact digest list; those trust boundaries remain with the signed artifact-digest manifest.
+
+The current `wayang.workspace/v1` export does not carry tenant/project IDs, capability-pack versions or node-descriptor versions. The manifest records these as unresolved contract inputs rather than inventing values. The runtime Maven coordinates are exact to the current artifact lock; component IDs are exact to the component lock. Gamelan version and Quarkus version remain represented in the existing `release.json` for the Gamelan target and are not yet promoted into the new provenance envelope.
+
 ## Important current limitation
 
 The existing POM graph is not yet component-minimal. `wayang-embed` depends on `wayang-runtime`, and `wayang-runtime` currently depends on the BPMN, DMN, EIP, and agent modules. Consequently even a simple release currently resolves those modules transitively. The lock records that fact instead of claiming that those modules have been pruned.
