@@ -42,6 +42,8 @@ class DashboardScreen extends ConsumerWidget {
     ref.invalidate(definitionsProvider(DefinitionKind.process));
     ref.invalidate(definitionsProvider(DefinitionKind.decision));
     ref.invalidate(definitionsProvider(DefinitionKind.agent));
+    ref.invalidate(definitionsProvider(DefinitionKind.skill));
+    ref.invalidate(definitionsProvider(DefinitionKind.pipeline));
   }
 
   @override
@@ -51,6 +53,8 @@ class DashboardScreen extends ConsumerWidget {
     final processes = ref.watch(definitionsProvider(DefinitionKind.process));
     final decisions = ref.watch(definitionsProvider(DefinitionKind.decision));
     final agents = ref.watch(definitionsProvider(DefinitionKind.agent));
+    final skills = ref.watch(definitionsProvider(DefinitionKind.skill));
+    final pipelines = ref.watch(definitionsProvider(DefinitionKind.pipeline));
     final mode = ref.watch(effectiveModeProvider);
     final executes = ref.watch(executesProvider).maybeWhen(data: (v) => v, orElse: () => true);
 
@@ -61,8 +65,8 @@ class DashboardScreen extends ConsumerWidget {
         );
 
     final hasError = runs.hasError || tasks.hasError || processes.hasError ||
-        decisions.hasError || agents.hasError;
-    final Object? firstError = [runs.error, tasks.error, processes.error, decisions.error, agents.error].whereType<Object>().firstOrNull;
+        decisions.hasError || agents.hasError || skills.hasError || pipelines.hasError;
+    final Object? firstError = [runs.error, tasks.error, processes.error, decisions.error, agents.error, skills.error, pipelines.error].whereType<Object>().firstOrNull;
     final connection = firstError != null && needsSettings(firstError);
 
     return Padding(
@@ -148,8 +152,8 @@ class DashboardScreen extends ConsumerWidget {
             ),
             const SizedBox(height: 14),
             _RuntimeStatusCard(
-              checking: !runs.hasValue && !tasks.hasValue && !processes.hasValue && !decisions.hasValue && !agents.hasValue && !hasError,
-              connected: !connection && !hasError && (runs.hasValue || tasks.hasValue || processes.hasValue || decisions.hasValue || agents.hasValue),
+              checking: !runs.hasValue && !tasks.hasValue && !processes.hasValue && !decisions.hasValue && !agents.hasValue && !skills.hasValue && !pipelines.hasValue && !hasError,
+              connected: !connection && !hasError && (runs.hasValue || tasks.hasValue || processes.hasValue || decisions.hasValue || agents.hasValue || skills.hasValue || pipelines.hasValue),
               partial: hasError && !connection,
               message: connection ? errText(firstError) : null,
               onSettings: () => ref.read(selectedNavKeyProvider.notifier).state = 'settings',
@@ -167,15 +171,15 @@ class DashboardScreen extends ConsumerWidget {
               final pipelines = mode == StudioMode.integration ? ref.watch(definitionsProvider(DefinitionKind.pipeline)) : null;
               final steps = firstRunStepsFor(
                 mode,
-                connected: runs.hasValue || tasks.hasValue || processes.hasValue || decisions.hasValue || agents.hasValue,
+                connected: runs.hasValue || tasks.hasValue || processes.hasValue || decisions.hasValue || agents.hasValue || skills.hasValue || pipelines.hasValue,
                 processes: processes.valueOrNull?.length ?? 0,
                 agents: agents.valueOrNull?.length ?? 0,
-                pipelines: pipelines?.valueOrNull?.length ?? 0,
+                pipelines: pipelines.valueOrNull?.length ?? 0,
                 runs: runs.valueOrNull?.length ?? 0,
                 executes: executes,
               );
               // Wait for the answers so the guide does not flash up while the counts are still loading.
-              if (steps.isEmpty || processes.isLoading || runs.isLoading || agents.isLoading || (pipelines?.isLoading ?? false)) return const SizedBox.shrink();
+              if (steps.isEmpty || processes.isLoading || runs.isLoading || agents.isLoading || pipelines.isLoading) return const SizedBox.shrink();
               return Padding(
                 padding: const EdgeInsets.only(bottom: 16),
                 child: WdsSurface(
@@ -231,8 +235,8 @@ class DashboardScreen extends ConsumerWidget {
                           Kpi.processes => KpiCard(label: 'Processes', value: count(processes), icon: Icons.account_tree_rounded),
                           Kpi.decisions => KpiCard(label: 'Decision tables', value: count(decisions), icon: Icons.rule_folder_rounded, accent: AppColors.secondary),
                           Kpi.agents => KpiCard(label: 'Agent definitions', value: count(agents), icon: Icons.smart_toy_outlined, accent: AppColors.tertiary),
-                          Kpi.skills => KpiCard(label: 'Skills', value: count(ref.watch(definitionsProvider(DefinitionKind.skill))), icon: Icons.extension_outlined, accent: AppColors.secondary),
-                          Kpi.pipelines => KpiCard(label: 'Pipelines', value: count(ref.watch(definitionsProvider(DefinitionKind.pipeline))), icon: Icons.swap_horiz_rounded),
+                          Kpi.skills => KpiCard(label: 'Skills', value: count(skills), icon: Icons.extension_outlined, accent: AppColors.secondary),
+                          Kpi.pipelines => KpiCard(label: 'Pipelines', value: count(pipelines), icon: Icons.swap_horiz_rounded),
                           Kpi.runs => KpiCard(label: 'Runs', value: count(runs), icon: Icons.play_circle_outline_rounded, accent: AppColors.secondary),
                           Kpi.tasks => KpiCard(label: 'Open tasks', value: count(tasks), icon: Icons.inbox_rounded, accent: AppColors.warning),
                         },
@@ -269,8 +273,8 @@ class DashboardScreen extends ConsumerWidget {
                 ...?processes.valueOrNull,
                 ...?decisions.valueOrNull,
                 ...?agents.valueOrNull,
-                ...?ref.watch(definitionsProvider(DefinitionKind.skill)).valueOrNull,
-                ...?ref.watch(definitionsProvider(DefinitionKind.pipeline)).valueOrNull,
+                ...?skills.valueOrNull,
+                ...?pipelines.valueOrNull,
               ],
               onOpen: (kind) => ref.read(selectedNavKeyProvider.notifier).state = switch (kind) {
                 DefinitionKind.process => 'bpmn',
@@ -518,8 +522,8 @@ class _RuntimeStatusCard extends StatelessWidget {
             Text(detail, style: Theme.of(context).textTheme.bodySmall),
           ])),
           if (!checking && !connected) ...[
-            TextButton(onPressed: onRetry, child: const Text('Retry')),
-            TextButton(onPressed: onSettings, child: const Text('Settings')),
+            IconButton(tooltip: 'Retry connection', onPressed: onRetry, icon: const Icon(Icons.refresh_rounded)),
+            IconButton(tooltip: 'Open settings', onPressed: onSettings, icon: const Icon(Icons.settings_outlined)),
           ],
           if (checking) const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
         ],
