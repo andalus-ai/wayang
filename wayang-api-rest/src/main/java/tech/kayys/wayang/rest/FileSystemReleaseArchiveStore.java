@@ -1,6 +1,8 @@
 package tech.kayys.wayang.rest;
 
 import java.io.IOException;
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
 import java.nio.file.FileAlreadyExistsException;
@@ -82,11 +84,7 @@ public final class FileSystemReleaseArchiveStore implements ReleaseArchiveStore 
         Path path = objectPath(digest);
         if (!Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS)) return Optional.empty();
         try {
-            long size = Files.size(path);
-            if (size < 1 || size > maxBytes) {
-                throw new IllegalStateException("Stored release archive has an invalid size");
-            }
-            byte[] bytes = Files.readAllBytes(path);
+            byte[] bytes = readBounded(path);
             try {
                 ReleaseArchiveStore.verify(digest, bytes);
             } catch (IllegalArgumentException corrupted) {
@@ -102,14 +100,28 @@ public final class FileSystemReleaseArchiveStore implements ReleaseArchiveStore 
         if (!Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS)) {
             throw new IllegalStateException("Release archive object path is not a regular file");
         }
-        long size = Files.size(path);
-        if (size < 1 || size > maxBytes) {
-            throw new IllegalStateException("Existing release archive has an invalid size");
-        }
         try {
-            ReleaseArchiveStore.verify(digest, Files.readAllBytes(path));
+            ReleaseArchiveStore.verify(digest, readBounded(path));
         } catch (IllegalArgumentException corrupted) {
             throw new IllegalStateException("Existing release archive failed integrity verification", corrupted);
+        }
+    }
+
+    private byte[] readBounded(Path path) throws IOException {
+        try (InputStream input = Files.newInputStream(path, LinkOption.NOFOLLOW_LINKS);
+                ByteArrayOutputStream output = new ByteArrayOutputStream()) {
+            byte[] buffer = new byte[8192];
+            long total = 0;
+            int read;
+            while ((read = input.read(buffer)) != -1) {
+                total += read;
+                if (total > maxBytes) {
+                    throw new IllegalStateException("Stored release archive exceeds the configured size limit");
+                }
+                output.write(buffer, 0, read);
+            }
+            if (total == 0) throw new IllegalStateException("Stored release archive is empty");
+            return output.toByteArray();
         }
     }
 
