@@ -118,8 +118,12 @@ class PublishTest {
         assertEquals("wayang.release-manifest", manifest.get("format"));
         assertEquals(1, ((Number) manifest.get("formatVersion")).intValue());
         assertEquals("deadbeef", ((Map<?, ?>) manifest.get("source")).get("workspaceSha256"));
-        assertEquals(List.of(Map.of("kind", "PROCESS", "id", "report", "publishedVersion", 4)),
-                ((List<?>) ((Map<?, ?>) manifest.get("source")).get("definitions")));
+        List<?> sourceDefinitions = (List<?>) ((Map<?, ?>) manifest.get("source")).get("definitions");
+        assertEquals(1, sourceDefinitions.size());
+        Map<?, ?> sourceDefinition = (Map<?, ?>) sourceDefinitions.get(0);
+        assertEquals("PROCESS", sourceDefinition.get("kind"));
+        assertEquals("report", sourceDefinition.get("id"));
+        assertEquals(4, ((Number) sourceDefinition.get("publishedVersion")).intValue());
         assertEquals(List.of("API_TOKEN"), manifest.get("requiredSecretRefs"));
         assertEquals("not-carried-by-wayang.workspace/v1",
                 ((Map<?, ?>) manifest.get("unresolvedContractInputs")).get("capabilityPackVersions"));
