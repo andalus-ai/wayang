@@ -79,3 +79,33 @@ The governance layer is separate from the immutable version registry. It does no
 - The in-memory store is a bounded reference implementation for tests and local development only. It is not durable, distributed, or an authorization system.
 
 Production deployments still need a durable governance-store adapter, authenticated control-plane authorization for publish/activate/deactivate, retention and audit export policy, and an operational migration/approval workflow. Runtime graph ingestion continues to resolve the exact schema ID/version pinned by the workflow; the active pointer is a control-plane convenience, never an execution fallback.
+
+
+## Phase 13I — Durable PostgreSQL governance store
+
+`JdbcTenantKnowledgeSchemaGovernanceStore` implements the provider-neutral
+`TenantKnowledgeSchemaGovernanceStore` SPI. It persists immutable publication
+records, the active-version pointer and append-only governance events in
+PostgreSQL. Apply the schema with `JdbcSchema.apply(dataSource)`; the JDBC
+module does not bundle a production database driver.
+
+The store serializes writes for each tenant/schema using a scope row selected
+with `FOR UPDATE`. Publication checks and inserts, activation generation
+checks and pointer updates, and their audit events run in one database
+transaction. The active-version foreign key points only to a published
+version, and publication foreign keys point to the tenant-scoped immutable
+schema registry. A unique tenant/schema scope and composite keys prevent
+cross-tenant references.
+
+The adapter uses database event sequence order for history, not client clock
+ordering. Event timestamps are retained as epoch milliseconds for consistency
+with the existing JDBC schema conventions. Integration tests use
+`WAYANG_TEST_JDBC_URL` and verify persistence across adapter instances,
+tenant isolation, stale-generation rejection, rollback, idempotent publication
+and audit history.
+
+The adapter is a persistence boundary, not an authorization system. The
+application must authorize the tenant and the actor before calling governance
+operations. Database credentials and row-level security remain deployment
+responsibilities. This increment does not add REST endpoints or grant schema
+publication rights to workflow nodes.
