@@ -18,6 +18,7 @@ class BpmnPlugin extends StudioPlugin {
       StudioCapabilityContribution(id: 'bpmn.process-document', kind: StudioContributionKind.documentSchema, version: '1.0.0', documentKind: 'wayang.process/v1'),
     ],
     engineIds: ['wayang.bpmn'],
+    studioModes: {'process'},
   );
   @override PluginNavEntry get navEntry => PluginNavEntry(label: 'Process Designer', icon: Icons.account_tree_rounded, builder: (context) => const BpmnScreen());
 }
