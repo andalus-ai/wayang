@@ -5,13 +5,14 @@ import 'package:flutter/material.dart';
 import '../../core/theme.dart';
 import '../../core/utils.dart';
 import '../../data/agent_form.dart';
+import '../../data/studio_modes.dart' show AgentChoice;
 
 const _json = JsonEncoder.withIndent('  ');
 
 /// Form view of an agent definition. The JSON text stays the source of truth: every edit rewrites it (unknown keys are kept), and a change made
 /// elsewhere (opening another agent, the JSON view) is picked up. The server validates; the hints here only come earlier.
 class AgentBuilder extends StatefulWidget {
-  const AgentBuilder({super.key, required this.controller, this.skill = false, this.id = '', this.loadReusable, this.loadSkillIds, this.loadToolTypes});
+  const AgentBuilder({super.key, required this.controller, this.skill = false, this.id = '', this.loadReusable, this.loadSkillIds, this.loadAgentChoices, this.loadToolTypes});
   final TextEditingController controller;
 
   /// Edit a skill (name, markdown instructions, tools) instead of an agent.
@@ -26,6 +27,10 @@ class AgentBuilder extends StatefulWidget {
 
   /// Ids of the skills that exist, offered as one-tap suggestions in the agent form; null hides them.
   final Future<List<String>> Function()? loadSkillIds;
+
+  /// The saved agents (any project; the server checks calls against the whole tenant), offered as the callee of an `agent` tool; null turns
+  /// the picker into a plain id field.
+  final Future<List<AgentChoice>> Function()? loadAgentChoices;
 
   @override
   State<AgentBuilder> createState() => _AgentBuilderState();
@@ -472,6 +477,7 @@ class _AgentBuilderState extends State<AgentBuilder> {
           ),
           if (t.type.trim() == 'rag-search') _ragSearchSettings(t, update),
           if (t.type.trim() == 'mcp') _mcpSettings(t, update),
+          if (t.type.trim() == 'agent') _agentToolSettings(t, update),
           ExpansionTile(
             key: ValueKey('tool$i-advanced-config'),
             tilePadding: EdgeInsets.zero,
@@ -601,6 +607,90 @@ class _AgentBuilderState extends State<AgentBuilder> {
           if (operation != 'listTools') ...[const SizedBox(height: 8), _field('mcp-${tool.name}-tool', tool.config['tool'], 'Remote tool name', (v) => changeConfig(toolName: v))],
           SwitchListTile(dense: true, contentPadding: EdgeInsets.zero, title: const Text('Fail the agent step when the MCP tool returns an error', style: TextStyle(fontSize: 12)), subtitle: const Text('Turn off only when the workflow should inspect an error result', style: TextStyle(fontSize: 11)), value: failOnError, onChanged: (v) => changeConfig(fail: v)),
           const Text(r'Use ${secret:NAME} references for credentials in headers. Never paste tokens or passwords here. The server URL is subject to runtime URL/egress safeguards.', style: TextStyle(fontSize: 11, color: AppColors.textMutedDark)),
+        ]),
+      ),
+    );
+  }
+
+  /// Guided settings for an `agent` tool: which saved agent this tool hands the prompt to. The callee runs with its own prompt, persona and
+  /// guardrails, and only its answer comes back. The server's checks (missing callee, cycle, approval-gated callee) stay authoritative.
+  Widget _agentToolSettings(AgentToolForm tool, void Function(AgentToolForm, {bool rebuild}) update) {
+    final current = tool.config['agent'] is String ? (tool.config['agent'] as String).trim() : '';
+
+    void choose(String id, {bool rebuild = false}) {
+      final config = Map<String, dynamic>.from(tool.config);
+      if (id.trim().isEmpty) {
+        config.remove('agent');
+      } else {
+        config['agent'] = id.trim();
+      }
+      update(AgentToolForm(name: tool.name, type: tool.type, description: tool.description, config: config, needsApproval: tool.needsApproval), rebuild: rebuild);
+    }
+
+    Widget picker(List<AgentChoice>? saved) {
+      final self = widget.id;
+      final options = [if (saved != null) for (final a in saved) if (a.id != self) a];
+      final unknown = saved != null && current.isNotEmpty && current != self && !options.any((a) => a.id == current);
+      final problem = current.isEmpty
+          ? 'Choose the agent this tool calls.'
+          : current == self
+              ? 'An agent cannot call itself.'
+              : unknown
+                  ? 'No saved agent has this id. Save it first or pick another.'
+                  : null;
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        if (saved == null)
+          _field('agent-${tool.name}-callee', current, 'Agent id', choose)
+        else
+          DropdownButtonFormField<String>(
+            key: ValueKey('agent-${tool.name}-callee-$_epoch'),
+            value: options.any((a) => a.id == current) ? current : null,
+            isExpanded: true,
+            decoration: const InputDecoration(labelText: 'Agent to call', isDense: true, border: OutlineInputBorder()),
+            hint: Text(unknown || current == self ? current : 'Choose an agent'),
+            items: [for (final a in options) DropdownMenuItem(value: a.id, child: Text(a.id == a.name ? a.id : '${a.label} (${a.id})', overflow: TextOverflow.ellipsis))],
+            onChanged: (v) {
+              if (v != null) choose(v, rebuild: true);
+            },
+          ),
+        if (problem != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(problem, key: ValueKey('agent-${tool.name}-callee-problem'), style: const TextStyle(fontSize: 11.5, color: AppColors.warning)),
+          ),
+        if (saved != null && options.isEmpty && current.isEmpty)
+          const Padding(padding: EdgeInsets.only(top: 6), child: Text('There is no other saved agent in this project yet.', style: TextStyle(fontSize: 11, color: AppColors.textMutedDark))),
+      ]);
+    }
+
+    final loader = widget.loadAgentChoices;
+    return Card(
+      key: ValueKey('agent-settings-${tool.name}'),
+      margin: const EdgeInsets.only(top: 8, bottom: 8),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Row(children: [Icon(Icons.smart_toy_outlined, size: 17), SizedBox(width: 7), Text('Call another agent', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700))]),
+          const SizedBox(height: 4),
+          const Text(
+            'The model gives this tool a prompt (and optional variables); the chosen agent answers with its own prompt, persona and guardrails and '
+            'only its answer comes back. Chains are limited in depth and number of calls, a loop between agents is refused, and an agent with a '
+            'tool that needs approval cannot be called.',
+            style: TextStyle(fontSize: 11, color: AppColors.textMutedDark),
+          ),
+          const SizedBox(height: 10),
+          if (loader == null)
+            picker(null)
+          else
+            FutureBuilder<List<AgentChoice>>(
+              key: ValueKey('agent-${tool.name}-callees-$_epoch'),
+              future: loader(),
+              builder: (context, snap) => snap.hasData
+                  ? picker(snap.data!)
+                  : snap.hasError
+                      ? picker(null)
+                      : const LinearProgressIndicator(minHeight: 2),
+            ),
         ]),
       ),
     );

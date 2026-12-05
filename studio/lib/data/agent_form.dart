@@ -256,6 +256,12 @@ List<String> toolHints(AgentToolForm t) {
     }
   }
 
+  if (t.type.trim() == 'agent') {
+    final a = t.config['agent'];
+    if (a is! String || !RegExp(r'^[A-Za-z0-9_.-]{1,100}$').hasMatch(a.trim())) {
+      out.add('Choose the agent this tool calls (config.agent).');
+    }
+  }
   if (t.type.trim() == 'rag-search' || t.type.trim() == 'rag-ingest') {
     final k = t.config['knowledge'];
     if (k is! String || !RegExp(r'^[A-Za-z][A-Za-z0-9_-]{0,63}$').hasMatch(k)) {
