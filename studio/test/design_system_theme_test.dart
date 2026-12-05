@@ -1,9 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:wayang_studio/core/theme.dart';
 import 'package:wayang_studio/design_system/semantic_colors.dart';
 
 void main() {
+  // Theme construction must remain deterministic and offline in CI. The app
+  // uses Manrope at runtime, but these tests verify semantic theme extensions,
+  // not network font delivery.
+  setUpAll(() {
+    GoogleFonts.config.allowRuntimeFetching = false;
+  });
+
   group('WdsSemanticColors', () {
     test('provides distinct light and dark semantic palettes', () {
       expect(WdsSemanticColors.light.canvas, isNot(WdsSemanticColors.dark.canvas));
