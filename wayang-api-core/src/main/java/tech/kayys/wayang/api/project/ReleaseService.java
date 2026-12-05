@@ -123,8 +123,8 @@ public final class ReleaseService {
             } catch (IllegalArgumentException e) {
                 throw ApiException.badRequest("Invalid Agent Package dependency declaration: " + e.getMessage());
             }
-            String kind = String.valueOf(definition.getOrDefault("kind", "definition")).toLowerCase(Locale.ROOT);
-            String id = String.valueOf(definition.getOrDefault("id", "unknown"));
+            String kind = String.valueOf(definition.get("kind") == null ? "definition" : definition.get("kind")).toLowerCase(Locale.ROOT);
+            String id = String.valueOf(definition.get("id") == null ? "unknown" : definition.get("id"));
             for (AgentPackageDependencyDeclaration dependency : local) {
                 // Aliases are scoped to their definition; qualify them in the release lock to avoid cross-definition collisions.
                 declarations.add(new AgentPackageDependencyDeclaration(
