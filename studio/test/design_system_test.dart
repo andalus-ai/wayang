@@ -45,6 +45,27 @@ void main() {
       expect(find.text('Published'), findsOneWidget);
     });
 
+    testWidgets('WdsPanelSectionLabel is compact, themed and supports a trailing slot', (tester) async {
+      await tester.pumpWidget(MaterialApp(
+        theme: ThemeData(
+          useMaterial3: true,
+          colorScheme: ColorScheme.fromSeed(seedColor: Colors.teal),
+        ),
+        home: const Scaffold(
+          body: Padding(
+            padding: EdgeInsets.all(16),
+            child: WdsPanelSectionLabel('Diagnostics', trailing: Text('3 issues')),
+          ),
+        ),
+      ));
+      final label = tester.widget<Text>(find.text('DIAGNOSTICS'));
+      expect(label.maxLines, 1);
+      expect(label.overflow, TextOverflow.ellipsis);
+      expect(label.style?.fontSize, 11);
+      expect(find.text('3 issues'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('WdsNavigationRail reports destination selection', (tester) async {
       String? selected;
       const items = [
