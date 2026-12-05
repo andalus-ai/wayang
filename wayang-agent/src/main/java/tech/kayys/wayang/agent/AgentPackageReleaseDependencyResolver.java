@@ -114,6 +114,9 @@ public final class AgentPackageReleaseDependencyResolver {
             }
             artifactSha256 = artifactSha256.toLowerCase(java.util.Locale.ROOT);
             interfaceId = interfaceId == null ? "" : interfaceId;
+            if (root && interfaceId.isBlank()) {
+                throw new IllegalArgumentException("Root entries must declare an invocation interface");
+            }
             if (!root && !interfaceId.isEmpty()) {
                 throw new IllegalArgumentException("Only root entries declare an invocation interface");
             }
@@ -145,7 +148,7 @@ public final class AgentPackageReleaseDependencyResolver {
             Objects.requireNonNull(document, "document");
             if (!"wayang.agent-packages-lock".equals(document.get("format"))
                     || !(document.get("formatVersion") instanceof Number version)
-                    || version.intValue() != 1
+                    || version.doubleValue() != 1.0
                     || !(document.get("entries") instanceof List<?> rawEntries)
                     || !(document.get("sha256") instanceof String digest)) {
                 throw new IllegalArgumentException("Malformed or unsupported Agent Package release lock");
