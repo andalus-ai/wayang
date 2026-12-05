@@ -312,6 +312,29 @@ class ReleaseServiceTest {
         assertTrue(failure.getMessage().contains("not configured"));
     }
 
+
+    @Test
+    void releaseRecordsArePersistedOnlyForReleaseNotPlan() {
+        String pid = project();
+        var records = new ReleaseRecordStore.InMemory();
+        var service = new ReleaseService(ws, api, "0.0.1").withReleaseRecordStore(records);
+
+        var plan = service.plan(acme, pid, null);
+        assertEquals(0, records.size(), "planning must remain side-effect free");
+
+        var release = service.release(acme, pid, null);
+        var record = records.get(acme.tenantId(), pid, release.releaseId()).orElseThrow();
+        assertEquals(release.releaseId(), record.releaseId());
+        assertEquals(release.plan().artifactId(), record.artifactId());
+        assertEquals(release.plan().version(), record.version());
+        assertEquals(release.plan().bundleSha256(), record.sourceBundleSha256());
+        assertEquals(release.sha256(), record.zipSha256());
+        assertEquals("ann", record.createdBy());
+        assertEquals(64, record.mavenArtifactLockSha256().length());
+        assertNull(record.agentPackageLockSha256());
+        assertEquals(1, records.size());
+    }
+
     @Test
     void defaultArtifactNamesAreSafe() {
         assertEquals("shop-orders", ReleaseService.defaultArtifact("Shop Orders!"));
