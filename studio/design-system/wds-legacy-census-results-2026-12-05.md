@@ -34,7 +34,7 @@ The scanner is textual rather than a Dart AST/import resolver. A constructor/fun
 | Symbol | Production raw occurrences | Source-grounded interpretation | WDS decision |
 |---|---:|---|---|
 | `SurfacePanel` | 3 | One internal composition in `KpiCard`, plus the facade declaration/constructor in `core/widgets.dart`; no remaining feature-screen caller was identified by this scan | Keep facade; no migration PR justified |
-| `StatusPill` | 4 | Two calls in BPMN debug presentation, one feature-local declaration, and the shared facade declaration | Migrate only the two debug call sites after explicit status-to-tone mapping and tests |
+| `StatusPill` | 5 | Two calls in BPMN debug presentation, one feature-local declaration, and the shared facade class/constructor declarations | Migrate only the two debug call sites after explicit status-to-tone mapping and tests |
 | `ScreenHeader` | 2 | Shared facade declaration and constructor; no production caller found | Keep compatibility facade; no migration work |
 | `KpiCard` | 9 | Seven dashboard calls plus its shared declaration/constructor | Keep dashboard-owned; metric composition and trend semantics are feature-specific |
 | `EmptyState` | 3 | Shared facade declaration/constructor and one internal use from `ErrorView`; no feature-screen caller found | Keep facade; internal composition is already backed by `WdsEmptyState` |
