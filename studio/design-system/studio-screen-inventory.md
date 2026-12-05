@@ -435,3 +435,13 @@ Two remaining low-risk adapter call sites identified by the measured audit have 
 The Runs polling/WebSocket providers, status mapping, run selection, copy/report actions and detail rendering remain feature-owned. BPMN diagram selection, unsaved-change reporting, shortcuts, editor controller, canvas, palette and inspector remain feature-owned.
 
 The static navigation inventory continues to list BPMN as a plugin-contributed destination; the screen itself is a built-in plugin contribution and is not a static `_platformScreenBuilders` entry.
+
+
+## M28 — WDS accessibility and responsive contracts
+
+The shared WDS accessibility suite now verifies selected navigation semantics, accessible labels and disabled states for buttons, tooltip names for icon actions, keyboard activation, 200% text scaling at compact width, and semantic badge contrast in light/dark themes. WDS remains a presentation library; host applications retain focus policy, route behavior and business validation.
+
+
+## M29 — Repository-wide legacy census tooling
+
+The source-wide inventory now has a reproducible local scanner at `studio/tool/wds_legacy_census.py` and a review protocol in [WDS legacy source census](wds-legacy-census.md). It scans `studio/lib/` and `studio/test/`, reports each tracked legacy identifier with file/line evidence and a preliminary occurrence category, and supports JSON output. No global totals are published until the scanner is run against a local checkout and production matches are manually classified. This avoids treating imports, declarations, comments, token aliases or test-only references as rendered legacy widgets. Plugin-contributed destinations still require a separate runtime inventory.
