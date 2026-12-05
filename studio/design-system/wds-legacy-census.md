@@ -17,6 +17,11 @@ For machine-readable output suitable for CI artifacts or later trend reports:
 python3 studio/tool/wds_legacy_census.py --json > wds-legacy-census.json
 ```
 
+The Studio CI job also generates `studio/build/wds-census/legacy-census.json`
+and uploads it as the `wds-legacy-census` workflow artifact (14-day retention).
+The job prints file and occurrence totals in its log. The artifact is a raw
+identifier census; it is not a reviewed count of rendered legacy widgets.
+
 The scanner walks `studio/lib/` and `studio/test/`, skips Dart-generated
 files (`.g.dart`, `.freezed.dart`, `.mocks.dart`) and generated/build
 directories, and reports file/line/symbol evidence. The tracked legacy
@@ -70,3 +75,12 @@ repository tree and selected files but could not execute a complete local
 reproducible scanner and evidence format; it does **not** publish fabricated
 repository-wide totals. Run it in CI or a local checkout before declaring the
 global call-site census complete.
+
+
+## CI integration
+
+The Studio job runs the scanner after `flutter analyze` and `flutter test`. The
+report is uploaded even when a preceding Studio step fails, when a report file
+exists. A scanner read error fails the census step so an incomplete report is
+not silently accepted. The artifact can be downloaded from the corresponding
+GitHub Actions run and retained alongside the exact commit SHA.
