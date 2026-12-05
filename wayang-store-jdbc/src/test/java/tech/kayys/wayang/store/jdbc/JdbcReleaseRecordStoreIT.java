@@ -134,6 +134,8 @@ class JdbcReleaseRecordStoreIT {
         var repeated = store.retire("tenant-a", "project-a", release.releaseId(),
                 "operator-b", retiredAt.plusSeconds(60)).orElseThrow();
         assertEquals(retired, repeated, "the first retirement actor and timestamp are immutable");
+        assertThrows(IllegalStateException.class, () -> store.save(release, List.of()),
+                "a retired release cannot be persisted again, even with an empty reference list");
         assertTrue(store.retire("tenant-b", "project-a", release.releaseId(), "operator-c", retiredAt).isEmpty());
         assertTrue(store.retire("tenant-a", "project-a", "missing-" + suffix, "operator-a", retiredAt).isEmpty());
 
