@@ -239,10 +239,7 @@ Do not replace all current models in one migration. Introduce compatible seams i
 1. **Document immutability and envelope compatibility** — deep immutable snapshots and regression coverage are implemented; canonical envelope/API-version persistence remains follow-up work.
 2. **First-class project association** — existing project association is retained and project-reference integrity is being hardened across drafts and published versions (see the dedicated M1.2 change).
 3. **Extensible document-kind registry** — initial descriptor/provider/registry contract is implemented; next add string-keyed persistence and explicit legacy migration/unknown-type behavior. Schema validation is available through the registry; per-kind compiler adapters and migrations remain future contributions.
-4. **Neutral node/port descriptor SPI**
-   - retain `NodeCatalog` as the BPMN catalog;
-   - add descriptor registry and typed ports;
-   - implement advisory versus blocking missing-input diagnostics.
+4. **Neutral node/port descriptor SPI** — descriptor, typed-port, provider and registry foundations are implemented; BPMN `NodeCatalog` remains the source of BPMN metadata. Studio palette integration and graph-level port validation remain follow-up work.
 5. **Capability-pack and designer contribution contract**
    - define pack manifest, version compatibility and Studio extension metadata;
    - do not yet implement dynamic remote plugin installation.
@@ -274,9 +271,27 @@ Do not replace all current models in one migration. Introduce compatible seams i
 - Moving Gamelan, Andalus or Iket responsibilities into Wayang's neutral core.
 - Changing Community edition into a distributed deployment.
 
-The next foundation slice is **M1.4 — neutral node and typed-port descriptor registry**. It should reuse the same trusted capability-pack discovery boundary, define stable node type IDs and schema references, and keep BPMN's existing `NodeCatalog` as a BPMN-specific implementation rather than replacing it with a universal canvas catalog.
+M1.4 has established the neutral node and typed-port descriptor registry foundation (see §10). The next foundation slice is **M1.5 — capability-pack and mode registry**, including designer contributions and explicit domain validator/compiler bindings. Continue to keep BPMN's existing `NodeCatalog` as a BPMN-specific implementation rather than replacing it with a universal canvas catalog.
 
 
 ## 9. Extension ecosystem dependency
 
 The neutral node/port descriptor, document-kind registry, capability-pack contract and deterministic artifact lock are also the foundation for a future collaborator marketplace. The detailed target architecture is documented in [Extension Platform and Collaborator Marketplace](EXTENSION-PLATFORM-AND-MARKETPLACE.md). Reuse the existing runtime plugin/extension contracts; do not create a second plugin manager or marketplace-specific component identity system.
+
+
+## 10. M1.4 — neutral node and typed-port registry
+
+**Implementation status: foundation implemented on the M1.4 branch; verification pending.**
+
+The new wayang-api-core contracts are:
+
+- NodeDescriptor: stable namespaced typeId, semantic descriptorVersion, domain, capability-pack attribution, legacy alias, config schema, ports and immutable editor/domain attributes.
+- NodePortDescriptor: direction, schema reference, required/optional, nullable, single/many cardinality, connection limit, streaming flag and explicit missing-input policy.
+- NodeDescriptorProvider / NodeDescriptorRegistry: trusted ServiceLoader contribution boundary with deterministic duplicate provider/type rejection.
+- BpmnNodeDescriptorAdapter: compatibility projection of the existing BPMN NodeCatalog into neutral descriptors. The BPMN catalog and ElementType remain authoritative for BPMN graph rules, wait behavior and execution mapping.
+
+Required data inputs default to ADVISORY; BLOCKING is explicit and cannot be assigned to an optional input. Configuration schemas remain independent from graph ports. The descriptor registry does not execute nodes, validate domain-specific graph topology, resolve schema references, or imply runtime placement.
+
+**Not yet implemented:** Studio palette consumption of the neutral registry, schema-reference resolution/compatibility checks, graph-level port validation, domain-specific node providers (Agent/ESB/Storage), and generated-runtime dependency resolution. The first-class Storage/File node remains a capability-pack contribution to be delivered in a later slice; this registry provides its contract seam without hard-coding a storage backend into core.
+
+Tests have been added for BPMN catalog adaptation, port semantics, duplicate rejection, immutable metadata and unknown type behavior. Build/test status is pending until the module test command is run.
