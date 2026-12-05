@@ -145,3 +145,12 @@ This milestone makes the next census reproducible; it does not claim that the co
 ## M30 — CI census artifact
 
 The Studio GitHub Actions job now runs the M29 scanner after Flutter analysis and tests, prints summary counts, and uploads the raw JSON report as the `wds-legacy-census` artifact for 14 days. This makes the source inventory reproducible on every pull request and main-branch run. The report remains a textual identifier census and requires manual review before its totals can be described as actual legacy widget call sites.
+
+
+## M31 — Reviewed CI census and migration disposition
+
+M30's merged CI run (47460916213) scanned 186 Dart files and produced 187 raw identifier occurrences: 179 in production source and 8 in tests, with zero scanner read errors. The JSON artifact was successfully uploaded even though the Studio test step failed on a remote Manrope font-load exception (398 tests passed, 1 failed). Core, Java, Wayang Core adapter and Andalus adapter jobs passed. The overall workflow is not green.
+
+The first reviewed all-source report is [WDS reviewed legacy census — 2026-12-05](wds-legacy-census-results-2026-12-05.md). It separates actual candidate call sites from declarations, comments, helper functions, token aliases and test-only references. The actionable residual presentation work is narrow: two BPMN debug `StatusPill` calls require explicit semantic status mapping; four shared `PanelSectionLabel` call-shaped uses require comparison with same-named feature-local declarations before deciding whether a shared WDS contract exists. `KpiCard` remains dashboard-owned. Loading/error, confirmation, toast and unsaved-edit helpers remain host/feature-owned because they carry behavior or navigation. `AppRadius` is a token alias, not widget debt.
+
+No compatibility facade is removed in M31. The scan does not resolve Dart imports or dynamic plugin destinations; downstream API compatibility and installed-plugin screens require separate review.
