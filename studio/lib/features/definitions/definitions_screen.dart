@@ -374,8 +374,10 @@ class _DefinitionsScreenState extends ConsumerState<DefinitionsScreen> {
               : widget.kind == DefinitionKind.agent && _visualBuilder
                   ? AgentBuilder(
                       controller: _text,
+                      id: _id ?? '',
                       loadReusable: () => ref.read(reusableToolsProvider.future),
                       loadToolTypes: () => ref.read(toolTypesProvider.future),
+                      loadAgentChoices: () => ref.read(agentChoicesProvider.future),
                       loadSkillIds: () async => [
                         for (final definition in await ref.read(definitionsProvider(DefinitionKind.skill).future))
                           if (definition.isPublished) definition.id,
