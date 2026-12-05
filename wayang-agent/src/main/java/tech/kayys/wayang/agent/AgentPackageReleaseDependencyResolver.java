@@ -126,7 +126,7 @@ public final class AgentPackageReleaseDependencyResolver {
             if (formatVersion != 1) throw new IllegalArgumentException("Unsupported release lock format");
             entries = List.copyOf(entries == null ? List.of() : entries.stream()
                     .sorted(Comparator.comparing(ReleaseEntry::rootAlias)
-                            .thenComparing(ReleaseEntry::root).reversed()
+                            .thenComparing(entry -> !entry.root())
                             .thenComparing(ReleaseEntry::packageId)
                             .thenComparing(ReleaseEntry::version)).toList());
             String expected = digest(formatVersion, entries);
