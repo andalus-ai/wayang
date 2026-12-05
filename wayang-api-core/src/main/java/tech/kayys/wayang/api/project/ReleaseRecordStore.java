@@ -18,10 +18,23 @@ public interface ReleaseRecordStore {
 
     Optional<ReleaseRecord> get(String tenantId, String projectId, String releaseId);
 
+    /** Newest-first, tenant/project-scoped release history. */
+    List<ReleaseRecordStatus> list(String tenantId, String projectId, int limit);
+
+    Optional<ReleaseRecordStatus> status(String tenantId, String projectId, String releaseId);
+
+    /**
+     * Permanently retires one release and releases only its own Agent Package references.
+     * The release metadata remains available in history. Repeated retirement is idempotent.
+     */
+    Optional<ReleaseRecordStatus> retire(String tenantId, String projectId, String releaseId,
+            String retiredBy, java.time.Instant retiredAt);
+
     /** Deterministic in-memory implementation for tests and embedded workflows. */
     final class InMemory implements ReleaseRecordStore {
         private final Map<Key, ReleaseRecord> records = new LinkedHashMap<>();
         private final Map<Key, List<AgentPackageArtifactCatalog.ArtifactReference>> references = new LinkedHashMap<>();
+        private final Map<Key, Retirement> retirements = new LinkedHashMap<>();
 
         @Override
         public synchronized ReleaseRecord save(ReleaseRecord record,
@@ -64,6 +77,48 @@ public interface ReleaseRecordStore {
             return references.getOrDefault(new Key(tenantId, projectId, releaseId), List.of());
         }
 
+
+        @Override
+        public synchronized List<ReleaseRecordStatus> list(String tenantId, String projectId, int limit) {
+            if (limit < 1 || limit > 500) throw new IllegalArgumentException("limit must be between 1 and 500");
+            return records.entrySet().stream()
+                    .filter(entry -> entry.getKey().tenantId().equals(tenantId)
+                            && entry.getKey().projectId().equals(projectId))
+                    .map(entry -> status(entry.getValue(), retirements.get(entry.getKey())))
+                    .sorted(java.util.Comparator.comparing((ReleaseRecordStatus item) -> item.record().createdAt())
+                            .reversed().thenComparing(item -> item.record().releaseId()))
+                    .limit(limit).toList();
+        }
+
+        @Override
+        public synchronized Optional<ReleaseRecordStatus> status(String tenantId, String projectId, String releaseId) {
+            Key key = new Key(tenantId, projectId, releaseId);
+            ReleaseRecord record = records.get(key);
+            return record == null ? Optional.empty() : Optional.of(status(record, retirements.get(key)));
+        }
+
+        @Override
+        public synchronized Optional<ReleaseRecordStatus> retire(String tenantId, String projectId, String releaseId,
+                String retiredBy, java.time.Instant retiredAt) {
+            if (retiredBy == null || retiredBy.isBlank() || retiredBy.length() > 128) {
+                throw new IllegalArgumentException("retiredBy is required");
+            }
+            java.util.Objects.requireNonNull(retiredAt, "retiredAt");
+            Key key = new Key(tenantId, projectId, releaseId);
+            ReleaseRecord record = records.get(key);
+            if (record == null) return Optional.empty();
+            retirements.putIfAbsent(key, new Retirement(retiredBy, java.time.Instant.ofEpochMilli(retiredAt.toEpochMilli())));
+            references.remove(key);
+            return Optional.of(status(record, retirements.get(key)));
+        }
+
+        private static ReleaseRecordStatus status(ReleaseRecord record, Retirement retirement) {
+            return new ReleaseRecordStatus(record,
+                    retirement == null ? null : retirement.retiredAt(),
+                    retirement == null ? null : retirement.retiredBy());
+        }
+
+        private record Retirement(String retiredBy, java.time.Instant retiredAt) { }
         public synchronized int size() {
             return records.size();
         }
