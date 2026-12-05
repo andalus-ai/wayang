@@ -126,3 +126,46 @@ void main() {
   });
 
 }
+  testWidgets('rag-search exposes guided knowledge settings and preserves other connector configuration', (tester) async {
+    final controller = TextEditingController(text: jsonEncode({
+      'id': 'assistant',
+      'tools': [{
+        'name': 'search_docs',
+        'type': 'rag-search',
+        'description': 'Search docs',
+        'config': {
+          'knowledge': 'handbook',
+          'retrieval': {'method': 'bm25', 'topK': 5, 'mmr': true},
+          'customConnectorOption': 'keep-me',
+        },
+      }],
+    }));
+    addTearDown(controller.dispose);
+    tester.view.physicalSize = const Size(900, 2200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: AgentBuilder(controller: controller))));
+    await tester.pumpAndSettle();
+    expect(find.text('Knowledge retrieval'), findsOneWidget);
+    expect(find.text('It does not upload or ingest files.'), findsOneWidget);
+
+    await tester.enterText(find.byKey(const ValueKey('rag-search_docs-knowledge')), 'handbook-v2');
+    await tester.pump();
+    var doc = jsonDecode(controller.text) as Map;
+    var config = (doc['tools'] as List).single['config'] as Map;
+    expect(config['knowledge'], 'handbook-v2');
+    expect(config['customConnectorOption'], 'keep-me');
+
+    await tester.tap(find.byKey(const ValueKey('rag-search_docs-method')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Hybrid · keyword + semantic').last);
+    await tester.pumpAndSettle();
+    doc = jsonDecode(controller.text) as Map;
+    config = (doc['tools'] as List).single['config'] as Map;
+    expect((config['retrieval'] as Map)['method'], 'hybrid');
+    expect((config['retrieval'] as Map)['mmr'], true);
+  });
+
+

@@ -435,6 +435,7 @@ class _AgentBuilderState extends State<AgentBuilder> {
             value: t.needsApproval,
             onChanged: (on) => update(AgentToolForm(name: t.name, type: t.type, description: t.description, config: t.config, needsApproval: on), rebuild: true),
           ),
+          if (t.type.trim() == 'rag-search') _ragSearchSettings(t, update),
           ExpansionTile(
             key: ValueKey('tool$i-advanced-config'),
             tilePadding: EdgeInsets.zero,
@@ -450,6 +451,80 @@ class _AgentBuilderState extends State<AgentBuilder> {
             ],
           ),
           for (final h in hints) Padding(padding: const EdgeInsets.only(top: 4), child: Text(h, style: const TextStyle(fontSize: 11, color: AppColors.warning))),
+        ]),
+      ),
+    );
+  }
+
+
+  /// Guided settings for the documented rag-search connector contract. Unknown config/retrieval keys survive edits.
+  Widget _ragSearchSettings(AgentToolForm tool, void Function(AgentToolForm, {bool rebuild}) update) {
+    final retrieval = tool.config['retrieval'] is Map
+        ? Map<String, dynamic>.from(tool.config['retrieval'] as Map)
+        : <String, dynamic>{};
+    final method = retrieval['method'] is String ? retrieval['method'] as String : 'bm25';
+    final topK = retrieval['topK'] ?? 5;
+
+    void changeConfig({String? knowledge, String? retrievalMethod, String? topKText}) {
+      final config = Map<String, dynamic>.from(tool.config);
+      if (knowledge != null) {
+        if (knowledge.trim().isEmpty) {
+          config.remove('knowledge');
+        } else {
+          config['knowledge'] = knowledge.trim();
+        }
+      }
+      if (retrievalMethod != null || topKText != null) {
+        final next = Map<String, dynamic>.from(retrieval);
+        if (retrievalMethod != null) next['method'] = retrievalMethod;
+        if (topKText != null) {
+          final parsed = int.tryParse(topKText.trim());
+          if (parsed == null) {
+            next.remove('topK');
+          } else {
+            next['topK'] = parsed.clamp(1, 50);
+          }
+        }
+        if (next.isEmpty) {
+          config.remove('retrieval');
+        } else {
+          config['retrieval'] = next;
+        }
+      }
+      update(AgentToolForm(name: tool.name, type: tool.type, description: tool.description, config: config, needsApproval: tool.needsApproval));
+    }
+
+    return Card(
+      key: ValueKey('rag-search-settings-${tool.name}'),
+      margin: const EdgeInsets.only(top: 8, bottom: 8),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Row(children: [
+            Icon(Icons.library_books_outlined, size: 17),
+            SizedBox(width: 7),
+            Text('Knowledge retrieval', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+          ]),
+          const SizedBox(height: 4),
+          const Text('Searches documents already ingested into this knowledge base. It does not upload or ingest files.',
+              style: TextStyle(fontSize: 11, color: AppColors.textMutedDark)),
+          const SizedBox(height: 10),
+          _field('rag-${tool.name}-knowledge', tool.config['knowledge'], 'Knowledge base name', (v) => changeConfig(knowledge: v)),
+          DropdownButtonFormField<String>(
+            key: ValueKey('rag-${tool.name}-method'),
+            value: const ['bm25', 'vector', 'hybrid'].contains(method) ? method : 'bm25',
+            decoration: const InputDecoration(labelText: 'Retrieval method', isDense: true, border: OutlineInputBorder()),
+            items: const [
+              DropdownMenuItem(value: 'bm25', child: Text('BM25 · keyword search')),
+              DropdownMenuItem(value: 'vector', child: Text('Vector · semantic search')),
+              DropdownMenuItem(value: 'hybrid', child: Text('Hybrid · keyword + semantic')),
+            ],
+            onChanged: (v) { if (v != null) changeConfig(retrievalMethod: v); },
+          ),
+          const SizedBox(height: 8),
+          _field('rag-${tool.name}-topk', topK, 'Maximum passages (1–50)', (v) => changeConfig(topKText: v), number: true),
+          const Text('Vector and hybrid retrieval require an embedder configured when documents are ingested. The server validates the knowledge base at run time.',
+              style: TextStyle(fontSize: 11, color: AppColors.textMutedDark)),
         ]),
       ),
     );

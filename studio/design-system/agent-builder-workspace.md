@@ -85,3 +85,17 @@ metadata, connector requirements or publication state beyond that contract.
 If no catalog loader is provided, selected IDs remain removable and users can
 still edit the canonical ID list. The `skills` array remains the source of
 truth and all unrelated document keys must survive edits.
+
+## Knowledge retrieval tools
+
+Agent Builder's `rag-search` tool has a guided configuration panel for the
+knowledge-base name, retrieval method and top-K passage count. The editor
+preserves other connector configuration keys, including additional retrieval
+options. BM25 is the default keyword method; vector and hybrid methods require
+an embedder to have been configured consistently when documents were ingested.
+
+The panel explicitly describes retrieval as searching already-ingested
+documents. It does not imply that files can be uploaded or ingested from the
+agent tool. Ingestion remains a separate workflow operation using
+`rag-ingest` (or the documented file-storage flow). The server remains
+authoritative for validation and runtime availability.
