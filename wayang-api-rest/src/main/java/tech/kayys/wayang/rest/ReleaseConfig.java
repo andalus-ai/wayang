@@ -1,17 +1,24 @@
 package tech.kayys.wayang.rest;
 
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Optional;
+import java.time.Instant;
+import java.security.MessageDigest;
+import javax.sql.DataSource;
 
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 import tech.kayys.wayang.api.project.ReleaseService;
 import tech.kayys.wayang.api.project.ReleaseSigner;
 import tech.kayys.wayang.api.WayangApi;
+import tech.kayys.wayang.agent.AgentPackageTrustStore;
+import tech.kayys.wayang.store.jdbc.JdbcAgentPackageArtifactCatalog;
+import tech.kayys.wayang.store.jdbc.JdbcInstalledAgentStore;
 
 /** Release generation (the second phase: from a designed project to a standalone or service project). {@code wayang.release.wayang-version} is the Wayang version the generated pom depends on. */
 @ApplicationScoped
@@ -30,12 +37,24 @@ public class ReleaseConfig {
     WayangApi api;
     @Inject
     WorkspaceConfig workspace;
+    @Inject
+    DataSource dataSource;
+    /** Optional operator-provided trust configuration; no implicit trust is created by this server. */
+    @Inject
+    Instance<AgentPackageTrustStore> packageTrustStores;
 
     private volatile ReleaseService service;
 
     public synchronized ReleaseService service() {
         if (service == null) {
             service = new ReleaseService(workspace.service(), api, wayangVersion);
+            if (packageTrustStores.isResolvable()) {
+                AgentPackageTrustStore trustStore = packageTrustStores.get();
+                service.withAgentPackageDependencyResolution(
+                        new JdbcInstalledAgentStore(dataSource),
+                        new JdbcAgentPackageArtifactCatalog(dataSource),
+                        installed -> currentlyTrusted(installed, trustStore));
+            }
             if (privateKeyFile.isPresent() != publicKeyFile.isPresent()) {
                 throw new IllegalStateException("Set both wayang.release.signing-private-key-file and wayang.release.signing-public-key-file, or neither");
             }
@@ -48,5 +67,21 @@ public class ReleaseConfig {
             }
         }
         return service;
+
+    private static boolean currentlyTrusted(tech.kayys.wayang.agent.InstalledAgent installed,
+            AgentPackageTrustStore trustStore) {
+        var receipt = installed.verification();
+        if (receipt == null) return false;
+        var key = trustStore.find(receipt.publisher(), receipt.keyId()).orElse(null);
+        if (key == null || !key.validAt(Instant.now()) || !key.permits(installed.lock().packageId())) return false;
+        try {
+            String fingerprint = java.util.HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+                    .digest(key.publicKey().getEncoded()));
+            return MessageDigest.isEqual(fingerprint.getBytes(java.nio.charset.StandardCharsets.US_ASCII),
+                    receipt.signingKeyFingerprint().getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 is unavailable", e);
+        }
+    }
     }
 }
