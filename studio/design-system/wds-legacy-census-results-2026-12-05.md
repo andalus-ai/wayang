@@ -79,3 +79,14 @@ python3 studio/tool/wds_legacy_census.py --json > wds-legacy-census.json
 ```
 
 Re-run after each migration wave and compare reviewed production call sites, not raw identifier totals. Retain the commit SHA and scanner artifact with every report.
+
+
+## M32 follow-up — BPMN debug status candidate closed
+
+M32 replaces the BPMN debug dock's shared `StatusPill` usage with WDS
+`WdsBadge` for the test-run marker, persisted run status and draft test status.
+The census table above remains a historical, commit-pinned snapshot of M30;
+this follow-up records the subsequent migration rather than rewriting the
+original raw counts. Feature-owned mappings are covered by
+`studio/test/bpmn_debug_status_test.dart`. The shared compatibility facade is
+retained for any remaining downstream consumers.
