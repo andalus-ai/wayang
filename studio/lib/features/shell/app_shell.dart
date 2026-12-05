@@ -103,9 +103,23 @@ List<_NavItem> _buildNavItems(List<StudioPlugin> plugins) {
     items.add(_NavItem(key: s.key, label: s.label, icon: s.icon, builder: _platformScreenBuilders[s.key]!, group: _navGroup(s.key)));
   }
   const groupOrder = ['Workspace', 'Build', 'Connect', 'Operate', 'Manage'];
+  const destinationOrder = [
+    'dashboard', 'projects',
+    'agents', 'skills', 'bpmn', 'dmn', 'pipelines', 'mapper', 'components',
+    'mcp', 'channels', 'secrets',
+    'runs', 'tasks',
+    'config', 'workspace', 'surfaces', 'feedback', 'settings',
+  ];
   return [
     for (final group in groupOrder)
-      ...items.where((item) => item.group == group),
+      ...items.where((item) => item.group == group).toList()
+        ..sort((a, b) {
+          final ai = destinationOrder.indexOf(a.key);
+          final bi = destinationOrder.indexOf(b.key);
+          final ar = ai < 0 ? destinationOrder.length : ai;
+          final br = bi < 0 ? destinationOrder.length : bi;
+          return ar == br ? a.label.compareTo(b.label) : ar.compareTo(br);
+        }),
     // Preserve third-party plugin destinations even if a future group is added.
     ...items.where((item) => !groupOrder.contains(item.group)),
   ];

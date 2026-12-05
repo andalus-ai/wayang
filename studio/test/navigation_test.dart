@@ -24,7 +24,7 @@ void main() {
       ),
     );
 
-    expect(find.text('WAYANG'), findsOneWidget);
+    expect(find.text('Wayang'), findsOneWidget);
     expect(find.text('WORKSPACE'), findsOneWidget);
     expect(find.text('BUILD'), findsOneWidget);
     expect(find.text('CONNECT'), findsOneWidget);
