@@ -90,7 +90,11 @@ public final class FileSystemReleaseArchiveStore implements ReleaseArchiveStore 
                 throw new IllegalStateException("Stored release archive has an invalid size");
             }
             byte[] bytes = Files.readAllBytes(path);
-            ReleaseArchiveStore.verify(digest, bytes);
+            try {
+                ReleaseArchiveStore.verify(digest, bytes);
+            } catch (IllegalArgumentException corrupted) {
+                throw new IllegalStateException("Stored release archive failed integrity verification", corrupted);
+            }
             return Optional.of(bytes);
         } catch (IOException e) {
             throw new IllegalStateException("Cannot read release archive " + digest, e);
@@ -105,7 +109,11 @@ public final class FileSystemReleaseArchiveStore implements ReleaseArchiveStore 
         if (size < 1 || size > maxBytes) {
             throw new IllegalStateException("Existing release archive has an invalid size");
         }
-        ReleaseArchiveStore.verify(digest, Files.readAllBytes(path));
+        try {
+            ReleaseArchiveStore.verify(digest, Files.readAllBytes(path));
+        } catch (IllegalArgumentException corrupted) {
+            throw new IllegalStateException("Existing release archive failed integrity verification", corrupted);
+        }
     }
 
     private Path objectPath(String digest) {
