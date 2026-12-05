@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../design_system/tokens.dart';
+import '../design_system/semantic_colors.dart';
 
 /// Central color palette. The studio is dark-first (developer-tool feel)
 /// with a light theme provided for completeness.
@@ -115,6 +116,7 @@ class AppTheme {
       useMaterial3: true,
       brightness: Brightness.dark,
       colorScheme: scheme,
+      extensions: const [WdsSemanticColors.dark],
       scaffoldBackgroundColor: AppColors.darkBg,
       canvasColor: AppColors.darkBg,
       dividerColor: AppColors.darkBorder,
@@ -228,6 +230,7 @@ class AppTheme {
       useMaterial3: true,
       brightness: Brightness.light,
       colorScheme: scheme,
+      extensions: const [WdsSemanticColors.light],
       scaffoldBackgroundColor: AppColors.lightBg,
       dividerColor: AppColors.lightBorder,
       textTheme: _textTheme(AppColors.textPrimaryLight, AppColors.textSecondaryLight),
