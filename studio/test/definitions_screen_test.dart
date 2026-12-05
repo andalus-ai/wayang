@@ -35,8 +35,8 @@ class _FakeRepo extends WayangRepository {
 
 Finder get _editor => find.byWidgetPredicate((w) => w is TextField && w.expands);
 
-Future<_FakeRepo> _open(WidgetTester tester) async {
-  tester.view.physicalSize = const Size(1600, 1200);
+Future<_FakeRepo> _open(WidgetTester tester, {Size size = const Size(1600, 1200)}) async {
+  tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
@@ -49,7 +49,11 @@ Future<_FakeRepo> _open(WidgetTester tester) async {
   expect(find.byType(WdsPageHeader), findsOneWidget);
   expect(find.byType(WdsSurface), findsOneWidget);
   expect(find.byType(WdsSearchField), findsOneWidget);
-  expect(find.byType(WdsEmptyState), findsOneWidget);
+  if (size.width >= 900) {
+    expect(find.byType(WdsEmptyState), findsOneWidget);
+  } else {
+    expect(find.byKey(const ValueKey('definition-back-to-list')), findsNothing);
+  }
   return repo;
 }
 
@@ -123,6 +127,24 @@ void main() {
     await tester.tap(find.widgetWithText(ElevatedButton, 'Create'));
     await tester.pumpAndSettle();
     expect(find.text('gamma'), findsOneWidget, reason: 'the new document is open');
+  });
+
+
+  testWidgets('narrow layouts switch between the definition library and editor', (tester) async {
+    await _open(tester, size: const Size(390, 844));
+
+    expect(find.byType(WdsSearchField), findsOneWidget);
+    await tester.tap(find.text('alpha').first);
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('definition-back-to-list')), findsOneWidget);
+    expect(_editor, findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('definition-back-to-list')));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(WdsSearchField), findsOneWidget);
+    expect(find.text('beta'), findsOneWidget);
   });
 
   test('a new skill starts with an empty instructions field; other kinds do not', () {

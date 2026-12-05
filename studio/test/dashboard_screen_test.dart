@@ -34,6 +34,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Build, connect and automate in one workspace.'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Quick actions'), 300, scrollable: find.byType(Scrollable).first);
     expect(find.text('Quick actions'), findsOneWidget);
     expect(find.text('Workspace connected'), findsOneWidget);
 
@@ -52,6 +53,7 @@ void main() {
     ));
     await tester.pumpAndSettle();
 
+    await tester.scrollUntilVisible(find.text('Needs your attention'), 300, scrollable: find.byType(Scrollable).first);
     expect(find.text('Needs your attention'), findsOneWidget);
     expect(find.text('Review customer request'), findsOneWidget);
     await tester.tap(find.text('Open inbox'));
