@@ -417,6 +417,9 @@ public final class WorkspaceService {
                 if (i.severity().equals("ERROR") && isUnpublishedReference(m, bundleRefs)) {
                     continue; // satisfied by the bundle itself once it is published
                 }
+                if (i.severity().equals("ERROR") && isCalleeInBundle(m, bundleRefs)) {
+                    continue; // an agent this one calls arrives in the same bundle
+                }
                 if (i.severity().equals("ERROR") && isUnpublishedReference(m, null)) {
                     warnings.add(key + ": " + m + " (not in this bundle: publish it before this one)");
                 } else if (i.severity().equals("ERROR")) {
@@ -808,6 +811,17 @@ public final class WorkspaceService {
     }
 
     /** "Decision 'x' is not published" / "Agent 'x' is not published": true when x (of that kind) is in {@code inBundle}, or any when null. */
+    /** "Agent 'a' tool 't' calls agent 'b', which does not exist" where b is one of the bundle's agents. */
+    private static boolean isCalleeInBundle(String message, Set<String> inBundle) {
+        String tail = "', which does not exist";
+        int at = message == null ? -1 : message.lastIndexOf(" calls agent '");
+        if (at < 0 || !message.endsWith(tail)) {
+            return false;
+        }
+        String id = message.substring(at + " calls agent '".length(), message.length() - tail.length());
+        return inBundle.contains("AGENT/" + id);
+    }
+
     private static boolean isUnpublishedReference(String message, Set<String> inBundle) {
         if (message == null || !message.endsWith("' is not published")) {
             return false;
