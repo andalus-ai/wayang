@@ -40,6 +40,14 @@ public final class ReleaseService {
     /** Authorized archive download; bytes are re-verified against the immutable release record digest. */
     public record ReleaseDownload(byte[] zip, String filename, String sha256, String releaseId,
             String publicSignature, String keyId) {
+        public ReleaseDownload {
+            zip = java.util.Objects.requireNonNull(zip, "zip").clone();
+        }
+
+        @Override
+        public byte[] zip() {
+            return zip.clone();
+        }
     }
 
     private final WorkspaceService workspace;
