@@ -63,6 +63,7 @@ public final class JdbcReleaseRecordStore implements ReleaseRecordStore {
                 for (AgentPackageArtifactCatalog.ArtifactReference coordinate : coordinates) {
                     retain(connection, ownerId, coordinate);
                 }
+                verifyOwnerReferences(connection, ownerId, coordinates);
                 connection.commit();
                 return record;
             } catch (SQLException | RuntimeException failure) {
@@ -181,6 +182,33 @@ public final class JdbcReleaseRecordStore implements ReleaseRecordStore {
             try (ResultSet rs = statement.executeQuery()) {
                 return rs.next();
             }
+        }
+    }
+
+    private static void verifyOwnerReferences(Connection connection, String ownerId,
+            List<AgentPackageArtifactCatalog.ArtifactReference> expected) throws SQLException {
+        String sql = """
+                SELECT r.package_id, r.package_version, a.artifact_sha256
+                FROM wayang_agent_package_reference r
+                JOIN wayang_agent_package_artifact a
+                  ON a.package_id = r.package_id AND a.package_version = r.package_version
+                WHERE r.owner_type = ? AND r.owner_id = ?
+                ORDER BY r.package_id, r.package_version
+                """;
+        List<AgentPackageArtifactCatalog.ArtifactReference> actual = new ArrayList<>();
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setString(1, OWNER_TYPE);
+            statement.setString(2, ownerId);
+            try (ResultSet rs = statement.executeQuery()) {
+                while (rs.next()) actual.add(new AgentPackageArtifactCatalog.ArtifactReference(
+                        rs.getString(1), rs.getString(2), rs.getString(3).trim()));
+            }
+        }
+        List<AgentPackageArtifactCatalog.ArtifactReference> sortedExpected = expected.stream()
+                .sorted(java.util.Comparator.comparing(AgentPackageArtifactCatalog.ArtifactReference::packageId)
+                        .thenComparing(AgentPackageArtifactCatalog.ArtifactReference::version)).toList();
+        if (!actual.equals(sortedExpected)) {
+            throw new IllegalStateException("Release identity is immutable and already has different package references");
         }
     }
 
