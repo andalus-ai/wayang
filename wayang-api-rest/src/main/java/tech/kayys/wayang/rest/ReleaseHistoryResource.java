@@ -3,7 +3,6 @@ package tech.kayys.wayang.rest;
 import java.util.List;
 
 import jakarta.inject.Inject;
-import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.DefaultValue;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.POST;
@@ -19,7 +18,6 @@ import tech.kayys.wayang.api.project.ReleaseRecordStatus;
 /** Tenant/project-scoped release history and explicit retirement operations. */
 @Path("/api/v1/projects/{id}/releases")
 @Produces(MediaType.APPLICATION_JSON)
-@Consumes(MediaType.APPLICATION_JSON)
 @Blocking
 public class ReleaseHistoryResource {
 
