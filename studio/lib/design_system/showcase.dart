@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'components.dart';
+import 'controls.dart';
 import 'tokens.dart';
 
 /// A single example in the WDS component catalog.
@@ -348,6 +349,85 @@ class WdsShowcaseCatalog {
 )""",
         ),
         WdsShowcaseExample(
+          title: 'Text field',
+          category: 'Forms',
+          description: 'Theme-aware text input with labels, hints and validation hooks.',
+          tags: const ['input', 'text', 'form', 'field'],
+          preview: const WdsTextField(
+            label: 'Project name',
+            hint: 'Enter a project name',
+          ),
+          code: """WdsTextField(
+  label: 'Project name',
+  hint: 'Enter a project name',
+  onChanged: onNameChanged,
+  validator: validateName,
+)""",
+        ),
+        WdsShowcaseExample(
+          title: 'Select field',
+          category: 'Forms',
+          description: 'Typed options with controlled selection and disabled option support.',
+          tags: const ['dropdown', 'select', 'form'],
+          preview: WdsSelectField<String>(
+            label: 'Environment',
+            value: 'dev',
+            options: const [
+              WdsSelectOption(value: 'dev', label: 'Development'),
+              WdsSelectOption(value: 'prod', label: 'Production'),
+            ],
+            onChanged: _noopValue,
+          ),
+          code: """WdsSelectField<String>(
+  label: 'Environment',
+  value: environment,
+  options: const [
+    WdsSelectOption(value: 'dev', label: 'Development'),
+    WdsSelectOption(value: 'prod', label: 'Production'),
+  ],
+  onChanged: onEnvironmentChanged,
+)""",
+        ),
+        WdsShowcaseExample(
+          title: 'Inline alerts',
+          category: 'Feedback',
+          description: 'Semantic feedback tones with optional action and dismiss affordances.',
+          tags: const ['alert', 'notice', 'error', 'warning', 'success'],
+          preview: const WdsAlert(
+            tone: WdsAlertTone.success,
+            title: 'Changes saved',
+            message: 'Your project configuration is up to date.',
+          ),
+          code: """WdsAlert(
+  tone: WdsAlertTone.success,
+  title: 'Changes saved',
+  message: 'Your project configuration is up to date.',
+  action: TextButton(
+    onPressed: onView,
+    child: Text('View changes'),
+  ),
+)""",
+        ),
+        WdsShowcaseExample(
+          title: 'Progress and skeletons',
+          category: 'Feedback',
+          description: 'Accessible determinate progress and decorative loading placeholders.',
+          tags: const ['loading', 'skeleton', 'progress'],
+          preview: const Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              WdsProgressBar(value: 0.68, label: 'Publishing'),
+              SizedBox(height: WdsSpacing.md),
+              WdsSkeleton(width: 180, height: 14),
+              SizedBox(height: WdsSpacing.sm),
+              WdsSkeleton(width: 120, height: 14),
+            ],
+          ),
+          code: """WdsProgressBar(value: 0.68, label: 'Publishing');
+WdsSkeleton(width: 180, height: 14);""",
+        ),
+        WdsShowcaseExample(
           title: 'Empty state',
           category: 'Feedback',
           description: 'A consistent recovery-oriented state for empty catalogs and lists.',
@@ -371,3 +451,4 @@ class WdsShowcaseCatalog {
 }
 
 void _noop() {}
+void _noopValue(Object? _) {}
