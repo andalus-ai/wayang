@@ -94,6 +94,10 @@ Polling: implement `Poller` (stateless; take a cursor, return events and the nex
 
 Studio is one Flutter app (Riverpod): `lib/features/<feature>` for screens, `lib/providers` for state, `lib/models`, `lib/data` for the API client. Forms for node configuration are generated from `GET /catalog/nodes`, so most new fields need only a schema change. Add a screen only for new workflows. Authoring state is server-side (drafts with `If-Match`), never a local copy of validation. Flutter tooling is not part of the Java build; say whether you ran `flutter analyze` and tests.
 
+## Recipe: associate a Studio capability with a mode
+
+A Studio plugin declares its authoring inventory in `StudioCapabilityManifest`. Set `studioModes` to the stable IDs `agent`, `process` and/or `integration` when the capability is mode-specific. Leave it empty only for a genuinely shared capability. `StudioModeRegistry` projects the validated inventory into a read-only mode-to-capability map; the `all` mode includes every registered capability. This is a Studio navigation/authoring concern only: it does not enable `Profile.Feature`, grant runtime permissions, load code, or add runtime dependencies to a generated artifact. Keep authoring and runtime dependency declarations separate, and update `STUDIO-CAPABILITY-MANIFEST.md` and its tests with each contribution.
+
 ## Testing and verification
 
 ```mermaid
