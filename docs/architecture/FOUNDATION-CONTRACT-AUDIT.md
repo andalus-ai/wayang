@@ -315,3 +315,16 @@ This registry is an authoring/navigation projection only. It does not enable ser
 **Remaining work:** external declarative pack discovery, cross-manifest compatibility validation, project-specific capability activation, operation/permission governance, signed package provenance, and runtime dependency resolution. Do not describe these as implemented.
 
 The next slice is **M1.6 — artifact manifest and dependency-lock alignment**: bind immutable document versions, selected capability contributions, exact component versions and transitive artifact closure into a deterministic release manifest without including authoring-only assets.
+
+
+## 12. M1.6 — release provenance and dependency-lock alignment
+
+**Initial provenance manifest implemented; full contract alignment remains partial.**
+
+Generated releases now contain `wayang.release-manifest.json` (`wayang.release-manifest/v1`). It deterministically binds the source workspace digest and exact published definition versions to the selected target, runtime version, resolved component inventory, connector types, required secret references (names only), and the component/project-graph/artifact lock digests. Its canonical SHA-256 is calculated with the digest field omitted. It is separate from `release.json` (human/inspection metadata) and from the signed `wayang.artifact-digests` manifest (POM/JAR byte integrity).
+
+The initial implementation deliberately reports contract inputs that the current `wayang.workspace/v1` export cannot prove: tenant/project IDs, selected capability-pack versions and node-descriptor versions. It does not invent these values. Binary checksums remain separately authenticated by the existing Ed25519 artifact-digest manifest.
+
+**Remaining M1.6 work:** extend the workspace/export contract to carry tenant/project identity, pack IDs and exact versions, node type IDs and descriptor versions, and engine adapter requirements; validate these against trusted registries; add a signature/provenance policy for the complete release envelope; reconcile Gamelan/Quarkus target metadata; and test end-to-end reproducibility and tamper detection across all release files. Maven external dependency mediation, provenance and checksums also remain a separate gap documented in [release artifact resolution](release-artifact-resolution.md).
+
+The next M1.6 iteration should close the missing source-contract inputs before M2 starts; this PR is the first implementation seam, not completion of M1.6.
