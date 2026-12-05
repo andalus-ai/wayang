@@ -34,11 +34,12 @@ import '../tasks/tasks_screen.dart';
 /// or a plugin's [PluginNavEntry], unified so the rail/compact-nav/top-bar
 /// don't need to know which.
 class _NavItem {
-  const _NavItem({required this.key, required this.label, required this.icon, required this.builder});
+  const _NavItem({required this.key, required this.label, required this.icon, required this.builder, required this.group});
   final String key;
   final String label;
   final IconData icon;
   final WidgetBuilder builder;
+  final String group;
 }
 
 const _platformScreenBuilders = <String, WidgetBuilder>{
@@ -73,6 +74,14 @@ Widget _settingsBuilder(BuildContext context) => const SettingsScreen();
 
 const _executionKeys = {'runs', 'tasks'};
 
+String _navGroup(String key) => switch (key) {
+  'dashboard' || 'projects' => 'Workspace',
+  'agents' || 'skills' || 'bpmn' || 'dmn' || 'pipelines' || 'mapper' || 'components' => 'Build',
+  'mcp' || 'channels' || 'secrets' => 'Connect',
+  'runs' || 'tasks' => 'Operate',
+  _ => 'Manage',
+};
+
 /// Assembles the full nav list: Dashboard, then every installed plugin's
 /// nav entry (Studio, Process Designer, Decision Tables, ...), then the
 /// remaining fixed platform sections. This is the one place plugin
@@ -84,15 +93,36 @@ List<_NavItem> _buildNavItems(List<StudioPlugin> plugins) {
       label: platformSectionDashboard.label,
       icon: platformSectionDashboard.icon,
       builder: (context) => const DashboardScreen(),
+      group: 'Workspace',
     ),
   ];
   for (final entry in allNavEntries(plugins)) {
-    items.add(_NavItem(key: entry.key, label: entry.value.label, icon: entry.value.icon, builder: entry.value.builder));
+    items.add(_NavItem(key: entry.key, label: entry.value.label, icon: entry.value.icon, builder: entry.value.builder, group: _navGroup(entry.key)));
   }
   for (final s in platformSectionsAfterPlugins) {
-    items.add(_NavItem(key: s.key, label: s.label, icon: s.icon, builder: _platformScreenBuilders[s.key]!));
+    items.add(_NavItem(key: s.key, label: s.label, icon: s.icon, builder: _platformScreenBuilders[s.key]!, group: _navGroup(s.key)));
   }
-  return items;
+  const groupOrder = ['Workspace', 'Build', 'Connect', 'Operate', 'Manage'];
+  const destinationOrder = [
+    'dashboard', 'projects',
+    'agents', 'skills', 'bpmn', 'dmn', 'pipelines', 'mapper', 'components',
+    'mcp', 'channels', 'secrets',
+    'runs', 'tasks',
+    'config', 'workspace', 'surfaces', 'feedback', 'settings',
+  ];
+  return [
+    for (final group in groupOrder)
+      ...items.where((item) => item.group == group).toList()
+        ..sort((a, b) {
+          final ai = destinationOrder.indexOf(a.key);
+          final bi = destinationOrder.indexOf(b.key);
+          final ar = ai < 0 ? destinationOrder.length : ai;
+          final br = bi < 0 ? destinationOrder.length : bi;
+          return ar == br ? a.label.compareTo(b.label) : ar.compareTo(br);
+        }),
+    // Preserve third-party plugin destinations even if a future group is added.
+    ...items.where((item) => !groupOrder.contains(item.group)),
+  ];
 }
 
 class AppShell extends ConsumerWidget {
@@ -133,10 +163,10 @@ class AppShell extends ConsumerWidget {
           if (!compact)
             WdsNavigationRail(
               items: [for (final item in navItems)
-                WdsNavigationItem(key: item.key, label: item.label, icon: item.icon)],
+                WdsNavigationItem(key: item.key, label: item.label, icon: item.icon, group: item.group)],
               selectedKey: navItems[effectiveIndex].key,
               extended: extended,
-              sectionLabel: 'Compose workspace',
+              sectionLabel: 'Wayang Studio',
               onSelected: (key) => ref.read(selectedNavKeyProvider.notifier).state = key,
             )
           else
