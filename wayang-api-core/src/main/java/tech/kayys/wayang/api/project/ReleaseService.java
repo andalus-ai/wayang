@@ -143,7 +143,7 @@ public final class ReleaseService {
                     principal.tenantId(), projectId, declarations, installed, agentPackageArtifacts);
             bundle.put("agentPackageLock", lock.toDocument());
             workspace.refreshIntegrity(bundle);
-        } catch (AgentPackageReleaseDependencyResolver.ResolutionException | IllegalArgumentException e) {
+        } catch (IllegalArgumentException e) {
             throw ApiException.badRequest("Agent Package release dependency resolution failed: " + e.getMessage());
         }
     }
