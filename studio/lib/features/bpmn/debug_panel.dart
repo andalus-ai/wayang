@@ -219,7 +219,7 @@ class _BpmnDebugPanelState extends ConsumerState<BpmnDebugPanel> {
           outputsOf: (node) => nodeOutputs(r.variables, node, nodeIds: _steps.executed),
           variables: r.variables,
           right: [
-            const PanelSectionLabel('Live events (click a node to select it)'),
+            const WdsPanelSectionLabel('Live events (click a node to select it)'),
             if (_events.isEmpty) const Text('Waiting for events…', style: TextStyle(fontSize: 12)),
             for (final e in _events.reversed.take(60))
               InkWell(
@@ -247,7 +247,7 @@ class _BpmnDebugPanelState extends ConsumerState<BpmnDebugPanel> {
       outputsOf: t.outputsOf,
       variables: t.variables,
       right: [
-        const PanelSectionLabel('Answered by mocks'),
+        const WdsPanelSectionLabel('Answered by mocks'),
         if (t.calls.isEmpty) const Text('No connector or agent was called.', style: TextStyle(fontSize: 12)),
         for (final c in t.calls)
           Padding(
@@ -316,7 +316,7 @@ class _BpmnDebugPanelState extends ConsumerState<BpmnDebugPanel> {
               style: const TextStyle(fontSize: 12)),
           if (waiting.isNotEmpty) ...[
             const SizedBox(height: 8),
-            const PanelSectionLabel('Waiting on'),
+            const WdsPanelSectionLabel('Waiting on'),
             for (final w in waiting) Text(w, style: const TextStyle(fontSize: 12)),
           ],
         ]),
@@ -325,7 +325,7 @@ class _BpmnDebugPanelState extends ConsumerState<BpmnDebugPanel> {
       Expanded(
         child: ListView(children: [
           if (cur != null) ...[
-            PanelSectionLabel('Output of $cur'),
+            WdsPanelSectionLabel('Output of $cur'),
             Builder(builder: (_) {
               final out = outputsOf(cur);
               return out.isEmpty
@@ -335,7 +335,7 @@ class _BpmnDebugPanelState extends ConsumerState<BpmnDebugPanel> {
             }),
             const SizedBox(height: 10),
           ],
-          const PanelSectionLabel('All variables'),
+          const WdsPanelSectionLabel('All variables'),
           SelectableText(const JsonEncoder.withIndent('  ').convert(variables), style: const TextStyle(fontFamily: 'monospace', fontSize: 11)),
         ]),
       ),
