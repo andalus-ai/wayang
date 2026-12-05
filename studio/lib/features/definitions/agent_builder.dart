@@ -436,6 +436,7 @@ class _AgentBuilderState extends State<AgentBuilder> {
             onChanged: (on) => update(AgentToolForm(name: t.name, type: t.type, description: t.description, config: t.config, needsApproval: on), rebuild: true),
           ),
           if (t.type.trim() == 'rag-search') _ragSearchSettings(t, update),
+          if (t.type.trim() == 'mcp') _mcpSettings(t, update),
           ExpansionTile(
             key: ValueKey('tool$i-advanced-config'),
             tilePadding: EdgeInsets.zero,
@@ -525,6 +526,46 @@ class _AgentBuilderState extends State<AgentBuilder> {
           _field('rag-${tool.name}-topk', topK, 'Maximum passages (1–50)', (v) => changeConfig(topKText: v), number: true),
           const Text('Vector and hybrid retrieval require an embedder configured when documents are ingested. The server validates the knowledge base at run time.',
               style: TextStyle(fontSize: 11, color: AppColors.textMutedDark)),
+        ]),
+      ),
+    );
+  }
+
+  /// Guided settings for the documented MCP client connector contract. Secrets and less common mappings stay in advanced JSON.
+  Widget _mcpSettings(AgentToolForm tool, void Function(AgentToolForm, {bool rebuild}) update) {
+    final operation = tool.config['operation'] is String ? tool.config['operation'] as String : 'callTool';
+    final failOnError = tool.config['failOnToolError'] != false;
+
+    void changeConfig({String? url, String? selectedOperation, String? toolName, bool? fail}) {
+      final config = Map<String, dynamic>.from(tool.config);
+      if (url != null) { if (url.trim().isEmpty) { config.remove('url'); } else { config['url'] = url.trim(); } }
+      if (selectedOperation != null) { if (selectedOperation == 'callTool') { config.remove('operation'); } else { config['operation'] = selectedOperation; } }
+      if (toolName != null) { if (toolName.trim().isEmpty) { config.remove('tool'); } else { config['tool'] = toolName.trim(); } }
+      if (fail != null) { if (fail) { config.remove('failOnToolError'); } else { config['failOnToolError'] = false; } }
+      update(AgentToolForm(name: tool.name, type: tool.type, description: tool.description, config: config, needsApproval: tool.needsApproval));
+    }
+
+    return Card(
+      key: ValueKey('mcp-settings-${tool.name}'),
+      margin: const EdgeInsets.only(top: 8, bottom: 8),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Row(children: [Icon(Icons.hub_outlined, size: 17), SizedBox(width: 7), Text('MCP server connection', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700))]),
+          const SizedBox(height: 4),
+          const Text('Connects to a remote MCP server over Streamable HTTP. This config does not create, authenticate or health-check that server.', style: TextStyle(fontSize: 11, color: AppColors.textMutedDark)),
+          const SizedBox(height: 10),
+          _field('mcp-${tool.name}-url', tool.config['url'], 'MCP endpoint URL', (v) => changeConfig(url: v)),
+          DropdownButtonFormField<String>(
+            key: ValueKey('mcp-${tool.name}-operation'),
+            value: operation == 'listTools' ? 'listTools' : 'callTool',
+            decoration: const InputDecoration(labelText: 'Operation', isDense: true, border: OutlineInputBorder()),
+            items: const [DropdownMenuItem(value: 'callTool', child: Text('Call a tool')), DropdownMenuItem(value: 'listTools', child: Text('List available tools'))],
+            onChanged: (v) { if (v != null) changeConfig(selectedOperation: v); },
+          ),
+          if (operation != 'listTools') ...[const SizedBox(height: 8), _field('mcp-${tool.name}-tool', tool.config['tool'], 'Remote tool name', (v) => changeConfig(toolName: v))],
+          SwitchListTile(dense: true, contentPadding: EdgeInsets.zero, title: const Text('Fail the agent step when the MCP tool returns an error', style: TextStyle(fontSize: 12)), subtitle: const Text('Turn off only when the workflow should inspect an error result', style: TextStyle(fontSize: 11)), value: failOnError, onChanged: (v) => changeConfig(fail: v)),
+          const Text(r'Use ${secret:NAME} references for credentials in headers. Never paste tokens or passwords here. The server URL is subject to runtime URL/egress safeguards.', style: TextStyle(fontSize: 11, color: AppColors.textMutedDark)),
         ]),
       ),
     );
