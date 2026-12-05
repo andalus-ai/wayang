@@ -178,3 +178,19 @@ facade remains for compatibility and delegates to the new component. This
 milestone does not claim to resolve every feature-local declaration noted in
 the M31 census; those variants require their own source-level contract review
 before consolidation.
+
+
+## M34 — Complete BPMN debug panel label adoption
+
+A follow-up source review across the 46 current Dart files under
+`studio/lib/features/` found five remaining uses of the compatibility
+`PanelSectionLabel`, all in `bpmn/debug_panel.dart`. No feature-local
+`PanelSectionLabel` class declaration remains in that feature source set.
+The five debug sections now use `WdsPanelSectionLabel` directly. The shared
+`PanelSectionLabel` compatibility facade remains available for downstream or
+unreviewed consumers; this change does not remove a public compatibility API.
+
+The BPMN debug widget tests assert the live-events, answered-by-mocks,
+output-of-node and all-variables labels remain visible with their existing
+uppercase presentation. Runtime state, event streams and debug behavior remain
+feature-owned.
