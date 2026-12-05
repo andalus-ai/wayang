@@ -16,6 +16,7 @@ class AgentsPlugin extends StudioPlugin {
     description: 'Agent definition authoring backed by the Andalus execution adapter.',
     contributions: [StudioCapabilityContribution(id: 'agents.definition-editor', kind: StudioContributionKind.editor, version: '1.0.0', documentKind: 'wayang.agent/v1')],
     engineIds: ['andalus.agent'],
+    studioModes: {'agent', 'process'},
   );
   @override PluginNavEntry get navEntry => PluginNavEntry(label: 'Agents', icon: Icons.smart_toy_outlined, builder: (context) => const DefinitionsScreen(kind: DefinitionKind.agent));
 }
