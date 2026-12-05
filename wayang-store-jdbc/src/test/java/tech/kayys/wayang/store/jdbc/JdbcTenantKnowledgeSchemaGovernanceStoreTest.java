@@ -61,7 +61,7 @@ class JdbcTenantKnowledgeSchemaGovernanceStoreTest {
         registry.register(tenantA, schema("1.0", Set.of("Organization")));
         registry.register(tenantB, schema("1.0", Set.of("Organization")));
         store.publish(publication(tenantA, "1.0", null));
-        store.publish(publication(tenantB, "1.0", null));
+        store.publish(publication(tenantB, "1.0", null, "admin-b"));
         store.activate(tenantA, "acme.graph", "1.0", 0, "admin-a", "activate", Instant.now());
 
         assertNull(store.activationState(tenantB, "acme.graph").activeVersion());
@@ -72,8 +72,13 @@ class JdbcTenantKnowledgeSchemaGovernanceStoreTest {
     }
 
     private static KnowledgeSchemaPublication publication(String tenant, String version, String base) {
+        return publication(tenant, version, base, "integration-admin");
+    }
+
+    private static KnowledgeSchemaPublication publication(
+            String tenant, String version, String base, String publishedBy) {
         return new KnowledgeSchemaPublication(tenant, "acme.graph", version, base,
-                "integration-admin", "integration test", Instant.ofEpochMilli(1_800_000_000_000L));
+                publishedBy, "integration test", Instant.ofEpochMilli(1_800_000_000_000L));
     }
 
     private static KnowledgeSchema schema(String version, Set<String> entities) {

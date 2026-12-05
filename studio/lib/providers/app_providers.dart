@@ -135,6 +135,10 @@ final selectedNavKeyProvider = StateProvider<String>((ref) => platformSectionDas
 /// Light is the default workspace appearance; users can switch to dark mode.
 final themeModeProvider = StateProvider<ThemeMode>((ref) => ThemeMode.light);
 
+/// Whether the desktop navigation rail shows labels. Persisted as a non-sensitive browser preference.
+const sidebarExpandedPreferenceKey = 'sidebar.expanded';
+final sidebarExpandedProvider = StateProvider<bool>((ref) => readPreference(sidebarExpandedPreferenceKey) != 'false');
+
 
 /// Reusable runtime component contracts exposed by the active Wayang profile.
 final componentCatalogProvider = FutureProvider<List<ComponentCatalogEntry>>((ref) {
