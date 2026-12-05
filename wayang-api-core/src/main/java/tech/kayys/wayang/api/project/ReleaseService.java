@@ -37,6 +37,11 @@ public final class ReleaseService {
             String publicSignature, String keyId, String releaseId) {
     }
 
+    /** Authorized archive download; bytes are re-verified against the immutable release record digest. */
+    public record ReleaseDownload(byte[] zip, String filename, String sha256, String releaseId,
+            String publicSignature, String keyId) {
+    }
+
     private final WorkspaceService workspace;
     private final WayangApi api;
     private final String wayangVersion;
@@ -45,6 +50,7 @@ public final class ReleaseService {
     private volatile AgentPackageArtifactCatalog agentPackageArtifacts;
     private volatile AgentPackageReleaseDependencyResolver.PackageTrustPolicy packageTrustPolicy;
     private volatile ReleaseRecordStore releaseRecords;
+    private volatile ReleaseArchiveStore releaseArchives;
 
     public ReleaseService(WorkspaceService workspace, WayangApi api, String wayangVersion) {
         this.workspace = workspace;
@@ -77,6 +83,12 @@ public final class ReleaseService {
         return this;
     }
 
+    /** Enable immutable content-addressed archive storage for later authorized downloads. */
+    public ReleaseService withReleaseArchiveStore(ReleaseArchiveStore releaseArchives) {
+        this.releaseArchives = java.util.Objects.requireNonNull(releaseArchives, "releaseArchives");
+        return this;
+    }
+
     public Plan plan(Principal p, String projectId, Map<String, Object> options) {
         return build(p, projectId, options, false).plan();
     }
@@ -92,6 +104,27 @@ public final class ReleaseService {
         if (limit < 1 || limit > 500) throw ApiException.badRequest("limit must be between 1 and 500");
         if (releaseRecords == null) throw new ApiException(ApiException.Code.UNAVAILABLE, "Release history is not configured");
         return releaseRecords.list(p.tenantId(), projectId, limit);
+    }
+
+
+    /** Download a non-retired release archive after project-scoped read authorization. */
+    public ReleaseDownload download(Principal p, String projectId, String releaseId) {
+        api.getProject(p, projectId);
+        if (releaseRecords == null || releaseArchives == null) {
+            throw new ApiException(ApiException.Code.UNAVAILABLE, "Release archive download is not configured");
+        }
+        ReleaseRecordStatus status = releaseRecords.status(p.tenantId(), projectId, releaseId)
+                .orElseThrow(() -> ApiException.notFound("Release '" + releaseId + "'"));
+        if (status.retired()) throw ApiException.notFound("Release archive is unavailable");
+        ReleaseRecord record = status.record();
+        byte[] zip = releaseArchives.get(record.zipSha256())
+                .orElseThrow(() -> ApiException.notFound("Release archive is unavailable"));
+        String actual = WorkspaceBundle.sha256Hex(zip);
+        if (!record.zipSha256().equals(actual)) {
+            throw new IllegalStateException("Stored release archive failed its recorded SHA-256 check");
+        }
+        return new ReleaseDownload(zip, record.artifactId() + "-" + record.version() + ".zip",
+                record.zipSha256(), record.releaseId(), record.publicSignature(), record.signingKeyId());
     }
 
     /** Permanently retires one release; metadata remains visible and only that release's references are released. */
@@ -137,6 +170,9 @@ public final class ReleaseService {
         Release release = new Release(plan, zip, o.artifactId() + "-" + o.version() + ".zip", zipSha256,
                 workspace.signRelease(zip), publicSignature, keyId, releaseId);
         if (persist && releaseRecords != null) {
+            // Blob publication precedes the metadata transaction. A failed DB commit may leave an unreferenced immutable blob;
+            // it is safe and deliberately not deleted here because archive GC is a separate ownership-aware operation.
+            if (releaseArchives != null) releaseArchives.put(zipSha256, zip);
             String mavenLockSha256 = lockDigest(gen.files().get("src/main/resources/wayang/artifact-lock.json"));
             ReleaseLock packageLock = packageLock(bundle);
             String packageLockSha256 = packageLock == null ? null : packageLock.sha256();
