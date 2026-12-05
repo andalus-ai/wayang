@@ -70,7 +70,7 @@ When the REST runtime has a configured JDBC DataSource, `ReleaseConfig` installs
 - public signature algorithm, key ID and signature (when configured);
 - creator and creation time.
 
-The generated ZIP bytes are returned to the caller and are not stored by this record store. The release ID is returned in the `X-Wayang-Release-Id` response header.
+The release record stores archive identity/digests, not ZIP bytes. A separate content-addressed archive store owns the ZIP object. The release ID is returned in the `X-Wayang-Release-Id` response header.
 
 The JDBC store writes the release record and all exact Agent Package references under owner type `release` in one database transaction. Every package coordinate is checked against the immutable artifact catalog, including its SHA-256. A missing or mismatched coordinate rolls back the record and every reference inserted by that attempt.
 
@@ -88,7 +88,21 @@ An explicit `POST /api/v1/projects/{projectId}/releases/{releaseId}/retire` oper
 
 Project deletion does not retire releases or release their references. A retired release cannot reacquire references through a replay. Artifacts remain protected if any independent owner (for example, an installed agent) still references them.
 
-The generated ZIP is not retained by the current record store, so history is metadata-only and does not offer a download endpoint. Archive-byte storage and authorized download require a separate immutable blob-store integration.
+The release record store remains metadata-only. M1.10.6 adds a separate immutable content-addressed filesystem archive store and an authorized download endpoint. Retired releases remain visible in history but cannot be downloaded. Archive objects are not deleted on retirement; ownership-aware archive garbage collection remains a separate increment.
+
+## M1.10.6 content-addressed release archives and downloads
+
+The REST runtime configures a filesystem `ReleaseArchiveStore` alongside the JDBC release record store when a DataSource is available.
+
+- ZIP bytes are stored under their SHA-256 digest using a two-level digest directory layout.
+- Writes validate the caller-supplied digest, snapshot the byte array, force a temporary file, and publish with an atomic no-replace hard link. Existing objects are verified and never overwritten.
+- Reads are size-bounded and re-hash the object before returning bytes. A corrupted object is treated as a server-side integrity failure.
+- The default directory is `./data/wayang/releases`; production deployments should set `wayang.release.archive-directory` to a persistent volume. `wayang.release.archive-max-bytes` defaults to 256 MiB.
+- The release endpoint stores the blob before committing the release record. If the DB transaction fails after blob publication, an unreferenced immutable blob can remain; it is safe and is not deleted automatically.
+- `GET /api/v1/projects/{projectId}/releases/{releaseId}/download` requires project read access, verifies the stored ZIP against the immutable release digest, and returns signature headers when an Ed25519 signature was recorded.
+- Retired releases cannot be downloaded. Retirement does not delete archive bytes.
+
+The first backend is local filesystem only. S3/object storage, replicated storage, archive reference accounting, orphan reconciliation, retention policies and garbage collection are not implemented. Archive GC must not be added until all release/archive ownership classes and an atomic claim/final-check protocol exist.
 
 ## Deliberate boundaries
 
