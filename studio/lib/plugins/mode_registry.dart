@@ -26,12 +26,16 @@ class StudioModeRegistry {
   final Map<String, StudioModeDescriptor> _descriptors;
 
   factory StudioModeRegistry.fromPlugins(List<StudioPlugin> plugins) {
-    final errors = validateStudioPlugins(plugins);
+    final manifests = [for (final plugin in plugins) plugin.capabilityManifest];
+    final errors = <String>[
+      for (var i = 0; i < plugins.length; i++)
+        if (plugins[i].id != manifests[i].id)
+          'Plugin "${plugins[i].id}" declares capability "${manifests[i].id}".',
+      ...validateStudioCapabilityManifests(manifests),
+    ];
     if (errors.isNotEmpty) {
       throw ArgumentError('Invalid Studio capability registry: ${errors.join(' ')}');
     }
-
-    final manifests = allCapabilityManifests(plugins);
     final allIds = manifests.map((manifest) => manifest.id).toSet();
     final descriptors = <String, StudioModeDescriptor>{};
 
