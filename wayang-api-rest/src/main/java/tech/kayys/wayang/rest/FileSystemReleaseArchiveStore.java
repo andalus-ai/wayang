@@ -3,12 +3,10 @@ package tech.kayys.wayang.rest;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
-import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.util.Optional;
 
@@ -17,8 +15,8 @@ import tech.kayys.wayang.api.project.ReleaseArchiveStore;
 /**
  * Immutable SHA-256-addressed release archive storage.
  *
- * <p>Objects are written to a temporary file in the destination directory and atomically moved into place.
- * A pre-existing object is never overwritten; it is verified before an idempotent write succeeds.</p>
+ * <p>Objects are written and forced to a temporary file in the destination directory, then published with an
+ * atomic no-replace hard link. A pre-existing object is never overwritten; it is verified before an idempotent write succeeds.</p>
  */
 public final class FileSystemReleaseArchiveStore implements ReleaseArchiveStore {
 
@@ -59,12 +57,11 @@ public final class FileSystemReleaseArchiveStore implements ReleaseArchiveStore 
                 channel.force(true);
             }
             try {
-                Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE);
-                temporary = null;
+                Files.createLink(target, temporary);
             } catch (FileAlreadyExistsException race) {
                 verifyExisting(target, digest);
-            } catch (AtomicMoveNotSupportedException e) {
-                throw new IllegalStateException("Release archive filesystem does not support atomic publication", e);
+            } catch (UnsupportedOperationException e) {
+                throw new IllegalStateException("Release archive filesystem does not support atomic no-replace publication", e);
             }
         } catch (IOException e) {
             throw new IllegalStateException("Cannot persist release archive " + digest, e);
