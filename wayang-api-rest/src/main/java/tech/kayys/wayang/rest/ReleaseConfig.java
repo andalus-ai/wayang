@@ -28,6 +28,12 @@ public class ReleaseConfig {
     @ConfigProperty(name = "wayang.release.wayang-version", defaultValue = "0.0.1")
     String wayangVersion;
 
+    /** Local content-addressed archive directory; override with a persistent volume path in production. */
+    @ConfigProperty(name = "wayang.release.archive-directory", defaultValue = "./data/wayang/releases")
+    String archiveDirectory;
+    @ConfigProperty(name = "wayang.release.archive-max-bytes", defaultValue = "268435456")
+    long archiveMaxBytes;
+
     /** Ed25519 release signing: PKCS#8 private key and X.509 public key files (PEM or base64). Files only, never inline in configuration. */
     @ConfigProperty(name = "wayang.release.signing-private-key-file")
     Optional<String> privateKeyFile;
@@ -52,6 +58,7 @@ public class ReleaseConfig {
             if (dataSources.isResolvable()) {
                 DataSource dataSource = dataSources.get();
                 service.withReleaseRecordStore(new JdbcReleaseRecordStore(dataSource));
+                service.withReleaseArchiveStore(new FileSystemReleaseArchiveStore(Path.of(archiveDirectory), archiveMaxBytes));
                 if (packageTrustStores.isResolvable()) {
                     AgentPackageTrustStore trustStore = packageTrustStores.get();
                     service.withAgentPackageDependencyResolution(
