@@ -349,3 +349,9 @@ a centered, maximum-width content canvas so wide monitors do not stretch cards
 and reading lines across the entire viewport.
 
 See [navigation and home experience](navigation-and-home.md).
+
+
+## Agent Builder
+
+See [Agent Builder workspace](agent-builder-workspace.md) for the first-run
+editing order, progressive-disclosure rules and contract boundaries.

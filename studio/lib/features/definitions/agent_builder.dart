@@ -101,11 +101,6 @@ class _AgentBuilderState extends State<AgentBuilder> {
         _section('Basics'),
         _field('model', doc['model'], 'Model (e.g. openai/gpt-4o)', (v) => _put(withText(_doc ?? doc, 'model', v))),
         _field('name', doc['name'], 'Name', (v) => _put(withText(_doc ?? doc, 'name', v))),
-        Row(children: [
-          Expanded(child: _field('maxSteps', doc['maxSteps'], 'Max steps (1-50)', (v) => _put(withInt(_doc ?? doc, 'maxSteps', v, 1, 50)), number: true)),
-          const SizedBox(width: 12),
-          Expanded(child: _field('timeoutSeconds', doc['timeoutSeconds'], 'Timeout seconds (1-3600)', (v) => _put(withInt(_doc ?? doc, 'timeoutSeconds', v, 1, 3600)), number: true)),
-        ]),
         _section('Persona'),
         _field('role', persona.role, 'Role', (v) => _put(withPersona(_doc ?? doc, _persona(role: v)))),
         _field('tone', persona.tone, 'Tone', (v) => _put(withPersona(_doc ?? doc, _persona(tone: v)))),
@@ -116,6 +111,7 @@ class _AgentBuilderState extends State<AgentBuilder> {
         _field('systemPrompt', system, 'System prompt ({{ variable }} placeholders allowed)', (v) => _put(withText(_doc ?? doc, 'systemPrompt', v)), lines: 5),
         _field('inputTemplate', doc['inputTemplate'], 'Input template (default {{ input }})', (v) => _put(withText(_doc ?? doc, 'inputTemplate', v)), lines: 2),
         _preview(persona.compose(system)),
+        _runtimeLimits(doc),
         _section('Guardrails (enforced on what the agent returns)'),
         Wrap(spacing: 8, children: [
           for (final k in agentRedactKinds)
@@ -416,6 +412,22 @@ class _AgentBuilderState extends State<AgentBuilder> {
       ),
     );
   }
+
+  /// Less frequently changed execution limits stay available without dominating the first-run form.
+  Widget _runtimeLimits(Map<String, dynamic> doc) => ExpansionTile(
+        key: const ValueKey('agent-runtime-limits'),
+        tilePadding: const EdgeInsets.symmetric(horizontal: 2),
+        childrenPadding: const EdgeInsets.only(left: 12, right: 12, bottom: 8),
+        title: const Text('Runtime limits', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+        subtitle: const Text('Advanced execution controls · defaults are applied when omitted'),
+        children: [
+          Row(children: [
+            Expanded(child: _field('maxSteps', doc['maxSteps'], 'Max steps (1-50)', (v) => _put(withInt(_doc ?? doc, 'maxSteps', v, 1, 50)), number: true)),
+            const SizedBox(width: 12),
+            Expanded(child: _field('timeoutSeconds', doc['timeoutSeconds'], 'Timeout seconds (1-3600)', (v) => _put(withInt(_doc ?? doc, 'timeoutSeconds', v, 1, 3600)), number: true)),
+          ]),
+        ],
+      );
 
   Widget _section(String title) => Padding(
         padding: const EdgeInsets.only(top: 18, bottom: 6),
