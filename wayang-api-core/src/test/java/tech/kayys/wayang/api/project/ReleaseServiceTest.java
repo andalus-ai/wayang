@@ -17,6 +17,9 @@ import tech.kayys.wayang.api.trigger.Trigger;
 import tech.kayys.wayang.api.trigger.TriggerService;
 import tech.kayys.wayang.api.trigger.TriggerStore;
 import tech.kayys.wayang.api.WayangApi;
+import tech.kayys.wayang.agent.AgentPackageArtifactCatalog;
+import tech.kayys.wayang.agent.AgentPackageLock;
+import tech.kayys.wayang.agent.InstalledAgent;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -240,6 +243,73 @@ class ReleaseServiceTest {
         assertThrows(ApiException.class, () -> releases.plan(other, pid, null), "another tenant has no such project");
         assertThrows(ApiException.class, () -> releases.plan(acme, "no-such-project", null));
         assertThrows(ApiException.class, () -> releases.plan(null, pid, null));
+    }
+
+
+    @Test
+    void explicitAgentPackageDependenciesAreLockedIntoTheGeneratedRelease() throws Exception {
+        String pid = project();
+        var draft = new LinkedHashMap<>(api.getDraft(acme, DefinitionKind.PROCESS, "orders").document());
+        draft.put("agentPackageDependencies", List.of(Map.of(
+                "alias", "classifier",
+                "installationId", "classifier-install",
+                "packageId", "acme:classifier",
+                "versionRange", "^1.0",
+                "interfaceId", "classifier.invoke.v1")));
+        api.saveDraft(acme, DefinitionKind.PROCESS, "orders", draft,
+                api.getDraft(acme, DefinitionKind.PROCESS, "orders").revision());
+        api.publish(acme, DefinitionKind.PROCESS, "orders");
+
+        String digest = "a".repeat(64);
+        Instant installedAt = clock.instant();
+        var receipt = new InstalledAgent.VerificationReceipt("acme:publisher", "release-key",
+                "b".repeat(64), "c".repeat(64), installedAt);
+        var installed = new InstalledAgent("acme", pid, "classifier-install",
+                AgentPackageLock.create("acme:classifier", "1.2.0", digest, List.of()),
+                Map.of(), List.of(), installedAt, installedAt, receipt);
+        var installedStore = new InstalledAgentStore.InMemory();
+        installedStore.save(installed);
+        var catalog = new AgentPackageArtifactCatalog() {
+            @Override public ArtifactReference register(ArtifactReference artifact) { return artifact; }
+            @Override public java.util.Optional<ArtifactReference> find(String packageId, String version) {
+                return packageId.equals("acme:classifier") && version.equals("1.2.0")
+                        ? java.util.Optional.of(new ArtifactReference(packageId, version, digest))
+                        : java.util.Optional.empty();
+            }
+            @Override public void retain(String ownerType, String ownerId, String packageId, String version) { }
+            @Override public int releaseOwner(String ownerType, String ownerId) { return 0; }
+            @Override public List<ArtifactReference> findUnreferenced(int limit) { return List.of(); }
+            @Override public List<ArtifactReference> findUnreferencedBefore(Instant before, int limit) { return List.of(); }
+        };
+        var service = new ReleaseService(ws, api, "0.0.1")
+                .withAgentPackageDependencyResolution(installedStore, catalog, agent -> true);
+
+        var release = service.release(acme, pid, null);
+        Map<String, String> files = unzip(release.zip());
+        assertTrue(files.containsKey("src/main/resources/wayang/agent-packages.lock.json"));
+        String packageLock = files.get("src/main/resources/wayang/agent-packages.lock.json");
+        assertTrue(packageLock.contains("acme:classifier"));
+        assertTrue(packageLock.contains("classifier.invoke.v1"));
+        assertTrue(packageLock.contains(digest));
+        assertTrue(files.get("src/main/resources/wayang/bundle.json").contains("agentPackageLock"));
+        assertTrue(files.get("src/main/resources/wayang/release.json").contains("agentPackageLockSha256"));
+        assertTrue(files.containsKey("src/main/resources/wayang/artifact-lock.json"),
+                "the existing Maven artifact lock remains present");
+    }
+
+    @Test
+    void declaredAgentPackageDependenciesFailClosedWhenReleaseResolutionIsNotConfigured() {
+        String pid = project();
+        var draft = new LinkedHashMap<>(api.getDraft(acme, DefinitionKind.PROCESS, "orders").document());
+        draft.put("agentPackageDependencies", List.of(Map.of(
+                "alias", "classifier", "installationId", "missing-install",
+                "packageId", "acme:classifier", "versionRange", "^1.0",
+                "interfaceId", "classifier.invoke.v1")));
+        api.saveDraft(acme, DefinitionKind.PROCESS, "orders", draft,
+                api.getDraft(acme, DefinitionKind.PROCESS, "orders").revision());
+        api.publish(acme, DefinitionKind.PROCESS, "orders");
+        var failure = assertThrows(ApiException.class, () -> releases.release(acme, pid, null));
+        assertTrue(failure.getMessage().contains("not configured"));
     }
 
     @Test
