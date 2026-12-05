@@ -212,7 +212,7 @@ class _BpmnDebugPanelState extends ConsumerState<BpmnDebugPanel> {
       data: (r) {
         _syncExecuted(r.executedNodes);
         return _layout(
-          statusPill: WdsBadge(label: r.status.name, tone: bpmnRunStatusTone(r.status), dense: true),
+          statusBadge: WdsBadge(label: r.status.name, tone: bpmnRunStatusTone(r.status), dense: true),
           title: '${r.processId} v${r.version}',
           error: r.error,
           waiting: [for (final t in r.waiting) '${t.kind}: ${t.title ?? t.messageName ?? t.nodeId}'],
@@ -240,7 +240,7 @@ class _BpmnDebugPanelState extends ConsumerState<BpmnDebugPanel> {
   Widget _testBody(TestRunResult t) {
     _syncExecuted(t.executed);
     return _layout(
-      statusPill: WdsBadge(label: t.status.toLowerCase(), tone: bpmnTestStatusTone(t.status), dense: true),
+      statusBadge: WdsBadge(label: t.status.toLowerCase(), tone: bpmnTestStatusTone(t.status), dense: true),
       title: t.processId,
       error: t.error,
       waiting: [for (final w in t.waiting) '${w['kind']}: ${w['title'] ?? w['message'] ?? w['nodeId']} (parked: give it outputs to carry on)'],
@@ -280,7 +280,7 @@ class _BpmnDebugPanelState extends ConsumerState<BpmnDebugPanel> {
   }
 
   Widget _layout({
-    required Widget statusPill,
+    required Widget statusBadge,
     required String title,
     required String? error,
     required List<String> waiting,
@@ -293,7 +293,7 @@ class _BpmnDebugPanelState extends ConsumerState<BpmnDebugPanel> {
       SizedBox(
         width: 280,
         child: ListView(children: [
-          Row(children: [statusPill, const SizedBox(width: 8), Text(title, style: Theme.of(context).textTheme.bodySmall)]),
+          Row(children: [statusBadge, const SizedBox(width: 8), Text(title, style: Theme.of(context).textTheme.bodySmall)]),
           if (error != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(error, style: const TextStyle(color: AppColors.danger, fontSize: 12))),
           const SizedBox(height: 8),
           Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
