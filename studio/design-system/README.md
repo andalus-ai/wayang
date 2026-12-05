@@ -310,3 +310,13 @@ active-project scope; it supports returning to all projects and opening project
 management. Mode filtering, plugin discovery, routing, execution permissions,
 and project data remain owned by the host application. See
 [application shell](application-shell.md) for responsive behavior and ownership.
+
+
+## M33 — Overview dashboard
+
+The Studio Overview composes existing project-scoped definition, run and task
+providers into a mode-aware operational landing page. It includes contextual
+quick actions, API reachability (not worker health), human-task preview,
+recently updated definitions and recent runs. See
+[overview dashboard](overview-dashboard.md) for data ownership, failure states
+and verification guidance.
