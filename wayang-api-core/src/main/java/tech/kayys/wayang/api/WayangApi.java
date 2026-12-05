@@ -302,6 +302,7 @@ public final class WayangApi {
         requireAnywhere(p, Permission.DEFINITION_READ);
         checkSize(doc);
         Studio.check(doc);
+        validateAgentPackageDependencies(doc);
         return validateDoc(p.tenantId(), kind, doc, java.util.Set.of());
     }
 
@@ -310,6 +311,7 @@ public final class WayangApi {
         requireAnywhere(p, Permission.DEFINITION_READ);
         checkSize(doc);
         Studio.check(doc);
+        validateAgentPackageDependencies(doc);
         return validateDoc(p.tenantId(), kind, doc, bundleSkills);
     }
 
