@@ -211,165 +211,255 @@ class _DefinitionsScreenState extends ConsumerState<DefinitionsScreen> {
     });
   }
 
+  Future<void> _backToList() async {
+    if (!await _canLeave() || !mounted) return;
+    setState(() => _id = null);
+  }
+
+  Widget _buildListPane(AsyncValue<List<DefinitionSummary>> list) {
+    return list.when(
+      loading: () => const LoadingView(),
+      error: (e, _) => ErrorView(message: errText(e), needsSettings: needsSettings(e)),
+      data: (all) {
+        final items = filterDefinitions(all, _query);
+        return WdsSurface(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(child: Text('Library', style: Theme.of(context).textTheme.titleSmall)),
+                  WdsBadge(label: '\${items.length}', tone: WdsBadgeTone.neutral, dense: true),
+                ],
+              ),
+              const SizedBox(height: 10),
+              WdsSearchField(
+                hint: 'Search \${widget.kind.label.toLowerCase()}',
+                onChanged: (value) => setState(() => _query = value),
+              ),
+              const SizedBox(height: 8),
+              if (all.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Text('No \${widget.kind.label.toLowerCase()} yet. Create one with New.', style: Theme.of(context).textTheme.bodySmall),
+                )
+              else if (items.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Text('Nothing matches your search.', style: Theme.of(context).textTheme.bodySmall),
+                ),
+              Expanded(
+                child: ListView(
+                  children: [
+                    for (final definition in items)
+                      ListTile(
+                        dense: true,
+                        selected: definition.id == _id,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        title: Text(
+                          '\${definition.id == _id && _dirty ? '• ' : ''}\${definition.name}',
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        subtitle: Text(
+                          definition.isPublished
+                              ? 'v\${definition.latestVersion}\${definition.hasDraft ? ' · Draft changes' : ''}'
+                              : 'Draft only',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                        onTap: () => _open(definition.id),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildEditorPane(BuildContext context) {
+    if (_id == null) {
+      return const WdsEmptyState(
+        icon: Icons.edit_note_rounded,
+        title: 'Pick or create a definition',
+        description: 'Choose an item from the library or create a new one to start editing.',
+      );
+    }
+    if (_loading) return const LoadingView();
+
+    final supportsVisualBuilder = widget.kind == DefinitionKind.pipeline ||
+        widget.kind == DefinitionKind.agent ||
+        widget.kind == DefinitionKind.skill;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          runSpacing: 10,
+          spacing: 12,
+          children: [
+            Text(_id!, style: Theme.of(context).textTheme.titleMedium),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                if (supportsVisualBuilder)
+                  SegmentedButton<bool>(
+                    showSelectedIcon: false,
+                    segments: [
+                      ButtonSegment(
+                        value: true,
+                        icon: Icon(
+                          widget.kind == DefinitionKind.pipeline
+                              ? Icons.account_tree_outlined
+                              : Icons.tune_rounded,
+                          size: 15,
+                        ),
+                        label: Text(widget.kind == DefinitionKind.pipeline ? 'Graph' : 'Form'),
+                      ),
+                      const ButtonSegment(value: false, icon: Icon(Icons.code_rounded, size: 15), label: Text('JSON')),
+                    ],
+                    selected: {_visualBuilder},
+                    onSelectionChanged: (value) => setState(() => _visualBuilder = value.first),
+                  ),
+                if (_busy)
+                  const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
+                OutlinedButton(onPressed: _busy ? null : _validate, child: const Text('Validate')),
+                if (widget.kind == DefinitionKind.pipeline || widget.kind == DefinitionKind.agent)
+                  OutlinedButton.icon(
+                    key: const ValueKey('definition-test-run'),
+                    onPressed: _busy ? null : _testRun,
+                    icon: const Icon(Icons.science_outlined, size: 15),
+                    label: const Text('Test run'),
+                  ),
+                OutlinedButton(onPressed: _busy ? null : _save, child: Text(_dirty ? 'Save draft *' : 'Save draft')),
+                FilledButton(onPressed: _busy ? null : _publish, child: const Text('Publish')),
+              ],
+            ),
+          ],
+        ),
+        if (_error != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: WdsAlert(message: _error!, tone: WdsAlertTone.danger),
+          ),
+        if (_info != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: WdsAlert(message: _info!, tone: WdsAlertTone.success),
+          ),
+        for (final item in _items)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
+              '\${item.isError ? 'Error' : 'Warning'}\${item.elementId == null ? '' : ' (\${item.elementId})'}: \${item.message}',
+              style: TextStyle(fontSize: 12, color: item.isError ? AppColors.danger : AppColors.warning),
+            ),
+          ),
+        const SizedBox(height: 10),
+        Expanded(
+          child: widget.kind == DefinitionKind.skill && _visualBuilder
+              ? AgentBuilder(
+                  controller: _text,
+                  skill: true,
+                  id: _id!,
+                  loadReusable: () => ref.read(reusableToolsProvider.future),
+                  loadToolTypes: () => ref.read(toolTypesProvider.future),
+                )
+              : widget.kind == DefinitionKind.agent && _visualBuilder
+                  ? AgentBuilder(
+                      controller: _text,
+                      loadReusable: () => ref.read(reusableToolsProvider.future),
+                      loadToolTypes: () => ref.read(toolTypesProvider.future),
+                      loadSkillIds: () async => [
+                        for (final definition in await ref.read(definitionsProvider(DefinitionKind.skill).future))
+                          if (definition.isPublished) definition.id,
+                      ],
+                    )
+                  : widget.kind == DefinitionKind.pipeline && _visualBuilder
+                      ? PipelineBuilder(controller: _text)
+                      : TextField(
+                          controller: _text,
+                          expands: true,
+                          maxLines: null,
+                          minLines: null,
+                          textAlignVertical: TextAlignVertical.top,
+                          style: const TextStyle(fontFamily: 'monospace', fontSize: 12.5),
+                          decoration: const InputDecoration(border: OutlineInputBorder(), alignLabelWithHint: true),
+                        ),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final list = ref.watch(definitionsProvider(widget.kind));
-    reportUnsaved(ref, 'definition:${widget.kind.name}', _dirty);
+    reportUnsaved(ref, 'definition:\${widget.kind.name}', _dirty);
     return CallbackShortcuts(
       bindings: {
         const SingleActivator(LogicalKeyboardKey.keyS, control: true): _save,
         const SingleActivator(LogicalKeyboardKey.keyS, meta: true): _save,
       },
       child: Padding(
-      padding: const EdgeInsets.all(20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          WdsPageHeader(
-            eyebrow: 'Definition workspace',
-            title: widget.kind.label,
-            description: widget.kind == DefinitionKind.pipeline
-                ? 'Compose integration steps visually or edit the underlying JSON. Server validation remains authoritative.'
-                : widget.kind == DefinitionKind.agent
-                    ? 'Build an agent with the form or edit the underlying JSON. The server validates before anything can be published.'
-                    : widget.kind == DefinitionKind.skill
-                        ? 'A skill is reusable know-how: instructions (required) and optional tools. Agents list skills by id; publish a skill before an agent uses it.'
-                        : 'JSON editor — the document is validated by the server before it can be published.',
-            actions: [WdsButton(label: 'New', icon: Icons.add_rounded, onPressed: _new)],
-          ),
-          const SizedBox(height: 16),
-          Expanded(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SizedBox(
-                  width: 260,
-                  child: list.when(
-                    loading: () => const LoadingView(),
-                    error: (e, _) => ErrorView(message: errText(e), needsSettings: needsSettings(e)),
-                    data: (all) {
-                      final items = filterDefinitions(all, _query);
-                      return WdsSurface(
-                        padding: const EdgeInsets.all(12),
-                        child: Column(children: [
-                        WdsSearchField(
-                          hint: 'Search definitions',
-                          onChanged: (v) => setState(() => _query = v),
-                        ),
-                        const SizedBox(height: 8),
-                        if (all.isEmpty)
-                          Padding(padding: const EdgeInsets.all(12), child: Text('No ${widget.kind.label.toLowerCase()} yet. Create one with New.', style: const TextStyle(fontSize: 12)))
-                        else if (items.isEmpty)
-                          const Padding(padding: EdgeInsets.all(12), child: Text('Nothing matches.', style: TextStyle(fontSize: 12))),
-                        Expanded(
-                          child: ListView(children: [
-                      for (final d in items)
-                        ListTile(
-                          dense: true,
-                          selected: d.id == _id,
-                          title: Text('${d.id == _id && _dirty ? '• ' : ''}${d.name}', overflow: TextOverflow.ellipsis),
-                          subtitle: Text(d.isPublished ? 'v${d.latestVersion}${d.hasDraft ? ' + draft' : ''}' : 'draft only', style: const TextStyle(fontSize: 11)),
-                          onTap: () => _open(d.id),
-                        ),
-                          ]),
-                        ),
-                      ]),
-                      );
-                    },
-                  ),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: _id == null
-                      ? const WdsEmptyState(icon: Icons.edit_note_rounded, title: 'Pick or create one', description: 'Choose a definition from the list or create a new one to start editing.')
-                      : _loading
-                          ? const LoadingView()
-                          : Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(children: [
-                                  Text(_id!, style: const TextStyle(fontWeight: FontWeight.w700)),
-                                  const Spacer(),
-                                  if (widget.kind == DefinitionKind.pipeline || widget.kind == DefinitionKind.agent || widget.kind == DefinitionKind.skill) ...[
-                                    SegmentedButton<bool>(
-                                      showSelectedIcon: false,
-                                      segments: [
-                                        ButtonSegment(
-                                            value: true,
-                                            icon: Icon(widget.kind == DefinitionKind.pipeline ? Icons.account_tree_outlined : Icons.tune_rounded, size: 15),
-                                            label: Text(widget.kind == DefinitionKind.pipeline ? 'Graph' : 'Form')),
-                                        ButtonSegment(value: false, icon: Icon(Icons.code_rounded, size: 15), label: Text('JSON')),
-                                      ],
-                                      selected: {_visualBuilder},
-                                      onSelectionChanged: (value) => setState(() => _visualBuilder = value.first),
-                                    ),
-                                    const SizedBox(width: 10),
-                                  ],
-                                  if (_busy) const Padding(padding: EdgeInsets.only(right: 10), child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))),
-                                  OutlinedButton(onPressed: _busy ? null : _validate, child: const Text('Validate')),
-                                  const SizedBox(width: 8),
-                                  if (widget.kind == DefinitionKind.pipeline || widget.kind == DefinitionKind.agent) ...[
-                                    OutlinedButton.icon(
-                                      key: const ValueKey('definition-test-run'),
-                                      onPressed: _busy || _id == null ? null : _testRun,
-                                      icon: const Icon(Icons.science_outlined, size: 15),
-                                      label: const Text('Test run'),
-                                    ),
-                                    const SizedBox(width: 8),
-                                  ],
-                                  OutlinedButton(onPressed: _busy ? null : _save, child: Text(_dirty ? 'Save draft *' : 'Save draft')),
-                                  const SizedBox(width: 8),
-                                  ElevatedButton(onPressed: _busy ? null : _publish, child: const Text('Publish')),
-                                ]),
-                                if (_error != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_error!, style: const TextStyle(color: AppColors.danger, fontSize: 12))),
-                                if (_info != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_info!, style: const TextStyle(color: AppColors.success, fontSize: 12))),
-                                for (final i in _items)
-                                  Padding(
-                                    padding: const EdgeInsets.only(top: 4),
-                                    child: Text('${i.isError ? 'Error' : 'Warning'}${i.elementId == null ? '' : ' (${i.elementId})'}: ${i.message}',
-                                        style: TextStyle(fontSize: 12, color: i.isError ? AppColors.danger : AppColors.warning)),
-                                  ),
-                                const SizedBox(height: 10),
-                                Expanded(
-                                  child: widget.kind == DefinitionKind.skill && _visualBuilder
-                                      ? AgentBuilder(
-                                          controller: _text,
-                                          skill: true,
-                                          id: _id ?? '',
-                                          loadReusable: () => ref.read(reusableToolsProvider.future),
-                                          loadToolTypes: () => ref.read(toolTypesProvider.future),
-                                        )
-                                      : widget.kind == DefinitionKind.agent && _visualBuilder
-                                      ? AgentBuilder(
-                                          controller: _text,
-                                          loadReusable: () => ref.read(reusableToolsProvider.future),
-                                          loadToolTypes: () => ref.read(toolTypesProvider.future),
-                                          loadSkillIds: () async => [for (final d in await ref.read(definitionsProvider(DefinitionKind.skill).future)) if (d.isPublished) d.id],
-                                        )
-                                      : widget.kind == DefinitionKind.pipeline && _visualBuilder
-                                      ? PipelineBuilder(controller: _text)
-                                      : TextField(
-                                          controller: _text,
-                                          expands: true,
-                                          maxLines: null,
-                                          minLines: null,
-                                          textAlignVertical: TextAlignVertical.top,
-                                          style: const TextStyle(fontFamily: 'monospace', fontSize: 12.5),
-                                          decoration: const InputDecoration(
-                                            border: OutlineInputBorder(),
-                                            alignLabelWithHint: true,
-                                          ),
-                                        ),
-                                ),
-                              ],
-                            ),
-                ),
-              ],
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            WdsPageHeader(
+              eyebrow: 'Definition workspace',
+              title: widget.kind.label,
+              description: widget.kind == DefinitionKind.pipeline
+                  ? 'Compose integration steps visually or edit the underlying JSON. Server validation remains authoritative.'
+                  : widget.kind == DefinitionKind.agent
+                      ? 'Build an agent with the form or edit the underlying JSON. The server validates before anything can be published.'
+                      : widget.kind == DefinitionKind.skill
+                          ? 'A skill is reusable know-how: instructions (required) and optional tools. Agents list skills by id; publish a skill before an agent uses it.'
+                          : 'JSON editor — the document is validated by the server before it can be published.',
+              actions: [WdsButton(label: 'New', icon: Icons.add_rounded, onPressed: _new)],
             ),
-          ),
-        ],
+            const SizedBox(height: 16),
+            Expanded(
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final compact = constraints.maxWidth < 900;
+                  if (compact) {
+                    if (_id == null) return _buildListPane(list);
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: TextButton.icon(
+                            key: const ValueKey('definition-back-to-list'),
+                            onPressed: _backToList,
+                            icon: const Icon(Icons.arrow_back_rounded, size: 17),
+                            label: Text('All \${widget.kind.label.toLowerCase()}'),
+                          ),
+                        ),
+                        Expanded(child: _buildEditorPane(context)),
+                      ],
+                    );
+                  }
+                  return Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SizedBox(width: 260, child: _buildListPane(list)),
+                      const SizedBox(width: 16),
+                      Expanded(child: _buildEditorPane(context)),
+                    ],
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
       ),
-    ),
     );
   }
 }
