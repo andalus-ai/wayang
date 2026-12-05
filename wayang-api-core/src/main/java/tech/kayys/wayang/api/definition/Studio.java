@@ -28,13 +28,16 @@ public final class Studio {
     private Studio() {
     }
 
-    /** The document without Studio metadata, i.e. what compilers and engines may see. */
+    /**
+     * The document without Studio or release-planning metadata, i.e. what compilers and engines may see.
+     * Agent Package dependency declarations remain in the stored/published definition and workspace export,
+     * but are consumed by the release planner rather than process/agent execution.
+     */
     public static Map<String, Object> executable(Map<String, Object> doc) {
-        if (doc == null || !doc.containsKey(KEY)) {
-            return doc;
-        }
+        if (doc == null || (!doc.containsKey(KEY) && !doc.containsKey("agentPackageDependencies"))) return doc;
         Map<String, Object> copy = new LinkedHashMap<>(doc);
         copy.remove(KEY);
+        copy.remove("agentPackageDependencies");
         return copy;
     }
 

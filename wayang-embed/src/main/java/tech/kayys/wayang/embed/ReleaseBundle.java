@@ -116,7 +116,10 @@ public final class ReleaseBundle {
                 if (ver < 1) {
                     throw new IllegalArgumentException("Definition " + id + " has no published version: a release carries published versions only");
                 }
-                defs.add(new Definition(kind, id, ver, castMap(doc)));
+                Map<String, Object> runtimeDocument = new LinkedHashMap<>(castMap(doc));
+                // This metadata is consumed by release planning and is not part of the executable process/agent schema.
+                runtimeDocument.remove("agentPackageDependencies");
+                defs.add(new Definition(kind, id, ver, runtimeDocument));
             }
         }
         java.util.Set<String> processIds = new java.util.HashSet<>();

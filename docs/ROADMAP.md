@@ -506,8 +506,63 @@ See [Agent Package Trust and Artifact Verification](architecture/AGENT-PACKAGE-T
 - [x] Add focused tests for round-trip, idempotency, immutability, invalid digest/path input, corruption detection and defensive copies.
 - [x] Document filesystem layout, configuration, trust boundary and deployment limitations.
 
-**Verification status:** implementation and tests are committed to the feature branch; CI has not yet run for this increment. Do not treat M1.9 as verified until the focused Maven tests and repository CI pass.
+**Verification status:** merged. The earlier repository CI run was blocked before the Java test suite by the Gamelan submodule dependency/build issue; therefore the artifact-store-specific Java tests and PostgreSQL integration path must still be verified independently.
 
 **Explicit limitations:** local filesystem backend only; no HTTP API, S3 adapter, marketplace catalog, listing/search, retention, garbage collection or deletion. Tenant/project authorization remains the responsibility of the future API/catalog boundary. Artifact digest is an integrity address, not an authorization token or trust proof.
 
 See [Agent Package Artifact Repository](architecture/AGENT-PACKAGE-ARTIFACT-REPOSITORY.md).
+
+## M1.10 — Generated release dependency retention and lifecycle
+
+### M1.10.1 — Grace-period candidate selection and installed-agent references
+
+- [x] Add bounded grace-period selection for unreferenced package coordinates.
+- [x] Retain root and exact transitive package coordinates on JDBC installed-agent save/upgrade.
+- [x] Release only that installation's references on uninstall.
+- [x] Keep reference changes in the same transaction as the installed-agent record update.
+- [ ] Artifact deletion/GC remains blocked until all ownership classes and the atomic GC claim protocol are complete.
+
+**Verification:** PRs [#759](https://github.com/andalus-ai/wayang/pull/759) and [#762](https://github.com/andalus-ai/wayang/pull/762) merged. Java CI was blocked by Gamelan compilation before Wayang tests; PostgreSQL integration bodies are conditional on `WAYANG_TEST_JDBC_URL`.
+
+### M1.10.2 — Explicit Agent Package dependencies and resolver
+
+- [x] Add optional top-level `agentPackageDependencies` metadata to published definitions without changing `AgentSpec`.
+- [x] Resolve exact project installation IDs, declared SemVer ranges, current trust policy and artifact catalog digests.
+- [x] Produce a deterministic portable release lock with a canonical digest.
+- [x] Exclude unused installed packages.
+- [ ] Keep parent dependency-edge provenance in a future lock format increment.
+
+**Implementation:** [PR #868](https://github.com/andalus-ai/wayang/pull/868) merged. The current follow-up [PR #889](https://github.com/andalus-ai/wayang/pull/889) fixes validation/execution compatibility for the new metadata.
+
+### M1.10.3 — Release lockfile export
+
+- [x] Resolve only declarations in published definitions selected for a release.
+- [x] Re-seal bundle integrity after adding the Agent Package lock.
+- [x] Emit `wayang-agent-packages.lock.json` separately from the Maven `artifact-lock.json`.
+- [x] Include the package-lock digest in release metadata.
+- [x] Fail closed when declarations exist but trust/resolution is not configured.
+
+**Implementation:** [PR #873](https://github.com/andalus-ai/wayang/pull/873) merged; publisher validation/syntax repair and process-schema compatibility follow-ups are included in #889.
+
+### M1.10.4 — Durable release records and retention
+
+- [x] Persist immutable release identity, tenant/project, artifact version, source bundle digest, generated ZIP digest, both lock digests, public signature metadata, creator and timestamp.
+- [x] Persist release metadata and exact package references in one JDBC transaction.
+- [x] Verify catalog coordinate and SHA-256 before retention.
+- [x] Enforce exact immutable replay; reject changed metadata or reference sets.
+- [x] Return release ID in `X-Wayang-Release-Id`.
+- [ ] Archive-byte storage/download remains a separate increment.
+
+**Implementation:** [PR #880](https://github.com/andalus-ai/wayang/pull/880) merged. A follow-up in #889 tightens retired-release replay handling.
+
+### M1.10.5 — Release history and retirement
+
+- [x] Add tenant/project-scoped history with bounded result limits.
+- [x] Add explicit retirement requiring project write permission.
+- [x] Keep immutable release metadata while storing retirement actor/time separately.
+- [x] Retire atomically and release only the selected release owner's package references.
+- [x] Preserve references held by independent owners, such as installed agents.
+- [ ] Archive-byte storage/download and retirement audit event streaming remain future work.
+
+**Status:** [PR #889](https://github.com/andalus-ai/wayang/pull/889) is open; CI is in progress. PostgreSQL integration tests require `WAYANG_TEST_JDBC_URL` to execute their database bodies.
+

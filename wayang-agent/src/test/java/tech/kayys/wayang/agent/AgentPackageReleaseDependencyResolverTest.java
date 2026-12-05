@@ -107,6 +107,13 @@ class AgentPackageReleaseDependencyResolverTest {
         var decoded = AgentPackageReleaseDependencyResolver.ReleaseLock.fromDocument(original.toDocument());
         assertEquals(original, decoded);
 
+        var delimiterLeft = new AgentPackageReleaseDependencyResolver.ReleaseLock(1, List.of(
+                new AgentPackageReleaseDependencyResolver.ReleaseEntry("a|b", "c", "1.0.0", digest, true, "invoke.v1")), null);
+        var delimiterRight = new AgentPackageReleaseDependencyResolver.ReleaseLock(1, List.of(
+                new AgentPackageReleaseDependencyResolver.ReleaseEntry("a", "b|c", "1.0.0", digest, true, "invoke.v1")), null);
+        assertNotEquals(delimiterLeft.sha256(), delimiterRight.sha256(),
+                "canonical lock hashing must not be ambiguous when fields contain separators");
+
         var tampered = new java.util.LinkedHashMap<>(original.toDocument());
         tampered.put("sha256", "b".repeat(64));
         assertThrows(IllegalArgumentException.class,

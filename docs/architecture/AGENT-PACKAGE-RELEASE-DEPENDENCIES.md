@@ -26,6 +26,7 @@ A published definition may declare an optional top-level `agentPackageDependenci
 - `interfaceId` identifies the invocation contract expected by the published definition.
 - Unknown fields, missing values, duplicate aliases and malformed arrays are rejected.
 - The field is outside `AgentSpec`; existing agent invocation documents remain source-compatible.
+- Wayang validates the declaration when saving/publishing, but strips it from executable process/agent models; workspace export preserves it for release planning, and `ReleaseBundle` strips it before runtime compilation.
 
 ## Resolution contract
 
@@ -78,6 +79,16 @@ Replaying the same release ID is idempotent only when the complete immutable rec
 `ReleaseService.plan(...)` remains side-effect free. `ReleaseService.release(...)` persists metadata when a durable store is configured. The REST bootstrap wires the JDBC record store whenever a DataSource is available; embedded callers can supply an alternative `ReleaseRecordStore`.
 
 Release history APIs, archive-byte storage/download, retirement, reference release and garbage collection are intentionally not implemented here. Project deletion must not release a release owner's references.
+
+## M1.10.5 release history and retirement
+
+The REST API exposes tenant/project-scoped release history at `GET /api/v1/projects/{projectId}/releases?limit=50`. The response includes immutable release metadata and retirement state. It requires project read access and enforces a bounded limit of 1–500.
+
+An explicit `POST /api/v1/projects/{projectId}/releases/{releaseId}/retire` operation requires project write access. Retirement is a separate, monotonic lifecycle event: the immutable release record remains in history, while only the matching `release` owner rows are deleted from the Agent Package reference ledger in the same transaction as the retirement event. Repeated retirement preserves the first actor/time and is idempotent. Missing or cross-tenant/project release IDs are not found.
+
+Project deletion does not retire releases or release their references. A retired release cannot reacquire references through a replay. Artifacts remain protected if any independent owner (for example, an installed agent) still references them.
+
+The generated ZIP is not retained by the current record store, so history is metadata-only and does not offer a download endpoint. Archive-byte storage and authorized download require a separate immutable blob-store integration.
 
 ## Deliberate boundaries
 
