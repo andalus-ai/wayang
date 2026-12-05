@@ -25,6 +25,7 @@ import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.regex.Pattern;
 
+import tech.kayys.wayang.agent.AgentSpec;
 import tech.kayys.wayang.agent.AgentSpecLoader;
 import tech.kayys.wayang.agent.AgentPackageDependencyDeclaration;
 import tech.kayys.wayang.bpmn.ElementType;
@@ -333,6 +334,22 @@ public final class WayangApi {
         return store.publish(p.tenantId(), kind, id, p.userId(), clock.instant());
     }
 
+    /** The tenant's saved agents that load (one that does not is left out: it reports its own problems when it is validated). */
+    private Map<String, AgentSpec> savedAgents(String tenant) {
+        Map<String, AgentSpec> out = new java.util.LinkedHashMap<>();
+        for (var summary : store.list(tenant, DefinitionKind.AGENT)) {
+            store.getLatest(tenant, DefinitionKind.AGENT, summary.id()).ifPresent(d -> {
+                try {
+                    out.put(summary.id(), AgentSpecLoader.fromMap(Studio.executable(d.document()), skill ->
+                            store.getLatest(tenant, DefinitionKind.SKILL, skill).map(k -> Studio.executable(k.document())).orElse(null)));
+                } catch (RuntimeException e) {
+                    // skipped on purpose
+                }
+            });
+        }
+        return out;
+    }
+
     private ValidationReport validateDoc(String tenant, DefinitionKind kind, Map<String, Object> fullDoc, java.util.Set<String> bundleSkills) {
         Map<String, Object> doc = Studio.executable(fullDoc);
         List<ValidationReport.Item> items = new ArrayList<>();
@@ -389,14 +406,20 @@ public final class WayangApi {
                     }
                 }
                 case DECISION -> DmnLoader.load(doc);
-                case AGENT -> items.addAll(tech.kayys.wayang.api.definition.AgentToolCheck.check(AgentSpecLoader.fromMap(doc, id -> {
-                    var stored = store.getLatest(tenant, DefinitionKind.SKILL, id);
-                    if (stored.isPresent()) {
-                        return Studio.executable(stored.get().document());
+                case AGENT -> {
+                    AgentSpec spec = AgentSpecLoader.fromMap(doc, id -> {
+                        var stored = store.getLatest(tenant, DefinitionKind.SKILL, id);
+                        if (stored.isPresent()) {
+                            return Studio.executable(stored.get().document());
+                        }
+                        // a skill that arrives in the same import is checked on its own; here a stand-in lets the agent be checked
+                        return bundleSkills.contains(id) ? Map.<String, Object>of("id", id, "instructions", "-") : null;
+                    });
+                    items.addAll(tech.kayys.wayang.api.definition.AgentToolCheck.check(spec));
+                    if (spec.tools().stream().anyMatch(tech.kayys.wayang.agent.SubAgentGraph::isAgentTool)) {
+                        items.addAll(tech.kayys.wayang.api.definition.AgentCallsCheck.check(spec, savedAgents(tenant)));
                     }
-                    // a skill that arrives in the same import is checked on its own; here a stand-in lets the agent be checked
-                    return bundleSkills.contains(id) ? Map.<String, Object>of("id", id, "instructions", "-") : null;
-                })));
+                }
                 case SKILL -> tech.kayys.wayang.agent.SkillExpander.check(doc);
                 case PIPELINE -> EipLoader.build(doc, tech.kayys.wayang.eip.Services.scratch((n, c, i) -> {
                     throw new tech.kayys.wayang.eip.Invoker.Permanent("validation only");

@@ -81,7 +81,7 @@ public final class Publisher {
         Set<String> known = Connectors.defaults(new tech.kayys.wayang.connectors.UrlGuard(false, Set.of()), extensions).keySet();
         addAgentToolConnectors(bundle, used, known);
         used.remove(tech.kayys.wayang.embed.AgentActions.NAME); // built in: it only needs the other connectors and the secrets
-        String subAgents = subAgentNote(bundle);
+        String subAgents = subAgentNote(bundle, o);
         List<String> unknown = used.stream().filter(c -> !known.contains(c)).toList();
         if (!unknown.isEmpty()) {
             throw new IllegalArgumentException("These connectors are not available in a release: " + unknown);
@@ -924,7 +924,7 @@ public final class Publisher {
      * time: no cycle, no callee missing from the bundle, no callee with approval-gated tools. Returns the release note listing who can
      * call whom, or null when no agent calls another.
      */
-    private static String subAgentNote(ReleaseBundle b) {
+    private static String subAgentNote(ReleaseBundle b, ReleaseOptions o) {
         boolean any = false;
         for (ReleaseBundle.Definition d : b.definitions()) {
             if ((d.kind().equals("AGENT") || d.kind().equals("SKILL")) && d.document().get("tools") instanceof List<?> tl) {
@@ -935,6 +935,10 @@ public final class Publisher {
         }
         if (!any) {
             return null;
+        }
+        if (o.target() == ReleaseOptions.Target.GAMELAN) {
+            // the Gamelan executors run agents through ReleaseComponents, which does not provide the agent tool: refuse rather than ship a tool that can never run
+            throw new IllegalArgumentException("Agents that call other agents run in STANDALONE and SERVICE releases; the Gamelan target does not provide the agent tool yet");
         }
         Map<String, tech.kayys.wayang.agent.AgentSpec> agents = new tech.kayys.wayang.embed.ReleaseDefinitions(b).agents();
         List<String> problems = SubAgentGraph.problems(agents);
