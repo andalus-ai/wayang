@@ -39,11 +39,22 @@ public final class InMemoryTenantKnowledgeSchemaGovernanceStore implements Tenan
             if (!existing.equals(publication)) throw new RagException("schema publication is immutable");
             return;
         }
+        boolean hasPublishedVersion = publications.keySet().stream()
+                .anyMatch(candidate -> candidate.tenant.equals(key.tenant) && candidate.schema.equals(key.schema));
+        if (publication.compatibilityBaseVersion() == null) {
+            if (hasPublishedVersion) throw new RagException("first publication already exists; an explicit compatibility base is required");
+        } else {
+            if (publication.compatibilityBaseVersion().equals(publication.version())
+                    || !publications.containsKey(new Key(key.tenant, key.schema, publication.compatibilityBaseVersion()))) {
+                throw new RagException("compatibility base must already be published in the same tenant and schema");
+            }
+        }
         if (publications.size() >= maxPublications) throw new RagException("governance publication capacity exceeded");
-        publications.put(key, publication);
-        append(new KnowledgeSchemaGovernanceEvent(publication.tenantId(), publication.schemaId(),
+        KnowledgeSchemaGovernanceEvent event = new KnowledgeSchemaGovernanceEvent(publication.tenantId(), publication.schemaId(),
                 KnowledgeSchemaGovernanceEvent.Type.PUBLISHED, publication.version(), null, 0,
-                publication.publishedBy(), publication.reason(), publication.publishedAt()));
+                publication.publishedBy(), publication.reason(), publication.publishedAt());
+        publications.put(key, publication);
+        append(event);
     }
 
     @Override
