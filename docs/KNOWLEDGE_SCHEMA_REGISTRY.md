@@ -65,3 +65,17 @@ The tenant-aware connector performs tenant namespace isolation; it does not
 replace application-level authorization to invoke graph ingestion or to
 administer schema definitions. Schema registration should remain a privileged
 control-plane operation, not a workflow node operation.
+
+
+## Phase 13H — Tenant schema governance
+
+The governance layer is separate from the immutable version registry. It does not modify a registered schema or introduce an implicit "latest" lookup.
+
+- `KnowledgeSchemaGovernanceService` publishes only an exact version already registered in the same tenant. The first publication has no compatibility base; every later publication must name an already-published base version.
+- Publication is rejected when the conservative compatibility checker finds a removal or narrowing. This is a gate, not a substitute for human review or a data migration plan.
+- Activation is explicit and accepts an expected generation. A stale update is rejected so two control-plane writers cannot silently overwrite each other.
+- Rollback is an explicit activation of an older published version. Deactivation clears the active pointer; it does not delete a publication or schema version.
+- Every successful publication, activation and deactivation appends an event with tenant, actor, reason, timestamp, previous/target version and generation.
+- The in-memory store is a bounded reference implementation for tests and local development only. It is not durable, distributed, or an authorization system.
+
+Production deployments still need a durable governance-store adapter, authenticated control-plane authorization for publish/activate/deactivate, retention and audit export policy, and an operational migration/approval workflow. Runtime graph ingestion continues to resolve the exact schema ID/version pinned by the workflow; the active pointer is a control-plane convenience, never an execution fallback.
