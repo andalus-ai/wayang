@@ -230,19 +230,19 @@ class _DefinitionsScreenState extends ConsumerState<DefinitionsScreen> {
               Row(
                 children: [
                   Expanded(child: Text('Library', style: Theme.of(context).textTheme.titleSmall)),
-                  WdsBadge(label: '\${items.length}', tone: WdsBadgeTone.neutral, dense: true),
+                  WdsBadge(label: '${items.length}', tone: WdsBadgeTone.neutral, dense: true),
                 ],
               ),
               const SizedBox(height: 10),
               WdsSearchField(
-                hint: 'Search \${widget.kind.label.toLowerCase()}',
+                hint: 'Search ${widget.kind.label.toLowerCase()}',
                 onChanged: (value) => setState(() => _query = value),
               ),
               const SizedBox(height: 8),
               if (all.isEmpty)
                 Padding(
                   padding: const EdgeInsets.all(12),
-                  child: Text('No \${widget.kind.label.toLowerCase()} yet. Create one with New.', style: Theme.of(context).textTheme.bodySmall),
+                  child: Text('No ${widget.kind.label.toLowerCase()} yet. Create one with New.', style: Theme.of(context).textTheme.bodySmall),
                 )
               else if (items.isEmpty)
                 Padding(
@@ -258,12 +258,12 @@ class _DefinitionsScreenState extends ConsumerState<DefinitionsScreen> {
                         selected: definition.id == _id,
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                         title: Text(
-                          '\${definition.id == _id && _dirty ? '• ' : ''}\${definition.name}',
+                          '${definition.id == _id && _dirty ? '• ' : ''}${definition.name}',
                           overflow: TextOverflow.ellipsis,
                         ),
                         subtitle: Text(
                           definition.isPublished
-                              ? 'v\${definition.latestVersion}\${definition.hasDraft ? ' · Draft changes' : ''}'
+                              ? 'v${definition.latestVersion}${definition.hasDraft ? ' · Draft changes' : ''}'
                               : 'Draft only',
                           style: Theme.of(context).textTheme.bodySmall,
                         ),
@@ -357,7 +357,7 @@ class _DefinitionsScreenState extends ConsumerState<DefinitionsScreen> {
           Padding(
             padding: const EdgeInsets.only(top: 4),
             child: Text(
-              '\${item.isError ? 'Error' : 'Warning'}\${item.elementId == null ? '' : ' (\${item.elementId})'}: \${item.message}',
+              '${item.isError ? 'Error' : 'Warning'}${item.elementId == null ? '' : ' (${item.elementId})'}: ${item.message}',
               style: TextStyle(fontSize: 12, color: item.isError ? AppColors.danger : AppColors.warning),
             ),
           ),
@@ -416,19 +416,19 @@ class _DefinitionsScreenState extends ConsumerState<DefinitionsScreen> {
               Row(
                 children: [
                   Expanded(child: Text('Library', style: Theme.of(context).textTheme.titleSmall)),
-                  WdsBadge(label: '\${items.length}', tone: WdsBadgeTone.neutral, dense: true),
+                  WdsBadge(label: '${items.length}', tone: WdsBadgeTone.neutral, dense: true),
                 ],
               ),
               const SizedBox(height: 10),
               WdsSearchField(
-                hint: 'Search \${widget.kind.label.toLowerCase()}',
+                hint: 'Search ${widget.kind.label.toLowerCase()}',
                 onChanged: (value) => setState(() => _query = value),
               ),
               const SizedBox(height: 8),
               if (all.isEmpty)
                 Padding(
                   padding: const EdgeInsets.all(12),
-                  child: Text('No \${widget.kind.label.toLowerCase()} yet. Create one with New.', style: Theme.of(context).textTheme.bodySmall),
+                  child: Text('No ${widget.kind.label.toLowerCase()} yet. Create one with New.', style: Theme.of(context).textTheme.bodySmall),
                 )
               else if (items.isEmpty)
                 Padding(
@@ -444,12 +444,12 @@ class _DefinitionsScreenState extends ConsumerState<DefinitionsScreen> {
                         selected: definition.id == _id,
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                         title: Text(
-                          '\${definition.id == _id && _dirty ? '• ' : ''}\${definition.name}',
+                          '${definition.id == _id && _dirty ? '• ' : ''}${definition.name}',
                           overflow: TextOverflow.ellipsis,
                         ),
                         subtitle: Text(
                           definition.isPublished
-                              ? 'v\${definition.latestVersion}\${definition.hasDraft ? ' · Draft changes' : ''}'
+                              ? 'v${definition.latestVersion}${definition.hasDraft ? ' · Draft changes' : ''}'
                               : 'Draft only',
                           style: Theme.of(context).textTheme.bodySmall,
                         ),
@@ -537,7 +537,7 @@ class _DefinitionsScreenState extends ConsumerState<DefinitionsScreen> {
           Padding(
             padding: const EdgeInsets.only(top: 4),
             child: Text(
-              '\${item.isError ? 'Error' : 'Warning'}\${item.elementId == null ? '' : ' (\${item.elementId})'}: \${item.message}',
+              '${item.isError ? 'Error' : 'Warning'}${item.elementId == null ? '' : ' (${item.elementId})'}: ${item.message}',
               style: TextStyle(fontSize: 12, color: item.isError ? AppColors.danger : AppColors.warning),
             ),
           ),
@@ -580,7 +580,7 @@ class _DefinitionsScreenState extends ConsumerState<DefinitionsScreen> {
   @override
   Widget build(BuildContext context) {
     final list = ref.watch(definitionsProvider(widget.kind));
-    reportUnsaved(ref, 'definition:\${widget.kind.name}', _dirty);
+    reportUnsaved(ref, 'definition:${widget.kind.name}', _dirty);
     return CallbackShortcuts(
       bindings: {
         const SingleActivator(LogicalKeyboardKey.keyS, control: true): _save,
@@ -619,7 +619,7 @@ class _DefinitionsScreenState extends ConsumerState<DefinitionsScreen> {
                             key: const ValueKey('definition-back-to-list'),
                             onPressed: _backToList,
                             icon: const Icon(Icons.arrow_back_rounded, size: 17),
-                            label: Text('All \${widget.kind.label.toLowerCase()}'),
+                            label: Text('All ${widget.kind.label.toLowerCase()}'),
                           ),
                         ),
                         Expanded(child: _buildEditorPane(context)),
