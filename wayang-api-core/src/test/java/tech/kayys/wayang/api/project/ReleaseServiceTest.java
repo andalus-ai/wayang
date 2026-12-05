@@ -281,10 +281,16 @@ class ReleaseServiceTest {
             @Override public List<ArtifactReference> findUnreferenced(int limit) { return List.of(); }
             @Override public List<ArtifactReference> findUnreferencedBefore(Instant before, int limit) { return List.of(); }
         };
+        var records = new ReleaseRecordStore.InMemory();
         var service = new ReleaseService(ws, api, "0.0.1")
-                .withAgentPackageDependencyResolution(installedStore, catalog, agent -> true);
+                .withAgentPackageDependencyResolution(installedStore, catalog, agent -> true)
+                .withReleaseRecordStore(records);
 
         var release = service.release(acme, pid, null);
+        var record = records.get(acme.tenantId(), pid, release.releaseId()).orElseThrow();
+        assertNotNull(record.agentPackageLockSha256());
+        assertEquals(1, records.references(acme.tenantId(), pid, release.releaseId()).size());
+        assertEquals("acme:classifier", records.references(acme.tenantId(), pid, release.releaseId()).get(0).packageId());
         Map<String, String> files = unzip(release.zip());
         assertTrue(files.containsKey("src/main/resources/wayang/agent-packages.lock.json"));
         String packageLock = files.get("src/main/resources/wayang/agent-packages.lock.json");
