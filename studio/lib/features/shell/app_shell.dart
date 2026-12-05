@@ -102,7 +102,13 @@ List<_NavItem> _buildNavItems(List<StudioPlugin> plugins) {
   for (final s in platformSectionsAfterPlugins) {
     items.add(_NavItem(key: s.key, label: s.label, icon: s.icon, builder: _platformScreenBuilders[s.key]!, group: _navGroup(s.key)));
   }
-  return items;
+  const groupOrder = ['Workspace', 'Build', 'Connect', 'Operate', 'Manage'];
+  return [
+    for (final group in groupOrder)
+      ...items.where((item) => item.group == group),
+    // Preserve third-party plugin destinations even if a future group is added.
+    ...items.where((item) => !groupOrder.contains(item.group)),
+  ];
 }
 
 class AppShell extends ConsumerWidget {
@@ -146,7 +152,7 @@ class AppShell extends ConsumerWidget {
                 WdsNavigationItem(key: item.key, label: item.label, icon: item.icon, group: item.group)],
               selectedKey: navItems[effectiveIndex].key,
               extended: extended,
-              sectionLabel: 'Compose workspace',
+              sectionLabel: 'Wayang Studio',
               onSelected: (key) => ref.read(selectedNavKeyProvider.notifier).state = key,
             )
           else
