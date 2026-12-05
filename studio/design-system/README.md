@@ -28,6 +28,7 @@ The semantic light/dark palette is exposed by `WdsSemanticColors` through the pu
 - studio/lib/design_system/components.dart: reusable surfaces, actions and page composition primitives.
 - studio/lib/design_system/controls.dart: reusable form controls, semantic alerts, progress and skeleton loading primitives.
 - studio/lib/design_system/navigation.dart: reusable navigation destinations, desktop rail and compact navigation bar.
+- studio/lib/features/shell/: host-owned application shell, mode filtering, project scope switcher and navigation orchestration.
 - studio/lib/design_system/command_palette.dart: searchable command model, filtering and modal palette.
 - studio/lib/design_system/data_table.dart: controlled sorting/selection data table with loading and empty states.
 - studio/lib/design_system/inspector.dart: reusable inspector sections, field groups, property rows and field messages.
@@ -298,3 +299,14 @@ The BPMN debug dock uses semantic `WdsBadge` components for stored run status,
 draft test status and the non-persisted test-run marker. Status-to-tone mapping
 is feature-owned and covered by focused tests; unknown test outcomes are neutral.
 See the [WDS adoption audit](wds-adoption-audit.md) for ownership details.
+## M32 — Application shell navigation
+
+The Studio shell now supports a user-controlled expanded/collapsed desktop rail,
+with the preference stored locally as a non-sensitive browser setting. Compact
+layouts retain the bottom navigation for primary destinations and add an
+all-sections menu so plugin and less-frequent destinations remain reachable.
+The header project switcher is backed by the existing projects provider and
+active-project scope; it supports returning to all projects and opening project
+management. Mode filtering, plugin discovery, routing, execution permissions,
+and project data remain owned by the host application. See
+[application shell](application-shell.md) for responsive behavior and ownership.
