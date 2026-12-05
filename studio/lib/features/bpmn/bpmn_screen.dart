@@ -13,6 +13,7 @@ import '../../providers/bpmn_provider.dart';
 import 'bpmn_canvas.dart';
 import 'bpmn_panels.dart';
 import 'debug_panel.dart';
+import 'test_run_dialog.dart';
 
 String _msg(Object e) => e is WayangApiException ? e.fullMessage : '$e';
 
@@ -245,7 +246,18 @@ class _BpmnToolbar extends ConsumerWidget {
             icon: Icon(Icons.redo_rounded, size: 18, color: state.canRedo ? AppColors.textSecondaryDark : AppColors.textMutedDark.withValues(alpha: 0.4)),
             onPressed: state.canRedo ? controller.redo : null,
           ),
-          const Spacer(),
+          const SizedBox(width: 24),
+          IconButton(
+            key: const ValueKey('bpmn-test-run'),
+            tooltip: 'Test run: mocks only, nothing is sent',
+            icon: const Icon(Icons.science_outlined, size: 18, color: AppColors.textSecondaryDark),
+            onPressed: !hasOpen || state.saving
+                ? null
+                : () async {
+                    if (state.dirty && !await controller.save()) return; // the server runs the saved draft
+                    if (context.mounted) await showTestRunDialog(context, processId: ref.read(bpmnControllerProvider).diagram.id);
+                  },
+          ),
           IconButton(
             tooltip: 'Debug a run of this process',
             icon: Icon(Icons.bug_report_outlined, size: 18, color: ref.watch(bpmnDebugOpenProvider) ? AppColors.primaryBright : AppColors.textSecondaryDark),

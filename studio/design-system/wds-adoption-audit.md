@@ -112,4 +112,31 @@ Implemented on the M26-stacked branch:
 
 No further `StatusPill` migration is included. The GitHub code-search endpoint returned no indexed matches for that symbol, which is not sufficient evidence to claim there are no remaining callers. The M26 DMN change replaces its verified caller; any other caller requires a complete local source census before semantic remapping.
 
-The M26 CI run was still active when inspected. Its Andalus dependency-install job failed because Maven Central returned HTTP 429 while resolving `maven-enforcer-plugin:3.5.0`; this is an external rate-limit failure, not a Flutter/WDS compile result. The Studio job had progressed to `flutter test` and was still running at the last check. No overall CI pass is claimed.
+The M26 CI run's Andalus dependency-install job failed because Maven Central returned HTTP 429 while resolving `maven-enforcer-plugin:3.5.0`; this was an external rate-limit failure. The subsequent M27 CI run completed the Wayang Core adapter and Andalus jobs successfully, while the Java job failed during container initialization and the Studio job failed one new BPMN test: its default 800px test viewport caused the existing BPMN toolbar to overflow by 28px. The failure was in the test viewport, not in the WDS empty-state assertion. M28 explicitly sizes that test viewport to 1280px and expands the accessibility regression suite. No passing M28 result is claimed before its CI completes.
+
+
+## M28 follow-up — accessibility and responsive regression suite
+
+Implemented in the M28 WDS quality pass:
+
+- Navigation rail selected-state and accessible-label semantics remain covered.
+- WDS buttons are checked for accessible names and enabled/disabled semantics. Loading buttons now retain their action label in the semantics tree even while the visual child is a progress indicator.
+- Icon-only actions are checked for tooltip-derived accessible names.
+- Keyboard activation is exercised through Flutter's focus traversal and Enter key.
+- Page and section headings are exercised at a 320px viewport with 200% text scaling.
+- Semantic badge foreground/background contrast is measured in both light and dark themes against a 4.5:1 WCAG AA text threshold.
+- Light-theme badge tones now use darker semantic foreground colors; dark-theme tones retain their dark-surface palette.
+- The M27 BPMN empty-state test uses an explicit wide viewport so it tests the empty-state contract without coupling it to the existing BPMN toolbar's compact-width behavior.
+
+This is a focused component contract suite, not a claim of full WCAG certification. It does not replace manual assistive-technology testing, visual review, or a full-screen responsive audit. No Flutter format/analyzer/test result is claimed until CI completes.
+
+
+## M28 CI follow-up and M29 census tooling
+
+PR #792 was merged, but its associated CI run (47030294239) completed with a failed Studio test job (361 passed, 3 failed) and a failed Java job. The Studio failures were: the icon-button assertion expected a semantics `label` while Flutter exposed the accessible tooltip in the `tooltip` field; the 320px / 200% text-scale test overflowed its action row; and the light-theme success badge measured 4.35:1 against the test's 4.5:1 threshold. A focused correction is proposed in [PR #838](https://github.com/andalus-ai/wayang/pull/838); its workflow result has not yet been observed. The Java job failed during Gamelan installation because Quarkus Arc could not resolve a Jackson `ObjectMapper` for `PostgresEventStore`; this is a separate build/dependency issue and is not addressed by the WDS source-census change. The Andalus and Wayang Core adapter jobs passed.
+
+## M29 — Reproducible source census tooling
+
+Added `studio/tool/wds_legacy_census.py` and [the census procedure](wds-legacy-census.md). The scanner walks all Dart files under `studio/lib/` and `studio/test/`, excludes generated/build paths, and emits per-occurrence file/line/symbol evidence with preliminary classifications for declarations, directives, comments, constructor/function calls, qualified references and other references. JSON output is available for CI artifact retention and trend comparisons.
+
+This milestone makes the next census reproducible; it does not claim that the complete census has already been executed. The GitHub connector could inspect the tree and selected files but did not provide an executable local checkout for a full source scan. Do not infer a repository-wide total from the earlier 17-screen audit or from GitHub code-search results. The next validation step is to run the script on a checkout, manually resolve ambiguous production matches, and publish reviewed call-site totals. Dynamic plugin screens remain outside static source scope.

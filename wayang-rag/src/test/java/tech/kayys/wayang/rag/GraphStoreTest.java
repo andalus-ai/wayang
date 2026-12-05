@@ -131,6 +131,39 @@ class GraphStoreTest {
     }
 
     @Test
+    void deniedRelationshipsDoNotConsumeTheVisibleEdgeLimitOrLeakTruncation() {
+        InMemoryGraphStore store = new InMemoryGraphStore();
+        store.upsertGraph(
+                List.of(entity("tenant-a", "seed", "Seed"), entity("tenant-a", "visible", "Visible"),
+                        entity("tenant-a", "hidden", "Hidden")),
+                List.of(relation("tenant-a", "a-hidden", "seed", "hidden", "LINKS_TO"),
+                        relation("tenant-a", "z-visible", "seed", "visible", "LINKS_TO")));
+        GraphTraversalPolicy policy = new GraphTraversalPolicy() {
+            @Override public boolean allowEntity(KnowledgeEntity value) { return !value.id().equals("hidden"); }
+            @Override public boolean allowRelationship(KnowledgeRelationship value) { return true; }
+        };
+
+        GraphTraversalResult result = store.traverse(new GraphQuery("tenant-a", "policies",
+                Set.of("seed"), GraphQuery.Direction.OUTGOING, Set.of(), 1, 10, 1), policy);
+
+        assertEquals(List.of("seed", "visible"), result.entities().stream().map(KnowledgeEntity::id).toList());
+        assertEquals(List.of("z-visible"), result.relationships().stream()
+                .map(KnowledgeRelationship::id).toList());
+        assertFalse(result.truncated());
+    }
+
+    @Test
+    void traversalSeedOrderingIsDeterministic() {
+        InMemoryGraphStore store = new InMemoryGraphStore();
+        store.upsertGraph(List.of(entity("tenant-a", "z-seed", "Z"), entity("tenant-a", "a-seed", "A")), List.of());
+
+        GraphTraversalResult result = store.traverse(new GraphQuery("tenant-a", "policies",
+                Set.of("z-seed", "a-seed"), GraphQuery.Direction.OUTGOING, Set.of(), 1, 10, 10));
+
+        assertEquals(List.of("a-seed", "z-seed"), result.entities().stream().map(KnowledgeEntity::id).toList());
+    }
+
+    @Test
     void authorizedTraversalDoesNotCrossDeniedIntermediateEntities() {
         InMemoryGraphStore store = new InMemoryGraphStore();
         store.upsertGraph(
