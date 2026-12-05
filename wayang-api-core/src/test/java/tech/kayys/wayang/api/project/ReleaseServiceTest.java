@@ -320,6 +320,28 @@ class ReleaseServiceTest {
 
 
 
+
+    @Test
+    void releaseArchiveCanBeDownloadedUntilRetirement() {
+        String pid = project();
+        var records = new ReleaseRecordStore.InMemory();
+        var archives = new ReleaseArchiveStore.InMemory(32L * 1024 * 1024);
+        var service = new ReleaseService(ws, api, "0.0.1")
+                .withReleaseRecordStore(records)
+                .withReleaseArchiveStore(archives);
+
+        var release = service.release(acme, pid, null);
+        var downloaded = service.download(acme, pid, release.releaseId());
+        assertArrayEquals(release.zip(), downloaded.zip());
+        assertEquals(release.sha256(), downloaded.sha256());
+        assertEquals(release.filename(), downloaded.filename());
+        assertEquals(release.releaseId(), downloaded.releaseId());
+
+        service.retire(acme, pid, release.releaseId());
+        assertThrows(ApiException.class, () -> service.download(acme, pid, release.releaseId()),
+                "retired releases are not downloadable even though the immutable blob remains stored");
+    }
+
     @Test
     void releaseHistoryIsScopedAndRetirementIsPermanentAndPermissionChecked() {
         String pid = project();
