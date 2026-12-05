@@ -200,11 +200,21 @@ public final class AgentPackageReleaseDependencyResolver {
             return java.util.Collections.unmodifiableMap(document);
         }
 
+        private static void appendField(StringBuilder target, String value) {
+            target.append(value.length()).append(':').append(value);
+        }
+
         private static String digest(int version, List<ReleaseEntry> entries) {
             StringBuilder canonical = new StringBuilder("wayang.agent-package-release-lock\n").append(version).append('\n');
-            entries.forEach(e -> canonical.append(e.rootAlias()).append('|').append(e.packageId()).append('|')
-                    .append(e.version()).append('|').append(e.artifactSha256()).append('|').append(e.root()).append('|')
-                    .append(e.interfaceId()).append('\n'));
+            entries.forEach(e -> {
+                appendField(canonical, e.rootAlias());
+                appendField(canonical, e.packageId());
+                appendField(canonical, e.version());
+                appendField(canonical, e.artifactSha256());
+                appendField(canonical, e.root() ? "1" : "0");
+                appendField(canonical, e.interfaceId());
+                canonical.append('\n');
+            });
             try {
                 return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
                         .digest(canonical.toString().getBytes(StandardCharsets.UTF_8)));
