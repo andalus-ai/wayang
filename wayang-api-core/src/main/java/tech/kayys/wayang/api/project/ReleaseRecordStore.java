@@ -62,6 +62,9 @@ public interface ReleaseRecordStore {
             if (record.agentPackageLockSha256() == null && !refs.isEmpty()) {
                 throw new IllegalArgumentException("A release without an Agent Package lock cannot retain package artifacts");
             }
+            if (retirements.containsKey(key) && !refs.isEmpty()) {
+                throw new IllegalStateException("A retired release cannot reacquire package references");
+            }
             records.putIfAbsent(key, record);
             references.putIfAbsent(key, refs);
             return record;
