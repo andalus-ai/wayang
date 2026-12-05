@@ -290,3 +290,11 @@ The first CI-generated, manually reviewed all-source census is recorded in
 It distinguishes real candidate presentation call sites from compatibility
 facades, feature-local declarations, app helpers and token aliases. Do not
 remove compatibility APIs based on raw scanner totals.
+
+
+## M32 — BPMN debug status presentation
+
+The BPMN debug dock uses semantic `WdsBadge` components for stored run status,
+draft test status and the non-persisted test-run marker. Status-to-tone mapping
+is feature-owned and covered by focused tests; unknown test outcomes are neutral.
+See the [WDS adoption audit](wds-adoption-audit.md) for ownership details.
