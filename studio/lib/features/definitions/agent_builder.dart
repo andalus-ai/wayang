@@ -141,7 +141,7 @@ class _AgentBuilderState extends State<AgentBuilder> {
         ),
         _section('Skills (published skill ids, one per line; added to the instructions and tools)'),
         _field('skills', readSkills(doc).join('\n'), 'Skill ids', (v) => _put(withSkills(_doc ?? doc, v.split('\n'))), lines: 2),
-        if (widget.loadSkillIds != null) _skillSuggestions(doc),
+        _skillSuggestions(doc),
         _section('Tools'),
         for (var i = 0; i < tools.length; i++) _tool(doc, tools, i),
         _addTools(doc),
@@ -201,27 +201,79 @@ class _AgentBuilderState extends State<AgentBuilder> {
   }
 
   Widget _skillSuggestions(Map<String, dynamic> doc) {
+    final selected = readSkills(_doc ?? doc);
+    final loader = widget.loadSkillIds;
+    if (loader == null) {
+      if (selected.isEmpty) {
+        return const Text('Add published skill ids to attach reusable instructions and tools.',
+            style: TextStyle(fontSize: 11, color: AppColors.textMutedDark));
+      }
+      return _selectedSkillChips(doc, selected, unavailable: const {});
+    }
     return FutureBuilder<List<String>>(
       key: ValueKey('skill-suggestions-$_epoch'),
-      future: widget.loadSkillIds!().catchError((Object _) => <String>[]),
+      future: loader(),
       builder: (context, snap) {
-        final chosen = readSkills(_doc ?? doc).toSet();
-        final ids = [for (final id in snap.data ?? const <String>[]) if (!chosen.contains(id)) id];
-        if (ids.isEmpty) return const SizedBox.shrink();
-        return Wrap(
-          spacing: 8,
-          runSpacing: 4,
+        final chosen = readSkills(_doc ?? doc);
+        final published = snap.data?.toSet() ?? <String>{};
+        final unavailable = snap.hasData ? chosen.where((id) => !published.contains(id)).toSet() : <String>{};
+        final available = snap.hasData
+            ? [for (final id in published) if (!chosen.contains(id)) id]
+            : <String>[];
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            for (final id in ids)
-              ActionChip(
-                key: ValueKey('skill-$id'),
-                avatar: const Icon(Icons.menu_book_outlined, size: 14),
-                label: Text(id),
-                onPressed: () => _put(withSkills(_doc ?? doc, [...readSkills(_doc ?? doc), id]), rebuild: true),
+            if (chosen.isNotEmpty) ...[
+              _selectedSkillChips(doc, chosen, unavailable: unavailable),
+              const SizedBox(height: 8),
+            ],
+            if (snap.connectionState == ConnectionState.waiting)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 6),
+                child: LinearProgressIndicator(minHeight: 2),
+              )
+            else if (snap.hasError)
+              const Text('Could not load the published skill catalog. Existing references are unchanged.',
+                  style: TextStyle(fontSize: 11, color: AppColors.warning))
+            else if (snap.hasData && available.isNotEmpty) ...[
+              const Text('Available published skills', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                children: [
+                  for (final id in available)
+                    ActionChip(
+                      key: ValueKey('skill-$id'),
+                      avatar: const Icon(Icons.menu_book_outlined, size: 14),
+                      label: Text(id),
+                      onPressed: () => _put(withSkills(_doc ?? doc, [...readSkills(_doc ?? doc), id]), rebuild: true),
+                    ),
+                ],
               ),
+            ] else if (snap.hasData && chosen.isEmpty)
+              const Text('No published skills available yet.', style: TextStyle(fontSize: 11, color: AppColors.textMutedDark)),
           ],
         );
       },
+    );
+  }
+
+  Widget _selectedSkillChips(Map<String, dynamic> doc, List<String> selected, {required Set<String> unavailable}) {
+    return Wrap(
+      spacing: 8,
+      runSpacing: 4,
+      children: [
+        for (final id in selected)
+          InputChip(
+            key: ValueKey('selected-skill-$id'),
+            avatar: Icon(unavailable.contains(id) ? Icons.warning_amber_rounded : Icons.menu_book_outlined,
+                size: 14, color: unavailable.contains(id) ? AppColors.warning : AppColors.primaryBright),
+            label: Text(id),
+            tooltip: unavailable.contains(id) ? 'This skill is not in the published skill catalog' : 'Selected skill',
+            onDeleted: () => _put(withSkills(_doc ?? doc, readSkills(_doc ?? doc).where((x) => x != id).toList()), rebuild: true),
+          ),
+      ],
     );
   }
 

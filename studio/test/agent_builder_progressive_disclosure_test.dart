@@ -93,4 +93,36 @@ void main() {
     expect((doc['tools'] as List).first['config'], {'url': 'https://example.test', 'method': 'GET'});
   });
 
+  testWidgets('selected skills are removable and missing published references are identified without rewriting the document', (tester) async {
+    final controller = TextEditingController(text: jsonEncode({
+      'id': 'support',
+      'model': 'provider/model',
+      'skills': ['tone', 'legacy-skill'],
+      'custom': {'keep': true},
+    }));
+    addTearDown(controller.dispose);
+    tallViewport(tester);
+
+    await tester.pumpWidget(MaterialApp(home: Scaffold(
+      body: AgentBuilder(controller: controller, loadSkillIds: () async => ['tone', 'refunds']),
+    )));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('selected-skill-tone')), findsOneWidget);
+    expect(find.byKey(const ValueKey('selected-skill-legacy-skill')), findsOneWidget);
+    expect(find.text('This skill is not in the published skill catalog'), findsNothing);
+    expect(find.byKey(const ValueKey('skill-refunds')), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('selected-skill-legacy-skill')).hitTestable());
+    await tester.pumpAndSettle();
+    // The unavailable reference is retained until the user explicitly removes it.
+    expect((jsonDecode(controller.text) as Map)['skills'], ['tone', 'legacy-skill']);
+
+    await tester.tap(find.byTooltip('This skill is not in the published skill catalog'));
+    await tester.pumpAndSettle();
+    final doc = jsonDecode(controller.text) as Map;
+    expect(doc['skills'], ['tone']);
+    expect(doc['custom'], {'keep': true});
+  });
+
 }

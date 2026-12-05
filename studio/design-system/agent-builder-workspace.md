@@ -71,3 +71,17 @@ replace this editor with guessed per-connector fields. Typed configuration
 forms should be introduced only when the connector publishes an authoritative
 schema that Studio can consume. Secrets continue to use supported references,
 never literal credentials.
+
+## Skill selection
+
+When the published-skill loader is available, selected skill IDs render as
+removable chips and the published catalog is offered as addable chips. A
+selected ID absent from a successfully loaded catalog is marked unavailable;
+it is not silently deleted or rewritten. If catalog loading fails, existing
+references remain visible without being mislabeled as unavailable. The loader
+currently supplies IDs only, so Studio must not invent descriptions, version
+metadata, connector requirements or publication state beyond that contract.
+
+If no catalog loader is provided, selected IDs remain removable and users can
+still edit the canonical ID list. The `skills` array remains the source of
+truth and all unrelated document keys must survive edits.
