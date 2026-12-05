@@ -141,6 +141,26 @@ class DashboardScreen extends ConsumerWidget {
               ),
               const SizedBox(height: 16),
             ],
+            _DashboardHero(
+              mode: mode,
+              onPrimary: () => ref.read(selectedNavKeyProvider.notifier).state = mode.startKey ?? 'agents',
+              onSecondary: () => ref.read(selectedNavKeyProvider.notifier).state = 'workspace',
+            ),
+            const SizedBox(height: 14),
+            _RuntimeStatusCard(
+              checking: !runs.hasValue && !tasks.hasValue && !processes.hasValue && !decisions.hasValue && !agents.hasValue && !hasError,
+              connected: !connection && !hasError && (runs.hasValue || tasks.hasValue || processes.hasValue || decisions.hasValue || agents.hasValue),
+              partial: hasError && !connection,
+              message: connection ? errText(firstError) : null,
+              onSettings: () => ref.read(selectedNavKeyProvider.notifier).state = 'settings',
+              onRetry: () => _refresh(ref),
+            ),
+            const SizedBox(height: 18),
+            _QuickActions(
+              mode: mode,
+              onOpen: (key) => ref.read(selectedNavKeyProvider.notifier).state = key,
+            ),
+            const SizedBox(height: 18),
             if (ref.watch(studioModeProvider) == null) ...[const ModeWelcome(), const SizedBox(height: 16)],
             Builder(builder: (context) {
               final mode = ref.watch(effectiveModeProvider);
@@ -219,6 +239,45 @@ class DashboardScreen extends ConsumerWidget {
                       ),
                   ],
                 );
+              },
+            ),
+            const SizedBox(height: 24),
+            Row(
+              children: [
+                const Expanded(child: WdsSectionHeader(title: 'Needs your attention', description: 'Human tasks and pending work.')),
+                TextButton(
+                  onPressed: () => ref.read(selectedNavKeyProvider.notifier).state = 'tasks',
+                  child: const Text('Open inbox'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            _TaskQueueCard(tasks: tasks, onOpen: () => ref.read(selectedNavKeyProvider.notifier).state = 'tasks'),
+            const SizedBox(height: 24),
+            Row(
+              children: [
+                const Expanded(child: WdsSectionHeader(title: 'Recently updated', description: 'Your latest design work.')),
+                TextButton(
+                  onPressed: () => ref.read(selectedNavKeyProvider.notifier).state = mode.startKey ?? 'agents',
+                  child: const Text('Browse'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            _RecentDefinitions(
+              definitions: [
+                ...?processes.valueOrNull,
+                ...?decisions.valueOrNull,
+                ...?agents.valueOrNull,
+                ...?ref.watch(definitionsProvider(DefinitionKind.skill)).valueOrNull,
+                ...?ref.watch(definitionsProvider(DefinitionKind.pipeline)).valueOrNull,
+              ],
+              onOpen: (kind) => ref.read(selectedNavKeyProvider.notifier).state = switch (kind) {
+                DefinitionKind.process => 'bpmn',
+                DefinitionKind.decision => 'dmn',
+                DefinitionKind.agent => 'agents',
+                DefinitionKind.skill => 'skills',
+                DefinitionKind.pipeline => 'pipelines',
               },
             ),
             const SizedBox(height: 26),
@@ -343,5 +402,275 @@ class DashboardScreen extends ConsumerWidget {
         ),
       ),
     );
+  }
+}
+
+
+class _DashboardHero extends StatelessWidget {
+  const _DashboardHero({required this.mode, required this.onPrimary, required this.onSecondary});
+  final StudioMode mode;
+  final VoidCallback onPrimary;
+  final VoidCallback onSecondary;
+
+  @override
+  Widget build(BuildContext context) {
+    final title = switch (mode) {
+      StudioMode.agent => 'Build an agent that gets work done.',
+      StudioMode.process => 'Turn business processes into working systems.',
+      StudioMode.integration => 'Connect systems. Move work forward.',
+      StudioMode.all => 'Build, connect and automate in one workspace.',
+    };
+    final action = switch (mode) {
+      StudioMode.agent => 'Open agent builder',
+      StudioMode.process => 'Design a process',
+      StudioMode.integration => 'Build a pipeline',
+      StudioMode.all => 'Start building',
+    };
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(22),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [AppColors.primary, Color(0xFF4540A8), Color(0xFF176D78)],
+        ),
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final compact = constraints.maxWidth < 560;
+          final copy = Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(mode.tagline.toUpperCase(), style: const TextStyle(color: Colors.white70, fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 1.1)),
+              const SizedBox(height: 8),
+              Text(title, style: Theme.of(context).textTheme.headlineSmall?.copyWith(color: Colors.white, fontWeight: FontWeight.w800, height: 1.12)),
+              const SizedBox(height: 8),
+              const Text('Design with reusable components, validate your work, and publish it to the runtime that fits.', style: TextStyle(color: Colors.white70, fontSize: 12.5, height: 1.45)),
+              const SizedBox(height: 16),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  FilledButton.icon(
+                    onPressed: onPrimary,
+                    icon: const Icon(Icons.add_rounded, size: 18),
+                    label: Text(action),
+                    style: FilledButton.styleFrom(foregroundColor: AppColors.primary, backgroundColor: Colors.white),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: onSecondary,
+                    icon: const Icon(Icons.dashboard_customize_outlined, size: 17),
+                    label: const Text('Explore templates'),
+                    style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white54)),
+                  ),
+                ],
+              ),
+            ],
+          );
+          if (compact) return copy;
+          return Row(
+            children: [
+              Expanded(flex: 5, child: copy),
+              const SizedBox(width: 24),
+              const Expanded(flex: 3, child: Align(alignment: Alignment.centerRight, child: Icon(Icons.hub_rounded, size: 112, color: Color(0x55FFFFFF)))),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _RuntimeStatusCard extends StatelessWidget {
+  const _RuntimeStatusCard({required this.checking, required this.connected, required this.partial, required this.onSettings, required this.onRetry, this.message});
+  final bool checking;
+  final bool connected;
+  final bool partial;
+  final String? message;
+  final VoidCallback onSettings;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = checking ? AppColors.info : connected ? AppColors.success : AppColors.warning;
+    final title = checking ? 'Checking workspace connection' : connected ? 'Workspace connected' : partial ? 'Some workspace data is unavailable' : 'Runtime connection needs attention';
+    final detail = checking
+        ? 'Checking the configured Wayang API and loading your workspace data.'
+        : connected
+            ? 'Studio can reach the configured API. Runtime execution capability is shown separately by your server profile.'
+            : message ?? 'Some requests could not be completed. Your local design workspace remains available.';
+    return WdsSurface(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+      child: Row(
+        children: [
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(color: color.withValues(alpha: .12), borderRadius: BorderRadius.circular(10)),
+            child: Icon(checking ? Icons.sync_rounded : connected ? Icons.cloud_done_outlined : Icons.cloud_off_outlined, color: color, size: 19),
+          ),
+          const SizedBox(width: 12),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(title, style: Theme.of(context).textTheme.titleSmall),
+            const SizedBox(height: 2),
+            Text(detail, style: Theme.of(context).textTheme.bodySmall),
+          ])),
+          if (!checking && !connected) ...[
+            TextButton(onPressed: onRetry, child: const Text('Retry')),
+            TextButton(onPressed: onSettings, child: const Text('Settings')),
+          ],
+          if (checking) const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
+        ],
+      ),
+    );
+  }
+}
+
+class _DashboardAction {
+  const _DashboardAction(this.title, this.description, this.icon, this.navKey);
+  final String title;
+  final String description;
+  final IconData icon;
+  final String navKey;
+}
+
+class _QuickActions extends StatelessWidget {
+  const _QuickActions({required this.mode, required this.onOpen});
+  final StudioMode mode;
+  final ValueChanged<String> onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final actions = switch (mode) {
+      StudioMode.agent => const [
+        _DashboardAction('Agents', 'Create and configure an agent', Icons.smart_toy_outlined, 'agents'),
+        _DashboardAction('Skills', 'Package reusable capabilities', Icons.auto_awesome_outlined, 'skills'),
+        _DashboardAction('Connections', 'Connect tools and services', Icons.hub_outlined, 'mcp'),
+      ],
+      StudioMode.process => const [
+        _DashboardAction('Process designer', 'Model a business workflow', Icons.account_tree_outlined, 'bpmn'),
+        _DashboardAction('Decision tables', 'Define business rules', Icons.rule_folder_outlined, 'dmn'),
+        _DashboardAction('Agents', 'Add intelligent process steps', Icons.smart_toy_outlined, 'agents'),
+      ],
+      StudioMode.integration => const [
+        _DashboardAction('Pipelines', 'Compose integration flows', Icons.schema_outlined, 'pipelines'),
+        _DashboardAction('Mapper', 'Transform and map data', Icons.swap_horiz_rounded, 'mapper'),
+        _DashboardAction('Channels', 'Manage message endpoints', Icons.forum_outlined, 'channels'),
+      ],
+      StudioMode.all => const [
+        _DashboardAction('New agent', 'Build an AI-powered agent', Icons.smart_toy_outlined, 'agents'),
+        _DashboardAction('New process', 'Design a business workflow', Icons.account_tree_outlined, 'bpmn'),
+        _DashboardAction('New pipeline', 'Connect systems and data', Icons.schema_outlined, 'pipelines'),
+      ],
+    };
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const WdsSectionHeader(title: 'Quick actions', description: 'Jump straight into the work you do most.'),
+      const SizedBox(height: 8),
+      LayoutBuilder(builder: (context, constraints) {
+        final columns = constraints.maxWidth >= 920 ? 3 : constraints.maxWidth >= 560 ? 2 : 1;
+        final gap = 10.0;
+        final width = (constraints.maxWidth - gap * (columns - 1)) / columns;
+        return Wrap(spacing: gap, runSpacing: gap, children: [
+          for (final action in actions)
+            SizedBox(width: width, child: OutlinedButton(
+              key: ValueKey('dashboard-action-\${action.navKey}'),
+              onPressed: () => onOpen(action.navKey),
+              style: OutlinedButton.styleFrom(padding: const EdgeInsets.all(14), alignment: Alignment.centerLeft, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+              child: Row(children: [
+                Icon(action.icon, color: AppColors.primaryBright, size: 21),
+                const SizedBox(width: 12),
+                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(action.title, style: Theme.of(context).textTheme.titleSmall),
+                  const SizedBox(height: 2),
+                  Text(action.description, style: Theme.of(context).textTheme.bodySmall, maxLines: 2, overflow: TextOverflow.ellipsis),
+                ])),
+                const Icon(Icons.arrow_forward_rounded, size: 16),
+              ]),
+            )),
+        ]);
+      }),
+    ]);
+  }
+}
+
+class _TaskQueueCard extends StatelessWidget {
+  const _TaskQueueCard({required this.tasks, required this.onOpen});
+  final AsyncValue<List<TaskView>> tasks;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    return tasks.when(
+      loading: () => const WdsSurface(child: LinearProgressIndicator()),
+      error: (_, __) => WdsSurface(child: Row(children: [
+        const Icon(Icons.info_outline_rounded, color: AppColors.warning),
+        const SizedBox(width: 10),
+        const Expanded(child: Text('Task inbox is unavailable right now.')),
+        TextButton(onPressed: onOpen, child: const Text('Open inbox')),
+      ])),
+      data: (items) {
+        final pending = items.where((task) => task.kind == 'human').take(4).toList();
+        if (pending.isEmpty) {
+          return WdsSurface(child: Row(children: [
+            const Icon(Icons.check_circle_outline_rounded, color: AppColors.success),
+            const SizedBox(width: 10),
+            const Expanded(child: Text('You’re all caught up. No pending human tasks.')),
+            TextButton(onPressed: onOpen, child: const Text('View inbox')),
+          ]));
+        }
+        return WdsSurface(padding: EdgeInsets.zero, child: Column(children: [
+          for (var i = 0; i < pending.length; i++) ...[
+            if (i > 0) const Divider(height: 1, indent: 16, endIndent: 16),
+            ListTile(
+              dense: true,
+              leading: const Icon(Icons.assignment_turned_in_outlined, color: AppColors.warning),
+              title: Text(pending[i].title?.trim().isNotEmpty == true ? pending[i].title! : 'Human task · \${pending[i].nodeId}'),
+              subtitle: Text('Run \${pending[i].runId} · \${pending[i].assignee ?? 'Unassigned'}', maxLines: 1, overflow: TextOverflow.ellipsis),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: onOpen,
+            ),
+          ],
+        ]));
+      },
+    );
+  }
+}
+
+class _RecentDefinitions extends StatelessWidget {
+  const _RecentDefinitions({required this.definitions, required this.onOpen});
+  final List<DefinitionSummary> definitions;
+  final ValueChanged<DefinitionKind> onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final recent = [...definitions]..sort((a, b) {
+      final aTime = a.updatedAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+      final bTime = b.updatedAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+      return bTime.compareTo(aTime);
+    });
+    if (recent.isEmpty) {
+      return const WdsEmptyState(icon: Icons.folder_open_outlined, title: 'Your design workspace is ready', description: 'Create an agent, process, decision table or integration to see recent work here.');
+    }
+    return WdsSurface(padding: EdgeInsets.zero, child: Column(children: [
+      for (var i = 0; i < recent.take(5).length; i++) ...[
+        if (i > 0) const Divider(height: 1, indent: 16, endIndent: 16),
+        ListTile(
+          dense: true,
+          leading: Icon(switch (recent[i].kind) {
+            DefinitionKind.process => Icons.account_tree_outlined,
+            DefinitionKind.decision => Icons.rule_folder_outlined,
+            DefinitionKind.agent => Icons.smart_toy_outlined,
+            DefinitionKind.skill => Icons.auto_awesome_outlined,
+            DefinitionKind.pipeline => Icons.schema_outlined,
+          }),
+          title: Text(recent[i].name, maxLines: 1, overflow: TextOverflow.ellipsis),
+          subtitle: Text('\${recent[i].kind.label} · \${recent[i].isPublished ? 'Published v\${recent[i].latestVersion}' : 'Draft'}'),
+          trailing: const Icon(Icons.chevron_right_rounded),
+          onTap: () => onOpen(recent[i].kind),
+        ),
+      ],
+    ]));
   }
 }
