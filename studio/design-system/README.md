@@ -340,3 +340,12 @@ The Overview uses a centered responsive content canvas and mode-aware quick
 actions. MCP connections and Skills are accessible directly from the home
 page while retaining their dedicated resource screens. See
 [overview command center](overview-command-center.md).
+## M35 — Workspace navigation and overview
+
+The Studio shell groups destinations by user intent: Workspace, Build, Connect,
+Operate and Manage. Agent and Skill authoring remain first-class destinations
+in the sidebar, alongside MCP servers, channels and secrets. The Overview uses
+a centered, maximum-width content canvas so wide monitors do not stretch cards
+and reading lines across the entire viewport.
+
+See [navigation and home experience](navigation-and-home.md).

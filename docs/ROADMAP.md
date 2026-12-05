@@ -564,5 +564,17 @@ See [Agent Package Artifact Repository](architecture/AGENT-PACKAGE-ARTIFACT-REPO
 - [x] Preserve references held by independent owners, such as installed agents.
 - [ ] Archive-byte storage/download and retirement audit event streaming remain future work.
 
-**Status:** [PR #889](https://github.com/andalus-ai/wayang/pull/889) is open; CI is in progress. PostgreSQL integration tests require `WAYANG_TEST_JDBC_URL` to execute their database bodies.
+**Status:** [PR #889](https://github.com/andalus-ai/wayang/pull/889) merged. The core CI job passed, including the PostgreSQL `JdbcReleaseRecordStoreTest` (3 tests); the separate Studio analyzer and Gamelan test-executor jobs still have unrelated failures.
+
+### M1.10.6 — Content-addressed release archives and downloads
+
+- [x] Define an immutable archive storage contract and in-memory implementation.
+- [x] Add a filesystem backend with SHA-256 paths, bounded reads/writes, defensive copies, integrity verification and atomic no-replace publication.
+- [x] Store archive bytes before committing the durable release record.
+- [x] Add tenant/project-authorized download by release ID; retired releases cannot be downloaded.
+- [x] Preserve Ed25519 signature and key ID headers on download.
+- [ ] Add S3/object-storage backend and replicated storage.
+- [ ] Add archive owner accounting, orphan reconciliation, retention and garbage collection only after the complete ownership/atomic-claim design.
+
+**Status:** implementation is in [PR #892](https://github.com/andalus-ai/wayang/pull/890); CI pending.
 

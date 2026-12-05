@@ -66,7 +66,7 @@ class DashboardScreen extends ConsumerWidget {
     final connection = firstError != null && needsSettings(firstError);
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 22),
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 1480),

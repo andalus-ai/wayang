@@ -32,6 +32,25 @@ public class ReleaseHistoryResource {
         return releases.service().history(principals.current(), projectId, limit);
     }
 
+    @GET
+    @Path("{releaseId}/download")
+    @Produces("application/zip")
+    public jakarta.ws.rs.core.Response download(@PathParam("id") String projectId,
+            @PathParam("releaseId") String releaseId) {
+        var archive = releases.service().download(principals.current(), projectId, releaseId);
+        var response = jakarta.ws.rs.core.Response.ok(archive.zip())
+                .header("Content-Type", "application/zip")
+                .header("Content-Disposition", "attachment; filename=\"" + archive.filename() + "\"")
+                .header("Cache-Control", "private, no-store")
+                .header("X-Wayang-Release-Id", archive.releaseId())
+                .header("X-Wayang-Release-Sha256", archive.sha256());
+        if (archive.publicSignature() != null) {
+            response.header("X-Wayang-Release-Signature-Ed25519", archive.publicSignature())
+                    .header("X-Wayang-Release-Key-Id", archive.keyId());
+        }
+        return response.build();
+    }
+
     @POST
     @Path("{releaseId}/retire")
     public ReleaseRecordStatus retire(@PathParam("id") String projectId,
