@@ -35,6 +35,7 @@ public record ReleaseRecord(
         if (publicSignature != null) require(publicSignature, "publicSignature", 4096);
         require(createdBy, "createdBy", 128);
         Objects.requireNonNull(createdAt, "createdAt");
+        createdAt = Instant.ofEpochMilli(createdAt.toEpochMilli());
         if ((signatureAlgorithm == null) != (publicSignature == null)) {
             throw new IllegalArgumentException("signatureAlgorithm and publicSignature must be supplied together");
         }
