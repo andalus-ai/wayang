@@ -62,7 +62,7 @@ class AgentPackageReleaseDependencyResolverTest {
         assertEquals(2, first.entries().size());
         assertTrue(first.entries().stream().anyMatch(e -> e.root() && e.packageId().equals("acme:root")));
         assertFalse(first.entries().stream().anyMatch(e -> e.packageId().equals("acme:unused")));
-        assertEquals(64, first.sha256().length);
+        assertEquals(64, first.sha256().length());
     }
 
     @Test
