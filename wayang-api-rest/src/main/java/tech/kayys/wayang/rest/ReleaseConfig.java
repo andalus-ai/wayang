@@ -38,7 +38,7 @@ public class ReleaseConfig {
     @Inject
     WorkspaceConfig workspace;
     @Inject
-    DataSource dataSource;
+    Instance<DataSource> dataSources;
     /** Optional operator-provided trust configuration; no implicit trust is created by this server. */
     @Inject
     Instance<AgentPackageTrustStore> packageTrustStores;
@@ -48,8 +48,9 @@ public class ReleaseConfig {
     public synchronized ReleaseService service() {
         if (service == null) {
             service = new ReleaseService(workspace.service(), api, wayangVersion);
-            if (packageTrustStores.isResolvable()) {
+            if (packageTrustStores.isResolvable() && dataSources.isResolvable()) {
                 AgentPackageTrustStore trustStore = packageTrustStores.get();
+                DataSource dataSource = dataSources.get();
                 service.withAgentPackageDependencyResolution(
                         new JdbcInstalledAgentStore(dataSource),
                         new JdbcAgentPackageArtifactCatalog(dataSource),
