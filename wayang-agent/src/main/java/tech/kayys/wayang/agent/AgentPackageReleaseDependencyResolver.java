@@ -153,10 +153,10 @@ public final class AgentPackageReleaseDependencyResolver {
                 item.put("artifactSha256", entry.artifactSha256());
                 item.put("root", entry.root());
                 if (entry.root()) item.put("interfaceId", entry.interfaceId());
-                return Map.copyOf(item);
+                return java.util.Collections.unmodifiableMap(item);
             }).toList());
             document.put("sha256", sha256);
-            return Map.copyOf(document);
+            return java.util.Collections.unmodifiableMap(document);
         }
 
         private static String digest(int version, List<ReleaseEntry> entries) {
