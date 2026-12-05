@@ -217,7 +217,7 @@ class _TopBar extends ConsumerWidget {
           if (!compact && MediaQuery.sizeOf(context).width >= 1200)
             IconButton(
               tooltip: sidebarExpanded ? 'Collapse sidebar' : 'Expand sidebar',
-              icon: Icon(sidebarExpanded ? Icons.left_panel_close_rounded : Icons.left_panel_open_rounded),
+              icon: Icon(sidebarExpanded ? Icons.menu_open_rounded : Icons.menu_rounded),
               onPressed: onToggleSidebar,
             ),
           if (compact)
@@ -249,7 +249,7 @@ class _TopBar extends ConsumerWidget {
           ModeMenuButton(compact: MediaQuery.sizeOf(context).width < 480),
           const SizedBox(width: 10),
           if (MediaQuery.sizeOf(context).width >= 680)
-            const Flexible(
+            Flexible(
               child: ConstrainedBox(
                 constraints: BoxConstraints(maxWidth: 240),
                 child: WorkspaceProjectSwitcher(),
