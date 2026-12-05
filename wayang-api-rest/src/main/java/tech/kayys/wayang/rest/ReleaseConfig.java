@@ -85,5 +85,4 @@ public class ReleaseConfig {
             throw new IllegalStateException("SHA-256 is unavailable", e);
         }
     }
-    }
 }
