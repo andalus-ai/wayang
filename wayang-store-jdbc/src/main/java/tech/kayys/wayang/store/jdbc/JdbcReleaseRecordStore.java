@@ -388,7 +388,7 @@ public final class JdbcReleaseRecordStore implements ReleaseRecordStore {
     private static String trim(String value) { return value == null ? null : value.trim(); }
     private static String trimNullable(String value) { return value == null ? null : value.trim(); }
 
-    private static IllegalStateException failure(String operation, SQLException cause) {
+    private static IllegalStateException failure(String operation, Exception cause) {
         return new IllegalStateException("Release record store " + operation + " failed: " + cause.getMessage(), cause);
     }
 }
