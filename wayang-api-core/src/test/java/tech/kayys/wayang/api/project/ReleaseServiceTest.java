@@ -341,6 +341,8 @@ class ReleaseServiceTest {
         var repeated = service.retire(acme, pid, release.releaseId());
         assertEquals(retired, repeated, "retirement is idempotent and preserves the first actor/time");
         assertTrue(service.history(acme, pid, 20).get(0).retired());
+        assertThrows(IllegalStateException.class, () -> records.save(retired.record(), List.of()),
+                "a retired release cannot be persisted again");
         assertThrows(ApiException.class, () -> service.history(other, pid, 20),
                 "another tenant cannot see the project's release history");
         assertThrows(ApiException.class, () -> service.retire(acme, pid, "missing-release"));
