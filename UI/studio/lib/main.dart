@@ -1,9 +1,9 @@
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:wy_feedback_plugin/feedback/feedback_model.dart';
 
 import 'app.dart';
-import '../../packages/wy_feedback_plugin/lib/feedback/feedback_model.dart';
 import 'providers/app_providers.dart';
 
 void main() {
