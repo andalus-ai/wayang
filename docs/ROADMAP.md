@@ -588,5 +588,5 @@ See [Agent Package Artifact Repository](architecture/AGENT-PACKAGE-ARTIFACT-REPO
 - [ ] Add additional owner integrations, orphan reconciliation and an explicit purge policy.
 - [ ] Add atomic GC claim/final-check protocol before any archive deletion.
 
-**Status:** implementation is in [PR #893](https://github.com/andalus-ai/wayang/pull/893); CI pending. The ledger does not delete files or claim that a referenced filesystem object is present; download still verifies the bytes against the recorded SHA-256.
+**Status:** implementation is in [PR #963](https://github.com/andalus-ai/wayang/pull/963); CI pending. The ledger does not delete files or claim that a referenced filesystem object is present; download still verifies the bytes against the recorded SHA-256.
 
