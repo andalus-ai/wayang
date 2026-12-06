@@ -46,7 +46,9 @@ class NumuPrincipalResolverTest {
     private final NumuPrincipalResolver resolver = new NumuPrincipalResolver(numu, scheme, clock, Duration.ofSeconds(30));
 
     private static final String[] ALL = {"wayang.definition.read", "wayang.definition.write", "wayang.run.read", "wayang.run.start",
-            "wayang.run.cancel", "wayang.task.complete", "wayang.message.send", "wayang.secret.list", "wayang.secret.manage", "wayang.admin"};
+            "wayang.run.cancel", "wayang.task.complete", "wayang.message.send", "wayang.secret.list", "wayang.secret.manage",
+            "wayang.knowledge.schema.read", "wayang.knowledge.schema.register", "wayang.knowledge.schema.publish",
+            "wayang.knowledge.schema.activate", "wayang.admin"};
 
     private ApiException denied(Runnable r) {
         return assertThrows(ApiException.class, r::run);
@@ -184,6 +186,10 @@ class NumuPrincipalResolverTest {
     void permissionCodesAreStable() {
         assertEquals("wayang.definition.read", scheme.code(Permission.DEFINITION_READ));
         assertEquals("wayang.secret.manage", scheme.code(Permission.SECRET_MANAGE));
+        assertEquals("wayang.knowledge.schema.read", scheme.code(Permission.KNOWLEDGE_SCHEMA_READ));
+        assertEquals("wayang.knowledge.schema.register", scheme.code(Permission.KNOWLEDGE_SCHEMA_REGISTER));
+        assertEquals("wayang.knowledge.schema.publish", scheme.code(Permission.KNOWLEDGE_SCHEMA_PUBLISH));
+        assertEquals("wayang.knowledge.schema.activate", scheme.code(Permission.KNOWLEDGE_SCHEMA_ACTIVATE));
         assertEquals("wayang.admin", scheme.code(Permission.ADMIN));
         assertEquals("acme.wayang.project.p1", scheme.projectPath("acme", "p1"));
     }
