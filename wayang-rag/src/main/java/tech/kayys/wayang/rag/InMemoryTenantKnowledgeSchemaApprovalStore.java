@@ -52,8 +52,7 @@ public final class InMemoryTenantKnowledgeSchemaApprovalStore implements TenantK
 
     @Override
     public synchronized KnowledgeSchemaApprovalRequest decide(String tenantId, String requestId, String actor,
-            KnowledgeSchemaApprovalDecision.Outcome outcome, String reason, Instant at,
-            Instant at) {
+            KnowledgeSchemaApprovalDecision.Outcome outcome, String reason, Instant at) {
         Key key = key(tenantId, requestId);
         KnowledgeSchemaApprovalRequest current = requiredRequest(key);
         String by = required(actor, "actor");
