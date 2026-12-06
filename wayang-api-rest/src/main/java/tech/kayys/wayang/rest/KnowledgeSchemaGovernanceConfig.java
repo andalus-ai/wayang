@@ -23,6 +23,9 @@ public class KnowledgeSchemaGovernanceConfig {
     @ConfigProperty(name = "wayang.store", defaultValue = "memory")
     String storeKind;
 
+    @ConfigProperty(name = "wayang.knowledge.schema.governance.require-distinct-actors", defaultValue = "true")
+    boolean requireDistinctActors;
+
     @Inject
     WayangBeans beans;
 
