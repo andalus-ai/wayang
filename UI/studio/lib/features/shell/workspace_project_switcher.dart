@@ -1,7 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../providers/app_providers.dart';
+import '../../providers/navigation_provider.dart';
+import '../projects/provider/project_provider.dart';
 
 const _allProjects = '__all_projects__';
 const _manageProjects = '__manage_projects__';
