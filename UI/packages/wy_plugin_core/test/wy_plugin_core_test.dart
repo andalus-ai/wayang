@@ -99,6 +99,34 @@ void main() {
     );
   });
 
+  test('mode registry uses host-supplied mode definitions', () {
+    const plugins = [
+      _TestPlugin(pluginId: 'agents', modes: {'agent', 'process'}),
+      _TestPlugin(pluginId: 'bpmn', modes: {'process'}),
+      _TestPlugin(pluginId: 'shared', modes: {}),
+    ];
+    final registry = StudioModeRegistry.fromPlugins(
+      plugins,
+      modes: const [
+        StudioModeDefinition(
+          id: 'all',
+          label: 'Everything',
+          tagline: 'All capabilities',
+          description: 'All registered capabilities',
+        ),
+        StudioModeDefinition(
+          id: 'agent',
+          label: 'Agent builder',
+          tagline: 'Agents',
+          description: 'Agent authoring',
+        ),
+      ],
+    );
+
+    expect(registry.capabilitiesFor('all'), {'agents', 'bpmn', 'shared'});
+    expect(registry.capabilitiesFor('agent'), {'agents', 'shared'});
+  });
+
   test('catalog rejects duplicate plugin and dock tab IDs', () {
     const tab = StudioDockTab(
       id: 'inspector',
