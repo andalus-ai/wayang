@@ -273,15 +273,28 @@ public final class Publisher {
         Map<String, Object> manifest = new LinkedHashMap<>();
         manifest.put("format", "wayang.release-manifest");
         manifest.put("formatVersion", 1);
-        manifest.put("source", Map.of(
-                "workspaceFormat", "wayang.workspace",
-                "workspaceSha256", bundle.sha256(),
-                "projectName", bundle.name(),
-                "definitions", bundle.definitions().stream()
-                        .sorted(java.util.Comparator.comparing(ReleaseBundle.Definition::kind)
-                                .thenComparing(ReleaseBundle.Definition::id))
-                        .map(d -> Map.of("kind", d.kind(), "id", d.id(), "publishedVersion", d.version()))
-                        .toList()));
+        Map<String, Object> source = new LinkedHashMap<>();
+        source.put("workspaceFormat", "wayang.workspace");
+        source.put("workspaceSha256", bundle.sha256());
+        source.put("projectName", bundle.name());
+        source.put("definitions", bundle.definitions().stream()
+                .sorted(java.util.Comparator.comparing(ReleaseBundle.Definition::kind)
+                        .thenComparing(ReleaseBundle.Definition::id))
+                .map(d -> Map.of("kind", d.kind(), "id", d.id(), "publishedVersion", d.version()))
+                .toList());
+        if (bundle.provenance() != null) {
+            var p = bundle.provenance();
+            source.put("provenance", Map.of(
+                    "sourceTenantId", p.sourceTenantId(),
+                    "sourceProjectId", p.sourceProjectId(),
+                    "inventoryStatus", p.inventoryStatus(),
+                    "capabilityPacks", p.capabilityPacks().stream().map(x -> Map.of("id", x.id(), "version", x.version())).toList(),
+                    "nodeDescriptors", p.nodeDescriptors().stream().map(x -> Map.of("typeId", x.typeId(),
+                            "descriptorVersion", x.descriptorVersion(), "capabilityPack", x.capabilityPack(),
+                            "capabilityPackVersion", x.capabilityPackVersion())).toList(),
+                    "engineAdapters", p.engineAdapters().stream().map(x -> Map.of("id", x.id(), "version", x.version())).toList()));
+        }
+        manifest.put("source", source);
         manifest.put("deployment", Map.of(
                 "target", options.target().name(),
                 "wayangVersion", options.wayangVersion(),
@@ -296,11 +309,19 @@ public final class Publisher {
                 "componentLockSha256", componentLock.sha256(),
                 "projectDependencyGraphSha256", dependencyGraph.sha256(),
                 "artifactLockSha256", artifactLock.sha256()));
-        manifest.put("unresolvedContractInputs", Map.of(
-                "capabilityPackVersions", "not-carried-by-wayang.workspace/v1",
-                "nodeDescriptorVersions", "not-carried-by-wayang.workspace/v1",
-                "tenantAndProjectIds", "not-carried-by-wayang.workspace/v1",
-                "binaryArtifactDigests", "provided separately by signed wayang.artifact-digests manifest"));
+        Map<String, Object> unresolved = new LinkedHashMap<>();
+        if (bundle.provenance() == null) {
+            unresolved.put("tenantAndProjectIds", "not-carried-by-legacy-wayang.workspace/v1");
+            unresolved.put("capabilityPackVersions", "not-carried-by-legacy-wayang.workspace/v1");
+            unresolved.put("nodeDescriptorVersions", "not-carried-by-legacy-wayang.workspace/v1");
+            unresolved.put("engineAdapterVersions", "not-carried-by-legacy-wayang.workspace/v1");
+        } else if (!bundle.provenance().inventoryStatus().equals("resolved")) {
+            unresolved.put("capabilityPackVersions", "provenance-inventory-" + bundle.provenance().inventoryStatus());
+            unresolved.put("nodeDescriptorVersions", "provenance-inventory-" + bundle.provenance().inventoryStatus());
+            unresolved.put("engineAdapterVersions", "provenance-inventory-" + bundle.provenance().inventoryStatus());
+        }
+        unresolved.put("binaryArtifactDigests", "provided separately by signed wayang.artifact-digests manifest");
+        manifest.put("unresolvedContractInputs", unresolved);
         String digest = sha256(Json.write(canonicalManifest(manifest)));
         manifest.put("sha256", digest);
         return Json.write(canonicalManifest(manifest));
