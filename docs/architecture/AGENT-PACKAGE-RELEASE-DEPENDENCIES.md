@@ -109,7 +109,9 @@ The first backend is local filesystem only. S3/object storage, replicated storag
 The JDBC release-record transaction now registers the ZIP digest in `wayang_release_archive_object` and retains it in `wayang_release_archive_reference` under the stable `release` owner identity. The object row is content-addressed and shared by multiple releases with identical ZIP bytes; each release has its own owner reference.
 
 - Release metadata, Agent Package references, archive object registration and the release's archive reference commit in one database transaction.
-- Replaying the same release ID is idempotent and verifies the corresponding archive reference.
+- Schema initialization backfills archive objects and release-owner references for release records created before this ledger existed.
+- The archive owner key is the canonical tenant/project/release tuple, so legacy releases are retained without requiring a database-specific digest extension.
+- Replaying the same release ID is idempotent and verifies the complete one-digest archive reference set; it does not silently repair a missing or changed reference.
 - The archive reference survives release retirement. Retirement currently blocks downloads and releases Agent Package dependency references, but it does not delete archive bytes or release the archive owner.
 - The ledger is metadata/ownership bookkeeping only. It does not prove that the filesystem object exists; downloads still verify the actual bytes against the release record digest.
 - A failed database commit after filesystem publication can leave an unreferenced immutable file. Such files are not deleted automatically.
