@@ -14,7 +14,7 @@ final configSearchProvider = StateProvider.autoDispose<String>((ref) => '');
 List<ConfigItem> filterConfig(List<ConfigItem> all, String query) {
   final words = query
       .toLowerCase()
-      .split(RegExp(r'\\s+'))
+      .split(RegExp(r'\s+'))
       .where((w) => w.isNotEmpty)
       .toList();
   if (words.isEmpty) return all;
