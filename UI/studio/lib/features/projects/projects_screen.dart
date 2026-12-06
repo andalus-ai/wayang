@@ -10,6 +10,7 @@ import 'project_edit.dart';
 import 'provider/project_provider.dart';
 import '../../providers/navigation_provider.dart';
 import '../../providers/repository_provider.dart';
+import '../studio/studio_provider.dart';
 
 /// Filters projects by all whitespace-separated terms across name, id and description.
 List<Project> filterProjects(List<Project> projects, String query) {
