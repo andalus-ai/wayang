@@ -212,7 +212,6 @@ public final class Publisher {
         if (gamelan) {
             f.put("src/main/java/" + pkgPath + "/ReleaseWiring.java", GamelanTemplates.wiringBean(o, agents).getBytes(StandardCharsets.UTF_8));
             f.put("src/main/java/" + pkgPath + "/ReleaseApp.java", GamelanTemplates.app(o).getBytes(StandardCharsets.UTF_8));
-            f.put("src/main/resources/application.properties", GamelanTemplates.applicationProperties(o).getBytes(StandardCharsets.UTF_8));
         } else {
             f.put("src/main/java/" + pkgPath + "/App.java", app(o, agents).getBytes(StandardCharsets.UTF_8));
         }
@@ -220,15 +219,15 @@ public final class Publisher {
         if (agents) {
             f.put("src/main/java/" + pkgPath + "/Agents.java", agentsStub(o).getBytes(StandardCharsets.UTF_8));
         }
-        // Files that come from templates (templates/files.manifest): Dockerfile, ignore files, .env.example, deploy/kubernetes.yaml.
-        ReleaseTemplates.render(ReleaseModel.of(o, bundle, secrets)).forEach((path, text) -> {
+        // Files that come from templates (templates/files.manifest): Dockerfile, ignore files, .env.example, README, application.properties,
+        // deploy/kubernetes.yaml.
+        ReleaseModel.Facts facts = new ReleaseModel.Facts(processes, componentLock.componentIds(),
+                artifactLock.artifacts().stream().map(a -> a.artifactId() + ":" + a.version()).toList(), used, agents, notes);
+        ReleaseTemplates.render(ReleaseModel.of(o, bundle, secrets, facts)).forEach((path, text) -> {
             if (f.put(path, text.getBytes(StandardCharsets.UTF_8)) != null) {
                 throw new IllegalStateException("The release already has " + path + "; a template must not replace a generated file");
             }
         });
-        String releaseReadme = readme(o, bundle, processes, componentLock.componentIds(), artifactLock.artifacts(), used, agents, secrets, notes)
-                + "\n## Verify the resolved runtime dependencies\n\nRun python3 scripts/verify-release-dependencies.py from the project root. It runs Maven verify, generates target/bom.json from the effective runtime dependency graph, and checks that resolved internal Wayang artifacts match src/main/resources/wayang/artifact-lock.json. The CycloneDX SBOM and verification report are written under target/.\n";
-        f.put("README.md", releaseReadme.getBytes(StandardCharsets.UTF_8));
         Map<String, Object> meta = new LinkedHashMap<>();
         meta.put("format", "wayang.release");
         meta.put("target", o.target().name());
@@ -1005,45 +1004,6 @@ public final class Publisher {
                     }
                 }
                 """.formatted(o.packageName());
-    }
-
-    private static String readme(ReleaseOptions o, ReleaseBundle b, List<String> processes, List<String> components, List<ReleaseArtifactCatalog.Artifact> artifacts, Set<String> connectors, boolean agents, List<String> secrets,
-            List<String> notes) {
-        StringBuilder sb = new StringBuilder();
-        sb.append("# ").append(safe(b.name())).append(" (Wayang release)\n\n");
-        sb.append("Generated from a published Wayang bundle (sha256 `").append(b.sha256().isEmpty() ? "n/a" : b.sha256()).append("`). ");
-        sb.append("Change the workflows in Wayang and release again; do not edit `src/main/resources/wayang/bundle.json`.\n\n");
-        sb.append("Target: **").append(o.target()).append("**. Processes: ").append(String.join(", ", processes.stream().map(p -> "`" + p + "`").toList())).append(".\n\n");
-        sb.append("Resolved components: ").append(String.join(", ", components.stream().map(p -> "`" + p + "`").toList())).append(". See `src/main/resources/wayang/component-lock.json` for component contracts.\n\n");
-        sb.append("Resolved internal Maven artifacts: ").append(String.join(", ", artifacts.stream().map(a -> "`" + a.artifactId() + ":" + a.version() + "`").toList())).append(". See `src/main/resources/wayang/artifact-lock.json` for the catalogued internal artifact graph.\n\n");
-        if (o.target() == ReleaseOptions.Target.GAMELAN) {
-            sb.append("## Build and run\n\n```\nmvn -q package\njava -jar target/quarkus-app/quarkus-run.jar   # needs WAYANG_GAMELAN_ENDPOINT; see .env.example\n```\n\n");
-            sb.append("Start runs with `POST /v1/processes/{id}/runs` (below). `GET /readyz` tells whether the workflows are deployed and the secrets present.\n\n");
-        } else {
-            sb.append("## Build and run\n\n```\nmvn -q package\njava -jar target/app.jar check        # what is missing?\n");
-            if (!processes.isEmpty()) {
-                sb.append("java -jar target/app.jar run ").append(processes.get(0)).append(" --input input.json\n");
-            }
-            if (o.target() == ReleaseOptions.Target.SERVICE) {
-                sb.append("java -jar target/app.jar serve        # HTTP on WAYANG_PORT (default ").append(o.port()).append(")\n");
-            }
-            sb.append("```\n\nExit codes of `run`: 0 completed, 1 failed, 2 still waiting (a task or timer), 64 bad usage.\n\n");
-        }
-        if (o.target() != ReleaseOptions.Target.STANDALONE) {
-            sb.append("## HTTP\n\nSend `Authorization: Bearer $WAYANG_API_KEY` on everything under `/v1`. `/healthz` and `/readyz` need no key (use them as probes).\n\n");
-            if (agents) {
-                sb.append("Agents are reachable directly: `GET /v1/agents`, and `POST /v1/agents/{id}/chat` with `{\"message\": \"...\", \"chatId\": \"...\"}` (the answer is `reply`). The agent's memory, persona and guardrails apply; templates see the message as `event.text` and the chat as `event.chatId`.\n\n");
-            }
-            sb.append("```\nPOST /v1/processes/{id}/runs   {\"input\": {...}}\nGET  /v1/runs/{id}   GET /v1/runs\nPOST /v1/runs/{id}/cancel\nPOST /v1/tasks/{token}/complete   {\"outputs\": {...}}\nGET  /v1/release\n```\n\n");
-        }
-        sb.append("## Configuration\n\nSee `.env.example`. Secrets are read from `WAYANG_SECRET_<NAME>` or from files in `WAYANG_SECRETS_DIR`; settings from ");
-        sb.append("`WAYANG_CONFIG_<NAME>` (the bundled value is the default). Secrets are never in the bundle.\n\n");
-        sb.append("Needs ").append(secrets.size()).append(" secret(s)").append(connectors.isEmpty() ? "" : "; connectors used: " + String.join(", ", connectors))
-                .append(agents ? "; agent tasks (model keys are secrets `llm.<provider>.api-key`; see `Agents.java`)" : "").append(".\n\n## Know before you deploy\n\n");
-        for (String n : notes) {
-            sb.append("- ").append(n).append('\n');
-        }
-        return sb.toString();
     }
 
     // ------------------------------------------------------------------ escaping

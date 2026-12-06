@@ -1,0 +1,49 @@
+# Gold true (Wayang release)
+
+Generated from a published Wayang bundle (sha256 `deadbeef`). Change the workflows in Wayang and release again; do not edit `src/main/resources/wayang/bundle.json`.
+
+Target: **GAMELAN**. Processes: `report`, `ask-1`.
+
+Resolved components: `wayang.agent.invoke`, `wayang.bpmn.control-flow`, `wayang.human.task`, `wayang.service.connector`. See `src/main/resources/wayang/component-lock.json` for component contracts.
+
+Resolved internal Maven artifacts: `wayang-agent:0.0.1`, `wayang-business-process:0.0.1`, `wayang-connectors:0.0.1`, `wayang-dmn:0.0.1`, `wayang-embed:0.0.1`, `wayang-expression:0.0.1`, `wayang-gamelan-worker:0.0.1`, `wayang-integration:0.0.1`, `wayang-runtime:0.0.1`. See `src/main/resources/wayang/artifact-lock.json` for the catalogued internal artifact graph.
+
+## Build and run
+
+```
+mvn -q package
+java -jar target/quarkus-app/quarkus-run.jar   # needs WAYANG_GAMELAN_ENDPOINT; see .env.example
+```
+
+Start runs with `POST /v1/processes/{id}/runs` (below). `GET /readyz` tells whether the workflows are deployed and the secrets present.
+
+## HTTP
+
+Send `Authorization: Bearer $WAYANG_API_KEY` on everything under `/v1`. `/healthz` and `/readyz` need no key (use them as probes).
+
+Agents are reachable directly: `GET /v1/agents`, and `POST /v1/agents/{id}/chat` with `{"message": "...", "chatId": "..."}` (the answer is `reply`). The agent's memory, persona and guardrails apply; templates see the message as `event.text` and the chat as `event.chatId`.
+
+```
+POST /v1/processes/{id}/runs   {"input": {...}}
+GET  /v1/runs/{id}   GET /v1/runs
+POST /v1/runs/{id}/cancel
+POST /v1/tasks/{token}/complete   {"outputs": {...}}
+GET  /v1/release
+```
+
+## Configuration
+
+See `.env.example`. Secrets are read from `WAYANG_SECRET_<NAME>` or from files in `WAYANG_SECRETS_DIR`; settings from `WAYANG_CONFIG_<NAME>` (the bundled value is the default). Secrets are never in the bundle.
+
+Needs 1 secret(s); connectors used: http; agent tasks (model keys are secrets `llm.<provider>.api-key`; see `Agents.java`).
+
+## Know before you deploy
+
+- The workflows use agent tasks: they run through the built-in chat-model loop in Agents.java (model provider/model; key = secret llm.<provider>.api-key; endpoint WAYANG_LLM_<PROVIDER>_URL; tools = the connectors of this release; a tool listed in requireApproval is recorded and only run by the agent-actions step after a person approves). Replace Agents.invoker to use another runtime such as Andalus.
+- Runs are Gamelan's: durable, they survive a restart of this service. Human tasks, timers and message waits are parked in this process, so run one replica when a workflow waits (a restart re-attaches them, but a second pod cannot complete them).
+- Set WAYANG_GAMELAN_ENDPOINT (and WAYANG_GAMELAN_API_KEY, WAYANG_GAMELAN_GRPC_HOST/PORT, JWT) for your Gamelan engine, which must accept the tenant 'release'. The workflows are deployed at start as release~<process>; /readyz stays 503 until that worked. This target has no `check`/`run`/`info` commands.
+- The generated project needs tech.kayys.wayang:wayang-gamelan-worker and wayang-embed and wayang-connectors version 0.0.1, and tech.kayys.gamelan:gamelan-sdk-executor-remote and gamelan-sdk-client-remote version 0.1.1, from repositories you control. It was never built with Maven here, and never run against a Gamelan server.
+
+## Verify the resolved runtime dependencies
+
+Run python3 scripts/verify-release-dependencies.py from the project root. It runs Maven verify, generates target/bom.json from the effective runtime dependency graph, and checks that resolved internal Wayang artifacts match src/main/resources/wayang/artifact-lock.json. The CycloneDX SBOM and verification report are written under target/.
