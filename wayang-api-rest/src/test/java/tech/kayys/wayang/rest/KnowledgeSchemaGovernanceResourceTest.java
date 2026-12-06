@@ -17,7 +17,6 @@ import tech.kayys.wayang.api.Role;
 import tech.kayys.wayang.rag.InMemoryTenantKnowledgeSchemaGovernanceStore;
 import tech.kayys.wayang.rag.KnowledgeSchema;
 import tech.kayys.wayang.rag.KnowledgeSchemaGovernanceService;
-import tech.kayys.wayang.rag.RelationshipTypeDefinition;
 import tech.kayys.wayang.rag.TenantKnowledgeSchemaRegistry;
 
 class KnowledgeSchemaGovernanceResourceTest {
