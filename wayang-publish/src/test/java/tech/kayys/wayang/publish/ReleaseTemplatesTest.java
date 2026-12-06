@@ -24,7 +24,8 @@ import tech.kayys.wayang.runtime.json.Json;
  */
 class ReleaseTemplatesTest {
 
-    private static final String[] MIGRATED = {"Dockerfile", ".dockerignore", ".gitignore", ".env.example", "deploy/kubernetes.yaml"};
+    static final String[] MIGRATED = {"Dockerfile", ".dockerignore", ".gitignore", ".env.example", "deploy/kubernetes.yaml", "README.md",
+            "src/main/resources/application.properties", "pom.xml"};
 
     private static Map<String, Object> hooks(String base) {
         @SuppressWarnings("unchecked")
@@ -49,8 +50,35 @@ class ReleaseTemplatesTest {
         return t;
     }
 
-    private static String variantBundle(String variant) {
+    /** The helper agent calls a second one, so the release carries the sub-agent note and two agents. */
+    @SuppressWarnings("unchecked")
+    private static String subAgents() {
+        Map<String, Object> m = (Map<String, Object>) Json.read(PublishTest.bundle(false, true, "Sub"));
+        List<Object> defs = (List<Object>) m.get("definitions");
+        defs.removeIf(d -> d instanceof Map<?, ?> x && "AGENT".equals(x.get("kind")));
+        Map<String, Object> ask = Map.of("name", "ask-specialist", "type", "agent", "description", "Ask the specialist", "config", Map.of("agent", "specialist"));
+        defs.add(Map.of("kind", "AGENT", "id", "helper", "publishedVersion", 1, "document", Map.of("id", "helper", "name", "helper", "model", "ollama/x", "tools", List.of(ask))));
+        defs.add(Map.of("kind", "AGENT", "id", "specialist", "publishedVersion", 1, "document", Map.of("id", "specialist", "name", "specialist", "model", "ollama/x")));
+        return Json.write(m);
+    }
+
+    /** An agent released on its own: no process in the bundle. */
+    @SuppressWarnings("unchecked")
+    private static String agentOnly() {
+        Map<String, Object> m = (Map<String, Object>) Json.read(PublishTest.bundle(false, true, "Solo"));
+        ((List<Object>) m.get("definitions")).removeIf(d -> d instanceof Map<?, ?> x && "PROCESS".equals(x.get("kind")));
+        return Json.write(m);
+    }
+
+    /** Targets a variant can be released for: an agent-only release and agents that call agents are refused on Gamelan. */
+    static boolean releasable(ReleaseOptions.Target target, String variant) {
+        return !((variant.equals("agentonly") || variant.equals("sub")) && target == ReleaseOptions.Target.GAMELAN);
+    }
+
+    static String variantBundle(String variant) {
         return switch (variant) {
+            case "sub" -> subAgents();
+            case "agentonly" -> agentOnly();
             case "plain" -> PublishTest.bundle(false, false, "Gold false");
             case "rich" -> PublishTest.bundle(true, true, "Gold true");
             case "hooks" -> Json.write(hooks(PublishTest.bundle(false, false, "Hooks")));
@@ -58,7 +86,7 @@ class ReleaseTemplatesTest {
         };
     }
 
-    private static ReleaseOptions options(ReleaseOptions.Target target, String variant) {
+    static ReleaseOptions options(ReleaseOptions.Target target, String variant) {
         return variant.equals("hooks")
                 ? new ReleaseOptions(target, "com.acme", "gold-release", "1.2.3", "com.acme.gold", "0.0.1", 9090)
                 : new ReleaseOptions(target, "com.acme", "gold-release", "1.2.3", "com.acme.gold", "0.0.1", 9090,
@@ -75,7 +103,10 @@ class ReleaseTemplatesTest {
     void everyTemplatedFileIsByteForByteWhatTheJavaGeneratorsProduced() throws IOException {
         int compared = 0;
         for (ReleaseOptions.Target target : ReleaseOptions.Target.values()) {
-            for (String variant : List.of("plain", "rich", "hooks")) {
+            for (String variant : List.of("plain", "rich", "hooks", "sub", "agentonly")) {
+                if (!releasable(target, variant)) {
+                    continue;
+                }
                 var project = Publisher.generate(variantBundle(variant), options(target, variant));
                 String dir = target + "-" + variant;
                 for (String file : MIGRATED) {
@@ -91,7 +122,7 @@ class ReleaseTemplatesTest {
                 }
             }
         }
-        assertEquals(42, compared, "5 files for SERVICE and GAMELAN, 4 for STANDALONE (no deploy/kubernetes.yaml), in 3 variants");
+        assertEquals(89, compared, "every templated file of every variant that can be released for a target (13 releases)");
     }
 
     @Test
@@ -100,7 +131,8 @@ class ReleaseTemplatesTest {
         assertFalse(entries.isEmpty());
         Set<String> listed = new HashSet<>();
         Map<String, Object> model = ReleaseModel.of(options(ReleaseOptions.Target.SERVICE, "plain"),
-                tech.kayys.wayang.embed.ReleaseBundle.parse(PublishTest.bundle(false, false, "x")), List.of());
+                tech.kayys.wayang.embed.ReleaseBundle.parse(PublishTest.bundle(false, false, "x")), List.of(),
+                new ReleaseModel.Facts(List.of("p"), List.of(), List.of(), List.of(), false, List.of(), List.of()));
         for (var e : entries) {
             listed.add(e.template()); // two targets may share one template
             assertDoesNotThrow(() -> ReleaseTemplates.resource(e.template()), e.template());
@@ -119,9 +151,46 @@ class ReleaseTemplatesTest {
     }
 
     @Test
-    void aTemplateCannotReplaceAGeneratedFile() {
-        // pom.xml is generated by Java; a manifest line for it would be refused when the project is assembled.
-        assertTrue(ReleaseTemplates.manifest().stream().noneMatch(e -> e.output().equals("pom.xml") || e.output().endsWith(".java")));
+    void aManifestLineCannotTargetWhatJavaStillGenerates() {
+        // The lock files, the bundle, the dependency-verification script and every Java source are produced by code that checks them; a template
+        // line for one of them would be refused when the project is assembled, and is caught here first.
+        for (var e : ReleaseTemplates.manifest()) {
+            assertFalse(e.output().endsWith(".java") || e.output().contains("wayang/") || e.output().startsWith("scripts/"), e.output());
+        }
+    }
+
+    private static final List<String> EVERY_OPTIONAL = List.of("wayang-connectors", "wayang-multimodal", "wayang-mcp", "wayang-knowledge", "wayang-rag-pdf",
+            "wayang-endpoints", "wayang-endpoints-kafka", "wayang-endpoints-sftp", "wayang-endpoints-ftp", "wayang-endpoints-amqp", "wayang-endpoints-jms");
+
+    @Test
+    void aPomWithEveryOptionalDependencyIsWhatTheJavaGeneratorProduced() throws IOException {
+        for (ReleaseOptions.Target target : List.of(ReleaseOptions.Target.SERVICE, ReleaseOptions.Target.GAMELAN)) {
+            var model = ReleaseModel.of(options(target, "plain"), tech.kayys.wayang.embed.ReleaseBundle.parse(PublishTest.bundle(false, false, "All <deps> & more")),
+                    List.of(), new ReleaseModel.Facts(List.of("p"), List.of(), List.of(), List.of(), false, List.of(), EVERY_OPTIONAL));
+            String pom = ReleaseTemplates.render(model).get("pom.xml");
+            assertEquals(golden(target + "-alldeps", "pom.xml"), pom, target.toString());
+            assertTrue(pom.contains("<name>All deps  more</name>"), "the project name is cleaned before it is printed");
+        }
+    }
+
+    @Test
+    void thePomEscapesXmlEvenIfAValueSlippedPastTheOptionChecks() {
+        var model = new LinkedHashMap<>(ReleaseModel.of(options(ReleaseOptions.Target.SERVICE, "plain"),
+                tech.kayys.wayang.embed.ReleaseBundle.parse(PublishTest.bundle(false, false, "x")), List.of(),
+                new ReleaseModel.Facts(List.of("p"), List.of(), List.of(), List.of(), false, List.of(), List.of())));
+        model.put("groupId", "a</groupId><evil/>&");
+        String pom = ReleaseTemplates.render(model).get("pom.xml");
+        assertTrue(pom.contains("<groupId>a&lt;/groupId&gt;&lt;evil/&gt;&amp;</groupId>"), pom.substring(0, 400));
+        assertFalse(pom.contains("<evil/>"));
+    }
+
+    @Test
+    void thePomDependenciesAreTheArtifactLocksRoots() {
+        // One list feeds both the pom and the lock, so the verifier that compares them cannot be satisfied by luck.
+        var project = Publisher.generate(variantBundle("rich"), options(ReleaseOptions.Target.SERVICE, "rich"));
+        String pom = new String(project.files().get("pom.xml"), StandardCharsets.UTF_8);
+        assertTrue(pom.contains("<artifactId>wayang-embed</artifactId>"));
+        assertTrue(pom.contains("<artifactId>wayang-connectors</artifactId>"));
     }
 
     @Test

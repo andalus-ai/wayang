@@ -4,18 +4,30 @@ import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
 
-import '../../core/theme.dart';
-import '../../core/utils.dart';
-import '../../core/widgets.dart';
-import '../../design_system/wds.dart';
+import 'package:wy_core/wy_core.dart';
+import 'package:wy_core/core/utils.dart';
+import 'package:wy_schema/wy_schema.dart';
+import 'package:wds/wds.dart';
 import '../api/api_client.dart';
-import '../../../../packages/wy_feedback_plugin/lib/feedback/feedback_model.dart';
+import 'package:wy_feedback_plugin/feedback/feedback_model.dart';
 import 'run_events.dart';
-import '../../models/wayang.dart';
-import '../../providers/app_providers.dart';
-import '../../providers/bpmn_provider.dart';
-import '../../../../packages/wy_feedback_plugin/lib/feedback/feedback_dialog.dart';
+import 'package:wy_bpmn_plugin/provider/run_highlight_provider.dart';
+import 'package:wy_feedback_plugin/feedback/feedback_dialog.dart';
+
+import 'core/run_view.dart';
+import 'core/task_view.dart';
+import '../../providers/api_config_provider.dart';
+import '../../providers/definition_provider.dart';
+import '../../providers/navigation_provider.dart';
+import '../../providers/repository_provider.dart';
+import '../../providers/run_provider.dart' show startRunRequestProvider, tasksProvider;
+import '../studio/studio_provider.dart';
+import '../studio/studio_helper.dart';
+import '../studio/platform.dart';
+import '../surfaces/models/surface_check.dart';
+import '../surfaces/models/surface_action.dart';
 import '../surfaces/surface_view.dart';
 import '../projects/project_contents.dart' show modeForOpening;
 import '../studio/studio_modes.dart';
@@ -209,6 +221,7 @@ class RunsScreen extends ConsumerWidget {
               error: (e, _) => ErrorView(
                   message: errText(e),
                   needsSettings: needsSettings(e),
+                  onPressed: () => ref.read(selectedNavKeyProvider.notifier).state = 'settings',
                   onRetry: () => ref.invalidate(runsProvider)),
               data: (all) => all.isEmpty
                   ? Builder(builder: (context) {
@@ -402,7 +415,7 @@ class _RunDetail extends ConsumerWidget {
     return run.when(
       loading: () => const LoadingView(),
       error: (e, _) =>
-          ErrorView(message: errText(e), needsSettings: needsSettings(e)),
+          ErrorView(message: errText(e), needsSettings: needsSettings(e), onPressed: () => ref.read(selectedNavKeyProvider.notifier).state = 'settings'),
       data: (r) => WdsSurface(
         padding: const EdgeInsets.all(16),
         child: ListView(
@@ -610,7 +623,7 @@ class _EventLogState extends ConsumerState<_EventLog> {
   Widget build(BuildContext context) {
     ref.listen<AsyncValue<RunEventView>>(runEventsProvider(widget.id),
         (prev, next) {
-      final e = next.valueOrNull;
+      final e = next.value;
       if (e == null) return;
       setState(() {
         _events.add(e);

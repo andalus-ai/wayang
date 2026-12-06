@@ -1,3 +1,5 @@
+import 'package:wy_schema/wy_schema.dart';
+
 import '../studio/studio_modes.dart';
 
 /// What a project holds: how many definitions of each kind. Definitions outside any project are counted under the key null.

@@ -36,8 +36,8 @@ A compatible result is not automatic approval to activate a schema. Deployments 
 - Tenant identity must come from the authenticated server-side execution context. Never trust a workflow input or user-editable node field as the tenant authority.
 - The adapter is a storage boundary, not an authorization system. The caller must authorize the tenant before invoking it; database credentials and row-level security should be configured according to deployment policy.
 - The legacy unscoped `KnowledgeSchemaRegistry` must not be used for cross-tenant data.
-- No implicit "latest" lookup or active-version pointer exists. Pin exact schema versions in workflow/deployment configuration.
-- Schema activation, migration plans, rollback, audit/provenance and tenant-aware connector wiring remain separate control-plane work.
+- No implicit "latest" lookup exists. Governance maintains an explicit active-version pointer, but graph ingestion must continue to pin an exact schema version in workflow/deployment configuration.
+- Migration plans and data backfills remain separate operational work. Publication, activation, rollback and audit history are provided by the governance service and its durable store.
 - Do not store secrets or executable expressions in schema definitions.
 
 
@@ -78,7 +78,7 @@ The governance layer is separate from the immutable version registry. It does no
 - Every successful publication, activation and deactivation appends an event with tenant, actor, reason, timestamp, previous/target version and generation.
 - The in-memory store is a bounded reference implementation for tests and local development only. It is not durable, distributed, or an authorization system.
 
-Production deployments still need a durable governance-store adapter, authenticated control-plane authorization for publish/activate/deactivate, retention and audit export policy, and an operational migration/approval workflow. Runtime graph ingestion continues to resolve the exact schema ID/version pinned by the workflow; the active pointer is a control-plane convenience, never an execution fallback.
+Production deployments need a durable governance-store adapter, authenticated control-plane authorization, retention and audit export policy, and an operational migration/approval workflow. The durable PostgreSQL adapter and authenticated REST control-plane are implemented in later phases below. Runtime graph ingestion continues to resolve the exact schema ID/version pinned by the workflow; the active pointer is a control-plane convenience, never an execution fallback.
 
 
 ## Phase 13I — Durable PostgreSQL governance store
@@ -109,3 +109,50 @@ application must authorize the tenant and the actor before calling governance
 operations. Database credentials and row-level security remain deployment
 responsibilities. This increment does not add REST endpoints or grant schema
 publication rights to workflow nodes.
+
+
+## Phase 13J — Authenticated governance API
+
+The REST application now exposes the tenant schema registry and governance lifecycle through `KnowledgeSchemaGovernanceResource`. The API is available only when `wayang.store=jdbc` is configured with the PostgreSQL datasource; the default process-local memory profile deliberately returns `503 Service Unavailable` rather than presenting ephemeral approvals as durable governance.
+
+All routes require authenticated, tenant-scoped permissions. The initial implementation used tenant-wide `ADMIN`; Phase 13K replaces that coarse gate with dedicated schema permissions. Tenant and actor identity remain derived from the authenticated `Principal`, not request data.
+
+The tenant and actor are never accepted from request bodies or query parameters. Every operation resolves the authenticated `Principal`; the tenant comes from that principal and the actor is its authenticated user ID. The service is called with those trusted values, and every database operation remains tenant-scoped.
+
+Routes (all under `/api/v1/knowledge/schemas/{schemaId}`):
+
+- `POST /versions` — register an immutable version.
+- `GET /versions` and `GET /versions/{version}` — list or retrieve exact versions.
+- `POST /versions/{version}/publish` — publish an exact registered version with an optional explicit compatibility base and required reason.
+- `GET /publications` — list publication records.
+- `GET /activation` — read the active version and optimistic generation.
+- `POST /versions/{version}/activate` — activate a published version with expected generation and reason.
+- `DELETE /activation` — deactivate with expected generation and reason.
+- `GET /history?limit=100` — read bounded governance history.
+
+The active pointer remains a control-plane convenience only. Workflow graph ingestion must continue resolving the exact schema ID/version pinned in its trusted runtime configuration; no API operation changes a published workflow's schema selection implicitly. This API does not grant schema administration to workflow nodes or accept caller-selected tenant/actor identity.
+
+
+## Phase 13K — Fine-grained schema governance permissions
+
+The governance REST API enforces these tenant-scoped capabilities independently:
+
+| Permission | Allowed operations |
+|---|---|
+| `KNOWLEDGE_SCHEMA_READ` | List and retrieve versions, publications, activation state and audit history |
+| `KNOWLEDGE_SCHEMA_REGISTER` | Register an immutable schema version |
+| `KNOWLEDGE_SCHEMA_PUBLISH` | Publish an exact registered version with a compatibility base |
+| `KNOWLEDGE_SCHEMA_ACTIVATE` | Activate or deactivate a published version; rollback is an explicit activation |
+
+Numu permission codes are stable and derived as:
+
+- `wayang.knowledge.schema.read`
+- `wayang.knowledge.schema.register`
+- `wayang.knowledge.schema.publish`
+- `wayang.knowledge.schema.activate`
+
+The existing `wayang.admin` grant continues to imply every permission. The built-in `VIEWER`, `OPERATOR` and `DESIGNER` roles receive schema read access only; they do not receive registration, publication or activation rights by default. Tenant administrators can grant the four capabilities independently through Numu. In JWT mode, the current principal resolver maps the established Wayang role groups; it does not yet consume arbitrary permission claims, so only the built-in `ADMIN` role receives mutation capabilities there. Local mode remains a single-operator administrator mode.
+
+Registration, publication and activation are intentionally separate. A principal allowed to register cannot publish; a publisher cannot activate; an activator cannot register or publish. Read access does not imply any mutation permission. All checks are tenant-wide and fail closed; project-scoped grants do not satisfy these tenant-level governance operations.
+
+The API does not introduce a second authorization engine or accept roles, permissions, tenant IDs or actor IDs from the request. Numu remains the source of fine-grained grants in Numu mode; JWT role mapping and local single-operator authentication retain their existing trust boundaries.

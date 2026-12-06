@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 
-import '../../../../../packages/wy_core/lib/repository/repository_provider.dart';
+import '../../../providers/repository_provider.dart';
 import '../models/config_item.dart';
 
 /// The scope being edited: null is the whole tenant, otherwise a project id.

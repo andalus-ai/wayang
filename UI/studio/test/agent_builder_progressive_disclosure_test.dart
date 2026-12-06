@@ -210,3 +210,58 @@ testWidgets('mcp tools expose guided endpoint and operation settings while prese
   expect(config['tool'], 'find_customer');
   expect(config['customOption'], 'keep-me');
 });
+
+testWidgets('skill compatibility compares published prerequisites with configured agent tool types', (tester) async {
+  final controller = TextEditingController(text: jsonEncode({
+    'id': 'assistant',
+    'skills': ['slack-helper', 'mail-helper', 'unknown-helper'],
+    'tools': [
+      {'name': 'post_message', 'type': 'slack'},
+    ],
+    'custom': {'keep': true},
+  }));
+  addTearDown(controller.dispose);
+  tallViewport(tester);
+
+  await tester.pumpWidget(MaterialApp(home: Scaffold(
+    body: AgentBuilder(
+      controller: controller,
+      loadSkillRequirements: (ids) async => {
+        'slack-helper': ['slack'],
+        'mail-helper': ['gmail'],
+      },
+    ),
+  )));
+  await tester.pumpAndSettle();
+
+  expect(find.text('slack · configured'), findsOneWidget);
+  expect(find.text('gmail · missing'), findsOneWidget);
+  expect(find.text('unknown-helper · prerequisites unavailable'), findsOneWidget);
+  expect(find.textContaining('does not confirm connectivity'), findsOneWidget);
+
+  final doc = jsonDecode(controller.text) as Map;
+  expect(doc['skills'], ['slack-helper', 'mail-helper', 'unknown-helper']);
+  expect(doc['tools'], [
+    {'name': 'post_message', 'type': 'slack'},
+  ]);
+  expect(doc['custom'], {'keep': true});
+});
+
+testWidgets('skill compatibility reports metadata loading failures as unknown', (tester) async {
+  final controller = TextEditingController(text: jsonEncode({
+    'skills': ['finance'],
+  }));
+  addTearDown(controller.dispose);
+  tallViewport(tester);
+
+  await tester.pumpWidget(MaterialApp(home: Scaffold(
+    body: AgentBuilder(
+      controller: controller,
+      loadSkillRequirements: (_) async => throw StateError('offline'),
+    ),
+  )));
+  await tester.pumpAndSettle();
+
+  expect(find.textContaining('could not be inspected'), findsOneWidget);
+  expect((jsonDecode(controller.text) as Map)['skills'], ['finance']);
+});

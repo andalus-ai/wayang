@@ -440,6 +440,42 @@ class _DefinitionsScreenState extends ConsumerState<DefinitionsScreen> {
                     ))
                       if (definition.isPublished) definition.id,
                   ],
+                  loadSkillRequirements: (skillIds) async {
+                    final definitions = await ref.read(
+                      definitionsProvider(DefinitionKind.skill).future,
+                    );
+                    final published = {
+                      for (final definition in definitions)
+                        if (definition.isPublished) definition.id: definition.latestVersion,
+                    };
+                    final result = <String, List<String>>{};
+                    final repository = ref.read(repositoryProvider);
+                    for (final id in skillIds) {
+                      final version = published[id];
+                      if (version == null) continue;
+                      try {
+                        // Inspect the immutable version actually referenced by an Agent, never an unpublished draft.
+                        final stored = await repository.getVersion(
+                          DefinitionKind.skill,
+                          id,
+                          version,
+                        );
+                        final raw = stored.document['requires'];
+                        result[id] = raw is List
+                            ? [
+                                for (final entry in raw)
+                                  if (entry is Map &&
+                                      entry['type'] is String &&
+                                      (entry['type'] as String).trim().isNotEmpty)
+                                    (entry['type'] as String).trim(),
+                              ]
+                            : <String>[];
+                      } catch (_) {
+                        // Omit this id so the UI labels its prerequisites as unavailable, not satisfied.
+                      }
+                    }
+                    return result;
+                  },
                 )
               : widget.kind == DefinitionKind.pipeline && _visualBuilder
               ? PipelineBuilder(controller: _text)

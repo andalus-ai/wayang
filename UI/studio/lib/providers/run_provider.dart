@@ -1,5 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
+import 'package:wy_feedback_plugin/feedback/feedback_model.dart';
+
+import '../features/runs/core/run_view.dart';
+import '../features/runs/core/task_view.dart';
+import 'repository_provider.dart';
 
 /// Recent executions and pending human/timer/message work for the Compose overview.
 final runsProvider = FutureProvider.autoDispose<List<RunView>>((ref) {
@@ -35,3 +40,6 @@ class CapturedError {
   final String stack;
   final DateTime at;
 }
+
+String _clip(String value, int max) =>
+    value.length <= max ? value : value.substring(0, max);

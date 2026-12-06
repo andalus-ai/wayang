@@ -2,8 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import '../../packages/wds_bpmn/lib/bpmn/bpmn_mapper.dart';
-import '../../packages/wy_dmn_plugin/lib/dmn/dmn_mapper.dart';
+import 'package:wy_bpmn_plugin/bpmn_mapper.dart';
+import 'package:wy_dmn_plugin/dmn/dmn_mapper.dart';
 
 // Not run in the environment that produced it (no Dart SDK there). Same fixtures the Java ContractFixturesTest
 // validates, publishes and executes: if the mappers reproduce them, what the Studio saves is what the server runs.

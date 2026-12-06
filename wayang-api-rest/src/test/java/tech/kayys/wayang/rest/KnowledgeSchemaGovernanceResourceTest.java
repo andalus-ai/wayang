@@ -1,0 +1,163 @@
+package tech.kayys.wayang.rest;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+
+import org.junit.jupiter.api.Test;
+
+import tech.kayys.wayang.api.ApiException;
+import tech.kayys.wayang.api.Permission;
+import tech.kayys.wayang.api.Principal;
+import tech.kayys.wayang.api.Role;
+import tech.kayys.wayang.rag.InMemoryTenantKnowledgeSchemaGovernanceStore;
+import tech.kayys.wayang.rag.KnowledgeSchema;
+import tech.kayys.wayang.rag.KnowledgeSchemaGovernanceService;
+import tech.kayys.wayang.rag.TenantKnowledgeSchemaRegistry;
+
+class KnowledgeSchemaGovernanceResourceTest {
+
+    @Test
+    void viewerCanReadSchemaMetadataButCannotRegister() {
+        var service = service(registry());
+        var resource = resource(new Principal("tenant-a", "viewer", Set.of(Role.VIEWER)), service);
+
+        assertDoesNotThrow(() -> resource.versions("example.graph"));
+        var error = assertThrows(ApiException.class, () -> resource.register("example.graph",
+                new KnowledgeSchemaGovernanceResource.RegisterSchemaRequest("1.0", Set.of("Organization"), Map.of())));
+        assertEquals(ApiException.Code.FORBIDDEN, error.code());
+        assertTrue(error.getMessage().contains(Permission.KNOWLEDGE_SCHEMA_REGISTER.name()));
+    }
+
+    @Test
+    void registrationDoesNotImplyPublicationOrActivation() {
+        var service = service(registry());
+        var registrar = resource(granted(Permission.KNOWLEDGE_SCHEMA_REGISTER), service);
+
+        registrar.register("example.graph",
+                new KnowledgeSchemaGovernanceResource.RegisterSchemaRequest("1.0", Set.of("Organization"), Map.of()));
+
+        assertThrows(ApiException.class, () -> registrar.publish("example.graph", "1.0",
+                new KnowledgeSchemaGovernanceResource.PublishRequest(null, "approval")));
+        assertThrows(ApiException.class, () -> registrar.activate("example.graph", "1.0",
+                new KnowledgeSchemaGovernanceResource.TransitionRequest(0, "activate")));
+    }
+
+    @Test
+    void publicationDoesNotImplyActivation() {
+        var service = service(registry());
+        service.register("tenant-a", schema("1.0"));
+        var publisher = resource(granted(Permission.KNOWLEDGE_SCHEMA_PUBLISH), service);
+
+        publisher.publish("example.graph", "1.0",
+                new KnowledgeSchemaGovernanceResource.PublishRequest(null, "initial approval"));
+
+        assertThrows(ApiException.class, () -> publisher.activate("example.graph", "1.0",
+                new KnowledgeSchemaGovernanceResource.TransitionRequest(0, "activate")));
+    }
+
+    @Test
+    void activationRequiresItsOwnPermissionAndUsesExpectedGeneration() {
+        var service = service(registry());
+        service.register("tenant-a", schema("1.0"));
+        service.publish("tenant-a", "example.graph", "1.0", null, "publisher", "initial approval");
+        var activator = resource(granted(Permission.KNOWLEDGE_SCHEMA_ACTIVATE), service);
+
+        var state = activator.activate("example.graph", "1.0",
+                new KnowledgeSchemaGovernanceResource.TransitionRequest(0, "activate"));
+
+        assertEquals("1.0", state.activeVersion());
+        assertEquals(1, state.generation());
+    }
+
+    @Test
+    void derivesTenantAndActorFromAuthenticatedPrincipal() {
+        var registry = registry();
+        var service = service(registry);
+        var resource = resource(new Principal("trusted-tenant", "authenticated-publisher", Set.of(),
+                Set.of(Permission.KNOWLEDGE_SCHEMA_REGISTER, Permission.KNOWLEDGE_SCHEMA_PUBLISH)), service);
+
+        resource.register("example.graph",
+                new KnowledgeSchemaGovernanceResource.RegisterSchemaRequest(
+                        "1.0", Set.of("Organization"), Map.of()));
+
+        var publication = resource.publish("example.graph", "1.0",
+                new KnowledgeSchemaGovernanceResource.PublishRequest(null, "initial approval"));
+
+        assertEquals("trusted-tenant", publication.tenantId());
+        assertEquals("authenticated-publisher", publication.publishedBy());
+        assertTrue(service.schema("caller-supplied-tenant", "example.graph", "1.0").isEmpty());
+    }
+
+    @Test
+    void designerCanInspectButCannotGovernSchemasByDefault() {
+        assertTrue(Role.DESIGNER.permissions().contains(Permission.KNOWLEDGE_SCHEMA_READ));
+        assertFalse(Role.DESIGNER.permissions().contains(Permission.KNOWLEDGE_SCHEMA_REGISTER));
+        assertFalse(Role.DESIGNER.permissions().contains(Permission.KNOWLEDGE_SCHEMA_PUBLISH));
+        assertFalse(Role.DESIGNER.permissions().contains(Permission.KNOWLEDGE_SCHEMA_ACTIVATE));
+    }
+
+    private static Principal granted(Permission permission) {
+        return new Principal("tenant-a", "schema-user", Set.of(), Set.of(permission));
+    }
+
+    private static KnowledgeSchema schema(String version) {
+        return new KnowledgeSchema("example.graph", version, Set.of("Organization"), Map.of());
+    }
+
+    private static KnowledgeSchemaGovernanceResource resource(Principal principal,
+            KnowledgeSchemaGovernanceService service) {
+        var resource = new KnowledgeSchemaGovernanceResource();
+        resource.principals = new Principals() {
+            @Override
+            public Principal current() {
+                return principal;
+            }
+        };
+        resource.governance = new KnowledgeSchemaGovernanceConfig() {
+            @Override
+            public KnowledgeSchemaGovernanceService service() {
+                return service;
+            }
+        };
+        return resource;
+    }
+
+    private static KnowledgeSchemaGovernanceService service(TenantKnowledgeSchemaRegistry registry) {
+        return new KnowledgeSchemaGovernanceService(registry, new InMemoryTenantKnowledgeSchemaGovernanceStore(),
+                Clock.fixed(Instant.parse("2026-12-06T00:00:00Z"), ZoneOffset.UTC));
+    }
+
+    private static TenantKnowledgeSchemaRegistry registry() {
+        return new TenantKnowledgeSchemaRegistry() {
+            private final Map<String, KnowledgeSchema> schemas = new java.util.HashMap<>();
+
+            @Override
+            public void register(String tenantId, KnowledgeSchema schema) {
+                String key = tenantId + "|" + schema.schemaId() + "|" + schema.version();
+                KnowledgeSchema existing = schemas.putIfAbsent(key, schema);
+                if (existing != null && !existing.equals(schema)) {
+                    throw new tech.kayys.wayang.rag.RagException("schema version is immutable");
+                }
+            }
+
+            @Override
+            public Optional<KnowledgeSchema> find(String tenantId, String schemaId, String version) {
+                return Optional.ofNullable(schemas.get(tenantId + "|" + schemaId + "|" + version));
+            }
+
+            @Override
+            public java.util.List<KnowledgeSchema> versions(String tenantId, String schemaId) {
+                return schemas.entrySet().stream()
+                        .filter(entry -> entry.getKey().startsWith(tenantId + "|" + schemaId + "|"))
+                        .map(Map.Entry::getValue)
+                        .toList();
+            }
+        };
+    }
+}

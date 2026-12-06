@@ -5,8 +5,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart'
     show Clipboard, ClipboardData, LengthLimitingTextInputFormatter;
 
-import '../../core/theme.dart';
-import '../../../../packages/wy_schema/lib/definitions/field_mapping_model.dart';
+import 'package:wy_core/wy_core.dart';
+import 'package:wy_schema/wy_schema.dart';
 
 const _mono = TextStyle(fontFamily: 'monospace', fontSize: 11.5);
 

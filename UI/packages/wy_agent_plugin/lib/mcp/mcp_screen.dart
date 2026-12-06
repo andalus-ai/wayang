@@ -11,11 +11,18 @@ final mcpServersProvider = FutureProvider.autoDispose<List<McpServerInfo>>(
 
 /// MCP servers generated from an OpenAPI / Swagger document. Any MCP client can use the endpoint; workflows call a tool
 /// with a service task (connector `mcp`).
-class McpScreen extends ConsumerWidget {
+class McpScreen extends ConsumerStatefulWidget {
   const McpScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<McpScreen> createState() => _McpScreenState();
+}
+
+class _McpScreenState extends ConsumerState<McpScreen> {
+  String _query = '';
+
+  @override
+  Widget build(BuildContext context) {
     final servers = ref.watch(mcpServersProvider);
     return Padding(
       padding: const EdgeInsets.all(20),
@@ -59,15 +66,65 @@ class McpScreen extends ConsumerWidget {
                       title: 'No MCP servers',
                       description: 'Import an OpenAPI document to create one.',
                     )
-                  : ListView(
-                      children: [for (final s in list) _ServerCard(s: s)],
-                    ),
+                  : _serverCatalog(list),
             ),
           ),
         ],
       ),
     );
   }
+
+  Widget _serverCatalog(List<McpServerInfo> servers) {
+    final query = _query.trim().toLowerCase();
+    final filtered = filterMcpServers(servers, query: query);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: TextField(
+            key: const ValueKey('mcp-server-search'),
+            onChanged: (value) => setState(() => _query = value),
+            decoration: InputDecoration(
+              hintText: 'Search servers by name, title or URL',
+              prefixIcon: const Icon(Icons.search_rounded),
+              suffixIcon: _query.isEmpty
+                  ? null
+                  : IconButton(
+                      tooltip: 'Clear search',
+                      onPressed: () => setState(() => _query = ''),
+                      icon: const Icon(Icons.close_rounded),
+                    ),
+              isDense: true,
+              border: const OutlineInputBorder(),
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Text(
+            query.isEmpty
+                ? '${servers.length} MCP server${servers.length == 1 ? '' : 's'}'
+                : '${filtered.length} of ${servers.length} MCP servers',
+            style: const TextStyle(fontSize: 11, color: AppColors.textMutedDark),
+          ),
+        ),
+        Expanded(
+          child: filtered.isEmpty
+              ? const WdsEmptyState(
+                  icon: Icons.search_off_rounded,
+                  title: 'No matching MCP servers',
+                  description: 'Try another server name, title or base URL.',
+                )
+              : ListView(
+                  children: [for (final server in filtered) _ServerCard(s: server)],
+                ),
+        ),
+      ],
+    );
+  }
+
 }
 
 class _ServerCard extends ConsumerWidget {
@@ -95,24 +152,41 @@ class _ServerCard extends ConsumerWidget {
         expandedCrossAxisAlignment: CrossAxisAlignment.start,
         onExpansionChanged: (_) {},
         children: [
-          Row(
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(
-                child: SelectableText(
-                  'MCP endpoint (POST, Authorization: Bearer <Wayang token>): ${s.endpoint}',
-                  style: const TextStyle(fontFamily: 'monospace', fontSize: 11),
-                ),
+              const Text('MCP endpoint', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
+              const SizedBox(height: 4),
+              Row(
+                children: [
+                  Expanded(
+                    child: SelectableText(
+                      s.endpoint,
+                      style: const TextStyle(fontFamily: 'monospace', fontSize: 11),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Copy endpoint',
+                    icon: const Icon(Icons.copy_rounded, size: 16),
+                    onPressed: () async {
+                      await Clipboard.setData(ClipboardData(text: s.endpoint));
+                      if (context.mounted) showToast(context, 'Endpoint copied');
+                    },
+                  ),
+                ],
               ),
-              IconButton(
-                tooltip: 'Copy endpoint',
-                icon: const Icon(Icons.copy_rounded, size: 16),
-                onPressed: () async {
-                  await Clipboard.setData(ClipboardData(text: s.endpoint));
-                  if (context.mounted) showToast(context, 'Endpoint copied');
-                },
+              const Text(
+                'Transport: HTTP POST · Client authentication: Wayang bearer token',
+                style: TextStyle(fontSize: 11, color: AppColors.textMutedDark),
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'This is configuration metadata, not a connection test. It does not confirm endpoint reachability or client authentication.',
+                style: TextStyle(fontSize: 11, color: AppColors.textMutedDark),
               ),
             ],
           ),
+          const Divider(height: 20),
           _ToolList(id: s.id),
           Row(
             children: [
@@ -207,24 +281,204 @@ class _ToolListState extends ConsumerState<_ToolList> {
   }
 }
 
-class _Tools extends StatelessWidget {
+List<McpServerInfo> filterMcpServers(
+  List<McpServerInfo> servers, {
+  String query = '',
+}) {
+  final normalized = query.trim().toLowerCase();
+  if (normalized.isEmpty) return List<McpServerInfo>.unmodifiable(servers);
+  return servers.where((server) => [
+    server.id,
+    server.title,
+    server.baseUrl,
+  ].any((value) => value.toLowerCase().contains(normalized))).toList();
+}
+
+class McpToolRiskSummary {
+  const McpToolRiskSummary({
+    required this.total,
+    required this.readOnly,
+    required this.writes,
+    required this.destructive,
+  });
+
+  final int total;
+  final int readOnly;
+  final int writes;
+  final int destructive;
+
+  factory McpToolRiskSummary.fromTools(List<McpToolInfo> tools) {
+    final readOnly = tools.where((tool) => tool.readOnly).length;
+    final destructive =
+        tools.where((tool) => !tool.readOnly && tool.destructive).length;
+    return McpToolRiskSummary(
+      total: tools.length,
+      readOnly: readOnly,
+      writes: tools.length - readOnly - destructive,
+      destructive: destructive,
+    );
+  }
+}
+
+class _McpToolReviewSummary extends StatelessWidget {
+  const _McpToolReviewSummary({required this.tools});
+  final List<McpToolInfo> tools;
+
+  @override
+  Widget build(BuildContext context) {
+    final summary = McpToolRiskSummary.fromTools(tools);
+    return WdsSurface(
+      padding: const EdgeInsets.all(12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Tool access review · ${summary.total} total',
+            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12),
+          ),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 6,
+            runSpacing: 4,
+            children: [
+              WdsBadge(
+                label: 'Read-only · ${summary.readOnly}',
+                tone: WdsBadgeTone.success,
+                dense: true,
+              ),
+              WdsBadge(
+                label: 'Writes / unclassified · ${summary.writes}',
+                tone: WdsBadgeTone.warning,
+                dense: true,
+              ),
+              WdsBadge(
+                label: 'Destructive · ${summary.destructive}',
+                tone: WdsBadgeTone.danger,
+                dense: true,
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            'Review each operation before binding it to an agent. These counts use the imported MCP annotations; missing or incomplete annotations are treated conservatively as writes. An annotation is a hint, not an authorization or safety guarantee.',
+            style: TextStyle(fontSize: 11, color: AppColors.textMutedDark),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+enum McpToolScope { all, readOnly, writes, destructive }
+
+List<McpToolInfo> filterMcpTools(
+  List<McpToolInfo> tools, {
+  String query = '',
+  McpToolScope scope = McpToolScope.all,
+}) {
+  final normalized = query.trim().toLowerCase();
+  return tools.where((tool) {
+    final scopeMatches = switch (scope) {
+      McpToolScope.all => true,
+      McpToolScope.readOnly => tool.readOnly,
+      McpToolScope.writes => !tool.readOnly && !tool.destructive,
+      McpToolScope.destructive => tool.destructive,
+    };
+    if (!scopeMatches) return false;
+    if (normalized.isEmpty) return true;
+    return [
+      tool.name,
+      tool.description,
+      ...tool.args,
+    ].any((value) => value.toLowerCase().contains(normalized));
+  }).toList();
+}
+
+class _Tools extends StatefulWidget {
   const _Tools({required this.info});
   final McpServerInfo info;
 
   @override
+  State<_Tools> createState() => _ToolsState();
+}
+
+class _ToolsState extends State<_Tools> {
+  String _query = '';
+  McpToolScope _scope = McpToolScope.all;
+
+  @override
   Widget build(BuildContext context) {
+    final info = widget.info;
+    final visible = filterMcpTools(info.tools, query: _query, scope: _scope);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (info.security.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 6),
-            child: Text(
-              'Declared security: ${info.security.join(', ')}. Configure credentials as ${r'${secret:NAME}'} headers when importing.',
-              style: const TextStyle(fontSize: 11),
+        _McpToolReviewSummary(tools: info.tools),
+        const SizedBox(height: 10),
+        if (info.security.isNotEmpty) ...[
+          const Text('Declared API security', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
+          const SizedBox(height: 4),
+          Text(info.security.join(' · '), style: const TextStyle(fontSize: 11)),
+          const Text(
+            'These schemes come from the imported API description. They do not confirm that credentials are configured, valid, or authorized.',
+            style: TextStyle(fontSize: 11, color: AppColors.textMutedDark),
+          ),
+          const SizedBox(height: 8),
+        ] else ...[
+          const Text(
+            'No API security schemes were declared in the imported specification. Verify the target API access requirements before exposing tools.',
+            style: TextStyle(fontSize: 11, color: AppColors.textMutedDark),
+          ),
+          const SizedBox(height: 8),
+        ],
+        if (info.tools.length > 5) ...[
+          const SizedBox(height: 8),
+          TextField(
+            key: const ValueKey('mcp-tool-search'),
+            onChanged: (value) => setState(() => _query = value),
+            decoration: const InputDecoration(
+              hintText: 'Search tools, descriptions or arguments',
+              prefixIcon: Icon(Icons.search_rounded, size: 18),
+              isDense: true,
+              border: OutlineInputBorder(),
             ),
           ),
-        for (final t in info.tools)
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 6,
+            runSpacing: 4,
+            children: [
+              for (final entry in [
+                (McpToolScope.all, 'All'),
+                (McpToolScope.readOnly, 'Read-only'),
+                (McpToolScope.writes, 'Writes'),
+                (McpToolScope.destructive, 'Destructive'),
+              ])
+                FilterChip(
+                  label: Text(entry.$2),
+                  selected: _scope == entry.$1,
+                  onSelected: (_) => setState(() => _scope = entry.$1),
+                  visualDensity: VisualDensity.compact,
+                ),
+            ],
+          ),
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(
+              '${visible.length} of ${info.tools.length} tools',
+              style: const TextStyle(fontSize: 11, color: AppColors.textMutedDark),
+            ),
+          ),
+        ],
+        if (visible.isEmpty)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 12),
+            child: Text(
+              'No tools match this search or filter.',
+              style: TextStyle(fontSize: 12, color: AppColors.textMutedDark),
+            ),
+          ),
+        for (final t in visible)
           ListTile(
             dense: true,
             contentPadding: EdgeInsets.zero,
