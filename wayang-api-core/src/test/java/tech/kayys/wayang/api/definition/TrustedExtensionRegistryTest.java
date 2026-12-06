@@ -62,6 +62,22 @@ class TrustedExtensionRegistryTest {
     }
 
     @Test
+    void registriesRejectCrossPackNodeCollisionsAndCanonicalizeComponentRoots() {
+        NodeDescriptorProvider storage = provider("acme-storage", "1.0.0",
+                List.of(node("acme.shared/read", "acme-storage")));
+        NodeDescriptorProvider integration = provider("acme-integration", "1.0.0",
+                List.of(node("acme.shared/read", "acme-integration")));
+        assertThrows(IllegalStateException.class,
+                () -> CapabilityPackRegistry.fromProviders(List.of(storage, integration)));
+
+        EngineAdapterDescriptor adapter = new EngineAdapterDescriptor("acme.engine.adapter",
+                "1.0.0", "acme-engine", "acme-engine",
+                List.of("acme.runtime.worker", "wayang.bpmn.control-flow"));
+        assertEquals(List.of("acme.runtime.worker", "wayang.bpmn.control-flow"),
+                adapter.requiredRuntimeComponents());
+    }
+
+    @Test
     void engineAdapterRegistryResolvesExactVersionsAndRuntimeComponentClosureRoots() {
         EngineAdapterDescriptor adapter = new EngineAdapterDescriptor("acme.engine.adapter",
                 "1.4.0", "acme-engine", "acme-engine",
