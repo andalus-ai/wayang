@@ -53,7 +53,7 @@ public final class InMemoryTenantKnowledgeSchemaApprovalStore implements TenantK
     @Override
     public synchronized KnowledgeSchemaApprovalRequest decide(String tenantId, String requestId, String actor,
             KnowledgeSchemaApprovalDecision.Outcome outcome, String reason, Instant at,
-            boolean requireDistinctApprovers) {
+            Instant at) {
         Key key = key(tenantId, requestId);
         KnowledgeSchemaApprovalRequest current = requiredRequest(key);
         String by = required(actor, "actor");
@@ -68,9 +68,6 @@ public final class InMemoryTenantKnowledgeSchemaApprovalStore implements TenantK
             throw new RagException("approval request is no longer pending");
         }
         if (by.equals(current.requestedBy())) throw new RagException("requester cannot approve or reject their own request");
-        if (requireDistinctApprovers && current.decisions().stream().anyMatch(d -> d.actor().equals(by))) {
-            throw new RagException("approver has already decided this request");
-        }
         Optional<KnowledgeSchemaApprovalDecision> prior = current.decisions().stream()
                 .filter(d -> d.actor().equals(by)).findFirst();
         if (prior.isPresent()) {
