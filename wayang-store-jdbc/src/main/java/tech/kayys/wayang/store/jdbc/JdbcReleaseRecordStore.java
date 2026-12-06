@@ -76,11 +76,12 @@ public final class JdbcReleaseRecordStore implements ReleaseRecordStore {
                     }
                     verifyOwnerReferences(connection, ownerId, coordinates);
                 }
+                String archiveOwnerId = archiveOwnerId(record.tenantId(), record.projectId(), record.releaseId());
                 if (inserted == 0) {
-                    verifyArchiveReference(connection, ownerId, record.zipSha256());
+                    verifyArchiveReference(connection, archiveOwnerId, record.zipSha256());
                 } else {
-                    retainArchive(connection, ownerId, record.zipSha256());
-                    verifyArchiveReference(connection, ownerId, record.zipSha256());
+                    retainArchive(connection, archiveOwnerId, record.zipSha256());
+                    verifyArchiveReference(connection, archiveOwnerId, record.zipSha256());
                 }
                 connection.commit();
                 return record;
@@ -425,6 +426,10 @@ public final class JdbcReleaseRecordStore implements ReleaseRecordStore {
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException("SHA-256 is unavailable", e);
         }
+    }
+
+    private static String archiveOwnerId(String tenantId, String projectId, String releaseId) {
+        return tenantId + "\n" + projectId + "\n" + releaseId;
     }
 
     private static void rollback(Connection connection, Throwable failure) {
