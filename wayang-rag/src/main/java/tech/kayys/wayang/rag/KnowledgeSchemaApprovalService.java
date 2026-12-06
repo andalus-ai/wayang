@@ -43,8 +43,7 @@ public final class KnowledgeSchemaApprovalService {
     public KnowledgeSchemaApprovalRequest decide(String tenantId, String requestId, String actor,
             KnowledgeSchemaApprovalDecision.Outcome outcome, String reason) {
         return store.decide(required(tenantId, "tenantId"), required(requestId, "requestId"),
-                required(actor, "actor"), outcome, required(reason, "reason"), clock.instant(),
-                clock.instant());
+                required(actor, "actor"), outcome, required(reason, "reason"), clock.instant());
     }
 
     public KnowledgeSchemaApprovalRequest revoke(String tenantId, String requestId, String actor, String reason) {
