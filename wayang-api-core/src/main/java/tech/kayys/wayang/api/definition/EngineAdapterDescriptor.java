@@ -27,8 +27,8 @@ public record EngineAdapterDescriptor(
         if (engineId == null || !engineId.matches("[a-z][a-z0-9.-]{0,63}")) {
             throw new IllegalArgumentException("engineId must be a lowercase engine identifier");
         }
-        requiredRuntimeComponents = List.copyOf(Objects.requireNonNull(requiredRuntimeComponents,
-                "requiredRuntimeComponents"));
+        requiredRuntimeComponents = Objects.requireNonNull(requiredRuntimeComponents, "requiredRuntimeComponents")
+                .stream().sorted().toList();
         Set<String> unique = new LinkedHashSet<>();
         for (String component : requiredRuntimeComponents) {
             requireId(component, "required runtime component");
