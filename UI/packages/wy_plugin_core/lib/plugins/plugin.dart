@@ -112,10 +112,11 @@ class StudioPluginCatalog {
   ) =>
       List.unmodifiable([
         for (final plugin in plugins)
-          if (plugin.navEntry case final entry?)
-            if (plugin.capabilityManifest.studioModes.isEmpty ||
+          if (plugin.navEntry != null)
+            if (modeId == 'all' ||
+                plugin.capabilityManifest.studioModes.isEmpty ||
                 plugin.capabilityManifest.studioModes.contains(modeId))
-              MapEntry(plugin.id, entry),
+              MapEntry(plugin.id, plugin.navEntry!),
       ]);
 
   List<StudioCapabilityManifest> get capabilityManifests =>
