@@ -434,6 +434,10 @@ class _DefinitionsScreenState extends ConsumerState<DefinitionsScreen> {
                   controller: _text,
                   loadReusable: () => ref.read(reusableToolsProvider.future),
                   loadToolTypes: () => ref.read(toolTypesProvider.future),
+                  loadMcpServers: () async => [
+                    for (final server in await ref.read(repositoryProvider).listMcpServers())
+                      McpServerChoice(id: server.id, title: server.title, endpoint: server.endpoint),
+                  ],
                   loadSkillIds: () async => [
                     for (final definition in await ref.read(
                       definitionsProvider(DefinitionKind.skill).future,
