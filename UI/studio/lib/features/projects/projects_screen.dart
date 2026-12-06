@@ -256,7 +256,7 @@ class _ProjectsScreenState extends ConsumerState<ProjectsScreen> {
 
   Future<void> _edit(
       BuildContext context, WidgetRef ref, String? id, String? current) async {
-    final others = (ref.read(projectsProvider).valueOrNull ?? const [])
+    final others = (ref.read(projectsProvider).value ?? const [])
         .where((project) => project.id != id)
         .map((project) => project.name)
         .toList();
