@@ -1,0 +1,10 @@
+# when                 template                           output                    escape
+always                 common/dockerignore.mustache       .dockerignore
+always                 common/gitignore.mustache          .gitignore
+always                 common/env.example.mustache        .env.example
+!gamelan               jar/Dockerfile.mustache            Dockerfile
+gamelan                gamelan/Dockerfile.mustache        Dockerfile
+service                jar/kubernetes.yaml.mustache       deploy/kubernetes.yaml
+gamelan                gamelan/kubernetes.yaml.mustache   deploy/kubernetes.yaml
+always                 common/README.md.mustache          README.md
+gamelan                gamelan/application.properties.mustache   src/main/resources/application.properties
