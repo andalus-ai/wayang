@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:wayang_studio/features/api/api_client.dart';
 import 'package:wayang_studio/providers/api_config_provider.dart';
 import 'package:wayang_studio/providers/repository_provider.dart';
 
