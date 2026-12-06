@@ -26,8 +26,30 @@ An agent's tools are already `type` + `config` + model-supplied arguments, and `
 2. **Embedded releases** (`wayang-embed`): a connector built next to `AgentActions.with(...)` from the invoker and the release's `ReleaseDefinitions.agents()` map, which already holds every agent in the bundle.
 3. **Publisher** (`wayang-publish`): compute the closure of `agent` tools from the agents in the bundle, fail on a missing callee, a cycle, or a callee with approval-gated tools; list the closure in the release notes. (It already fails on an unknown tool type.)
 4. **In-memory server engine** (`ReferenceRunEngine`): the same connector, with the callee read from the saved published agents of the tenant.
-5. **Gamelan worker and Andalus**: needs a check of what Andalus offers for agent-as-tool before choosing between mapping to it and running the callee through the Wayang `AgentInvoker` port. Not assumed here.
+5. **Gamelan worker and Andalus**: checked, see "Andalus: what it offers" below. Andalus has no local agent-as-tool; the proposal is to run the callee through the Wayang `AgentInvoker` port, after three small Andalus changes.
 6. **Studio**: the tool catalog menu gains "Call another agent"; the config field is the `agentChoices` picker (all projects, current project first, never the agent being edited), and the skill `requires` check keeps working unchanged.
+
+## Andalus: what it offers for this (read 2026-12-06, not run)
+
+Read in `andalus-ai/andalus` at `c22ca8d` and `andalus-ai/andalus-framework` at `96d8b0f`. Nothing below was run, and nothing was changed on the Andalus side.
+
+**What exists**
+- No local "run another saved agent as a tool". `andalus-a2a` has `A2AClientTool` (talks to an *external* agent over the A2A transport, under the fixed tool name `SendMessageToAgent`) and an agent handoff service (control *moves* to the target; the caller does not get an answer back). `SkillAsToolBridge` does this for skills, not agents.
+- The entry point Wayang already uses, `ExecutionService.startAgent(AgentDefinition | id, inputs)`, runs one agent; a callee can be started through it again.
+- Tools reach the model through `AgentToolExecutor.ToolAware.availableTools()`, which is **every CDI `Tool` bean** of the deployment. `AgentDefinition.tools()` is not used to choose them (see `docs/ANDALUS-AGENT-MAPPING.md`).
+
+**What a Wayang `agent` tool on Andalus would run into**
+1. *Exposure:* a registered sub-agent `Tool` would be offered to every agent, not only to the ones that declare it. Unacceptable until Andalus offers only the tools an agent names (item 2 of the mapping note).
+2. *Retries:* `DefaultAgentToolExecutor` retries a failing tool (3 attempts, exponential back-off). A failed sub-agent would be run again, with its own model calls and side effects.
+3. *Timeout:* a fixed 30 s hard timeout per tool call. A sub-agent usually needs longer, so the callee would be cut off while it keeps running.
+4. *Threads:* the call runs on `CompletableFuture.supplyAsync`, so `SubAgents.guard` (depth per thread) would not see the parent. The guard has to be keyed by the run (execution id), not by thread, before it can be used there.
+5. *Result cache:* results are cached by tool name and arguments when the budget enables it; a sub-agent answer is not a pure function of its prompt.
+
+**Decision (proposed, not built)**
+- Do not map to `A2AClientTool` (remote protocol, fixed name, no depth or fan-out limits of ours) or to handoff (different meaning).
+- Run the callee through the Wayang `AgentInvoker` port from a Wayang-owned `Tool` in `wayang-adapter-andalus`, so the contract here (stateless callee, only `output` returns, graph checks, depth, fan-out, time) stays the same everywhere.
+- It needs three small Andalus changes first, each its own branch + PR for the owners: the per-agent tool allow-list (1), a per-tool "no retry" flag and a per-tool timeout on the descriptor (2, 3). Wayang's part is to key `SubAgents.guard` by run id (4) and to mark the tool as not cacheable (5).
+- Until then the Andalus path keeps refusing: the Publisher already refuses Gamelan, and the server's in-memory engine has no agent runtime.
 
 ## Increments (each shippable and testable alone)
 
@@ -44,4 +66,4 @@ A parent agent can call a callee saved in another project in a STANDALONE releas
 
 ## Not decided here
 
-How Gamelan/Andalus runs it (item 5); whether a callee's `usage` should be added to the parent's; whether a "project" (not one agent) should be callable as a unit with a designated entry agent.
+Whether the owners accept the three Andalus changes above (item 5), and how Gamelan runs it; whether a callee's `usage` should be added to the parent's; whether a "project" (not one agent) should be callable as a unit with a designated entry agent.
