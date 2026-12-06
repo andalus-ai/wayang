@@ -1,8 +1,8 @@
 # wy_plugin_core
 
 Shared contracts for composing Wayang Studio capability packages. It defines
-the plugin contribution shape, capability manifests, mode descriptors and
-the validated projection from installed plugin metadata to Studio modes.
+plugin contributions, capability manifests, mode descriptors, and a validated
+catalog that projects plugin navigation and dock contributions into a host.
 
 ## Import
 
@@ -10,19 +10,30 @@ the validated projection from installed plugin metadata to Studio modes.
 import 'package:wy_plugin_core/wy_plugin_core.dart';
 ```
 
-## Contract boundaries
+## Composition contract
 
-- A plugin describes a statically registered authoring contribution.
-- A capability manifest declares versioned capability metadata and mode
-  participation.
-- The mode registry projects validated manifests into the Studio's available
-  authoring modes.
-- The Studio host owns actual plugin inventory, route registration, access
-  control and activation policy.
+- `StudioPlugin` declares stable plugin identity, a capability manifest,
+  optional navigation and dock contributions.
+- `StudioPluginCatalog.fromPlugins` validates the installed static inventory
+  once and exposes immutable navigation, dock and manifest projections.
+- Navigation entries are filtered from the capability manifest's
+  `studioModes`. An empty mode set means shared across modes; `all` includes
+  every registered plugin.
+- `PluginNavEntry.group` and `order` are optional host presentation hints.
+  The host remains responsible for final ordering and navigation rendering.
+- Dock tab IDs must be unique across the catalog.
 
-These contracts do not imply arbitrary hot-loading, sandboxing, publisher
-verification or safe execution of untrusted code. Those concerns require
-separate packaging, trust and runtime boundaries.
+The catalog rejects duplicate/empty plugin IDs, plugin/manifest identity
+mismatches, invalid capability manifests and duplicate/empty dock tab IDs.
+It does not dynamically load code, resolve arbitrary package dependencies,
+sandbox extensions, authenticate publishers, or authorize access.
+
+## Ownership
+
+The Studio host owns the installed plugin inventory, activation policy, route
+registration, permissions, navigation state and rendering. Capability
+packages own their editors, domain models and behavior. WDS owns only shared
+presentation primitives.
 
 Keep this package independent of Studio implementation classes and individual
 capability packages. Additive contract evolution and validation tests should

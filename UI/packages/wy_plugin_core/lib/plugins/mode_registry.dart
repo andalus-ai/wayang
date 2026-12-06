@@ -3,40 +3,38 @@ import 'package:wy_plugin_core/mode_descriptor.dart';
 import 'capability_manifest.dart';
 import 'plugin.dart';
 
+/// Projects a validated plugin inventory into mode-specific capability sets.
+///
+/// Mode definitions are supplied by the host so this package remains neutral
+/// and does not depend on Studio's product-specific mode enum.
 class StudioModeRegistry {
   StudioModeRegistry._(this._descriptors);
 
   final Map<String, StudioModeDescriptor> _descriptors;
 
-  factory StudioModeRegistry.fromPlugins(List<StudioPlugin> plugins) {
-    final manifests = [for (final plugin in plugins) plugin.capabilityManifest];
-    final errors = <String>[
-      for (var i = 0; i < plugins.length; i++)
-        if (plugins[i].id != manifests[i].id)
-          'Plugin "${plugins[i].id}" declares capability "${manifests[i].id}".',
-      ...validateStudioCapabilityManifests(manifests),
-    ];
-    if (errors.isNotEmpty) {
-      throw ArgumentError(
-        'Invalid Studio capability registry: ${errors.join(' ')}',
-      );
-    }
-    final allIds = manifests.map((manifest) => manifest.id).toSet();
+  factory StudioModeRegistry.fromPlugins(
+    List<StudioPlugin> plugins, {
+    required Iterable<StudioModeDefinition> modes,
+  }) {
+    final catalog = StudioPluginCatalog.fromPlugins(plugins);
     final descriptors = <String, StudioModeDescriptor>{};
 
-    for (final mode in StudioMode.values) {
-      final capabilityIds = mode == StudioMode.all
-          ? allIds
-          : manifests
-                .where(
-                  (manifest) =>
-                      manifest.studioModes.isEmpty ||
-                      manifest.studioModes.contains(mode.name),
-                )
-                .map((manifest) => manifest.id)
-                .toSet();
-      descriptors[mode.name] = StudioModeDescriptor(
-        id: mode.name,
+    for (final mode in modes) {
+      if (mode.id.trim().isEmpty || descriptors.containsKey(mode.id)) {
+        throw ArgumentError('Duplicate or empty Studio mode ID "${mode.id}".');
+      }
+      final capabilityIds = mode.id == 'all'
+          ? catalog.capabilityManifests.map((manifest) => manifest.id).toSet()
+          : catalog.capabilityManifests
+              .where(
+                (manifest) =>
+                    manifest.studioModes.isEmpty ||
+                    manifest.studioModes.contains(mode.id),
+              )
+              .map((manifest) => manifest.id)
+              .toSet();
+      descriptors[mode.id] = StudioModeDescriptor(
+        id: mode.id,
         label: mode.label,
         tagline: mode.tagline,
         description: mode.description,
