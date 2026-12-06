@@ -25,16 +25,16 @@ class StudioPipelineCatalogTest {
 
     private static Path root() {
         Path dir = Path.of("").toAbsolutePath();
-        while (dir != null && !Files.isDirectory(dir.resolve("studio/assets"))) {
+        while (dir != null && !Files.isDirectory(dir.resolve("UI/studio/assets"))) {
             dir = dir.getParent();
         }
-        assertNotNull(dir, "studio/assets not found above " + Path.of("").toAbsolutePath());
+        assertNotNull(dir, "UI/studio/assets not found above " + Path.of("").toAbsolutePath());
         return dir;
     }
 
     @SuppressWarnings("unchecked")
     private static List<Map<String, Object>> catalog() throws Exception {
-        return (List<Map<String, Object>>) (List<?>) Json.read(Files.readString(root().resolve("studio/assets/pipeline_steps.json")));
+        return (List<Map<String, Object>>) (List<?>) Json.read(Files.readString(root().resolve("UI/studio/assets/pipeline_steps.json")));
     }
 
     @SuppressWarnings("unchecked")
@@ -78,7 +78,7 @@ class StudioPipelineCatalogTest {
 
     @Test
     void everyIconNameIsKnownToTheDartWidget() throws Exception {
-        String dart = Files.readString(root().resolve("studio/lib/features/mapper/pipeline_builder.dart"));
+        String dart = Files.readString(root().resolve("UI/studio/lib/features/mapper/pipeline_builder.dart"));
         for (Map<String, Object> k : catalog()) {
             assertTrue(dart.contains("'" + k.get("icon") + "': Icons." + k.get("icon") + ","), "icon " + k.get("icon") + " is not mapped in pipeline_builder.dart");
         }
