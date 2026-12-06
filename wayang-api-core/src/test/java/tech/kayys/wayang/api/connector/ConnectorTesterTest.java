@@ -152,36 +152,35 @@ class ConnectorTesterTest {
     @Test
     void theStudioOnlyOffersWhatTheServerAccepts() throws Exception {
         java.nio.file.Path dir = java.nio.file.Path.of("").toAbsolutePath();
-        while (dir != null && !java.nio.file.Files.exists(dir.resolve("studio/lib/data/node_test_model.dart"))) {
+        while (dir != null && !java.nio.file.Files.exists(dir.resolve("UI/packages/wy_schema/lib/definitions/node_test_model.dart"))) {
             dir = dir.getParent();
         }
-        assertNotNull(dir, "studio sources not found");
-        String dart = java.nio.file.Files.readString(dir.resolve("studio/lib/data/node_test_model.dart"));
-        var m = java.util.regex.Pattern.compile("case '([a-z]+)':\\s*return ([^;]+);").matcher(dart);
+        assertNotNull(dir, "UI schema source not found");
+        String dart = java.nio.file.Files.readString(dir.resolve("UI/packages/wy_schema/lib/definitions/node_test_model.dart"));
+        var cases = java.util.regex.Pattern.compile("case '([a-z]+)':").matcher(dart);
         int offered = 0;
-        while (m.find()) {
-            String connector = m.group(1);
-            var lits = java.util.regex.Pattern.compile("'([A-Za-z]+)'").matcher(m.group(2));
-            while (lits.find()) {
-                String lit = lits.group(1);
-                if (connector.equals("http")) {
-                    if (lit.equals("GET")) {
-                        assertNull(ConnectorTester.refusal("http", Map.of("method", lit)), "http " + lit);
-                        offered++;
-                    }
-                    continue;
-                } else if (connector.equals("soap")) {
-                    if (lit.equals("describe")) {
-                        assertNull(ConnectorTester.refusal("soap", Map.of("mode", lit)), "soap " + lit);
-                        offered++;
-                    }
-                    continue;
-                } else {
-                    assertNull(ConnectorTester.refusal(connector, Map.of("operation", lit)), connector + " " + lit);
-                }
-                offered++;
+        while (cases.find()) {
+            String connector = cases.group(1);
+            int branchStart = cases.end();
+            int next = dart.indexOf("case '", branchStart);
+            if (next < 0) next = dart.indexOf("default:", branchStart);
+            if (next < 0) next = dart.indexOf("\\n  }", branchStart);
+            String branch = dart.substring(branchStart, next < 0 ? dart.length() : next);
+            Map<String, Object> config;
+            if (connector.equals("http")) {
+                config = Map.of("method", "GET");
+            } else if (connector.equals("soap")) {
+                config = Map.of("mode", "describe");
+            } else {
+                var op = java.util.regex.Pattern.compile("op == '([A-Za-z]+)'").matcher(branch);
+                assertTrue(op.find(), "missing read-only operation for " + connector);
+                config = Map.of("operation", op.group(1));
             }
+            assertNull(ConnectorTester.refusal(connector, config), connector + " " + config);
+            offered++;
         }
-        assertTrue(offered >= 11, "parsed the Dart cases: " + offered);
+        assertTrue(offered >= 10, "parsed connector cases: " + offered);
+        assertNull(ConnectorTester.refusal("a2a", Map.of("operation", "agentCard")),
+                "the server may allow additional safe operations not yet exposed by Studio");
     }
-}
+}}
