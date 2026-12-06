@@ -168,7 +168,7 @@ jobs:
     timeout-minutes: 20
     defaults:
       run:
-        working-directory: studio
+        working-directory: UI/studio
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
@@ -200,6 +200,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: wds-legacy-census
-          path: studio/build/wds-census/legacy-census.json
+          path: UI/studio/build/wds-census/legacy-census.json
           if-no-files-found: warn
           retention-days: 14
