@@ -24,4 +24,7 @@ public interface TenantKnowledgeSchemaApprovalStore {
 
     /** Marks an expired pending request; safe to call repeatedly. */
     KnowledgeSchemaApprovalRequest expire(String tenantId, String requestId, Instant at);
+
+    /** Immutable, oldest-first lifecycle audit history, bounded by limit. */
+    List<KnowledgeSchemaApprovalEvent> history(String tenantId, String requestId, int limit);
 }
