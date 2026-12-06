@@ -79,7 +79,7 @@ class KnowledgeSchemaGovernanceServiceTest {
         assertEquals("1.0", active.activeVersion());
         assertEquals(1, active.generation());
         assertThrows(RagException.class,
-                () -> service.deactivate("tenant-a", "example.graph", 0, "admin", "stale request"));
+                () -> service.deactivate("tenant-a", "example.graph", 0, "activator", "stale request"));
     }
 
     @Test
@@ -97,7 +97,7 @@ class KnowledgeSchemaGovernanceServiceTest {
         state = service.activate("tenant-a", "example.graph", "1.1", state.generation(), "admin", "promote v2");
         state = service.activate("tenant-a", "example.graph", "1.0", state.generation(), "admin", "rollback to v1");
         assertEquals("1.0", state.activeVersion());
-        state = service.deactivate("tenant-a", "example.graph", state.generation(), "admin", "retire active schema");
+        state = service.deactivate("tenant-a", "example.graph", state.generation(), "activator", "retire active schema");
         assertNull(state.activeVersion());
 
         var history = service.history("tenant-a", "example.graph", 20);
