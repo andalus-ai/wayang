@@ -12,7 +12,7 @@ public final class KnowledgeSchemaGovernanceService {
 
     private final TenantKnowledgeSchemaRegistry registry;
     private final TenantKnowledgeSchemaGovernanceStore store;
-    private final Clock clock;
+    private final Clock clock;\n    private final KnowledgeSchemaGovernancePolicy policy;
 
     public KnowledgeSchemaGovernanceService(TenantKnowledgeSchemaRegistry registry,
             TenantKnowledgeSchemaGovernanceStore store, Clock clock) {
