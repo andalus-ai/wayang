@@ -1,39 +1,33 @@
-<!--
-This README describes the package. If you publish this package to pub.dev,
-this README's contents appear on the landing page for your package.
+# wy_core
 
-For information about how to write a good package README, see the guide for
-[writing package pages](https://dart.dev/tools/pub/writing-package-pages).
+Shared Flutter foundations used by Wayang Studio, WDS and capability packages.
+This package contains semantic theme roles, design tokens, theme construction,
+small cross-feature utilities, browser-safe preferences, unsaved-edit helpers
+and a schema-driven form primitive.
 
-For general information about developing packages, see the Dart guide for
-[creating packages](https://dart.dev/guides/libraries/create-packages)
-and the Flutter guide for
-[developing packages and plugins](https://flutter.dev/to/develop-packages).
--->
-
-TODO: Put a short description of the package here that helps potential users
-know whether this package might be useful for them.
-
-## Features
-
-TODO: List what your package can do. Maybe include images, gifs, or videos.
-
-## Getting started
-
-TODO: List prerequisites and provide or point to information on how to
-start using the package.
-
-## Usage
-
-TODO: Include short and useful examples for package users. Add longer examples
-to `/example` folder.
+## Import
 
 ```dart
-const like = 'sample';
+import 'package:wy_core/wy_core.dart';
 ```
 
-## Additional information
+Use the package entry point for cross-package imports. Internal relative
+imports are appropriate only within `wy_core`.
 
-TODO: Tell users more about the package: where to find more information, how to
-contribute to the package, how to file issues, what response they can expect
-from the package authors, and more.
+## Ownership
+
+- Theme and tokens: shared visual foundations, not feature-specific styling.
+- Preferences and unsaved edits: small host-consumable browser/editor helpers.
+- Schema form: generic JSON-schema property presentation; domain validation
+  and persistence remain with the consuming feature/server.
+- Utilities: small deterministic helpers shared across UI packages.
+
+Do not add application routes, API clients, plugin discovery, runtime execution
+or domain-specific editors here. If a helper is only used by one capability,
+keep it in that capability until a second genuine consumer appears.
+
+## Verification
+
+Run `flutter test` and `flutter analyze` from this package, then validate
+consumers in Studio. This package is an internal path dependency, not currently
+a published pub.dev API.
