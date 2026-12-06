@@ -1,0 +1,146 @@
+package tech.kayys.wayang.rag;
+
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+/** Bounded process-local reference store for tests and development; not durable or distributed. */
+public final class InMemoryTenantKnowledgeSchemaApprovalStore implements TenantKnowledgeSchemaApprovalStore {
+    private final int capacity;
+    private final Map<Key, KnowledgeSchemaApprovalRequest> requests = new HashMap<>();
+
+    public InMemoryTenantKnowledgeSchemaApprovalStore() {
+        this(10_000);
+    }
+
+    public InMemoryTenantKnowledgeSchemaApprovalStore(int capacity) {
+        if (capacity < 1) throw new RagException("approval store capacity must be positive");
+        this.capacity = capacity;
+    }
+
+    @Override
+    public synchronized void create(KnowledgeSchemaApprovalRequest request) {
+        if (request == null) throw new RagException("approval request is required");
+        Key key = new Key(request.tenantId(), request.requestId());
+        KnowledgeSchemaApprovalRequest existing = requests.get(key);
+        if (existing != null) {
+            if (!existing.equals(request)) throw new RagException("approval request ID is immutable");
+            return;
+        }
+        if (requests.size() >= capacity) throw new RagException("approval request capacity exceeded");
+        requests.put(key, request);
+    }
+
+    @Override
+    public synchronized Optional<KnowledgeSchemaApprovalRequest> find(String tenantId, String requestId) {
+        return Optional.ofNullable(requests.get(key(tenantId, requestId)));
+    }
+
+    @Override
+    public synchronized List<KnowledgeSchemaApprovalRequest> list(String tenantId, int limit) {
+        if (limit < 1 || limit > 500) throw new RagException("approval request limit must be between 1 and 500");
+        String tenant = required(tenantId, "tenantId");
+        return requests.entrySet().stream().filter(e -> e.getKey().tenant.equals(tenant))
+                .map(Map.Entry::getValue)
+                .sorted(Comparator.comparing(KnowledgeSchemaApprovalRequest::createdAt).reversed())
+                .limit(limit).toList();
+    }
+
+    @Override
+    public synchronized KnowledgeSchemaApprovalRequest decide(String tenantId, String requestId, String actor,
+            KnowledgeSchemaApprovalDecision.Outcome outcome, String reason, Instant at) {
+        Key key = key(tenantId, requestId);
+        KnowledgeSchemaApprovalRequest current = requiredRequest(key);
+        String by = required(actor, "actor");
+        if (outcome == null) throw new RagException("decision outcome is required");
+        if (at == null) throw new RagException("decision time is required");
+        if (current.status() == KnowledgeSchemaApprovalRequest.Status.PENDING && !at.isBefore(current.expiresAt())) {
+            KnowledgeSchemaApprovalRequest expired = replace(current, KnowledgeSchemaApprovalRequest.Status.EXPIRED, current.decisions());
+            requests.put(key, expired);
+            return expired;
+        }
+        if (current.status() != KnowledgeSchemaApprovalRequest.Status.PENDING) {
+            throw new RagException("approval request is no longer pending");
+        }
+        if (by.equals(current.requestedBy())) throw new RagException("requester cannot approve or reject their own request");
+        Optional<KnowledgeSchemaApprovalDecision> prior = current.decisions().stream()
+                .filter(d -> d.actor().equals(by)).findFirst();
+        if (prior.isPresent()) {
+            if (prior.get().outcome() == outcome && prior.get().reason().equals(required(reason, "reason"))) return current;
+            throw new RagException("an approval decision is immutable");
+        }
+        KnowledgeSchemaApprovalDecision decision = new KnowledgeSchemaApprovalDecision(by, outcome, reason, at);
+        List<KnowledgeSchemaApprovalDecision> decisions = new ArrayList<>(current.decisions());
+        decisions.add(decision);
+        KnowledgeSchemaApprovalRequest.Status status = outcome == KnowledgeSchemaApprovalDecision.Outcome.REJECT
+                ? KnowledgeSchemaApprovalRequest.Status.REJECTED
+                : decisions.stream().filter(d -> d.outcome() == KnowledgeSchemaApprovalDecision.Outcome.APPROVE).count()
+                        >= current.requiredApprovals()
+                        ? KnowledgeSchemaApprovalRequest.Status.APPROVED : KnowledgeSchemaApprovalRequest.Status.PENDING;
+        KnowledgeSchemaApprovalRequest updated = replace(current, status, decisions);
+        requests.put(key, updated);
+        return updated;
+    }
+
+    @Override
+    public synchronized KnowledgeSchemaApprovalRequest revoke(String tenantId, String requestId, String actor,
+            String reason, Instant at) {
+        Key key = key(tenantId, requestId);
+        KnowledgeSchemaApprovalRequest current = requiredRequest(key);
+        required(actor, "actor");
+        required(reason, "reason");
+        if (at == null) throw new RagException("revocation time is required");
+        if (current.status() == KnowledgeSchemaApprovalRequest.Status.PENDING && !at.isBefore(current.expiresAt())) {
+            KnowledgeSchemaApprovalRequest expired = replace(current, KnowledgeSchemaApprovalRequest.Status.EXPIRED, current.decisions());
+            requests.put(key, expired);
+            return expired;
+        }
+        if (current.status() != KnowledgeSchemaApprovalRequest.Status.PENDING
+                && current.status() != KnowledgeSchemaApprovalRequest.Status.APPROVED) {
+            throw new RagException("approval request cannot be revoked from its current state");
+        }
+        KnowledgeSchemaApprovalRequest updated = replace(current, KnowledgeSchemaApprovalRequest.Status.REVOKED, current.decisions());
+        requests.put(key, updated);
+        return updated;
+    }
+
+    @Override
+    public synchronized KnowledgeSchemaApprovalRequest expire(String tenantId, String requestId, Instant at) {
+        Key key = key(tenantId, requestId);
+        KnowledgeSchemaApprovalRequest current = requiredRequest(key);
+        if (at == null) throw new RagException("expiry check time is required");
+        if (current.status() == KnowledgeSchemaApprovalRequest.Status.PENDING && !at.isBefore(current.expiresAt())) {
+            current = replace(current, KnowledgeSchemaApprovalRequest.Status.EXPIRED, current.decisions());
+            requests.put(key, current);
+        }
+        return current;
+    }
+
+    private KnowledgeSchemaApprovalRequest requiredRequest(Key key) {
+        KnowledgeSchemaApprovalRequest request = requests.get(key);
+        if (request == null) throw new RagException("approval request was not found for this tenant");
+        return request;
+    }
+
+    private static KnowledgeSchemaApprovalRequest replace(KnowledgeSchemaApprovalRequest current,
+            KnowledgeSchemaApprovalRequest.Status status, List<KnowledgeSchemaApprovalDecision> decisions) {
+        return new KnowledgeSchemaApprovalRequest(current.requestId(), current.tenantId(), current.schemaId(),
+                current.schemaVersion(), current.schemaDigest(), current.requestedBy(), current.reason(),
+                current.requiredApprovals(), current.createdAt(), current.expiresAt(), status, decisions);
+    }
+
+    private static Key key(String tenantId, String requestId) {
+        return new Key(required(tenantId, "tenantId"), required(requestId, "requestId"));
+    }
+
+    private static String required(String value, String field) {
+        if (value == null || value.isBlank() || value.length() > 1000) throw new RagException(field + " is required");
+        return value.strip();
+    }
+
+    private record Key(String tenant, String requestId) { }
+}
