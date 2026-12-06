@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wayang_studio/core/theme.dart';
-import 'package:wayang_studio/design_system/wds.dart';
+import 'package:wds/wds.dart';
 
 void main() {
   group('WDS form controls', () {
