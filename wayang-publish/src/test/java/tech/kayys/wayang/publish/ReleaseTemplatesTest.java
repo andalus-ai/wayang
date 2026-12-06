@@ -27,7 +27,8 @@ class ReleaseTemplatesTest {
     static final String[] MIGRATED = {"Dockerfile", ".dockerignore", ".gitignore", ".env.example", "deploy/kubernetes.yaml", "README.md",
             "src/main/resources/application.properties", "pom.xml",
             "src/main/java/com/acme/gold/App.java", "src/main/java/com/acme/gold/Agents.java", "src/main/java/com/acme/gold/ReleaseApp.java",
-            "src/main/java/com/acme/gold/ReleaseWiring.java"};
+            "src/main/java/com/acme/gold/ReleaseWiring.java",
+            "src/main/java/com/acme/gold/Wiring.java", "src/main/java/com/acme/gold/Processes.java"};
 
     private static Map<String, Object> hooks(String base) {
         @SuppressWarnings("unchecked")
@@ -124,7 +125,7 @@ class ReleaseTemplatesTest {
                 }
             }
         }
-        assertEquals(112, compared, "every templated file of every variant that can be released for a target (13 releases)");
+        assertEquals(138, compared, "every templated file of every variant that can be released for a target (13 releases)");
     }
 
     @Test
@@ -154,13 +155,39 @@ class ReleaseTemplatesTest {
 
     @Test
     void aManifestLineCannotTargetWhatJavaStillGenerates() {
-        // The lock files, the bundle, the dependency-verification script, and the sources whose content depends on the bundle (Wiring and
-        // Processes) are produced by code that checks them; a template line for one of them would be refused when the project is assembled,
-        // and is caught here first.
+        // The lock files, the bundle and the dependency-verification script are produced by code that checks them; a template line for one of
+        // them would be refused when the project is assembled, and is caught here first.
         for (var e : ReleaseTemplates.manifest()) {
-            assertFalse(e.output().endsWith("/Wiring.java") || e.output().endsWith("/Processes.java") || e.output().contains("wayang/") || e.output().startsWith("scripts/"),
-                    e.output());
+            assertFalse(e.output().contains("wayang/") || e.output().startsWith("scripts/"), e.output());
         }
+    }
+
+    @Test
+    void processConstantsAreNamedAndNumberedByJavaAndPrintedEscapedByTheTemplate() throws Exception {
+        @SuppressWarnings("unchecked")
+        Map<String, Object> m = (Map<String, Object>) Json.read(PublishTest.bundle(false, false, "Names"));
+        @SuppressWarnings("unchecked")
+        List<Object> defs = (List<Object>) m.get("definitions");
+        @SuppressWarnings("unchecked")
+        Map<String, Object> first = (Map<String, Object>) defs.get(0);
+        for (String id : List.of("a-b", "a_b", "9x")) {
+            Map<String, Object> d = new LinkedHashMap<>(first);
+            d.put("id", id);
+            defs.add(d);
+        }
+        var consts = Publisher.processConstants(tech.kayys.wayang.embed.ReleaseBundle.parse(Json.write(m)));
+        assertEquals(List.of("REPORT", "A_B", "A_B_2", "P_9X"), consts.stream().map(c -> c.get("const")).toList());
+
+        // a hostile id cannot end a string literal: the template is rendered with the java escaper
+        Map<String, Object> model = new LinkedHashMap<>(ReleaseModel.of(options(ReleaseOptions.Target.SERVICE, "plain"),
+                tech.kayys.wayang.embed.ReleaseBundle.parse(PublishTest.bundle(false, false, "x")), List.of(),
+                new ReleaseModel.Facts(List.of("p"), List.of(), List.of(), List.of(), false, List.of(), List.of())));
+        model.put("processConsts", List.of(Map.of("const", "X", "id", "a\"b\\c\n", "version", 3)));
+        var entry = ReleaseTemplates.manifest().stream().filter(e -> e.output().endsWith("/Processes.java")).findFirst().orElseThrow();
+        assertEquals("java", entry.escape());
+        String text = TemplateEngine.render(entry.template(), ReleaseTemplates.resource(entry.template()), model, Publisher::java);
+        assertTrue(text.contains("public static final String X = \"a\\\"b\\\\c\\n\";"), text);
+        assertTrue(text.contains("v.put(X, 3);"), text);
     }
 
     private static final List<String> EVERY_OPTIONAL = List.of("wayang-connectors", "wayang-multimodal", "wayang-mcp", "wayang-knowledge", "wayang-rag-pdf",

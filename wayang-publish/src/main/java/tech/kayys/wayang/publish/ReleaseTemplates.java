@@ -18,7 +18,7 @@ import java.util.regex.Pattern;
  * <p>A manifest line is {@code when template output [escape]}, separated by blanks. {@code when} is {@code always} or flags of the model joined by
  * {@code &}, each optionally negated with {@code !} ({@code service&!gamelan}); a flag the model does not define is an error. {@code output} may use
  * {@code _package_} for the Java package directory. {@code escape} is {@code text} (the default: line breaks in a value become blanks) or
- * {@code xml}. Lines starting with {@code #} are comments.
+ * {@code xml} or {@code java} (for a string literal). Lines starting with {@code #} are comments.
  */
 final class ReleaseTemplates {
 
@@ -31,7 +31,8 @@ final class ReleaseTemplates {
 
     private static final Map<String, UnaryOperator<String>> ESCAPERS = Map.of(
             "text", s -> s.replace('\r', ' ').replace('\n', ' '),
-            "xml", Publisher::xmlText);
+            "xml", Publisher::xmlText,
+            "java", Publisher::java);
 
     private ReleaseTemplates() {
     }
