@@ -1,0 +1,47 @@
+package tech.kayys.wayang.api.definition;
+
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Objects;
+import java.util.Set;
+
+/** Trusted metadata for one versioned engine adapter contributed by a server-side provider. */
+public record EngineAdapterDescriptor(
+        String id,
+        String version,
+        String providerId,
+        String engineId,
+        List<String> requiredRuntimeComponents) {
+
+    private static final java.util.regex.Pattern ID =
+            java.util.regex.Pattern.compile("[a-z][a-z0-9]*(?:[.-][a-z0-9]+)+");
+    private static final java.util.regex.Pattern SEMVER =
+            java.util.regex.Pattern.compile("(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(?:-[0-9A-Za-z.-]+)?(?:\\+[0-9A-Za-z.-]+)?");
+
+    public EngineAdapterDescriptor {
+        id = requireId(id, "id");
+        providerId = requireId(providerId, "providerId");
+        if (version == null || !SEMVER.matcher(version).matches()) {
+            throw new IllegalArgumentException("Engine adapter version must be semantic version");
+        }
+        if (engineId == null || !engineId.matches("[a-z][a-z0-9.-]{0,63}")) {
+            throw new IllegalArgumentException("engineId must be a lowercase engine identifier");
+        }
+        requiredRuntimeComponents = List.copyOf(Objects.requireNonNull(requiredRuntimeComponents,
+                "requiredRuntimeComponents"));
+        Set<String> unique = new LinkedHashSet<>();
+        for (String component : requiredRuntimeComponents) {
+            requireId(component, "required runtime component");
+            if (!unique.add(component)) {
+                throw new IllegalArgumentException("Duplicate required runtime component '" + component + "'");
+            }
+        }
+    }
+
+    private static String requireId(String value, String field) {
+        if (value == null || !ID.matcher(value).matches()) {
+            throw new IllegalArgumentException(field + " must be a namespaced lowercase identifier");
+        }
+        return value;
+    }
+}
