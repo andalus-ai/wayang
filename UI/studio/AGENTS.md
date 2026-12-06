@@ -22,7 +22,13 @@ the repository-root AGENTS.md and [UI workspace guide](../README.md) as well.
 - Use semantic badge tones and button variants; do not use arbitrary colors
   when a semantic role exists.
 - The host owns ThemeData construction, application shell, providers,
-  navigation, API access, feedback policy and plugin inventory.
+  navigation, API access, feedback policy, plugin inventory and activation.
+- Build one validated `StudioPluginCatalog` from the registered plugin list;
+  use its mode-filtered navigation and dock projections instead of rebuilding
+  parallel plugin inventories in shell widgets.
+- Plugin mode declarations control plugin destination visibility. Keep
+  platform-section filtering and host authorization separate; a UI mode is
+  never a server permission boundary.
 - Components must work in both light and dark themes and must not assume a
   fixed viewport width. Use WDS breakpoints and layout tokens.
 - Interactive controls require accessible labels/tooltips, keyboard support,
