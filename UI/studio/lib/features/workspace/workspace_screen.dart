@@ -168,11 +168,23 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
     if (!dry) {
       final warnings = applyWarnings(_options);
       if (warnings.isNotEmpty) {
-        final ok = await showConfirmDialog(context,
-            title: 'Apply this import?',
-            message: warnings.join('\n'),
-            confirmLabel: 'Apply',
-            destructive: true);
+        final ok = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('Apply this import?'),
+            content: Text(warnings.join('\\n')),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text('Apply'),
+              ),
+            ],
+          ),
+        ) ?? false;
         if (!ok || !mounted) return;
       }
     }
