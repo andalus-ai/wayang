@@ -39,12 +39,14 @@ class _NavItem {
       required this.label,
       required this.icon,
       required this.builder,
-      required this.group});
+      required this.group,
+      this.order = 0});
   final String key;
   final String label;
   final IconData icon;
   final WidgetBuilder builder;
   final String group;
+  final int order;
 }
 
 const _platformScreenBuilders = <String, WidgetBuilder>{
@@ -99,7 +101,7 @@ String _navGroup(String key) => switch (key) {
 /// nav entry (Studio, Process Designer, Decision Tables, ...), then the
 /// remaining fixed platform sections. This is the one place plugin
 /// screens and platform screens are merged into a single ordered list.
-List<_NavItem> _buildNavItems(List<StudioPlugin> plugins) {
+List<_NavItem> _buildNavItems(List<StudioPlugin> plugins, StudioMode mode) {
   final items = <_NavItem>[
     _NavItem(
       key: platformSectionDashboard.key,
@@ -109,13 +111,14 @@ List<_NavItem> _buildNavItems(List<StudioPlugin> plugins) {
       group: 'Workspace',
     ),
   ];
-  for (final entry in allNavEntries(plugins)) {
+  for (final entry in allNavEntries(plugins, modeId: mode.name)) {
     items.add(_NavItem(
         key: entry.key,
         label: entry.value.label,
         icon: entry.value.icon,
         builder: entry.value.builder,
-        group: _navGroup(entry.key)));
+        group: entry.value.group ?? _navGroup(entry.key),
+        order: entry.value.order));
   }
   for (final s in platformSectionsAfterPlugins) {
     items.add(_NavItem(
@@ -155,7 +158,11 @@ List<_NavItem> _buildNavItems(List<StudioPlugin> plugins) {
           final bi = destinationOrder.indexOf(b.key);
           final ar = ai < 0 ? destinationOrder.length : ai;
           final br = bi < 0 ? destinationOrder.length : bi;
-          return ar == br ? a.label.compareTo(b.label) : ar.compareTo(br);
+          return ar == br
+              ? (a.order == b.order
+                  ? a.label.compareTo(b.label)
+                  : a.order.compareTo(b.order))
+              : ar.compareTo(br);
         }),
     // Preserve third-party plugin destinations even if a future group is added.
     ...items.where((item) => !groupOrder.contains(item.group)),
@@ -173,9 +180,13 @@ class AppShell extends ConsumerWidget {
         .watch(executesProvider)
         .maybeWhen(data: (v) => v, orElse: () => true);
     final mode = ref.watch(effectiveModeProvider);
-    final navItems = _buildNavItems(plugins)
+    final pluginNavKeys = {
+      for (final entry in allNavEntries(plugins, modeId: mode.name)) entry.key,
+    };
+    final navItems = _buildNavItems(plugins, mode)
         .where((n) =>
-            (executes || !_executionKeys.contains(n.key)) && mode.shows(n.key))
+            (executes || !_executionKeys.contains(n.key)) &&
+            (pluginNavKeys.contains(n.key) || mode.shows(n.key)))
         .toList();
     final selectedKey = ref.watch(selectedNavKeyProvider);
     final selectedIndex = navItems.indexWhere((n) => n.key == selectedKey);
