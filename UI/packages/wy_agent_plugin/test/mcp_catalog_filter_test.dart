@@ -28,6 +28,41 @@ McpToolInfo tool({
     );
 
 void main() {
+  group('McpToolRiskSummary', () {
+    test('counts read-only, destructive and remaining tools conservatively', () {
+      final summary = McpToolRiskSummary.fromTools([
+        tool(name: 'get', readOnly: true),
+        tool(name: 'create'),
+        tool(name: 'delete', destructive: true),
+        tool(name: 'unknown'),
+      ]);
+
+      expect(summary.total, 4);
+      expect(summary.readOnly, 1);
+      expect(summary.writes, 2);
+      expect(summary.destructive, 1);
+    });
+
+    test('read-only annotation takes precedence over destructive hint', () {
+      final summary = McpToolRiskSummary.fromTools([
+        tool(name: 'odd', readOnly: true, destructive: true),
+      ]);
+
+      expect(summary.readOnly, 1);
+      expect(summary.writes, 0);
+      expect(summary.destructive, 0);
+    });
+
+    test('handles an empty catalog', () {
+      final summary = McpToolRiskSummary.fromTools(const []);
+      expect(summary.total, 0);
+      expect(summary.readOnly, 0);
+      expect(summary.writes, 0);
+      expect(summary.destructive, 0);
+    });
+  });
+
+
   group('filterMcpServers', () {
     final servers = [
       server('pets', 'Pet service', 'https://pets.example'),

@@ -88,6 +88,17 @@ not already used), that at least one method is picked and that each "Only paths"
 syntax, close to but not identical with the server's Java one); changing any input clears the preview, so Create always matches
 what was previewed.
 
+### Studio server detail and operation review
+
+The MCP server catalog shows the generated endpoint and a detail-level review summary before an author uses the tools in an agent:
+
+- Endpoint metadata identifies the HTTP POST endpoint and Wayang bearer-token client authentication convention. Copying the endpoint does not test reachability or authentication.
+- Declared API security schemes are displayed as imported specification metadata. They do not prove credentials are configured, valid, or authorized. If no schemes were declared, verify the target API's actual access requirements.
+- Tool counts distinguish read-only, destructive, and remaining write/unclassified operations using the imported MCP annotations. Missing or incomplete annotations are grouped conservatively with writes; annotations are hints, not authorization or a safety guarantee.
+- Authors should inspect each tool's description and arguments, then explicitly bind only the operations an agent needs. The catalog does not grant agent permissions or change runtime authorization.
+
+The detail view is not a health check. Endpoint reachability, credential validity, tenant authorization and target-system behavior must be verified through the appropriate runtime or operational checks.
+
 ## The `openapi` node: a spec and an operation, nothing else
 
 For a REST API you only need its document. A service task with `connector: "openapi"`:
