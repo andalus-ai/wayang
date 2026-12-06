@@ -85,3 +85,16 @@ The generated POM still uses target-specific dependency templates, but publish n
 3. Audit Maven's selected conflict mediation, evicted versions, repository provenance and immutable artifact checksums/signatures; add a reproducible external dependency lock.
 4. Split the runtime into smaller deployable modules only where code/package boundaries permit it, then prove that a minimal workflow excludes unrelated runtime features.
 5. Validate the generated CycloneDX SBOM against packaged runtime contents and container layers, not only Maven's resolved coordinates.
+
+
+## Workspace provenance contract (workspace/v1 extension)
+
+Workspace exports now carry an optional `provenance` object while retaining `formatVersion: 1`, so existing workspace/v1 consumers remain compatible. The export service always records `sourceTenantId` and `sourceProjectId` as source lineage. These are informational provenance fields only: import never treats them as a destination project selector or authorization claim.
+
+The inventory contract has three typed collections:
+
+- `capabilityPacks`: exact pack ID and semantic version;
+- `nodeDescriptors`: exact node type ID, descriptor semantic version, owning capability-pack ID and pack version;
+- `engineAdapters`: exact adapter ID and semantic version.
+
+The current export path does not yet have a trusted server-side resolver connecting Studio's selected capability manifests to the JVM node/engine registries. Therefore it emits `inventoryStatus: not-resolved` and empty inventory arrays; this is deliberately not interpreted as a claim that no packs, nodes or adapters are required. A future trusted resolver may set `partial` or `resolved` with exact entries. The release parser validates identifiers, semantic versions and duplicate entries, and the release provenance manifest preserves these values. Legacy bundles without the optional object remain accepted.
