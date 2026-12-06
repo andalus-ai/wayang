@@ -1,0 +1,62 @@
+# Release templates
+
+Status: **increments 1-3 built** (Dockerfile, ignore files, `.env.example`, `deploy/kubernetes.yaml`, `README.md`, the Gamelan `application.properties`, `pom.xml`). The generated Java is still produced in code. The rest of the release is still generated in Java (`Publisher`, `GamelanTemplates`) and moves over in the increments below.
+
+## Why
+
+`Publisher` produced every file of a release from text blocks and `StringBuilder`s: 1,200 lines in one class, positional `%1$s` arguments, escaping chosen by hand at each call. A release file is now a template file plus one manifest line, the way a generator such as JHipster lays out its files: change the Dockerfile by editing the Dockerfile.
+
+## Layout
+
+```
+wayang-publish/src/main/resources/tech/kayys/wayang/publish/templates/
+  files.manifest              which template becomes which file, and when
+  common/                     the same for every target
+  jar/                        STANDALONE and SERVICE (a plain jar)
+  gamelan/                    GAMELAN (a Quarkus project)
+```
+
+A manifest line is `when template output [escape]`:
+
+| field | meaning |
+|---|---|
+| `when` | `always`, or flags of the model joined by `&`, each optionally `!`-negated: `service&!gamelan`. A flag the model does not define is an error. |
+| `template` | path under `templates/` |
+| `output` | path in the generated project; `_package_` is the Java package directory |
+| `escape` | `text` (default: line breaks in a value become blanks) or `xml` |
+
+The model (`ReleaseModel`) holds strings, numbers, booleans (the flags) and lists of maps: `artifactId`, `version`, `port`, `profile`, `packageName`, `packagePath`, `gamelan`, `service`, `standalone`, `http`, `hasTriggers`, `wayangVersion`, `gamelanVersion`, `quarkusVersion`, `extraDeps[].artifactId` (the pom's optional Wayang dependencies), `secrets[].env`, `configs[].env`/`value`, and for the README `title`, `bundleSha`, `target`, `secretCount`, `agents`, `hasProcess`/`firstProcess`, `hasConnectors`, `notes[]` and the inline lists `processes[].id`, `components[].id`, `artifacts[].coordinate`, `connectors[].name`. Every item of an inline list also has `sep` (`, ` except after the last), so `{{#processes}}`{{id}}`{{sep}}{{/processes}}` needs no logic. Add a name there, then use it in a template.
+
+## The template language
+
+A strict, logic-less subset of Mustache (`TemplateEngine`, JDK only, no new dependency): `{{name}}` (escaped), `{{{name}}}`/`{{&name}}` (raw; for fragments the generator built, never tenant text), `{{a.b}}`, `{{.}}`, `{{#x}}…{{/x}}` over a boolean, a list or a map, `{{^x}}…{{/x}}`, `{{! comment }}`. A tag alone on its line leaves no blank line.
+
+Deliberately strict:
+- a name that is not in the data is an error, not an empty string;
+- only text, numbers and booleans print; only booleans, lists and maps open a section;
+- it reads maps and lists, never objects by reflection;
+- partials, delimiter changes and lambdas are refused;
+- bounded: template 256 KiB, output 4 MiB, 16 levels, 100,000 loop iterations.
+
+Errors name the template and line, never a value. Values are data: a `{{` inside a bundle's config value is printed, not interpreted.
+
+## Safety rules
+
+- Text from the bundle (config values, names) is only ever printed through an escaper. `text` removes CR and LF, so a value cannot start a new line in an env file.
+- A manifest line cannot replace a generated file (`pom.xml`, Java sources, the lock files): assembling the project fails if two sources produce the same path.
+- Templates ship inside the jar. Operator overrides are not built (see below).
+
+## Verification
+
+`ReleaseTemplatesTest` compares every templated file of all three targets, in up to five variants (plain; with connector, agent, secrets and config; with triggers and a multi-line config value; agents that call agents; an agent on its own), byte for byte against golden files recorded from the Java generators before the move (`src/test/resources/golden/release`, suffix `.golden`). It also checks that each template is listed in the manifest and each manifest line has a template. `TemplateEngineTest` covers the engine.
+
+## Increments
+
+1. **Built:** engine, manifest, model, Dockerfile (both), `.dockerignore`, `.gitignore`, `.env.example`, `deploy/kubernetes.yaml` (both).
+2. **Built:** `README.md` (one template for all targets) and the Gamelan `application.properties`; the golden set is 76 files.
+   Increment 3 brings it to 89 (a `pom.xml` per release, and one pom with every optional dependency for SERVICE and GAMELAN).
+3. **Built:** `pom.xml` (jar and Gamelan), escaped for XML. The eleven optional dependency constants and the `knowledge` string are gone: the pom's optional dependencies are the artifact lock's roots after the runtime itself (`pomRoots`), one list for both, so they cannot drift. `ReleaseArtifactPomVerifier` still checks the rendered pom against the lock.
+4. The generated Java (`App`, `Wiring`, `Processes`, `Agents`, the Gamelan classes): the logic that decides *what* is wired stays in Java and becomes the model; the text moves to `.java.mustache` files with a `java` escaper for string literals. Golden tests first, as above.
+5. Operator overrides: an option to point at a directory whose templates replace the *non-executable* ones (Dockerfile, k8s, README, `.env.example`). The pom, the dependency-verification script, the lockfiles and the generated Java are never overridable (the pom is templated, but it is not on the override list), so a template cannot weaken the release's integrity checks.
+
+Generated projects are still never built with Maven by this repository's tests (they are compile-checked only); that is unchanged.

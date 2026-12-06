@@ -47,7 +47,7 @@ public class KnowledgeSchemaGovernanceResource {
     @POST
     @Path("/versions")
     public Response register(@PathParam("schemaId") String schemaId, RegisterSchemaRequest request) {
-        Principal principal = requireAdmin();
+        Principal principal = require(Permission.KNOWLEDGE_SCHEMA_REGISTER);
         if (request == null) throw ApiException.badRequest("schema version body is required");
         try {
             KnowledgeSchema schema = new KnowledgeSchema(schemaId, request.version(),
@@ -62,14 +62,14 @@ public class KnowledgeSchemaGovernanceResource {
     @GET
     @Path("/versions")
     public List<KnowledgeSchema> versions(@PathParam("schemaId") String schemaId) {
-        Principal principal = requireAdmin();
+        Principal principal = require(Permission.KNOWLEDGE_SCHEMA_READ);
         return governance.service().versions(principal.tenantId(), schemaId);
     }
 
     @GET
     @Path("/versions/{version}")
     public Response version(@PathParam("schemaId") String schemaId, @PathParam("version") String version) {
-        Principal principal = requireAdmin();
+        Principal principal = require(Permission.KNOWLEDGE_SCHEMA_READ);
         KnowledgeSchema schema = governance.service().schema(principal.tenantId(), schemaId, version)
                 .orElseThrow(() -> ApiException.notFound("Knowledge schema version"));
         return Response.ok(schema).build();
@@ -79,7 +79,7 @@ public class KnowledgeSchemaGovernanceResource {
     @Path("/versions/{version}/publish")
     public KnowledgeSchemaPublication publish(@PathParam("schemaId") String schemaId,
             @PathParam("version") String version, PublishRequest request) {
-        Principal principal = requireAdmin();
+        Principal principal = require(Permission.KNOWLEDGE_SCHEMA_PUBLISH);
         if (request == null) throw ApiException.badRequest("publication body is required");
         try {
             return governance.service().publish(principal.tenantId(), schemaId, version,
@@ -92,14 +92,14 @@ public class KnowledgeSchemaGovernanceResource {
     @GET
     @Path("/publications")
     public List<KnowledgeSchemaPublication> publications(@PathParam("schemaId") String schemaId) {
-        Principal principal = requireAdmin();
+        Principal principal = require(Permission.KNOWLEDGE_SCHEMA_READ);
         return governance.service().publications(principal.tenantId(), schemaId);
     }
 
     @GET
     @Path("/activation")
     public KnowledgeSchemaActivationState activation(@PathParam("schemaId") String schemaId) {
-        Principal principal = requireAdmin();
+        Principal principal = require(Permission.KNOWLEDGE_SCHEMA_READ);
         return governance.service().activationState(principal.tenantId(), schemaId);
     }
 
@@ -107,7 +107,7 @@ public class KnowledgeSchemaGovernanceResource {
     @Path("/versions/{version}/activate")
     public KnowledgeSchemaActivationState activate(@PathParam("schemaId") String schemaId,
             @PathParam("version") String version, TransitionRequest request) {
-        Principal principal = requireAdmin();
+        Principal principal = require(Permission.KNOWLEDGE_SCHEMA_ACTIVATE);
         if (request == null) throw ApiException.badRequest("activation body is required");
         try {
             return governance.service().activate(principal.tenantId(), schemaId, version,
@@ -121,7 +121,7 @@ public class KnowledgeSchemaGovernanceResource {
     @Path("/activation")
     public KnowledgeSchemaActivationState deactivate(@PathParam("schemaId") String schemaId,
             TransitionRequest request) {
-        Principal principal = requireAdmin();
+        Principal principal = require(Permission.KNOWLEDGE_SCHEMA_ACTIVATE);
         if (request == null) throw ApiException.badRequest("deactivation body is required");
         try {
             return governance.service().deactivate(principal.tenantId(), schemaId,
@@ -135,7 +135,7 @@ public class KnowledgeSchemaGovernanceResource {
     @Path("/history")
     public List<KnowledgeSchemaGovernanceEvent> history(@PathParam("schemaId") String schemaId,
             @QueryParam("limit") Integer limit) {
-        Principal principal = requireAdmin();
+        Principal principal = require(Permission.KNOWLEDGE_SCHEMA_READ);
         int boundedLimit = limit == null ? 100 : limit;
         if (boundedLimit < 1 || boundedLimit > 500) {
             throw ApiException.badRequest("history limit must be between 1 and 500");
@@ -143,9 +143,9 @@ public class KnowledgeSchemaGovernanceResource {
         return governance.service().history(principal.tenantId(), schemaId, boundedLimit);
     }
 
-    private Principal requireAdmin() {
+    private Principal require(Permission permission) {
         Principal principal = principals.current();
-        if (!principal.can(Permission.ADMIN)) throw ApiException.forbidden(Permission.ADMIN);
+        if (!principal.can(permission)) throw ApiException.forbidden(permission);
         return principal;
     }
 

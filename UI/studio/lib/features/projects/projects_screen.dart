@@ -1,13 +1,16 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/widgets.dart';
+import 'package:wy_core/wy_core.dart';
+import 'package:wy_schema/wy_schema.dart';
+import 'package:wds/wds.dart';
 import '../api/api_client.dart';
 import 'project_contents.dart';
 import 'project_edit.dart';
-import '../../design_system/wds.dart';
-import '../../models/wayang.dart';
-import '../../providers/app_providers.dart';
+import 'provider/project_provider.dart';
+import '../../providers/navigation_provider.dart';
+import '../../providers/repository_provider.dart';
+import '../studio/studio_provider.dart';
 
 /// Filters projects by all whitespace-separated terms across name, id and description.
 List<Project> filterProjects(List<Project> projects, String query) {
@@ -88,6 +91,7 @@ class _ProjectsScreenState extends ConsumerState<ProjectsScreen> {
               error: (error, _) => ErrorView(
                 message: errText(error),
                 needsSettings: needsSettings(error),
+                onPressed: () => ref.read(selectedNavKeyProvider.notifier).state = 'settings',
                 onRetry: () => ref.invalidate(projectsProvider),
               ),
               data: (items) {
@@ -190,7 +194,7 @@ class _ProjectsScreenState extends ConsumerState<ProjectsScreen> {
                         tooltip: 'Open project',
                         icon: Icons.open_in_new_rounded,
                         onPressed: () => _open(
-                            ref, project, contents.valueOrNull?[project.id]),
+                            ref, project, contents.value?[project.id]),
                       ),
                       WdsIconButton(
                         tooltip: 'Rename project',
@@ -227,13 +231,17 @@ class _ProjectsScreenState extends ConsumerState<ProjectsScreen> {
 
   Future<void> _delete(
       BuildContext context, WidgetRef ref, Project project) async {
-    final confirmed = await showConfirmDialog(
-      context,
-      title: 'Delete "${project.name}"?',
-      message: 'Definitions in it are not deleted, only the grouping.',
-      confirmLabel: 'Delete',
-      destructive: true,
-    );
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('Delete "${project.name}"?'),
+        content: const Text('Definitions in it are not deleted, only the grouping.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Delete')),
+        ],
+      ),
+    ) ?? false;
     if (!confirmed) return;
     try {
       await ref.read(repositoryProvider).deleteProject(project.id);

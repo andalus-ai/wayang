@@ -1,8 +1,9 @@
 # Identity, tenancy and authorization (Numu)
 
 Wayang does not own users, tokens, tenants or roles. With `wayang.auth.mode=numu` it delegates to **Numu**
-(`andalus-ai/numu`, identity module) through its `AuthCheckService` gRPC contract. The default mode (`jwt`) keeps
-working unchanged: tenant claim + `VIEWER/OPERATOR/DESIGNER/ADMIN` groups from any OIDC provider.
+(`andalus-ai/numu`, identity module) through its `AuthCheckService` gRPC contract. The default mode (`jwt`) supports tenant claim + `VIEWER/OPERATOR/DESIGNER/ADMIN` groups from any OIDC provider.
+It can also consume an explicitly configured permission-array claim; the feature is opt-in by issuer configuration and
+never changes tenant or actor derivation.
 
 ## Flow (numu mode)
 
