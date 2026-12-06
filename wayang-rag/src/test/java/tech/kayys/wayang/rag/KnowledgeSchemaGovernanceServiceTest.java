@@ -137,7 +137,12 @@ class KnowledgeSchemaGovernanceServiceTest {
                 return Optional.ofNullable(schemas.get(tenantId + "|" + schemaId + "|" + version));
             }
             @Override public java.util.List<KnowledgeSchema> versions(String tenantId, String schemaId) {
-                return schemas.values().stream().filter(s -> s.schemaId().equals(schemaId)).toList();
+                String tenantPrefix = tenantId + "|";
+                return schemas.entrySet().stream()
+                        .filter(entry -> entry.getKey().startsWith(tenantPrefix))
+                        .map(Map.Entry::getValue)
+                        .filter(schema -> schema.schemaId().equals(schemaId))
+                        .toList();
             }
         };
     }
