@@ -50,3 +50,5 @@ export 'showcase/showcase.dart';
 export 'showcase/showcase_catalog.dart';
 export 'showcase/showcase_example.dart';
 export 'surface/surface_panel.dart';
+export 'package:wy_core/theme/semantic_colors.dart';
+export 'package:wy_core/theme/tokens.dart';
