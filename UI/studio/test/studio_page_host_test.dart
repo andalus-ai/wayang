@@ -45,6 +45,8 @@ void main() {
             );
           },
         );
+    final overviewBuilder = (BuildContext _) => page('overview');
+    final designerBuilder = (BuildContext _) => page('designer');
 
     await tester.pumpWidget(
       MaterialApp(
@@ -57,11 +59,11 @@ void main() {
                   pages: [
                     StudioShellPage(
                       key: 'overview',
-                      builder: (_) => page('overview'),
+                      builder: overviewBuilder,
                     ),
                     StudioShellPage(
                       key: 'designer',
-                      builder: (_) => page('designer'),
+                      builder: designerBuilder,
                     ),
                   ],
                 ),
