@@ -104,7 +104,7 @@ class MappingField extends ConsumerWidget {
         ];
       }
     }
-    final components = ref.read(componentCatalogProvider).valueOrNull ??
+    final components = ref.read(componentCatalogProvider).value ??
         const <ComponentCatalogEntry>[];
     final entry = componentForNode(components, props);
     final inputs =
