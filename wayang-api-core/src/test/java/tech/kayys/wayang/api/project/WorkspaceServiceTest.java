@@ -131,13 +131,19 @@ class WorkspaceServiceTest {
     }
 
     @Test
-    void exportCarriesDefinitionsTriggersSettingsAndWhatItRequiresButNoSecretValuesAndNoProjectId() {
+    void exportCarriesSourceIdentityAndRequirementsButNoSecretValues()
         String pid = source();
         secrets.put(acme, "SLACK", "xoxb-super-secret-value");
         Map<String, Object> b = ws().export(acme, pid, false);
         String json = Json.write(b);
         assertFalse(json.contains("xoxb-super-secret-value"));
-        assertFalse(json.contains(pid), "the source project id does not travel");
+        Map<?, ?> provenance = (Map<?, ?>) b.get("provenance");
+        assertEquals("acme", provenance.get("sourceTenantId"));
+        assertEquals(pid, provenance.get("sourceProjectId"));
+        assertEquals("not-resolved", provenance.get("inventoryStatus"));
+        assertEquals(List.of(), provenance.get("capabilityPacks"));
+        assertEquals(List.of(), provenance.get("nodeDescriptors"));
+        assertEquals(List.of(), provenance.get("engineAdapters"));
         assertEquals("wayang.workspace", b.get("format"));
         assertEquals(2, ((List<?>) b.get("definitions")).size());
         assertEquals(1, ((List<?>) b.get("triggers")).size());
