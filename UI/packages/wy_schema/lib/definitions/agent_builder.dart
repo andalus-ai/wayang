@@ -14,6 +14,7 @@ class AgentBuilder extends StatefulWidget {
       this.id = '',
       this.loadReusable,
       this.loadSkillIds,
+      this.loadSkillRequirements,
       this.loadToolTypes});
   final TextEditingController controller;
 
@@ -30,6 +31,10 @@ class AgentBuilder extends StatefulWidget {
   /// Ids of the skills that exist, offered as one-tap suggestions in the agent form; null hides them.
   final Future<List<String>> Function()? loadSkillIds;
 
+  /// Requirements from immutable published versions of selected skills, keyed by skill id.
+  /// Missing keys mean metadata could not be inspected; an empty list means no prerequisites.
+  final Future<Map<String, List<String>>> Function(List<String> skillIds)? loadSkillRequirements;
+
   @override
   State<AgentBuilder> createState() => _AgentBuilderState();
 }
@@ -38,6 +43,8 @@ class _AgentBuilderState extends State<AgentBuilder> {
   String? _written;
   int _epoch = 0;
   List<ToolTypeInfo> _types = fallbackToolTypes();
+  String? _requirementsCacheKey;
+  Future<Map<String, List<String>>>? _requirementsCache;
 
   @override
   void initState() {
@@ -196,6 +203,7 @@ class _AgentBuilderState extends State<AgentBuilder> {
             (v) => _put(withSkills(_doc ?? doc, v.split('\n'))),
             lines: 2),
         _skillSuggestions(doc),
+        _skillCompatibility(doc),
         _section('Tools'),
         for (var i = 0; i < tools.length; i++) _tool(doc, tools, i),
         _addTools(doc),
@@ -386,6 +394,122 @@ class _AgentBuilderState extends State<AgentBuilder> {
                   style:
                       TextStyle(fontSize: 11, color: AppColors.textMutedDark)),
           ],
+        );
+      },
+    );
+  }
+
+  Future<Map<String, List<String>>> _requirementsFor(List<String> ids) {
+    final key = ids.join('\\u0000');
+    if (_requirementsCache == null || _requirementsCacheKey != key) {
+      _requirementsCacheKey = key;
+      _requirementsCache = widget.loadSkillRequirements!(List<String>.unmodifiable(ids));
+    }
+    return _requirementsCache!;
+  }
+
+  /// Advisory comparison of published Skill prerequisites with the Agent's own configured tool types.
+  /// This does not prove a connection is reachable or authorized; server validation remains authoritative.
+  Widget _skillCompatibility(Map<String, dynamic> doc) {
+    final selected = readSkills(_doc ?? doc);
+    final loader = widget.loadSkillRequirements;
+    if (loader == null || selected.isEmpty) return const SizedBox.shrink();
+
+    return FutureBuilder<Map<String, List<String>>>(
+      key: ValueKey('skill-compatibility-${selected.join('|')}'),
+      future: _requirementsFor(selected),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Padding(
+            padding: EdgeInsets.symmetric(vertical: 8),
+            child: LinearProgressIndicator(minHeight: 2),
+          );
+        }
+        if (snapshot.hasError) {
+          return const Padding(
+            padding: EdgeInsets.only(top: 8),
+            child: Text(
+              'Skill prerequisites could not be inspected. Existing selections are unchanged; validate with the server before publishing.',
+              style: TextStyle(fontSize: 11, color: AppColors.warning),
+            ),
+          );
+        }
+        final metadata = snapshot.data ?? const <String, List<String>>{};
+        final configuredTypes = readTools(_doc ?? doc)
+            .map((tool) => tool.type.trim())
+            .where((type) => type.isNotEmpty)
+            .toSet();
+        return Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _section('Skill compatibility'),
+              const Text(
+                'Compares each published Skill prerequisite with connector types configured on this Agent.',
+                style: TextStyle(fontSize: 11, color: AppColors.textMutedDark),
+              ),
+              const SizedBox(height: 8),
+              for (final id in selected) ...[
+                if (!metadata.containsKey(id))
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.help_outline_rounded, size: 16, color: AppColors.warning),
+                        const SizedBox(width: 6),
+                        Expanded(child: Text('$id · prerequisites unavailable', style: const TextStyle(fontSize: 12))),
+                      ],
+                    ),
+                  )
+                else if (metadata[id]!.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.check_circle_outline_rounded, size: 16, color: Colors.green),
+                        const SizedBox(width: 6),
+                        Expanded(child: Text('$id · no connector prerequisites', style: const TextStyle(fontSize: 12))),
+                      ],
+                    ),
+                  )
+                else
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(id, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                        const SizedBox(height: 4),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 4,
+                          children: [
+                            for (final type in metadata[id]!)
+                              Chip(
+                                avatar: Icon(
+                                  configuredTypes.contains(type) ? Icons.check_circle_outline_rounded : Icons.warning_amber_rounded,
+                                  size: 14,
+                                  color: configuredTypes.contains(type) ? Colors.green : AppColors.warning,
+                                ),
+                                label: Text(configuredTypes.contains(type) ? '$type · configured' : '$type · missing'),
+                                visualDensity: VisualDensity.compact,
+                              ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+              const Padding(
+                padding: EdgeInsets.only(top: 2),
+                child: Text(
+                  'Configured means a matching tool type exists in this Agent definition; it does not confirm connectivity, credentials or authorization. Server validation is authoritative.',
+                  style: TextStyle(fontSize: 11, color: AppColors.textMutedDark),
+                ),
+              ),
+            ],
+          ),
         );
       },
     );
