@@ -1,6 +1,6 @@
 # Release templates
 
-Status: **increments 1-4a built** (Dockerfile, ignore files, `.env.example`, `deploy/kubernetes.yaml`, `README.md`, the Gamelan `application.properties`, `pom.xml`, and the four small generated classes `App`, `Agents`, `ReleaseApp`, `ReleaseWiring`). `Wiring.java` and `Processes.java` are still produced in `Publisher` and move over next.
+Status: **increments 1-4 built** (Dockerfile, ignore files, `.env.example`, `deploy/kubernetes.yaml`, `README.md`, the Gamelan `application.properties`, `pom.xml`, and the generated classes `App`, `Agents`, `ReleaseApp`, `ReleaseWiring`, `Wiring`, `Processes`). Only the lock files, `bundle.json` and the dependency-verification script are still produced in `Publisher`, on purpose.
 
 ## Why
 
@@ -23,7 +23,7 @@ A manifest line is `when template output [escape]`:
 | `when` | `always`, or flags of the model joined by `&`, each optionally `!`-negated: `service&!gamelan`. A flag the model does not define is an error. |
 | `template` | path under `templates/` |
 | `output` | path in the generated project; `_package_` is the Java package directory |
-| `escape` | `text` (default: line breaks in a value become blanks) or `xml` |
+| `escape` | `text` (default: line breaks in a value become blanks), `xml`, or `java` (for a string literal: quote, backslash, line breaks and non-ASCII are escaped) |
 
 The model (`ReleaseModel`) holds strings, numbers, booleans (the flags) and lists of maps: `artifactId`, `version`, `port`, `profile`, `packageName`, `packagePath`, `gamelan`, `service`, `standalone`, `http`, `hasTriggers`, `wayangVersion`, `gamelanVersion`, `quarkusVersion`, `extraDeps[].artifactId` (the pom's optional Wayang dependencies), `secrets[].env`, `configs[].env`/`value`, and for the README `title`, `bundleSha`, `target`, `secretCount`, `agents`, `hasProcess`/`firstProcess`, `hasConnectors`, `notes[]` and the inline lists `processes[].id`, `components[].id`, `artifacts[].coordinate`, `connectors[].name`. Every item of an inline list also has `sep` (`, ` except after the last), so `{{#processes}}`{{id}}`{{sep}}{{/processes}}` needs no logic. Add a name there, then use it in a template.
 
@@ -57,7 +57,7 @@ Errors name the template and line, never a value. Values are data: a `{{` inside
    Increment 3 brings it to 89 (a `pom.xml` per release, and one pom with every optional dependency for SERVICE and GAMELAN).
 3. **Built:** `pom.xml` (jar and Gamelan), escaped for XML. The eleven optional dependency constants and the `knowledge` string are gone: the pom's optional dependencies are the artifact lock's roots after the runtime itself (`pomRoots`), one list for both, so they cannot drift. `ReleaseArtifactPomVerifier` still checks the rendered pom against the lock.
 4a. **Built:** `App`, `Agents`, and the Gamelan `ReleaseApp` and `ReleaseWiring` (templates under `jar/`, `common/`, `gamelan/`; `GamelanTemplates.java` is deleted). Golden set: 112 comparisons.
-4b. `Wiring.java` and `Processes.java`; the rest of 4: the logic that decides *what* is wired stays in Java and becomes the model; the text moves to `.java.mustache` files with a `java` escaper for string literals. Golden tests first, as above.
+4b. **Built:** `Wiring.java` and `Processes.java` (`common/`, escape `java`). What is wired is decided in Java and handed over as model (`wireNetwork`, `wireConnectors`, `hasPollSources`, `hasProviders`, `wiredConnectors[]`, `pollSources[]`, `webhookProviders[]`, `processConsts[]` with the constant name, id and version); the templates only print it. Golden set: 138 comparisons. The `java` escaper now writes a line break as `\n`/`\r`: the old `\u000a` form would have ended the line inside the literal (the compiler reads unicode escapes first), so an id with a line break produced code that did not compile.
 5. Operator overrides: an option to point at a directory whose templates replace the *non-executable* ones (Dockerfile, k8s, README, `.env.example`). The pom, the dependency-verification script, the lockfiles and the generated Java are never overridable (the pom is templated, but it is not on the override list), so a template cannot weaken the release's integrity checks.
 
 Generated projects are still never built with Maven by this repository's tests (they are compile-checked only); that is unchanged.
