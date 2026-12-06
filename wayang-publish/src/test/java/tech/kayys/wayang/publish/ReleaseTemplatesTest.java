@@ -124,7 +124,7 @@ class ReleaseTemplatesTest {
                 }
             }
         }
-        assertEquals(89, compared, "every templated file of every variant that can be released for a target (13 releases)");
+        assertEquals(112, compared, "every templated file of every variant that can be released for a target (13 releases)");
     }
 
     @Test
@@ -154,10 +154,12 @@ class ReleaseTemplatesTest {
 
     @Test
     void aManifestLineCannotTargetWhatJavaStillGenerates() {
-        // The lock files, the bundle, the dependency-verification script and every Java source are produced by code that checks them; a template
-        // line for one of them would be refused when the project is assembled, and is caught here first.
+        // The lock files, the bundle, the dependency-verification script, and the sources whose content depends on the bundle (Wiring and
+        // Processes) are produced by code that checks them; a template line for one of them would be refused when the project is assembled,
+        // and is caught here first.
         for (var e : ReleaseTemplates.manifest()) {
-            assertFalse(e.output().endsWith(".java") || e.output().contains("wayang/") || e.output().startsWith("scripts/"), e.output());
+            assertFalse(e.output().endsWith("/Wiring.java") || e.output().endsWith("/Processes.java") || e.output().contains("wayang/") || e.output().startsWith("scripts/"),
+                    e.output());
         }
     }
 

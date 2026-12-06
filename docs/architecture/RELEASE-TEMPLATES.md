@@ -1,6 +1,6 @@
 # Release templates
 
-Status: **increments 1-3 built** (Dockerfile, ignore files, `.env.example`, `deploy/kubernetes.yaml`, `README.md`, the Gamelan `application.properties`, `pom.xml`). The generated Java is still produced in code. The rest of the release is still generated in Java (`Publisher`, `GamelanTemplates`) and moves over in the increments below.
+Status: **increments 1-4a built** (Dockerfile, ignore files, `.env.example`, `deploy/kubernetes.yaml`, `README.md`, the Gamelan `application.properties`, `pom.xml`, and the four small generated classes `App`, `Agents`, `ReleaseApp`, `ReleaseWiring`). `Wiring.java` and `Processes.java` are still produced in `Publisher` and move over next.
 
 ## Why
 
@@ -56,7 +56,8 @@ Errors name the template and line, never a value. Values are data: a `{{` inside
 2. **Built:** `README.md` (one template for all targets) and the Gamelan `application.properties`; the golden set is 76 files.
    Increment 3 brings it to 89 (a `pom.xml` per release, and one pom with every optional dependency for SERVICE and GAMELAN).
 3. **Built:** `pom.xml` (jar and Gamelan), escaped for XML. The eleven optional dependency constants and the `knowledge` string are gone: the pom's optional dependencies are the artifact lock's roots after the runtime itself (`pomRoots`), one list for both, so they cannot drift. `ReleaseArtifactPomVerifier` still checks the rendered pom against the lock.
-4. The generated Java (`App`, `Wiring`, `Processes`, `Agents`, the Gamelan classes): the logic that decides *what* is wired stays in Java and becomes the model; the text moves to `.java.mustache` files with a `java` escaper for string literals. Golden tests first, as above.
+4a. **Built:** `App`, `Agents`, and the Gamelan `ReleaseApp` and `ReleaseWiring` (templates under `jar/`, `common/`, `gamelan/`; `GamelanTemplates.java` is deleted). Golden set: 112 comparisons.
+4b. `Wiring.java` and `Processes.java`; the rest of 4: the logic that decides *what* is wired stays in Java and becomes the model; the text moves to `.java.mustache` files with a `java` escaper for string literals. Golden tests first, as above.
 5. Operator overrides: an option to point at a directory whose templates replace the *non-executable* ones (Dockerfile, k8s, README, `.env.example`). The pom, the dependency-verification script, the lockfiles and the generated Java are never overridable (the pom is templated, but it is not on the override list), so a template cannot weaken the release's integrity checks.
 
 Generated projects are still never built with Maven by this repository's tests (they are compile-checked only); that is unchanged.

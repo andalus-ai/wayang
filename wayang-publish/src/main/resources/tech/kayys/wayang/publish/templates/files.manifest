@@ -10,3 +10,7 @@ always                 common/README.md.mustache          README.md
 gamelan                gamelan/application.properties.mustache   src/main/resources/application.properties
 !gamelan               jar/pom.xml.mustache               pom.xml                   xml
 gamelan                gamelan/pom.xml.mustache           pom.xml                   xml
+!gamelan               jar/App.java.mustache              src/main/java/_package_/App.java
+agents                 common/Agents.java.mustache        src/main/java/_package_/Agents.java
+gamelan                gamelan/ReleaseWiring.java.mustache src/main/java/_package_/ReleaseWiring.java
+gamelan                gamelan/ReleaseApp.java.mustache   src/main/java/_package_/ReleaseApp.java
