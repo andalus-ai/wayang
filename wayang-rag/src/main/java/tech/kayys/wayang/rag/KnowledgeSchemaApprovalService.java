@@ -63,6 +63,10 @@ public final class KnowledgeSchemaApprovalService {
         return store.list(required(tenantId, "tenantId"), limit);
     }
 
+    public List<KnowledgeSchemaApprovalEvent> history(String tenantId, String requestId, int limit) {
+        return store.history(required(tenantId, "tenantId"), required(requestId, "requestId"), limit);
+    }
+
     private static String required(String value, String field) {
         if (value == null || value.isBlank() || value.length() > 1000) throw new RagException(field + " is required");
         return value.strip();
