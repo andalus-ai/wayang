@@ -116,7 +116,7 @@ class KnowledgeSchemaGovernanceServiceTest {
         registry.register("tenant-b", schema("1.0", Set.of("Organization")));
         service.publish("tenant-a", "example.graph", "1.0", null, "admin-a", "publish");
         service.publish("tenant-b", "example.graph", "1.0", null, "admin-b", "publish");
-        service.activate("tenant-a", "example.graph", "1.0", 0, "admin-a", "activate");
+        service.activate("tenant-a", "example.graph", "1.0", 0, "activator-a", "activate");
         assertEquals("1.0", service.activationState("tenant-a", "example.graph").activeVersion());
         assertNull(service.activationState("tenant-b", "example.graph").activeVersion());
         assertEquals("admin-a", service.history("tenant-a", "example.graph", 10).get(0).actor());
