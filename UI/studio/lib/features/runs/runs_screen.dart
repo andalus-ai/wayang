@@ -636,7 +636,7 @@ class _EventLogState extends ConsumerState<_EventLog> {
     // StreamProvider may already hold its first value before this detail widget
     // subscribes. Include that value in the first frame rather than waiting for
     // a subsequent event callback to populate the local bounded history.
-    final streamedEvent = state.valueOrNull;
+    final streamedEvent = state.value;
     final visibleEvents =
         _events.isEmpty && streamedEvent != null ? [streamedEvent] : _events;
     final recentEvents = visibleEvents.reversed.take(50).toList();

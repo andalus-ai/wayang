@@ -72,6 +72,9 @@ class JdbcReleaseRecordStoreTest {
         assertThrows(IllegalStateException.class, () -> store.save(failedRecord, List.of(rollbackCandidate, missing)),
                 "a missing package coordinate must roll back both the record and earlier reference inserts");
         assertTrue(store.get("tenant-a", "project-a", failedRecord.releaseId()).isEmpty());
+        assertEquals(0, count(dataSource,
+                "SELECT count(*) FROM wayang_release_archive_reference WHERE owner_type = 'release' AND owner_id = ?",
+                ownerId("tenant-a", "project-a", failedRecord.releaseId())));
         assertTrue(catalog.findUnreferenced(10_000).contains(rollbackCandidate),
                 "the earlier reference insert must roll back with the failed record");
     }
@@ -144,6 +147,53 @@ class JdbcReleaseRecordStoreTest {
                 "after the other owner releases it, the retired release no longer protects the artifact");
         assertTrue(store.get("tenant-a", "project-a", release.releaseId()).isPresent(),
                 "retirement preserves immutable release metadata for history");
+    }
+
+    @Test
+    void archiveObjectsAreSharedAndReleaseOwnersSurviveRetirement() throws Exception {
+        String url = System.getenv("WAYANG_TEST_JDBC_URL");
+        if (url == null || url.isBlank()) return;
+        var dataSource = new JdbcWaitRegistryIT.DriverManagerDataSource(url);
+        JdbcSchema.apply(dataSource);
+        String suffix = UUID.randomUUID().toString();
+        String digest = "a".repeat(64);
+        var store = new JdbcReleaseRecordStore(dataSource);
+        Instant created = Instant.parse("2026-12-05T00:00:00Z");
+        var first = new ReleaseRecord("tenant-a", "project-a", "archive-one-" + suffix,
+                "orders", "1.0.0", "b".repeat(64), digest, null, "c".repeat(64),
+                null, null, null, "user-a", created);
+        var second = new ReleaseRecord("tenant-a", "project-a", "archive-two-" + suffix,
+                "orders", "1.0.1", "d".repeat(64), digest, null, "e".repeat(64),
+                null, null, null, "user-a", created.plusSeconds(1));
+
+        store.save(first, List.of());
+        store.save(first, List.of());
+        store.save(second, List.of());
+
+        assertEquals(1, count(dataSource,
+                "SELECT count(*) FROM wayang_release_archive_object WHERE archive_sha256 = ?", digest));
+        assertEquals(2, count(dataSource,
+                "SELECT count(*) FROM wayang_release_archive_reference WHERE archive_sha256 = ?", digest));
+
+        store.retire("tenant-a", "project-a", first.releaseId(), "operator-a", created.plusSeconds(60)).orElseThrow();
+        assertEquals(2, count(dataSource,
+                "SELECT count(*) FROM wayang_release_archive_reference WHERE archive_sha256 = ?", digest),
+                "retirement blocks download but keeps archive bytes retained for audit/history policy");
+    }
+
+    private static String ownerId(String tenantId, String projectId, String releaseId) {
+        return tenantId + "\n" + projectId + "\n" + releaseId;
+    }
+
+    private static long count(javax.sql.DataSource dataSource, String sql, String digest) throws Exception {
+        try (var connection = dataSource.getConnection();
+                var statement = connection.prepareStatement(sql)) {
+            statement.setString(1, digest);
+            try (var result = statement.executeQuery()) {
+                result.next();
+                return result.getLong(1);
+            }
+        }
     }
 
     private static ReleaseRecord record(String tenant, String project, String id, String suffix, Instant created) {

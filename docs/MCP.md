@@ -88,6 +88,10 @@ not already used), that at least one method is picked and that each "Only paths"
 syntax, close to but not identical with the server's Java one); changing any input clears the preview, so Create always matches
 what was previewed.
 
+### Re-importing an MCP server
+
+Re-importing from the source URL regenerates the server's tool catalog. Treat this as a contract change: operations can be added, changed, or removed, and agents that refer to renamed or removed tools may stop working. Studio asks for confirmation before triggering the refresh and reminds authors to review the regenerated catalog afterward. This confirmation is a guard against accidental refreshes; it does not compute a before/after diff or guarantee that existing agent references remain valid.
+
 ### Studio server detail and operation review
 
 The MCP server catalog shows the generated endpoint and a detail-level review summary before an author uses the tools in an agent:

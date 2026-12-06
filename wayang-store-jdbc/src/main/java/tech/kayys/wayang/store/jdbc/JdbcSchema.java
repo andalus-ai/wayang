@@ -18,7 +18,8 @@ public final class JdbcSchema {
             "/wayang/schema-definitions.sql",
             "/wayang/schema-knowledge-graph.sql",
             "/wayang/schema-knowledge-schema-registry.sql",
-            "/wayang/schema-knowledge-schema-governance.sql");
+            "/wayang/schema-knowledge-schema-governance.sql",
+            "/wayang/schema-release-archives.sql");
 
     private JdbcSchema() {
     }

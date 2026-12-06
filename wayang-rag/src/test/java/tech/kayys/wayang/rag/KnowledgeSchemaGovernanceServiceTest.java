@@ -119,8 +119,11 @@ class KnowledgeSchemaGovernanceServiceTest {
         service.activate("tenant-a", "example.graph", "1.0", 0, "activator-a", "activate");
         assertEquals("1.0", service.activationState("tenant-a", "example.graph").activeVersion());
         assertNull(service.activationState("tenant-b", "example.graph").activeVersion());
-        assertEquals("admin-a", service.history("tenant-a", "example.graph", 10).get(0).actor());
+        assertEquals("activator-a", service.history("tenant-a", "example.graph", 10).get(0).actor(),
+                "the newest tenant-a event is activation, not publication");
+        assertEquals("admin-a", service.publication("tenant-a", "example.graph", "1.0").orElseThrow().publishedBy());
         assertEquals("admin-b", service.history("tenant-b", "example.graph", 10).get(0).actor());
+        assertEquals("admin-b", service.publication("tenant-b", "example.graph", "1.0").orElseThrow().publishedBy());
     }
 
     private static KnowledgeSchemaGovernanceService service(TenantKnowledgeSchemaRegistry registry,
