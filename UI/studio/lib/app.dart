@@ -1,9 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'core/theme.dart';
+import 'package:wy_core/wy_core.dart';
 import 'features/shell/app_shell.dart';
-import 'providers/app_providers.dart';
+import 'providers/settings_provider.dart';
 
 class WayangStudioApp extends ConsumerWidget {
   const WayangStudioApp({super.key});
