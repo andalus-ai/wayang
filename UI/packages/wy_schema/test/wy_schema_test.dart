@@ -35,6 +35,25 @@ void main() {
     expect(report.items.single.isError, isTrue);
   });
 
+  test('JSON copy helper deep-copies nested JSON without aliasing', () {
+    final original = <String, dynamic>{
+      'name': 'workflow',
+      'steps': [
+        {'type': 'http', 'headers': {'x-trace': 'abc'}},
+      ],
+    };
+
+    final copy = deepCopyJson(original) as Map<String, dynamic>;
+    (copy['steps'] as List).add({'type': 'transform'});
+    (((copy['steps'] as List).first as Map)['headers'] as Map)['x-trace'] = 'changed';
+
+    expect((original['steps'] as List), hasLength(1));
+    expect(
+      (((original['steps'] as List).first as Map)['headers'] as Map)['x-trace'],
+      'abc',
+    );
+  });
+
   test('shared node test policy stays available without Studio imports', () {
     expect(canTestNode({'connector': 'http', 'method': 'GET'}), isTrue);
     expect(canTestNode({'connector': 'http', 'method': 'POST'}), isFalse);
