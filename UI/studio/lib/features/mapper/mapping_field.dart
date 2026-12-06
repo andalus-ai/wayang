@@ -8,7 +8,7 @@ import 'package:wy_core/schema/schema_form.dart';
 import '../../providers/component_provider.dart';
 import '../api/api_client.dart';
 import '../components/component_catalog_entry.dart';
-import '../../../../packages/wy_schema/lib/definitions/field_mapping_model.dart';
+import 'package:wy_schema/wy_schema.dart';
 import '../../providers/node_test_provider.dart';
 import '../../providers/openapi_operations_provider.dart';
 import '../components/component_inputs.dart';
