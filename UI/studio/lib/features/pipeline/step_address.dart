@@ -1,4 +1,4 @@
-import '../../../../packages/wy_schema/lib/definitions/json_copy.dart';
+import 'package:wy_schema/wy_schema.dart';
 
 /// A typed JSON path segment used to address nested EIP execution lanes.
 ///
