@@ -131,3 +131,17 @@ literal tokens in an agent definition. Runtime URL/egress protections and
 server-side validation remain authoritative. `listTools` discovers remote
 tool metadata at execution time; it does not automatically grant every
 discovered tool to the agent.
+
+
+## Skill compatibility analyzer
+
+When the published-skill metadata loader is available, Agent Builder compares each
+selected Skill's connector prerequisites with the connector types configured on
+the Agent. The analyzer reads the immutable latest published Skill version (not
+an unpublished draft), reports configured and missing types, and marks unavailable
+metadata as unknown rather than treating it as satisfied.
+
+This is an early authoring hint only. A configured tool type does not prove that
+a remote service is reachable, credentials are valid, or the caller is authorized.
+The analyzer never adds tools, edits Skill references, or grants permissions.
+Server validation remains authoritative before publishing.
