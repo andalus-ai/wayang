@@ -36,7 +36,9 @@ WDS receives immutable display data and callbacks. The host or feature owns
 state, validation rules, data fetching, permissions, routing, graph topology,
 pointer gestures, execution lifecycle, retries and persistence. Do not add
 feature-specific concepts to WDS merely because two screens currently look
-similar.
+similar. Host-level feedback helpers and unsaved-edit confirmation flows are
+not part of the WDS public barrel because their policy and lifecycle belong
+to the host application.
 
 ## Theme and layout
 
