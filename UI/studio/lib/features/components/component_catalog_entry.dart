@@ -1,6 +1,6 @@
 // Plain read models of the Wayang API (hand-written like the rest of the app: no codegen).
 
-import '../../../../packages/wds_core/lib/utils/utils.dart';
+import 'package:wy_core/utils/utils.dart';
 
 /// One reusable runtime component from GET /api/v1/catalog/components.
 class ComponentCatalogEntry {
