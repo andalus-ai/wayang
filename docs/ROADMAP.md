@@ -578,3 +578,15 @@ See [Agent Package Artifact Repository](architecture/AGENT-PACKAGE-ARTIFACT-REPO
 
 **Status:** implementation is in [PR #892](https://github.com/andalus-ai/wayang/pull/890); CI pending.
 
+
+### M1.10.7 — Release archive ownership ledger
+
+- [x] Register content-addressed archive metadata in the JDBC release transaction.
+- [x] Retain one immutable archive reference per release owner; share a digest object across releases.
+- [x] Verify idempotent replay against the release's archive reference.
+- [x] Preserve archive references when a release is retired; retirement blocks download but does not imply byte deletion.
+- [ ] Add additional owner integrations, orphan reconciliation and an explicit purge policy.
+- [ ] Add atomic GC claim/final-check protocol before any archive deletion.
+
+**Status:** implementation is in [PR #963](https://github.com/andalus-ai/wayang/pull/963); CI pending. The ledger does not delete files or claim that a referenced filesystem object is present; download still verifies the bytes against the recorded SHA-256.
+
