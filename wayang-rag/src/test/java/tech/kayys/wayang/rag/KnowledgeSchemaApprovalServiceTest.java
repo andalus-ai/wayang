@@ -103,7 +103,6 @@ class KnowledgeSchemaApprovalServiceTest {
             @Override public void register(String tenantId, KnowledgeSchema schema) {
                 schemas.put(tenantId + "|" + schema.schemaId() + "|" + schema.version(), schema);
             }
-            @Override public void register(KnowledgeSchema schema) { throw new UnsupportedOperationException(); }
             @Override public Optional<KnowledgeSchema> find(String tenantId, String schemaId, String version) {
                 return Optional.ofNullable(schemas.get(tenantId + "|" + schemaId + "|" + version));
             }
