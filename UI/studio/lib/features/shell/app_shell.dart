@@ -101,7 +101,7 @@ String _navGroup(String key) => switch (key) {
 /// nav entry (Studio, Process Designer, Decision Tables, ...), then the
 /// remaining fixed platform sections. This is the one place plugin
 /// screens and platform screens are merged into a single ordered list.
-List<_NavItem> _buildNavItems(List<StudioPlugin> plugins, StudioMode mode) {
+List<_NavItem> _buildNavItems(StudioPluginCatalog catalog, StudioMode mode) {
   final items = <_NavItem>[
     _NavItem(
       key: platformSectionDashboard.key,
@@ -111,7 +111,7 @@ List<_NavItem> _buildNavItems(List<StudioPlugin> plugins, StudioMode mode) {
       group: 'Workspace',
     ),
   ];
-  for (final entry in allNavEntries(plugins, modeId: mode.name)) {
+  for (final entry in catalog.navigationEntriesForMode(mode.name)) {
     items.add(_NavItem(
         key: entry.key,
         label: entry.value.label,
@@ -174,16 +174,16 @@ class AppShell extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final plugins = ref.watch(pluginRegistryProvider);
+    final catalog = ref.watch(studioPluginCatalogProvider);
     // Until the answer arrives (or when the server is older) everything is shown; a design-only server hides what it would refuse.
     final executes = ref
         .watch(executesProvider)
         .maybeWhen(data: (v) => v, orElse: () => true);
     final mode = ref.watch(effectiveModeProvider);
     final pluginNavKeys = {
-      for (final entry in allNavEntries(plugins, modeId: mode.name)) entry.key,
+      for (final entry in catalog.navigationEntriesForMode(mode.name)) entry.key,
     };
-    final navItems = _buildNavItems(plugins, mode)
+    final navItems = _buildNavItems(catalog, mode)
         .where((n) =>
             (executes || !_executionKeys.contains(n.key)) &&
             (pluginNavKeys.contains(n.key) || mode.shows(n.key)))
