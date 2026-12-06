@@ -1,6 +1,7 @@
 /// Declared inputs of a catalogue component (`uiHints.inputs`) and whether a node supplies them. "Mandatory" is advisory: a mandatory input
 /// that is not supplied never stops a run, the node just gets nothing for it and reports a warning. No Flutter imports: unit-tested alone.
-import '../../models/wayang.dart';
+import 'component_catalog_entry.dart';
+import 'package:wy_core/utils/utils.dart';
 
 enum InputState { connected, mapped, empty }
 
