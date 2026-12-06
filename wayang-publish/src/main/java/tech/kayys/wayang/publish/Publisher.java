@@ -115,34 +115,26 @@ public final class Publisher {
         }
         boolean multimodal = used.stream().anyMatch(MULTIMODAL_CONNECTORS::contains);
         List<String> additionalPomRoots = new ArrayList<>();
-        String knowledge = used.stream().anyMatch(KNOWLEDGE_CONNECTORS::contains)
-                ? KNOWLEDGE_DEP + (used.contains("rag-ingest") ? PDF_DEP : "") : "";
         if (used.stream().anyMatch(KNOWLEDGE_CONNECTORS::contains)) {
             additionalPomRoots.add("wayang-knowledge");
             if (used.contains("rag-ingest")) additionalPomRoots.add("wayang-rag-pdf");
         }
         if (used.stream().anyMatch(ENDPOINTS_CONNECTORS::contains) || pollSources.stream().anyMatch(ENDPOINTS_POLL_SOURCES::contains)) {
-            knowledge += ENDPOINTS_DEP; // same mechanism: an extension found through ServiceLoader
             additionalPomRoots.add("wayang-endpoints");
         }
         if (used.stream().anyMatch(KAFKA_CONNECTORS::contains) || pollSources.stream().anyMatch(KAFKA_POLL_SOURCES::contains)) {
-            knowledge += KAFKA_DEP; // brings kafka-clients; the operator sets the permitted brokers and topic prefixes
             additionalPomRoots.add("wayang-endpoints-kafka");
         }
         if (used.stream().anyMatch(SFTP_CONNECTORS::contains) || pollSources.stream().anyMatch(SFTP_POLL_SOURCES::contains)) {
-            knowledge += SFTP_DEP; // brings sshj; the operator sets the permitted servers
             additionalPomRoots.add("wayang-endpoints-sftp");
         }
         if (used.stream().anyMatch(FTP_CONNECTORS::contains) || pollSources.stream().anyMatch(FTP_POLL_SOURCES::contains)) {
-            knowledge += FTP_DEP; // brings commons-net; the operator sets the permitted servers and whether plain FTP is allowed
             additionalPomRoots.add("wayang-endpoints-ftp");
         }
         if (used.stream().anyMatch(AMQP_CONNECTORS::contains) || pollSources.stream().anyMatch(AMQP_POLL_SOURCES::contains)) {
-            knowledge += AMQP_DEP; // brings amqp-client; the operator sets the permitted brokers and exchange prefixes
             additionalPomRoots.add("wayang-endpoints-amqp");
         }
         if (used.stream().anyMatch(JMS_CONNECTORS::contains)) {
-            knowledge += JMS_DEP; // brings the Artemis JMS client; the operator sets the permitted brokers and destination prefixes
             additionalPomRoots.add("wayang-endpoints-jms");
         }
         boolean mcp = used.stream().anyMatch(MCP_CONNECTORS::contains);
@@ -193,12 +185,15 @@ public final class Publisher {
         List<String> secrets = bundle.requiredSecrets().stream().distinct().sorted().toList();
         Map<String, byte[]> f = new TreeMap<>();
         String pkgPath = o.packageName().replace('.', '/');
-        String generatedPom = gamelan
-                ? GamelanTemplates.pom(o, bundle, needsConnectors, multimodal, mcp, knowledge)
-                : pom(o, bundle, needsConnectors, multimodal, mcp, knowledge);
+        // Files that come from templates (templates/files.manifest): pom.xml, Dockerfile, ignore files, .env.example, README, application.properties,
+        // deploy/kubernetes.yaml. The pom's optional dependencies are the artifact lock's roots after the runtime itself, so they cannot drift apart.
+        ReleaseModel.Facts facts = new ReleaseModel.Facts(processes, componentLock.componentIds(),
+                artifactLock.artifacts().stream().map(a -> a.artifactId() + ":" + a.version()).toList(), used, agents, notes,
+                pomRoots.subList(1, pomRoots.size()));
+        Map<String, String> templated = ReleaseTemplates.render(ReleaseModel.of(o, bundle, secrets, facts));
+        String generatedPom = templated.get("pom.xml");
         // Keep the generated direct Wayang dependencies in lockstep with the publisher's selected roots.
         ReleaseArtifactPomVerifier.verify(generatedPom, verifiedArtifactLock);
-        f.put("pom.xml", generatedPom.getBytes(StandardCharsets.UTF_8));
         f.put("src/main/resources/wayang/bundle.json", bundleJson.getBytes(StandardCharsets.UTF_8));
         Map<String, Object> agentPackageLock = agentPackageLock(bundleJson);
         if (!agentPackageLock.isEmpty()) {
@@ -219,11 +214,7 @@ public final class Publisher {
         if (agents) {
             f.put("src/main/java/" + pkgPath + "/Agents.java", agentsStub(o).getBytes(StandardCharsets.UTF_8));
         }
-        // Files that come from templates (templates/files.manifest): Dockerfile, ignore files, .env.example, README, application.properties,
-        // deploy/kubernetes.yaml.
-        ReleaseModel.Facts facts = new ReleaseModel.Facts(processes, componentLock.componentIds(),
-                artifactLock.artifacts().stream().map(a -> a.artifactId() + ":" + a.version()).toList(), used, agents, notes);
-        ReleaseTemplates.render(ReleaseModel.of(o, bundle, secrets, facts)).forEach((path, text) -> {
+        templated.forEach((path, text) -> {
             if (f.put(path, text.getBytes(StandardCharsets.UTF_8)) != null) {
                 throw new IllegalStateException("The release already has " + path + "; a template must not replace a generated file");
             }
@@ -476,175 +467,6 @@ public final class Publisher {
 
     // ------------------------------------------------------------------ templates
 
-    private static String pom(ReleaseOptions o, ReleaseBundle b, boolean connectors, boolean multimodal, boolean mcp, String knowledge) {
-        return """
-                <?xml version="1.0" encoding="UTF-8"?>
-                <project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-                         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
-                    <modelVersion>4.0.0</modelVersion>
-                    <groupId>%1$s</groupId>
-                    <artifactId>%2$s</artifactId>
-                    <version>%3$s</version>
-                    <name>%4$s</name>
-                    <description>Generated by Wayang from a published workspace bundle. Do not edit the bundle by hand: change the workflow in Wayang and release again.</description>
-                    <properties>
-                        <maven.compiler.release>21</maven.compiler.release>
-                        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-                        <wayang.version>%5$s</wayang.version>
-                    </properties>
-                    <dependencies>
-                        <dependency>
-                            <groupId>tech.kayys.wayang</groupId>
-                            <artifactId>wayang-embed</artifactId>
-                            <version>${wayang.version}</version>
-                        </dependency>
-                %6$s    </dependencies>
-                    <build>
-                        <finalName>app</finalName>
-                        <plugins>
-                            <plugin>
-                                <groupId>org.apache.maven.plugins</groupId>
-                                <artifactId>maven-compiler-plugin</artifactId>
-                                <version>3.13.0</version>
-                            </plugin>
-                            <plugin>
-                                <groupId>org.apache.maven.plugins</groupId>
-                                <artifactId>maven-dependency-plugin</artifactId>
-                                <version>3.6.1</version>
-                                <executions>
-                                    <execution>
-                                        <id>copy-libs</id>
-                                        <phase>package</phase>
-                                        <goals><goal>copy-dependencies</goal></goals>
-                                        <configuration>
-                                            <outputDirectory>${project.build.directory}/lib</outputDirectory>
-                                            <includeScope>runtime</includeScope>
-                                        </configuration>
-                                    </execution>
-                                </executions>
-                            </plugin>
-                            <plugin>
-                                <groupId>org.cyclonedx</groupId>
-                                <artifactId>cyclonedx-maven-plugin</artifactId>
-                                <version>2.9.1</version>
-                                <executions>
-                                    <execution>
-                                        <id>generate-runtime-sbom</id>
-                                        <phase>verify</phase>
-                                        <goals><goal>makeBom</goal></goals>
-                                        <configuration>
-                                            <outputFormat>json</outputFormat>
-                                            <outputName>bom</outputName>
-                                            <schemaVersion>1.6</schemaVersion>
-                                            <includeCompileScope>true</includeCompileScope>
-                                            <includeRuntimeScope>true</includeRuntimeScope>
-                                            <includeProvidedScope>false</includeProvidedScope>
-                                            <includeSystemScope>false</includeSystemScope>
-                                            <includeTestScope>false</includeTestScope>
-                                        </configuration>
-                                    </execution>
-                                </executions>
-                            </plugin>
-                            <plugin>
-                                <groupId>org.apache.maven.plugins</groupId>
-                                <artifactId>maven-jar-plugin</artifactId>
-                                <version>3.4.1</version>
-                                <configuration>
-                                    <archive>
-                                        <manifest>
-                                            <mainClass>%7$s.App</mainClass>
-                                            <addClasspath>true</addClasspath>
-                                            <classpathPrefix>lib/</classpathPrefix>
-                                        </manifest>
-                                    </archive>
-                                </configuration>
-                            </plugin>
-                        </plugins>
-                    </build>
-                </project>
-                """.formatted(xml(o.groupId()), xml(o.artifactId()), xml(o.version()), xml(safe(b.name())), xml(o.wayangVersion()),
-                (connectors ? CONNECTORS_DEP : "") + (multimodal ? MULTIMODAL_DEP : "") + (mcp ? MCP_DEP : "") + knowledge, o.packageName());
-    }
-
-    static final String CONNECTORS_DEP = """
-                                <dependency>
-                                    <groupId>tech.kayys.wayang</groupId>
-                                    <artifactId>wayang-connectors</artifactId>
-                                    <version>${wayang.version}</version>
-                                </dependency>
-                        """;
-    /** Needed only when a connector of the multimodal extension is used; the runtime finds the extension through ServiceLoader. */
-    static final String MULTIMODAL_DEP = """
-                                <dependency>
-                                    <groupId>tech.kayys.wayang</groupId>
-                                    <artifactId>wayang-multimodal</artifactId>
-                                    <version>${wayang.version}</version>
-                                </dependency>
-                        """;
-    /** Needed only when a knowledge or file-storage connector ({@code rag-ingest}, {@code rag-search}, {@code file-put}...) is used; the runtime finds the extension through ServiceLoader. */
-    static final String KNOWLEDGE_DEP = """
-                                <dependency>
-                                    <groupId>tech.kayys.wayang</groupId>
-                                    <artifactId>wayang-knowledge</artifactId>
-                                    <version>${wayang.version}</version>
-                                </dependency>
-                        """;
-    /** Added with rag-ingest so PDFs can be ingested; it brings Apache PDFBox into the release. */
-    static final String PDF_DEP = """
-                                <dependency>
-                                    <groupId>tech.kayys.wayang</groupId>
-                                    <artifactId>wayang-rag-pdf</artifactId>
-                                    <version>${wayang.version}</version>
-                                </dependency>
-                        """;
-    /** Needed only when a file endpoint connector ({@code fs-read}, {@code fs-write}...) is used; the operator sets {@code WAYANG_ENDPOINTS_FS_ROOT}. */
-    static final String ENDPOINTS_DEP = """
-                                <dependency>
-                                    <groupId>tech.kayys.wayang</groupId>
-                                    <artifactId>wayang-endpoints</artifactId>
-                                    <version>${wayang.version}</version>
-                                </dependency>
-                        """;
-    /** Needed only for the {@code kafka-publish} connector or a {@code kafka} trigger; its own module because it needs kafka-clients. */
-    static final String KAFKA_DEP = """
-                                <dependency>
-                                    <groupId>tech.kayys.wayang</groupId>
-                                    <artifactId>wayang-endpoints-kafka</artifactId>
-                                    <version>${wayang.version}</version>
-                                </dependency>
-                        """;
-    /** Needed only for an {@code sftp-*} connector or an {@code sftp} trigger; its own module because it needs an SSH library. */
-    static final String SFTP_DEP = """
-                                <dependency>
-                                    <groupId>tech.kayys.wayang</groupId>
-                                    <artifactId>wayang-endpoints-sftp</artifactId>
-                                    <version>${wayang.version}</version>
-                                </dependency>
-                        """;
-    /** Needed only for the {@code amqp-publish} connector; its own module because it needs the RabbitMQ client. */
-    static final String AMQP_DEP = """
-                                <dependency>
-                                    <groupId>tech.kayys.wayang</groupId>
-                                    <artifactId>wayang-endpoints-amqp</artifactId>
-                                    <version>${wayang.version}</version>
-                                </dependency>
-                        """;
-    /** Needed only for an {@code ftp-*} connector or an {@code ftp} trigger; its own module because it needs commons-net. */
-    static final String FTP_DEP = """
-                                <dependency>
-                                    <groupId>tech.kayys.wayang</groupId>
-                                    <artifactId>wayang-endpoints-ftp</artifactId>
-                                    <version>${wayang.version}</version>
-                                </dependency>
-                        """;
-    /** Needed only for the {@code jms-send} connector; its own module because it needs the Artemis JMS client. */
-    static final String JMS_DEP = """
-                                <dependency>
-                                    <groupId>tech.kayys.wayang</groupId>
-                                    <artifactId>wayang-endpoints-jms</artifactId>
-                                    <version>${wayang.version}</version>
-                                </dependency>
-                        """;
     static final Set<String> JMS_CONNECTORS = Set.of("jms-send");
     static final Set<String> FTP_POLL_SOURCES = Set.of("ftp");
     static final Set<String> FTP_CONNECTORS = Set.of("ftp-list", "ftp-read", "ftp-write", "ftp-delete");
@@ -658,14 +480,6 @@ public final class Publisher {
     static final Set<String> ENDPOINTS_POLL_SOURCES = Set.of("fs", "jdbc");
     static final Set<String> ENDPOINTS_CONNECTORS = Set.of("sql", "camel", "fs-read", "fs-write", "fs-list", "fs-move", "fs-delete");
     static final Set<String> KNOWLEDGE_CONNECTORS = Set.of("rag-ingest", "rag-search", "rag-forget", "rag-list", "file-put", "file-fetch", "file-get", "file-list", "file-delete", "file-purge");
-    /** Needed only when the {@code openapi} connector is used; the runtime finds the extension through ServiceLoader. */
-    static final String MCP_DEP = """
-                                <dependency>
-                                    <groupId>tech.kayys.wayang</groupId>
-                                    <artifactId>wayang-mcp</artifactId>
-                                    <version>${wayang.version}</version>
-                                </dependency>
-                        """;
     static final Set<String> MCP_CONNECTORS = Set.of("openapi");
     static final Set<String> MULTIMODAL_CONNECTORS = Set.of("image-generate", "comfyui", "transcribe", "speak", "describe");
 
