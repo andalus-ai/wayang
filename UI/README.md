@@ -95,3 +95,23 @@ creating a second barrel for the same API without a compatibility reason.
 - Run package tests first, then Studio analysis and tests.
 - Record the exact Flutter/Dart commands and outcomes. A source review is not
   equivalent to compilation or runtime verification.
+
+
+## Capability composition
+
+The Studio host builds one `StudioPluginCatalog` from its statically
+registered capability packages. This validated snapshot is the shared source
+for navigation, dock tabs and capability manifests.
+
+- Plugin IDs and capability manifest IDs must match and be unique.
+- Navigation is projected from each capability's declared `studioModes`;
+  an empty set means shared, while the `all` mode includes every plugin.
+- Dock tab IDs are globally unique within one Studio host.
+- Optional navigation group/order hints are presentation metadata; the host
+  still owns final navigation policy and rendering.
+- The catalog is not a dynamic loader, package resolver, sandbox or
+  authorization system. Plugin installation, trust, activation and access
+  control remain separate host/platform responsibilities.
+
+See [wy_plugin_core](packages/wy_plugin_core/README.md) for the contract and
+[Studio contributor instructions](studio/AGENTS.md) for integration rules.
