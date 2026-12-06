@@ -93,6 +93,10 @@ void main() {
       ['agents', 'bpmn', 'shared'],
     );
     expect(catalog.capabilityManifests, hasLength(4));
+    expect(
+      catalog.navigationEntriesForMode('all').map((entry) => entry.key),
+      ['agents', 'bpmn', 'shared'],
+    );
   });
 
   test('catalog rejects duplicate plugin and dock tab IDs', () {
