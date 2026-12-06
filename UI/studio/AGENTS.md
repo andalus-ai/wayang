@@ -23,6 +23,8 @@ the repository-root AGENTS.md and [UI workspace guide](../README.md) as well.
   when a semantic role exists.
 - The host owns ThemeData construction, application shell, providers,
   navigation, API access, feedback policy, plugin inventory and activation.
+- Read [the Alhambra adoption assessment](../ALHAMBRA_ADOPTION.md) before adding generic UI, command, navigation, view or extension infrastructure. Prefer a compatible Alhambra contract over creating a parallel generic framework, but keep Wayang-specific mode/capability semantics in Wayang.
+- Studio destinations are lazily built and retained after first visit. Keep stable page keys and stable builder references; remove/replace contributions when their plugin or mode is no longer active.
 - Build one validated `StudioPluginCatalog` from the registered plugin list;
   use its mode-filtered navigation and dock projections instead of rebuilding
   parallel plugin inventories in shell widgets.

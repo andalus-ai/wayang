@@ -115,3 +115,13 @@ for navigation, dock tabs and capability manifests.
 
 See [wy_plugin_core](packages/wy_plugin_core/README.md) for the contract and
 [Studio contributor instructions](studio/AGENTS.md) for integration rules.
+
+## Shared foundation: Alhambra
+
+[Alhambra](https://github.com/andalus-ai/alhambra) is the neutral UI and
+extension foundation intended to serve Wayang and other products. Wayang
+adopts it selectively: WDS remains the Wayang presentation facade, while
+Alhambra is the upstream candidate for generic tokens, adaptive layouts,
+widgets and extension contracts. Wayang-specific Studio modes and capability
+manifests remain in Wayang. See [the adoption assessment](ALHAMBRA_ADOPTION.md)
+before introducing a new shared abstraction or Alhambra dependency.
