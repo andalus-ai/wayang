@@ -11,7 +11,7 @@ import 'package:wds/wds.dart';
 import '../api/api_client.dart';
 import 'package:wy_feedback_plugin/feedback/feedback_model.dart';
 import 'run_events.dart';
-import 'package:wy_bpmn_plugin/provider/bpmn_provider.dart' show runHighlightProvider;
+import 'package:wy_bpmn_plugin/provider/run_highlight_provider.dart;
 import 'package:wy_feedback_plugin/feedback/feedback_dialog.dart';
 
 import 'core/run_view.dart';
