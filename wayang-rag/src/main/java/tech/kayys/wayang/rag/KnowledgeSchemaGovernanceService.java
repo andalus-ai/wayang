@@ -16,9 +16,15 @@ public final class KnowledgeSchemaGovernanceService {
 
     public KnowledgeSchemaGovernanceService(TenantKnowledgeSchemaRegistry registry,
             TenantKnowledgeSchemaGovernanceStore store, Clock clock) {
+        this(registry, store, clock, KnowledgeSchemaGovernancePolicy.secureDefaults());
+    }
+
+    public KnowledgeSchemaGovernanceService(TenantKnowledgeSchemaRegistry registry,
+            TenantKnowledgeSchemaGovernanceStore store, Clock clock, KnowledgeSchemaGovernancePolicy policy) {
         this.registry = java.util.Objects.requireNonNull(registry, "registry");
         this.store = java.util.Objects.requireNonNull(store, "store");
         this.clock = java.util.Objects.requireNonNull(clock, "clock");
+        this.policy = java.util.Objects.requireNonNull(policy, "policy");
     }
 
     /** Registers an immutable version in the authenticated tenant namespace. */
@@ -84,15 +90,34 @@ public final class KnowledgeSchemaGovernanceService {
 
     public KnowledgeSchemaActivationState activate(String tenantId, String schemaId, String version,
             long expectedGeneration, String actor, String reason) {
-        return store.activate(required(tenantId, "tenantId"), required(schemaId, "schemaId"),
-                required(version, "version"), expectedGeneration, required(actor, "actor"),
+        String tenant = required(tenantId, "tenantId");
+        String id = required(schemaId, "schemaId");
+        String revision = required(version, "version");
+        String by = required(actor, "actor");
+        requireIndependentActor(tenant, id, revision, by);
+        return store.activate(tenant, id, revision, expectedGeneration, by,
                 required(reason, "reason"), clock.instant());
     }
 
     public KnowledgeSchemaActivationState deactivate(String tenantId, String schemaId,
             long expectedGeneration, String actor, String reason) {
-        return store.deactivate(required(tenantId, "tenantId"), required(schemaId, "schemaId"),
-                expectedGeneration, required(actor, "actor"), required(reason, "reason"), clock.instant());
+        String tenant = required(tenantId, "tenantId");
+        String id = required(schemaId, "schemaId");
+        String by = required(actor, "actor");
+        KnowledgeSchemaActivationState state = store.activationState(tenant, id);
+        if (state.activeVersion() != null) {
+            requireIndependentActor(tenant, id, state.activeVersion(), by);
+        }
+        return store.deactivate(tenant, id, expectedGeneration, by, required(reason, "reason"), clock.instant());
+    }
+
+    private void requireIndependentActor(String tenant, String schemaId, String version, String actor) {
+        if (!policy.requireDistinctPublisherAndActivator()) return;
+        KnowledgeSchemaPublication publication = store.publication(tenant, schemaId, version)
+                .orElseThrow(() -> new RagException("only a published schema version can be activated"));
+        if (publication.publishedBy().equals(actor)) {
+            throw new RagException("separation of duties: publisher cannot activate or deactivate the same schema version");
+        }
     }
 
     public Optional<KnowledgeSchemaPublication> publication(String tenantId, String schemaId, String version) {
