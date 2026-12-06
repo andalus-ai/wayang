@@ -131,7 +131,7 @@ class WorkspaceServiceTest {
     }
 
     @Test
-    void exportCarriesSourceIdentityAndRequirementsButNoSecretValues()
+    void exportCarriesSourceIdentityAndRequirementsButNoSecretValues() {
         String pid = source();
         secrets.put(acme, "SLACK", "xoxb-super-secret-value");
         Map<String, Object> b = ws().export(acme, pid, false);
