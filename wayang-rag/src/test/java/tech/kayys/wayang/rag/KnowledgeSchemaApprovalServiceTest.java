@@ -20,7 +20,7 @@ class KnowledgeSchemaApprovalServiceTest {
         var schema = schema("1.0");
         registry.register("tenant-a", schema);
         var service = service(registry, new InMemoryTenantKnowledgeSchemaApprovalStore(),
-                new KnowledgeSchemaApprovalPolicy(2, true));
+                new KnowledgeSchemaApprovalPolicy(2));
         var request = service.request("tenant-a", "example.graph", "1.0", "author", "review schema",
                 NOW.plusSeconds(3600));
 
