@@ -2,7 +2,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../api/api_client.dart';
-import '../../providers/app_providers.dart';
+import '../../providers/api_config_provider.dart';
+import '../../providers/repository_provider.dart';
+import '../studio/node_catalog_provider.dart';
 import '../../design_system/wds.dart';
 
 /// Connection settings. The bearer token lives in memory only; the tenant comes from the token on the server.
