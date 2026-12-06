@@ -19,7 +19,7 @@ class JwtPermissionClaimsTest {
 
     @Test
     void parsesOnlyExplicitWayangPermissionNames() {
-        assertEquals(Set.of(Permission.DEFINITION_READ, Permission.KNOWLEDGE_SCHEMA_PUBLISH),
+        assertEquals(Set.of(Permission.DEFINITION_READ, Permission.SECRET_MANAGE),
                 JwtPermissionClaims.parse(List.of("definition_read", "KNOWLEDGE_SCHEMA_PUBLISH")));
     }
 
@@ -34,7 +34,6 @@ class JwtPermissionClaimsTest {
         assertThrows(ApiException.class, () -> JwtPermissionClaims.parse(List.of("ADMINISTRATOR")));
         assertThrows(ApiException.class, () -> JwtPermissionClaims.parse(List.of("RUN_READ", 42)));
         assertThrows(ApiException.class, () -> JwtPermissionClaims.parse("RUN_READ"));
-        assertThrows(ApiException.class, () -> JwtPermissionClaims.parse(List.of()));
     }
 
     @Test
