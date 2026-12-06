@@ -72,6 +72,9 @@ class JdbcReleaseRecordStoreTest {
         assertThrows(IllegalStateException.class, () -> store.save(failedRecord, List.of(rollbackCandidate, missing)),
                 "a missing package coordinate must roll back both the record and earlier reference inserts");
         assertTrue(store.get("tenant-a", "project-a", failedRecord.releaseId()).isEmpty());
+        assertEquals(0, count(dataSource,
+                "SELECT count(*) FROM wayang_release_archive_reference WHERE owner_type = 'release' AND owner_id = ?",
+                ownerId("tenant-a", "project-a", failedRecord.releaseId())));
         assertTrue(catalog.findUnreferenced(10_000).contains(rollbackCandidate),
                 "the earlier reference insert must roll back with the failed record");
     }
@@ -176,6 +179,11 @@ class JdbcReleaseRecordStoreTest {
         assertEquals(2, count(dataSource,
                 "SELECT count(*) FROM wayang_release_archive_reference WHERE archive_sha256 = ?", digest),
                 "retirement blocks download but keeps archive bytes retained for audit/history policy");
+    }
+
+    private static String ownerId(String tenantId, String projectId, String releaseId) throws Exception {
+        return java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256")
+                .digest((tenantId + "\n" + projectId + "\n" + releaseId).getBytes(java.nio.charset.StandardCharsets.UTF_8)));
     }
 
     private static long count(javax.sql.DataSource dataSource, String sql, String digest) throws Exception {
