@@ -14,6 +14,22 @@ import org.junit.jupiter.api.Test;
 class KnowledgeSchemaGovernanceServiceTest {
 
     @Test
+    void exposesExactTenantScopedSchemaRegistryOperations() {
+        var registry = registry();
+        var service = service(registry, new InMemoryTenantKnowledgeSchemaGovernanceStore());
+        var tenantASchema = schema("1.0", Set.of("Organization"));
+        var tenantBSchema = schema("1.0", Set.of("Person"));
+
+        service.register("tenant-a", tenantASchema);
+        service.register("tenant-b", tenantBSchema);
+
+        assertEquals(tenantASchema, service.schema("tenant-a", "example.graph", "1.0").orElseThrow());
+        assertEquals(tenantBSchema, service.versions("tenant-b", "example.graph").get(0));
+        assertTrue(service.schema("tenant-b", "example.graph", "missing").isEmpty());
+        assertThrows(RagException.class, () -> service.schema(" ", "example.graph", "1.0"));
+    }
+
+    @Test
     void publishesOnlyRegisteredTenantVersionsAndRequiresExplicitCompatibleBase() {
         var registry = registry();
         var store = new InMemoryTenantKnowledgeSchemaGovernanceStore();

@@ -36,8 +36,8 @@ A compatible result is not automatic approval to activate a schema. Deployments 
 - Tenant identity must come from the authenticated server-side execution context. Never trust a workflow input or user-editable node field as the tenant authority.
 - The adapter is a storage boundary, not an authorization system. The caller must authorize the tenant before invoking it; database credentials and row-level security should be configured according to deployment policy.
 - The legacy unscoped `KnowledgeSchemaRegistry` must not be used for cross-tenant data.
-- No implicit "latest" lookup or active-version pointer exists. Pin exact schema versions in workflow/deployment configuration.
-- Schema activation, migration plans, rollback, audit/provenance and tenant-aware connector wiring remain separate control-plane work.
+- No implicit "latest" lookup exists. Governance maintains an explicit active-version pointer, but graph ingestion must continue to pin an exact schema version in workflow/deployment configuration.
+- Migration plans and data backfills remain separate operational work. Publication, activation, rollback and audit history are provided by the governance service and its durable store.
 - Do not store secrets or executable expressions in schema definitions.
 
 
@@ -109,3 +109,25 @@ application must authorize the tenant and the actor before calling governance
 operations. Database credentials and row-level security remain deployment
 responsibilities. This increment does not add REST endpoints or grant schema
 publication rights to workflow nodes.
+
+
+## Phase 13J — Authenticated governance API
+
+The REST application now exposes the tenant schema registry and governance lifecycle through `KnowledgeSchemaGovernanceResource`. The API is available only when `wayang.store=jdbc` is configured with the PostgreSQL datasource; the default process-local memory profile deliberately returns `503 Service Unavailable` rather than presenting ephemeral approvals as durable governance.
+
+All routes require the existing tenant-wide `ADMIN` permission. This is intentionally conservative: the current permission vocabulary has no schema-specific grants, so this increment does not broaden access for designers or operators. A later authorization increment may introduce dedicated schema permissions and policy-backed approval roles.
+
+The tenant and actor are never accepted from request bodies or query parameters. Every operation resolves the authenticated `Principal`; the tenant comes from that principal and the actor is its authenticated user ID. The service is called with those trusted values, and every database operation remains tenant-scoped.
+
+Routes (all under `/api/v1/knowledge/schemas/{schemaId}`):
+
+- `POST /versions` — register an immutable version.
+- `GET /versions` and `GET /versions/{version}` — list or retrieve exact versions.
+- `POST /versions/{version}/publish` — publish an exact registered version with an optional explicit compatibility base and required reason.
+- `GET /publications` — list publication records.
+- `GET /activation` — read the active version and optimistic generation.
+- `POST /versions/{version}/activate` — activate a published version with expected generation and reason.
+- `DELETE /activation` — deactivate with expected generation and reason.
+- `GET /history?limit=100` — read bounded governance history.
+
+The active pointer remains a control-plane convenience only. Workflow graph ingestion must continue resolving the exact schema ID/version pinned in its trusted runtime configuration; no API operation changes a published workflow's schema selection implicitly. This API does not grant schema administration to workflow nodes or accept caller-selected tenant/actor identity.
