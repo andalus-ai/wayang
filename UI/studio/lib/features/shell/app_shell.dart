@@ -6,8 +6,9 @@ import '../../core/preferences.dart';
 import '../../core/theme.dart';
 import '../studio/studio_modes.dart';
 import '../../design_system/navigation.dart';
-import '../../plugins/plugin.dart';
-import '../../plugins/registry.dart';
+import 'package:wy_plugin_core/wy_plugin_core.dart';
+
+import '../../registry.dart';
 import '../../providers/app_providers.dart';
 import '../dashboard/dashboard_screen.dart';
 import '../../../../packages/wy_feedback_plugin/lib/feedback/feedback_dialog.dart';
