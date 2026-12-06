@@ -23,21 +23,24 @@ The semantic light/dark palette is exposed by `WdsSemanticColors` through the pu
 
 ## Structure
 
-- studio/lib/design_system/tokens.dart: spacing, radius, control sizes, motion,
-  breakpoints and layout dimensions.
-- studio/lib/design_system/components.dart: reusable surfaces, actions and page composition primitives.
-- studio/lib/design_system/controls.dart: reusable form controls, semantic alerts, progress and skeleton loading primitives.
-- studio/lib/design_system/navigation.dart: reusable navigation destinations, desktop rail and compact navigation bar.
-- studio/lib/features/shell/: host-owned application shell, mode filtering, project scope switcher and navigation orchestration.
-- studio/lib/design_system/command_palette.dart: searchable command model, filtering and modal palette.
-- studio/lib/design_system/data_table.dart: controlled sorting/selection data table with loading and empty states.
-- studio/lib/design_system/inspector.dart: reusable inspector sections, field groups, property rows and field messages.
-- studio/lib/design_system/editor.dart: responsive editor toolbar and panel composition.
-- studio/lib/design_system/execution.dart: neutral execution statuses, step timeline, event list and display formatters.
-- studio/lib/design_system/node.dart: generic node cards and typed input/output port presentation.
-- studio/lib/design_system/wds.dart: public import surface.
-- studio/lib/core/theme.dart remains the ThemeData and brand-color source during
-  migration. Existing core/widgets.dart APIs remain compatible.
+The Flutter package split now lives under `UI/packages/`:
+
+- `packages/wds/lib/`: reusable presentation components, controls, navigation,
+  data tables, inspector/editor composition, execution and node visuals.
+  Import through `package:wds/wds.dart`.
+- `packages/wy_core/lib/theme/`: semantic colors, ThemeData and shared design
+  tokens. Import through `package:wy_core/wy_core.dart`.
+- `studio/lib/features/shell/`: host-owned application shell, mode filtering,
+  project scope switcher and navigation orchestration.
+- `packages/wy_plugin_core/`: plugin contribution and capability contracts;
+  it does not own plugin loading or activation.
+- `packages/wy_*_plugin/`: capability-specific screens and domain behavior.
+
+The public package entry points are the supported cross-package import
+boundaries. See [UI workspace architecture](../README.md) for dependency
+direction and ownership. Legacy compatibility APIs remain in place during
+incremental migration; do not remove them solely because a local source scan
+finds no current caller.
 
 ## Initial component inventory
 

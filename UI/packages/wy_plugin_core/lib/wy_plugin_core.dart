@@ -1,5 +1,8 @@
-/// A Calculator.
-class Calculator {
-  /// Returns [value] plus 1.
-  int addOne(int value) => value + 1;
-}
+/// Public contracts for composing Wayang Studio capability packages.
+///
+/// These contracts describe statically registered authoring contributions;
+/// they do not promise arbitrary runtime hot-loading or sandboxing.
+export 'mode_descriptor.dart';
+export 'plugins/capability_manifest.dart';
+export 'plugins/mode_registry.dart';
+export 'plugins/plugin.dart';
