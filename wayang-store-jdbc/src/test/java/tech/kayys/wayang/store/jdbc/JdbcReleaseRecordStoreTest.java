@@ -146,6 +146,49 @@ class JdbcReleaseRecordStoreTest {
                 "retirement preserves immutable release metadata for history");
     }
 
+    @Test
+    void archiveObjectsAreSharedAndReleaseOwnersSurviveRetirement() throws Exception {
+        String url = System.getenv("WAYANG_TEST_JDBC_URL");
+        if (url == null || url.isBlank()) return;
+        var dataSource = new JdbcWaitRegistryIT.DriverManagerDataSource(url);
+        JdbcSchema.apply(dataSource);
+        String suffix = UUID.randomUUID().toString();
+        String digest = "a".repeat(64);
+        var store = new JdbcReleaseRecordStore(dataSource);
+        Instant created = Instant.parse("2026-12-05T00:00:00Z");
+        var first = new ReleaseRecord("tenant-a", "project-a", "archive-one-" + suffix,
+                "orders", "1.0.0", "b".repeat(64), digest, null, "c".repeat(64),
+                null, null, null, "user-a", created);
+        var second = new ReleaseRecord("tenant-a", "project-a", "archive-two-" + suffix,
+                "orders", "1.0.1", "d".repeat(64), digest, null, "e".repeat(64),
+                null, null, null, "user-a", created.plusSeconds(1));
+
+        store.save(first, List.of());
+        store.save(first, List.of());
+        store.save(second, List.of());
+
+        assertEquals(1, count(dataSource,
+                "SELECT count(*) FROM wayang_release_archive_object WHERE archive_sha256 = ?", digest));
+        assertEquals(2, count(dataSource,
+                "SELECT count(*) FROM wayang_release_archive_reference WHERE archive_sha256 = ?", digest));
+
+        store.retire("tenant-a", "project-a", first.releaseId(), "operator-a", created.plusSeconds(60)).orElseThrow();
+        assertEquals(2, count(dataSource,
+                "SELECT count(*) FROM wayang_release_archive_reference WHERE archive_sha256 = ?", digest),
+                "retirement blocks download but keeps archive bytes retained for audit/history policy");
+    }
+
+    private static long count(javax.sql.DataSource dataSource, String sql, String digest) throws Exception {
+        try (var connection = dataSource.getConnection();
+                var statement = connection.prepareStatement(sql)) {
+            statement.setString(1, digest);
+            try (var result = statement.executeQuery()) {
+                result.next();
+                return result.getLong(1);
+            }
+        }
+    }
+
     private static ReleaseRecord record(String tenant, String project, String id, String suffix, Instant created) {
         return new ReleaseRecord(tenant, project, id, "app-" + suffix, "1.0.0",
                 "d".repeat(64), "e".repeat(64), "f".repeat(64), "1".repeat(64),
