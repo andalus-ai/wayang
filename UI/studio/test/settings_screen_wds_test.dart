@@ -2,9 +2,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wayang_studio/features/api/api_client.dart';
-import 'package:wayang_studio/design_system/wds.dart';
+import 'package:wayang_studio/providers/api_config_provider.dart';
+import 'package:wds/wds.dart';
 import 'package:wayang_studio/features/settings/settings_screen.dart';
-import 'package:wayang_studio/providers/app_providers.dart';
 
 void main() {
   testWidgets('connection settings use WDS and keep bearer token masked',
