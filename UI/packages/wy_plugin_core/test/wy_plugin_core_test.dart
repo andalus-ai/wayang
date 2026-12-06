@@ -1,12 +1,27 @@
 import 'package:flutter_test/flutter_test.dart';
-
 import 'package:wy_plugin_core/wy_plugin_core.dart';
 
 void main() {
-  test('adds one to input values', () {
-    final calculator = Calculator();
-    expect(calculator.addOne(2), 3);
-    expect(calculator.addOne(-7), -6);
-    expect(calculator.addOne(0), 1);
+  test('public barrel exposes and validates capability contracts', () {
+    const manifest = StudioCapabilityManifest(
+      id: 'sample',
+      version: '1.0.0',
+      name: 'Sample capability',
+      description: 'A test capability',
+      contributions: [
+        StudioCapabilityContribution(
+          id: 'sample.editor',
+          kind: StudioContributionKind.editor,
+          version: '1.0.0',
+        ),
+      ],
+      studioModes: {'agent'},
+    );
+
+    expect(validateStudioCapabilityManifests([manifest]), isEmpty);
+    expect(
+      validateStudioCapabilityManifests([manifest, manifest]),
+      contains('Duplicate Studio capability ID "sample".'),
+    );
   });
 }
