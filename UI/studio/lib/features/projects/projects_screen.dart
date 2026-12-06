@@ -1,13 +1,15 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/widgets.dart';
+import 'package:wy_core/wy_core.dart';
+import 'package:wy_schema/wy_schema.dart';
+import 'package:wds/wds.dart';
 import '../api/api_client.dart';
 import 'project_contents.dart';
 import 'project_edit.dart';
-import '../../design_system/wds.dart';
-import '../../models/wayang.dart';
-import '../../providers/app_providers.dart';
+import 'provider/project_provider.dart';
+import '../../providers/navigation_provider.dart';
+import '../../providers/repository_provider.dart';
 
 /// Filters projects by all whitespace-separated terms across name, id and description.
 List<Project> filterProjects(List<Project> projects, String query) {
