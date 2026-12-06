@@ -145,3 +145,17 @@ This is an early authoring hint only. A configured tool type does not prove that
 a remote service is reachable, credentials are valid, or the caller is authorized.
 The analyzer never adds tools, edits Skill references, or grants permissions.
 Server validation remains authoritative before publishing.
+
+## Saved MCP server selection in Agent Builder
+
+When the Studio host can load the tenant's saved MCP server catalog, an MCP tool
+can select a registered Wayang endpoint instead of requiring authors to copy its
+URL. The selection fills only the endpoint URL. The remote tool name remains an
+explicit choice, and headers, secret references, timeout, argument mappings and
+other advanced settings are preserved. If the catalog is empty or unavailable,
+manual endpoint entry remains available.
+
+A saved endpoint is configuration metadata, not a connection test. Selecting it
+does not establish credentials, grant permissions, or prove that the endpoint is
+reachable. Server-side URL safeguards, authentication and publish validation
+remain authoritative.

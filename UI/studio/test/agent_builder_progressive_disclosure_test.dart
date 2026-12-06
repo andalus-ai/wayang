@@ -265,3 +265,42 @@ testWidgets('skill compatibility reports metadata loading failures as unknown', 
   expect(find.textContaining('could not be inspected'), findsOneWidget);
   expect((jsonDecode(controller.text) as Map)['skills'], ['finance']);
 });
+
+testWidgets('MCP settings can select a saved Wayang server without replacing advanced credentials', (tester) async {
+  final controller = TextEditingController(text: jsonEncode({
+    'id': 'assistant',
+    'tools': [{
+      'name': 'remote_lookup', 'type': 'mcp',
+      'config': {
+        'url': 'https://manual.example.test/mcp',
+        'tool': 'find_customer',
+        'headers': {'Authorization': r'Bearer ${secret:MCP_TOKEN}'},
+        'timeoutMs': 12000,
+      },
+    }],
+  }));
+  addTearDown(controller.dispose);
+  tester.view.physicalSize = const Size(900, 2200);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.resetPhysicalSize);
+  await tester.pumpWidget(MaterialApp(home: Scaffold(
+    body: AgentBuilder(
+      controller: controller,
+      loadMcpServers: () async => const [
+        McpServerChoice(id: 'crm', title: 'CRM tools', endpoint: 'https://wayang.example.test/api/v1/mcp/servers/crm/mcp'),
+      ],
+    ),
+  )));
+  await tester.pumpAndSettle();
+  await tester.tap(find.byKey(const ValueKey('mcp-remote_lookup-saved-server')));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('CRM tools · crm').last);
+  await tester.pumpAndSettle();
+  final doc = jsonDecode(controller.text) as Map;
+  final config = ((doc['tools'] as List).single as Map)['config'] as Map;
+  expect(config['url'], 'https://wayang.example.test/api/v1/mcp/servers/crm/mcp');
+  expect(config['tool'], 'find_customer');
+  expect(config['headers'], {'Authorization': r'Bearer ${secret:MCP_TOKEN}'});
+  expect(config['timeoutMs'], 12000);
+});
+
