@@ -3,12 +3,15 @@ import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:wy_core/schema/schema_form.dart';
+import 'package:wy_core/wy_core.dart';
+import 'package:wy_schema/wy_schema.dart';
+import 'package:flutter_riverpod/legacy.dart';
+import 'package:wy_bpmn_plugin/provider/bpmn_provider.dart';
 
 import '../../providers/component_provider.dart';
+import '../../providers/repository_provider.dart';
 import '../api/api_client.dart';
 import '../components/component_catalog_entry.dart';
-import 'package:wy_schema/wy_schema.dart';
 import '../../providers/node_test_provider.dart';
 import '../../providers/openapi_operations_provider.dart';
 import '../components/component_inputs.dart';
