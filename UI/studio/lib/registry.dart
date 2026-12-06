@@ -4,6 +4,8 @@ import 'package:wy_bpmn_plugin/bpmn_plugin.dart';
 import 'package:wy_dmn_plugin/dmn_plugin.dart';
 import 'package:wy_plugin_core/wy_plugin_core.dart';
 
+import 'features/studio/studio_modes.dart';
+
 final pluginRegistryProvider = Provider<List<StudioPlugin>>(
   (ref) => const [
     BpmnPlugin(),
@@ -55,5 +57,14 @@ List<String> validateStudioPlugins(List<StudioPlugin> plugins) {
 final studioModeRegistryProvider = Provider<StudioModeRegistry>(
   (ref) => StudioModeRegistry.fromPlugins(
     ref.watch(studioPluginCatalogProvider).plugins,
+    modes: [
+      for (final mode in StudioMode.values)
+        StudioModeDefinition(
+          id: mode.name,
+          label: mode.label,
+          tagline: mode.tagline,
+          description: mode.description,
+        ),
+    ],
   ),
 );
