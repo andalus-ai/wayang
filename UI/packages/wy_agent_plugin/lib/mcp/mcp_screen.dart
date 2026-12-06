@@ -152,24 +152,41 @@ class _ServerCard extends ConsumerWidget {
         expandedCrossAxisAlignment: CrossAxisAlignment.start,
         onExpansionChanged: (_) {},
         children: [
-          Row(
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(
-                child: SelectableText(
-                  'MCP endpoint (POST, Authorization: Bearer <Wayang token>): ${s.endpoint}',
-                  style: const TextStyle(fontFamily: 'monospace', fontSize: 11),
-                ),
+              const Text('MCP endpoint', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
+              const SizedBox(height: 4),
+              Row(
+                children: [
+                  Expanded(
+                    child: SelectableText(
+                      s.endpoint,
+                      style: const TextStyle(fontFamily: 'monospace', fontSize: 11),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Copy endpoint',
+                    icon: const Icon(Icons.copy_rounded, size: 16),
+                    onPressed: () async {
+                      await Clipboard.setData(ClipboardData(text: s.endpoint));
+                      if (context.mounted) showToast(context, 'Endpoint copied');
+                    },
+                  ),
+                ],
               ),
-              IconButton(
-                tooltip: 'Copy endpoint',
-                icon: const Icon(Icons.copy_rounded, size: 16),
-                onPressed: () async {
-                  await Clipboard.setData(ClipboardData(text: s.endpoint));
-                  if (context.mounted) showToast(context, 'Endpoint copied');
-                },
+              const Text(
+                'Transport: HTTP POST · Client authentication: Wayang bearer token',
+                style: TextStyle(fontSize: 11, color: AppColors.textMutedDark),
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'This is configuration metadata, not a connection test. It does not confirm endpoint reachability or client authentication.',
+                style: TextStyle(fontSize: 11, color: AppColors.textMutedDark),
               ),
             ],
           ),
+          const Divider(height: 20),
           _ToolList(id: s.id),
           Row(
             children: [
@@ -277,6 +294,81 @@ List<McpServerInfo> filterMcpServers(
   ].any((value) => value.toLowerCase().contains(normalized))).toList();
 }
 
+class McpToolRiskSummary {
+  const McpToolRiskSummary({
+    required this.total,
+    required this.readOnly,
+    required this.writes,
+    required this.destructive,
+  });
+
+  final int total;
+  final int readOnly;
+  final int writes;
+  final int destructive;
+
+  factory McpToolRiskSummary.fromTools(List<McpToolInfo> tools) {
+    final readOnly = tools.where((tool) => tool.readOnly).length;
+    final destructive =
+        tools.where((tool) => !tool.readOnly && tool.destructive).length;
+    return McpToolRiskSummary(
+      total: tools.length,
+      readOnly: readOnly,
+      writes: tools.length - readOnly - destructive,
+      destructive: destructive,
+    );
+  }
+}
+
+class _McpToolReviewSummary extends StatelessWidget {
+  const _McpToolReviewSummary({required this.tools});
+  final List<McpToolInfo> tools;
+
+  @override
+  Widget build(BuildContext context) {
+    final summary = McpToolRiskSummary.fromTools(tools);
+    return WdsSurface(
+      padding: const EdgeInsets.all(12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Tool access review · ${summary.total} total',
+            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12),
+          ),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 6,
+            runSpacing: 4,
+            children: [
+              WdsBadge(
+                label: 'Read-only · ${summary.readOnly}',
+                tone: WdsBadgeTone.success,
+                dense: true,
+              ),
+              WdsBadge(
+                label: 'Writes / unclassified · ${summary.writes}',
+                tone: WdsBadgeTone.warning,
+                dense: true,
+              ),
+              WdsBadge(
+                label: 'Destructive · ${summary.destructive}',
+                tone: WdsBadgeTone.danger,
+                dense: true,
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            'Review each operation before binding it to an agent. These counts use the imported MCP annotations; missing or incomplete annotations are treated conservatively as writes. An annotation is a hint, not an authorization or safety guarantee.',
+            style: TextStyle(fontSize: 11, color: AppColors.textMutedDark),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 enum McpToolScope { all, readOnly, writes, destructive }
 
 List<McpToolInfo> filterMcpTools(
@@ -321,14 +413,24 @@ class _ToolsState extends State<_Tools> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (info.security.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 6),
-            child: Text(
-              'Declared security: ${info.security.join(', ')}. Configure credentials as ${r'${secret:NAME}'} headers when importing.',
-              style: const TextStyle(fontSize: 11),
-            ),
+        _McpToolReviewSummary(tools: info.tools),
+        const SizedBox(height: 10),
+        if (info.security.isNotEmpty) ...[
+          const Text('Declared API security', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
+          const SizedBox(height: 4),
+          Text(info.security.join(' · '), style: const TextStyle(fontSize: 11)),
+          const Text(
+            'These schemes come from the imported API description. They do not confirm that credentials are configured, valid, or authorized.',
+            style: TextStyle(fontSize: 11, color: AppColors.textMutedDark),
           ),
+          const SizedBox(height: 8),
+        ] else ...[
+          const Text(
+            'No API security schemes were declared in the imported specification. Verify the target API access requirements before exposing tools.',
+            style: TextStyle(fontSize: 11, color: AppColors.textMutedDark),
+          ),
+          const SizedBox(height: 8),
+        ],
         if (info.tools.length > 5) ...[
           const SizedBox(height: 8),
           TextField(
