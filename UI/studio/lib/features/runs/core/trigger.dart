@@ -1,3 +1,5 @@
+import 'package:wy_core/utils/utils.dart';
+
 /// A trigger as listed by the API. The webhook secret is only ever returned by the create call.
 class TriggerInfo {
   const TriggerInfo({
