@@ -1,11 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/widgets.dart';
 import 'component_inputs.dart';
-import '../../design_system/wds.dart';
-import '../../models/wayang.dart';
-import '../../providers/app_providers.dart';
+import 'package:wds/wds.dart';
+import 'component_catalog_entry.dart';
+import 'package:wy_core/utils/utils.dart';
+import '../../providers/component_provider.dart';
 
 /// Components matching [query]: every whitespace-separated word must appear (case-insensitive) in the name, id, category, kind,
 /// executor type, description or a capability. An empty query keeps everything.
@@ -76,6 +76,7 @@ class _ComponentCatalogScreenState
               error: (error, _) => ErrorView(
                 message: '$error',
                 onRetry: () => ref.invalidate(componentCatalogProvider),
+                onPressed: () {},
               ),
               data: (items) => items.isEmpty
                   ? const WdsEmptyState(
