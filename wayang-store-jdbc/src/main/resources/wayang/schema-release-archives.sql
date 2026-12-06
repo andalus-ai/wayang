@@ -25,6 +25,6 @@ GROUP BY zip_sha256
 ON CONFLICT (archive_sha256) DO NOTHING;
 
 INSERT INTO wayang_release_archive_reference (owner_type, owner_id, archive_sha256, created_ms)
-SELECT 'release', tenant_id || E'\\n' || project_id || E'\\n' || release_id, zip_sha256, created_ms
+SELECT 'release', tenant_id || E'\n' || project_id || E'\n' || release_id, zip_sha256, created_ms
 FROM wayang_release_record
 ON CONFLICT (owner_type, owner_id, archive_sha256) DO NOTHING;
