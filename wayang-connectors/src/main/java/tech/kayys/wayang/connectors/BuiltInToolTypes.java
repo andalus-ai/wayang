@@ -20,6 +20,12 @@ public final class BuiltInToolTypes {
     private BuiltInToolTypes() {
     }
 
+    /**
+     * The tool type that calls another saved agent of the same release (docs/architecture/AGENT-AS-TOOL.md). It is not a connector in the
+     * registry: the release runtime provides it, so the catalog lists it next to the connectors.
+     */
+    public static final String AGENT = "agent";
+
     private static Map<String, Object> param(String type, String description) {
         return Map.of("type", type, "description", description);
     }
@@ -38,6 +44,13 @@ public final class BuiltInToolTypes {
         mail.put("subject", param("string", "Subject line"));
         mail.put("text", param("string", "Plain-text body"));
         return List.of(
+                type(AGENT, "Call another agent", "Ask another saved agent of this project and use its answer. It runs as a fresh conversation with its own "
+                        + "prompt, persona and guardrails, within the caller's time and depth limits. Agents that ask for approval cannot be called yet.",
+                        "Agents", "smart_toy",
+                        new ToolType.Template("ask_agent", "Ask the agent and return its answer.",
+                                Map.of("agent", ""), // the author picks the agent; an empty id is flagged until then
+                                params(Map.of("prompt", param("string", "What to ask. Include everything the agent needs: it sees nothing else of this conversation"),
+                                        "variables", param("object", "Optional values for the placeholders in the agent's system prompt")), "prompt"))),
                 type("http", "HTTP request", "Call a web API (GET, POST, PUT, PATCH, DELETE) and return the status and body.", "Web", "http",
                         new ToolType.Template("call_api", "Call the API and return its response.",
                                 Map.of("url", "https://api.example.com/items", "method", "GET", "timeoutMs", 10000),

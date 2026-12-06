@@ -543,6 +543,13 @@ packages:
       relative: true
     source: path
     version: "0.0.1"
+  wy_feedback_plugin:
+    dependency: "direct main"
+    description:
+      path: "../packages/wy_feedback_plugin"
+      relative: true
+    source: path
+    version: "0.0.1"
   wy_plugin_core:
     dependency: "direct main"
     description:

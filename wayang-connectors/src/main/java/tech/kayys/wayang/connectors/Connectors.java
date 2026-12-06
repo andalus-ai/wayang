@@ -61,7 +61,9 @@ public final class Connectors {
     /** The tool types for the registered connectors: built-in metadata plus what the extensions contribute (see {@link tech.kayys.wayang.runtime.ToolCatalog}). */
     public static java.util.List<tech.kayys.wayang.runtime.ToolType> toolTypes(Map<String, ServiceHandler.Connector> registered,
             tech.kayys.wayang.runtime.Extensions ext) {
-        return tech.kayys.wayang.runtime.ToolCatalog.build(registered.keySet(), BuiltInToolTypes.all(), ext);
+        java.util.Set<String> names = new java.util.LinkedHashSet<>(registered.keySet());
+        names.add(BuiltInToolTypes.AGENT); // provided by the release runtime, not a registered connector
+        return tech.kayys.wayang.runtime.ToolCatalog.build(names, BuiltInToolTypes.all(), ext);
     }
 
     /** Pollers for triggers, by name. */
