@@ -339,3 +339,16 @@ Workspace exports include an optional `provenance` object containing source tena
 The export service currently emits `inventoryStatus: not-resolved` with empty inventory arrays because there is not yet a trusted bridge from selected Studio capability manifests to server-side node and engine registries. The release parser validates the schema, SemVer values and duplicate identifiers; the generated `wayang.release-manifest/v1` binds any supplied provenance.
 
 **Remaining:** implement trusted resolution of project-selected packs and referenced node descriptors, resolve engine adapters against runtime registrations, distinguish complete from partial inventories, and reject release publication when required runtime inputs are unresolved. Do not treat an empty unresolved inventory as a minimal dependency set.
+
+
+## 14. M1.6.3 — trusted extension registry contracts
+
+**Trusted capability-pack and engine-adapter registries implemented; project requirement extraction and release enforcement remain pending.**
+
+The API core now exposes a server-side `CapabilityPackRegistry` backed by trusted `NodeDescriptorProvider` service providers. It validates descriptor ownership and resolves only exact pack versions. The provider SPI adds `capabilityPackVersion()` with a null default so existing providers remain source-compatible; legacy providers without a version remain discoverable but cannot satisfy exact release requirements.
+
+A separate `EngineAdapterRegistry` loads trusted `EngineAdapterProvider` contributions. Adapter descriptors declare exact versions, provider ownership, engine identity and required runtime-component roots. Those roots are intended to be resolved through the existing profile-aware `ComponentRegistry`, which remains the authority for runtime component availability and transitive closure.
+
+Both registries reject duplicate identities and invalid versions and do not load code, grant permissions, or trust imported Studio manifests. These contracts establish the authoritative inventory side of M1.6.3.
+
+**Remaining:** extract required node types and engine adapters from published definitions using domain-owned parsers; map every required node to its owning pack and exact descriptor version; resolve adapter runtime-component roots against the release target's profile; produce a deterministic complete/partial/unresolved inventory; and block publication for unresolved required dependencies. No publish-time behavior is changed by this registry-contract slice.
