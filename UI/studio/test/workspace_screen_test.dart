@@ -2,12 +2,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wayang_studio/features/api/api_client.dart';
-import 'package:wayang_studio/design_system/wds.dart';
+import 'package:wds/wds.dart';
 import 'package:wayang_studio/features/studio/wayang_repository.dart';
 import 'package:wayang_studio/features/release/services/release_service.dart';
 import 'package:wayang_studio/features/workspace/workspace_screen.dart';
-import 'package:wayang_studio/models/wayang.dart';
-import 'package:wayang_studio/providers/app_providers.dart';
+import 'package:wy_schema/wy_schema.dart';
+import 'package:wayang_studio/providers/repository_provider.dart';
 
 class _FakeRepo extends WayangRepository {
   _FakeRepo()
