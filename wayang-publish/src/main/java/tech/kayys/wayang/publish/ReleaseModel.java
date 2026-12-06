@@ -19,7 +19,7 @@ final class ReleaseModel {
 
     /** What the generator worked out about the release, for the README: nothing here is read from a template's own logic. */
     record Facts(List<String> processes, List<String> components, List<String> artifacts, java.util.Collection<String> connectors, boolean agents,
-            List<String> notes) {
+            List<String> notes, List<String> extraDependencies) {
     }
 
     /**
@@ -43,6 +43,9 @@ final class ReleaseModel {
         m.put("artifactId", o.artifactId());
         m.put("groupId", o.groupId());
         m.put("version", o.version());
+        m.put("wayangVersion", o.wayangVersion());
+        m.put("gamelanVersion", o.gamelanVersion());
+        m.put("quarkusVersion", o.quarkusVersion());
         m.put("port", o.port());
         m.put("profile", o.profile());
         m.put("packageName", o.packageName());
@@ -74,6 +77,12 @@ final class ReleaseModel {
         m.put("hasConnectors", !facts.connectors().isEmpty());
         m.put("agents", facts.agents());
         m.put("notes", List.copyOf(facts.notes()));
+        // The Wayang artifacts the pom depends on besides the runtime itself: the same list the artifact lock is built from.
+        List<Map<String, Object>> extra = new ArrayList<>();
+        for (String d : facts.extraDependencies()) {
+            extra.add(Map.of("artifactId", d));
+        }
+        m.put("extraDeps", extra);
         return m;
     }
 }

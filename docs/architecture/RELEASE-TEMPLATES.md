@@ -1,6 +1,6 @@
 # Release templates
 
-Status: **increments 1-2 built** (Dockerfile, ignore files, `.env.example`, `deploy/kubernetes.yaml`, `README.md`, the Gamelan `application.properties`). The rest of the release is still generated in Java (`Publisher`, `GamelanTemplates`) and moves over in the increments below.
+Status: **increments 1-3 built** (Dockerfile, ignore files, `.env.example`, `deploy/kubernetes.yaml`, `README.md`, the Gamelan `application.properties`, `pom.xml`). The generated Java is still produced in code. The rest of the release is still generated in Java (`Publisher`, `GamelanTemplates`) and moves over in the increments below.
 
 ## Why
 
@@ -25,7 +25,7 @@ A manifest line is `when template output [escape]`:
 | `output` | path in the generated project; `_package_` is the Java package directory |
 | `escape` | `text` (default: line breaks in a value become blanks) or `xml` |
 
-The model (`ReleaseModel`) holds strings, numbers, booleans (the flags) and lists of maps: `artifactId`, `version`, `port`, `profile`, `packageName`, `packagePath`, `gamelan`, `service`, `standalone`, `http`, `hasTriggers`, `secrets[].env`, `configs[].env`/`value`, and for the README `title`, `bundleSha`, `target`, `secretCount`, `agents`, `hasProcess`/`firstProcess`, `hasConnectors`, `notes[]` and the inline lists `processes[].id`, `components[].id`, `artifacts[].coordinate`, `connectors[].name`. Every item of an inline list also has `sep` (`, ` except after the last), so `{{#processes}}`{{id}}`{{sep}}{{/processes}}` needs no logic. Add a name there, then use it in a template.
+The model (`ReleaseModel`) holds strings, numbers, booleans (the flags) and lists of maps: `artifactId`, `version`, `port`, `profile`, `packageName`, `packagePath`, `gamelan`, `service`, `standalone`, `http`, `hasTriggers`, `wayangVersion`, `gamelanVersion`, `quarkusVersion`, `extraDeps[].artifactId` (the pom's optional Wayang dependencies), `secrets[].env`, `configs[].env`/`value`, and for the README `title`, `bundleSha`, `target`, `secretCount`, `agents`, `hasProcess`/`firstProcess`, `hasConnectors`, `notes[]` and the inline lists `processes[].id`, `components[].id`, `artifacts[].coordinate`, `connectors[].name`. Every item of an inline list also has `sep` (`, ` except after the last), so `{{#processes}}`{{id}}`{{sep}}{{/processes}}` needs no logic. Add a name there, then use it in a template.
 
 ## The template language
 
@@ -54,8 +54,9 @@ Errors name the template and line, never a value. Values are data: a `{{` inside
 
 1. **Built:** engine, manifest, model, Dockerfile (both), `.dockerignore`, `.gitignore`, `.env.example`, `deploy/kubernetes.yaml` (both).
 2. **Built:** `README.md` (one template for all targets) and the Gamelan `application.properties`; the golden set is 76 files.
-3. `pom.xml`: the optional dependency blocks become sections; keep `ReleaseArtifactPomVerifier` as the check.
+   Increment 3 brings it to 89 (a `pom.xml` per release, and one pom with every optional dependency for SERVICE and GAMELAN).
+3. **Built:** `pom.xml` (jar and Gamelan), escaped for XML. The eleven optional dependency constants and the `knowledge` string are gone: the pom's optional dependencies are the artifact lock's roots after the runtime itself (`pomRoots`), one list for both, so they cannot drift. `ReleaseArtifactPomVerifier` still checks the rendered pom against the lock.
 4. The generated Java (`App`, `Wiring`, `Processes`, `Agents`, the Gamelan classes): the logic that decides *what* is wired stays in Java and becomes the model; the text moves to `.java.mustache` files with a `java` escaper for string literals. Golden tests first, as above.
-5. Operator overrides: an option to point at a directory whose templates replace the *non-executable* ones (Dockerfile, k8s, README, `.env.example`). The pom, the dependency-verification script, the lockfiles and the generated Java are never overridable, so a template cannot weaken the release's integrity checks.
+5. Operator overrides: an option to point at a directory whose templates replace the *non-executable* ones (Dockerfile, k8s, README, `.env.example`). The pom, the dependency-verification script, the lockfiles and the generated Java are never overridable (the pom is templated, but it is not on the override list), so a template cannot weaken the release's integrity checks.
 
 Generated projects are still never built with Maven by this repository's tests (they are compile-checked only); that is unchanged.

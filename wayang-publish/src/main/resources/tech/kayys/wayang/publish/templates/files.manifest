@@ -8,3 +8,5 @@ service                jar/kubernetes.yaml.mustache       deploy/kubernetes.yaml
 gamelan                gamelan/kubernetes.yaml.mustache   deploy/kubernetes.yaml
 always                 common/README.md.mustache          README.md
 gamelan                gamelan/application.properties.mustache   src/main/resources/application.properties
+!gamelan               jar/pom.xml.mustache               pom.xml                   xml
+gamelan                gamelan/pom.xml.mustache           pom.xml                   xml
