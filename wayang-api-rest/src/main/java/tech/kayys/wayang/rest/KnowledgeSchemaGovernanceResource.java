@@ -70,10 +70,9 @@ public class KnowledgeSchemaGovernanceResource {
     @Path("/versions/{version}")
     public Response version(@PathParam("schemaId") String schemaId, @PathParam("version") String version) {
         Principal principal = requireAdmin();
-        return governance.service().schema(principal.tenantId(), schemaId, version)
-                .map(Response::ok)
-                .map(Response.ResponseBuilder::build)
+        KnowledgeSchema schema = governance.service().schema(principal.tenantId(), schemaId, version)
                 .orElseThrow(() -> ApiException.notFound("Knowledge schema version"));
+        return Response.ok(schema).build();
     }
 
     @POST
