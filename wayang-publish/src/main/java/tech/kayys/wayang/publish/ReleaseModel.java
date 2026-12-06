@@ -17,8 +17,29 @@ final class ReleaseModel {
     private ReleaseModel() {
     }
 
-    static Map<String, Object> of(ReleaseOptions o, ReleaseBundle b, List<String> secrets) {
+    /** What the generator worked out about the release, for the README: nothing here is read from a template's own logic. */
+    record Facts(List<String> processes, List<String> components, List<String> artifacts, java.util.Collection<String> connectors, boolean agents,
+            List<String> notes) {
+    }
+
+    /**
+     * A list for a template to loop over, each item with {@code sep} (", " except after the last) so that a comma-separated inline list needs no
+     * logic in the template.
+     */
+    private static List<Map<String, Object>> items(String key, java.util.Collection<String> values) {
+        List<Map<String, Object>> out = new ArrayList<>();
+        int i = 0;
+        for (String v : values) {
+            out.add(Map.of(key, v, "sep", ++i < values.size() ? ", " : ""));
+        }
+        return out;
+    }
+
+    static Map<String, Object> of(ReleaseOptions o, ReleaseBundle b, List<String> secrets, Facts facts) {
         Map<String, Object> m = new LinkedHashMap<>();
+        m.put("title", Publisher.safe(b.name()));
+        m.put("bundleSha", b.sha256().isEmpty() ? "n/a" : b.sha256());
+        m.put("target", o.target().name());
         m.put("artifactId", o.artifactId());
         m.put("groupId", o.groupId());
         m.put("version", o.version());
@@ -43,6 +64,16 @@ final class ReleaseModel {
             configList.add(Map.of("env", ReleaseSecrets.envName("WAYANG_CONFIG_", k), "value", v == null ? "" : v));
         }
         m.put("configs", configList);
+        m.put("secretCount", secrets.size());
+        m.put("processes", items("id", facts.processes()));
+        m.put("hasProcess", !facts.processes().isEmpty());
+        m.put("firstProcess", facts.processes().isEmpty() ? "" : facts.processes().get(0));
+        m.put("components", items("id", facts.components()));
+        m.put("artifacts", items("coordinate", facts.artifacts()));
+        m.put("connectors", items("name", facts.connectors()));
+        m.put("hasConnectors", !facts.connectors().isEmpty());
+        m.put("agents", facts.agents());
+        m.put("notes", List.copyOf(facts.notes()));
         return m;
     }
 }
