@@ -53,7 +53,7 @@ public class KnowledgeSchemaGovernanceResource {
             KnowledgeSchema schema = new KnowledgeSchema(schemaId, request.version(),
                     request.entityTypes(), request.relationshipTypes());
             governance.service().register(principal.tenantId(), schema);
-            return Response.status(Response.Status.CREATED).entity(schema).build();
+            return Response.ok(schema).build();
         } catch (RagException e) {
             throw conflict(e);
         }
@@ -136,7 +136,11 @@ public class KnowledgeSchemaGovernanceResource {
     public List<KnowledgeSchemaGovernanceEvent> history(@PathParam("schemaId") String schemaId,
             @QueryParam("limit") Integer limit) {
         Principal principal = requireAdmin();
-        return governance.service().history(principal.tenantId(), schemaId, limit == null ? 100 : limit);
+        int boundedLimit = limit == null ? 100 : limit;
+        if (boundedLimit < 1 || boundedLimit > 500) {
+            throw ApiException.badRequest("history limit must be between 1 and 500");
+        }
+        return governance.service().history(principal.tenantId(), schemaId, boundedLimit);
     }
 
     private Principal requireAdmin() {
