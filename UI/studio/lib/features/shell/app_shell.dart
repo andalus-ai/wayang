@@ -67,6 +67,7 @@ const _platformScreenBuilders = <String, WidgetBuilder>{
   'settings': _settingsBuilder,
 };
 
+Widget _dashboardBuilder(BuildContext context) => const DashboardScreen();
 Widget _componentsBuilder(BuildContext context) =>
     const ComponentCatalogScreen();
 Widget _runsBuilder(BuildContext context) => const RunsScreen();
@@ -109,7 +110,7 @@ List<_NavItem> _buildNavItems(StudioPluginCatalog catalog, StudioMode mode) {
       key: platformSectionDashboard.key,
       label: platformSectionDashboard.label,
       icon: platformSectionDashboard.icon,
-      builder: (context) => const DashboardScreen(),
+      builder: _dashboardBuilder,
       group: 'Workspace',
     ),
   ];
