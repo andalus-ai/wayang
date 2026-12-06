@@ -76,8 +76,12 @@ public final class JdbcReleaseRecordStore implements ReleaseRecordStore {
                     }
                     verifyOwnerReferences(connection, ownerId, coordinates);
                 }
-                retainArchive(connection, ownerId, record.zipSha256());
-                verifyArchiveReference(connection, ownerId, record.zipSha256());
+                if (inserted == 0) {
+                    verifyArchiveReference(connection, ownerId, record.zipSha256());
+                } else {
+                    retainArchive(connection, ownerId, record.zipSha256());
+                    verifyArchiveReference(connection, ownerId, record.zipSha256());
+                }
                 connection.commit();
                 return record;
             } catch (SQLException | RuntimeException failure) {
@@ -324,18 +328,18 @@ public final class JdbcReleaseRecordStore implements ReleaseRecordStore {
     private static void verifyArchiveReference(Connection connection, String ownerId, String archiveSha256)
             throws SQLException {
         String sql = """
-                SELECT 1
+                SELECT r.archive_sha256
                 FROM wayang_release_archive_reference r
                 JOIN wayang_release_archive_object o ON o.archive_sha256 = r.archive_sha256
-                WHERE r.owner_type = ? AND r.owner_id = ? AND r.archive_sha256 = ?
+                WHERE r.owner_type = ? AND r.owner_id = ?
                 """;
         try (PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setString(1, OWNER_TYPE);
             statement.setString(2, ownerId);
-            statement.setString(3, archiveSha256);
             try (ResultSet rs = statement.executeQuery()) {
-                if (!rs.next()) {
-                    throw new IllegalStateException("Release archive reference is missing for digest " + archiveSha256);
+                if (!rs.next() || !archiveSha256.equals(trim(rs.getString(1))) || rs.next()) {
+                    throw new IllegalStateException("Release archive reference set does not match immutable digest "
+                            + archiveSha256);
                 }
             }
         }
