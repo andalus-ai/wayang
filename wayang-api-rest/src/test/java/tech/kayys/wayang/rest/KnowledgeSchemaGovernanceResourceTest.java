@@ -76,6 +76,21 @@ class KnowledgeSchemaGovernanceResourceTest {
     }
 
     @Test
+    void publisherCannotActivateTheirOwnSchemaVersion() {
+        var service = service(registry());
+        service.register("tenant-a", schema("1.0"));
+        var publisherAndActivator = resource(new Principal("tenant-a", "same-operator", Set.of(),
+                Set.of(Permission.KNOWLEDGE_SCHEMA_PUBLISH, Permission.KNOWLEDGE_SCHEMA_ACTIVATE)), service);
+        publisherAndActivator.publish("example.graph", "1.0",
+                new KnowledgeSchemaGovernanceResource.PublishRequest(null, "publish"));
+
+        var error = assertThrows(ApiException.class, () -> publisherAndActivator.activate("example.graph", "1.0",
+                new KnowledgeSchemaGovernanceResource.TransitionRequest(0, "activate own version")));
+        assertEquals(ApiException.Code.CONFLICT, error.code());
+        assertTrue(error.getMessage().contains("separation of duties"));
+    }
+
+    @Test
     void derivesTenantAndActorFromAuthenticatedPrincipal() {
         var registry = registry();
         var service = service(registry);
