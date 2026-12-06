@@ -74,12 +74,14 @@ class KnowledgeSchemaGovernanceServiceTest {
 
         assertThrows(RagException.class,
                 () -> service.activate("tenant-a", "example.graph", "1.0", 0, "admin", "activate unpublished"));
-        service.publish("tenant-a", "example.graph", "1.0", null, "admin", "initial");
-        var active = service.activate("tenant-a", "example.graph", "1.0", 0, "admin", "enable v1");
+        service.publish("tenant-a", "example.graph", "1.0", null, "publisher", "initial");
+        assertThrows(RagException.class,
+                () -> service.activate("tenant-a", "example.graph", "1.0", 0, "publisher", "self activation"));
+        var active = service.activate("tenant-a", "example.graph", "1.0", 0, "activator", "enable v1");
         assertEquals("1.0", active.activeVersion());
         assertEquals(1, active.generation());
         assertThrows(RagException.class,
-                () -> service.deactivate("tenant-a", "example.graph", 0, "admin", "stale request"));
+                () -> service.deactivate("tenant-a", "example.graph", 0, "activator", "stale request"));
     }
 
     @Test
@@ -90,14 +92,14 @@ class KnowledgeSchemaGovernanceServiceTest {
         var v2 = schema("1.1", Set.of("Organization", "Person"));
         registry.register("tenant-a", v1);
         registry.register("tenant-a", v2);
-        service.publish("tenant-a", "example.graph", "1.0", null, "admin", "initial");
-        service.publish("tenant-a", "example.graph", "1.1", "1.0", "admin", "add person");
+        service.publish("tenant-a", "example.graph", "1.0", null, "publisher", "initial");
+        service.publish("tenant-a", "example.graph", "1.1", "1.0", "publisher", "add person");
 
-        var state = service.activate("tenant-a", "example.graph", "1.0", 0, "admin", "initial activation");
-        state = service.activate("tenant-a", "example.graph", "1.1", state.generation(), "admin", "promote v2");
-        state = service.activate("tenant-a", "example.graph", "1.0", state.generation(), "admin", "rollback to v1");
+        var state = service.activate("tenant-a", "example.graph", "1.0", 0, "activator", "initial activation");
+        state = service.activate("tenant-a", "example.graph", "1.1", state.generation(), "activator", "promote v2");
+        state = service.activate("tenant-a", "example.graph", "1.0", state.generation(), "activator", "rollback to v1");
         assertEquals("1.0", state.activeVersion());
-        state = service.deactivate("tenant-a", "example.graph", state.generation(), "admin", "retire active schema");
+        state = service.deactivate("tenant-a", "example.graph", state.generation(), "activator", "retire active schema");
         assertNull(state.activeVersion());
 
         var history = service.history("tenant-a", "example.graph", 20);
@@ -114,7 +116,7 @@ class KnowledgeSchemaGovernanceServiceTest {
         registry.register("tenant-b", schema("1.0", Set.of("Organization")));
         service.publish("tenant-a", "example.graph", "1.0", null, "admin-a", "publish");
         service.publish("tenant-b", "example.graph", "1.0", null, "admin-b", "publish");
-        service.activate("tenant-a", "example.graph", "1.0", 0, "admin-a", "activate");
+        service.activate("tenant-a", "example.graph", "1.0", 0, "activator-a", "activate");
         assertEquals("1.0", service.activationState("tenant-a", "example.graph").activeVersion());
         assertNull(service.activationState("tenant-b", "example.graph").activeVersion());
         assertEquals("admin-a", service.history("tenant-a", "example.graph", 10).get(0).actor());

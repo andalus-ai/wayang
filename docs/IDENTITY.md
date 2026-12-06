@@ -92,7 +92,7 @@ checks tenant-wide permissions, so project-scoped callers are refused there. Tha
 project-owned yet.
 
 Limits: grants for projects created after the cache entry are seen after the cache TTL; beyond 200 projects per tenant the
-extras get no project grants (fail closed). JWT mode has no project claims, so it is unchanged (tenant-wide roles).
+extras get no project grants (fail closed). JWT mode supports tenant-wide roles plus the explicitly configured `wayang.auth.permission-claim` array; it does not provide project-scoped claims.
 Verified with 9 API tests, 6 resolver tests against the Numu fake and mutation checks (14 mutants killed); not against a real
 Numu or Quarkus.
 

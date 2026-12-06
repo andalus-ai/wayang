@@ -8,6 +8,7 @@ import jakarta.inject.Inject;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 import tech.kayys.wayang.api.ApiException;
+import tech.kayys.wayang.rag.KnowledgeSchemaGovernancePolicy;
 import tech.kayys.wayang.rag.KnowledgeSchemaGovernanceService;
 import tech.kayys.wayang.store.jdbc.JdbcKnowledgeSchemaRegistry;
 import tech.kayys.wayang.store.jdbc.JdbcTenantKnowledgeSchemaGovernanceStore;
@@ -22,6 +23,9 @@ public class KnowledgeSchemaGovernanceConfig {
 
     @ConfigProperty(name = "wayang.store", defaultValue = "memory")
     String storeKind;
+
+    @ConfigProperty(name = "wayang.knowledge.schema.governance.require-distinct-actors", defaultValue = "true")
+    boolean requireDistinctActors;
 
     @Inject
     WayangBeans beans;
@@ -44,7 +48,8 @@ public class KnowledgeSchemaGovernanceConfig {
                     var dataSource = beans.jdbc();
                     current = new KnowledgeSchemaGovernanceService(
                             new JdbcKnowledgeSchemaRegistry(dataSource),
-                            new JdbcTenantKnowledgeSchemaGovernanceStore(dataSource), clock);
+                            new JdbcTenantKnowledgeSchemaGovernanceStore(dataSource), clock,
+                            new KnowledgeSchemaGovernancePolicy(requireDistinctActors));
                     service = current;
                 }
             }
