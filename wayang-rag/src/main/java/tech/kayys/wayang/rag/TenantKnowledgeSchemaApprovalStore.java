@@ -17,8 +17,7 @@ public interface TenantKnowledgeSchemaApprovalStore {
     List<KnowledgeSchemaApprovalRequest> list(String tenantId, int limit);
 
     KnowledgeSchemaApprovalRequest decide(String tenantId, String requestId, String actor,
-            KnowledgeSchemaApprovalDecision.Outcome outcome, String reason, Instant at,
-            boolean requireDistinctApprovers);
+            KnowledgeSchemaApprovalDecision.Outcome outcome, String reason, Instant at);
 
     KnowledgeSchemaApprovalRequest revoke(String tenantId, String requestId, String actor,
             String reason, Instant at);
