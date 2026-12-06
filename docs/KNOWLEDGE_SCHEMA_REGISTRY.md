@@ -151,7 +151,7 @@ Numu permission codes are stable and derived as:
 - `wayang.knowledge.schema.publish`
 - `wayang.knowledge.schema.activate`
 
-The existing `wayang.admin` grant continues to imply every permission. The built-in `VIEWER`, `OPERATOR` and `DESIGNER` roles receive schema read access only; they do not receive registration, publication or activation rights by default. Tenant administrators can grant the four capabilities independently through Numu. In JWT mode, the current principal resolver maps the established Wayang role groups; it does not yet consume arbitrary permission claims, so only the built-in `ADMIN` role receives mutation capabilities there. Local mode remains a single-operator administrator mode.
+The existing `wayang.admin` grant continues to imply every permission. The built-in `VIEWER`, `OPERATOR` and `DESIGNER` roles receive schema read access only; they do not receive registration, publication or activation rights by default. Tenant administrators can grant the four capabilities independently through Numu. In JWT mode, the principal resolver also accepts the explicitly configured wayang.auth.permission-claim array; absent claims grant no explicit permissions. Local mode remains a single-operator administrator mode.
 
 Registration, publication and activation are separate capabilities. A principal allowed to register cannot publish; a principal may hold both publication and activation grants, but the distinct-actor policy prevents that same identity from activating its own publication. Read access does not imply any mutation permission. All checks are tenant-wide and fail closed; project-scoped grants do not satisfy these tenant-level governance operations.
 
@@ -165,3 +165,18 @@ Schema publication and activation remain separate capabilities. In addition, the
 The REST runtime setting is `wayang.knowledge.schema.governance.require-distinct-actors` (default `true`). Keep it enabled for shared/production deployments. Setting it to `false` is an explicit compatibility escape hatch for single-operator development environments, not a substitute for production approval controls. The check uses the authenticated principal identity, never a request-supplied actor. It is independent of JWT/Numu role mapping and applies equally to every authentication mode.
 
 This is a separation-of-duties control, not a full multi-stage approval workflow: it does not yet model approval requests, multiple approvers, expiry, quorum, or approval revocation. Those should be introduced as a separate durable governance lifecycle if required.
+
+
+## Phase 13N — Tenant-bound schema approval lifecycle contracts
+
+The provider-neutral wayang-rag module now defines an explicit approval-request lifecycle, separate from publication and activation:
+
+- A request is bound to one exact (tenant, schema ID, schema version) and a deterministic SHA-256 fingerprint of the registered schema content. It does not resolve latest or follow an active pointer.
+- Approval policy declares a quorum (1–20 distinct approvals). The secure default is two approvals; a single-approver policy is available for controlled environments.
+- Decisions are immutable per actor. The requester cannot approve or reject their own request. A rejection is terminal; the request becomes approved only after the configured approval quorum is reached.
+- Requests have an explicit expiry. Expired requests cannot receive decisions. Pending or approved requests can be explicitly revoked; terminal states cannot be silently reopened.
+- Tenant identity is an explicit argument to every store operation. The store SPI is not an authorization boundary; callers must derive tenant and actor from authenticated server-side context.
+
+TenantKnowledgeSchemaApprovalStore is the persistence contract. InMemoryTenantKnowledgeSchemaApprovalStore is a bounded, synchronized reference implementation for tests and local development only. It is not durable or distributed. KnowledgeSchemaApprovalService verifies that the exact schema version exists in the tenant registry and computes the content fingerprint before creating a request.
+
+This phase does not yet provide a PostgreSQL adapter, REST endpoints/permission codes, durable append-only approval-event history, or an atomic approval-to-publication operation. An approved request is not itself a publication and cannot activate a schema. Those controls must be implemented before this lifecycle is exposed as production governance. The next increment should add transactional PostgreSQL persistence and immutable decision/revocation/expiry events; a later integration must make publication conditional on the exact approved request and digest in one transaction.
