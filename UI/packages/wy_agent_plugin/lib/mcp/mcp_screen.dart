@@ -193,6 +193,14 @@ class _ServerCard extends ConsumerWidget {
               if (s.sourceUrl != null && s.sourceUrl!.isNotEmpty)
                 OutlinedButton.icon(
                   onPressed: () async {
+                    final confirmed = await showConfirmDialog(
+                      context,
+                      title: 'Re-import ${s.id} from its OpenAPI URL?',
+                      message:
+                          'This regenerates the server tool catalog from the current source document. Operations may be added, changed, or removed; agents that refer to renamed or removed tools may stop working. Continue only if you are ready to review the regenerated catalog.',
+                      confirmLabel: 'Re-import',
+                    );
+                    if (!confirmed || !context.mounted) return;
                     try {
                       final n = await ref
                           .read(repositoryProvider)
@@ -201,7 +209,7 @@ class _ServerCard extends ConsumerWidget {
                       if (context.mounted) {
                         showToast(
                           context,
-                          'Regenerated: ${n.tools.length} tools.',
+                          'Regenerated: ${n.tools.length} tools. Review the updated catalog before using it.',
                         );
                       }
                     } catch (e) {
