@@ -4,3 +4,6 @@ import 'package:flutter_riverpod/legacy.dart';
 /// inspector. Kept separate from BPMN editor composition so the small shared
 /// signal can be consumed without importing the legacy BPMN provider graph.
 final runHighlightProvider = StateProvider<Set<String>>((ref) => const {});
+
+/// The BPMN process currently open in the Studio editor.
+final activeBpmnDiagramIdProvider = StateProvider<String?>((ref) => null);
