@@ -8,7 +8,8 @@ import jakarta.inject.Inject;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 import tech.kayys.wayang.api.ApiException;
-import tech.kayys.wayang.rag.KnowledgeSchemaGovernancePolicy;\nimport tech.kayys.wayang.rag.KnowledgeSchemaGovernanceService;
+import tech.kayys.wayang.rag.KnowledgeSchemaGovernancePolicy;
+import tech.kayys.wayang.rag.KnowledgeSchemaGovernanceService;
 import tech.kayys.wayang.store.jdbc.JdbcKnowledgeSchemaRegistry;
 import tech.kayys.wayang.store.jdbc.JdbcTenantKnowledgeSchemaGovernanceStore;
 
@@ -47,7 +48,8 @@ public class KnowledgeSchemaGovernanceConfig {
                     var dataSource = beans.jdbc();
                     current = new KnowledgeSchemaGovernanceService(
                             new JdbcKnowledgeSchemaRegistry(dataSource),
-                            new JdbcTenantKnowledgeSchemaGovernanceStore(dataSource), clock,\n                            new KnowledgeSchemaGovernancePolicy(requireDistinctActors));
+                            new JdbcTenantKnowledgeSchemaGovernanceStore(dataSource), clock,
+                            new KnowledgeSchemaGovernancePolicy(requireDistinctActors));
                     service = current;
                 }
             }
