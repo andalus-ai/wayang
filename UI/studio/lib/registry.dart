@@ -2,9 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:wy_agent_plugin/agents_plugins.dart';
 import 'package:wy_bpmn_plugin/bpmn_plugin.dart';
 import 'package:wy_dmn_plugin/dmn_plugin.dart';
-import 'package:wy_plugin_core/plugins/capability_manifest.dart';
-import 'package:wy_plugin_core/plugins/mode_registry.dart';
-import 'package:wy_plugin_core/plugins/plugin.dart';
+import 'package:wy_plugin_core/wy_plugin_core.dart';
 
 final pluginRegistryProvider = Provider<List<StudioPlugin>>(
   (ref) => const [
@@ -15,36 +13,47 @@ final pluginRegistryProvider = Provider<List<StudioPlugin>>(
     PipelinesPlugin(),
   ],
 );
-List<StudioDockTab> allDockTabs(List<StudioPlugin> plugins) => [
-      for (final p in plugins) ...p.dockTabs,
-    ];
+
+/// The single validated inventory used by shell navigation, dock composition
+/// and capability/mode projection.
+final studioPluginCatalogProvider = Provider<StudioPluginCatalog>(
+  (ref) => StudioPluginCatalog.fromPlugins(ref.watch(pluginRegistryProvider)),
+);
+
+List<StudioDockTab> allDockTabs(List<StudioPlugin> plugins) =>
+    StudioPluginCatalog.fromPlugins(plugins).dockTabs;
+
 List<MapEntry<String, PluginNavEntry>> allNavEntries(
-  List<StudioPlugin> plugins,
-) =>
-    [
-      for (final p in plugins)
-        if (p.navEntry != null) MapEntry(p.id, p.navEntry!),
+  List<StudioPlugin> plugins, {
+  String? modeId,
+}) {
+  final catalog = StudioPluginCatalog.fromPlugins(plugins);
+  if (modeId == null) {
+    return [
+      for (final plugin in catalog.plugins)
+        if (plugin.navEntry != null) MapEntry(plugin.id, plugin.navEntry!),
     ];
+  }
+  return catalog.navigationEntriesForMode(modeId);
+}
+
 List<StudioCapabilityManifest> allCapabilityManifests(
   List<StudioPlugin> plugins,
 ) =>
-    [for (final plugin in plugins) plugin.capabilityManifest];
+    StudioPluginCatalog.fromPlugins(plugins).capabilityManifests;
 
 List<String> validateStudioPlugins(List<StudioPlugin> plugins) {
-  final errors = <String>[];
-  final manifests = allCapabilityManifests(plugins);
-  for (var i = 0; i < plugins.length; i++) {
-    if (plugins[i].id != manifests[i].id) {
-      errors.add(
-        'Plugin "${plugins[i].id}" declares capability "${manifests[i].id}".',
-      );
-    }
+  try {
+    StudioPluginCatalog.fromPlugins(plugins);
+    return const [];
+  } on ArgumentError catch (error) {
+    return [error.message.toString()];
   }
-  errors.addAll(validateStudioCapabilityManifests(manifests));
-  return List.unmodifiable(errors);
 }
 
 /// Mode-to-capability projection built from the same validated plugin inventory.
 final studioModeRegistryProvider = Provider<StudioModeRegistry>(
-  (ref) => StudioModeRegistry.fromPlugins(ref.watch(pluginRegistryProvider)),
+  (ref) => StudioModeRegistry.fromPlugins(
+    ref.watch(studioPluginCatalogProvider).plugins,
+  ),
 );
