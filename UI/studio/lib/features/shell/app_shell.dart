@@ -13,6 +13,7 @@ import '../../providers/app_providers.dart';
 import '../dashboard/dashboard_screen.dart';
 import '../../../../packages/wy_feedback_plugin/lib/feedback/feedback_dialog.dart';
 import 'go_to.dart';
+import 'studio_page_host.dart';
 import '../../core/unsaved_edits.dart';
 import '../../../../packages/wy_feedback_plugin/lib/feedback/feedback_screen.dart';
 import '../components/component_catalog_screen.dart';
@@ -253,11 +254,14 @@ class AppShell extends ConsumerWidget {
                           .state = !sidebarExpanded,
                     ),
                     Expanded(
-                      child: IndexedStack(
-                        index: effectiveIndex,
-                        children: [
+                      child: StudioPageHost(
+                        activeKey: navItems[effectiveIndex].key,
+                        pages: [
                           for (final item in navItems)
-                            Builder(builder: item.builder)
+                            StudioShellPage(
+                              key: item.key,
+                              builder: item.builder,
+                            ),
                         ],
                       ),
                     ),
