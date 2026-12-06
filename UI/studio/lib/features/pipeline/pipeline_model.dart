@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:wy_schema/wy_schema.dart';
+
 import 'step_address.dart';
 
 /// One kind of pipeline step the builder can add. The catalog is `assets/pipeline_steps.json`; a Java test builds every
