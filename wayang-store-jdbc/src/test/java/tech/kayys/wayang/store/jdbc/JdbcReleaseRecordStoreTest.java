@@ -181,9 +181,8 @@ class JdbcReleaseRecordStoreTest {
                 "retirement blocks download but keeps archive bytes retained for audit/history policy");
     }
 
-    private static String ownerId(String tenantId, String projectId, String releaseId) throws Exception {
-        return java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256")
-                .digest((tenantId + "\n" + projectId + "\n" + releaseId).getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+    private static String ownerId(String tenantId, String projectId, String releaseId) {
+        return tenantId + "\n" + projectId + "\n" + releaseId;
     }
 
     private static long count(javax.sql.DataSource dataSource, String sql, String digest) throws Exception {
