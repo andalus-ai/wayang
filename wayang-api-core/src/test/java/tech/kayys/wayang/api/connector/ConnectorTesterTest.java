@@ -183,4 +183,4 @@ class ConnectorTesterTest {
         assertNull(ConnectorTester.refusal("a2a", Map.of("operation", "agentCard")),
                 "the server may allow additional safe operations not yet exposed by Studio");
     }
-}}
+}
