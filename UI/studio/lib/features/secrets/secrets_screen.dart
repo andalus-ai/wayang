@@ -2,13 +2,15 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/utils.dart';
-import '../../core/widgets.dart';
+import 'package:wy_core/wy_core.dart';
+import 'package:wy_core/core/utils.dart';
+import 'package:wds/wds.dart';
 import '../api/api_client.dart';
 import '../release/services/release_service.dart';
-import '../../models/wayang.dart';
-import '../../providers/app_providers.dart';
-import '../../design_system/wds.dart';
+import 'models/secret_meta.dart';
+import 'models/key_status.dart';
+import 'provider/secret_provider.dart';
+import '../../providers/repository_provider.dart';
 
 /// Secrets whose name contains every word of [query] (case-insensitive), in the given order.
 List<SecretMeta> filterSecrets(List<SecretMeta> all, String query) {

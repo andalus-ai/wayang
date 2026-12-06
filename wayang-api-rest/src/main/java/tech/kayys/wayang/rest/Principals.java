@@ -12,6 +12,7 @@ import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.eclipse.microprofile.jwt.JsonWebToken;
 
 import tech.kayys.wayang.api.ApiException;
+import tech.kayys.wayang.api.Permission;
 import tech.kayys.wayang.api.Principal;
 import tech.kayys.wayang.api.Role;
 import tech.kayys.wayang.numu.NumuPrincipalResolver;
@@ -21,7 +22,8 @@ import tech.kayys.wayang.numu.NumuPrincipalResolver;
  *
  * <ul>
  * <li>{@code jwt} (default): tenant from the configurable claim (default {@code tenant_id}), user from {@code sub},
- * roles from the token groups; needs Quarkus OIDC.</li>
+ * roles from the token groups and optional explicit permissions from the configured permission claim;
+ * needs Quarkus OIDC.</li>
  * <li>{@code numu}: the bearer credential (JWT or personal access token) is validated by Numu identity and the
  * permissions are Numu's, resolved for the tenant named in the {@code X-Tenant} header (never trusted without a
  * membership check). Set {@code quarkus.oidc.enabled=false} in this mode, or OIDC rejects PATs first.</li>
@@ -47,6 +49,9 @@ public class Principals {
 
     @ConfigProperty(name = "wayang.auth.tenant-claim", defaultValue = "tenant_id")
     String tenantClaim;
+
+    @ConfigProperty(name = "wayang.auth.permission-claim", defaultValue = "wayang_permissions")
+    String permissionClaim;
 
     @Inject
     TenantGateConfig tenantGate;
@@ -117,6 +122,7 @@ public class Principals {
                 // not a Wayang role
             }
         }
-        return new Principal(String.valueOf(tenant), token.getSubject() == null ? token.getName() : token.getSubject(), roles);
+        Set<Permission> grants = JwtPermissionClaims.parse(token.getClaim(permissionClaim));
+        return new Principal(String.valueOf(tenant), token.getSubject() == null ? token.getName() : token.getSubject(), roles, grants);
     }
 }

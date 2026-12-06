@@ -1,7 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
+import 'package:wy_schema/wy_schema.dart';
 
-import '../../../providers/app_providers.dart';
+import '../../../providers/repository_provider.dart';
 import '../project_contents.dart';
 
 final projectsProvider = FutureProvider.autoDispose<List<Project>>((ref) {
