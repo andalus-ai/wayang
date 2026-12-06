@@ -37,6 +37,14 @@ public final class CapabilityPackRegistry {
                         throw new IllegalStateException("Duplicate capability pack id '" + pack.id() + "'");
                     }
                 });
+        Map<String, String> nodeOwners = new LinkedHashMap<>();
+        indexed.values().forEach(pack -> pack.nodeDescriptors().forEach(descriptor -> {
+            String previousOwner = nodeOwners.putIfAbsent(descriptor.typeId(), pack.id());
+            if (previousOwner != null) {
+                throw new IllegalStateException("Duplicate node type '" + descriptor.typeId()
+                        + "' contributed by capability packs '" + previousOwner + "' and '" + pack.id() + "'");
+            }
+        }));
         this.packs = Map.copyOf(indexed);
     }
 
@@ -125,7 +133,8 @@ public final class CapabilityPackRegistry {
             if (version != null && !SEMVER.matcher(version).matches()) {
                 throw new IllegalArgumentException("Capability-pack version must be semantic version");
             }
-            nodeDescriptors = List.copyOf(Objects.requireNonNull(nodeDescriptors, "nodeDescriptors"));
+            nodeDescriptors = Objects.requireNonNull(nodeDescriptors, "nodeDescriptors").stream()
+                    .sorted(Comparator.comparing(NodeDescriptor::typeId)).toList();
             java.util.Set<String> typeIds = new java.util.LinkedHashSet<>();
             for (NodeDescriptor descriptor : nodeDescriptors) {
                 Objects.requireNonNull(descriptor, "node descriptor");
