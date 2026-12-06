@@ -12,6 +12,7 @@ import '../secrets/models/oauth_connection.dart';
 import '../secrets/models/secret_meta.dart';
 import '../surfaces/models/surface_check.dart';
 import '../surfaces/models/surface_helper.dart';
+import 'package:wy_feedback_plugin/feedback/feedback_model.dart';
 import '../release/models/config_item.dart';
 import '../release/models/import_export.dart';
 import '../release/models/key_status.dart';
