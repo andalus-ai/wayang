@@ -12,6 +12,7 @@ import java.util.Optional;
 public final class InMemoryTenantKnowledgeSchemaApprovalStore implements TenantKnowledgeSchemaApprovalStore {
     private final int capacity;
     private final Map<Key, KnowledgeSchemaApprovalRequest> requests = new HashMap<>();
+    private final Map<Key, List<KnowledgeSchemaApprovalEvent>> events = new HashMap<>();
 
     public InMemoryTenantKnowledgeSchemaApprovalStore() {
         this(10_000);
@@ -33,6 +34,9 @@ public final class InMemoryTenantKnowledgeSchemaApprovalStore implements TenantK
         }
         if (requests.size() >= capacity) throw new RagException("approval request capacity exceeded");
         requests.put(key, request);
+        append(key, new KnowledgeSchemaApprovalEvent(request.tenantId(), request.requestId(),
+                KnowledgeSchemaApprovalEvent.Type.REQUESTED, request.requestedBy(), request.reason(), null,
+                request.status(), request.createdAt()));
     }
 
     @Override
@@ -83,6 +87,9 @@ public final class InMemoryTenantKnowledgeSchemaApprovalStore implements TenantK
                         ? KnowledgeSchemaApprovalRequest.Status.APPROVED : KnowledgeSchemaApprovalRequest.Status.PENDING;
         KnowledgeSchemaApprovalRequest updated = replace(current, status, decisions);
         requests.put(key, updated);
+        append(key, new KnowledgeSchemaApprovalEvent(updated.tenantId(), updated.requestId(),
+                KnowledgeSchemaApprovalEvent.Type.DECISION_RECORDED, decision.actor(), decision.reason(),
+                decision.outcome(), updated.status(), decision.decidedAt()));
         return updated;
     }
 
@@ -105,6 +112,8 @@ public final class InMemoryTenantKnowledgeSchemaApprovalStore implements TenantK
         }
         KnowledgeSchemaApprovalRequest updated = replace(current, KnowledgeSchemaApprovalRequest.Status.REVOKED, current.decisions());
         requests.put(key, updated);
+        append(key, new KnowledgeSchemaApprovalEvent(updated.tenantId(), updated.requestId(),
+                KnowledgeSchemaApprovalEvent.Type.REVOKED, actor, reason, null, updated.status(), at));
         return updated;
     }
 
@@ -116,8 +125,26 @@ public final class InMemoryTenantKnowledgeSchemaApprovalStore implements TenantK
         if (current.status() == KnowledgeSchemaApprovalRequest.Status.PENDING && !at.isBefore(current.expiresAt())) {
             current = replace(current, KnowledgeSchemaApprovalRequest.Status.EXPIRED, current.decisions());
             requests.put(key, current);
+            append(key, new KnowledgeSchemaApprovalEvent(current.tenantId(), current.requestId(),
+                    KnowledgeSchemaApprovalEvent.Type.EXPIRED, "system", "approval request expired", null,
+                    current.status(), at));
         }
         return current;
+    }
+
+    @Override
+    public synchronized List<KnowledgeSchemaApprovalEvent> history(String tenantId, String requestId, int limit) {
+        if (limit < 1 || limit > 500) throw new RagException("approval history limit must be between 1 and 500");
+        Key key = key(tenantId, requestId);
+        requiredRequest(key);
+        return events.getOrDefault(key, List.of()).stream().limit(limit).toList();
+    }
+
+    private void append(Key key, KnowledgeSchemaApprovalEvent event) {
+        List<KnowledgeSchemaApprovalEvent> current = new ArrayList<>(events.getOrDefault(key, List.of()));
+        current.add(event);
+        if (current.size() > 500) current.remove(0);
+        events.put(key, List.copyOf(current));
     }
 
     private KnowledgeSchemaApprovalRequest requiredRequest(Key key) {
