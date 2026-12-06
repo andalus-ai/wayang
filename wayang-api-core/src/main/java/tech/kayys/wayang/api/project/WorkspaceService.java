@@ -183,6 +183,16 @@ public final class WorkspaceService {
         pr.put("name", project.name());
         pr.put("description", project.description() == null ? "" : project.description());
         bundle.put("project", pr);
+        // Stable source identity is provenance, not an import target. It must not
+        // be used to select or overwrite a project in the receiving tenant.
+        Map<String, Object> provenance = new LinkedHashMap<>();
+        provenance.put("sourceTenantId", project.tenantId());
+        provenance.put("sourceProjectId", project.id());
+        provenance.put("inventoryStatus", "not-resolved");
+        provenance.put("capabilityPacks", List.of());
+        provenance.put("nodeDescriptors", List.of());
+        provenance.put("engineAdapters", List.of());
+        bundle.put("provenance", provenance);
         bundle.put("definitions", defs);
         bundle.put("triggers", trig);
         bundle.put("config", cfg);

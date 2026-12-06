@@ -19,7 +19,7 @@ class JwtPermissionClaimsTest {
 
     @Test
     void parsesOnlyExplicitWayangPermissionNames() {
-        assertEquals(Set.of(Permission.DEFINITION_READ, Permission.SECRET_MANAGE),
+        assertEquals(Set.of(Permission.DEFINITION_READ, Permission.KNOWLEDGE_SCHEMA_PUBLISH),
                 JwtPermissionClaims.parse(List.of("definition_read", "KNOWLEDGE_SCHEMA_PUBLISH")));
     }
 

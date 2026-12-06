@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:wy_core/utils/utils.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:wds/components/page_header.dart';
@@ -8,9 +9,10 @@ import 'package:wds/components/panel_section_label.dart';
 import 'package:wds/components/wds_surface.dart';
 import 'package:wds/show_toast.dart';
 
-import '../../../../packages/wy_core/lib/repository/repository_provider.dart';
+import '../../providers/api_config_provider.dart';
+import '../../providers/repository_provider.dart';
 import '../api/api_client.dart';
-import '../../../../packages/wy_schema/lib/definitions/definition/node_catalog_entry.dart';
+import 'package:wy_schema/wy_schema.dart';
 import '../projects/provider/project_provider.dart';
 import '../release/models/import_export.dart';
 import '../release/models/release_form.dart';
@@ -168,11 +170,23 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
     if (!dry) {
       final warnings = applyWarnings(_options);
       if (warnings.isNotEmpty) {
-        final ok = await showConfirmDialog(context,
-            title: 'Apply this import?',
-            message: warnings.join('\n'),
-            confirmLabel: 'Apply',
-            destructive: true);
+        final ok = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('Apply this import?'),
+            content: Text(warnings.join('\\n')),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text('Apply'),
+              ),
+            ],
+          ),
+        ) ?? false;
         if (!ok || !mounted) return;
       }
     }
@@ -212,7 +226,7 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
   @override
   Widget build(BuildContext context) {
     final projects = ref.watch(projectsProvider);
-    final list = projects.valueOrNull ?? const <Project>[];
+    final list = projects.value ?? const <Project>[];
     return Padding(
       padding: const EdgeInsets.all(20),
       child: ListView(

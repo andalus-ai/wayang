@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../../studio/lib/core/theme.dart';
+import 'package:wy_core/wy_core.dart';
 
 /// The element types Wayang executes. [wireName] is exactly the server's `ElementType` name, so a document
 /// round-trips without translation; the palette's labels, categories and config schemas come from the server's

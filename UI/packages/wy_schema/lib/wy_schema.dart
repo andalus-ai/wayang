@@ -10,4 +10,5 @@ export 'definitions/definition/stored_definition.dart';
 export 'definitions/definition/validation_item.dart';
 export 'definitions/definition/validation_report.dart';
 export 'definitions/field_mapping_model.dart';
+export 'definitions/json_copy.dart';
 export 'definitions/node_test_model.dart';

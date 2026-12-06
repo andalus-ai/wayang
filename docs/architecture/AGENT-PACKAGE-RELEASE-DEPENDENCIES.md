@@ -104,6 +104,21 @@ The REST runtime configures a filesystem `ReleaseArchiveStore` alongside the JDB
 
 The first backend is local filesystem only. S3/object storage, replicated storage, archive reference accounting, orphan reconciliation, retention policies and garbage collection are not implemented. Archive GC must not be added until all release/archive ownership classes and an atomic claim/final-check protocol exist.
 
+## M1.10.7 release archive ownership ledger
+
+The JDBC release-record transaction now registers the ZIP digest in `wayang_release_archive_object` and retains it in `wayang_release_archive_reference` under the stable `release` owner identity. The object row is content-addressed and shared by multiple releases with identical ZIP bytes; each release has its own owner reference.
+
+- Release metadata, Agent Package references, archive object registration and the release's archive reference commit in one database transaction.
+- Schema initialization backfills archive objects and release-owner references for release records created before this ledger existed.
+- The archive owner key is the canonical tenant/project/release tuple, so legacy releases are retained without requiring a database-specific digest extension.
+- Replaying the same release ID is idempotent and verifies the complete one-digest archive reference set; it does not silently repair a missing or changed reference.
+- The archive reference survives release retirement. Retirement currently blocks downloads and releases Agent Package dependency references, but it does not delete archive bytes or release the archive owner.
+- The ledger is metadata/ownership bookkeeping only. It does not prove that the filesystem object exists; downloads still verify the actual bytes against the release record digest.
+- A failed database commit after filesystem publication can leave an unreferenced immutable file. Such files are not deleted automatically.
+- No archive deletion, owner release, orphan reconciliation, grace-period candidate query or garbage collector is implemented.
+
+The reference ledger is intentionally introduced before deletion. Future purge/GC must define every owner class, verify storage availability and integrity, and use an atomic claim/final-check protocol so a concurrent retain cannot race with object deletion. Retired release history alone is not a sufficient deletion policy.
+
 ## Deliberate boundaries
 
 - Installed packages not explicitly declared are excluded.

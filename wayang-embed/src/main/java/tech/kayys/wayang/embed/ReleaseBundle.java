@@ -16,6 +16,19 @@ public final class ReleaseBundle {
     public record Definition(String kind, String id, int version, Map<String, Object> document) {
     }
 
+    public record CapabilityPack(String id, String version) {}
+    public record NodeDescriptorRequirement(String typeId, String descriptorVersion, String capabilityPack, String capabilityPackVersion) {}
+    public record EngineAdapterRequirement(String id, String version) {}
+    public record Provenance(String sourceTenantId, String sourceProjectId, String inventoryStatus,
+            List<CapabilityPack> capabilityPacks, List<NodeDescriptorRequirement> nodeDescriptors,
+            List<EngineAdapterRequirement> engineAdapters) {
+        public Provenance {
+            capabilityPacks = List.copyOf(capabilityPacks);
+            nodeDescriptors = List.copyOf(nodeDescriptors);
+            engineAdapters = List.copyOf(engineAdapters);
+        }
+    }
+
     /** A trigger a release carries: a webhook route {@code /hooks/<id>} or a poll loop. Only enabled triggers are kept. */
     public record Trigger(String id, String kind, String processId, Map<String, Object> config) {
 
@@ -53,9 +66,10 @@ public final class ReleaseBundle {
     private final List<String> requiredSecrets;
     private final List<String> requiredConfig;
     private final String sha256;
+    private final Provenance provenance;
 
     private ReleaseBundle(String name, List<Definition> defs, List<Trigger> triggers, Map<String, String> config, List<String> secrets,
-            List<String> cfgNames, String sha) {
+            List<String> cfgNames, String sha, Provenance provenance) {
         this.name = name;
         this.triggers = List.copyOf(triggers);
         this.definitions = List.copyOf(defs);
@@ -63,6 +77,7 @@ public final class ReleaseBundle {
         this.requiredSecrets = List.copyOf(secrets);
         this.requiredConfig = List.copyOf(cfgNames);
         this.sha256 = sha;
+        this.provenance = provenance;
     }
 
     public String name() {
@@ -95,6 +110,9 @@ public final class ReleaseBundle {
         return sha256;
     }
 
+    /** Optional provenance; absent in legacy workspace/v1 bundles. */
+    public Provenance provenance() { return provenance; }
+
     public static ReleaseBundle parse(String json) {
         Object root;
         try {
@@ -105,6 +123,7 @@ public final class ReleaseBundle {
         if (!(root instanceof Map<?, ?> m) || !"wayang.workspace".equals(m.get("format")) || !(m.get("formatVersion") instanceof Number v) || v.intValue() != 1) {
             throw new IllegalArgumentException("The release bundle is not a wayang.workspace bundle of format version 1");
         }
+        Provenance provenance = parseProvenance(m.get("provenance"));
         List<Definition> defs = new ArrayList<>();
         if (m.get("definitions") instanceof List<?> l) {
             for (Object o : l) {
@@ -204,7 +223,7 @@ public final class ReleaseBundle {
         }
         String name = m.get("project") instanceof Map<?, ?> p && p.get("name") instanceof String s ? s : "release";
         String sha = m.get("integrity") instanceof Map<?, ?> i && i.get("sha256") instanceof String s ? s : "";
-        return new ReleaseBundle(name, defs, triggers, cfg, secrets, cfgNames, sha);
+        return new ReleaseBundle(name, defs, triggers, cfg, secrets, cfgNames, sha, provenance);
     }
 
     /** The {@code model} of every agent: AGENT definitions, and agents written inline in a process node. */
@@ -228,6 +247,70 @@ public final class ReleaseBundle {
             m.values().forEach(v -> inlineAgents(v, out));
         } else if (o instanceof List<?> l) {
             l.forEach(v -> inlineAgents(v, out));
+        }
+    }
+
+
+    private static Provenance parseProvenance(Object raw) {
+        if (raw == null) return null; // backwards-compatible workspace/v1
+        if (!(raw instanceof Map<?, ?> m)
+                || !(m.get("sourceTenantId") instanceof String tenant) || tenant.isBlank()
+                || !(m.get("sourceProjectId") instanceof String project) || project.isBlank()
+                || !(m.get("inventoryStatus") instanceof String status)
+                || !List.of("resolved", "partial", "not-resolved").contains(status)) {
+            throw new IllegalArgumentException("Workspace provenance identity or inventoryStatus is malformed");
+        }
+        List<CapabilityPack> packs = new ArrayList<>();
+        for (Object item : list(m.get("capabilityPacks"), "capabilityPacks")) {
+            if (!(item instanceof Map<?, ?> x) || !(x.get("id") instanceof String id)
+                    || !id.matches("[a-z][a-z0-9]*(?:[.-][a-z0-9]+)+")
+                    || !(x.get("version") instanceof String version) || !semver(version)) {
+                throw new IllegalArgumentException("A capability pack provenance entry is malformed");
+            }
+            packs.add(new CapabilityPack(id, version));
+        }
+        List<NodeDescriptorRequirement> nodes = new ArrayList<>();
+        for (Object item : list(m.get("nodeDescriptors"), "nodeDescriptors")) {
+            if (!(item instanceof Map<?, ?> x) || !(x.get("typeId") instanceof String typeId)
+                    || !typeId.matches("[a-z][a-z0-9.-]*/[a-z][a-z0-9.-]*")
+                    || !(x.get("descriptorVersion") instanceof String version) || !semver(version)
+                    || !(x.get("capabilityPack") instanceof String pack) || !pack.matches("[a-z][a-z0-9.-]{0,63}")
+                    || !(x.get("capabilityPackVersion") instanceof String packVersion) || !semver(packVersion)) {
+                throw new IllegalArgumentException("A node descriptor provenance entry is malformed");
+            }
+            nodes.add(new NodeDescriptorRequirement(typeId, version, pack, packVersion));
+        }
+        List<EngineAdapterRequirement> adapters = new ArrayList<>();
+        for (Object item : list(m.get("engineAdapters"), "engineAdapters")) {
+            if (!(item instanceof Map<?, ?> x) || !(x.get("id") instanceof String id)
+                    || !id.matches("[a-z][a-z0-9]*(?:[.-][a-z0-9]+)+")
+                    || !(x.get("version") instanceof String version) || !semver(version)) {
+                throw new IllegalArgumentException("An engine adapter provenance entry is malformed");
+            }
+            adapters.add(new EngineAdapterRequirement(id, version));
+        }
+        requireUnique(packs.stream().map(CapabilityPack::id).toList(), "capability pack");
+        requireUnique(nodes.stream().map(NodeDescriptorRequirement::typeId).toList(), "node descriptor");
+        requireUnique(adapters.stream().map(EngineAdapterRequirement::id).toList(), "engine adapter");
+        if (status.equals("resolved") && packs.isEmpty() && nodes.isEmpty() && adapters.isEmpty()) {
+            throw new IllegalArgumentException("Resolved workspace provenance must contain a resolved capability, node or adapter");
+        }
+        return new Provenance(tenant, project, status, packs, nodes, adapters);
+    }
+
+    private static List<?> list(Object value, String field) {
+        if (value == null) return List.of();
+        if (value instanceof List<?> list) return list;
+        throw new IllegalArgumentException("Workspace provenance " + field + " must be an array");
+    }
+
+    private static boolean semver(String value) {
+        return value.matches("(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(?:-[0-9A-Za-z.-]+)?(?:\\+[0-9A-Za-z.-]+)?");
+    }
+
+    private static void requireUnique(List<String> ids, String field) {
+        if (new java.util.HashSet<>(ids).size() != ids.size()) {
+            throw new IllegalArgumentException("Duplicate " + field + " provenance entry");
         }
     }
 

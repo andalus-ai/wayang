@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:wayang_studio/core/theme.dart';
-import 'package:wayang_studio/design_system/semantic_colors.dart';
+import 'package:wy_core/theme/theme.dart';
+import 'package:wy_core/theme/semantic_colors.dart';
 
 void main() {
   // These tests exercise theme semantics, not external font delivery.

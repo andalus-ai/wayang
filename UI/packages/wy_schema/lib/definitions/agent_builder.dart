@@ -4,6 +4,15 @@ import 'package:material_ui/material_ui.dart';
 
 const _json = JsonEncoder.withIndent('  ');
 
+/// A Wayang-managed MCP endpoint offered as a convenience when authoring an agent.
+/// This is endpoint metadata only; it does not imply connectivity or authorization.
+class McpServerChoice {
+  const McpServerChoice({required this.id, required this.title, required this.endpoint});
+  final String id;
+  final String title;
+  final String endpoint;
+}
+
 /// Form view of an agent definition. The JSON text stays the source of truth: every edit rewrites it (unknown keys are kept), and a change made
 /// elsewhere (opening another agent, the JSON view) is picked up. The server validates; the hints here only come earlier.
 class AgentBuilder extends StatefulWidget {
@@ -15,7 +24,8 @@ class AgentBuilder extends StatefulWidget {
       this.loadReusable,
       this.loadSkillIds,
       this.loadSkillRequirements,
-      this.loadToolTypes});
+      this.loadToolTypes,
+      this.loadMcpServers});
   final TextEditingController controller;
 
   /// Edit a skill (name, markdown instructions, tools) instead of an agent.
@@ -27,6 +37,9 @@ class AgentBuilder extends StatefulWidget {
 
   /// The tool types the server offers; null (or a failure) falls back to the types this Studio knows.
   final Future<List<ToolTypeInfo>> Function()? loadToolTypes;
+
+  /// Saved Wayang MCP endpoints, offered as URL shortcuts; null keeps manual entry only.
+  final Future<List<McpServerChoice>> Function()? loadMcpServers;
 
   /// Ids of the skills that exist, offered as one-tap suggestions in the agent form; null hides them.
   final Future<List<String>> Function()? loadSkillIds;
@@ -45,11 +58,13 @@ class _AgentBuilderState extends State<AgentBuilder> {
   List<ToolTypeInfo> _types = fallbackToolTypes();
   String? _requirementsCacheKey;
   Future<Map<String, List<String>>>? _requirementsCache;
+  Future<List<McpServerChoice>>? _mcpServersFuture;
 
   @override
   void initState() {
     super.initState();
     widget.controller.addListener(_onController);
+    _mcpServersFuture = widget.loadMcpServers?.call();
     final load = widget.loadToolTypes;
     if (load != null) {
       load().then((v) {
@@ -969,6 +984,65 @@ class _AgentBuilderState extends State<AgentBuilder> {
           const SizedBox(height: 10),
           _field('mcp-${tool.name}-url', tool.config['url'], 'MCP endpoint URL',
               (v) => changeConfig(url: v)),
+          if (_mcpServersFuture != null)
+            FutureBuilder<List<McpServerChoice>>(
+              future: _mcpServersFuture,
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const Padding(
+                    padding: EdgeInsets.only(bottom: 8),
+                    child: LinearProgressIndicator(minHeight: 2),
+                  );
+                }
+                if (snapshot.hasError) {
+                  return const Padding(
+                    padding: EdgeInsets.only(bottom: 8),
+                    child: Text(
+                      'Saved MCP servers could not be loaded. Enter the endpoint URL manually.',
+                      style: TextStyle(fontSize: 11, color: AppColors.warning),
+                    ),
+                  );
+                }
+                final servers = snapshot.data ?? const <McpServerChoice>[];
+                if (servers.isEmpty) {
+                  return const Padding(
+                    padding: EdgeInsets.only(bottom: 8),
+                    child: Text(
+                      'No saved MCP servers are available. You can still enter any remote MCP endpoint above.',
+                      style: TextStyle(fontSize: 11, color: AppColors.textMutedDark),
+                    ),
+                  );
+                }
+                final currentUrl = tool.config['url'] is String ? tool.config['url'] as String : '';
+                final selected = servers.any((server) => server.endpoint == currentUrl)
+                    ? currentUrl
+                    : null;
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: DropdownButtonFormField<String>(
+                    key: ValueKey('mcp-${tool.name}-saved-server'),
+                    value: selected,
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                      labelText: 'Or use a saved Wayang MCP server',
+                      helperText: 'Selecting one fills its endpoint URL only.',
+                      isDense: true,
+                      border: OutlineInputBorder(),
+                    ),
+                    items: [
+                      for (final server in servers)
+                        DropdownMenuItem(
+                          value: server.endpoint,
+                          child: Text('${server.title.isEmpty ? server.id : server.title} · ${server.id}', overflow: TextOverflow.ellipsis),
+                        ),
+                    ],
+                    onChanged: (url) {
+                      if (url != null) changeConfig(url: url);
+                    },
+                  ),
+                );
+              },
+            ),
           DropdownButtonFormField<String>(
             key: ValueKey('mcp-${tool.name}-operation'),
             value: operation == 'listTools' ? 'listTools' : 'callTool',
