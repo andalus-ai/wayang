@@ -1,0 +1,122 @@
+package tech.kayys.wayang.rag;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+
+import org.junit.jupiter.api.Test;
+
+class KnowledgeSchemaApprovalServiceTest {
+    private static final Instant NOW = Instant.parse("2026-12-06T10:00:00Z");
+
+    @Test
+    void approvalRequiresQuorumFromIndependentActorsAndBindsExactSchemaDigest() {
+        var registry = registry();
+        var schema = schema("1.0");
+        registry.register("tenant-a", schema);
+        var service = service(registry, new InMemoryTenantKnowledgeSchemaApprovalStore(),
+                new KnowledgeSchemaApprovalPolicy(2, true));
+        var request = service.request("tenant-a", "example.graph", "1.0", "author", "review schema",
+                NOW.plusSeconds(3600));
+
+        assertEquals(KnowledgeSchemaFingerprint.sha256(schema), request.schemaDigest());
+        assertEquals(KnowledgeSchemaApprovalRequest.Status.PENDING, request.status());
+        var first = service.decide("tenant-a", request.requestId(), "reviewer-a",
+                KnowledgeSchemaApprovalDecision.Outcome.APPROVE, "looks good");
+        assertEquals(1, first.approvalCount());
+        assertEquals(KnowledgeSchemaApprovalRequest.Status.PENDING, first.status());
+        var approved = service.decide("tenant-a", request.requestId(), "reviewer-b",
+                KnowledgeSchemaApprovalDecision.Outcome.APPROVE, "approved");
+        assertEquals(KnowledgeSchemaApprovalRequest.Status.APPROVED, approved.status());
+        assertEquals(2, approved.approvalCount());
+    }
+
+    @Test
+    void requesterCannotDecideAndEachApproverHasOneImmutableDecision() {
+        var registry = registry();
+        registry.register("tenant-a", schema("1.0"));
+        var service = service(registry, new InMemoryTenantKnowledgeSchemaApprovalStore(),
+                new KnowledgeSchemaApprovalPolicy(2, true));
+        var request = service.request("tenant-a", "example.graph", "1.0", "author", "review",
+                NOW.plusSeconds(3600));
+
+        assertThrows(RagException.class, () -> service.decide("tenant-a", request.requestId(), "author",
+                KnowledgeSchemaApprovalDecision.Outcome.APPROVE, "self approve"));
+        service.decide("tenant-a", request.requestId(), "reviewer",
+                KnowledgeSchemaApprovalDecision.Outcome.APPROVE, "approve");
+        assertThrows(RagException.class, () -> service.decide("tenant-a", request.requestId(), "reviewer",
+                KnowledgeSchemaApprovalDecision.Outcome.REJECT, "change my mind"));
+    }
+
+    @Test
+    void rejectionAndExpiryAreTerminalAndTenantScoped() {
+        var registry = registry();
+        registry.register("tenant-a", schema("1.0"));
+        var store = new InMemoryTenantKnowledgeSchemaApprovalStore();
+        var service = service(registry, store, KnowledgeSchemaApprovalPolicy.singleApprover());
+        var rejected = service.request("tenant-a", "example.graph", "1.0", "author", "review",
+                NOW.plusSeconds(3600));
+        var result = service.decide("tenant-a", rejected.requestId(), "reviewer",
+                KnowledgeSchemaApprovalDecision.Outcome.REJECT, "breaking change");
+        assertEquals(KnowledgeSchemaApprovalRequest.Status.REJECTED, result.status());
+        assertThrows(RagException.class, () -> service.decide("tenant-a", rejected.requestId(), "reviewer-2",
+                KnowledgeSchemaApprovalDecision.Outcome.APPROVE, "too late"));
+
+        var expiring = service.request("tenant-a", "example.graph", "1.0", "author", "second review",
+                NOW.plusSeconds(10));
+        var expired = store.expire("tenant-a", expiring.requestId(), NOW.plusSeconds(10));
+        assertEquals(KnowledgeSchemaApprovalRequest.Status.EXPIRED, expired.status());
+        assertTrue(service.find("tenant-b", expiring.requestId()).isEmpty());
+        assertThrows(RagException.class, () -> service.request("tenant-b", "example.graph", "1.0", "author",
+                "foreign tenant", NOW.plusSeconds(3600)));
+    }
+
+    @Test
+    void revocationIsExplicitAndApprovalExpiryMustBeFuture() {
+        var registry = registry();
+        registry.register("tenant-a", schema("1.0"));
+        var service = service(registry, new InMemoryTenantKnowledgeSchemaApprovalStore(),
+                KnowledgeSchemaApprovalPolicy.singleApprover());
+        assertThrows(RagException.class, () -> service.request("tenant-a", "example.graph", "1.0", "author",
+                "expired at creation", NOW));
+        var request = service.request("tenant-a", "example.graph", "1.0", "author", "review",
+                NOW.plusSeconds(3600));
+        service.decide("tenant-a", request.requestId(), "reviewer",
+                KnowledgeSchemaApprovalDecision.Outcome.APPROVE, "approved");
+        var revoked = service.revoke("tenant-a", request.requestId(), "governor", "withdraw approval");
+        assertEquals(KnowledgeSchemaApprovalRequest.Status.REVOKED, revoked.status());
+    }
+
+    private static KnowledgeSchemaApprovalService service(TenantKnowledgeSchemaRegistry registry,
+            TenantKnowledgeSchemaApprovalStore store, KnowledgeSchemaApprovalPolicy policy) {
+        return new KnowledgeSchemaApprovalService(registry, store, Clock.fixed(NOW, ZoneOffset.UTC), policy);
+    }
+
+    private static TenantKnowledgeSchemaRegistry registry() {
+        return new TenantKnowledgeSchemaRegistry() {
+            private final Map<String, KnowledgeSchema> schemas = new java.util.HashMap<>();
+            @Override public void register(String tenantId, KnowledgeSchema schema) {
+                schemas.put(tenantId + "|" + schema.schemaId() + "|" + schema.version(), schema);
+            }
+            @Override public void register(KnowledgeSchema schema) { throw new UnsupportedOperationException(); }
+            @Override public Optional<KnowledgeSchema> find(String tenantId, String schemaId, String version) {
+                return Optional.ofNullable(schemas.get(tenantId + "|" + schemaId + "|" + version));
+            }
+            @Override public java.util.List<KnowledgeSchema> versions(String tenantId, String schemaId) {
+                return schemas.entrySet().stream().filter(e -> e.getKey().startsWith(tenantId + "|"))
+                        .map(Map.Entry::getValue).filter(s -> s.schemaId().equals(schemaId)).toList();
+            }
+        };
+    }
+
+    private static KnowledgeSchema schema(String version) {
+        return new KnowledgeSchema("example.graph", version, Set.of("Organization"),
+                Map.of("RELATED_TO", new RelationshipTypeDefinition("RELATED_TO",
+                        Set.of("Organization"), Set.of("Organization"))));
+    }
+}
