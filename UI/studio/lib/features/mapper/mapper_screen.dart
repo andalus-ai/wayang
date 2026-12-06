@@ -8,7 +8,7 @@ import 'package:wds/components/section_header.dart';
 import 'package:wds/components/wds_button.dart';
 import 'package:wds/components/wds_surface.dart';
 
-import '../../../../packages/wy_core/lib/repository/repository_provider.dart';
+import '../../providers/repository_provider.dart';
 import '../api/api_client.dart';
 import 'field_mapping_builder.dart';
 import 'pipeline_builder.dart';

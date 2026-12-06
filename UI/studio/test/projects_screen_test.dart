@@ -4,9 +4,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:wayang_studio/features/api/api_client.dart';
 import 'package:wayang_studio/features/studio/wayang_repository.dart';
 import 'package:wayang_studio/features/projects/projects_screen.dart';
-import 'package:wayang_studio/design_system/wds.dart';
-import 'package:wayang_studio/models/wayang.dart';
-import 'package:wayang_studio/providers/app_providers.dart';
+import 'package:wds/wds.dart';
+import 'package:wy_schema/wy_schema.dart';
+import 'package:wayang_studio/providers/repository_provider.dart';
+import 'package:wayang_studio/features/projects/provider/project_provider.dart';
+import 'package:wayang_studio/providers/navigation_provider.dart';
+import 'package:wayang_studio/features/studio/studio_provider.dart';
 
 /// A repository that never touches the network: it keeps projects in memory and records what the screen asked for.
 class _FakeRepo extends WayangRepository {
