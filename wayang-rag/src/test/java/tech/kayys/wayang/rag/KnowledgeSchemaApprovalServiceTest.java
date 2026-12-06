@@ -71,6 +71,8 @@ class KnowledgeSchemaApprovalServiceTest {
                 NOW.plusSeconds(10));
         var expired = store.expire("tenant-a", expiring.requestId(), NOW.plusSeconds(10));
         assertEquals(KnowledgeSchemaApprovalRequest.Status.EXPIRED, expired.status());
+        assertEquals(KnowledgeSchemaApprovalEvent.Type.EXPIRED,
+                store.history("tenant-a", expiring.requestId(), 20).get(1).type());
         assertTrue(service.find("tenant-b", expiring.requestId()).isEmpty());
         assertThrows(RagException.class, () -> service.request("tenant-b", "example.graph", "1.0", "author",
                 "foreign tenant", NOW.plusSeconds(3600)));
@@ -90,6 +92,11 @@ class KnowledgeSchemaApprovalServiceTest {
                 KnowledgeSchemaApprovalDecision.Outcome.APPROVE, "approved");
         var revoked = service.revoke("tenant-a", request.requestId(), "governor", "withdraw approval");
         assertEquals(KnowledgeSchemaApprovalRequest.Status.REVOKED, revoked.status());
+        var history = service.history("tenant-a", request.requestId(), 20);
+        assertEquals(3, history.size());
+        assertEquals(KnowledgeSchemaApprovalEvent.Type.REVOKED, history.get(2).type());
+        assertEquals("governor", history.get(2).actor());
+        assertEquals("withdraw approval", history.get(2).reason());
     }
 
     private static KnowledgeSchemaApprovalService service(TenantKnowledgeSchemaRegistry registry,
