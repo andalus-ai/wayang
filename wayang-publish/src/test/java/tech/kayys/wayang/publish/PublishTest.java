@@ -166,6 +166,30 @@ class PublishTest {
     }
 
     @Test
+    @SuppressWarnings("unchecked")
+    void releaseManifestCarriesResolvedWorkspaceProvenance() {
+        Map<String, Object> source = (Map<String, Object>) Json.read(bundle(false, false, "Provenance"));
+        source.put("provenance", Map.of(
+                "sourceTenantId", "tenant-a",
+                "sourceProjectId", "project-a",
+                "inventoryStatus", "resolved",
+                "capabilityPacks", List.of(Map.of("id", "acme.agent", "version", "1.2.0")),
+                "nodeDescriptors", List.of(Map.of("typeId", "wayang.agent/chat", "descriptorVersion", "2.1.0",
+                        "capabilityPack", "agent", "capabilityPackVersion", "1.2.0")),
+                "engineAdapters", List.of(Map.of("id", "andalus.gamelan", "version", "0.9.0"))));
+        var generated = Publisher.generate(Json.write(source), OPTS);
+        Map<?, ?> manifest = (Map<?, ?>) Json.read(text(generated, "src/main/resources/wayang/release-manifest.json"));
+        Map<?, ?> releaseSource = (Map<?, ?>) manifest.get("source");
+        Map<?, ?> provenance = (Map<?, ?>) releaseSource.get("provenance");
+        assertEquals("tenant-a", provenance.get("sourceTenantId"));
+        assertEquals("project-a", provenance.get("sourceProjectId"));
+        assertEquals(List.of(Map.of("id", "acme.agent", "version", "1.2.0")), provenance.get("capabilityPacks"));
+        assertEquals(List.of(Map.of("id", "andalus.gamelan", "version", "0.9.0")), provenance.get("engineAdapters"));
+        assertFalse(manifest.containsKey("unresolvedContractInputs") &&
+                ((Map<?, ?>) manifest.get("unresolvedContractInputs")).containsKey("tenantAndProjectIds"));
+    }
+
+    @Test
     void projectDependencyGraphIsDeterministicForTheSamePublishedDesign() {
         var first = Publisher.generate(bundle(true, true, "Stable"), OPTS);
         var second = Publisher.generate(bundle(true, true, "Stable"), OPTS);

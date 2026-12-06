@@ -328,3 +328,14 @@ The initial implementation deliberately reports contract inputs that the current
 **Remaining M1.6 work:** extend the workspace/export contract to carry tenant/project identity, pack IDs and exact versions, node type IDs and descriptor versions, and engine adapter requirements; validate these against trusted registries; add a signature/provenance policy for the complete release envelope; reconcile Gamelan/Quarkus target metadata; and test end-to-end reproducibility and tamper detection across all release files. Maven external dependency mediation, provenance and checksums also remain a separate gap documented in [release artifact resolution](release-artifact-resolution.md).
 
 The next M1.6 iteration should close the missing source-contract inputs before M2 starts; this PR is the first implementation seam, not completion of M1.6.
+
+
+## 13. M1.6.2 — workspace provenance contract
+
+**Source identity and typed inventory schema implemented; trusted inventory resolution remains pending.**
+
+Workspace exports include an optional `provenance` object containing source tenant/project identity and typed arrays for capability-pack versions, node descriptor versions (including owning pack/version), and engine adapter versions. The fields are an additive extension to `wayang.workspace/v1`; legacy v1 bundles remain accepted. Import does not use source identity as a destination selector or authorization claim.
+
+The export service currently emits `inventoryStatus: not-resolved` with empty inventory arrays because there is not yet a trusted bridge from selected Studio capability manifests to server-side node and engine registries. The release parser validates the schema, SemVer values and duplicate identifiers; the generated `wayang.release-manifest/v1` binds any supplied provenance.
+
+**Remaining:** implement trusted resolution of project-selected packs and referenced node descriptors, resolve engine adapters against runtime registrations, distinguish complete from partial inventories, and reject release publication when required runtime inputs are unresolved. Do not treat an empty unresolved inventory as a minimal dependency set.
