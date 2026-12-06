@@ -65,6 +65,9 @@ public final class InMemoryTenantKnowledgeSchemaApprovalStore implements TenantK
         if (current.status() == KnowledgeSchemaApprovalRequest.Status.PENDING && !at.isBefore(current.expiresAt())) {
             KnowledgeSchemaApprovalRequest expired = replace(current, KnowledgeSchemaApprovalRequest.Status.EXPIRED, current.decisions());
             requests.put(key, expired);
+            append(key, new KnowledgeSchemaApprovalEvent(expired.tenantId(), expired.requestId(),
+                    KnowledgeSchemaApprovalEvent.Type.EXPIRED, "system", "approval request expired", null,
+                    expired.status(), at));
             return expired;
         }
         if (current.status() != KnowledgeSchemaApprovalRequest.Status.PENDING) {
