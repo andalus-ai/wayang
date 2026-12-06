@@ -21,6 +21,21 @@ public final class KnowledgeSchemaGovernanceService {
         this.clock = java.util.Objects.requireNonNull(clock, "clock");
     }
 
+    /** Registers an immutable version in the authenticated tenant namespace. */
+    public void register(String tenantId, KnowledgeSchema schema) {
+        registry.register(required(tenantId, "tenantId"), java.util.Objects.requireNonNull(schema, "schema"));
+    }
+
+    /** Lists exact registered versions for one tenant and schema. */
+    public List<KnowledgeSchema> versions(String tenantId, String schemaId) {
+        return registry.versions(required(tenantId, "tenantId"), required(schemaId, "schemaId"));
+    }
+
+    /** Resolves an exact registered version; no latest-version fallback is provided. */
+    public Optional<KnowledgeSchema> schema(String tenantId, String schemaId, String version) {
+        return registry.find(required(tenantId, "tenantId"), required(schemaId, "schemaId"), required(version, "version"));
+    }
+
     /**
      * Publishes an exact registered version. The first publication has no base;
      * subsequent publications must name an explicit published version to compare.
