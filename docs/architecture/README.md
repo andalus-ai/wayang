@@ -14,6 +14,7 @@
 | Current release behavior and user-facing release contract | [From Design to Release](../RELEASE.md) | Implemented release targets, API, generated artifacts, commands, secrets and verification caveats |
 | Current extension-to-release implementation gaps | [Extension and Release Contract Audit](EXTENSION-RELEASE-CONTRACT-AUDIT.md) | Source-backed inventory of existing registries, locks, publisher integration gaps and migration constraints |
 | Current artifact resolver implementation | [Release Artifact Resolution](release-artifact-resolution.md) | Existing component-to-artifact mapping, artifact lock and generated POM/SBOM verification |
+| End-to-end implementation gaps | [Studio-to-Release Implementation Audit](STUDIO-TO-RELEASE-IMPLEMENTATION-AUDIT.md) | Source-backed trace of Flutter contributions, Java contracts, runtime registries and publisher/artifact locks |
 | Agent tools, skills and generated agent runtime | [Agent Tools, Skills and Release](AGENT-TOOLS-SKILLS-AND-RELEASE.md) | Agent-specific contribution discovery, tool/skill binding and release behavior |
 | Runtime management protocol and adapters | [Runtime management client](runtime-management-client.md) and [runtime management host](runtime-management-host.md) | Runtime registration/management contracts and their implementation boundaries |
 
@@ -25,6 +26,7 @@
 - **Flutter contribution loading:** read Studio Capability Manifest and Composable Plugins and Production Release Architecture.
 - **Agent tools, skills or Andalus integration:** read Agent Tools, Skills and Release plus the ownership guidance in Multi-Mode Platform Architecture.
 - **Runtime registration or Console integration:** read the runtime-management contracts and the Studio-to-generated-application lifecycle.
+- **Cross-layer contribution mapping or end-to-end release changes:** read Studio-to-Release Implementation Audit before changing any registry, provider SPI, node catalog or publisher dependency selection.
 
 ## 3. Existing module ownership — extend before adding
 
