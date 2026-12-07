@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import tech.kayys.wayang.runtime.json.Json;
 
@@ -23,13 +24,29 @@ public final class ReleaseBundle {
     public record CapabilityPack(String id, String version) {}
     public record NodeDescriptorRequirement(String typeId, String descriptorVersion, String capabilityPack, String capabilityPackVersion) {}
     public record EngineAdapterRequirement(String id, String version) {}
+    public record DefinitionRequirement(String selector, List<String> nodeTypeIds,
+            List<String> engineAdapterIds, List<String> componentRoots) {
+        public DefinitionRequirement {
+            nodeTypeIds = List.copyOf(nodeTypeIds);
+            engineAdapterIds = List.copyOf(engineAdapterIds);
+            componentRoots = List.copyOf(componentRoots);
+        }
+    }
     public record Provenance(String sourceTenantId, String sourceProjectId, String inventoryStatus,
             List<CapabilityPack> capabilityPacks, List<NodeDescriptorRequirement> nodeDescriptors,
-            List<EngineAdapterRequirement> engineAdapters) {
+            List<EngineAdapterRequirement> engineAdapters, List<DefinitionRequirement> definitionRequirements) {
         public Provenance {
             capabilityPacks = List.copyOf(capabilityPacks);
             nodeDescriptors = List.copyOf(nodeDescriptors);
             engineAdapters = List.copyOf(engineAdapters);
+            definitionRequirements = List.copyOf(definitionRequirements);
+        }
+
+        /** Backwards-compatible constructor for provenance without per-definition attribution. */
+        public Provenance(String sourceTenantId, String sourceProjectId, String inventoryStatus,
+                List<CapabilityPack> capabilityPacks, List<NodeDescriptorRequirement> nodeDescriptors,
+                List<EngineAdapterRequirement> engineAdapters) {
+            this(sourceTenantId, sourceProjectId, inventoryStatus, capabilityPacks, nodeDescriptors, engineAdapters, List.of());
         }
     }
 
@@ -70,11 +87,12 @@ public final class ReleaseBundle {
     private final Map<String, String> config;
     private final List<String> requiredSecrets;
     private final List<String> requiredConfig;
+    private final List<String> requiredRuntimeComponents;
     private final String sha256;
     private final Provenance provenance;
 
     private ReleaseBundle(String name, List<Definition> defs, List<TypedDefinition> typedDefs, List<Trigger> triggers,
-            Map<String, String> config, List<String> secrets, List<String> cfgNames, String sha, Provenance provenance) {
+            Map<String, String> config, List<String> secrets, List<String> cfgNames, List<String> runtimeComponents, String sha, Provenance provenance) {
         this.name = name;
         this.triggers = List.copyOf(triggers);
         this.definitions = List.copyOf(defs);
@@ -82,6 +100,7 @@ public final class ReleaseBundle {
         this.config = Map.copyOf(config);
         this.requiredSecrets = List.copyOf(secrets);
         this.requiredConfig = List.copyOf(cfgNames);
+        this.requiredRuntimeComponents = List.copyOf(runtimeComponents);
         this.sha256 = sha;
         this.provenance = provenance;
     }
@@ -115,6 +134,11 @@ public final class ReleaseBundle {
         return requiredConfig;
     }
 
+    /** Runtime component roots resolved from trusted engine-adapter descriptors by the design server. */
+    public List<String> requiredRuntimeComponents() {
+        return requiredRuntimeComponents;
+    }
+
     /** The bundle's own integrity hash, for display; it is not re-checked here. */
     public String sha256() {
         return sha256;
@@ -134,6 +158,9 @@ public final class ReleaseBundle {
                 || !(m.get("formatVersion") instanceof Number v) || (v.intValue() != 1 && v.intValue() != 2)
                 || v.doubleValue() != v.intValue()) {
             throw new IllegalArgumentException("The release bundle is not a supported wayang.workspace bundle (version 1 or 2)");
+        }
+        if (v.intValue() == 1 && m.containsKey("typedDefinitions")) {
+            throw new IllegalArgumentException("Extension typed definitions require workspace bundle format version 2");
         }
         Provenance provenance = parseProvenance(m.get("provenance"));
         List<Definition> defs = new ArrayList<>();
@@ -162,15 +189,23 @@ public final class ReleaseBundle {
                         || !(d.get("document") instanceof Map<?, ?> doc) || !typedIds.add(apiVersion + "/" + id)) {
                     throw new IllegalArgumentException("A typed definition in the release bundle is malformed or repeated");
                 }
-                int ver = d.get("publishedVersion") instanceof Number n ? n.intValue() : 0;
-                if (ver < 1) {
+                if (!(d.get("publishedVersion") instanceof Number publishedVersion)
+                        || publishedVersion.doubleValue() != publishedVersion.intValue()
+                        || publishedVersion.intValue() < 1) {
                     throw new IllegalArgumentException("Typed definition " + apiVersion + "/" + id
-                            + " has no published version: a release carries published versions only");
+                            + " has no valid published version: a release carries positive integer published versions only");
                 }
+                if (!apiVersion.matches("[a-z][a-z0-9.-]*/v[1-9][0-9]*")) {
+                    throw new IllegalArgumentException("Typed definition apiVersion '" + apiVersion + "' is not canonical");
+                }
+                int ver = publishedVersion.intValue();
                 typedDefs.add(new TypedDefinition(apiVersion, id, ver, new LinkedHashMap<>(castMap(doc))));
             }
         } else if (m.containsKey("typedDefinitions")) {
             throw new IllegalArgumentException("typedDefinitions in the release bundle must be an array");
+        }
+        if (defs.isEmpty() && typedDefs.isEmpty()) {
+            throw new IllegalArgumentException("A release bundle must contain at least one published definition");
         }
         java.util.Set<String> processIds = new java.util.HashSet<>();
         for (Definition d : defs) {
@@ -233,6 +268,18 @@ public final class ReleaseBundle {
                 }
             }
         }
+        List<String> runtimeComponents = new ArrayList<>();
+        if (m.get("requires") instanceof Map<?, ?> requirements && requirements.get("runtimeComponents") instanceof List<?> requested) {
+            for (Object item : requested) {
+                if (!(item instanceof String id) || id.isBlank()) {
+                    throw new IllegalArgumentException("Release requires.runtimeComponents must contain non-empty component IDs");
+                }
+                runtimeComponents.add(id);
+            }
+            requireUnique(runtimeComponents, "runtime component");
+        } else if (m.get("requires") instanceof Map<?, ?> requirements && requirements.containsKey("runtimeComponents")) {
+            throw new IllegalArgumentException("Release requires.runtimeComponents must be an array");
+        }
         List<String> secrets = new ArrayList<>();
         List<String> cfgNames = new ArrayList<>();
         if (m.get("requires") instanceof Map<?, ?> r) {
@@ -254,7 +301,27 @@ public final class ReleaseBundle {
         }
         String name = m.get("project") instanceof Map<?, ?> p && p.get("name") instanceof String s ? s : "release";
         String sha = m.get("integrity") instanceof Map<?, ?> i && i.get("sha256") instanceof String s ? s : "";
-        return new ReleaseBundle(name, defs, typedDefs, triggers, cfg, secrets, cfgNames, sha, provenance);
+        if (provenance != null && !provenance.definitionRequirements().isEmpty()) {
+            Set<String> expectedSelectors = new java.util.TreeSet<>();
+            defs.forEach(definition -> expectedSelectors.add(definition.kind() + ":" + definition.id()));
+            typedDefs.forEach(definition -> expectedSelectors.add(definition.apiVersion() + ":" + definition.id()));
+            Set<String> attributedSelectors = provenance.definitionRequirements().stream()
+                    .map(DefinitionRequirement::selector).collect(java.util.stream.Collectors.toCollection(java.util.TreeSet::new));
+            if (!expectedSelectors.equals(attributedSelectors)) {
+                throw new IllegalArgumentException("Per-definition provenance selectors must exactly match the published definitions in the release");
+            }
+        }
+        if (!runtimeComponents.isEmpty() && (provenance == null || provenance.definitionRequirements().isEmpty())) {
+            throw new IllegalArgumentException("Runtime component requirements need per-definition trusted provenance");
+        }
+        if (provenance != null) {
+            Set<String> attributedRuntimeRoots = new java.util.TreeSet<>();
+            provenance.definitionRequirements().forEach(requirement -> attributedRuntimeRoots.addAll(requirement.componentRoots()));
+            if (!attributedRuntimeRoots.equals(new java.util.TreeSet<>(runtimeComponents))) {
+                throw new IllegalArgumentException("requires.runtimeComponents does not match the per-definition provenance roots");
+            }
+        }
+        return new ReleaseBundle(name, defs, typedDefs, triggers, cfg, secrets, cfgNames, runtimeComponents, sha, provenance);
     }
 
     /** The {@code model} of every agent: AGENT definitions, and agents written inline in a process node. */
@@ -284,11 +351,19 @@ public final class ReleaseBundle {
 
     private static Provenance parseProvenance(Object raw) {
         if (raw == null) return null; // backwards-compatible workspace/v1
-        if (!(raw instanceof Map<?, ?> m)
-                || !(m.get("sourceTenantId") instanceof String tenant) || tenant.isBlank()
-                || !(m.get("sourceProjectId") instanceof String project) || project.isBlank()
-                || !(m.get("inventoryStatus") instanceof String status)
-                || !List.of("resolved", "partial", "not-resolved").contains(status)) {
+        if (!(raw instanceof Map<?, ?> m)) {
+            throw new IllegalArgumentException("Workspace provenance identity or inventoryStatus is malformed");
+        }
+        Object rawTenant = m.get("sourceTenantId");
+        Object rawProject = m.get("sourceProjectId");
+        String tenant = rawTenant instanceof String value ? value : null;
+        String project = rawProject instanceof String value ? value : null;
+        Object rawStatus = m.get("inventoryStatus");
+        String status = rawStatus instanceof String value ? value : null;
+        if ((rawTenant != null && tenant == null) || (rawProject != null && project == null)
+                || (tenant != null && tenant.isBlank()) || (project != null && project.isBlank())
+                || (tenant == null) != (project == null)
+                || status == null || !List.of("resolved", "partial", "not-resolved").contains(status)) {
             throw new IllegalArgumentException("Workspace provenance identity or inventoryStatus is malformed");
         }
         List<CapabilityPack> packs = new ArrayList<>();
@@ -320,13 +395,55 @@ public final class ReleaseBundle {
             }
             adapters.add(new EngineAdapterRequirement(id, version));
         }
+        List<DefinitionRequirement> definitionRequirements = new ArrayList<>();
+        for (Object item : list(m.get("definitionRequirements"), "definitionRequirements")) {
+            if (!(item instanceof Map<?, ?> x) || !(x.get("selector") instanceof String selector)
+                    || selector.isBlank() || selector.length() > 256) {
+                throw new IllegalArgumentException("A definition provenance entry is malformed");
+            }
+            List<String> nodeTypeIds = provenanceStrings(x.get("nodeTypeIds"), "nodeTypeIds",
+                    value -> value.matches("[a-z][a-z0-9.-]*/[a-z][a-z0-9.-]*"));
+            List<String> engineAdapterIds = provenanceStrings(x.get("engineAdapterIds"), "engineAdapterIds",
+                    value -> value.matches("[a-z][a-z0-9]*(?:[.-][a-z0-9]+)+"));
+            List<String> componentRoots = provenanceStrings(x.get("componentRoots"), "componentRoots",
+                    value -> value.matches("[a-z][a-z0-9]*(?:[.-][a-z0-9]+)+"));
+            definitionRequirements.add(new DefinitionRequirement(selector, nodeTypeIds, engineAdapterIds, componentRoots));
+        }
         requireUnique(packs.stream().map(CapabilityPack::id).toList(), "capability pack");
         requireUnique(nodes.stream().map(NodeDescriptorRequirement::typeId).toList(), "node descriptor");
         requireUnique(adapters.stream().map(EngineAdapterRequirement::id).toList(), "engine adapter");
+        requireUnique(definitionRequirements.stream().map(DefinitionRequirement::selector).toList(), "definition requirement");
+        Map<String, String> packVersions = new java.util.LinkedHashMap<>();
+        packs.forEach(pack -> packVersions.put(pack.id(), pack.version()));
+        for (NodeDescriptorRequirement node : nodes) {
+            if (!node.capabilityPackVersion().equals(packVersions.get(node.capabilityPack()))) {
+                throw new IllegalArgumentException("Node descriptor '" + node.typeId() + "' does not match a declared capability pack version");
+            }
+        }
+        Set<String> nodeIds = nodes.stream().map(NodeDescriptorRequirement::typeId).collect(java.util.stream.Collectors.toSet());
+        Set<String> adapterIds = adapters.stream().map(EngineAdapterRequirement::id).collect(java.util.stream.Collectors.toSet());
+        for (DefinitionRequirement requirement : definitionRequirements) {
+            if (!nodeIds.containsAll(requirement.nodeTypeIds()) || !adapterIds.containsAll(requirement.engineAdapterIds())) {
+                throw new IllegalArgumentException("Definition provenance references an undeclared node descriptor or engine adapter");
+            }
+        }
         if (status.equals("resolved") && packs.isEmpty() && nodes.isEmpty() && adapters.isEmpty()) {
             throw new IllegalArgumentException("Resolved workspace provenance must contain a resolved capability, node or adapter");
         }
-        return new Provenance(tenant, project, status, packs, nodes, adapters);
+        return new Provenance(tenant, project, status, packs, nodes, adapters, definitionRequirements);
+    }
+
+    private static List<String> provenanceStrings(Object value, String field,
+            java.util.function.Predicate<String> validator) {
+        List<String> result = new ArrayList<>();
+        for (Object item : list(value, field)) {
+            if (!(item instanceof String text) || text.isBlank() || !validator.test(text)) {
+                throw new IllegalArgumentException("Workspace provenance " + field + " contains an invalid identifier");
+            }
+            result.add(text);
+        }
+        requireUnique(result, field);
+        return List.copyOf(result);
     }
 
     private static List<?> list(Object value, String field) {

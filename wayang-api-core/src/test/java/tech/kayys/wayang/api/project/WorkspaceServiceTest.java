@@ -391,7 +391,7 @@ class WorkspaceServiceTest {
         notOurs.put("format", "something.else");
         assertTrue(new Env().ws(null).importBundle(other(), notOurs, WorkspaceService.Options.defaults()).problems().get(0).contains("Not a Wayang"));
         Map<String, Object> future = new LinkedHashMap<>(bundle);
-        future.put("formatVersion", 2);
+        future.put("formatVersion", 3);
         assertTrue(new Env().ws(null).importBundle(other(), future, WorkspaceService.Options.defaults()).problems().get(0).contains("Unsupported"));
         Map<String, Object> frac = new LinkedHashMap<>(bundle);
         frac.put("formatVersion", 1.5);

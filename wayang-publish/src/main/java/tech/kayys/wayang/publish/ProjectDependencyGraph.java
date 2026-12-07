@@ -50,7 +50,13 @@ final class ProjectDependencyGraph {
         }
 
         List<Map<String, Object>> definitions = new ArrayList<>();
+        List<Map<String, Object>> typedDefinitions = new ArrayList<>();
         TreeSet<String> definitionRoots = new TreeSet<>();
+        Map<String, ReleaseBundle.DefinitionRequirement> requirementsBySelector = new LinkedHashMap<>();
+        if (bundle.provenance() != null) {
+            bundle.provenance().definitionRequirements().forEach(requirement ->
+                    requirementsBySelector.put(requirement.selector(), requirement));
+        }
 
         for (ReleaseBundle.Definition definition : bundle.definitions().stream()
                 .sorted(Comparator.comparing(ReleaseBundle.Definition::kind).thenComparing(ReleaseBundle.Definition::id)).toList()) {
@@ -59,15 +65,39 @@ final class ProjectDependencyGraph {
             item.put("kind", definition.kind());
             item.put("publishedVersion", definition.version());
 
-            List<String> roots = switch (definition.kind()) {
+            List<String> roots = new ArrayList<>(switch (definition.kind()) {
                 case "PROCESS" -> processRoots(definition, components);
                 case "AGENT" -> agentRoots(definition, components);
                 case "SKILL" -> toolConnectorRoots(definition, components);
                 default -> List.of();
-            };
+            });
+            ReleaseBundle.DefinitionRequirement requirement = requirementsBySelector.get(definition.kind() + ":" + definition.id());
+            if (requirement != null) {
+                roots.addAll(requirement.componentRoots());
+                item.put("nodeTypeIds", requirement.nodeTypeIds());
+                item.put("engineAdapterIds", requirement.engineAdapterIds());
+            }
+            roots = roots.stream().distinct().sorted().toList();
             definitionRoots.addAll(roots);
             item.put("componentRoots", roots);
             definitions.add(item);
+        }
+
+        for (ReleaseBundle.TypedDefinition definition : bundle.typedDefinitions().stream()
+                .sorted(Comparator.comparing(ReleaseBundle.TypedDefinition::apiVersion)
+                        .thenComparing(ReleaseBundle.TypedDefinition::id)).toList()) {
+            String selector = definition.apiVersion() + ":" + definition.id();
+            ReleaseBundle.DefinitionRequirement requirement = requirementsBySelector.get(selector);
+            List<String> roots = requirement == null ? List.of() : requirement.componentRoots();
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("id", definition.id());
+            item.put("apiVersion", definition.apiVersion());
+            item.put("publishedVersion", definition.version());
+            item.put("componentRoots", roots);
+            item.put("nodeTypeIds", requirement == null ? List.of() : requirement.nodeTypeIds());
+            item.put("engineAdapterIds", requirement == null ? List.of() : requirement.engineAdapterIds());
+            typedDefinitions.add(item);
+            definitionRoots.addAll(roots);
         }
 
         List<Map<String, Object>> references = new ArrayList<>();
@@ -185,6 +215,7 @@ final class ProjectDependencyGraph {
         document.put("projectRoots", roots);
         document.put("definitionRoots", List.copyOf(definitionRoots));
         document.put("definitions", definitions);
+        document.put("typedDefinitions", typedDefinitions);
         document.put("components", components);
         document.put("edges", edges);
         document.put("references", references);

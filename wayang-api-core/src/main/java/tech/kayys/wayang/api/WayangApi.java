@@ -81,6 +81,20 @@ public final class WayangApi {
         return mode;
     }
 
+    /** Trusted server-side definition descriptor lookup; imported bundle metadata is never used to register types. */
+    public Optional<tech.kayys.wayang.api.definition.DefinitionTypeDescriptor> definitionType(String apiVersion) {
+        return definitionTypes.find(apiVersion);
+    }
+
+    public Optional<tech.kayys.wayang.api.definition.DefinitionTypeDescriptor> definitionType(DefinitionKind legacyKind) {
+        return definitionTypes.find(legacyKind);
+    }
+
+    public List<tech.kayys.wayang.api.definition.DefinitionTypeDescriptor> definitionTypes() {
+        return definitionTypes.descriptors();
+    }
+
+
     private void requireExecution() {
         if (!mode.executes()) {
             throw new ApiException(ApiException.Code.CONFLICT,

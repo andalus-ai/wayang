@@ -62,6 +62,9 @@ Rules for contributors: a definition means the same across Studio product modes 
 ## Plugin and runtime safety
 
 - Treat plugin manifests and remote worker responses as untrusted input.
+- Recompute release provenance from trusted server-side definition, capability-pack, node-descriptor and engine-adapter registries; never trust imported bundle provenance as executable authority.
+- Keep node descriptor discovery behind the capability-pack registry; derive lookup views from the same validated provider inventory rather than discovering the same providers independently.
+- Feed engine-adapter runtime component requirements into the existing component and artifact lock pipeline; do not create a parallel release dependency graph.
 - Reject duplicate component/plugin IDs and incompatible versions deterministically.
 - Ensure plugin shutdown drains active work and closes owned resources. Do not promise safe classloader unloading without tests proving it.
 - Do not silently fall back to a different placement when doing so changes data residency, security, consistency, or execution semantics.
