@@ -18,7 +18,7 @@ public record KnowledgeSchemaApprovalRequest(
         Status status,
         List<KnowledgeSchemaApprovalDecision> decisions) {
 
-    public enum Status { PENDING, APPROVED, REJECTED, REVOKED, EXPIRED }
+    public enum Status { PENDING, APPROVED, PUBLISHED, REJECTED, REVOKED, EXPIRED }
 
     public KnowledgeSchemaApprovalRequest {
         requestId = required(requestId, "requestId", 100);

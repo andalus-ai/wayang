@@ -200,3 +200,31 @@ The adapter is tenant-scoped storage, not an authorization system. API callers m
 Integration tests use `WAYANG_TEST_JDBC_URL` and cover persistence across adapter instances, digest matching, tenant isolation, requester separation, idempotent decision retries, quorum under concurrent approvers, expiry and audit history. If the variable is absent, the tests return without opening a database; run them against an isolated PostgreSQL instance to verify database behavior.
 
 This phase does not expose REST endpoints and does not yet make publication conditional on approval in one transaction. The next phase must atomically consume an approved request while publishing the exact schema version and rechecking the exact digest; a status check followed by a separate publication call is not sufficient.
+
+
+## Phase 13P — Atomic approval-to-publication
+
+The authenticated control-plane now requires a tenant-scoped approval request to publish a schema version. The REST publication operation accepts an `approvalRequestId`; it no longer calls the legacy direct-publication service method. Approval request creation and decision routes derive tenant and actor exclusively from the authenticated `Principal`.
+
+New tenant-wide capabilities:
+- `KNOWLEDGE_SCHEMA_REQUEST_APPROVAL` — create an approval request for one exact registered version.
+- `KNOWLEDGE_SCHEMA_APPROVE` — record an immutable approve/reject decision.
+- Existing `KNOWLEDGE_SCHEMA_PUBLISH` — publish using an approved request.
+- Existing `KNOWLEDGE_SCHEMA_READ` — inspect an exact request and its audit history.
+
+The stable Numu codes are `wayang.knowledge.schema.request.approval` and `wayang.knowledge.schema.approve`. The existing JWT permission-claim parser accepts these enum values through its fail-closed allow-list. Neither new permission is granted to VIEWER, OPERATOR or DESIGNER by default; ADMIN continues to receive all capabilities.
+
+`TenantKnowledgeSchemaGovernanceStore.publishApproved(publication, approval)` is the atomic persistence boundary. The PostgreSQL implementation locks the tenant/schema governance scope and exact approval request, reloads the persisted decisions, checks quorum and independent actors, rechecks the schema registry digest, inserts the publication and governance event, changes the request state from `APPROVED` to `PUBLISHED`, and appends the approval lifecycle event in one transaction. Any failure rolls all of those writes back. The request is single-use; an identical retry is idempotent, while reuse for another publication is rejected.
+
+The approval request is bound to the exact tenant, schema ID, version and canonical SHA-256 digest. The publisher must differ from the requester and every approver. The JDBC adapter does not trust the caller's in-memory approval snapshot: it locks and re-reads the persisted request and decision rows before writing. The database remains the final concurrency and integrity boundary.
+
+The reference in-memory governance store models single-use consumption for local tests, but it cannot provide cross-store transactional durability. Production REST governance remains JDBC-only. The old direct `publish` SPI method remains for trusted internal/bootstrap compatibility; it is not exposed by the authenticated REST publication route and must not be used for user-initiated governance.
+
+Routes under `/api/v1/knowledge/schemas/{schemaId}`:
+- `POST /versions/{version}/approval-requests` — request publication approval with a required expiry.
+- `GET /approval-requests/{requestId}` — retrieve an exact request.
+- `POST /approval-requests/{requestId}/decisions` — record an approve/reject decision.
+- `GET /approval-requests/{requestId}/history` — inspect bounded approval audit history.
+- `POST /versions/{version}/publish` — requires `approvalRequestId` and consumes that approval atomically.
+
+This phase does not yet add approval revocation through the REST API, delegated approval policy administration, or multi-stage/quorum policy configuration. The secure default quorum remains two distinct approvers. The request's creator and the publisher are separate actors, and approvers cannot publish the request they approved.

@@ -52,6 +52,60 @@ class KnowledgeSchemaGovernanceServiceTest {
     }
 
     @Test
+    void approvedPublicationConsumesExactQuorumAndIsSingleUse() {
+        var registry = registry();
+        var governanceStore = new InMemoryTenantKnowledgeSchemaGovernanceStore();
+        var service = service(registry, governanceStore);
+        var approvalStore = new InMemoryTenantKnowledgeSchemaApprovalStore();
+        var approvals = new KnowledgeSchemaApprovalService(registry, approvalStore,
+                Clock.fixed(Instant.parse("2026-12-06T00:00:00Z"), ZoneOffset.UTC),
+                KnowledgeSchemaApprovalPolicy.secureDefaults());
+        var schema = schema("1.0", Set.of("Organization"));
+        registry.register("tenant-a", schema);
+        var request = approvals.request("tenant-a", "example.graph", "1.0",
+                "requester", "publish schema", Instant.parse("2026-12-08T00:00:00Z"));
+        approvals.decide("tenant-a", request.requestId(), "reviewer-a",
+                KnowledgeSchemaApprovalDecision.Outcome.APPROVE, "reviewed");
+        var approved = approvals.decide("tenant-a", request.requestId(), "reviewer-b",
+                KnowledgeSchemaApprovalDecision.Outcome.APPROVE, "reviewed");
+
+        var publication = service.publishApproved("tenant-a", "example.graph", "1.0",
+                null, "publisher", "approved release", approved);
+        assertEquals("publisher", publication.publishedBy());
+        assertEquals(publication, service.publication("tenant-a", "example.graph", "1.0").orElseThrow());
+
+        // Identical retries are safe; the same request cannot authorize another publication.
+        var consumed = new KnowledgeSchemaApprovalRequest(approved.requestId(), approved.tenantId(),
+                approved.schemaId(), approved.schemaVersion(), approved.schemaDigest(), approved.requestedBy(),
+                approved.reason(), approved.requiredApprovals(), approved.createdAt(), approved.expiresAt(),
+                KnowledgeSchemaApprovalRequest.Status.PUBLISHED, approved.decisions());
+        assertEquals(publication, service.publishApproved("tenant-a", "example.graph", "1.0",
+                null, "publisher", "approved release", consumed));
+        assertThrows(RagException.class, () -> service.publishApproved("tenant-a", "example.graph", "1.0",
+                null, "another-publisher", "replay", approved));
+    }
+
+    @Test
+    void approvedPublicationRejectsRequesterAndApproverAsPublisher() {
+        var registry = registry();
+        var service = service(registry, new InMemoryTenantKnowledgeSchemaGovernanceStore());
+        var approvals = new KnowledgeSchemaApprovalService(registry, new InMemoryTenantKnowledgeSchemaApprovalStore(),
+                Clock.fixed(Instant.parse("2026-12-06T00:00:00Z"), ZoneOffset.UTC),
+                KnowledgeSchemaApprovalPolicy.singleApprover());
+        registry.register("tenant-a", schema("1.0", Set.of("Organization")));
+        var request = approvals.request("tenant-a", "example.graph", "1.0",
+                "requester", "publish schema", Instant.parse("2026-12-08T00:00:00Z"));
+        var approved = approvals.decide("tenant-a", request.requestId(), "reviewer",
+                KnowledgeSchemaApprovalDecision.Outcome.APPROVE, "reviewed");
+
+        assertThrows(RagException.class, () -> service.publishApproved("tenant-a", "example.graph", "1.0",
+                null, "requester", "self publication", approved));
+        assertThrows(RagException.class, () -> service.publishApproved("tenant-a", "example.graph", "1.0",
+                null, "reviewer", "approver publication", approved));
+        assertTrue(service.publications("tenant-a", "example.graph").isEmpty());
+    }
+
+    @Test
     void rejectsBreakingSchemaEvolution() {
         var registry = registry();
         var service = service(registry, new InMemoryTenantKnowledgeSchemaGovernanceStore());

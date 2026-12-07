@@ -22,7 +22,10 @@ Studio / webhook caller                         Wayang API                      
   Tenant ids may not contain `.`: they are scope-path segments, and `acme.wayang` as a tenant id would otherwise alias
   into tenant `acme`.
 * **Permissions**: Numu permission codes `wayang.definition.read|write`, `wayang.run.read|start|cancel`,
-  `wayang.task.complete`, `wayang.message.send`, `wayang.secret.list|manage`, `wayang.admin` (admin implies all).
+  `wayang.task.complete`, `wayang.message.send`, `wayang.secret.list|manage`,
+  `wayang.knowledge.schema.read|register|publish|request.approval|approve|activate`, and
+  `wayang.admin` (admin implies all). Schema request, approval, publication and activation are separate tenant-wide capabilities;
+  the default VIEWER, OPERATOR and DESIGNER roles receive schema read only.
   Create these in Numu and put them in Numu roles.
 * **Scopes**: checked at `<tenant>.wayang`. Numu inherits grants down the dot-path, so a role granted at `<tenant>`
   applies to Wayang as well, and one granted at `<tenant>.wayang` applies only to Wayang.

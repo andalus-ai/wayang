@@ -8,10 +8,13 @@ import jakarta.inject.Inject;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 import tech.kayys.wayang.api.ApiException;
+import tech.kayys.wayang.rag.KnowledgeSchemaApprovalPolicy;
+import tech.kayys.wayang.rag.KnowledgeSchemaApprovalService;
 import tech.kayys.wayang.rag.KnowledgeSchemaGovernancePolicy;
 import tech.kayys.wayang.rag.KnowledgeSchemaGovernanceService;
 import tech.kayys.wayang.store.jdbc.JdbcKnowledgeSchemaRegistry;
 import tech.kayys.wayang.store.jdbc.JdbcTenantKnowledgeSchemaGovernanceStore;
+import tech.kayys.wayang.store.jdbc.JdbcTenantKnowledgeSchemaApprovalStore;
 
 /**
  * Wires schema governance to the durable tenant-scoped PostgreSQL stores.
@@ -34,6 +37,29 @@ public class KnowledgeSchemaGovernanceConfig {
     Clock clock;
 
     private volatile KnowledgeSchemaGovernanceService service;
+    private volatile KnowledgeSchemaApprovalService approvalService;
+
+    public KnowledgeSchemaApprovalService approvalService() {
+        if (!"jdbc".equals(storeKind)) {
+            throw new ApiException(ApiException.Code.UNAVAILABLE,
+                    "Knowledge schema approvals require wayang.store=jdbc and a configured PostgreSQL datasource");
+        }
+        KnowledgeSchemaApprovalService current = approvalService;
+        if (current == null) {
+            synchronized (this) {
+                current = approvalService;
+                if (current == null) {
+                    var dataSource = beans.jdbc();
+                    current = new KnowledgeSchemaApprovalService(
+                            new JdbcKnowledgeSchemaRegistry(dataSource),
+                            new JdbcTenantKnowledgeSchemaApprovalStore(dataSource), clock,
+                            KnowledgeSchemaApprovalPolicy.secureDefaults());
+                    approvalService = current;
+                }
+            }
+        }
+        return current;
+    }
 
     public KnowledgeSchemaGovernanceService service() {
         if (!"jdbc".equals(storeKind)) {

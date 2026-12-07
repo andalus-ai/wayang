@@ -1,5 +1,6 @@
 package tech.kayys.wayang.rest;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -21,6 +22,9 @@ import tech.kayys.wayang.api.ApiException;
 import tech.kayys.wayang.api.Permission;
 import tech.kayys.wayang.api.Principal;
 import tech.kayys.wayang.rag.KnowledgeSchema;
+import tech.kayys.wayang.rag.KnowledgeSchemaApprovalDecision;
+import tech.kayys.wayang.rag.KnowledgeSchemaApprovalEvent;
+import tech.kayys.wayang.rag.KnowledgeSchemaApprovalRequest;
 import tech.kayys.wayang.rag.KnowledgeSchemaActivationState;
 import tech.kayys.wayang.rag.KnowledgeSchemaGovernanceEvent;
 import tech.kayys.wayang.rag.KnowledgeSchemaPublication;
@@ -76,14 +80,81 @@ public class KnowledgeSchemaGovernanceResource {
     }
 
     @POST
+    @Path("/versions/{version}/approval-requests")
+    public KnowledgeSchemaApprovalRequest requestApproval(@PathParam("schemaId") String schemaId,
+            @PathParam("version") String version, ApprovalRequestBody request) {
+        Principal principal = require(Permission.KNOWLEDGE_SCHEMA_REQUEST_APPROVAL);
+        if (request == null) throw ApiException.badRequest("approval request body is required");
+        try {
+            return governance.approvalService().request(principal.tenantId(), schemaId, version,
+                    principal.userId(), request.reason(), request.expiresAt());
+        } catch (RagException e) {
+            throw conflict(e);
+        }
+    }
+
+    @GET
+    @Path("/approval-requests/{requestId}")
+    public KnowledgeSchemaApprovalRequest approvalRequest(@PathParam("schemaId") String schemaId,
+            @PathParam("requestId") String requestId) {
+        Principal principal = require(Permission.KNOWLEDGE_SCHEMA_READ);
+        KnowledgeSchemaApprovalRequest request = governance.approvalService()
+                .find(principal.tenantId(), requestId)
+                .filter(item -> item.schemaId().equals(schemaId))
+                .orElseThrow(() -> ApiException.notFound("Knowledge schema approval request"));
+        return request;
+    }
+
+    @POST
+    @Path("/approval-requests/{requestId}/decisions")
+    public KnowledgeSchemaApprovalRequest decideApproval(@PathParam("schemaId") String schemaId,
+            @PathParam("requestId") String requestId, ApprovalDecisionBody request) {
+        Principal principal = require(Permission.KNOWLEDGE_SCHEMA_APPROVE);
+        if (request == null || request.outcome() == null) {
+            throw ApiException.badRequest("approval decision body and outcome are required");
+        }
+        try {
+            KnowledgeSchemaApprovalRequest current = governance.approvalService()
+                    .find(principal.tenantId(), requestId)
+                    .filter(item -> item.schemaId().equals(schemaId))
+                    .orElseThrow(() -> ApiException.notFound("Knowledge schema approval request"));
+            return governance.approvalService().decide(principal.tenantId(), current.requestId(),
+                    principal.userId(), request.outcome(), request.reason());
+        } catch (RagException e) {
+            throw conflict(e);
+        }
+    }
+
+    @GET
+    @Path("/approval-requests/{requestId}/history")
+    public List<KnowledgeSchemaApprovalEvent> approvalHistory(@PathParam("schemaId") String schemaId,
+            @PathParam("requestId") String requestId, @QueryParam("limit") Integer limit) {
+        Principal principal = require(Permission.KNOWLEDGE_SCHEMA_READ);
+        KnowledgeSchemaApprovalRequest request = governance.approvalService()
+                .find(principal.tenantId(), requestId)
+                .filter(item -> item.schemaId().equals(schemaId))
+                .orElseThrow(() -> ApiException.notFound("Knowledge schema approval request"));
+        int boundedLimit = limit == null ? 100 : limit;
+        if (boundedLimit < 1 || boundedLimit > 500) {
+            throw ApiException.badRequest("approval history limit must be between 1 and 500");
+        }
+        return governance.approvalService().history(principal.tenantId(), request.requestId(), boundedLimit);
+    }
+
+    @POST
     @Path("/versions/{version}/publish")
     public KnowledgeSchemaPublication publish(@PathParam("schemaId") String schemaId,
             @PathParam("version") String version, PublishRequest request) {
         Principal principal = require(Permission.KNOWLEDGE_SCHEMA_PUBLISH);
         if (request == null) throw ApiException.badRequest("publication body is required");
         try {
-            return governance.service().publish(principal.tenantId(), schemaId, version,
-                    request.compatibilityBaseVersion(), principal.userId(), request.reason());
+            if (request.approvalRequestId() == null || request.approvalRequestId().isBlank()) {
+                throw ApiException.badRequest("approvalRequestId is required; schema publication requires an approved request");
+            }
+            var approval = governance.approvalService().find(principal.tenantId(), request.approvalRequestId())
+                    .orElseThrow(() -> ApiException.notFound("Knowledge schema approval request"));
+            return governance.service().publishApproved(principal.tenantId(), schemaId, version,
+                    request.compatibilityBaseVersion(), principal.userId(), request.reason(), approval);
         } catch (RagException e) {
             throw conflict(e);
         }
@@ -157,7 +228,16 @@ public class KnowledgeSchemaGovernanceResource {
             Map<String, RelationshipTypeDefinition> relationshipTypes) {
     }
 
-    public record PublishRequest(String compatibilityBaseVersion, String reason) {
+    public record ApprovalRequestBody(String reason, Instant expiresAt) {
+    }
+
+    public record ApprovalDecisionBody(KnowledgeSchemaApprovalDecision.Outcome outcome, String reason) {
+    }
+
+    public record PublishRequest(String compatibilityBaseVersion, String reason, String approvalRequestId) {
+        public PublishRequest(String compatibilityBaseVersion, String reason) {
+            this(compatibilityBaseVersion, reason, null);
+        }
     }
 
     public record TransitionRequest(long expectedGeneration, String reason) {

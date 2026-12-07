@@ -53,3 +53,23 @@ CREATE TABLE IF NOT EXISTS wayang_kg_schema_approval_event (
 
 CREATE INDEX IF NOT EXISTS wayang_kg_schema_approval_event_history
     ON wayang_kg_schema_approval_event (tenant_id, request_id, event_id);
+
+
+-- Extend the lifecycle constraints for the atomic approval-to-publication transition.
+ALTER TABLE wayang_kg_schema_approval_request
+    DROP CONSTRAINT IF EXISTS wayang_kg_schema_approval_request_status_check;
+ALTER TABLE wayang_kg_schema_approval_request
+    ADD CONSTRAINT wayang_kg_schema_approval_request_status_check
+    CHECK (status IN ('PENDING', 'APPROVED', 'PUBLISHED', 'REJECTED', 'REVOKED', 'EXPIRED'));
+
+ALTER TABLE wayang_kg_schema_approval_event
+    DROP CONSTRAINT IF EXISTS wayang_kg_schema_approval_event_event_type_check;
+ALTER TABLE wayang_kg_schema_approval_event
+    ADD CONSTRAINT wayang_kg_schema_approval_event_event_type_check
+    CHECK (event_type IN ('REQUESTED', 'DECISION_RECORDED', 'PUBLISHED', 'REVOKED', 'EXPIRED'));
+
+ALTER TABLE wayang_kg_schema_approval_event
+    DROP CONSTRAINT IF EXISTS wayang_kg_schema_approval_event_resulting_status_check;
+ALTER TABLE wayang_kg_schema_approval_event
+    ADD CONSTRAINT wayang_kg_schema_approval_event_resulting_status_check
+    CHECK (resulting_status IN ('PENDING', 'APPROVED', 'PUBLISHED', 'REJECTED', 'REVOKED', 'EXPIRED'));
