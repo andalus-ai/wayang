@@ -159,3 +159,18 @@ A saved endpoint is configuration metadata, not a connection test. Selecting it
 does not establish credentials, grant permissions, or prove that the endpoint is
 reachable. Server-side URL safeguards, authentication and publish validation
 remain authoritative.
+
+## MCP remote-tool selection in Agent Builder
+
+For a saved Wayang MCP server, the Agent Builder offers its imported tools/list
+catalog as a remote-operation picker. Selecting an operation writes its exact
+remote tool name into the existing `config.tool` field. The picker shows the
+imported description, declared argument names and available read-only or
+destructive annotations. If the endpoint is not a saved Wayang server, its
+catalog is empty/unavailable, or the current name is not in the catalog, manual
+tool-name entry remains available.
+
+The displayed arguments are a discovery aid; this UI does not yet generate
+argument mappings or invoke the operation. MCP annotations are untrusted hints,
+not authorization or a safety guarantee. Runtime validation, credentials,
+tenant permissions and server-side safeguards remain authoritative.
