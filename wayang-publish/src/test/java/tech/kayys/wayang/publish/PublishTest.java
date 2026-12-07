@@ -120,7 +120,10 @@ class PublishTest {
                 "nodeDescriptors", List.of(Map.of("typeId", "acme.storage/read", "descriptorVersion", "1.2.0",
                         "capabilityPack", "acme-storage", "capabilityPackVersion", "2.1.0")),
                 "engineAdapters", List.of(Map.of("id", "acme.workflow.adapter", "version", "1.4.0")),
-                "definitionRequirements", List.of(Map.of("selector", "acme.invoice/v1:invoice-100",
+                "definitionRequirements", List.of(
+                        Map.of("selector", "PROCESS:report", "nodeTypeIds", List.of(),
+                                "engineAdapterIds", List.of(), "componentRoots", List.of()),
+                        Map.of("selector", "acme.invoice/v1:invoice-100",
                         "nodeTypeIds", List.of("acme.storage/read"),
                         "engineAdapterIds", List.of("acme.workflow.adapter"),
                         "componentRoots", List.of("wayang.agent.invoke")))));
