@@ -177,6 +177,31 @@ class WorkspaceServiceTest {
     }
 
     @Test
+    void legacyVersionOneWorkspaceBundlesRemainReadable() {
+        Map<String, Object> bundle = viaJson(ws().export(acme, source(), false));
+        bundle.put("formatVersion", 1);
+        bundle.remove("typedDefinitions");
+        bundle.put("integrity", Map.of("sha256", WorkspaceBundle.sha256(bundle)));
+
+        WorkspaceService.Report imported = new Env().ws(null).importBundle(other(), bundle, WorkspaceService.Options.defaults());
+        assertTrue(imported.ok(), imported.problems().toString());
+    }
+
+    @Test
+    void unknownExtensionDefinitionTypesAreRejectedWithoutWriting() {
+        Map<String, Object> bundle = viaJson(ws().export(acme, source(), false));
+        bundle.put("typedDefinitions", List.of(Map.of("apiVersion", "unknown.invoice/v1", "id", "invoice-1",
+                "document", Map.of("id", "invoice-1", "invoiceNumber", "INV-1"))));
+        bundle.put("integrity", Map.of("sha256", WorkspaceBundle.sha256(bundle)));
+
+        Env target = new Env();
+        WorkspaceService.Report report = target.ws(null).importBundle(other(), bundle, WorkspaceService.Options.defaults());
+        assertFalse(report.ok());
+        assertTrue(report.problems().stream().anyMatch(p -> p.contains("unknown extension definition apiVersion")), report.problems().toString());
+        assertTrue(target.api.listProjects(other()).isEmpty(), "validation failure must not create a project");
+    }
+
+    @Test
     void exportCarriesSourceIdentityAndRequirementsButNoSecretValues() {
         String pid = source();
         secrets.put(acme, "SLACK", "xoxb-super-secret-value");
