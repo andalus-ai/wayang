@@ -202,6 +202,37 @@ class ReleaseServiceTest {
     }
 
     @Test
+    void releaseResolvesTrustedBpmnNodeAndPackProvenanceWithoutLeakingSourceIdentity() throws Exception {
+        String pid = project();
+        var release = releases.release(acme, pid, null);
+        Map<String, String> files = unzip(release.zip());
+        @SuppressWarnings("unchecked")
+        Map<String, Object> bundle = (Map<String, Object>) tech.kayys.wayang.runtime.json.Json.read(
+                files.get("src/main/resources/wayang/bundle.json"));
+        @SuppressWarnings("unchecked")
+        Map<String, Object> provenance = (Map<String, Object>) bundle.get("provenance");
+        assertEquals("resolved", provenance.get("inventoryStatus"));
+        List<?> packs = (List<?>) provenance.get("capabilityPacks");
+        assertTrue(packs.stream().anyMatch(p -> "wayang-bpmn".equals(((Map<?, ?>) p).get("id"))));
+        List<?> nodes = (List<?>) provenance.get("nodeDescriptors");
+        assertTrue(nodes.stream().anyMatch(n -> "wayang.bpmn/service-task".equals(((Map<?, ?>) n).get("typeId"))));
+        Map<?, ?> processRequirement = (Map<?, ?>) ((List<?>) provenance.get("definitionRequirements")).stream()
+                .filter(item -> "PROCESS:orders".equals(((Map<?, ?>) item).get("selector"))).findFirst().orElseThrow();
+        assertTrue(((List<?>) processRequirement.get("nodeTypeIds")).contains("wayang.bpmn/service-task"));
+        assertFalse(provenance.containsKey("sourceTenantId"));
+        assertFalse(provenance.containsKey("sourceProjectId"));
+
+        @SuppressWarnings("unchecked")
+        Map<String, Object> manifest = (Map<String, Object>) tech.kayys.wayang.runtime.json.Json.read(
+                files.get("src/main/resources/wayang/release-manifest.json"));
+        Map<?, ?> source = (Map<?, ?>) manifest.get("source");
+        Map<?, ?> manifestProvenance = (Map<?, ?>) source.get("provenance");
+        assertFalse(manifestProvenance.containsKey("sourceTenantId"));
+        assertFalse(manifestProvenance.containsKey("sourceProjectId"));
+        assertTrue(((List<?>) manifest.get("resolvedComponents")).contains("wayang.bpmn.control-flow"));
+    }
+
+    @Test
     void aDraftIdenticalToThePublishedVersionIsNotReportedAsAChange() throws Exception {
         String pid = project();
         assertFalse(unzip(releases.release(acme, pid, null).zip()).get("src/main/resources/wayang/bundle.json").contains("unpublished changes"));

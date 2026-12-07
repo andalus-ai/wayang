@@ -15,7 +15,7 @@ import tech.kayys.wayang.api.project.ReleaseRecord;
 class JdbcReleaseRecordStoreTest {
 
     @Test
-    void releaseMetadataAndPackageReferencesCommitAtomicallyAndRemainImmutable() {
+    void releaseMetadataAndPackageReferencesCommitAtomicallyAndRemainImmutable() throws Exception {
         String url = System.getenv("WAYANG_TEST_JDBC_URL");
         if (url == null || url.isBlank()) return;
         var dataSource = new JdbcWaitRegistryIT.DriverManagerDataSource(url);

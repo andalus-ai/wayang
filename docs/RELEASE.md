@@ -28,6 +28,10 @@ The input is the project's workspace bundle (see `docs/WORKSPACE.md`) built in *
 
 The publisher resolves each process element to a stable component ID and expands the exact dependency closure from the profile-filtered registry. The component lock is dependency-first, sorted and SHA-256 digested; the digest and component IDs are repeated in release metadata. A project dependency graph additionally attributes direct component roots to each published definition and records the resolved component edges; its digest is included in release metadata and it is bound to the component lock digest. This is a component contract graph, not yet a full Maven artifact/JAR closure.
 
+The release server also resolves a **trusted provenance inventory** before invoking the publisher. Built-in BPMN element types map to the versioned `wayang-bpmn` capability pack and node descriptors; extension-typed documents can reference trusted node `typeId` values in their `nodes` or `elements` collections. Trusted definition descriptors may declare engine IDs, which must resolve to exactly one installed engine adapter. Adapter runtime-component requirements are passed into the existing component resolver, then flow into the component lock, dependency graph and artifact lock. Missing exact pack versions, node descriptors or declared engine adapters fail release generation rather than being guessed.
+
+Release provenance is recalculated from the design server's registries; bundle-supplied provenance is not authority. The generated release records exact pack, node-descriptor and engine-adapter versions but omits source tenant/project identifiers. See [Release Provenance Resolution](architecture/RELEASE-PROVENANCE-RESOLUTION.md) for the trust boundary and current supported mapping shape.
+
 The output is deterministic: the same bundle and options give a byte-identical zip (sorted entries, fixed timestamps), so a release
 can be compared and reproduced.
 
