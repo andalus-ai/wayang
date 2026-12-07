@@ -98,6 +98,17 @@ void main() {
       expect(errors.single, contains('duplicate apiVersion'));
     });
 
+    test('rejects a descriptor missing Studio engine ownership metadata', () {
+      expect(
+        () => DefinitionTypeContract.fromJson({
+          'apiVersion': 'wayang.process/v1',
+          'kind': 'Process',
+          'schema': {'type': 'object'},
+        }),
+        throwsFormatException,
+      );
+    });
+
     test('parses trusted descriptor JSON', () {
       final descriptor = DefinitionTypeContract.fromJson({
         'apiVersion': 'wayang.process/v1',
