@@ -1,3 +1,5 @@
+import 'agent_tool_form.dart';
+
 /// One tool type the server offers (a registered connector plus whatever metadata Wayang or an extension describes for it).
 class ToolTypeInfo {
   const ToolTypeInfo({
@@ -53,3 +55,5 @@ class ToolTypeInfo {
     );
   }
 }
+
+String _text(Object? value) => value is String ? value : '';
