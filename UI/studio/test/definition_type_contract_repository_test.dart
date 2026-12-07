@@ -20,7 +20,7 @@ void main() {
             'kind': 'Process',
             'legacyKind': 'PROCESS',
             'schema': {'type': 'object'},
-            'engineIds': ['wayang.integration'],
+            'studioEngineIds': ['wayang.integration'],
           },
         ]),
         200,
@@ -40,7 +40,7 @@ void main() {
           documentKind: 'wayang.process/v1',
         ),
       ],
-      engineIds: ['wayang.bpmn'],
+      studioEngineIds: ['wayang.bpmn'],
     );
     final repository = WayangRepository(
       ApiClient(const ApiConfig(baseUrl: 'https://wayang.example'), client: client),
