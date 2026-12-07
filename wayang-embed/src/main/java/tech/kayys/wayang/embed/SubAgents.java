@@ -6,6 +6,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Function;
 import java.util.function.LongSupplier;
 
 import tech.kayys.wayang.agent.AgentGuardrails;
@@ -121,6 +122,36 @@ public final class SubAgents {
         this.maxCalls = Math.max(1, maxCalls);
         this.maxToolCalls = Math.max(1, Math.min(MAX_TOOL_CALLS, maxToolCalls));
         this.nanos = nanos;
+    }
+
+    public static final int MAX_CALLS = 1000;
+
+    /**
+     * The guard with the operator's limits: {@code WAYANG_SUBAGENTS_MAX_DEPTH} (1 to {@value #MAX_DEPTH}), {@code WAYANG_SUBAGENTS_MAX_CALLS} (sub-agent
+     * calls per run, 1 to {@value #MAX_CALLS}) and {@code WAYANG_SUBAGENTS_MAX_TOOL_CALLS} (tool calls per run, all agents together, 1 to
+     * {@value #MAX_TOOL_CALLS}). Unset means the default. A value that is not a whole number in range refuses to start, naming the variable and
+     * the range, so a typo does not silently leave the default (or an unbounded run) in place.
+     */
+    public static SubAgents of(Map<String, AgentSpec> agents, Function<String, String> env) {
+        return new SubAgents(agents, limit(env, "WAYANG_SUBAGENTS_MAX_DEPTH", DEFAULT_MAX_DEPTH, MAX_DEPTH),
+                limit(env, "WAYANG_SUBAGENTS_MAX_CALLS", DEFAULT_MAX_CALLS, MAX_CALLS),
+                limit(env, "WAYANG_SUBAGENTS_MAX_TOOL_CALLS", DEFAULT_MAX_TOOL_CALLS, MAX_TOOL_CALLS), System::nanoTime);
+    }
+
+    private static int limit(Function<String, String> env, String name, int dflt, int max) {
+        String v = env.apply(name);
+        if (v == null || v.isBlank()) {
+            return dflt;
+        }
+        try {
+            int n = Integer.parseInt(v.strip());
+            if (n >= 1 && n <= max) {
+                return n;
+            }
+        } catch (NumberFormatException ignored) {
+            // fall through to the same message
+        }
+        throw new IllegalStateException(name + " must be a whole number from 1 to " + max);
     }
 
     /** Whether any of these agents has a tool that calls another agent. */

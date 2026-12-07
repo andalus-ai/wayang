@@ -127,7 +127,7 @@ public final class EmbeddedRuntime implements ReleaseEngine {
                 (tenant, process, input) -> start(process, input), clock, null);
         Map<String, ServiceHandler.Connector> withExtensions = ext.mergeConnectors(connectors == null ? Map.of() : connectors);
         // Agents that call other agents: the graph must be sound (no cycle, no missing or approval-gated callee) before anything runs.
-        SubAgents subAgents = SubAgents.used(agents.values()) ? new SubAgents(agents) : null;
+        SubAgents subAgents = SubAgents.used(agents.values()) ? SubAgents.of(agents, System::getenv) : null;
         Map<String, ServiceHandler.Connector> toolConnectors = withExtensions;
         if (subAgents != null) {
             List<String> graph = tech.kayys.wayang.agent.SubAgentGraph.problems(agents);
