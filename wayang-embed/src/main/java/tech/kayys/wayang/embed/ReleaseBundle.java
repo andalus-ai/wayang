@@ -70,6 +70,7 @@ public final class ReleaseBundle {
     private final Map<String, String> config;
     private final List<String> requiredSecrets;
     private final List<String> requiredConfig;
+    private final List<String> requiredRuntimeComponents;
     private final String sha256;
     private final Provenance provenance;
 
@@ -82,6 +83,7 @@ public final class ReleaseBundle {
         this.config = Map.copyOf(config);
         this.requiredSecrets = List.copyOf(secrets);
         this.requiredConfig = List.copyOf(cfgNames);
+        this.requiredRuntimeComponents = List.copyOf(runtimeComponents);
         this.sha256 = sha;
         this.provenance = provenance;
     }
@@ -113,6 +115,11 @@ public final class ReleaseBundle {
 
     public List<String> requiredConfig() {
         return requiredConfig;
+    }
+
+    /** Runtime component roots resolved from trusted engine-adapter descriptors by the design server. */
+    public List<String> requiredRuntimeComponents() {
+        return requiredRuntimeComponents;
     }
 
     /** The bundle's own integrity hash, for display; it is not re-checked here. */
@@ -233,6 +240,18 @@ public final class ReleaseBundle {
                 }
             }
         }
+        List<String> runtimeComponents = new ArrayList<>();
+        if (m.get("requires") instanceof Map<?, ?> requirements && requirements.get("runtimeComponents") instanceof List<?> requested) {
+            for (Object item : requested) {
+                if (!(item instanceof String id) || id.isBlank()) {
+                    throw new IllegalArgumentException("Release requires.runtimeComponents must contain non-empty component IDs");
+                }
+                runtimeComponents.add(id);
+            }
+            requireUnique(runtimeComponents, "runtime component");
+        } else if (m.get("requires") instanceof Map<?, ?> requirements && requirements.containsKey("runtimeComponents")) {
+            throw new IllegalArgumentException("Release requires.runtimeComponents must be an array");
+        }
         List<String> secrets = new ArrayList<>();
         List<String> cfgNames = new ArrayList<>();
         if (m.get("requires") instanceof Map<?, ?> r) {
@@ -254,7 +273,7 @@ public final class ReleaseBundle {
         }
         String name = m.get("project") instanceof Map<?, ?> p && p.get("name") instanceof String s ? s : "release";
         String sha = m.get("integrity") instanceof Map<?, ?> i && i.get("sha256") instanceof String s ? s : "";
-        return new ReleaseBundle(name, defs, typedDefs, triggers, cfg, secrets, cfgNames, sha, provenance);
+        return new ReleaseBundle(name, defs, typedDefs, triggers, cfg, secrets, cfgNames, runtimeComponents, sha, provenance);
     }
 
     /** The {@code model} of every agent: AGENT definitions, and agents written inline in a process node. */
