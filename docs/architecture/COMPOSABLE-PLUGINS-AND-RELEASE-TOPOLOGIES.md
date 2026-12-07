@@ -306,3 +306,8 @@ Do not mark this architecture complete merely because interfaces or manifest fie
 10. Identical immutable inputs and toolchain produce a reproducible release.
 
 Until each scenario is implemented and verified, mark the corresponding roadmap item planned or partial.
+
+
+### Edition policy is a separate decision
+
+Topology and edition are separate dimensions in the target model, but the repository's current operating contract still assigns the all-in-one Community/development topology and separated Studio/generated-runtime topology to Pro/Enterprise (see AGENTS.md and EDITIONS.md). This document does not silently change those current entitlements. If the product decision is to permit production monolith profiles in Pro or Enterprise as well, update EDITIONS.md, AGENTS.md and release validation together. The release compiler should remain topology-capable without baking edition policy into component/plugin contracts.
