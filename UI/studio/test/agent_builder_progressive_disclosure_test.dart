@@ -208,6 +208,14 @@ testWidgets('mcp tools expose guided endpoint and operation settings while prese
   config = (doc['tools'] as List).single['config'] as Map;
   expect(config['operation'], 'listTools');
   expect(config['tool'], 'find_customer');
+  expect(config['parameters'], {
+    'type': 'object',
+    'required': ['email'],
+    'properties': {
+      'email': {'type': 'string', 'description': 'Customer email address.'},
+      'includeOrders': {'type': 'boolean'},
+    },
+  });
   expect(config['customOption'], 'keep-me');
 });
 
@@ -328,6 +336,14 @@ testWidgets('MCP tool picker shows imported operation metadata and stores select
               name: 'find_customer',
               description: 'Find a customer by email address.',
               arguments: ['email', 'includeOrders'],
+              inputSchema: {
+                'type': 'object',
+                'required': ['email'],
+                'properties': {
+                  'email': {'type': 'string', 'description': 'Customer email address.'},
+                  'includeOrders': {'type': 'boolean'},
+                },
+              },
               readOnly: true,
               destructive: false,
             ),

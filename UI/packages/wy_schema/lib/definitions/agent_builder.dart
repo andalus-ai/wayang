@@ -11,12 +11,14 @@ class McpToolChoice {
     required this.name,
     required this.description,
     required this.arguments,
+    this.inputSchema = const {},
     required this.readOnly,
     required this.destructive,
   });
   final String name;
   final String description;
   final List<String> arguments;
+  final Map<String, dynamic> inputSchema;
   final bool readOnly;
   final bool destructive;
 }
@@ -950,6 +952,7 @@ class _AgentBuilderState extends State<AgentBuilder> {
         {String? url,
         String? selectedOperation,
         String? toolName,
+        Map<String, dynamic>? inputSchema,
         bool? fail}) {
       final config = Map<String, dynamic>.from(tool.config);
       if (url != null) {
@@ -972,6 +975,9 @@ class _AgentBuilderState extends State<AgentBuilder> {
         } else {
           config['tool'] = toolName.trim();
         }
+      }
+      if (inputSchema != null) {
+        config['parameters'] = Map<String, dynamic>.from(inputSchema);
       }
       if (fail != null) {
         if (fail) {
@@ -1108,7 +1114,7 @@ class _AgentBuilderState extends State<AgentBuilder> {
   /// Uses imported tools/list metadata from the selected saved server; manual names remain supported.
   Widget _mcpRemoteToolPicker(
     AgentToolForm tool,
-    void Function({String? url, String? selectedOperation, String? toolName, bool? fail}) changeConfig,
+    void Function({String? url, String? selectedOperation, String? toolName, Map<String, dynamic>? inputSchema, bool? fail}) changeConfig,
   ) {
     if (_mcpServersFuture == null) {
       return _field('mcp-${tool.name}-tool', tool.config['tool'],
@@ -1203,6 +1209,16 @@ class _AgentBuilderState extends State<AgentBuilder> {
                     : 'Arguments: ${selectedTool.arguments.join(', ')}',
                 style: const TextStyle(fontSize: 11, color: AppColors.textMutedDark),
               ),
+              if (selectedTool.inputSchema.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  key: ValueKey('mcp-${tool.name}-apply-input-schema'),
+                  onPressed: () => changeConfig(inputSchema: selectedTool.inputSchema),
+                  icon: const Icon(Icons.schema_outlined, size: 16),
+                  label: Text(tool.config['parameters'] is Map ? 'Replace model argument schema' : 'Use remote input schema'),
+                ),
+                const Text('This copies the remote JSON Schema into config.parameters so the model is asked for the declared inputs and Wayang checks arguments before calling the connector. It replaces any existing model argument schema; it does not change the MCP server.', style: TextStyle(fontSize: 10, color: AppColors.textMutedDark)),
+              ],
               const Text(
                 'MCP annotations are hints, not authorization or a safety guarantee. The server validates calls at runtime.',
                 style: TextStyle(fontSize: 10, color: AppColors.textMutedDark),
