@@ -44,9 +44,10 @@ public final class KnowledgeSchemaGovernanceService {
     }
 
     /**
-     * Publishes an exact registered version. The first publication has no base;
-     * subsequent publications must name an explicit published version to compare.
+     * Trusted bootstrap compatibility path only. Authenticated user-initiated publication
+     * must use {@link #publishApproved(String, String, String, String, String, String, KnowledgeSchemaApprovalRequest)}.
      */
+    @Deprecated(forRemoval = false)
     public KnowledgeSchemaPublication publish(String tenantId, String schemaId, String version,
             String compatibilityBaseVersion, String actor, String reason) {
         String tenant = required(tenantId, "tenantId");
