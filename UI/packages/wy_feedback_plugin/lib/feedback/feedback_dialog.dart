@@ -2,12 +2,10 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../studio/lib/core/theme.dart';
-import '../../../../studio/lib/core/widgets.dart';
-import '../../../../studio/lib/features/api/api_client.dart';
+import 'package:wy_core/wy_core.dart';
+import 'package:wds/wds.dart';
 import 'feedback_model.dart';
-import '../../../../studio/lib/providers/app_providers.dart';
-import '../../../../studio/lib/design_system/wds.dart';
+import 'feedback_host.dart';
 
 /// Opens the feedback form. [error] pre-fills an error report with what the app caught (the person can edit or remove it before sending);
 /// [details] adds short named details such as a run id. Nothing leaves the app until the person presses Send, and the form shows exactly
@@ -15,7 +13,7 @@ import '../../../../studio/lib/design_system/wds.dart';
 Future<void> showFeedbackDialog(
   BuildContext context, {
   FeedbackKind kind = FeedbackKind.comment,
-  CapturedError? error,
+  FeedbackCapturedError? error,
   Map<String, String> details = const {},
   String? message,
 }) => showDialog<void>(
@@ -39,7 +37,7 @@ class FeedbackDialog extends ConsumerStatefulWidget {
   });
 
   final FeedbackKind kind;
-  final CapturedError? error;
+  final FeedbackCapturedError? error;
   final Map<String, String> extra;
   final String? message;
 
@@ -76,7 +74,7 @@ class _FeedbackDialogState extends ConsumerState<FeedbackDialog> {
     rating: _rating,
     message: _message.text,
     context: {
-      'screen': ref.read(selectedNavKeyProvider),
+      'screen': ref.read(feedbackHostProvider).activeSection ?? '',
       'platform': defaultTargetPlatform.name,
       ...widget.extra,
       if (_withStack && widget.error != null) 'stack': widget.error!.stack,
@@ -87,13 +85,7 @@ class _FeedbackDialogState extends ConsumerState<FeedbackDialog> {
   Future<void> _cancel() async {
     final initial = widget.message ?? widget.error?.message ?? '';
     if (_message.text.trim() != initial.trim()) {
-      final ok = await showConfirmDialog(
-        context,
-        title: 'Discard this feedback?',
-        message: 'What you wrote will be lost.',
-        confirmLabel: 'Discard',
-        destructive: true,
-      );
+      final ok = await ref.read(feedbackHostProvider).confirmDiscardFeedback();
       if (!ok || !mounted) return;
     }
     Navigator.pop(context);
@@ -114,17 +106,17 @@ class _FeedbackDialogState extends ConsumerState<FeedbackDialog> {
       _problem = null;
     });
     try {
-      await ref.read(repositoryProvider).sendFeedback(_request());
+      await ref.read(feedbackHostProvider).sendFeedback(_request());
       if (!mounted) return;
       if (widget.error != null)
-        ref.read(lastErrorProvider.notifier).state = null;
+        ref.read(feedbackHostProvider).clearCapturedError();
       Navigator.pop(context);
       showToast(context, 'Thank you: feedback sent');
     } catch (e) {
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _problem = errText(e);
+        _problem = '$e';
       });
     }
   }
