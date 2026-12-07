@@ -103,3 +103,15 @@ The current export path does not yet have a trusted server-side resolver connect
 ## M1.6.3.2 — Trusted workspace dependency resolution
 
 WorkspaceReleaseDependencyResolver accepts typed requirements extracted by domain-owned parsers and resolves them against the server's NodeDescriptorRegistry, CapabilityPackRegistry, EngineAdapterRegistry, and profile-specific ComponentRegistry. It verifies exact descriptor, pack, and adapter versions, verifies that the trusted pack contributes the requested descriptor, and expands runtime roots into a dependency-first component closure. It does not parse Studio JSON or trust inventory supplied by an imported workspace. PROCESS, DECISION, AGENT, PIPELINE, and SKILL parsers remain responsible for their own extraction semantics. Missing or mismatched requirements fail closed. Domain-parser wiring into export and publishing remains the next integration slice.
+
+## M1.6.3.3 — Profile-aware trusted requirement enforcement
+
+The release service now parses the requested deployment profile before resolving workspace requirements. It builds the component catalog from built-in components plus server-installed extensions enabled for that profile, then passes the catalog to `WorkspaceReleaseDependencyResolver`.
+
+The existing domain extraction path supplies exact node descriptor and engine-adapter requirements from the published workspace and trusted registries. The shared resolver verifies exact descriptor, capability-pack and adapter versions, confirms pack ownership, and resolves the runtime-component dependency closure. A release is rejected when a required component is unavailable in its selected profile; it cannot silently produce a package with an incomplete component inventory.
+
+The resulting direct runtime component roots are written to the workspace `requires.runtimeComponents` field. `ComponentLockfile` now includes those roots alongside BPMN and connector roots and resolves them through the same profile-filtered `ComponentRegistry`. This closes the previous gap where trusted node/adapter runtime roots were present in provenance but omitted from the generated component lock.
+
+Imported provenance remains informational and is never used as dependency authority. The design server re-extracts the requirements for each release. The generated component lock remains the single component-closure authority; the Maven artifact catalog remains a separate packaging concern.
+
+This integration currently covers the existing PROCESS/BPMN legacy-node extraction and typed-definition node extraction. Domain-specific providers for additional DMN, Agent/Skill and EIP Pipeline document shapes should contribute extraction semantics through a dedicated SPI in the next slice; no assumptions about their internal document structures are made here.
