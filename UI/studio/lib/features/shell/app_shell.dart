@@ -19,7 +19,7 @@ import '../dashboard/dashboard_screen.dart';
 import '../components/component_catalog_screen.dart';
 import '../projects/projects_screen.dart';
 import '../runs/runs_screen.dart';
-import '../../../../packages/wy_internal_plugin/lib/channels/channels_screen.dart';
+import 'package:wy_internal_plugin/channels/channels_screen.dart';
 import '../mapper/mapper_screen.dart';
 import 'go_to.dart';
 import 'studio_page_host.dart';

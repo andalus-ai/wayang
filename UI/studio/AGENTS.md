@@ -38,6 +38,13 @@ the repository-root AGENTS.md and [UI workspace guide](../README.md) as well.
 - Keep domain-specific UI in its owning capability package. BPMN, DMN, EIP and
   agent editors may share primitives but must preserve their domain semantics.
 
+## Plugin host composition
+
+- Keep `studio_host_composition.dart` as the single registration point for feature-owned host adapters.
+- When adding a feature host contract, register its Studio adapter in `studioHostOverrides()` and extend `test/studio_host_composition_test.dart`.
+- Plugin screens must consume their own host provider. Only Studio adapters may depend on Studio repository/API providers.
+- Use the owning package's public import path for cross-package screens and contracts; never import another package's `lib/` tree by relative filesystem path.
+
 ## Release planning
 
 - The release plan is the authoritative preview returned by the server publisher. Render its dependency graph from the returned schema; do not reconstruct dependency edges from Studio draft documents.
