@@ -318,6 +318,9 @@ public final class Publisher {
                     "descriptorVersion", x.descriptorVersion(), "capabilityPack", x.capabilityPack(),
                     "capabilityPackVersion", x.capabilityPackVersion())).toList());
             provenance.put("engineAdapters", p.engineAdapters().stream().map(x -> Map.of("id", x.id(), "version", x.version())).toList());
+            provenance.put("definitionRequirements", p.definitionRequirements().stream().map(x -> Map.of(
+                    "selector", x.selector(), "nodeTypeIds", x.nodeTypeIds(),
+                    "engineAdapterIds", x.engineAdapterIds(), "componentRoots", x.componentRoots())).toList());
             source.put("provenance", provenance);
         }
         manifest.put("source", source);
