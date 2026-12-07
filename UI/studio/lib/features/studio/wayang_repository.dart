@@ -19,8 +19,7 @@ import '../release/models/key_status.dart';
 import '../release/models/release_form.dart';
 import '../release/models/release_plan.dart';
 import '../release/models/template_info.dart';
-import '../../../../packages/wy_agent_plugin/lib/agent/agent_form.dart'
-    show ToolTypeInfo;
+import 'package:wy_agent_plugin/agent/agent_form.dart' show ToolTypeInfo;
 import '../api/api_client.dart';
 import '../surfaces/models/surface_helper.dart';
 import '../runs/test_run.dart';

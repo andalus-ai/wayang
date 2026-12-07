@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../providers/app_providers.dart';
-import '../../design_system/command_palette.dart';
+import '../../providers/navigation_provider.dart';
+import 'package:wds/wds.dart';
 
 /// One place the "Go to" palette can jump to.
 class GoToEntry {
