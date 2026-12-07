@@ -98,3 +98,8 @@ The inventory contract has three typed collections:
 - `engineAdapters`: exact adapter ID and semantic version.
 
 The current export path does not yet have a trusted server-side resolver connecting Studio's selected capability manifests to the JVM node/engine registries. Therefore it emits `inventoryStatus: not-resolved` and empty inventory arrays; this is deliberately not interpreted as a claim that no packs, nodes or adapters are required. A future trusted resolver may set `partial` or `resolved` with exact entries. The release parser validates identifiers, semantic versions and duplicate entries, and the release provenance manifest preserves these values. Legacy bundles without the optional object remain accepted.
+
+
+## M1.6.3.2 — Trusted workspace dependency resolution
+
+WorkspaceReleaseDependencyResolver accepts typed requirements extracted by domain-owned parsers and resolves them against the server's NodeDescriptorRegistry, CapabilityPackRegistry, EngineAdapterRegistry, and profile-specific ComponentRegistry. It verifies exact descriptor, pack, and adapter versions, verifies that the trusted pack contributes the requested descriptor, and expands runtime roots into a dependency-first component closure. It does not parse Studio JSON or trust inventory supplied by an imported workspace. PROCESS, DECISION, AGENT, PIPELINE, and SKILL parsers remain responsible for their own extraction semantics. Missing or mismatched requirements fail closed. Domain-parser wiring into export and publishing remains the next integration slice.

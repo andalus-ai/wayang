@@ -70,7 +70,7 @@ public final class ReferenceRunEngine implements RunEngine {
     private final DefinitionStore store;
     private final WaitRegistry waits;
     private final Map<String, ServiceHandler.Connector> connectors;
-    private final AgentInvoker invoker;
+    private volatile tech.kayys.wayang.agent.AgentRuntime agentRuntime;
     private final EventBus bus;
     private final Clock clock;
     private IdempotencyStore idempotency;
@@ -85,7 +85,7 @@ public final class ReferenceRunEngine implements RunEngine {
         this.waits = waits;
         // the actions an agent proposed run only in a release; here the step exists so a process that has it still runs (no agent runtime here records any)
         this.connectors = Map.copyOf(tech.kayys.wayang.embed.AgentActions.with(connectors, null, null));
-        this.invoker = invoker;
+        this.agentRuntime = tech.kayys.wayang.agent.AgentRuntime.fixed(invoker);
         this.bus = bus;
         this.clock = clock;
         this.idempotency = new IdempotencyStore.InMemory(100_000);
@@ -97,6 +97,16 @@ public final class ReferenceRunEngine implements RunEngine {
         this.idempotency = idem;
         this.claims = claimStore;
         this.aggregation = aggregationStore;
+        return this;
+    }
+
+    /**
+     * Where the agent tasks of each run execute, asked once per started run with that tenant's agents (see {@link tech.kayys.wayang.agent.AgentRuntime}).
+     * Without it every run uses the invoker given to the constructor. A runtime that refuses the agents (it throws {@link IllegalStateException})
+     * fails the start of the run with a 422 ({@code VALIDATION_FAILED}) carrying its message.
+     */
+    public ReferenceRunEngine withAgentRuntime(tech.kayys.wayang.agent.AgentRuntime runtime) {
+        this.agentRuntime = java.util.Objects.requireNonNull(runtime, "runtime");
         return this;
     }
 
@@ -153,8 +163,16 @@ public final class ReferenceRunEngine implements RunEngine {
                 }
             });
         }
+        AgentInvoker agentsOfThisRun;
+        try {
+            agentsOfThisRun = agentRuntime.forRun(tenantId, Map.copyOf(agents));
+        } catch (IllegalStateException e) {
+            // the tenant's agents cannot run together (for example a cycle of agents calling agents): the author's to fix, not a server fault
+            throw new tech.kayys.wayang.api.ApiException(tech.kayys.wayang.api.ApiException.Code.VALIDATION_FAILED,
+                    "The agents of this tenant cannot run: " + e.getMessage());
+        }
         NodeRunner runner = new NodeRunner(List.of(new ControlHandler(waits, clock), new HumanHandler(waits),
-                new DmnHandler(decisions), new EipHandler(idempotency, connectors, claims, aggregation, eipState), new AgentHandler(invoker, agents).withMemory(memory),
+                new DmnHandler(decisions), new EipHandler(idempotency, connectors, claims, aggregation, eipState), new AgentHandler(agentsOfThisRun, agents).withMemory(memory),
                 new ServiceHandler(connectors)));
         runner.withProfile(tech.kayys.wayang.runtime.Profile.fromEnvironment());
         if (secrets != null) {

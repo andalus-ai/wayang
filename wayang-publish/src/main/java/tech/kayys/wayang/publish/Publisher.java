@@ -247,6 +247,19 @@ public final class Publisher {
         meta.put("connectors", new ArrayList<>(used));
         meta.put("triggers", bundle.triggers().stream().map(ReleaseBundle.Trigger::id).toList());
         f.put("src/main/resources/wayang/release.json", Json.write(meta).getBytes(StandardCharsets.UTF_8));
+        if (!bundle.typedDefinitions().isEmpty()) {
+            Map<String, Object> typedDocument = new LinkedHashMap<>();
+            typedDocument.put("format", "wayang.typed-definitions");
+            typedDocument.put("formatVersion", 1);
+            typedDocument.put("definitions", bundle.typedDefinitions().stream()
+                    .sorted(java.util.Comparator.comparing(ReleaseBundle.TypedDefinition::apiVersion)
+                            .thenComparing(ReleaseBundle.TypedDefinition::id))
+                    .map(d -> Map.of("apiVersion", d.apiVersion(), "id", d.id(),
+                            "publishedVersion", d.version(), "document", d.document()))
+                    .toList());
+            f.put("src/main/resources/wayang/typed-definitions.json",
+                    Json.write(typedDocument).getBytes(StandardCharsets.UTF_8));
+        }
         f.put("src/main/resources/wayang/release-manifest.json", releaseManifest(bundle, o, componentLock, dependencyGraph, artifactLock, used, secrets).getBytes(StandardCharsets.UTF_8));
         return new Project(f, List.copyOf(processes), componentLock.componentIds(), List.copyOf(used), agents, secrets, List.copyOf(notes));
     }
@@ -283,22 +296,32 @@ public final class Publisher {
         source.put("workspaceFormat", "wayang.workspace");
         source.put("workspaceSha256", bundle.sha256());
         source.put("projectName", bundle.name());
+        source.put("runtimeComponentRequirements", bundle.requiredRuntimeComponents());
         source.put("definitions", bundle.definitions().stream()
                 .sorted(java.util.Comparator.comparing(ReleaseBundle.Definition::kind)
                         .thenComparing(ReleaseBundle.Definition::id))
                 .map(d -> Map.of("kind", d.kind(), "id", d.id(), "publishedVersion", d.version()))
                 .toList());
+        source.put("typedDefinitions", bundle.typedDefinitions().stream()
+                .sorted(java.util.Comparator.comparing(ReleaseBundle.TypedDefinition::apiVersion)
+                        .thenComparing(ReleaseBundle.TypedDefinition::id))
+                .map(d -> Map.of("apiVersion", d.apiVersion(), "id", d.id(), "publishedVersion", d.version()))
+                .toList());
         if (bundle.provenance() != null) {
             var p = bundle.provenance();
-            source.put("provenance", Map.of(
-                    "sourceTenantId", p.sourceTenantId(),
-                    "sourceProjectId", p.sourceProjectId(),
-                    "inventoryStatus", p.inventoryStatus(),
-                    "capabilityPacks", p.capabilityPacks().stream().map(x -> Map.of("id", x.id(), "version", x.version())).toList(),
-                    "nodeDescriptors", p.nodeDescriptors().stream().map(x -> Map.of("typeId", x.typeId(),
-                            "descriptorVersion", x.descriptorVersion(), "capabilityPack", x.capabilityPack(),
-                            "capabilityPackVersion", x.capabilityPackVersion())).toList(),
-                    "engineAdapters", p.engineAdapters().stream().map(x -> Map.of("id", x.id(), "version", x.version())).toList()));
+            Map<String, Object> provenance = new LinkedHashMap<>();
+            if (p.sourceTenantId() != null) provenance.put("sourceTenantId", p.sourceTenantId());
+            if (p.sourceProjectId() != null) provenance.put("sourceProjectId", p.sourceProjectId());
+            provenance.put("inventoryStatus", p.inventoryStatus());
+            provenance.put("capabilityPacks", p.capabilityPacks().stream().map(x -> Map.of("id", x.id(), "version", x.version())).toList());
+            provenance.put("nodeDescriptors", p.nodeDescriptors().stream().map(x -> Map.of("typeId", x.typeId(),
+                    "descriptorVersion", x.descriptorVersion(), "capabilityPack", x.capabilityPack(),
+                    "capabilityPackVersion", x.capabilityPackVersion())).toList());
+            provenance.put("engineAdapters", p.engineAdapters().stream().map(x -> Map.of("id", x.id(), "version", x.version())).toList());
+            provenance.put("definitionRequirements", p.definitionRequirements().stream().map(x -> Map.of(
+                    "selector", x.selector(), "nodeTypeIds", x.nodeTypeIds(),
+                    "engineAdapterIds", x.engineAdapterIds(), "componentRoots", x.componentRoots())).toList());
+            source.put("provenance", provenance);
         }
         manifest.put("source", source);
         manifest.put("deployment", Map.of(
