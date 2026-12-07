@@ -40,7 +40,7 @@ public record DefinitionTypeDescriptor(
         engineIds = Objects.requireNonNull(engineIds, "engineIds").stream().sorted().toList();
         java.util.Set<String> uniqueEngines = new java.util.LinkedHashSet<>();
         for (String engineId : engineIds) {
-            if (engineId == null || !engineId.matches("[a-z][a-z0-9.-]{0,63}")) {
+            if (engineId == null || !engineId.matches("[a-z][a-z0-9]*(?:[.-][a-z0-9]+)+")) {
                 throw new IllegalArgumentException("engineIds must contain lowercase engine identifiers");
             }
             if (!uniqueEngines.add(engineId)) {
