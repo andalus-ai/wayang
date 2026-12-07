@@ -78,6 +78,21 @@ The JDBC adapter `JdbcReleaseArchiveLedgerInventory` provides a bounded, read-on
 
 This is a JDBC inventory primitive, not yet the combined filesystem/database reconciliation coordinator. It does not identify missing filesystem objects, validate file bytes, infer ownership for unsupported owner types, or expose an operator API. The snapshot is bounded but not a globally atomic snapshot with the filesystem.
 
+
+## Combined reconciliation coordinator
+
+`ReleaseArchiveReconciliationCoordinator` combines a JDBC ledger snapshot with a filesystem inventory and emits immutable classifications. It is a pure coordinator over the two read-only adapter results; it does not open connections or access files itself.
+
+The coordinator:
+
+- Classifies referenced and unreferenced ledger objects against the observed filesystem digest inventory.
+- Identifies valid/corrupt filesystem objects that have no ledger object row.
+- Preserves unexpected filesystem-entry findings.
+- Emits orphaned-owner-reference findings only for owner types whose lookup is explicitly supported and whose owner record is absent.
+- Emits `INDETERMINATE_LEDGER_OBJECT` instead of claiming an object is missing when the filesystem scan is incomplete.
+
+The coordinator is not yet an operator API or a scheduled job. The database snapshot and filesystem scan are separate observations and may describe different instants. Unsupported owner types are not declared healthy; they remain outside the current orphan-detection coverage. No repair, mutation or deletion operation exists in this increment.
+
 ## Future deletion gate
 
 M1.10.8 does not authorize garbage collection. A later GC increment must not delete an object merely because one report labels it unreferenced.
