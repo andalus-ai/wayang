@@ -34,6 +34,9 @@ public final class JdbcTenantKnowledgeSchemaApprovalStore implements TenantKnowl
     @Override
     public void create(KnowledgeSchemaApprovalRequest request) {
         if (request == null) throw new RagException("approval request is required");
+        if (request.status() != Status.PENDING || !request.decisions().isEmpty()) {
+            throw new RagException("new approval requests must start pending without decisions");
+        }
         transaction(connection -> {
             assertSchemaDigest(connection, request);
             int inserted;
