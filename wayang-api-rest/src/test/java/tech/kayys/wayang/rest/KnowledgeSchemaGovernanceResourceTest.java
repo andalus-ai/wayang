@@ -162,6 +162,8 @@ class KnowledgeSchemaGovernanceResourceTest {
         assertTrue(Role.DESIGNER.permissions().contains(Permission.KNOWLEDGE_SCHEMA_READ));
         assertFalse(Role.DESIGNER.permissions().contains(Permission.KNOWLEDGE_SCHEMA_REGISTER));
         assertFalse(Role.DESIGNER.permissions().contains(Permission.KNOWLEDGE_SCHEMA_PUBLISH));
+        assertFalse(Role.DESIGNER.permissions().contains(Permission.KNOWLEDGE_SCHEMA_REQUEST_APPROVAL));
+        assertFalse(Role.DESIGNER.permissions().contains(Permission.KNOWLEDGE_SCHEMA_APPROVE));
         assertFalse(Role.DESIGNER.permissions().contains(Permission.KNOWLEDGE_SCHEMA_ACTIVATE));
     }
 
