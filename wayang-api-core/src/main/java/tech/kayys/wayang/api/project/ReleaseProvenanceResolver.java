@@ -16,6 +16,7 @@ import tech.kayys.wayang.api.definition.EngineAdapterDescriptor;
 import tech.kayys.wayang.api.definition.EngineAdapterRegistry;
 import tech.kayys.wayang.api.definition.NodeDescriptor;
 import tech.kayys.wayang.api.definition.NodeDescriptorRegistry;
+import tech.kayys.wayang.api.definition.Studio;
 
 /**
  * Resolves workspace document requirements against trusted server-side
@@ -75,6 +76,21 @@ public final class ReleaseProvenanceResolver {
             }
             DefinitionTypeDescriptor type = api.definitionType(apiVersion)
                     .orElseThrow(() -> new IllegalArgumentException("Definition type '" + apiVersion + "' is not registered on this server"));
+            if (!(entry.get("id") instanceof String definitionId) || definitionId.isBlank()) {
+                throw new IllegalArgumentException("Typed definition '" + apiVersion + "' has no stable id");
+            }
+            Object documentId = document.get("id");
+            if (documentId != null && !definitionId.equals(String.valueOf(documentId))) {
+                throw new IllegalArgumentException("Typed definition '" + apiVersion + ":" + definitionId
+                        + "' document id does not match its published selector");
+            }
+            @SuppressWarnings("unchecked")
+            Map<String, Object> executable = Studio.executable((Map<String, Object>) document);
+            List<String> schemaErrors = type.validate(executable);
+            if (!schemaErrors.isEmpty()) {
+                throw new IllegalArgumentException("Typed definition '" + apiVersion + ":" + definitionId
+                        + "' no longer satisfies its trusted schema: " + schemaErrors);
+            }
             RequirementInventory local = new RequirementInventory();
             collectEngineAdapters(type, engineAdapters, adapters, runtimeComponents, local);
             collectTypedNodes(document.get("nodes"), nodeDescriptors, capabilityPacks, packs, nodes, runtimeComponents, local, true);
