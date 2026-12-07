@@ -262,3 +262,8 @@ Before changing PluginManifest, PluginRegistry, ComponentRegistry, ComponentLock
 ## Architecture documentation ownership
 
 Use [the Architecture Documentation Map](docs/architecture/README.md) to identify the authoritative document for each concern and the existing module that owns it. This index is the navigation and consolidation guide; it does not replace the linked specifications. Extend the existing owner document/module, keep design-time and generated-runtime dependencies separate, and do not create duplicate registries, manifests, compilers, resolvers, lockfiles or Maven modules without a demonstrated gap and compatibility plan.
+
+
+## Studio-to-release implementation integration
+
+Before changing Flutter Studio plugin manifests, Java definition/node/capability-pack providers, runtime plugin/component registries or publishing roots, read [Studio-to-Release Implementation Audit](docs/architecture/STUDIO-TO-RELEASE-IMPLEMENTATION-AUDIT.md). It records the inspected current call paths and integration gaps. Preserve the existing registry and publisher owners; connect them through explicit versioned mappings and end-to-end contract tests rather than introducing parallel registries or a second release compiler. Keep imported Studio metadata descriptive only: trusted JVM providers own executable identity, permissions and runtime availability. The Studio manifest-to-trusted-pack-to-published-definition-to-artifact-lock chain must be proven by tests before claiming full integration.
