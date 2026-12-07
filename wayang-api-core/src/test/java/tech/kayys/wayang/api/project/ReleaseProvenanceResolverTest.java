@@ -48,7 +48,9 @@ class ReleaseProvenanceResolverTest {
 
         var definitionTypes = DefinitionTypeRegistry.withDescriptors(List.of(
                 new DefinitionTypeDescriptor("acme.invoice/v1", "Invoice", null,
-                        Map.of("type", "object"), List.of("acme.workflow"))));
+                        Map.of("type", "object", "required", List.of("invoiceNumber"),
+                                "properties", Map.of("invoiceNumber", Map.of("type", "string"))),
+                        List.of("acme.workflow"))));
         var store = new DefinitionStore.InMemory();
         var waits = new WaitRegistry.InMemory();
         var bus = new EventBus();
