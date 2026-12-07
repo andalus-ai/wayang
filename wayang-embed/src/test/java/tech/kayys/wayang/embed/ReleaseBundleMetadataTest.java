@@ -51,6 +51,37 @@ class ReleaseBundleMetadataTest {
     }
 
     @Test
+    void parsesPrivacySafeReleaseProvenanceAndTrustedRuntimeComponentRoots() {
+        Map<String, Object> process = new LinkedHashMap<>();
+        process.put("id", "orders");
+        process.put("elements", List.of(Map.of("id", "start", "type", "START_EVENT"),
+                Map.of("id", "end", "type", "END_EVENT")));
+        process.put("flows", List.of(Map.of("id", "f1", "source", "start", "target", "end")));
+        Map<String, Object> bundle = new LinkedHashMap<>();
+        bundle.put("format", "wayang.workspace");
+        bundle.put("formatVersion", 2);
+        bundle.put("project", Map.of("name", "orders"));
+        bundle.put("definitions", List.of(Map.of("kind", "PROCESS", "id", "orders",
+                "publishedVersion", 1, "document", process)));
+        bundle.put("typedDefinitions", List.of());
+        bundle.put("triggers", List.of());
+        bundle.put("config", Map.of());
+        bundle.put("requires", Map.of("runtimeComponents", List.of("wayang.agent.invoke")));
+        bundle.put("provenance", Map.of(
+                "inventoryStatus", "resolved",
+                "capabilityPacks", List.of(Map.of("id", "wayang-bpmn", "version", "1.0.0")),
+                "nodeDescriptors", List.of(Map.of("typeId", "wayang.bpmn/start-event", "descriptorVersion", "1.0.0",
+                        "capabilityPack", "wayang-bpmn", "capabilityPackVersion", "1.0.0")),
+                "engineAdapters", List.of()));
+        bundle.put("integrity", Map.of("sha256", "a".repeat(64)));
+
+        ReleaseBundle parsed = ReleaseBundle.parse(Json.write(bundle));
+        assertNull(parsed.provenance().sourceTenantId());
+        assertNull(parsed.provenance().sourceProjectId());
+        assertEquals(List.of("wayang.agent.invoke"), parsed.requiredRuntimeComponents());
+    }
+
+    @Test
     void packageDependencyDeclarationsAreNotPassedToExecutableProcessModels() {
         Map<String, Object> process = new LinkedHashMap<>();
         process.put("id", "orders");
