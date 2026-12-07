@@ -247,6 +247,19 @@ public final class Publisher {
         meta.put("connectors", new ArrayList<>(used));
         meta.put("triggers", bundle.triggers().stream().map(ReleaseBundle.Trigger::id).toList());
         f.put("src/main/resources/wayang/release.json", Json.write(meta).getBytes(StandardCharsets.UTF_8));
+        if (!bundle.typedDefinitions().isEmpty()) {
+            Map<String, Object> typedDocument = new LinkedHashMap<>();
+            typedDocument.put("format", "wayang.typed-definitions");
+            typedDocument.put("formatVersion", 1);
+            typedDocument.put("definitions", bundle.typedDefinitions().stream()
+                    .sorted(java.util.Comparator.comparing(ReleaseBundle.TypedDefinition::apiVersion)
+                            .thenComparing(ReleaseBundle.TypedDefinition::id))
+                    .map(d -> Map.of("apiVersion", d.apiVersion(), "id", d.id(),
+                            "publishedVersion", d.version(), "document", d.document()))
+                    .toList());
+            f.put("src/main/resources/wayang/typed-definitions.json",
+                    Json.write(typedDocument).getBytes(StandardCharsets.UTF_8));
+        }
         f.put("src/main/resources/wayang/release-manifest.json", releaseManifest(bundle, o, componentLock, dependencyGraph, artifactLock, used, secrets).getBytes(StandardCharsets.UTF_8));
         return new Project(f, List.copyOf(processes), componentLock.componentIds(), List.copyOf(used), agents, secrets, List.copyOf(notes));
     }
