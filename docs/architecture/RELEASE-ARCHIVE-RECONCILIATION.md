@@ -49,6 +49,22 @@ The report includes totals by classification, scan start/end time, configured ro
 - **Operator-only:** expose through an administrative capability with audit logging. Do not make the inventory globally available through project-scoped release history or download APIs.
 - **No automatic repair:** even a seemingly obvious missing ledger row must not be inserted automatically; the original release transaction and ownership context may need investigation.
 
+
+## Initial filesystem inventory implementation
+
+The first code increment adds `FileSystemReleaseArchiveInventory` in `wayang-api-rest`. It is deliberately a storage-specific inventory primitive, not yet the complete M1.10.8 reconciliation service.
+
+Implemented behavior:
+
+- Walks the configured archive root without enabling symbolic-link traversal.
+- Recognizes only the existing two-level lowercase SHA-256 object layout.
+- Hashes actual file bytes and distinguishes valid objects from digest/path mismatches.
+- Reports unexpected paths and non-regular entries without opening them as archives.
+- Enforces maximum visited entries, per-object size and total bytes read; limit exhaustion sets `complete=false`.
+- Returns relative paths and immutable findings; it does not return archive bytes or mutate files.
+
+The scanner does not yet compare PostgreSQL ledger rows, detect missing referenced objects or orphan owner references, expose an operator endpoint, or enforce a wall-clock deadline. Those remain outstanding M1.10.8 work. Its report is not an atomic snapshot and must never be used as deletion authorization.
+
 ## Future deletion gate
 
 M1.10.8 does not authorize garbage collection. A later GC increment must not delete an object merely because one report labels it unreferenced.
