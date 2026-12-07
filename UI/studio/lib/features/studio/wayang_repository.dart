@@ -61,6 +61,13 @@ class WayangRepository {
         'The connected Wayang server does not expose the trusted definition-type catalog required by this Studio version.',
         ['Upgrade the server before saving or publishing definitions.'],
       );
+    } on FormatException catch (error) {
+      throw WayangApiException(
+        502,
+        'INVALID_DEFINITION_TYPE_CATALOG',
+        'The connected Wayang server returned an invalid definition-type catalog.',
+        [error.message],
+      );
     }
     final errors = validateDefinitionTypeContracts(
       manifests: _capabilityManifests,
