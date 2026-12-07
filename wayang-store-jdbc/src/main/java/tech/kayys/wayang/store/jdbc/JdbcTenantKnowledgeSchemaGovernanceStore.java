@@ -14,6 +14,9 @@ import java.util.Optional;
 import javax.sql.DataSource;
 
 import tech.kayys.wayang.rag.KnowledgeSchemaActivationState;
+import tech.kayys.wayang.rag.KnowledgeSchemaApprovalDecision;
+import tech.kayys.wayang.rag.KnowledgeSchemaApprovalEvent;
+import tech.kayys.wayang.rag.KnowledgeSchemaApprovalRequest;
 import tech.kayys.wayang.rag.KnowledgeSchemaGovernanceEvent;
 import tech.kayys.wayang.rag.KnowledgeSchemaGovernanceEvent.Type;
 import tech.kayys.wayang.rag.KnowledgeSchemaPublication;
@@ -78,6 +81,167 @@ public final class JdbcTenantKnowledgeSchemaGovernanceStore implements TenantKno
             return null;
         });
     }
+
+    @Override
+    public void publishApproved(KnowledgeSchemaPublication publication, KnowledgeSchemaApprovalRequest approval) {
+        if (publication == null || approval == null) throw new RagException("publication and approval are required");
+        transaction(connection -> {
+            lockScope(connection, publication.tenantId(), publication.schemaId());
+            ApprovalRow request = lockApproval(connection, approval.tenantId(), approval.requestId());
+            if (!request.schemaId().equals(publication.schemaId())
+                    || !request.schemaVersion().equals(publication.version())
+                    || !approval.tenantId().equals(publication.tenantId())) {
+                throw new RagException("approval request does not match the exact publication");
+            }
+            if (!approval.schemaDigest().equals(request.schemaDigest())
+                    || !approval.schemaId().equals(request.schemaId())
+                    || !approval.schemaVersion().equals(request.schemaVersion())
+                    || !approval.requestedBy().equals(request.requestedBy())) {
+                throw new RagException("approval snapshot does not match the persisted request");
+            }
+            List<KnowledgeSchemaApprovalDecision> decisions = approvalDecisions(connection,
+                    approval.tenantId(), approval.requestId());
+            if (!decisions.equals(approval.decisions())) {
+                throw new RagException("approval decisions changed; reload the approval request");
+            }
+            if (request.status().equals("PUBLISHED")) {
+                KnowledgeSchemaPublication existing = findPublication(connection, publication.tenantId(),
+                        publication.schemaId(), publication.version()).orElse(null);
+                if (existing != null && existing.equals(publication)) return null;
+                throw new RagException("approval request has already been consumed");
+            }
+            if (!request.status().equals("APPROVED")) {
+                throw new RagException("approval request must be approved before publication");
+            }
+            long approvals = decisions.stream()
+                    .filter(d -> d.outcome() == KnowledgeSchemaApprovalDecision.Outcome.APPROVE).count();
+            if (approvals < request.requiredApprovals()
+                    || decisions.stream().anyMatch(d -> d.outcome() != KnowledgeSchemaApprovalDecision.Outcome.APPROVE)) {
+                throw new RagException("approval quorum is not satisfied");
+            }
+            if (request.requestedBy().equals(publication.publishedBy())
+                    || decisions.stream().anyMatch(d -> d.actor().equals(publication.publishedBy()))) {
+                throw new RagException("requester or approver cannot publish the approved schema");
+            }
+            try (PreparedStatement statement = connection.prepareStatement(
+                    "SELECT content_sha256 FROM wayang_kg_schema_version "
+                    + "WHERE tenant_id = ? AND schema_id = ? AND schema_version = ? FOR SHARE")) {
+                statement.setString(1, publication.tenantId());
+                statement.setString(2, publication.schemaId());
+                statement.setString(3, publication.version());
+                try (ResultSet rows = statement.executeQuery()) {
+                    if (!rows.next() || !request.schemaDigest().equals(rows.getString(1))) {
+                        throw new RagException("approval digest does not match the registered schema content");
+                    }
+                }
+            }
+            Optional<KnowledgeSchemaPublication> existing = findPublication(connection,
+                    publication.tenantId(), publication.schemaId(), publication.version());
+            if (existing.isPresent()) throw new RagException("schema publication is immutable and already exists");
+            boolean hasPublished = hasPublications(connection, publication.tenantId(), publication.schemaId());
+            if (publication.compatibilityBaseVersion() == null) {
+                if (hasPublished) throw new RagException("subsequent publication requires an explicit compatibility base");
+            } else if (publication.version().equals(publication.compatibilityBaseVersion())
+                    || findPublication(connection, publication.tenantId(), publication.schemaId(),
+                            publication.compatibilityBaseVersion()).isEmpty()) {
+                throw new RagException("compatibility base must already be published in the same tenant and schema");
+            }
+            insertPublication(connection, publication);
+            updateApprovalStatus(connection, approval.tenantId(), approval.requestId(), "PUBLISHED");
+            insertApprovalEvent(connection, new KnowledgeSchemaApprovalEvent(approval.tenantId(),
+                    approval.requestId(), KnowledgeSchemaApprovalEvent.Type.PUBLISHED,
+                    publication.publishedBy(), publication.reason(), null,
+                    KnowledgeSchemaApprovalRequest.Status.PUBLISHED, publication.publishedAt()));
+            insertEvent(connection, new KnowledgeSchemaGovernanceEvent(publication.tenantId(),
+                    publication.schemaId(), Type.PUBLISHED, publication.version(), null, 0,
+                    publication.publishedBy(), publication.reason(), publication.publishedAt()));
+            return null;
+        });
+    }
+
+    private static ApprovalRow lockApproval(Connection connection, String tenant, String requestId)
+            throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement(
+                "SELECT schema_id, schema_version, schema_digest, requested_by, required_approvals, status "
+                + "FROM wayang_kg_schema_approval_request WHERE tenant_id = ? AND request_id = ? FOR UPDATE")) {
+            statement.setString(1, tenant);
+            statement.setString(2, requestId);
+            try (ResultSet rows = statement.executeQuery()) {
+                if (!rows.next()) throw new RagException("approval request was not found for this tenant");
+                return new ApprovalRow(rows.getString("schema_id"), rows.getString("schema_version"),
+                        rows.getString("schema_digest"), rows.getString("requested_by"),
+                        rows.getInt("required_approvals"), rows.getString("status"));
+            }
+        }
+    }
+
+    private static List<KnowledgeSchemaApprovalDecision> approvalDecisions(
+            Connection connection, String tenant, String requestId) throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement(
+                "SELECT actor, outcome, reason, decided_at_ms FROM wayang_kg_schema_approval_decision "
+                + "WHERE tenant_id = ? AND request_id = ? ORDER BY decided_at_ms, actor")) {
+            statement.setString(1, tenant);
+            statement.setString(2, requestId);
+            List<KnowledgeSchemaApprovalDecision> result = new ArrayList<>();
+            try (ResultSet rows = statement.executeQuery()) {
+                while (rows.next()) result.add(new KnowledgeSchemaApprovalDecision(rows.getString("actor"),
+                        KnowledgeSchemaApprovalDecision.Outcome.valueOf(rows.getString("outcome")),
+                        rows.getString("reason"), Instant.ofEpochMilli(rows.getLong("decided_at_ms"))));
+            }
+            return List.copyOf(result);
+        }
+    }
+
+    private static void insertPublication(Connection connection, KnowledgeSchemaPublication publication)
+            throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement(
+                "INSERT INTO wayang_kg_schema_publication "
+                + "(tenant_id, schema_id, schema_version, compatibility_base_version, published_by, reason, published_at_ms) "
+                + "VALUES (?, ?, ?, ?, ?, ?, ?)")) {
+            statement.setString(1, publication.tenantId());
+            statement.setString(2, publication.schemaId());
+            statement.setString(3, publication.version());
+            if (publication.compatibilityBaseVersion() == null) statement.setNull(4, Types.VARCHAR);
+            else statement.setString(4, publication.compatibilityBaseVersion());
+            statement.setString(5, publication.publishedBy());
+            statement.setString(6, publication.reason());
+            statement.setLong(7, publication.publishedAt().toEpochMilli());
+            statement.executeUpdate();
+        }
+    }
+
+    private static void updateApprovalStatus(Connection connection, String tenant, String requestId, String status)
+            throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement(
+                "UPDATE wayang_kg_schema_approval_request SET status = ? "
+                + "WHERE tenant_id = ? AND request_id = ? AND status = 'APPROVED'")) {
+            statement.setString(1, status);
+            statement.setString(2, tenant);
+            statement.setString(3, requestId);
+            if (statement.executeUpdate() != 1) throw new RagException("approval request was concurrently consumed");
+        }
+    }
+
+    private static void insertApprovalEvent(Connection connection, KnowledgeSchemaApprovalEvent event)
+            throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement(
+                "INSERT INTO wayang_kg_schema_approval_event "
+                + "(tenant_id, request_id, event_type, actor, reason, decision_outcome, resulting_status, occurred_at_ms) "
+                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?)")) {
+            statement.setString(1, event.tenantId());
+            statement.setString(2, event.requestId());
+            statement.setString(3, event.type().name());
+            statement.setString(4, event.actor());
+            statement.setString(5, event.reason());
+            statement.setNull(6, Types.VARCHAR);
+            statement.setString(7, event.resultingStatus().name());
+            statement.setLong(8, event.occurredAt().toEpochMilli());
+            statement.executeUpdate();
+        }
+    }
+
+    private record ApprovalRow(String schemaId, String schemaVersion, String schemaDigest,
+            String requestedBy, int requiredApprovals, String status) { }
 
     @Override
     public KnowledgeSchemaActivationState activate(String tenantId, String schemaId, String version,
