@@ -2,8 +2,6 @@ import 'dart:convert';
 
 import 'package:wy_core/utils/utils.dart';
 import 'package:wy_schema/wy_schema.dart';
-import 'package:wy_bpmn_plugin/wy_bpmn_plugin.dart';
-import 'package:wy_dmn_plugin/wy_dmn_plugin.dart';
 
 import '../components/component_catalog_entry.dart';
 import '../mcp/mcp/mcp_server_info.dart';
@@ -21,8 +19,11 @@ import '../release/models/key_status.dart';
 import '../release/models/release_form.dart';
 import '../release/models/release_plan.dart';
 import '../release/models/template_info.dart';
-import 'package:wy_agent_plugin/agent/tool_type_infoe.dart' show ToolTypeInfo;
+import 'package:wy_agent_plugin/agent/agent_form.dart' show ToolTypeInfo;
 import '../api/api_client.dart';
+import 'definition_type_contract.dart';
+import 'package:wy_plugin_core/plugins/capability_manifest.dart';
+import '../surfaces/models/surface_helper.dart';
 import '../runs/test_run.dart';
 import '../release/services/release_service.dart';
 
@@ -30,9 +31,50 @@ import '../release/services/release_service.dart';
 /// (see `docs/API.md`). There is no mock implementation: run the server's in-memory reference mode
 /// (`wayang.store=memory`, `wayang.engine=reference`) for a backend that needs no infrastructure.
 class WayangRepository {
-  WayangRepository(this._api);
+  WayangRepository(
+    this._api, {
+    List<StudioCapabilityManifest> capabilityManifests = const [],
+  }) : _capabilityManifests = List.unmodifiable(capabilityManifests);
 
   final ApiClient _api;
+  final List<StudioCapabilityManifest> _capabilityManifests;
+
+  /// Trusted, server-owned document types. Never populated from Studio manifests.
+  Future<List<DefinitionTypeContract>> definitionTypeCatalog() async {
+    final json = await _api.getJson('/api/v1/catalog/definition-types');
+    return [
+      for (final item in asList(json))
+        DefinitionTypeContract.fromJson(asMap(item)),
+    ];
+  }
+
+  Future<void> _ensureDefinitionTypeCompatibility() async {
+    if (_capabilityManifests.isEmpty) return;
+    late final List<DefinitionTypeContract> serverTypes;
+    try {
+      serverTypes = await definitionTypeCatalog();
+    } on WayangApiException catch (error) {
+      if (!error.isNotFound) rethrow;
+      throw const WayangApiException(
+        409,
+        'STUDIO_CONTRACT_CATALOG_UNAVAILABLE',
+        'The connected Wayang server does not expose the trusted definition-type catalog required by this Studio version.',
+        ['Upgrade the server before saving or publishing definitions.'],
+      );
+    }
+    final errors = validateDefinitionTypeContracts(
+      manifests: _capabilityManifests,
+      serverTypes: serverTypes,
+    );
+    if (errors.isNotEmpty) {
+      throw WayangApiException(
+        409,
+        'STUDIO_CONTRACT_MISMATCH',
+        'This Studio version is not compatible with the connected Wayang server.',
+        errors,
+      );
+    }
+  }
 
   // ------------------------------------------------------------------ catalog
 
@@ -122,12 +164,19 @@ class WayangRepository {
 
   /// Saves the draft. [revision] is what the caller loaded (`null` only when creating); a stale one answers 409.
   Future<StoredDefinition> saveDraft(
-          DefinitionKind kind, String id, Map<String, dynamic> doc,
-          {int? revision}) async =>
-      StoredDefinition.fromJson(asMap(await _api.sendJson(
-          'PUT', '/api/v1/definitions/${kind.path}/$id/draft',
-          body: doc,
-          headers: revision == null ? null : {'If-Match': '$revision'})));
+    DefinitionKind kind,
+    String id,
+    Map<String, dynamic> doc, {
+    int? revision,
+  }) async {
+    await _ensureDefinitionTypeCompatibility();
+    return StoredDefinition.fromJson(asMap(await _api.sendJson(
+      'PUT',
+      '/api/v1/definitions/${kind.path}/$id/draft',
+      body: doc,
+      headers: revision == null ? null : {'If-Match': '$revision'},
+    )));
+  }
 
   Future<void> deleteDraft(DefinitionKind kind, String id) async {
     await _api.sendJson('DELETE', '/api/v1/definitions/${kind.path}/$id/draft');
@@ -139,9 +188,13 @@ class WayangRepository {
           'POST', '/api/v1/definitions/${kind.path}/validate',
           body: doc)));
 
-  Future<StoredDefinition> publish(DefinitionKind kind, String id) async =>
-      StoredDefinition.fromJson(asMap(await _api.sendJson(
-          'POST', '/api/v1/definitions/${kind.path}/$id/publish')));
+  Future<StoredDefinition> publish(DefinitionKind kind, String id) async {
+    await _ensureDefinitionTypeCompatibility();
+    return StoredDefinition.fromJson(asMap(await _api.sendJson(
+      'POST',
+      '/api/v1/definitions/${kind.path}/$id/publish',
+    )));
+  }
 
   Future<String> exportBpmn(String processId, {int? version}) =>
       _api.getText('/api/v1/definitions/process/$processId/bpmn',
