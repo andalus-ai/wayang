@@ -73,7 +73,7 @@ String releaseDownloadCommand(
       : baseUrl;
   final body = jsonEncode(form.toJson());
   final escapedBody = body.replaceAll("'", "'\\''");
-  return "curl -sS -X POST '$base/api/v1/projects/$projectId/release' -H \"Authorization: Bearer \\$WAYANG_TOKEN\" "
+  return "curl -sS -X POST '$base/api/v1/projects/$projectId/release' -H \"Authorization: Bearer \$WAYANG_TOKEN\" "
       "-H 'Content-Type: application/json' -d '" + escapedBody + "' -o '" + zipName + "'";
 }
 
