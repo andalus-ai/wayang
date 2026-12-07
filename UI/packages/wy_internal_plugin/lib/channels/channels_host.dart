@@ -1,4 +1,4 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:wy_plugin_core/host/required_host_provider.dart';
 
 /// Process choices exposed to the Channels editor without leaking Studio models.
 class ChannelProcessOption {
@@ -94,8 +94,5 @@ abstract interface class ChannelsHost {
   Future<void> deleteOAuthConnection(String id);
 }
 
-final channelsHostProvider = Provider<ChannelsHost>((ref) {
-  throw StateError(
-    'ChannelsHost was not supplied by the containing application.',
-  );
-});
+final channelsHostProvider =
+    requiredHostProvider<ChannelsHost>('ChannelsHost');
