@@ -8,6 +8,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.HashSet;
+import java.util.Set;
 
 /** Bounded process-local governance store for tests and development; not durable or distributed. */
 public final class InMemoryTenantKnowledgeSchemaGovernanceStore implements TenantKnowledgeSchemaGovernanceStore {
@@ -17,6 +19,7 @@ public final class InMemoryTenantKnowledgeSchemaGovernanceStore implements Tenan
     private final Map<Key, KnowledgeSchemaPublication> publications = new HashMap<>();
     private final Map<Key, KnowledgeSchemaActivationState> states = new HashMap<>();
     private final Map<Key, List<KnowledgeSchemaGovernanceEvent>> events = new HashMap<>();
+    private final Set<String> consumedApprovalRequests = new HashSet<>();
 
     public InMemoryTenantKnowledgeSchemaGovernanceStore() {
         this(10_000, 500);
@@ -55,6 +58,38 @@ public final class InMemoryTenantKnowledgeSchemaGovernanceStore implements Tenan
                 publication.publishedBy(), publication.reason(), publication.publishedAt());
         publications.put(key, publication);
         append(event);
+    }
+
+    @Override
+    public synchronized void publishApproved(KnowledgeSchemaPublication publication,
+            KnowledgeSchemaApprovalRequest approval) {
+        if (publication == null || approval == null) throw new RagException("publication and approval are required");
+        if (!publication.tenantId().equals(approval.tenantId())
+                || !publication.schemaId().equals(approval.schemaId())
+                || !publication.version().equals(approval.schemaVersion())) {
+            throw new RagException("approval request does not match the exact publication");
+        }
+        if (approval.status() != KnowledgeSchemaApprovalRequest.Status.APPROVED
+                && approval.status() != KnowledgeSchemaApprovalRequest.Status.PUBLISHED) {
+            throw new RagException("approval request must be approved before publication");
+        }
+        if (approval.approvalCount() < approval.requiredApprovals()
+                || approval.decisions().stream().anyMatch(d -> d.outcome() != KnowledgeSchemaApprovalDecision.Outcome.APPROVE)) {
+            throw new RagException("approval quorum is not satisfied");
+        }
+        if (approval.requestedBy().equals(publication.publishedBy())
+                || approval.decisions().stream().anyMatch(d -> d.actor().equals(publication.publishedBy()))) {
+            throw new RagException("requester or approver cannot publish the approved schema");
+        }
+        Key key = new Key(publication.tenantId(), publication.schemaId(), publication.version());
+        String requestKey = approval.tenantId() + "|" + approval.requestId();
+        if (consumedApprovalRequests.contains(requestKey)) {
+            if (approval.status() == KnowledgeSchemaApprovalRequest.Status.PUBLISHED
+                    && publication.equals(publications.get(key))) return;
+            throw new RagException("approval request has already been consumed");
+        }
+        publish(publication);
+        consumedApprovalRequests.add(requestKey);
     }
 
     @Override
