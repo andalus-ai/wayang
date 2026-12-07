@@ -125,7 +125,7 @@ class PublishTest {
         assertEquals("report", sourceDefinition.get("id"));
         assertEquals(4, ((Number) sourceDefinition.get("publishedVersion")).intValue());
         assertEquals(List.of("API_TOKEN"), manifest.get("requiredSecretRefs"));
-        assertEquals("not-carried-by-wayang.workspace/v1",
+        assertEquals("not-carried-by-legacy-wayang.workspace/v1",
                 ((Map<?, ?>) manifest.get("unresolvedContractInputs")).get("capabilityPackVersions"));
         assertTrue(manifest.get("sha256") instanceof String digest && digest.matches("[0-9a-f]{64}"));
         assertFalse(text(p, "src/main/resources/wayang/release-manifest.json").contains("Bearer abc"));
