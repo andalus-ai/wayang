@@ -1,5 +1,6 @@
-import '../../../../packages/wy_schema/lib/definitions/definition/definition_kind.dart';
-import '../../../../packages/wy_schema/lib/definitions/definition/definition_summary.dart';
+import 'package:wy_schema/wy_schema.dart';
+
+import '../release/models/template_info.dart';
 import 'kpi.dart';
 import 'models/agent_choice.dart';
 import 'studio_modes.dart';

@@ -14,6 +14,7 @@ import '../../providers/settings_provider.dart';
 import '../../providers/run_provider.dart';
 import '../runs/execute_run_provider.dart';
 import '../studio/studio_modes.dart';
+import '../studio/platform.dart';
 import '../studio/studio_provider.dart';
 import '../dashboard/dashboard_screen.dart';
 import '../components/component_catalog_screen.dart';
