@@ -115,3 +115,26 @@ The resulting direct runtime component roots are written to the workspace `requi
 Imported provenance remains informational and is never used as dependency authority. The design server re-extracts the requirements for each release. The generated component lock remains the single component-closure authority; the Maven artifact catalog remains a separate packaging concern.
 
 This integration currently covers the existing PROCESS/BPMN legacy-node extraction and typed-definition node extraction. Domain-specific providers for additional DMN, Agent/Skill and EIP Pipeline document shapes should contribute extraction semantics through a dedicated SPI in the next slice; no assumptions about their internal document structures are made here.
+
+
+## Domain-owned requirement extraction (M1.6.3.4)
+
+Release provenance extraction is delegated to the trusted
+`DefinitionRequirementExtractor` SPI. A provider owns the interpretation of a
+definition family's document shape and returns typed node references; it does
+not select versions or decide whether a runtime profile can satisfy them.
+
+Providers are discovered through Java `ServiceLoader` using
+`DefinitionRequirementExtractorProvider`. Each provider has a stable ID and
+contributes extractors keyed by canonical definition `apiVersion`. Duplicate
+provider IDs, duplicate apiVersion ownership, null contributions, and missing
+extractors fail closed. Current built-in process, decision, agent, pipeline,
+and skill formats have explicit built-in registrations. Extension definition
+types must contribute their own extractor; the resolver does not guess a
+universal `nodes` or `elements` shape for unknown types.
+
+The extractor emits node identities only. The existing trusted node descriptor,
+capability-pack, engine-adapter, and component registries remain the sole
+authorities for exact versions and profile-aware runtime closure. Domain
+extractors therefore cannot introduce arbitrary runtime components or bypass
+the shared dependency resolver.
