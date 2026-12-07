@@ -44,6 +44,16 @@ class DefinitionTypeRegistryTest {
     }
 
     @Test
+    void runtimeAdapterAndStudioEngineDeclarationsRemainIndependent() {
+        DefinitionTypeDescriptor descriptor = new DefinitionTypeDescriptor(
+                "acme.invoice/v1", "Invoice", null, Map.of(),
+                List.of("acme.runtime.adapter"), List.of("acme.studio.engine"));
+
+        assertEquals(List.of("acme.runtime.adapter"), descriptor.engineIds());
+        assertEquals(List.of("acme.studio.engine"), descriptor.studioEngineIds());
+    }
+
+    @Test
     void duplicateApiVersionsAreRejected() {
         DefinitionTypeDescriptor one = new DefinitionTypeDescriptor("acme.invoice/v1", "Invoice", null, Map.of());
         DefinitionTypeDescriptor two = new DefinitionTypeDescriptor("acme.invoice/v1", "InvoiceV2", null, Map.of());
