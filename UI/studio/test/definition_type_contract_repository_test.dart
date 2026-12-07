@@ -40,7 +40,7 @@ void main() {
           documentKind: 'wayang.process/v1',
         ),
       ],
-      studioEngineIds: ['wayang.bpmn'],
+      engineIds: ['wayang.bpmn'],
     );
     final repository = WayangRepository(
       ApiClient(const ApiConfig(baseUrl: 'https://wayang.example'), client: client),
