@@ -214,6 +214,26 @@ public class KnowledgeSchemaGovernanceResource {
         return governance.service().history(principal.tenantId(), schemaId, boundedLimit);
     }
 
+    @DELETE
+    @Path("/approval-requests/{requestId}")
+    public KnowledgeSchemaApprovalRequest revokeApproval(@PathParam("schemaId") String schemaId,
+            @PathParam("requestId") String requestId, RevokeApprovalBody request) {
+        Principal principal = require(Permission.KNOWLEDGE_SCHEMA_REVOKE_APPROVAL);
+        if (request == null || request.reason() == null || request.reason().isBlank()) {
+            throw ApiException.badRequest("approval revocation reason is required");
+        }
+        try {
+            KnowledgeSchemaApprovalRequest current = governance.approvalService()
+                    .find(principal.tenantId(), requestId)
+                    .filter(item -> item.schemaId().equals(schemaId))
+                    .orElseThrow(() -> ApiException.notFound("Knowledge schema approval request"));
+            return governance.approvalService().revoke(principal.tenantId(), current.requestId(),
+                    principal.userId(), request.reason());
+        } catch (RagException e) {
+            throw conflict(e);
+        }
+    }
+
     private Principal require(Permission permission) {
         Principal principal = principals.current();
         if (!principal.can(permission)) throw ApiException.forbidden(permission);
