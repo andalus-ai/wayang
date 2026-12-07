@@ -1,4 +1,5 @@
-import 'package:wy_plugin_core/host/required_host_provider.dart';
+import 'package:wy_plugin_core/wy_plugin_core.dart'
+    show requiredHostProvider;
 
 import 'feedback_model.dart';
 
