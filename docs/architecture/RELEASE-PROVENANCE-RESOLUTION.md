@@ -47,6 +47,7 @@ flowchart TD
 ## Deliberate limits / next contract work
 
 - Flutter `StudioCapabilityManifest` remains an authoring inventory. Its capability IDs, contribution IDs and `engineIds` are not imported as trusted runtime registrations. A later catalog/conformance slice must define a server-owned mapping between those IDs and trusted JVM descriptors without creating a second plugin registry.
+- The current Studio Pipelines contribution declares `wayang.pipeline/v1`, while the backend's built-in pipeline descriptor is `wayang.integration.pipeline/v1`. Reconcile this identifier in the Studio-to-server conformance slice before using that manifest value for typed persistence or release selection.
 - Typed extension definitions may declare node references using the explicit `nodes` / `elements` `typeId` convention. Domain-specific document schemas remain owned by their trusted `DefinitionTypeDescriptor` and provider.
 - Engine adapters are optional for definition types that do not declare an engine ID. If an extension declares one, the server must have exactly one matching adapter.
 - This provenance inventory records component and extension contract versions. It does not yet replace the Maven artifact lock, SBOM or signed artifact-digest manifest.
