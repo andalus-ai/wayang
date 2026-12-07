@@ -16,9 +16,17 @@ Each registered Studio plugin exposes a versioned manifest containing a stable c
 | DMN | Decision editor and document schema | wayang.decision/v1 | process | wayang.dmn |
 | Agents | Agent definition editor | wayang.agent/v1 | agent, process | andalus.agent |
 | Skills | Skill definition editor | wayang.skill/v1 | agent | None declared |
-| Pipelines | Integration pipeline editor | wayang.pipeline/v1 | integration | wayang.integration |
+| Pipelines | Integration pipeline editor | wayang.integration.pipeline/v1 | integration | wayang.integration |
 
 These IDs describe current built-in editor contributions. They do not assert that every schema or engine is independently installable, nor that a generated runtime currently resolves these manifests.
+
+## Server-owned definition-type catalog
+
+The trusted Java `DefinitionTypeRegistry` remains the source of truth for canonical document types and schemas. The read-only endpoint `GET /api/v1/catalog/definition-types` exposes its descriptors to Studio and other clients. It includes the canonical `apiVersion`, kind, optional legacy kind, schema and declared engine IDs.
+
+A Studio contribution's `documentKind` must match one of these server-owned `apiVersion` values. Its declared `engineIds` must agree with the server descriptor's engine requirements. The Flutter manifest is still descriptive metadata: the endpoint does not import it, register providers from it, or allow clients to override server contracts. Unknown document kinds and engine mismatches are compatibility errors, not invitations to infer a mapping.
+
+For the current built-ins, the pipeline document type is `wayang.integration.pipeline/v1`; `wayang.pipeline/v1` is not a registered server type.
 
 ## Dependency scope rules
 
