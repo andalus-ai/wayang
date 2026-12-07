@@ -8,7 +8,7 @@ import 'package:wds/components/wds_surface.dart';
 import 'package:wds/show_toast.dart';
 
 import '../../api/api_client.dart';
-import '../../providers/repository_provider.dart';
+import '../../../providers/repository_provider.dart';
 import '../provider/template_provider.dart';
 import '../../studio/studio_helper.dart';
 import '../../studio/studio_modes.dart';
