@@ -125,6 +125,57 @@ void main() {
     expect(doc['custom'], {'keep': true});
   });
 
+
+  testWidgets('MCP tool picker warns when saved model schema differs from imported schema', (tester) async {
+    final controller = TextEditingController(text: jsonEncode({
+      'id': 'assistant',
+      'tools': [{
+        'name': 'crm_lookup',
+        'type': 'mcp',
+        'config': {
+          'url': 'https://wayang.example.test/mcp',
+          'tool': 'find_customer',
+          'parameters': {
+            'type': 'object',
+            'properties': {'customerId': {'type': 'string'}},
+          },
+        },
+      }],
+    }));
+    addTearDown(controller.dispose);
+    tallViewport(tester);
+    await tester.pumpWidget(MaterialApp(home: Scaffold(
+      body: AgentBuilder(
+        controller: controller,
+        loadMcpServers: () async => const [
+          McpServerChoice(
+            id: 'crm',
+            title: 'CRM tools',
+            endpoint: 'https://wayang.example.test/mcp',
+            tools: [
+              McpToolChoice(
+                name: 'find_customer',
+                description: 'Find a customer.',
+                arguments: ['email'],
+                inputSchema: {
+                  'type': 'object',
+                  'required': ['email'],
+                  'properties': {'email': {'type': 'string'}},
+                },
+                readOnly: true,
+                destructive: false,
+              ),
+            ],
+          ),
+        ],
+      ),
+    )));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('mcp-schema-drift-warning')), findsOneWidget);
+    expect(find.textContaining('differs from the latest imported MCP schema'), findsOneWidget);
+  });
+
 }
   testWidgets('rag-search exposes guided knowledge settings and preserves other connector configuration', (tester) async {
     final controller = TextEditingController(text: jsonEncode({

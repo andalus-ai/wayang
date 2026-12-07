@@ -4,6 +4,24 @@ import 'package:material_ui/material_ui.dart';
 
 const _json = JsonEncoder.withIndent('  ');
 
+/// Compares JSON schemas structurally while ignoring object-key order.
+bool mcpInputSchemaMatches(
+    Map<String, dynamic> configured, Map<String, dynamic> imported) {
+  Object? canonicalize(Object? value) {
+    if (value is Map) {
+      final keys = value.keys.map((key) => key.toString()).toList()..sort();
+      return <String, dynamic>{
+        for (final key in keys) key: canonicalize(value[key]),
+      };
+    }
+    if (value is List) return value.map(canonicalize).toList();
+    return value;
+  }
+
+  return jsonEncode(canonicalize(configured)) ==
+      jsonEncode(canonicalize(imported));
+}
+
 /// A Wayang-managed MCP endpoint offered as a convenience when authoring an agent.
 /// This is endpoint metadata only; it does not imply connectivity or authorization.
 class McpToolChoice {
@@ -1211,7 +1229,20 @@ class _AgentBuilderState extends State<AgentBuilder> {
               ),
               if (selectedTool.inputSchema.isNotEmpty) ...[
                 const SizedBox(height: 8),
-                OutlinedButton.icon(
+                if (tool.config['parameters'] is Map &&
+                  !mcpInputSchemaMatches(
+                    Map<String, dynamic>.from(tool.config['parameters'] as Map),
+                    selectedTool.inputSchema,
+                  ))
+                const Padding(
+                  padding: EdgeInsets.only(bottom: 6),
+                  child: Text(
+                    'The model argument schema differs from the latest imported MCP schema. Review it and reapply the remote schema if the operation contract changed.',
+                    key: ValueKey('mcp-schema-drift-warning'),
+                    style: TextStyle(fontSize: 11, color: AppColors.warning),
+                  ),
+                ),
+              OutlinedButton.icon(
                   key: ValueKey('mcp-${tool.name}-apply-input-schema'),
                   onPressed: () => changeConfig(inputSchema: selectedTool.inputSchema),
                   icon: const Icon(Icons.schema_outlined, size: 16),
