@@ -22,7 +22,8 @@ public final class ReleaseArchiveReconciliationCoordinator {
         REFERENCED_MISSING,
         REFERENCED_CORRUPT,
         UNREFERENCED_LEDGER_OBJECT_PRESENT_VALID,
-        UNREFERENCED_LEDGER_OBJECT_MISSING,\n        UNREFERENCED_LEDGER_OBJECT_CORRUPT,
+        UNREFERENCED_LEDGER_OBJECT_MISSING,
+        UNREFERENCED_LEDGER_OBJECT_CORRUPT,
         UNTRACKED_FILESYSTEM_OBJECT_VALID,
         UNTRACKED_FILESYSTEM_OBJECT_CORRUPT,
         UNEXPECTED_FILESYSTEM_ENTRY,
@@ -50,13 +51,9 @@ public final class ReleaseArchiveReconciliationCoordinator {
         java.util.Objects.requireNonNull(filesystem, "filesystem");
 
         Map<String, FileSystemReleaseArchiveInventory.Finding> filesByDigest = new HashMap<>();
-        Set<String> validDigests = new HashSet<>();
         for (var file : filesystem.findings()) {
             if (file.expectedSha256() != null) {
                 filesByDigest.put(file.expectedSha256(), file);
-                if (file.classification() == FileSystemReleaseArchiveInventory.Classification.VALID_OBJECT) {
-                    validDigests.add(file.expectedSha256());
-                }
             }
         }
 
@@ -80,7 +77,7 @@ public final class ReleaseArchiveReconciliationCoordinator {
                         object.sha256(), null, null, file.relativePath(), file.detail()));
             } else {
                 findings.add(new Finding(referenced ? Classification.REFERENCED_CORRUPT
-                        : Classification.UNREFERENCED_LEDGER_OBJECT_MISSING,
+                        : Classification.UNREFERENCED_LEDGER_OBJECT_CORRUPT,
                         object.sha256(), null, null, file.relativePath(), file.detail()));
             }
         }
