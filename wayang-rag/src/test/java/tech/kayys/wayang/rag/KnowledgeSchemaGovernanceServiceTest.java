@@ -75,8 +75,12 @@ class KnowledgeSchemaGovernanceServiceTest {
         assertEquals(publication, service.publication("tenant-a", "example.graph", "1.0").orElseThrow());
 
         // Identical retries are safe; the same request cannot authorize another publication.
+        var consumed = new KnowledgeSchemaApprovalRequest(approved.requestId(), approved.tenantId(),
+                approved.schemaId(), approved.schemaVersion(), approved.schemaDigest(), approved.requestedBy(),
+                approved.reason(), approved.requiredApprovals(), approved.createdAt(), approved.expiresAt(),
+                KnowledgeSchemaApprovalRequest.Status.PUBLISHED, approved.decisions());
         assertEquals(publication, service.publishApproved("tenant-a", "example.graph", "1.0",
-                null, "publisher", "approved release", approved));
+                null, "publisher", "approved release", consumed));
         assertThrows(RagException.class, () -> service.publishApproved("tenant-a", "example.graph", "1.0",
                 null, "another-publisher", "replay", approved));
     }
