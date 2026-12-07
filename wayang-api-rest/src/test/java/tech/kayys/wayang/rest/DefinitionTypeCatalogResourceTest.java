@@ -28,6 +28,9 @@ class DefinitionTypeCatalogResourceTest {
                 .orElseThrow();
         assertEquals("wayang.integration.pipeline/v1", pipeline.apiVersion());
         assertEquals("PIPELINE", pipeline.legacyKind().name());
+        assertEquals(java.util.List.of("wayang.integration"), pipeline.studioEngineIds());
+        assertTrue(pipeline.engineIds().isEmpty(),
+                "Studio engine ownership is not an installed runtime adapter");
     }
 
     @Test
@@ -42,6 +45,17 @@ class DefinitionTypeCatalogResourceTest {
         assertTrue(types.stream().anyMatch(type -> "wayang.decision/v1".equals(type.apiVersion())));
         assertTrue(types.stream().anyMatch(type -> "wayang.agent/v1".equals(type.apiVersion())));
         assertTrue(types.stream().anyMatch(type -> "wayang.skill/v1".equals(type.apiVersion())));
+        assertEquals(java.util.List.of("wayang.bpmn"),
+                types.stream().filter(type -> "wayang.process/v1".equals(type.apiVersion()))
+                        .findFirst().orElseThrow().studioEngineIds());
+        assertEquals(java.util.List.of("wayang.dmn"),
+                types.stream().filter(type -> "wayang.decision/v1".equals(type.apiVersion()))
+                        .findFirst().orElseThrow().studioEngineIds());
+        assertEquals(java.util.List.of("andalus.agent"),
+                types.stream().filter(type -> "wayang.agent/v1".equals(type.apiVersion()))
+                        .findFirst().orElseThrow().studioEngineIds());
+        assertTrue(types.stream().filter(type -> "wayang.skill/v1".equals(type.apiVersion()))
+                .findFirst().orElseThrow().studioEngineIds().isEmpty());
         assertFalse(types.stream().anyMatch(type -> "wayang.pipeline/v1".equals(type.apiVersion())));
     }
 }
