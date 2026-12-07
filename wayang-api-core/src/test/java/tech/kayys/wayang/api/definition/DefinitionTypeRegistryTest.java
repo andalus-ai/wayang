@@ -20,6 +20,11 @@ class DefinitionTypeRegistryTest {
         assertEquals("wayang.process/v1", registry.find(DefinitionKind.PROCESS).orElseThrow().apiVersion());
         assertEquals("wayang.agent/v1", registry.find(DefinitionKind.AGENT).orElseThrow().apiVersion());
         assertEquals(5, registry.descriptors().size());
+        assertEquals(List.of("wayang.bpmn"), registry.require("wayang.process/v1").engineIds());
+        assertEquals(List.of("wayang.dmn"), registry.require("wayang.decision/v1").engineIds());
+        assertEquals(List.of("andalus.agent"), registry.require("wayang.agent/v1").engineIds());
+        assertEquals(List.of("wayang.integration"), registry.require("wayang.integration.pipeline/v1").engineIds());
+        assertTrue(registry.require("wayang.skill/v1").engineIds().isEmpty());
     }
 
     @Test
