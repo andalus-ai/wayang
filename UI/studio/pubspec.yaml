@@ -34,6 +34,8 @@ dependencies:
     path: ../packages/wy_schema
   wy_feedback_plugin:
     path: ../packages/wy_feedback_plugin
+  wy_internal_plugin:
+    path: ../packages/wy_internal_plugin
 
 dev_dependencies:
   flutter_test:

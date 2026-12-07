@@ -12,6 +12,10 @@ dependencies:
     sdk: flutter
   flutter_riverpod: ^3.5.0
   material_ui: ^1.12.0
+  wds:
+    path: ../wds
+  wy_core:
+    path: ../wy_core
 
 dev_dependencies:
   flutter_test:
