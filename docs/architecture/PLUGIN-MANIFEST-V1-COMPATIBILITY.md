@@ -37,6 +37,19 @@ The Flutter manifest has a typed contribution enum and separate authoring/runtim
 
 Flutter AOT code cannot be assumed to be dynamically loadable. External UI contributions therefore need an explicit declarative metadata contract or build-time application assembly; they must not be represented as arbitrary runtime-loaded Dart code.
 
+## Shared Wayang Core status
+
+The separate wayang-core repository already contains:
+
+- the same v1 JSON Schema ID and an equivalent v1 schema under schemas/plugin-manifest/v1/schema.json;
+- language-neutral schema examples;
+- immutable PluginDescriptor, PluginDependency, PluginId, ComponentDescriptor and SemanticVersion model types;
+- ADR-0002 and a plugin-author API design that are explicitly marked **proposed**, not stable or implemented.
+
+The current Core PluginDescriptor has a component inventory and optional artifact digest, but no typed contribution inventory for UI, schema, provider, worker, connector or other non-component contributions. Its model allows an empty component list, unlike the JVM v1 manifest's required non-empty component list. The Core Maven project is currently 0.1.0-SNAPSHOT and the repository has no published GitHub releases at this audit point.
+
+**Direction:** Core is the appropriate candidate owner for a portable, cross-language package manifest and shared metadata model, but its current proposal is not yet a released dependency or a complete typed-contribution contract. Evolve the Core schema/model first (or explicitly decide otherwise through an ADR); do not add a dependency on its unpublished snapshot. Wayang should retain a compatibility adapter from its existing JVM PluginManifest and host-specific ComponentDescriptor until a compatible Core artifact is released and verified by consumers.
+
 ## Characterization coverage
 
 PluginManifestCompatibilityTest pins:
@@ -60,4 +73,4 @@ The test parses the schema document using Wayang's existing JSON utility. It is 
 
 ## Next implementation boundary
 
-After this baseline is merged, the typed-contribution model can be added additively. Before choosing the exact wire shape, inspect all manifest construction and serialization call sites and decide whether the canonical package contract belongs in the shared wayang-core repository. Do not introduce a second cross-platform package manifest in Wayang if a published, compatible Core contract is available; do not add a dependency on an unpublished Core artifact.
+Before implementing the typed model, finish the Core ADR's open compatibility questions and agree on schema ownership/versioning. Inspect all manifest construction and serialization call sites in both repositories. Keep Core's Java baseline (17) and neutral dependency rules; do not leak Flutter, Quarkus, runtime executors or Console services into its model. Only consume a released Core artifact after a Wayang adapter and consumer compatibility tests pass.
