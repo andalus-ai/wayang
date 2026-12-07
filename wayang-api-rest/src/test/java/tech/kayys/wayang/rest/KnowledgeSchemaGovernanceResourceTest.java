@@ -21,6 +21,7 @@ import tech.kayys.wayang.rag.KnowledgeSchemaApprovalDecision;
 import tech.kayys.wayang.rag.KnowledgeSchemaApprovalPolicy;
 import tech.kayys.wayang.rag.KnowledgeSchemaApprovalService;
 import tech.kayys.wayang.rag.KnowledgeSchema;
+import tech.kayys.wayang.rag.KnowledgeSchemaApprovalDecision;
 import tech.kayys.wayang.rag.KnowledgeSchemaGovernanceService;
 import tech.kayys.wayang.rag.TenantKnowledgeSchemaRegistry;
 
@@ -50,6 +51,37 @@ class KnowledgeSchemaGovernanceResourceTest {
                 new KnowledgeSchemaGovernanceResource.PublishRequest(null, "approval")));
         assertThrows(ApiException.class, () -> registrar.activate("example.graph", "1.0",
                 new KnowledgeSchemaGovernanceResource.TransitionRequest(0, "activate")));
+    }
+
+    @Test
+    void approvalRequestAndDecisionEndpointsRequireIndependentCapabilities() {
+        var registry = registry();
+        var service = service(registry);
+        var approvals = approvalService(registry);
+        service.register("tenant-a", schema("1.0"));
+        var requester = resource(new Principal("tenant-a", "requester", Set.of(),
+                Set.of(Permission.KNOWLEDGE_SCHEMA_REQUEST_APPROVAL)), service, approvals);
+        var request = requester.requestApproval("example.graph", "1.0",
+                new KnowledgeSchemaGovernanceResource.ApprovalRequestBody(
+                        "release candidate", Instant.parse("2026-12-08T00:00:00Z")));
+
+        var reviewer = resource(new Principal("tenant-a", "reviewer-a", Set.of(),
+                Set.of(Permission.KNOWLEDGE_SCHEMA_APPROVE)), service, approvals);
+        var decided = reviewer.decideApproval("example.graph", request.requestId(),
+                new KnowledgeSchemaGovernanceResource.ApprovalDecisionBody(
+                        KnowledgeSchemaApprovalDecision.Outcome.APPROVE, "reviewed"));
+        assertEquals("reviewer-a", decided.decisions().get(0).actor());
+
+        var publisherWithoutApprovalGrant = resource(granted(Permission.KNOWLEDGE_SCHEMA_PUBLISH), service, approvals);
+        assertEquals(ApiException.Code.FORBIDDEN,
+                assertThrows(ApiException.class, () -> publisherWithoutApprovalGrant.requestApproval(
+                        "example.graph", "1.0", new KnowledgeSchemaGovernanceResource.ApprovalRequestBody(
+                                "not allowed", Instant.parse("2026-12-08T00:00:00Z")))).code());
+        var reader = resource(new Principal("tenant-a", "reader", Set.of(Role.VIEWER)), service, approvals);
+        assertEquals(ApiException.Code.FORBIDDEN,
+                assertThrows(ApiException.class, () -> reader.decideApproval("example.graph", request.requestId(),
+                        new KnowledgeSchemaGovernanceResource.ApprovalDecisionBody(
+                                KnowledgeSchemaApprovalDecision.Outcome.APPROVE, "not allowed"))).code());
     }
 
     @Test
