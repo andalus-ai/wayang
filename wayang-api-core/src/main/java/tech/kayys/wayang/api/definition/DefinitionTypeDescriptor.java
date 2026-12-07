@@ -17,7 +17,13 @@ public record DefinitionTypeDescriptor(
         String apiVersion,
         String kind,
         DefinitionKind legacyKind,
-        Map<String, Object> schema) {
+        Map<String, Object> schema,
+        List<String> engineIds) {
+
+    /** Backwards-compatible constructor for providers that do not declare engine adapters. */
+    public DefinitionTypeDescriptor(String apiVersion, String kind, DefinitionKind legacyKind, Map<String, Object> schema) {
+        this(apiVersion, kind, legacyKind, schema, List.of());
+    }
 
     private static final Pattern API_VERSION = Pattern.compile("[a-z][a-z0-9.-]*/v[1-9][0-9]*");
     private static final Pattern KIND = Pattern.compile("[A-Z][A-Za-z0-9]{0,63}");
@@ -31,6 +37,16 @@ public record DefinitionTypeDescriptor(
         }
         Objects.requireNonNull(schema, "schema");
         schema = immutableObject(schema);
+        engineIds = Objects.requireNonNull(engineIds, "engineIds").stream().sorted().toList();
+        java.util.Set<String> uniqueEngines = new java.util.LinkedHashSet<>();
+        for (String engineId : engineIds) {
+            if (engineId == null || !engineId.matches("[a-z][a-z0-9.-]{0,63}")) {
+                throw new IllegalArgumentException("engineIds must contain lowercase engine identifiers");
+            }
+            if (!uniqueEngines.add(engineId)) {
+                throw new IllegalArgumentException("Duplicate engine id '" + engineId + "'");
+            }
+        }
     }
 
     /** Validates a document body against this descriptor's registered schema. */
