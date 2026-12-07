@@ -33,7 +33,7 @@ flowchart TD
 1. Built-in `PROCESS` definitions resolve each `elements[].type` through the trusted node descriptor's legacy BPMN type.
 2. Extension-typed definitions resolve explicit `nodes[].typeId` and `elements[].typeId` references. Arbitrary domain node shapes without a Wayang `typeId` are left to their owning domain contract. A trusted `NodeDescriptor` may declare `requiredRuntimeComponents` for the executable component roots behind that node.
 3. Every resolved node descriptor must belong to a trusted capability pack with an exact semantic version. Legacy providers without a pack version remain discoverable but cannot satisfy release provenance.
-4. A trusted definition descriptor that declares an `engineId` must resolve to exactly one trusted engine adapter. Missing or ambiguous adapters fail release generation.
+4. Typed documents are revalidated against the currently trusted definition schema at release time. A trusted definition descriptor that declares an `engineId` must resolve to exactly one trusted engine adapter. Missing or ambiguous adapters fail release generation.
 5. Node-descriptor and engine-adapter `requiredRuntimeComponents` are combined into the bundle's release-only `requires.runtimeComponents` roots. Per-definition provenance records the exact node IDs, adapter IDs and component roots for each `kind:id` or `apiVersion:id` selector. The existing profile-filtered `ComponentRegistry` resolves these roots and their transitive dependencies; existing component, project-dependency and artifact lock generation remains authoritative.
 
 ## Trust and privacy boundaries
