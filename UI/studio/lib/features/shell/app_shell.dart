@@ -6,7 +6,6 @@ import 'package:wds/wds.dart';
 import 'package:wy_plugin_core/wy_plugin_core.dart';
 import 'package:wy_feedback_plugin/feedback/feedback_dialog.dart';
 import 'package:wy_feedback_plugin/feedback/feedback_screen.dart';
-import 'package:wy_agent_plugin/mcp/mcp_screen.dart';
 
 import '../../registry.dart';
 import '../../providers/navigation_provider.dart';
