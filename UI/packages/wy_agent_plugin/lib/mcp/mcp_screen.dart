@@ -319,7 +319,7 @@ class _ToolListState extends ConsumerState<_ToolList> {
         }
         if (snap.hasError) {
           return Text(
-            errText(snap.error!),
+            _mcpErrorText(snap.error!),
             style: const TextStyle(fontSize: 12),
           );
         }
@@ -678,7 +678,7 @@ class _ImportDialogState extends ConsumerState<_ImportDialog> {
         if (mounted) setState(() => _preview = p);
       }
     } catch (e) {
-      if (mounted) setState(() => _error = errText(e));
+      if (mounted) setState(() => _error = _mcpErrorText(e));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
