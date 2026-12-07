@@ -104,6 +104,23 @@ class PublishTest {
     }
 
     @Test
+    @SuppressWarnings("unchecked")
+    void trustedRuntimeComponentRequirementsEnterTheComponentAndArtifactLocks() {
+        Map<String, Object> source = (Map<String, Object>) Json.read(bundle(false, false, "Runtime roots"));
+        Map<String, Object> requires = new LinkedHashMap<>((Map<String, Object>) source.get("requires"));
+        requires.put("runtimeComponents", List.of("wayang.agent.invoke"));
+        source.put("requires", requires);
+        var generated = Publisher.generate(Json.write(source), OPTS);
+
+        Map<?, ?> componentLock = (Map<?, ?>) Json.read(text(generated, "src/main/resources/wayang/component-lock.json"));
+        assertTrue(((List<?>) componentLock.get("roots")).contains("wayang.agent.invoke"));
+        assertTrue(((List<?>) componentLock.get("components")).stream()
+                .anyMatch(component -> "wayang.agent.invoke".equals(((Map<?, ?>) component).get("id"))));
+        Map<?, ?> dependencyGraph = (Map<?, ?>) Json.read(text(generated, "src/main/resources/wayang/project-dependency-graph.json"));
+        assertTrue(dependencyGraph.containsKey("components"));
+    }
+
+    @Test
     void aConnectorFreeReleaseDependsOnTheEmbeddedRuntimeAlone() {
         var p = Publisher.generate(bundle(false, false, "Plain"), OPTS);
         String pom = text(p, "pom.xml");
