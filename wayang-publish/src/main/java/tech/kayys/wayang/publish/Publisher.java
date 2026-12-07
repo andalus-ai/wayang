@@ -296,6 +296,7 @@ public final class Publisher {
         source.put("workspaceFormat", "wayang.workspace");
         source.put("workspaceSha256", bundle.sha256());
         source.put("projectName", bundle.name());
+        source.put("runtimeComponentRequirements", bundle.requiredRuntimeComponents());
         source.put("definitions", bundle.definitions().stream()
                 .sorted(java.util.Comparator.comparing(ReleaseBundle.Definition::kind)
                         .thenComparing(ReleaseBundle.Definition::id))
