@@ -23,7 +23,7 @@ String? configProblem(String key, String value) {
     return 'This setting name looks like a credential; store it as a secret instead.';
   }
   if (value.length > 4096) return 'Setting values must be at most 4096 characters.';
-  if (value.contains(r') {
+  if (value.contains(r'$' + '{')) {
     return "Setting values may not contain '\${'; references are not expanded inside values.";
   }
   for (final codeUnit in value.codeUnits) {
@@ -72,9 +72,9 @@ String releaseDownloadCommand(
       ? baseUrl.substring(0, baseUrl.length - 1)
       : baseUrl;
   final body = jsonEncode(form.toJson());
-  return "curl -sS -X POST '$base/api/v1/projects/$projectId/release' -H \"Authorization: Bearer \$WAYANG_TOKEN\" "
-      "-H 'Content-Type: application/json' -d '\${body.replaceAll("'", "'\\''")}' -o '$zipName'";
-}
+  final escapedBody = body.replaceAll("'", "'\\''");
+  return "curl -sS -X POST '$base/api/v1/projects/$projectId/release' -H \"Authorization: Bearer \\$WAYANG_TOKEN\" "
+      "-H 'Content-Type: application/json' -d '" + escapedBody + "' -o '" + zipName + "'";
 
 /// Parameters of the assistant templates, checked before sending (the server checks again).
 String? assistantFieldProblem(String field, String value) {
