@@ -124,3 +124,24 @@ The existing release write path registers the archive object and owner reference
 - Reports orphan owner references distinctly.
 - Has tests for concurrent publication observation, corrupt bytes, missing files, untracked valid files, bounds and symlink safety.
 - Demonstrates that the operation makes no filesystem or database mutations.
+
+
+## Platform operator authorization boundary
+
+The existing Wayang `Permission.ADMIN` and `Role.ADMIN` are tenant-scoped. They are not suitable for archive reconciliation: the database ledger and configured archive directory are shared infrastructure and can contain objects belonging to multiple tenants.
+
+The REST module now provides `PlatformOperatorAuthorizer` as a separate authorization boundary:
+
+- The authenticated `Principal` is still established by the existing JWT, Numu or local authentication mode.
+- Platform access is granted only when the authenticated `Principal.userId()` exactly matches an operator subject in `wayang.platform.operator-subjects`.
+- An empty or unset allowlist denies everyone, including tenant administrators.
+- Tenant ADMIN is not promoted to platform operator, and no tenant permission or JWT role is implicitly treated as platform authority.
+- The allowlist is configuration owned by the platform deployment; it is not writable through tenant APIs.
+
+This increment adds the authorization primitive and unit tests only. It does not yet expose a reconciliation endpoint.
+
+### Audit boundary
+
+The existing `AuditService` is tenant-scoped and intentionally skips successful GET requests. It cannot safely represent a cross-tenant platform maintenance operation. The operator endpoint must not be exposed until a dedicated platform-scope audit event path is available. Reusing the tenant audit log or recording a global operation under an arbitrary tenant would be misleading and could leak cross-tenant metadata.
+
+The next increment must add durable platform audit records (actor subject, operation, request bounds, outcome, timestamps and aggregate result counts; never archive contents or credentials) and then expose the bounded read-only report. The endpoint must call the platform authorizer before opening either inventory.
