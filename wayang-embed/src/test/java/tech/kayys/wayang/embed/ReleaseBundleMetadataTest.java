@@ -51,6 +51,12 @@ class ReleaseBundleMetadataTest {
     }
 
     @Test
+    void extensionTypedDefinitionsRequireWorkspaceBundleVersionTwo() {
+        assertThrows(IllegalArgumentException.class, () -> ReleaseBundle.parse(
+                "{\"format\":\"wayang.workspace\",\"formatVersion\":1,\"typedDefinitions\":[]}"));
+    }
+
+    @Test
     void parsesPrivacySafeReleaseProvenanceAndTrustedRuntimeComponentRoots() {
         Map<String, Object> process = new LinkedHashMap<>();
         process.put("id", "orders");
