@@ -52,6 +52,9 @@ class JdbcTenantKnowledgeSchemaApprovalStoreTest {
                 KnowledgeSchemaApprovalDecision.Outcome.APPROVE, "second approval", CREATED.plusSeconds(2));
         assertEquals(KnowledgeSchemaApprovalRequest.Status.APPROVED, approved.status());
         assertEquals(2, approved.approvalCount());
+        first.create(request); // replaying the original create must not reset a progressed request
+        assertEquals(KnowledgeSchemaApprovalRequest.Status.APPROVED,
+                first.find(tenant, request.requestId()).orElseThrow().status());
 
         // A retried identical decision is idempotent, including after quorum has been reached.
         var replay = restarted.decide(tenant, request.requestId(), "reviewer-b",
@@ -66,6 +69,27 @@ class JdbcTenantKnowledgeSchemaApprovalStoreTest {
         assertEquals(KnowledgeSchemaApprovalRequest.Status.REVOKED, revoked.status());
         assertEquals(KnowledgeSchemaApprovalEvent.Type.REVOKED,
                 first.history(tenant, request.requestId(), 20).get(3).type());
+    }
+
+    @Test
+    void rejectsCreationOfPreApprovedOrPreDecidedRequests() throws Exception {
+        var dataSource = dataSource();
+        if (dataSource == null) return;
+        JdbcSchema.apply(dataSource);
+        var registry = new JdbcKnowledgeSchemaRegistry(dataSource);
+        var schema = schema("1.0");
+        String tenant = "approval-state-" + UUID.randomUUID();
+        registry.register(tenant, schema);
+        var pending = request(tenant, "forged-state", schema, "author", 1);
+        var forged = new KnowledgeSchemaApprovalRequest(pending.requestId(), pending.tenantId(), pending.schemaId(),
+                pending.schemaVersion(), pending.schemaDigest(), pending.requestedBy(), pending.reason(),
+                pending.requiredApprovals(), pending.createdAt(), pending.expiresAt(),
+                KnowledgeSchemaApprovalRequest.Status.APPROVED, java.util.List.of());
+
+        assertThrows(RagException.class,
+                () -> new JdbcTenantKnowledgeSchemaApprovalStore(dataSource).create(forged));
+        assertTrue(new JdbcTenantKnowledgeSchemaApprovalStore(dataSource)
+                .find(tenant, pending.requestId()).isEmpty());
     }
 
     @Test
