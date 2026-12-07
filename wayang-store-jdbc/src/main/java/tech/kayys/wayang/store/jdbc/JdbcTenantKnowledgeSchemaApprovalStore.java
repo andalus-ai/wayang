@@ -318,7 +318,7 @@ public final class JdbcTenantKnowledgeSchemaApprovalStore implements TenantKnowl
                 && left.schemaDigest().equals(right.schemaDigest()) && left.requestedBy().equals(right.requestedBy())
                 && left.reason().equals(right.reason()) && left.requiredApprovals() == right.requiredApprovals()
                 && left.createdAt().equals(right.createdAt()) && left.expiresAt().equals(right.expiresAt())
-                && left.status() == right.status() && left.decisions().equals(right.decisions());
+                ;
     }
 
     private static KnowledgeSchemaApprovalRequest copy(KnowledgeSchemaApprovalRequest current, Status status,
