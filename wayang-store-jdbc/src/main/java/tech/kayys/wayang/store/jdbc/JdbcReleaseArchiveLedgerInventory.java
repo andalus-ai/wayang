@@ -63,8 +63,10 @@ public final class JdbcReleaseArchiveLedgerInventory {
                 } catch (SQLException rollbackFailure) {
                     failure.addSuppressed(rollbackFailure);
                 }
-                if (failure instanceof RuntimeException runtime) throw runtime;
-                throw failure("scan", failure);
+                if (failure instanceof RuntimeException runtime) {
+                    throw runtime;
+                }
+                throw failure("scan", (SQLException) failure);
             }
         } catch (SQLException failure) {
             throw failure("scan", failure);
@@ -99,9 +101,9 @@ public final class JdbcReleaseArchiveLedgerInventory {
     private static List<ReferenceEntry> readReferences(Connection connection, int limit) throws SQLException {
         String sql = """
                 SELECT r.owner_type, r.owner_id, r.archive_sha256, r.created_ms,
-                       CASE WHEN r.owner_type = 'release' AND rr.release_id IS NOT NULL THEN true
-                            WHEN r.owner_type = 'release' THEN false
-                            ELSE true END AS owner_resolved
+                       (r.owner_type = 'release') AS owner_check_supported,
+                       CASE WHEN r.owner_type = 'release' THEN rr.release_id IS NOT NULL
+                            ELSE false END AS owner_exists
                 FROM wayang_release_archive_reference r
                 LEFT JOIN wayang_release_record rr
                   ON r.owner_type = 'release'
@@ -118,7 +120,7 @@ public final class JdbcReleaseArchiveLedgerInventory {
                         throw new IllegalStateException("Release archive reference inventory limit exceeded");
                     }
                     entries.add(new ReferenceEntry(rs.getString(1), rs.getString(2), trim(rs.getString(3)),
-                            rs.getLong(4), rs.getBoolean(5)));
+                            rs.getLong(4), rs.getBoolean(5), rs.getBoolean(6)));
                 }
                 return List.copyOf(entries);
             }
