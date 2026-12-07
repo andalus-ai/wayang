@@ -80,3 +80,13 @@ The provider is scoped to the containing Riverpod container. Do not retain
 BuildContext, WidgetRef or container references in long-lived plugin objects.
 Keep calls asynchronous where platform or host work may take time, and check
 widget lifecycle before updating UI after an await.
+
+
+## M48 implementation
+
+The built-in Channels package now owns `ChannelsHost`, its provider and
+plugin-facing trigger/OAuth/process DTOs. Studio supplies
+`StudioChannelsHost`, which adapts the existing repository. The Channels
+screen consumes only this contract for trigger and OAuth operations. The
+internal plugin package exposes its screen and host contract through its
+public barrel and declares its direct shared-foundation dependencies.
