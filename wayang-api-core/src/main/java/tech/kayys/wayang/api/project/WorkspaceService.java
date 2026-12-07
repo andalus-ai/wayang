@@ -214,8 +214,13 @@ public final class WorkspaceService {
         // Stable source identity is provenance, not an import target. It must not
         // be used to select or overwrite a project in the receiving tenant.
         Map<String, Object> provenance = new LinkedHashMap<>();
-        provenance.put("sourceTenantId", project.tenantId());
-        provenance.put("sourceProjectId", project.id());
+        // A generated release must be deployable independently of its design server.
+        // Keep source identity on ordinary workspace exports for provenance, but do not
+        // leak tenant/project identifiers into the deployable release artifact.
+        if (!releaseMode) {
+            provenance.put("sourceTenantId", project.tenantId());
+            provenance.put("sourceProjectId", project.id());
+        }
         provenance.put("inventoryStatus", "not-resolved");
         provenance.put("capabilityPacks", List.of());
         provenance.put("nodeDescriptors", List.of());
