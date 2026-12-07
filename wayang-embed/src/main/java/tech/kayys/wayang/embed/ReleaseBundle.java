@@ -159,6 +159,9 @@ public final class ReleaseBundle {
                 || v.doubleValue() != v.intValue()) {
             throw new IllegalArgumentException("The release bundle is not a supported wayang.workspace bundle (version 1 or 2)");
         }
+        if (v.intValue() == 1 && m.containsKey("typedDefinitions")) {
+            throw new IllegalArgumentException("Extension typed definitions require workspace bundle format version 2");
+        }
         Provenance provenance = parseProvenance(m.get("provenance"));
         List<Definition> defs = new ArrayList<>();
         if (m.get("definitions") instanceof List<?> l) {
@@ -186,11 +189,16 @@ public final class ReleaseBundle {
                         || !(d.get("document") instanceof Map<?, ?> doc) || !typedIds.add(apiVersion + "/" + id)) {
                     throw new IllegalArgumentException("A typed definition in the release bundle is malformed or repeated");
                 }
-                int ver = d.get("publishedVersion") instanceof Number n ? n.intValue() : 0;
-                if (ver < 1) {
+                if (!(d.get("publishedVersion") instanceof Number publishedVersion)
+                        || publishedVersion.doubleValue() != publishedVersion.intValue()
+                        || publishedVersion.intValue() < 1) {
                     throw new IllegalArgumentException("Typed definition " + apiVersion + "/" + id
-                            + " has no published version: a release carries published versions only");
+                            + " has no valid published version: a release carries positive integer published versions only");
                 }
+                if (!apiVersion.matches("[a-z][a-z0-9.-]*/v[1-9][0-9]*")) {
+                    throw new IllegalArgumentException("Typed definition apiVersion '" + apiVersion + "' is not canonical");
+                }
+                int ver = publishedVersion.intValue();
                 typedDefs.add(new TypedDefinition(apiVersion, id, ver, new LinkedHashMap<>(castMap(doc))));
             }
         } else if (m.containsKey("typedDefinitions")) {
