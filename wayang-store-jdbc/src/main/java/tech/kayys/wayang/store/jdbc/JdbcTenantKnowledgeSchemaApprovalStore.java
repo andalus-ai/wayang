@@ -100,10 +100,6 @@ public final class JdbcTenantKnowledgeSchemaApprovalStore implements TenantKnowl
         if (outcome == null || at == null) throw new RagException("decision outcome and time are required");
         return transaction(connection -> {
             KnowledgeSchemaApprovalRequest current = lockRequest(connection, tenant, id);
-            if (current.status() == Status.PENDING && !at.isBefore(current.expiresAt())) {
-                return transitionExpiry(connection, current, at);
-            }
-            if (current.status() != Status.PENDING) throw new RagException("approval request is no longer pending");
             if (by.equals(current.requestedBy())) throw new RagException("requester cannot approve or reject their own request");
             Optional<KnowledgeSchemaApprovalDecision> previous = current.decisions().stream()
                     .filter(d -> d.actor().equals(by)).findFirst();
@@ -111,6 +107,10 @@ public final class JdbcTenantKnowledgeSchemaApprovalStore implements TenantKnowl
                 if (previous.get().outcome() == outcome && previous.get().reason().equals(why)) return current;
                 throw new RagException("an approval decision is immutable");
             }
+            if (current.status() == Status.PENDING && !at.isBefore(current.expiresAt())) {
+                return transitionExpiry(connection, current, at);
+            }
+            if (current.status() != Status.PENDING) throw new RagException("approval request is no longer pending");
 
             KnowledgeSchemaApprovalDecision decision = new KnowledgeSchemaApprovalDecision(by, outcome, why, at);
             try (PreparedStatement statement = connection.prepareStatement(
