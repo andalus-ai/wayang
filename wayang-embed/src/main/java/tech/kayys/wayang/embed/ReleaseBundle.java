@@ -196,6 +196,9 @@ public final class ReleaseBundle {
         } else if (m.containsKey("typedDefinitions")) {
             throw new IllegalArgumentException("typedDefinitions in the release bundle must be an array");
         }
+        if (defs.isEmpty() && typedDefs.isEmpty()) {
+            throw new IllegalArgumentException("A release bundle must contain at least one published definition");
+        }
         java.util.Set<String> processIds = new java.util.HashSet<>();
         for (Definition d : defs) {
             if (d.kind().equals("PROCESS")) {
