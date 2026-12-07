@@ -285,8 +285,9 @@ public final class ReleaseBundle {
     private static Provenance parseProvenance(Object raw) {
         if (raw == null) return null; // backwards-compatible workspace/v1
         if (!(raw instanceof Map<?, ?> m)
-                || !(m.get("sourceTenantId") instanceof String tenant) || tenant.isBlank()
-                || !(m.get("sourceProjectId") instanceof String project) || project.isBlank()
+                || (m.get("sourceTenantId") != null && (!(m.get("sourceTenantId") instanceof String tenant) || tenant.isBlank()))
+                || (m.get("sourceProjectId") != null && (!(m.get("sourceProjectId") instanceof String project) || project.isBlank()))
+                || (m.get("sourceTenantId") == null) != (m.get("sourceProjectId") == null)
                 || !(m.get("inventoryStatus") instanceof String status)
                 || !List.of("resolved", "partial", "not-resolved").contains(status)) {
             throw new IllegalArgumentException("Workspace provenance identity or inventoryStatus is malformed");
