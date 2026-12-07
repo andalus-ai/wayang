@@ -1,30 +1,31 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-
-import '../../core/preferences.dart';
-import '../../core/theme.dart';
-import '../studio/studio_modes.dart';
-import '../../design_system/navigation.dart';
+import 'package:wy_core/wy_core.dart';
+import 'package:wds/wds.dart';
 import 'package:wy_plugin_core/wy_plugin_core.dart';
+import 'package:wy_feedback_plugin/feedback/feedback_dialog.dart';
+import 'package:wy_feedback_plugin/feedback/feedback_screen.dart';
+import 'package:wy_internal_plugin/channels/channels_screen.dart';
+import 'package:wy_agent_plugin/mcp/mcp_screen.dart';
 
 import '../../registry.dart';
-import '../../providers/app_providers.dart';
+import '../../providers/navigation_provider.dart';
+import '../../providers/sidebar_provider.dart';
+import '../../providers/settings_provider.dart';
+import '../../providers/run_provider.dart';
+import '../runs/execute_run_provider.dart';
+import '../studio/studio_modes.dart';
+import '../studio/studio_provider.dart';
 import '../dashboard/dashboard_screen.dart';
-import '../../../../packages/wy_feedback_plugin/lib/feedback/feedback_dialog.dart';
-import 'go_to.dart';
-import 'studio_page_host.dart';
-import '../../core/unsaved_edits.dart';
-import '../../../../packages/wy_feedback_plugin/lib/feedback/feedback_screen.dart';
 import '../components/component_catalog_screen.dart';
 import '../projects/projects_screen.dart';
 import '../runs/runs_screen.dart';
-import '../../../../packages/wy_internal_plugin/lib/channels/channels_screen.dart';
 import '../mapper/mapper_screen.dart';
+import 'go_to.dart';
+import 'studio_page_host.dart';
 import 'mode_picker.dart';
 import 'workspace_project_switcher.dart';
-
-import '../mcp/mcp_screen.dart';
 import '../secrets/secrets_screen.dart';
 import '../release/screens/config_screen.dart';
 import '../workspace/workspace_screen.dart';
