@@ -26,6 +26,9 @@ public final class InMemoryTenantKnowledgeSchemaApprovalStore implements TenantK
     @Override
     public synchronized void create(KnowledgeSchemaApprovalRequest request) {
         if (request == null) throw new RagException("approval request is required");
+        if (request.status() != KnowledgeSchemaApprovalRequest.Status.PENDING || !request.decisions().isEmpty()) {
+            throw new RagException("new approval requests must start pending without decisions");
+        }
         Key key = new Key(request.tenantId(), request.requestId());
         KnowledgeSchemaApprovalRequest existing = requests.get(key);
         if (existing != null) {
