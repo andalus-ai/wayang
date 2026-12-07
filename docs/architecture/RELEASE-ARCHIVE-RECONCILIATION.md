@@ -65,6 +65,19 @@ Implemented behavior:
 
 The scanner does not yet compare PostgreSQL ledger rows, detect missing referenced objects or orphan owner references, expose an operator endpoint, or enforce a wall-clock deadline. Those remain outstanding M1.10.8 work. Its report is not an atomic snapshot and must never be used as deletion authorization.
 
+
+## Initial PostgreSQL ledger inventory implementation
+
+The JDBC adapter `JdbcReleaseArchiveLedgerInventory` provides a bounded, read-only snapshot of archive object rows and owner references.
+
+- Reads object digests, creation times and reference counts from `wayang_release_archive_object` and `wayang_release_archive_reference`.
+- Resolves the currently supported `release` owner type against `wayang_release_record` using the same canonical tenant/project/release tuple used by the ownership ledger.
+- Distinguishes an owner type that can be checked from an owner that was checked but is missing. Other owner types are explicitly marked as not yet checkable rather than being falsely declared valid or orphaned.
+- Applies independent object and reference result limits. If an additional row exists beyond either limit, the scan fails explicitly instead of returning a truncated snapshot as complete.
+- Uses a read-only JDBC connection and rolls back the read transaction; it performs no ledger writes.
+
+This is a JDBC inventory primitive, not yet the combined filesystem/database reconciliation coordinator. It does not identify missing filesystem objects, validate file bytes, infer ownership for unsupported owner types, or expose an operator API. The snapshot is bounded but not a globally atomic snapshot with the filesystem.
+
 ## Future deletion gate
 
 M1.10.8 does not authorize garbage collection. A later GC increment must not delete an object merely because one report labels it unreferenced.
