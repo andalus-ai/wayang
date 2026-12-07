@@ -25,7 +25,7 @@ import 'go_to.dart';
 import 'studio_page_host.dart';
 import 'mode_picker.dart';
 import 'workspace_project_switcher.dart';
-import '../../../../packages/wy_agent_plugin/lib/mcp/mcp_screen.dart';
+import 'package:wy_agent_plugin/mcp/mcp_screen.dart';
 import '../secrets/secrets_screen.dart';
 import '../release/screens/config_screen.dart';
 import '../workspace/workspace_screen.dart';
