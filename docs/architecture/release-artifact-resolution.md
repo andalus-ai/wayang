@@ -102,7 +102,7 @@ The current export path does not yet have a trusted server-side resolver connect
 
 ## M1.6.3.2 — Trusted workspace dependency resolution
 
-WorkspaceReleaseDependencyResolver accepts typed requirements extracted by domain-owned parsers and resolves them against the server's NodeDescriptorRegistry, CapabilityPackRegistry, EngineAdapterRegistry, and profile-specific ComponentRegistry. It verifies exact descriptor, pack, and adapter versions, verifies that the trusted pack contributes the requested descriptor, and expands runtime roots into a dependency-first component closure. It does not parse Studio JSON or trust inventory supplied by an imported workspace. PROCESS, DECISION, AGENT, PIPELINE, and SKILL parsers remain responsible for their own extraction semantics. Missing or mismatched requirements fail closed. Domain-parser wiring into export and publishing remains the next integration slice.
+WorkspaceReleaseDependencyResolver accepts typed requirements extracted by domain-owned parsers and resolves them against the server's NodeDescriptorRegistry, CapabilityPackRegistry, EngineAdapterRegistry, and profile-specific ComponentRegistry. It verifies exact descriptor, pack, and adapter versions, verifies that the trusted pack contributes the requested descriptor, and expands runtime roots into a dependency-first component closure. It does not parse Studio JSON or trust inventory supplied by an imported workspace. PROCESS/BPMN and typed-definition extraction currently supply requirements to the shared resolver; dedicated provider-owned extraction for additional DMN, Agent/Skill and EIP Pipeline document shapes remains a follow-up. Missing or mismatched requirements fail closed.
 
 ## M1.6.3.3 — Profile-aware trusted requirement enforcement
 
