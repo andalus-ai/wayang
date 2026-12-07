@@ -293,6 +293,16 @@ public final class ReleaseBundle {
         }
         String name = m.get("project") instanceof Map<?, ?> p && p.get("name") instanceof String s ? s : "release";
         String sha = m.get("integrity") instanceof Map<?, ?> i && i.get("sha256") instanceof String s ? s : "";
+        if (provenance != null && !provenance.definitionRequirements().isEmpty()) {
+            Set<String> expectedSelectors = new java.util.TreeSet<>();
+            defs.forEach(definition -> expectedSelectors.add(definition.kind() + ":" + definition.id()));
+            typedDefs.forEach(definition -> expectedSelectors.add(definition.apiVersion() + ":" + definition.id()));
+            Set<String> attributedSelectors = provenance.definitionRequirements().stream()
+                    .map(DefinitionRequirement::selector).collect(java.util.stream.Collectors.toCollection(java.util.TreeSet::new));
+            if (!expectedSelectors.equals(attributedSelectors)) {
+                throw new IllegalArgumentException("Per-definition provenance selectors must exactly match the published definitions in the release");
+            }
+        }
         if (!runtimeComponents.isEmpty() && (provenance == null || provenance.definitionRequirements().isEmpty())) {
             throw new IllegalArgumentException("Runtime component requirements need per-definition trusted provenance");
         }
