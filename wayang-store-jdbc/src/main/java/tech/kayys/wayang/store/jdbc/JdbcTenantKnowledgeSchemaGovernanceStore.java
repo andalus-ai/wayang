@@ -96,7 +96,9 @@ public final class JdbcTenantKnowledgeSchemaGovernanceStore implements TenantKno
             if (!approval.schemaDigest().equals(request.schemaDigest())
                     || !approval.schemaId().equals(request.schemaId())
                     || !approval.schemaVersion().equals(request.schemaVersion())
-                    || !approval.requestedBy().equals(request.requestedBy())) {
+                    || !approval.requestedBy().equals(request.requestedBy())
+                    || approval.requiredApprovals() != request.requiredApprovals()
+                    || !approval.tenantId().equals(publication.tenantId())) {
                 throw new RagException("approval snapshot does not match the persisted request");
             }
             List<KnowledgeSchemaApprovalDecision> decisions = approvalDecisions(connection,
