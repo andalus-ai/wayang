@@ -51,6 +51,10 @@ class KnowledgeSchemaGovernanceResourceTest {
                 new KnowledgeSchemaGovernanceResource.PublishRequest(null, "approval")));
         assertThrows(ApiException.class, () -> registrar.activate("example.graph", "1.0",
                 new KnowledgeSchemaGovernanceResource.TransitionRequest(0, "activate")));
+        var publisher = resource(granted(Permission.KNOWLEDGE_SCHEMA_PUBLISH), service);
+        var missingApproval = assertThrows(ApiException.class, () -> publisher.publish("example.graph", "1.0",
+                new KnowledgeSchemaGovernanceResource.PublishRequest(null, "missing approval")));
+        assertEquals(ApiException.Code.BAD_REQUEST, missingApproval.code());
     }
 
     @Test
