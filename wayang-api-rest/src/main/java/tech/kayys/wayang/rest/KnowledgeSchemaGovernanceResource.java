@@ -1,5 +1,6 @@
 package tech.kayys.wayang.rest;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -21,6 +22,9 @@ import tech.kayys.wayang.api.ApiException;
 import tech.kayys.wayang.api.Permission;
 import tech.kayys.wayang.api.Principal;
 import tech.kayys.wayang.rag.KnowledgeSchema;
+import tech.kayys.wayang.rag.KnowledgeSchemaApprovalDecision;
+import tech.kayys.wayang.rag.KnowledgeSchemaApprovalEvent;
+import tech.kayys.wayang.rag.KnowledgeSchemaApprovalRequest;
 import tech.kayys.wayang.rag.KnowledgeSchemaActivationState;
 import tech.kayys.wayang.rag.KnowledgeSchemaGovernanceEvent;
 import tech.kayys.wayang.rag.KnowledgeSchemaPublication;
@@ -73,6 +77,68 @@ public class KnowledgeSchemaGovernanceResource {
         KnowledgeSchema schema = governance.service().schema(principal.tenantId(), schemaId, version)
                 .orElseThrow(() -> ApiException.notFound("Knowledge schema version"));
         return Response.ok(schema).build();
+    }
+
+    @POST
+    @Path("/versions/{version}/approval-requests")
+    public KnowledgeSchemaApprovalRequest requestApproval(@PathParam("schemaId") String schemaId,
+            @PathParam("version") String version, ApprovalRequestBody request) {
+        Principal principal = require(Permission.KNOWLEDGE_SCHEMA_REQUEST_APPROVAL);
+        if (request == null) throw ApiException.badRequest("approval request body is required");
+        try {
+            return governance.approvalService().request(principal.tenantId(), schemaId, version,
+                    principal.userId(), request.reason(), request.expiresAt());
+        } catch (RagException e) {
+            throw conflict(e);
+        }
+    }
+
+    @GET
+    @Path("/approval-requests/{requestId}")
+    public KnowledgeSchemaApprovalRequest approvalRequest(@PathParam("schemaId") String schemaId,
+            @PathParam("requestId") String requestId) {
+        Principal principal = require(Permission.KNOWLEDGE_SCHEMA_READ);
+        KnowledgeSchemaApprovalRequest request = governance.approvalService()
+                .find(principal.tenantId(), requestId)
+                .filter(item -> item.schemaId().equals(schemaId))
+                .orElseThrow(() -> ApiException.notFound("Knowledge schema approval request"));
+        return request;
+    }
+
+    @POST
+    @Path("/approval-requests/{requestId}/decisions")
+    public KnowledgeSchemaApprovalRequest decideApproval(@PathParam("schemaId") String schemaId,
+            @PathParam("requestId") String requestId, ApprovalDecisionBody request) {
+        Principal principal = require(Permission.KNOWLEDGE_SCHEMA_APPROVE);
+        if (request == null || request.outcome() == null) {
+            throw ApiException.badRequest("approval decision body and outcome are required");
+        }
+        try {
+            KnowledgeSchemaApprovalRequest current = governance.approvalService()
+                    .find(principal.tenantId(), requestId)
+                    .filter(item -> item.schemaId().equals(schemaId))
+                    .orElseThrow(() -> ApiException.notFound("Knowledge schema approval request"));
+            return governance.approvalService().decide(principal.tenantId(), current.requestId(),
+                    principal.userId(), request.outcome(), request.reason());
+        } catch (RagException e) {
+            throw conflict(e);
+        }
+    }
+
+    @GET
+    @Path("/approval-requests/{requestId}/history")
+    public List<KnowledgeSchemaApprovalEvent> approvalHistory(@PathParam("schemaId") String schemaId,
+            @PathParam("requestId") String requestId, @QueryParam("limit") Integer limit) {
+        Principal principal = require(Permission.KNOWLEDGE_SCHEMA_READ);
+        KnowledgeSchemaApprovalRequest request = governance.approvalService()
+                .find(principal.tenantId(), requestId)
+                .filter(item -> item.schemaId().equals(schemaId))
+                .orElseThrow(() -> ApiException.notFound("Knowledge schema approval request"));
+        int boundedLimit = limit == null ? 100 : limit;
+        if (boundedLimit < 1 || boundedLimit > 500) {
+            throw ApiException.badRequest("approval history limit must be between 1 and 500");
+        }
+        return governance.approvalService().history(principal.tenantId(), request.requestId(), boundedLimit);
     }
 
     @POST
@@ -160,6 +226,12 @@ public class KnowledgeSchemaGovernanceResource {
 
     public record RegisterSchemaRequest(String version, Set<String> entityTypes,
             Map<String, RelationshipTypeDefinition> relationshipTypes) {
+    }
+
+    public record ApprovalRequestBody(String reason, Instant expiresAt) {
+    }
+
+    public record ApprovalDecisionBody(KnowledgeSchemaApprovalDecision.Outcome outcome, String reason) {
     }
 
     public record PublishRequest(String compatibilityBaseVersion, String reason, String approvalRequestId) {
