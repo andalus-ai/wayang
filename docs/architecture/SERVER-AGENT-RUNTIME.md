@@ -1,6 +1,6 @@
 # Agents on the server's reference engine (design)
 
-Status: **design, not built.** Written from the code as of December 2026 (`WayangBeans`, `ReferenceRunEngine`, `LlmAgentInvoker`, `SubAgents`).
+Status: **design; increment 1 built** (the port and the per-run call, behaviour unchanged by default). Written from the code as of December 2026 (`WayangBeans`, `ReferenceRunEngine`, `LlmAgentInvoker`, `SubAgents`).
 
 ## Problem
 
@@ -29,9 +29,7 @@ Where agents do run today: in a generated release (`EmbeddedRuntime` with `LlmAg
    `SubAgentGraph.problems(agents)` (a problem fails the start with the graph error, naming agents and tools), adds the `agent` connector and returns
    `subAgents.guard(invoker)` (limits from `WAYANG_SUBAGENTS_*`). One `SubAgents` per run keeps the run token, depth, call counts and the tool allowance
    per run by construction.
-3. **Wiring in `WayangBeans`:** `wayang.agents=none|llm` (default `none`). `llm` needs `wayang-embed` on `wayang-api-rest`'s classpath. That is the one
-   new dependency and the reason this is a design first: `wayang-embed` is JDK-only plus Wayang modules the server already uses, but the server has not
-   depended on it before.
+3. **Wiring in `WayangBeans`:** `wayang.agents=none|llm` (default `none`). `llm` needs `wayang-embed` on `wayang-api-rest`'s classpath. `wayang-api-core` already imports `wayang-embed` (`AgentActions` in `ReferenceRunEngine`), so this adds no new module dependency to the server; only `wayang-api-rest` would need it directly if the glue lives there.
 
 ## Security and failure analysis
 
@@ -48,13 +46,13 @@ Where agents do run today: in a generated release (`EmbeddedRuntime` with `LlmAg
 
 ## Increments
 
-1. Port and per-run call in `ReferenceRunEngine`, with the current throwing invoker as the default implementation: no behaviour change, tests with a scripted `AgentRuntime` (per-run call, tenant passed, graph failure fails the start).
+1. **Built:** `AgentRuntime` in `wayang-agent` (`AgentRuntime.fixed(invoker)` is what the engine did before) and `ReferenceRunEngine.withAgentRuntime(...)`: asked once per started run with that tenant's agents; an `IllegalStateException` from it fails the start with a 422 (`VALIDATION_FAILED`) that carries its message, so an author's agent cycle is not a 500. Default unchanged. Tests (`AgentRuntimeEngineTest`): default invoker, once per run, only the tenant's own agents, nothing shared between runs, refusal fails the start and runs no agent, null refused.
 2. `LlmAgentRuntime` in `wayang-embed` with tests against a scripted model (including a sub-agent tree and the other-tenant callee).
 3. `wayang.agents=llm` in `WayangBeans`, the `wayang-embed` dependency, `docs/API.md` row, and Studio's test run showing the agent steps.
 4. Per-tenant token budget (design needed: where the tenant's allowance lives).
 
 ## Open questions for the owners
 
-* Is `wayang-embed` an acceptable dependency of `wayang-api-rest`, or should `LlmAgentRuntime` live in a small adapter module (`wayang-adapter-llm`)?
+* Should `LlmAgentRuntime` live in `wayang-embed` next to `LlmAgentInvoker` (proposed; `wayang-api-core` already depends on that module), or in a small adapter module?
 * Should `llm` be refused when more than one tenant exists until a per-tenant budget exists, or documented only?
 * Does Studio want the agent steps (`steps`, `toolCalls`, `usage`) in the run view? They are already in the invoker's result.
