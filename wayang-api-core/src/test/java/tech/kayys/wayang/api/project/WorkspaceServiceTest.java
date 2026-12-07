@@ -5,6 +5,8 @@ import tech.kayys.wayang.api.config.ConfigService;
 import tech.kayys.wayang.api.config.ConfigStore;
 import tech.kayys.wayang.api.definition.DefinitionKind;
 import tech.kayys.wayang.api.definition.DefinitionStore;
+import tech.kayys.wayang.api.definition.DefinitionTypeDescriptor;
+import tech.kayys.wayang.api.definition.DefinitionTypeRegistry;
 import tech.kayys.wayang.api.run.EventBus;
 import tech.kayys.wayang.api.secret.InMemorySecretStore;
 import tech.kayys.wayang.api.Permission;
@@ -128,6 +130,50 @@ class WorkspaceServiceTest {
         WorkspaceService ws(byte[] signingKey) {
             return new WorkspaceService(api, triggers, config, secrets, signingKey, clock);
         }
+    }
+
+    @Test
+    void extensionTypedDefinitionsRoundTripThroughWorkspaceAndReleaseExport() {
+        DefinitionTypeDescriptor invoice = new DefinitionTypeDescriptor("acme.invoice/v1", "Invoice", null,
+                Map.of("type", "object", "required", List.of("invoiceNumber"),
+                        "properties", Map.of("invoiceNumber", Map.of("type", "string"))));
+        DefinitionTypeRegistry types = DefinitionTypeRegistry.withDescriptors(List.of(invoice));
+
+        DefinitionStore sourceStore = new DefinitionStore.InMemory();
+        ProjectStore sourceProjects = new ProjectStore.InMemory();
+        WaitRegistry.InMemory sourceWaits = new WaitRegistry.InMemory();
+        EventBus sourceBus = new EventBus();
+        WayangApi sourceApi = new WayangApi(sourceStore, sourceProjects,
+                new ReferenceRunEngine(sourceStore, sourceWaits, Map.of(), (s, i) -> Map.of(), sourceBus, clock),
+                sourceWaits, sourceBus, clock, types);
+        String sourceProject = sourceApi.createProject(acme, "Invoices", "typed").id();
+        Map<String, Object> invoiceDoc = new LinkedHashMap<>(Map.of("invoiceNumber", "INV-100"));
+        invoiceDoc.put("studio", Map.of("projectId", sourceProject));
+        sourceApi.saveTypedDraft(acme, "acme.invoice/v1", "invoice-100", invoiceDoc, null);
+        sourceApi.publishTyped(acme, "acme.invoice/v1", "invoice-100");
+        WorkspaceService sourceWorkspace = new WorkspaceService(sourceApi, null, null, null, null, clock);
+
+        Map<String, Object> release = sourceWorkspace.export(acme, sourceProject, false, true);
+        assertEquals(2, release.get("formatVersion"));
+        List<?> exported = (List<?>) release.get("typedDefinitions");
+        assertEquals(1, exported.size());
+        assertEquals("acme.invoice/v1", ((Map<?, ?>) exported.get(0)).get("apiVersion"));
+
+        DefinitionStore targetStore = new DefinitionStore.InMemory();
+        ProjectStore targetProjects = new ProjectStore.InMemory();
+        WaitRegistry.InMemory targetWaits = new WaitRegistry.InMemory();
+        EventBus targetBus = new EventBus();
+        WayangApi targetApi = new WayangApi(targetStore, targetProjects,
+                new ReferenceRunEngine(targetStore, targetWaits, Map.of(), (s, i) -> Map.of(), targetBus, clock),
+                targetWaits, targetBus, clock, types);
+        WorkspaceService targetWorkspace = new WorkspaceService(targetApi, null, null, null, null, clock);
+        WorkspaceService.Report imported = targetWorkspace.importBundle(other(), viaJson(release),
+                new WorkspaceService.Options(false, "fail", null, true, false, false, false, false));
+        assertTrue(imported.ok(), imported.problems().toString());
+        String targetProject = targetApi.listProjects(other()).get(0).id();
+        assertEquals("INV-100", targetApi.getTypedVersion(other(), "acme.invoice/v1", "invoice-100", null)
+                .document().get("invoiceNumber"));
+        assertEquals(targetProject, Studio.projectId(targetApi.getTypedVersion(other(), "acme.invoice/v1", "invoice-100", null).document()));
     }
 
     @Test
