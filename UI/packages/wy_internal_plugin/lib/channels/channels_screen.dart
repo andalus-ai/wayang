@@ -349,7 +349,7 @@ class _TriggerCard extends ConsumerWidget {
                   ref.invalidate(triggersProvider);
                 } catch (e) {
                   if (context.mounted)
-                    showToast(context, errText(e), isError: true);
+                    showToast(context, _channelErrorText(e), isError: true);
                 }
               },
             ),
@@ -365,11 +365,11 @@ class _TriggerCard extends ConsumerWidget {
                 );
                 if (!ok) return;
                 try {
-                  await ref.read(repositoryProvider).deleteTrigger(t.id);
+                  await ref.read(channelsHostProvider).deleteTrigger(t.id);
                   ref.invalidate(triggersProvider);
                 } catch (e) {
                   if (context.mounted)
-                    showToast(context, errText(e), isError: true);
+                    showToast(context, _channelErrorText(e), isError: true);
                 }
               },
             ),
@@ -448,7 +448,7 @@ class _CreateTriggerDialogState extends ConsumerState<_CreateTriggerDialog> {
     });
     try {
       final created = await ref
-          .read(repositoryProvider)
+          .read(channelsHostProvider)
           .createTrigger(
             id: _id.text.trim(),
             kind: _templates[_template]!.kind,
@@ -460,7 +460,7 @@ class _CreateTriggerDialogState extends ConsumerState<_CreateTriggerDialog> {
       if (mounted) {
         setState(() {
           _busy = false;
-          _error = errText(e);
+          _error = _channelErrorText(e);
         });
       }
     }
@@ -601,8 +601,8 @@ class _AccountsTab extends ConsumerWidget {
           child: conns.when(
             loading: () => const LoadingView(),
             error: (e, _) => ErrorView(
-              message: errText(e),
-              needsSettings: needsSettings(e),
+              message: _channelErrorText(e),
+              onPressed: () {},
               onRetry: () => ref.invalidate(oauthConnectionsProvider),
             ),
             data: (list) => list.isEmpty
@@ -709,7 +709,7 @@ class _AccountsTab extends ConsumerWidget {
                       });
                       try {
                         await ref
-                            .read(repositoryProvider)
+                            .read(channelsHostProvider)
                             .createOAuthConnection(
                               id: id.text.trim(),
                               clientId: clientId.text.trim(),
@@ -722,7 +722,7 @@ class _AccountsTab extends ConsumerWidget {
                         if (ctx.mounted) {
                           setState(() {
                             busy = false;
-                            error = errText(e);
+                            error = _channelErrorText(e);
                           });
                         }
                       }
@@ -773,7 +773,7 @@ class _ConnectionCard extends ConsumerWidget {
           ],
         ),
         subtitle: SelectableText(
-          'Use as ${c.secretRef}${c.connectedAt == null ? '' : ' · connected ${formatDateShort(c.connectedAt!)}'}',
+          'Use as ${c.secretRef}${c.connectedAt == null ? '' : ' · connected ${_channelDate(c.connectedAt!)}'}',
           style: const TextStyle(fontSize: 11, fontFamily: 'monospace'),
         ),
         trailing: Row(
@@ -787,22 +787,21 @@ class _ConnectionCard extends ConsumerWidget {
               tooltip: 'Remove connected account',
               icon: const Icon(Icons.delete_outline_rounded, size: 18),
               onPressed: () async {
-                final ok = await showConfirmDialog(
+                final ok = await _confirmChannelAction(
                   context,
                   title: 'Remove ${c.id}?',
                   message: 'Its refresh token is deleted. Triggers using it will fail until it is connected again.',
                   confirmLabel: 'Remove',
-                  destructive: true,
                 );
                 if (!ok) return;
                 try {
                   await ref
-                      .read(repositoryProvider)
+                      .read(channelsHostProvider)
                       .deleteOAuthConnection(c.id);
                   ref.invalidate(oauthConnectionsProvider);
                 } catch (e) {
                   if (context.mounted)
-                    showToast(context, errText(e), isError: true);
+                    showToast(context, _channelErrorText(e), isError: true);
                 }
               },
             ),
@@ -816,7 +815,7 @@ class _ConnectionCard extends ConsumerWidget {
   Future<void> _authorize(BuildContext context, WidgetRef ref) async {
     try {
       final url = await ref
-          .read(repositoryProvider)
+          .read(channelsHostProvider)
           .authorizeOAuthConnection(c.id);
       if (!context.mounted) return;
       await showDialog<void>(
@@ -860,7 +859,7 @@ class _ConnectionCard extends ConsumerWidget {
         ),
       );
     } catch (e) {
-      if (context.mounted) showToast(context, errText(e), isError: true);
+      if (context.mounted) showToast(context, _channelErrorText(e), isError: true);
     }
   }
 }
