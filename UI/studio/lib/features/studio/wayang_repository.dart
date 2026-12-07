@@ -4,6 +4,8 @@ import 'package:wy_core/utils/utils.dart';
 import 'package:wy_schema/wy_schema.dart';
 import 'package:wy_bpmn_plugin/wy_bpmn_plugin.dart';
 import 'package:wy_dmn_plugin/wy_dmn_plugin.dart';
+import 'package:wy_bpmn_plugin/bpmn_mapper.dart' show bpmnFromDocument, bpmnToDocument;
+import 'package:wy_dmn_plugin/dmn/dmn_mapper.dart' show dmnFromDocument, dmnToDocument;
 
 import '../components/component_catalog_entry.dart';
 import '../mcp/mcp/mcp_server_info.dart';
