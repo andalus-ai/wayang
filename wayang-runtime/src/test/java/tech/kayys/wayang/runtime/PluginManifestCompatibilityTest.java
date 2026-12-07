@@ -77,21 +77,22 @@ class PluginManifestCompatibilityTest {
         assertEquals(List.of("apiVersion", "kind", "metadata", "spec"), schema.get("required"));
 
         Map<String, Object> properties = object(schema.get("properties"));
-        Map<String, Object> spec = object(object(properties.get("spec")).get("properties"));
-        Map<String, Object> provides = object(spec.get("provides"));
+        Map<String, Object> specSchema = object(properties.get("spec"));
+        Map<String, Object> specProperties = object(specSchema.get("properties"));
+        Map<String, Object> provides = object(specProperties.get("provides"));
         Map<String, Object> componentInventory = object(object(provides.get("properties")).get("components"));
 
-        assertEquals(List.of("runtimeCompatibility", "provides"),
-                object(properties.get("spec")).get("required"));
+        assertEquals(List.of("runtimeCompatibility", "provides"), specSchema.get("required"));
         assertEquals(List.of("components"), provides.get("required"));
+        assertEquals(Boolean.FALSE, provides.get("additionalProperties"));
         assertEquals(new java.math.BigDecimal("1"), componentInventory.get("minItems"));
-        assertFalse(spec.containsKey("contributions"),
+        assertFalse(specProperties.containsKey("contributions"),
                 "The current v1 schema has no typed contribution inventory");
     }
 
     @SuppressWarnings("unchecked")
     private static Map<String, Object> object(Object value) {
-        assertInstanceOf(Map.class, value);
+        assertTrue(value instanceof Map<?, ?>, "Expected a JSON object");
         return (Map<String, Object>) value;
     }
 }
