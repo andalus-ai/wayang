@@ -1,39 +1,25 @@
-<!--
-This README describes the package. If you publish this package to pub.dev,
-this README's contents appear on the landing page for your package.
+# Wayang Feedback Plugin
 
-For information about how to write a good package README, see the guide for
-[writing package pages](https://dart.dev/tools/pub/writing-package-pages).
+A reusable Flutter capability for submitting and administering user feedback.
 
-For general information about developing packages, see the Dart guide for
-[creating packages](https://dart.dev/guides/libraries/create-packages)
-and the Flutter guide for
-[developing packages and plugins](https://flutter.dev/to/develop-packages).
--->
+## Package boundary
 
-TODO: Put a short description of the package here that helps potential users
-know whether this package might be useful for them.
+The plugin owns its feedback models, request validation, dialog, list screen and
+`FeedbackHost` contract. It does not import Studio implementation files or
+construct API clients.
 
-## Features
+The containing application supplies `feedbackHostProvider` at its composition
+root. The host adapter is responsible for authentication, tenant context,
+authorization and repository access. The plugin receives only feature-level
+operations and a non-secret API base URL used to construct an export command.
 
-TODO: List what your package can do. Maybe include images, gifs, or videos.
+## Integration
 
-## Getting started
+1. Add `wy_feedback_plugin` as a package dependency.
+2. Implement `FeedbackHost` using the application's repository/API layer.
+3. Override `feedbackHostProvider` in the Riverpod scope containing the plugin.
+4. Render `FeedbackScreen` or call `showFeedbackDialog`.
 
-TODO: List prerequisites and provide or point to information on how to
-start using the package.
-
-## Usage
-
-TODO: Include short and useful examples for package users. Add longer examples
-to `/example` folder.
-
-```dart
-const like = 'sample';
-```
-
-## Additional information
-
-TODO: Tell users more about the package: where to find more information, how to
-contribute to the package, how to file issues, what response they can expect
-from the package authors, and more.
+The backend remains authoritative for permissions. Listing, exporting and
+changing feedback status may be restricted to tenant administrators; sending
+feedback is available to signed-in users.

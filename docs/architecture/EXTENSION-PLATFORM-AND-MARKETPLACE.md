@@ -400,3 +400,8 @@ A connector extension may contribute both a deterministic Integration / ESB node
 For the Agent Builder, distinguish connector type, tenant/project-scoped connection, discovered operation, agent tool binding and skill requirement. Connected-account discovery is design-time metadata discovery scoped by the granted account permissions; it is not an authorization grant. Skills can recommend required operations, but the project author explicitly binds them and the runtime enforces the final allow-list.
 
 Release compilation must include the exact selected connector/operation and runtime dependency closure while excluding unused connectors and Studio-only contributions. Credentials remain deployment/runtime secret references and never enter package bytes. Follow [Agent Tools, Skills and Release Lifecycle](AGENT-TOOLS-SKILLS-AND-RELEASE.md) for the detailed contract and status matrix. The current registered tool-type catalog and skill expansion are implemented; connected-account operation discovery and minimal operation-level dependency locking remain planned.
+
+
+## Atomic and composite package composition
+
+Plugins may be atomic capability packages or composite packages that reuse versioned public contracts from other plugins. For the pgvector example, see [Composable Plugins and Production Release Architecture](COMPOSABLE-PLUGINS-AND-RELEASE-TOPOLOGIES.md). This composition model extends the contribution/artifact model above; it does not turn a plugin into a single-node package or permit dependencies on another plugin's private implementation.

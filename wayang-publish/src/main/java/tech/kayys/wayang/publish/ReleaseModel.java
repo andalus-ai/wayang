@@ -76,6 +76,21 @@ final class ReleaseModel {
         m.put("connectors", items("name", facts.connectors()));
         m.put("hasConnectors", !facts.connectors().isEmpty());
         m.put("agents", facts.agents());
+        // Wiring.java and Processes.java: which connectors, poll sources and webhook providers are wired is decided here, the template only prints it.
+        java.util.Set<String> wired = Publisher.wiredConnectors(b);
+        java.util.Set<String> poll = Publisher.pollSourcesOf(b);
+        java.util.Set<String> providers = Publisher.providersOf(b);
+        boolean network = !facts.connectors().isEmpty() || !poll.isEmpty();
+        m.put("wireNetwork", network);
+        m.put("wireConnectors", network || !providers.isEmpty());
+        m.put("hasPollSources", !poll.isEmpty());
+        m.put("hasProviders", !providers.isEmpty());
+        m.put("wiredConnectors", items("name", wired));
+        m.put("pollSources", items("name", poll));
+        m.put("webhookProviders", items("name", providers));
+        List<Map<String, Object>> consts = Publisher.processConstants(b);
+        m.put("processConsts", consts);
+        m.put("hasProcessConsts", !consts.isEmpty());
         m.put("notes", List.copyOf(facts.notes()));
         // The Wayang artifacts the pom depends on besides the runtime itself: the same list the artifact lock is built from.
         List<Map<String, Object>> extra = new ArrayList<>();
