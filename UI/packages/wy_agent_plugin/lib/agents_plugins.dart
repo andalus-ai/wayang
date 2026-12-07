@@ -63,7 +63,7 @@ class PipelinesPlugin extends StudioPlugin {
             id: 'integration.pipeline-editor',
             kind: StudioContributionKind.editor,
             version: '1.0.0',
-            documentKind: 'wayang.pipeline/v1',
+            documentKind: 'wayang.integration.pipeline/v1',
           ),
         ],
         engineIds: ['wayang.integration'],

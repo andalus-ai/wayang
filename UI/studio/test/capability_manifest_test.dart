@@ -60,6 +60,32 @@ void main() {
       expect(() => registry.require('future-mode'), throwsArgumentError);
     });
 
+    test('built-in contribution document kinds and engines match server contracts', () {
+      const plugins = [
+        BpmnPlugin(),
+        DmnPlugin(),
+        AgentsPlugin(),
+        SkillsPlugin(),
+        PipelinesPlugin()
+      ];
+      final byId = {
+        for (final manifest in allCapabilityManifests(plugins)) manifest.id: manifest
+      };
+      final expected = {
+        'bpmn': ('wayang.process/v1', ['wayang.bpmn']),
+        'dmn': ('wayang.decision/v1', ['wayang.dmn']),
+        'agents': ('wayang.agent/v1', ['andalus.agent']),
+        'skills': ('wayang.skill/v1', <String>[]),
+        'pipelines': ('wayang.integration.pipeline/v1', ['wayang.integration']),
+      };
+      for (final entry in expected.entries) {
+        final manifest = byId[entry.key]!;
+        expect(manifest.contributions.where((c) => c.documentKind != null)
+            .map((c) => c.documentKind).toSet(), {entry.value.$1});
+        expect(manifest.engineIds, entry.value.$2);
+      }
+    });
+
     test('unknown mode references fail manifest validation', () {
       const manifest = StudioCapabilityManifest(
         id: 'example',
