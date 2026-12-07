@@ -1,8 +1,9 @@
 # wy_plugin_core
 
 Shared contracts for composing Wayang Studio capability packages. It defines
-plugin contributions, capability manifests, mode descriptors, and a validated
-catalog that projects plugin navigation and dock contributions into a host.
+plugin contributions, capability manifests, mode descriptors, a validated
+catalog that projects plugin navigation and dock contributions into a host,
+and a small set of cross-cutting host contracts.
 
 ## Import
 
@@ -27,6 +28,19 @@ The catalog rejects duplicate/empty plugin IDs, plugin/manifest identity
 mismatches, invalid capability manifests and duplicate/empty dock tab IDs.
 It does not dynamically load code, resolve arbitrary package dependencies,
 sandbox extensions, authenticate publishers, or authorize access.
+
+## Host contracts
+
+`StudioHostServices` exposes only cross-cutting UI integration (navigation,
+messages, confirmation and copy). Capability-specific packages own their
+own host interfaces and DTOs, such as `FeedbackHost`, `ChannelsHost` and
+`McpHost`.
+
+`requiredHostProvider<T>(contractName)` creates a provider that fails fast
+until the containing application explicitly overrides it. It does not locate,
+register or authorize an implementation. See
+[the host contract testing guide](../../design-system/docs/plugin-host-contract-testing.md)
+for the shared conformance pattern.
 
 ## Ownership
 
