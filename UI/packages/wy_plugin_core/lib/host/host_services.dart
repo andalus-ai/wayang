@@ -1,4 +1,4 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'required_host_provider.dart';
 
 /// The tone a Studio host should use when presenting a plugin-originated
 /// message. The host decides the visual treatment.
@@ -41,8 +41,5 @@ abstract interface class StudioHostServices {
 
 /// The host must override this provider at its application composition root
 /// before rendering a plugin that consumes host services.
-final studioHostServicesProvider = Provider<StudioHostServices>((ref) {
-  throw StateError(
-    'StudioHostServices has not been provided by the containing application.',
-  );
-});
+final studioHostServicesProvider =
+    requiredHostProvider<StudioHostServices>('StudioHostServices');
