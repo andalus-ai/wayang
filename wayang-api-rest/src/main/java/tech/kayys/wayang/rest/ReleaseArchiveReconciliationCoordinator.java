@@ -1,0 +1,111 @@
+package tech.kayys.wayang.rest;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+import tech.kayys.wayang.store.jdbc.JdbcReleaseArchiveLedgerInventory;
+
+/**
+ * Combines independent read-only filesystem and PostgreSQL archive inventories.
+ *
+ * <p>This coordinator is intentionally observational: it never repairs either store and never authorizes deletion.
+ * A missing-file conclusion is emitted only when the filesystem scan completed successfully.</p>
+ */
+public final class ReleaseArchiveReconciliationCoordinator {
+
+    public enum Classification {
+        REFERENCED_PRESENT_VALID,
+        REFERENCED_MISSING,
+        REFERENCED_CORRUPT,
+        UNREFERENCED_LEDGER_OBJECT_PRESENT_VALID,
+        UNREFERENCED_LEDGER_OBJECT_MISSING,
+        UNTRACKED_FILESYSTEM_OBJECT_VALID,
+        UNTRACKED_FILESYSTEM_OBJECT_CORRUPT,
+        UNEXPECTED_FILESYSTEM_ENTRY,
+        ORPHANED_OWNER_REFERENCE,
+        INDETERMINATE_LEDGER_OBJECT
+    }
+
+    public record Finding(Classification classification, String archiveSha256,
+            String ownerType, String ownerId, String relativePath, String detail) {
+    }
+
+    public record Report(boolean complete, int ledgerObjects, int ownerReferences,
+            int filesystemEntries, long filesystemBytesRead, List<Finding> findings) {
+        public Report {
+            findings = List.copyOf(findings);
+        }
+    }
+
+    private ReleaseArchiveReconciliationCoordinator() {
+    }
+
+    public static Report reconcile(JdbcReleaseArchiveLedgerInventory.Snapshot ledger,
+            FileSystemReleaseArchiveInventory.Report filesystem) {
+        java.util.Objects.requireNonNull(ledger, "ledger");
+        java.util.Objects.requireNonNull(filesystem, "filesystem");
+
+        Map<String, FileSystemReleaseArchiveInventory.Finding> filesByDigest = new HashMap<>();
+        Set<String> validDigests = new HashSet<>();
+        for (var file : filesystem.findings()) {
+            if (file.expectedSha256() != null) {
+                filesByDigest.put(file.expectedSha256(), file);
+                if (file.classification() == FileSystemReleaseArchiveInventory.Classification.VALID_OBJECT) {
+                    validDigests.add(file.expectedSha256());
+                }
+            }
+        }
+
+        Set<String> ledgerDigests = new HashSet<>();
+        List<Finding> findings = new ArrayList<>();
+        for (var object : ledger.objects()) {
+            ledgerDigests.add(object.sha256());
+            var file = filesByDigest.get(object.sha256());
+            boolean referenced = object.referenceCount() > 0;
+            if (file == null) {
+                findings.add(new Finding(filesystem.complete()
+                        ? (referenced ? Classification.REFERENCED_MISSING
+                                : Classification.UNREFERENCED_LEDGER_OBJECT_MISSING)
+                        : Classification.INDETERMINATE_LEDGER_OBJECT,
+                        object.sha256(), null, null, null,
+                        filesystem.complete() ? "No matching filesystem object was observed"
+                                : "Filesystem inventory was incomplete; absence cannot be established"));
+            } else if (file.classification() == FileSystemReleaseArchiveInventory.Classification.VALID_OBJECT) {
+                findings.add(new Finding(referenced ? Classification.REFERENCED_PRESENT_VALID
+                        : Classification.UNREFERENCED_LEDGER_OBJECT_PRESENT_VALID,
+                        object.sha256(), null, null, file.relativePath(), file.detail()));
+            } else {
+                findings.add(new Finding(referenced ? Classification.REFERENCED_CORRUPT
+                        : Classification.UNREFERENCED_LEDGER_OBJECT_MISSING,
+                        object.sha256(), null, null, file.relativePath(), file.detail()));
+            }
+        }
+
+        for (var reference : ledger.references()) {
+            if (reference.ownerCheckSupported() && !reference.ownerExists()) {
+                findings.add(new Finding(Classification.ORPHANED_OWNER_REFERENCE, reference.archiveSha256(),
+                        reference.ownerType(), reference.ownerId(), null,
+                        "Release owner reference has no matching immutable release record"));
+            }
+        }
+
+        for (var file : filesystem.findings()) {
+            if (file.classification() == FileSystemReleaseArchiveInventory.Classification.UNEXPECTED_ENTRY) {
+                findings.add(new Finding(Classification.UNEXPECTED_FILESYSTEM_ENTRY, null,
+                        null, null, file.relativePath(), file.detail()));
+            } else if (file.expectedSha256() != null && !ledgerDigests.contains(file.expectedSha256())) {
+                findings.add(new Finding(file.classification() == FileSystemReleaseArchiveInventory.Classification.VALID_OBJECT
+                        ? Classification.UNTRACKED_FILESYSTEM_OBJECT_VALID
+                        : Classification.UNTRACKED_FILESYSTEM_OBJECT_CORRUPT,
+                        file.expectedSha256(), null, null, file.relativePath(), file.detail()));
+            }
+        }
+
+        return new Report(filesystem.complete(), ledger.objects().size(), ledger.references().size(),
+                filesystem.entriesVisited(), filesystem.bytesRead(), findings);
+    }
+}
