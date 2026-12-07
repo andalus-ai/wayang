@@ -177,3 +177,6 @@ tenant permissions and server-side safeguards remain authoritative.
 
 
 For MCP agent tools, the imported remote JSON Schema can be explicitly copied to `config.parameters` with **Use remote input schema**. This schema is the model-facing argument contract: the model receives the declared inputs and Wayang validates the generated argument object before invoking the MCP connector. The action is explicit because it replaces any existing `config.parameters`; it does not alter the remote server schema, credentials or permissions. Authors can still edit the model-facing schema in Advanced configuration.
+
+
+For MCP agent tools, the imported remote JSON Schema can be explicitly copied to `config.parameters` with **Use remote input schema**. This schema is the model-facing argument contract: the model receives the declared inputs and Wayang validates the generated argument object before invoking the MCP connector. The action is explicit because it replaces any existing `config.parameters`; it does not alter the remote server schema, credentials or permissions. Authors can still edit the model-facing schema in Advanced configuration.
