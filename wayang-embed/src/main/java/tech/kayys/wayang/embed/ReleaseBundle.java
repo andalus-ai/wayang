@@ -290,12 +290,14 @@ public final class ReleaseBundle {
         }
         String name = m.get("project") instanceof Map<?, ?> p && p.get("name") instanceof String s ? s : "release";
         String sha = m.get("integrity") instanceof Map<?, ?> i && i.get("sha256") instanceof String s ? s : "";
+        if (!runtimeComponents.isEmpty() && (provenance == null || provenance.definitionRequirements().isEmpty())) {
+            throw new IllegalArgumentException("Runtime component requirements need per-definition trusted provenance");
+        }
         if (provenance != null) {
-            Set<String> runtimeRootSet = new java.util.HashSet<>(runtimeComponents);
-            for (DefinitionRequirement requirement : provenance.definitionRequirements()) {
-                if (!runtimeRootSet.containsAll(requirement.componentRoots())) {
-                    throw new IllegalArgumentException("Definition provenance component roots are not present in requires.runtimeComponents");
-                }
+            Set<String> attributedRuntimeRoots = new java.util.TreeSet<>();
+            provenance.definitionRequirements().forEach(requirement -> attributedRuntimeRoots.addAll(requirement.componentRoots()));
+            if (!attributedRuntimeRoots.equals(new java.util.TreeSet<>(runtimeComponents))) {
+                throw new IllegalArgumentException("requires.runtimeComponents does not match the per-definition provenance roots");
             }
         }
         return new ReleaseBundle(name, defs, typedDefs, triggers, cfg, secrets, cfgNames, runtimeComponents, sha, provenance);
