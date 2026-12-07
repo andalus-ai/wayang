@@ -105,13 +105,13 @@ public final class DefinitionTypeRegistry {
         Map<String, Object> objectSchema = Map.of("type", "object");
         return List.of(
                 new DefinitionTypeDescriptor("wayang.process/v1", "Process", DefinitionKind.PROCESS, objectSchema,
-                        List.of("wayang.bpmn")),
+                        List.of(), List.of("wayang.bpmn")),
                 new DefinitionTypeDescriptor("wayang.decision/v1", "Decision", DefinitionKind.DECISION, objectSchema,
-                        List.of("wayang.dmn")),
+                        List.of(), List.of("wayang.dmn")),
                 new DefinitionTypeDescriptor("wayang.agent/v1", "Agent", DefinitionKind.AGENT, objectSchema,
-                        List.of("andalus.agent")),
+                        List.of(), List.of("andalus.agent")),
                 new DefinitionTypeDescriptor("wayang.integration.pipeline/v1", "Pipeline", DefinitionKind.PIPELINE,
-                        objectSchema, List.of("wayang.integration")),
-                new DefinitionTypeDescriptor("wayang.skill/v1", "Skill", DefinitionKind.SKILL, objectSchema));
+                        objectSchema, List.of(), List.of("wayang.integration")),
+                new DefinitionTypeDescriptor("wayang.skill/v1", "Skill", DefinitionKind.SKILL, objectSchema, List.of(), List.of()));
     }
 }
