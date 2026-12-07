@@ -207,6 +207,9 @@ class ReleaseServiceTest {
         assertTrue(packs.stream().anyMatch(p -> "wayang-bpmn".equals(((Map<?, ?>) p).get("id"))));
         List<?> nodes = (List<?>) provenance.get("nodeDescriptors");
         assertTrue(nodes.stream().anyMatch(n -> "wayang.bpmn/service-task".equals(((Map<?, ?>) n).get("typeId"))));
+        Map<?, ?> processRequirement = (Map<?, ?>) ((List<?>) provenance.get("definitionRequirements")).stream()
+                .filter(item -> "PROCESS:orders".equals(((Map<?, ?>) item).get("selector"))).findFirst().orElseThrow();
+        assertTrue(((List<?>) processRequirement.get("nodeTypeIds")).contains("wayang.bpmn/service-task"));
         assertFalse(provenance.containsKey("sourceTenantId"));
         assertFalse(provenance.containsKey("sourceProjectId"));
 
