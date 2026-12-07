@@ -186,9 +186,10 @@ class ReleaseServiceTest {
         Map<?, ?> exportedWorkspace = (Map<?, ?>) tech.kayys.wayang.runtime.json.Json.read(bundle);
         assertFalse(exportedWorkspace.containsKey("studio"), "editor-only project metadata is not carried");
         Map<?, ?> provenance = (Map<?, ?>) exportedWorkspace.get("provenance");
-        assertEquals("acme", provenance.get("sourceTenantId"));
-        assertEquals(pid, provenance.get("sourceProjectId"),
-                "source identity is retained only as informational provenance");
+        assertFalse(provenance.containsKey("sourceTenantId"),
+                "release provenance must not disclose the source tenant");
+        assertFalse(provenance.containsKey("sourceProjectId"),
+                "release provenance must not disclose the source project");
         List<?> exportedDefinitions = (List<?>) exportedWorkspace.get("definitions");
         assertTrue(exportedDefinitions.stream().allMatch(raw -> raw instanceof Map<?, ?> definition
                 && definition.get("document") instanceof Map<?, ?> document && !document.containsKey("studio")),
