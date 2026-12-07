@@ -101,7 +101,8 @@ public final class KnowledgeSchemaGovernanceService {
         String revision = required(version, "version");
         String by = required(actor, "actor");
         String why = required(reason, "reason");
-        if (approval == null || approval.status() != KnowledgeSchemaApprovalRequest.Status.APPROVED) {
+        if (approval == null || (approval.status() != KnowledgeSchemaApprovalRequest.Status.APPROVED
+                && approval.status() != KnowledgeSchemaApprovalRequest.Status.PUBLISHED)) {
             throw new RagException("an approved schema request is required for publication");
         }
         if (!approval.tenantId().equals(tenant) || !approval.schemaId().equals(id)
