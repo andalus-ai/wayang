@@ -183,13 +183,53 @@ class ReleaseServiceTest {
         assertTrue(bundle.contains("poll1") && bundle.contains("hook1"), "enabled triggers are part of a release");
         assertFalse(bundle.contains("off1"), "a switched-off trigger is not");
         assertFalse(bundle.contains("secretHash"), "no hash of the design-time webhook secret");
-        assertFalse(bundle.contains("projectId") || bundle.contains(pid), "nothing ties it to this server");
+        Map<?, ?> exportedWorkspace = (Map<?, ?>) tech.kayys.wayang.runtime.json.Json.read(bundle);
+        assertFalse(exportedWorkspace.containsKey("studio"), "editor-only project metadata is not carried");
+        Map<?, ?> provenance = (Map<?, ?>) exportedWorkspace.get("provenance");
+        assertEquals("acme", provenance.get("sourceTenantId"));
+        assertEquals(pid, provenance.get("sourceProjectId"),
+                "source identity is retained only as informational provenance");
+        List<?> exportedDefinitions = (List<?>) exportedWorkspace.get("definitions");
+        assertTrue(exportedDefinitions.stream().allMatch(raw -> raw instanceof Map<?, ?> definition
+                && definition.get("document") instanceof Map<?, ?> document && !document.containsKey("studio")),
+                "published executable definitions do not carry Studio project metadata");
         assertTrue(bundle.contains("unpublished changes") && bundle.contains("orders"), "the newer draft is reported");
         assertTrue(files.get("pom.xml").contains("<groupId>com.shop</groupId>"));
         assertTrue(files.get("pom.xml").contains("wayang-connectors"));
         assertTrue(files.containsKey("src/main/java/com/example/shoporders/App.java"), files.keySet().toString());
         assertFalse(bundle.contains("xoxb"), "no secret value, only the reference");
         assertTrue(bundle.contains("${secret:SLACK}"));
+    }
+
+    @Test
+    void releaseResolvesTrustedBpmnNodeAndPackProvenanceWithoutLeakingSourceIdentity() throws Exception {
+        String pid = project();
+        var release = releases.release(acme, pid, null);
+        Map<String, String> files = unzip(release.zip());
+        @SuppressWarnings("unchecked")
+        Map<String, Object> bundle = (Map<String, Object>) tech.kayys.wayang.runtime.json.Json.read(
+                files.get("src/main/resources/wayang/bundle.json"));
+        @SuppressWarnings("unchecked")
+        Map<String, Object> provenance = (Map<String, Object>) bundle.get("provenance");
+        assertEquals("resolved", provenance.get("inventoryStatus"));
+        List<?> packs = (List<?>) provenance.get("capabilityPacks");
+        assertTrue(packs.stream().anyMatch(p -> "wayang-bpmn".equals(((Map<?, ?>) p).get("id"))));
+        List<?> nodes = (List<?>) provenance.get("nodeDescriptors");
+        assertTrue(nodes.stream().anyMatch(n -> "wayang.bpmn/service-task".equals(((Map<?, ?>) n).get("typeId"))));
+        Map<?, ?> processRequirement = (Map<?, ?>) ((List<?>) provenance.get("definitionRequirements")).stream()
+                .filter(item -> "PROCESS:orders".equals(((Map<?, ?>) item).get("selector"))).findFirst().orElseThrow();
+        assertTrue(((List<?>) processRequirement.get("nodeTypeIds")).contains("wayang.bpmn/service-task"));
+        assertFalse(provenance.containsKey("sourceTenantId"));
+        assertFalse(provenance.containsKey("sourceProjectId"));
+
+        @SuppressWarnings("unchecked")
+        Map<String, Object> manifest = (Map<String, Object>) tech.kayys.wayang.runtime.json.Json.read(
+                files.get("src/main/resources/wayang/release-manifest.json"));
+        Map<?, ?> source = (Map<?, ?>) manifest.get("source");
+        Map<?, ?> manifestProvenance = (Map<?, ?>) source.get("provenance");
+        assertFalse(manifestProvenance.containsKey("sourceTenantId"));
+        assertFalse(manifestProvenance.containsKey("sourceProjectId"));
+        assertTrue(((List<?>) manifest.get("resolvedComponents")).contains("wayang.bpmn.control-flow"));
     }
 
     @Test

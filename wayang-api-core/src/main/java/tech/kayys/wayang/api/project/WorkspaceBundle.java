@@ -23,7 +23,7 @@ import java.util.regex.Pattern;
 public final class WorkspaceBundle {
 
     public static final String FORMAT = "wayang.workspace";
-    public static final int VERSION = 1;
+    public static final int VERSION = 2;
 
     static final Pattern REF = Pattern.compile("\\$\\{(secret|config):([A-Za-z0-9_.-]{1,100})}");
     /** Superset of the trigger API's credential-key rule. */

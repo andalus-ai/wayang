@@ -446,6 +446,7 @@ class _DefinitionsScreenState extends ConsumerState<DefinitionsScreen> {
                               name: tool.name,
                               description: tool.description,
                               arguments: tool.args,
+                              inputSchema: tool.inputSchema,
                               readOnly: tool.readOnly,
                               destructive: tool.destructive,
                             ),

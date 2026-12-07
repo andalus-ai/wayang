@@ -1,0 +1,126 @@
+# Release Archive Reconciliation
+
+> Status: M1.10.8 design. This document specifies a read-only reconciliation increment. It does not claim that a scanner, API, repair operation or garbage collector is implemented.
+
+## Purpose
+
+Wayang stores generated release ZIPs as immutable SHA-256-addressed files and records their ownership in PostgreSQL. The filesystem and database cannot commit atomically. A process can publish a file and then fail before the release transaction commits, leaving an untracked file. Conversely, operator action, storage loss or corruption can leave a database object row whose file is absent or invalid.
+
+M1.10.8 introduces a bounded, read-only report that compares these two inventories. It is an operational diagnostic and a prerequisite for any future retention or deletion work.
+
+## Reconciliation inputs
+
+The report compares two independent inventories:
+
+1. **Database ledger** — wayang_release_archive_object and wayang_release_archive_reference, joined to wayang_release_record where release ownership needs to be explained. The object row is the content-addressed metadata record; reference rows identify owners. A release record is not a substitute for its archive reference.
+2. **Filesystem inventory** — digest-addressed objects under the configured wayang.release.archive-directory, using the existing two-level layout <root>/<first-two>/<next-two>/<sha256>.zip.
+
+The scan must not infer a file's digest from its filename alone. It reads each candidate through a no-follow regular-file check, enforces the configured archive byte limit, and recomputes SHA-256. Symbolic links, directories at object paths, malformed digest paths and unexpected files are reported separately; they are never followed or treated as valid objects.
+
+Temporary upload files (for example, .release-*.tmp) are not release objects. They may be counted as operational residue, but the reconciler must not remove them.
+
+## Report classifications
+
+Each database object and filesystem candidate receives one classification:
+
+| Classification | Meaning |
+| --- | --- |
+| REFERENCED_PRESENT_VALID | Ledger object has one or more owners and a matching regular file whose bytes hash to its path digest |
+| REFERENCED_MISSING | Ledger object has one or more owners, but no corresponding file exists |
+| REFERENCED_CORRUPT | A file exists at the expected path but is not a valid bounded object matching the digest |
+| UNREFERENCED_LEDGER_OBJECT_PRESENT_VALID | Ledger object has no owners and a matching valid file; this is only a purge candidate for a later policy |
+| UNREFERENCED_LEDGER_OBJECT_MISSING | Ledger object has no owners and no corresponding file |
+| UNTRACKED_FILESYSTEM_OBJECT_VALID | Valid digest-addressed file has no matching ledger object row; likely an upload whose database transaction did not commit |
+| UNTRACKED_FILESYSTEM_OBJECT_CORRUPT | Digest-addressed file has no ledger row and fails path/content/size validation |
+| UNEXPECTED_FILESYSTEM_ENTRY | Entry under the root does not match the supported object layout or is not a regular object file |
+
+A database object with a reference whose owner cannot be resolved to its owning record is an additional **orphaned-owner-reference** finding. It is not equivalent to an unreferenced object: the reference must remain protective until its owner is investigated.
+
+The report includes totals by classification, scan start/end time, configured root identifier (not sensitive absolute paths by default), byte limits, and bounded per-object findings. It must not expose tenant secrets, archive contents, signatures or private filesystem paths to ordinary project users.
+
+## Safety and consistency requirements
+
+- **Read-only:** no file writes, deletes, moves, repairs, ledger inserts/deletes or owner changes.
+- **Bounded:** cap object count, per-file bytes, total bytes scanned, traversal depth, report size and execution time. Reaching a cap produces an explicit incomplete report, never a clean result.
+- **No-follow:** never traverse symbolic links; reject path escapes and non-regular object entries.
+- **Digest verification:** hash actual bytes. Do not trust file names, database digests or filesystem metadata as proof of content integrity.
+- **No false-clean result:** distinguish missing storage, corrupt bytes, untracked files, orphan references and scan-limit exhaustion.
+- **Observational snapshot:** database and filesystem scans are not one atomic snapshot. Record the interval and report that concurrent release publication can change the inventory during a scan. Findings are observations, not deletion authorization.
+- **Operator-only:** expose through an administrative capability with audit logging. Do not make the inventory globally available through project-scoped release history or download APIs.
+- **No automatic repair:** even a seemingly obvious missing ledger row must not be inserted automatically; the original release transaction and ownership context may need investigation.
+
+
+## Initial filesystem inventory implementation
+
+The first code increment adds `FileSystemReleaseArchiveInventory` in `wayang-api-rest`. It is deliberately a storage-specific inventory primitive, not yet the complete M1.10.8 reconciliation service.
+
+Implemented behavior:
+
+- Walks the configured archive root without enabling symbolic-link traversal.
+- Recognizes only the existing two-level lowercase SHA-256 object layout.
+- Hashes actual file bytes and distinguishes valid objects from digest/path mismatches.
+- Reports unexpected paths and non-regular entries without opening them as archives.
+- Enforces maximum visited entries, per-object size and total bytes read; limit exhaustion sets `complete=false`.
+- Returns relative paths and immutable findings; it does not return archive bytes or mutate files.
+
+The scanner does not yet compare PostgreSQL ledger rows, detect missing referenced objects or orphan owner references, expose an operator endpoint, or enforce a wall-clock deadline. Those remain outstanding M1.10.8 work. Its report is not an atomic snapshot and must never be used as deletion authorization.
+
+
+## Initial PostgreSQL ledger inventory implementation
+
+The JDBC adapter `JdbcReleaseArchiveLedgerInventory` provides a bounded, read-only snapshot of archive object rows and owner references.
+
+- Reads object digests, creation times and reference counts from `wayang_release_archive_object` and `wayang_release_archive_reference`.
+- Resolves the currently supported `release` owner type against `wayang_release_record` using the same canonical tenant/project/release tuple used by the ownership ledger.
+- Distinguishes an owner type that can be checked from an owner that was checked but is missing. Other owner types are explicitly marked as not yet checkable rather than being falsely declared valid or orphaned.
+- Applies independent object and reference result limits. If an additional row exists beyond either limit, the scan fails explicitly instead of returning a truncated snapshot as complete.
+- Uses a read-only JDBC connection and rolls back the read transaction; it performs no ledger writes.
+
+This is a JDBC inventory primitive, not yet the combined filesystem/database reconciliation coordinator. It does not identify missing filesystem objects, validate file bytes, infer ownership for unsupported owner types, or expose an operator API. The snapshot is bounded but not a globally atomic snapshot with the filesystem.
+
+
+## Combined reconciliation coordinator
+
+`ReleaseArchiveReconciliationCoordinator` combines a JDBC ledger snapshot with a filesystem inventory and emits immutable classifications. It is a pure coordinator over the two read-only adapter results; it does not open connections or access files itself.
+
+The coordinator:
+
+- Classifies referenced and unreferenced ledger objects against the observed filesystem digest inventory.
+- Identifies valid/corrupt filesystem objects that have no ledger object row.
+- Preserves unexpected filesystem-entry findings.
+- Emits orphaned-owner-reference findings only for owner types whose lookup is explicitly supported and whose owner record is absent.
+- Emits `INDETERMINATE_LEDGER_OBJECT` instead of claiming an object is missing when the filesystem scan is incomplete.
+
+The coordinator is not yet an operator API or a scheduled job. The database snapshot and filesystem scan are separate observations and may describe different instants. Unsupported owner types are not declared healthy; they remain outside the current orphan-detection coverage. No repair, mutation or deletion operation exists in this increment.
+
+## Future deletion gate
+
+M1.10.8 does not authorize garbage collection. A later GC increment must not delete an object merely because one report labels it unreferenced.
+
+Before deletion is enabled, the implementation must provide all of the following:
+
+1. An explicit retention policy for every owner class, including release history, installed agents and any future deployment, publication, backup or external consumers.
+2. A minimum grace period and repeated observations for filesystem-only objects. A single scan cannot distinguish a crashed writer from an object still being published.
+3. An atomic database claim protocol. Retain operations and GC must serialize on the same archive-object row; a claim must be rechecked against all owner references immediately before deletion.
+4. A durable deletion state or quarantine protocol so a process crash between claim and filesystem deletion is recoverable.
+5. A storage-backend contract for conditional delete and integrity-aware listing; filesystem semantics must not be assumed for S3-compatible or replicated stores.
+6. Audit records for candidate selection, claim, deletion, failure and recovery.
+
+The existing release write path registers the archive object and owner reference in the release transaction. A future claim protocol must explicitly coordinate with that write path; a report or grace-period query alone cannot prevent a concurrent retain/delete race.
+
+## Implementation sequence
+
+- **M1.10.8 — Read-only reconciliation:** inventory both stores, verify file bytes, classify findings, expose bounded operator report and tests. No mutation.
+- **M1.10.9 — Retention and GC protocol:** define owner lifecycle, retention policy, atomic claim/final-check, quarantine/recovery and conditional deletion. Keep disabled until concurrency and crash-recovery tests pass.
+- **Later — Additional storage backends:** add object-store inventory and conditional deletion behind the same storage contract; do not couple the core report to filesystem paths.
+
+## Acceptance criteria for M1.10.8
+
+- Detects referenced files that are missing or corrupt.
+- Detects valid filesystem objects without a ledger object row.
+- Detects ledger objects with no owner references without deleting them.
+- Detects malformed paths, symlinks and non-regular entries without following them.
+- Enforces per-object and total scan bounds and marks partial reports incomplete.
+- Reports orphan owner references distinctly.
+- Has tests for concurrent publication observation, corrupt bytes, missing files, untracked valid files, bounds and symlink safety.
+- Demonstrates that the operation makes no filesystem or database mutations.

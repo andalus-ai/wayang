@@ -1,5 +1,7 @@
 # From design to release
 
+> Architecture navigation: see the [Wayang Architecture Documentation Map](architecture/README.md) for the authoritative Studio lifecycle, plugin composition, module ownership, release-resolution and implementation-audit documents.
+
 Wayang is a low-code application generator with two distinct phases.
 
 1. **Studio authoring/design:** the integrated authoring environment provides the complete supported design-time capability catalog across its Studio realms: editors, schemas, validators, palettes, connector catalogs, preview/test tools, templates and compiler/release tooling. It can be packaged as one monolithic Studio application. This is intentionally a superset of any one project's eventual runtime dependencies.
@@ -25,6 +27,10 @@ The input is the project's workspace bundle (see `docs/WORKSPACE.md`) built in *
   (tenant-wide settings nothing uses are left out), nothing that ties it to this server (no project id).
 
 The publisher resolves each process element to a stable component ID and expands the exact dependency closure from the profile-filtered registry. The component lock is dependency-first, sorted and SHA-256 digested; the digest and component IDs are repeated in release metadata. A project dependency graph additionally attributes direct component roots to each published definition and records the resolved component edges; its digest is included in release metadata and it is bound to the component lock digest. This is a component contract graph, not yet a full Maven artifact/JAR closure.
+
+The release server also resolves a **trusted provenance inventory** before invoking the publisher. Built-in BPMN element types map to the versioned `wayang-bpmn` capability pack and node descriptors; extension-typed documents can reference trusted node `typeId` values in their `nodes` or `elements` collections. Trusted definition descriptors may declare engine IDs, which must resolve to exactly one installed engine adapter. Adapter runtime-component requirements are passed into the existing component resolver, then flow into the component lock, dependency graph and artifact lock. Missing exact pack versions, node descriptors or declared engine adapters fail release generation rather than being guessed.
+
+Release provenance is recalculated from the design server's registries; bundle-supplied provenance is not authority. The generated release records exact pack, node-descriptor and engine-adapter versions but omits source tenant/project identifiers. See [Release Provenance Resolution](architecture/RELEASE-PROVENANCE-RESOLUTION.md) for the trust boundary and current supported mapping shape.
 
 The output is deterministic: the same bundle and options give a byte-identical zip (sorted entries, fixed timestamps), so a release
 can be compared and reproduced.
@@ -160,7 +166,7 @@ A release has no agent platform, so agent tasks run in `LlmAgentInvoker` (wayang
 
 * `model` is `provider/model`: `openai`, `openrouter`, `groq`, `together`, `mistral`, `deepseek`, `ollama`, `vllm` (OpenAI-compatible chat API) or `anthropic` (Messages API).
 * **Key:** secret `llm.<provider>.api-key` (`WAYANG_SECRET_LLM_<PROVIDER>_API_KEY`); not needed for `ollama`/`vllm`. The bundle names the keys it needs, so `check` and `/readyz` report a missing one. **Endpoint:** `WAYANG_LLM_<PROVIDER>_URL`, else the provider's default. Both are the operator's: a workflow cannot point an agent at another host. The key goes only to that endpoint and is masked in errors.
-* **Tools** are the agent's declared tools: `type` is a connector of the release, `config` its configuration (`${secret:}`/`${config:}` resolved; `parameters` is the JSON schema shown to the model), the model supplies the arguments. A tool of `type: "agent"` calls another saved agent of the release (see [AGENT-AS-TOOL](architecture/AGENT-AS-TOOL.md)): it needs no connector, the callee is carried in the release, and a cycle, a missing callee or a callee with approval-gated tools refuses the release; the Gamelan target refuses any release with such a tool. A tool without such a connector, or listed in `requireApproval`, is **not run** (a release cannot pause an agent for a human): the model is told so.
+* **Tools** are the agent's declared tools: `type` is a connector of the release, `config` its configuration (`${secret:}`/`${config:}` resolved; `parameters` is the JSON schema shown to the model), the model supplies the arguments. A tool of `type: "agent"` calls another saved agent of the release (see [AGENT-AS-TOOL](architecture/AGENT-AS-TOOL.md)); the operator bounds it with `WAYANG_SUBAGENTS_MAX_DEPTH`, `WAYANG_SUBAGENTS_MAX_CALLS` and `WAYANG_SUBAGENTS_MAX_TOOL_CALLS`: it needs no connector, the callee is carried in the release, and a cycle, a missing callee or a callee with approval-gated tools refuses the release; the Gamelan target refuses any release with such a tool. A tool without such a connector, or listed in `requireApproval`, is **not run** (a release cannot pause an agent for a human): the model is told so.
 * `maxSteps` bounds model calls and `timeoutSeconds` the whole run; tool output is cut at 20,000 characters. Options: `temperature`, `maxTokens`.
 * Result: `output`, `steps`, `toolCalls`. Failures from the model endpoint fail the node (the engine's retry policy decides about retrying).
 

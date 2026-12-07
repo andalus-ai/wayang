@@ -27,10 +27,12 @@ class McpToolInfo {
     required this.readOnly,
     required this.destructive,
     required this.args,
+    this.inputSchema = const {},
   });
   final String name;
   final String description;
   final bool readOnly;
   final bool destructive;
   final List<String> args;
+  final Map<String, dynamic> inputSchema;
 }

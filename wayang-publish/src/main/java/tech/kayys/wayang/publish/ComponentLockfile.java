@@ -65,6 +65,7 @@ final class ComponentLockfile {
             }
             roots.addAll(ComponentRequirements.componentIds(types, explicitComponentIds));
         }
+        roots.addAll(bundle.requiredRuntimeComponents());
         if (connectorNames != null && !connectorNames.isEmpty()) {
             roots.add("wayang.service.connector");
             for (String connector : new TreeSet<>(connectorNames)) {

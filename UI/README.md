@@ -11,7 +11,7 @@ workspace, not as one application directory with all concerns mixed together.
 | `studio/` | Application composition, routing, providers, API access, shell, authentication/session and host policy | Reusable design-system implementations or capability-owned domain models |
 | `packages/wds/` | Theme-aware, accessible, responsive presentation primitives and visual composition | API clients, providers, persistence, workflow semantics, plugin discovery or navigation policy |
 | `packages/wy_core/` | Shared Flutter foundations: theme, semantic tokens, small utilities, browser-safe preferences and common form helpers | Studio routes, plugin lifecycle or runtime execution |
-| `packages/wy_plugin_core/` | Versioned contracts for Studio plugins, capability manifests and mode projection | Dynamic code loading, trust/sandbox enforcement or plugin implementation |
+| `packages/wy_plugin_core/` | Versioned contracts for Studio plugins, capability manifests, mode projection and shared host composition primitives | Dynamic code loading, trust/sandbox enforcement or plugin implementation |
 | `packages/wy_*_plugin/` | Mode/domain-specific screens and authoring behavior (BPMN, DMN, agents, EIP, feedback, internal tools) | Duplicating WDS primitives or owning host-wide navigation/session policy |
 | `packages/wy_schema/` | Shared schema/domain contracts used by UI packages | Flutter presentation |
 
@@ -78,8 +78,9 @@ creating a second barrel for the same API without a compatibility reason.
 2. WDS owns presentation and interaction mechanics only. It accepts data and
    callbacks from the host and never discovers or activates plugins.
 3. `wy_core` owns cross-cutting Flutter foundations, not product-specific UI.
-4. `wy_plugin_core` describes plugin contributions; it does not load arbitrary
-   code or provide a security boundary.
+4. `wy_plugin_core` describes plugin contributions and shared host
+   composition behavior; it does not load arbitrary code or provide a security
+   boundary.
 5. Capability packages own their domain models, editors, validators and
    lifecycle behavior. BPMN, DMN, EIP and agent semantics remain distinct.
 6. Keep compatibility facades additive while consumers migrate. Remove them
@@ -96,7 +97,6 @@ creating a second barrel for the same API without a compatibility reason.
 - Record the exact Flutter/Dart commands and outcomes. A source review is not
   equivalent to compilation or runtime verification.
 
-
 ## Capability composition
 
 The Studio host builds one `StudioPluginCatalog` from its statically
@@ -112,6 +112,14 @@ for navigation, dock tabs and capability manifests.
 - The catalog is not a dynamic loader, package resolver, sandbox or
   authorization system. Plugin installation, trust, activation and access
   control remain separate host/platform responsibilities.
+
+Studio registers feature host adapters through [the host composition boundary](design-system/docs/studio-host-composition.md).
+
+Feature plugins own their capability-specific host interfaces and DTOs.
+`wy_plugin_core` supplies only cross-cutting UI host services and the
+`requiredHostProvider<T>` composition primitive. See
+[the plugin host contract testing guide](design-system/docs/plugin-host-contract-testing.md)
+for the common conformance pattern and contract inventory.
 
 See [wy_plugin_core](packages/wy_plugin_core/README.md) for the contract and
 [Studio contributor instructions](studio/AGENTS.md) for integration rules.

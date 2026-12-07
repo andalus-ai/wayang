@@ -162,3 +162,18 @@ a real public OpenAPI document, or Andalus. The REST resources compile only agai
   has an "MCP tool" section (toggle, description, wait, input schema); it takes effect on the next publish, and Duplicate
   does not copy it, so a copy is never exposed by accident. The Dart side is parse-checked only, with one new Dart test
   (studio.mcp round trip) that has not been run.
+
+
+### MCP tool arguments in Agent Builder
+
+A selected imported MCP operation may expose an `inputSchema`. Agent Builder keeps that schema as catalog metadata and offers an explicit **Use remote input schema** action. The action copies it to the agent tool's existing `config.parameters` field. This is the model-facing schema used by the tool loop and its pre-call argument validation; the MCP connector receives the resulting argument object as `tools/call.arguments`. The copy is opt-in and replaces any existing `config.parameters`. It does not create credentials, grant server-side permissions, or guarantee that the remote server accepts the request.
+
+
+### MCP tool arguments in Agent Builder
+
+A selected imported MCP operation may expose an `inputSchema`. Agent Builder keeps that schema as catalog metadata and offers an explicit **Use remote input schema** action. The action copies it to the agent tool's existing `config.parameters` field. This is the model-facing schema used by the tool loop and its pre-call argument validation; the MCP connector receives the resulting argument object as `tools/call.arguments`. The copy is opt-in and replaces any existing `config.parameters`. It does not create credentials, grant server-side permissions, or guarantee that the remote server accepts the request.
+
+
+### Reviewing MCP schema changes in Agent Builder
+
+When a saved MCP operation is still present in the latest imported catalog, Agent Builder compares its imported `inputSchema` with the tool's model-facing `config.parameters`. If they differ, Studio shows a review warning and keeps the existing model schema unchanged until the author explicitly chooses **Replace model argument schema**. Object-key order does not count as a difference. This is an authoring aid, not a compatibility proof or a replacement for server-side validation; it does not test the remote endpoint or its permissions.

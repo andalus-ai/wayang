@@ -62,6 +62,9 @@ Rules for contributors: a definition means the same across Studio product modes 
 ## Plugin and runtime safety
 
 - Treat plugin manifests and remote worker responses as untrusted input.
+- Recompute release provenance from trusted server-side definition, capability-pack, node-descriptor and engine-adapter registries; never trust imported bundle provenance as executable authority.
+- Keep node descriptor discovery behind the capability-pack registry; derive lookup views from the same validated provider inventory rather than discovering the same providers independently.
+- Feed engine-adapter runtime component requirements into the existing component and artifact lock pipeline; do not create a parallel release dependency graph.
 - Reject duplicate component/plugin IDs and incompatible versions deterministically.
 - Ensure plugin shutdown drains active work and closes owned resources. Do not promise safe classloader unloading without tests proving it.
 - Do not silently fall back to a different placement when doing so changes data residency, security, consistency, or execution semantics.
@@ -201,7 +204,7 @@ Required invariants:
 
 - A sub-agent is a tool of `type: agent` with `config.agent`, run through the same `AgentInvoker` and tool loop as any agent. Do not build a second tool-calling loop, a second engine, or a parallel registry of callable agents.
 - The `agent`-tool graph must be acyclic and every callee must exist in the same release/tenant; a callee with approval-gated tools is refused until nested approvals exist. Validation, publish and runtime start all check it (`SubAgentGraph`); an error names agents and tools, never what was written in `config`.
-- Depth, call count and time are enforced by the guard (`SubAgents`) at run time, identified by the run token the guard generates (never by thread, never from model arguments, input or author config). The callee's timeout never exceeds what is left of its parent's.
+- Depth, sub-agent call count, the run-wide tool-call allowance and time are enforced by the guard (`SubAgents`) at run time, identified by the run token the guard generates (never by thread, never from model arguments, input or author config). The callee's timeout never exceeds what is left of its parent's.
 - A call is stateless and tenant-scoped from the run; only the callee's final `output` returns, bounded and treated as untrusted data. No usage, pending approvals or history cross the boundary.
 - The Gamelan target and any runtime without the guard must refuse a release that uses the tool rather than ship a tool that can never run. Keep the gap honest in docs: the Andalus path is blocked upstream (`startAgent` has no implementation) and sub-agents have never run against a real model.
 - Changes to this area need tests for the cycle, depth, fan-out, time, approval, secret/echo and other-thread cases, and an update of `docs/architecture/AGENT-AS-TOOL.md`, `docs/guide/02-workflow-model.md` and `docs/SECURITY.md`.
@@ -270,3 +273,37 @@ Before changing extension composition, connector reuse, package resolution, rele
 ## Extension-to-release contract audit
 
 Before changing PluginManifest, PluginRegistry, ComponentRegistry, ComponentLockfile, ReleaseArtifactCatalog, Publisher, generated release locks or deployment targets, read [Extension and Release Contract Audit](docs/architecture/EXTENSION-RELEASE-CONTRACT-AUDIT.md). It records the inspected current contracts, their actual integration gaps, compatibility constraints and required verification gates. Reuse the existing package/component/artifact resolution seams; do not create a parallel resolver or claim a runtime is minimal without checking the effective generated dependency graph.
+
+
+## Architecture documentation ownership
+
+Use [the Architecture Documentation Map](docs/architecture/README.md) to identify the authoritative document for each concern and the existing module that owns it. This index is the navigation and consolidation guide; it does not replace the linked specifications. Extend the existing owner document/module, keep design-time and generated-runtime dependencies separate, and do not create duplicate registries, manifests, compilers, resolvers, lockfiles or Maven modules without a demonstrated gap and compatibility plan.
+
+
+## Studio-to-release implementation integration
+
+Before changing Flutter Studio plugin manifests, Java definition/node/capability-pack providers, runtime plugin/component registries or publishing roots, read [Studio-to-Release Implementation Audit](docs/architecture/STUDIO-TO-RELEASE-IMPLEMENTATION-AUDIT.md). It records the inspected current call paths and integration gaps. Preserve the existing registry and publisher owners; connect them through explicit versioned mappings and end-to-end contract tests rather than introducing parallel registries or a second release compiler. Keep imported Studio metadata descriptive only: trusted JVM providers own executable identity, permissions and runtime availability. The Studio manifest-to-trusted-pack-to-published-definition-to-artifact-lock chain must be proven by tests before claiming full integration.
+## Java capability ecosystem and Aljabr integration
+
+Before adding numerical, statistical, scientific-computing, tensor, ML, NLP or model-computation capabilities, read [Java Capability Ecosystem and Aljabr Integration](docs/architecture/JAVA-CAPABILITY-ECOSYSTEM-AND-ALJABR-INTEGRATION.md).
+
+- Aljabr is the canonical reusable Java computational framework; do not duplicate its algorithms in Wayang. Use thin, typed Wayang adapters over Aljabr-owned public APIs.
+- Wayang owns workflow-facing operators/components, external-system connectors, schemas, authoring contributions, composition and release dependency resolution. Aljabr does not become Wayang's database, vector-store, messaging or SaaS connector framework.
+- Preserve ecosystem ownership: AQLI owns inference serving; Tafkir owns training/adaptation workflow orchestration; Andalus owns agent runtime; Gamelan owns durable workflow execution. Integrate through their existing adapters/contracts.
+- Do not infer implementation maturity from a module, model-family project, parser, provider descriptor or roadmap entry. Check Aljabr's current capability inventory, exact public API, build profile, tests and published artifact before depending on it.
+- Aljabr currently documents JDK 25 while Wayang's root Maven build targets Java 21. Do not add a direct Aljabr dependency or silently raise Wayang's baseline until bytecode, dependency, Quarkus and runtime compatibility are verified. Use a versioned isolated worker only when a real use case justifies it.
+- Keep Aljabr and third-party computational artifacts optional and narrowly scoped. Never pull all models, GPU/native backends, AQLI serving or Tafkir training into a basic Wayang runtime.
+- Distinguish capability contracts, contribution kinds, implementation providers, extension packages, composite packs and Studio modes. Extend the existing extension SPI/manifest additively; do not create a parallel plugin framework.
+- For every new adapter, document input/output types, numerical semantics, provider requirements, lifecycle/cancellation, resource limits, compatibility, dependency closure and maturity evidence.
+
+
+## Flutter Studio file decomposition and maintainability
+
+- Do not create or grow **God files**: files that accumulate unrelated responsibilities, oversized widgets, large switch/conditional trees, or many unrelated helper methods. In particular, do not put all Agent Builder behavior in `agent_builder.dart`.
+- Treat a file exceeding roughly 500 lines, or a widget/state class exceeding roughly 300 lines, as a decomposition signal. These are review thresholds, not rigid limits; explain any justified exception.
+- Keep screen/widget entry points as composition roots. Extract cohesive feature sections, state/controllers, schema/model types, validators, and reusable UI into focused files with clear ownership.
+- Prefer existing package/module boundaries and established Flutter patterns. Use Dart `part` files only when private library-level access is genuinely needed to split one cohesive library; otherwise prefer public/internal collaborators with explicit interfaces.
+- Avoid merely moving code into arbitrarily named chunks. Each extracted file must have one clear responsibility and a descriptive name (for example, Agent Builder skills, tools, MCP configuration, or presentation helpers).
+- Before adding a feature, inspect the target file's size and responsibilities and extend the appropriate extracted owner instead of appending another section to the entry-point file.
+- When decomposing an existing large file, preserve behavior and serialized contracts, add/retain focused widget/unit tests, and update imports and documentation. Do not combine a large refactor with unrelated UX or runtime changes.
+- In PR descriptions, state the resulting file/class sizes and responsibility split when a large UI file is decomposed.

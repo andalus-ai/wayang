@@ -86,7 +86,7 @@ public final class WorkspaceService {
     }
 
     /**
-     * @param only {@code kind:id} selectors (for example {@code process:orders}); null or empty exports every definition. A selector that
+     * @param only {@code kind:id} selectors for built-ins or {@code apiVersion:id} for extension types; null or empty exports every definition. A selector that
      *             matches nothing is an error, so a typo cannot produce a silently smaller bundle. Triggers still follow the processes that
      *             are in; a definition a selected one refers to is not added for you.
      */
@@ -128,9 +128,37 @@ public final class WorkspaceService {
                 }
             }
         }
+        List<Object> typedDefs = new ArrayList<>();
+        for (var type : api.extensionDefinitionTypes()) {
+            String apiVersion = type.apiVersion();
+            for (DefinitionSummary s : api.listTyped(p, apiVersion, projectId)) {
+                String selector = apiVersion.toLowerCase(java.util.Locale.ROOT) + ":" + s.id().toLowerCase(java.util.Locale.ROOT);
+                if (!wanted.isEmpty() && !wanted.contains(selector)) continue;
+                unmatched.remove(selector);
+                if (releaseMode && s.latestVersion() < 1) {
+                    unpublished.add(apiVersion + " " + s.id());
+                    continue;
+                }
+                StoredDefinition d = !releaseMode && s.hasDraft()
+                        ? api.getTypedDraft(p, apiVersion, s.id())
+                        : api.getTypedVersion(p, apiVersion, s.id(), null);
+                if (releaseMode && s.hasDraft() && !api.getTypedDraft(p, apiVersion, s.id()).document().equals(d.document())) {
+                    newerDrafts.add(apiVersion + ":" + s.id());
+                }
+                Map<String, Object> entry = new LinkedHashMap<>();
+                entry.put("apiVersion", apiVersion);
+                entry.put("id", s.id());
+                entry.put("publishedVersion", s.latestVersion());
+                entry.put("document", portable(d.document()));
+                typedDefs.add(entry);
+            }
+        }
+        if (defs.size() + typedDefs.size() > MAX_DEFINITIONS) {
+            throw ApiException.badRequest("A bundle holds at most " + MAX_DEFINITIONS + " definitions");
+        }
         if (!unmatched.isEmpty()) {
             throw new ApiException(ApiException.Code.VALIDATION_FAILED,
-                    "Nothing in this project matches these selectors (use kind:id, for example process:orders)", new ArrayList<>(unmatched));
+                    "Nothing in this project matches these selectors (use kind:id for built-ins or apiVersion:id for extension types)", new ArrayList<>(unmatched));
         }
         if (!unpublished.isEmpty()) {
             throw new ApiException(ApiException.Code.VALIDATION_FAILED,
@@ -186,14 +214,20 @@ public final class WorkspaceService {
         // Stable source identity is provenance, not an import target. It must not
         // be used to select or overwrite a project in the receiving tenant.
         Map<String, Object> provenance = new LinkedHashMap<>();
-        provenance.put("sourceTenantId", project.tenantId());
-        provenance.put("sourceProjectId", project.id());
+        // A generated release must be deployable independently of its design server.
+        // Keep source identity on ordinary workspace exports for provenance, but do not
+        // leak tenant/project identifiers into the deployable release artifact.
+        if (!releaseMode) {
+            provenance.put("sourceTenantId", project.tenantId());
+            provenance.put("sourceProjectId", project.id());
+        }
         provenance.put("inventoryStatus", "not-resolved");
         provenance.put("capabilityPacks", List.of());
         provenance.put("nodeDescriptors", List.of());
         provenance.put("engineAdapters", List.of());
         bundle.put("provenance", provenance);
         bundle.put("definitions", defs);
+        bundle.put("typedDefinitions", typedDefs);
         bundle.put("triggers", trig);
         bundle.put("config", cfg);
         List<String> notes = new ArrayList<>();
@@ -208,17 +242,18 @@ public final class WorkspaceService {
         }
         List<String> leaks = new ArrayList<>();
         leaks.addAll(WorkspaceBundle.literalCredentials("definitions", defs));
+        leaks.addAll(WorkspaceBundle.literalCredentials("typedDefinitions", typedDefs));
         leaks.addAll(WorkspaceBundle.literalCredentials("triggers", trig));
         if (!leaks.isEmpty()) {
             throw new ApiException(ApiException.Code.VALIDATION_FAILED,
                     "Not exported: these look like credentials written out in full. Store them as secrets and use ${secret:NAME}", leaks);
         }
         Map<String, Object> req = new LinkedHashMap<>();
-        Set<String> sec = WorkspaceBundle.references("secret", List.of(defs, trig));
+        Set<String> sec = WorkspaceBundle.references("secret", List.of(defs, typedDefs, trig));
         req.put("secrets", sec.stream().filter(n -> !SecretService.reserved(n) && !VaultSecretResolver.isExternalName(n)).sorted().toList());
         req.put("externalSecrets", sec.stream().filter(VaultSecretResolver::isExternalName).sorted().toList());
         req.put("oauthConnections", sec.stream().filter(SecretService::reserved).sorted().toList());
-        Set<String> cfgRefs = new LinkedHashSet<>(WorkspaceBundle.references("config", List.of(defs, trig)));
+        Set<String> cfgRefs = new LinkedHashSet<>(WorkspaceBundle.references("config", List.of(defs, typedDefs, trig)));
         req.put("config", cfgRefs.stream().sorted().toList());
         bundle.put("requires", req);
         if (releaseMode) { // a release carries only the settings its definitions refer to
@@ -303,6 +338,9 @@ public final class WorkspaceService {
     private record Def(DefinitionKind kind, String id, Map<String, Object> doc) {
     }
 
+    private record TypedDef(String apiVersion, String id, Map<String, Object> doc) {
+    }
+
     @SuppressWarnings("unchecked")
     public Report importBundle(Principal p, Map<String, Object> bundle, Options o) {
         List<Item> items = new ArrayList<>();
@@ -340,6 +378,24 @@ public final class WorkspaceService {
             }
             defs.add(new Def(kind, id, (Map<String, Object>) doc));
         }
+        List<TypedDef> typedDefs = new ArrayList<>();
+        List<Object> rawTypedDefs = list(bundle.get("typedDefinitions"), "typedDefinitions", MAX_DEFINITIONS);
+        for (Object r : rawTypedDefs) {
+            if (!(r instanceof Map<?, ?> m) || !(m.get("document") instanceof Map<?, ?> doc)
+                    || !(m.get("apiVersion") instanceof String apiVersion) || !(m.get("id") instanceof String id)) {
+                problems.add("typedDefinitions: each entry needs apiVersion, id and document");
+                continue;
+            }
+            String key = "TYPED/" + apiVersion + "/" + id;
+            if (!seen.add(key)) {
+                problems.add("typed definition " + apiVersion + "/" + id + " appears twice");
+                continue;
+            }
+            typedDefs.add(new TypedDef(apiVersion, id, (Map<String, Object>) doc));
+        }
+        if (defs.size() + typedDefs.size() > MAX_DEFINITIONS) {
+            problems.add("definitions: at most " + MAX_DEFINITIONS + " definitions across built-in and extension types");
+        }
         List<Object> rawTriggers = list(bundle.get("triggers"), "triggers", MAX_TRIGGERS);
         Map<String, Object> cfgBundle = bundle.get("config") instanceof Map<?, ?> c ? (Map<String, Object>) c : Map.of();
         Map<String, Object> projCfg = cfgBundle.get("project") instanceof Map<?, ?> c ? (Map<String, Object>) c : Map.of();
@@ -349,6 +405,7 @@ public final class WorkspaceService {
         }
         List<String> leaks = new ArrayList<>();
         leaks.addAll(WorkspaceBundle.literalCredentials("definitions", rawDefs));
+        leaks.addAll(WorkspaceBundle.literalCredentials("typedDefinitions", rawTypedDefs));
         leaks.addAll(WorkspaceBundle.literalCredentials("triggers", rawTriggers));
         for (String l : leaks) {
             problems.add("looks like a credential written out in full: " + l);
@@ -450,6 +507,63 @@ public final class WorkspaceService {
                     revisions.put(key, api.getDraft(p, d.kind(), d.id()).revision());
                 } catch (ApiException e) {
                     revisions.put(key, null); // only published versions exist: a new draft is created
+                }
+            }
+        }
+
+        // ---- extension-typed definitions: validated against the trusted server registry
+        Map<String, Map<String, DefinitionSummary>> existingTyped = new LinkedHashMap<>();
+        Map<String, String> typedActions = new LinkedHashMap<>();
+        Map<String, Long> typedRevisions = new LinkedHashMap<>();
+        for (TypedDef d : typedDefs) {
+            String key = d.apiVersion() + "/" + d.id();
+            if (api.extensionDefinitionTypes().stream().noneMatch(t -> t.apiVersion().equals(d.apiVersion()))) {
+                items.add(new Item(d.apiVersion(), d.id(), "validate", "error", "Unknown extension definition type"));
+                problems.add(key + ": unknown extension definition apiVersion");
+                continue;
+            }
+            Map<String, DefinitionSummary> byId = existingTyped.computeIfAbsent(d.apiVersion(),
+                    v -> new LinkedHashMap<>(api.listTyped(p, v, null).stream().collect(
+                            java.util.stream.Collectors.toMap(DefinitionSummary::id, x -> x, (a, b) -> a, LinkedHashMap::new))));
+            DefinitionSummary ex = byId.get(d.id());
+            String action = "create";
+            if (ex != null) {
+                if (projectId == null || !projectId.equals(ex.projectId())) {
+                    items.add(new Item(d.apiVersion(), d.id(), "conflict", "error",
+                            "Already exists outside the target project; it is not touched even with overwrite"));
+                    problems.add(key + " already exists outside the target project");
+                    continue;
+                }
+                switch (o.onConflict()) {
+                    case "skip" -> action = "skip";
+                    case "overwrite" -> action = "overwrite";
+                    default -> {
+                        items.add(new Item(d.apiVersion(), d.id(), "conflict", "error", "Already exists in the project"));
+                        problems.add(key + " already exists (use onConflict skip or overwrite)");
+                        continue;
+                    }
+                }
+            }
+            Map<String, Object> doc = withProject(d.doc(), projectId);
+            try {
+                List<String> errors = api.validateTypedDocument(p, d.apiVersion(), d.id(), doc);
+                if (!errors.isEmpty()) {
+                    errors.forEach(e -> problems.add(key + ": " + e));
+                    items.add(new Item(d.apiVersion(), d.id(), action, "error", "Invalid"));
+                    continue;
+                }
+            } catch (ApiException e) {
+                problems.add(key + ": " + e.getMessage());
+                items.add(new Item(d.apiVersion(), d.id(), action, "error", e.getMessage()));
+                continue;
+            }
+            items.add(new Item(d.apiVersion(), d.id(), action, action.equals("skip") ? "skipped" : "ok", ""));
+            typedActions.put(key, action);
+            if (action.equals("overwrite")) {
+                try {
+                    typedRevisions.put(key, api.getTypedDraft(p, d.apiVersion(), d.id()).revision());
+                } catch (ApiException e) {
+                    typedRevisions.put(key, null);
                 }
             }
         }
@@ -651,6 +765,22 @@ public final class WorkspaceService {
                     }
                 }
             }
+            for (TypedDef d : typedDefs) {
+                String key = d.apiVersion() + "/" + d.id();
+                String action = typedActions.get(key);
+                if (action == null) continue;
+                if (action.equals("skip")) {
+                    done.add(new Item(d.apiVersion(), d.id(), action, "skipped", ""));
+                    continue;
+                }
+                api.saveTypedDraft(p, d.apiVersion(), d.id(), withProject(d.doc(), projectId),
+                        action.equals("overwrite") ? typedRevisions.get(key) : null);
+                done.add(new Item(d.apiVersion(), d.id(), action, "done", ""));
+                if (o.publish()) {
+                    StoredDefinition v = api.publishTyped(p, d.apiVersion(), d.id());
+                    done.add(new Item(d.apiVersion(), d.id(), "publish", "done", "v" + v.version()));
+                }
+            }
             for (var e : projectSettings.entrySet()) {
                 if (sameSettings.contains("project/" + e.getKey())) {
                     continue;
@@ -697,8 +827,9 @@ public final class WorkspaceService {
             problems.add("Not a Wayang workspace bundle (format must be '" + WorkspaceBundle.FORMAT + "')");
             return;
         }
-        if (!(bundle.get("formatVersion") instanceof Number n) || n.intValue() != WorkspaceBundle.VERSION || n.doubleValue() != n.intValue()) {
-            problems.add("Unsupported bundle version " + bundle.get("formatVersion") + " (this server reads version " + WorkspaceBundle.VERSION + ")");
+        if (!(bundle.get("formatVersion") instanceof Number n) || (n.intValue() != 1 && n.intValue() != WorkspaceBundle.VERSION)
+                || n.doubleValue() != n.intValue()) {
+            problems.add("Unsupported bundle version " + bundle.get("formatVersion") + " (this server reads versions 1 and " + WorkspaceBundle.VERSION + ")");
             return;
         }
         try {

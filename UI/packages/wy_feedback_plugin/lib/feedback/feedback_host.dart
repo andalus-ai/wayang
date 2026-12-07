@@ -1,4 +1,5 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:wy_plugin_core/wy_plugin_core.dart'
+    show requiredHostProvider;
 
 import 'feedback_model.dart';
 
@@ -34,11 +35,8 @@ abstract interface class FeedbackHost {
 }
 
 /// The host application must override this provider at its composition root.
-final feedbackHostProvider = Provider<FeedbackHost>((ref) {
-  throw StateError(
-    'FeedbackHost has not been provided by the containing application.',
-  );
-});
+final feedbackHostProvider =
+    requiredHostProvider<FeedbackHost>('FeedbackHost');
 
 /// Error information captured by the host and explicitly offered to the user
 /// for inclusion in a feedback report.
