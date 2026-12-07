@@ -86,7 +86,7 @@ public final class WorkspaceService {
     }
 
     /**
-     * @param only {@code kind:id} selectors (for example {@code process:orders}); null or empty exports every definition. A selector that
+     * @param only {@code kind:id} selectors for built-ins or {@code apiVersion:id} for extension types; null or empty exports every definition. A selector that
      *             matches nothing is an error, so a typo cannot produce a silently smaller bundle. Triggers still follow the processes that
      *             are in; a definition a selected one refers to is not added for you.
      */
@@ -388,6 +388,9 @@ public final class WorkspaceService {
             }
             typedDefs.add(new TypedDef(apiVersion, id, (Map<String, Object>) doc));
         }
+        if (defs.size() + typedDefs.size() > MAX_DEFINITIONS) {
+            problems.add("definitions: at most " + MAX_DEFINITIONS + " definitions across built-in and extension types");
+        }
         List<Object> rawTriggers = list(bundle.get("triggers"), "triggers", MAX_TRIGGERS);
         Map<String, Object> cfgBundle = bundle.get("config") instanceof Map<?, ?> c ? (Map<String, Object>) c : Map.of();
         Map<String, Object> projCfg = cfgBundle.get("project") instanceof Map<?, ?> c ? (Map<String, Object>) c : Map.of();
@@ -533,7 +536,7 @@ public final class WorkspaceService {
             }
             Map<String, Object> doc = withProject(d.doc(), projectId);
             try {
-                List<String> errors = api.validateTypedDocument(p, d.apiVersion(), doc);
+                List<String> errors = api.validateTypedDocument(p, d.apiVersion(), d.id(), doc);
                 if (!errors.isEmpty()) {
                     errors.forEach(e -> problems.add(key + ": " + e));
                     items.add(new Item(d.apiVersion(), d.id(), action, "error", "Invalid"));
@@ -814,8 +817,9 @@ public final class WorkspaceService {
             problems.add("Not a Wayang workspace bundle (format must be '" + WorkspaceBundle.FORMAT + "')");
             return;
         }
-        if (!(bundle.get("formatVersion") instanceof Number n) || n.intValue() != WorkspaceBundle.VERSION || n.doubleValue() != n.intValue()) {
-            problems.add("Unsupported bundle version " + bundle.get("formatVersion") + " (this server reads version " + WorkspaceBundle.VERSION + ")");
+        if (!(bundle.get("formatVersion") instanceof Number n) || (n.intValue() != 1 && n.intValue() != WorkspaceBundle.VERSION)
+                || n.doubleValue() != n.intValue()) {
+            problems.add("Unsupported bundle version " + bundle.get("formatVersion") + " (this server reads versions 1 and " + WorkspaceBundle.VERSION + ")");
             return;
         }
         try {
