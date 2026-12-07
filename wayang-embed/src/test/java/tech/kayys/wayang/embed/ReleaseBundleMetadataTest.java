@@ -72,7 +72,11 @@ class ReleaseBundleMetadataTest {
                 "capabilityPacks", List.of(Map.of("id", "wayang-bpmn", "version", "1.0.0")),
                 "nodeDescriptors", List.of(Map.of("typeId", "wayang.bpmn/start-event", "descriptorVersion", "1.0.0",
                         "capabilityPack", "wayang-bpmn", "capabilityPackVersion", "1.0.0")),
-                "engineAdapters", List.of()));
+                "engineAdapters", List.of(),
+                "definitionRequirements", List.of(Map.of("selector", "PROCESS:orders",
+                        "nodeTypeIds", List.of("wayang.bpmn/start-event"),
+                        "engineAdapterIds", List.of(),
+                        "componentRoots", List.of("wayang.agent.invoke")))));
         bundle.put("integrity", Map.of("sha256", "a".repeat(64)));
 
         ReleaseBundle parsed = ReleaseBundle.parse(Json.write(bundle));
