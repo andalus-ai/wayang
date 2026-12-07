@@ -103,6 +103,23 @@ class KnowledgeSchemaApprovalServiceTest {
         assertEquals("withdraw approval", history.get(2).reason());
     }
 
+    @Test
+    void approvalPolicyBoundsQuorumAndRequestLifetime() {
+        assertThrows(RagException.class, () -> new KnowledgeSchemaApprovalPolicy(0));
+        assertThrows(RagException.class, () -> new KnowledgeSchemaApprovalPolicy(21));
+        assertThrows(RagException.class, () -> new KnowledgeSchemaApprovalPolicy(2, java.time.Duration.ofDays(366)));
+
+        var registry = registry();
+        registry.register("tenant-a", schema("1.0"));
+        var service = service(registry, new InMemoryTenantKnowledgeSchemaApprovalStore(),
+                new KnowledgeSchemaApprovalPolicy(3, java.time.Duration.ofDays(2)));
+        var request = service.request("tenant-a", "example.graph", "1.0", "author", "bounded review",
+                NOW.plusSeconds(2 * 24 * 60 * 60));
+        assertEquals(3, request.requiredApprovals());
+        assertThrows(RagException.class, () -> service.request("tenant-a", "example.graph", "1.0", "author",
+                "excessive expiry", NOW.plusSeconds(2 * 24 * 60 * 60 + 1)));
+    }
+
     private static KnowledgeSchemaApprovalService service(TenantKnowledgeSchemaRegistry registry,
             TenantKnowledgeSchemaApprovalStore store, KnowledgeSchemaApprovalPolicy policy) {
         return new KnowledgeSchemaApprovalService(registry, store, Clock.fixed(NOW, ZoneOffset.UTC), policy);

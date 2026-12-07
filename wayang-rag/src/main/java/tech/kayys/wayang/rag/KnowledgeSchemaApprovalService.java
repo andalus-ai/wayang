@@ -29,7 +29,12 @@ public final class KnowledgeSchemaApprovalService {
         String requester = required(actor, "actor");
         String why = required(reason, "reason");
         Instant now = clock.instant();
-        if (expiresAt == null || !expiresAt.isAfter(now)) throw new RagException("approval expiry must be in the future");
+        if (expiresAt == null || !expiresAt.isAfter(now)) {
+            throw new RagException("approval expiry must be in the future");
+        }
+        if (expiresAt.isAfter(now.plus(policy.maximumRequestLifetime()))) {
+            throw new RagException("approval expiry exceeds the configured maximum request lifetime");
+        }
         KnowledgeSchema schema = registry.find(tenant, id, revision)
                 .orElseThrow(() -> new RagException("schema version is not registered for this tenant"));
         KnowledgeSchemaApprovalRequest request = new KnowledgeSchemaApprovalRequest(

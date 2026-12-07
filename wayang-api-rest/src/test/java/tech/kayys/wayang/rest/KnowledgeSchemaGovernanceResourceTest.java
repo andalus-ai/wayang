@@ -20,6 +20,7 @@ import tech.kayys.wayang.rag.InMemoryTenantKnowledgeSchemaApprovalStore;
 import tech.kayys.wayang.rag.KnowledgeSchemaApprovalDecision;
 import tech.kayys.wayang.rag.KnowledgeSchemaApprovalPolicy;
 import tech.kayys.wayang.rag.KnowledgeSchemaApprovalService;
+import tech.kayys.wayang.rag.KnowledgeSchemaApprovalRequest;
 import tech.kayys.wayang.rag.KnowledgeSchema;
 import tech.kayys.wayang.rag.KnowledgeSchemaGovernanceService;
 import tech.kayys.wayang.rag.TenantKnowledgeSchemaRegistry;
@@ -164,7 +165,30 @@ class KnowledgeSchemaGovernanceResourceTest {
         assertFalse(Role.DESIGNER.permissions().contains(Permission.KNOWLEDGE_SCHEMA_PUBLISH));
         assertFalse(Role.DESIGNER.permissions().contains(Permission.KNOWLEDGE_SCHEMA_REQUEST_APPROVAL));
         assertFalse(Role.DESIGNER.permissions().contains(Permission.KNOWLEDGE_SCHEMA_APPROVE));
+        assertFalse(Role.DESIGNER.permissions().contains(Permission.KNOWLEDGE_SCHEMA_REVOKE_APPROVAL));
         assertFalse(Role.DESIGNER.permissions().contains(Permission.KNOWLEDGE_SCHEMA_ACTIVATE));
+    }
+
+    @Test
+    void approvalRevocationRequiresDedicatedPermissionAndRecordsAuthenticatedActor() {
+        var registry = registry();
+        var service = service(registry);
+        service.register("tenant-a", schema("1.0"));
+        var approvals = approvalService(registry);
+        var request = approvals.request("tenant-a", "example.graph", "1.0", "requester",
+                "withdrawable candidate", Instant.parse("2026-12-08T00:00:00Z"));
+        var unauthorized = resource(granted(Permission.KNOWLEDGE_SCHEMA_READ), service, approvals);
+        assertEquals(ApiException.Code.FORBIDDEN,
+                assertThrows(ApiException.class, () -> unauthorized.revokeApproval("example.graph",
+                        request.requestId(), new KnowledgeSchemaGovernanceResource.RevokeApprovalBody("withdraw"))).code());
+
+        var governor = resource(new Principal("tenant-a", "governor", Set.of(),
+                Set.of(Permission.KNOWLEDGE_SCHEMA_REVOKE_APPROVAL)), service, approvals);
+        var revoked = governor.revokeApproval("example.graph", request.requestId(),
+                new KnowledgeSchemaGovernanceResource.RevokeApprovalBody("risk review failed"));
+        assertEquals("governor", approvals.history("tenant-a", request.requestId(), 20).get(1).actor());
+        assertEquals(KnowledgeSchemaApprovalRequest.Status.REVOKED, revoked.status());
+        assertEquals("risk review failed", approvals.history("tenant-a", request.requestId(), 20).get(1).reason());
     }
 
     private static Principal granted(Permission permission) {
