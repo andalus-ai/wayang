@@ -98,6 +98,8 @@ public final class ReleaseProvenanceResolver {
             definitionRequirements.add(local.document(apiVersion + ":" + String.valueOf(entry.get("id"))));
         }
 
+        definitionRequirements.sort(java.util.Comparator.comparing(item -> String.valueOf(item.get("selector"))));
+
         List<Map<String, Object>> packEntries = packs.values().stream()
                 .map(pack -> Map.<String, Object>of("id", pack.id(), "version", pack.version())).toList();
         List<Map<String, Object>> nodeEntries = nodes.values().stream()
