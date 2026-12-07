@@ -41,6 +41,18 @@ public final class Publisher {
 
     /** @throws IllegalArgumentException when the bundle cannot be released (not published, unknown connector, no process, ...) */
     public static Project generate(String bundleJson, ReleaseOptions o) {
+        return generate(bundleJson, o, ReleaseTemplates.Overrides.fromEnvironment());
+    }
+
+    /**
+     * As {@link #generate(String, ReleaseOptions)}, with the operator's templates from {@code templatesDir} (see {@link ReleaseTemplates.Overrides}):
+     * they may replace the Dockerfile, ignore files, {@code .env.example}, {@code deploy/kubernetes.yaml} and the README, nothing else.
+     */
+    public static Project generate(String bundleJson, ReleaseOptions o, java.nio.file.Path templatesDir) {
+        return generate(bundleJson, o, templatesDir == null ? ReleaseTemplates.Overrides.NONE : ReleaseTemplates.Overrides.load(templatesDir));
+    }
+
+    private static Project generate(String bundleJson, ReleaseOptions o, ReleaseTemplates.Overrides overrides) {
         ReleaseBundle bundle = ReleaseBundle.parse(bundleJson);
         List<String> processes = new ArrayList<>();
         Set<String> used = new TreeSet<>();
@@ -190,7 +202,8 @@ public final class Publisher {
         ReleaseModel.Facts facts = new ReleaseModel.Facts(processes, componentLock.componentIds(),
                 artifactLock.artifacts().stream().map(a -> a.artifactId() + ":" + a.version()).toList(), used, agents, notes,
                 pomRoots.subList(1, pomRoots.size()));
-        Map<String, String> templated = ReleaseTemplates.render(ReleaseModel.of(o, bundle, secrets, facts));
+        Map<String, Object> model = ReleaseModel.of(o, bundle, secrets, facts);
+        Map<String, String> templated = ReleaseTemplates.render(model, overrides);
         String generatedPom = templated.get("pom.xml");
         // Keep the generated direct Wayang dependencies in lockstep with the publisher's selected roots.
         ReleaseArtifactPomVerifier.verify(generatedPom, verifiedArtifactLock);
@@ -226,6 +239,10 @@ public final class Publisher {
         meta.put("artifactLockSha256", artifactLock.sha256());
         if (!agentPackageLock.isEmpty()) {
             meta.put("agentPackageLockSha256", agentPackageLock.get("sha256"));
+        }
+        Map<String, String> overridden = overrides.used(model);
+        if (!overridden.isEmpty()) {
+            meta.put("templateOverrides", overridden); // template name to SHA-256: a release built from an operator's templates says so
         }
         meta.put("connectors", new ArrayList<>(used));
         meta.put("triggers", bundle.triggers().stream().map(ReleaseBundle.Trigger::id).toList());

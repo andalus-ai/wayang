@@ -238,4 +238,79 @@ class ReleaseTemplatesTest {
         assertTrue(env.contains("# WAYANG_CONFIG_NOTE=two lines & <b>\n"), env);
         assertFalse(env.contains("\nlines"), env);
     }
+
+    // ---- operator overrides
+
+    private static Path overrides(Map<String, String> files) throws IOException {
+        Path dir = Files.createTempDirectory("wayang-templates");
+        for (var e : files.entrySet()) {
+            Path f = dir.resolve(e.getKey());
+            Files.createDirectories(f.getParent());
+            Files.writeString(f, e.getValue());
+        }
+        return dir;
+    }
+
+    private static String text(Publisher.Project p, String file) {
+        return new String(p.files().get(file), StandardCharsets.UTF_8);
+    }
+
+    @Test
+    void anOperatorsTemplateReplacesTheBuiltInOneAndTheReleaseSaysSo() throws IOException {
+        Path dir = overrides(Map.of("jar/Dockerfile.mustache", "FROM acme/base\nLABEL app={{artifactId}}\nEXPOSE {{port}}\n",
+                "common/README.md.mustache", "# {{title}} at {{version}}\n"));
+        var project = Publisher.generate(variantBundle("plain"), options(ReleaseOptions.Target.SERVICE, "plain"), dir);
+        assertEquals("FROM acme/base\nLABEL app=gold-release\nEXPOSE 9090\n", text(project, "Dockerfile"));
+        assertEquals("# Gold false at 1.2.3\n", text(project, "README.md"));
+        // what was not replaced is still the built-in one, byte for byte
+        var plain = Publisher.generate(variantBundle("plain"), options(ReleaseOptions.Target.SERVICE, "plain"), (Path) null);
+        assertEquals(text(plain, "deploy/kubernetes.yaml"), text(project, "deploy/kubernetes.yaml"));
+        assertEquals(text(plain, "pom.xml"), text(project, "pom.xml"));
+        String release = text(project, "src/main/resources/wayang/release.json");
+        assertTrue(release.contains("jar/Dockerfile.mustache") && release.contains("common/README.md.mustache"), release);
+        assertFalse(text(plain, "src/main/resources/wayang/release.json").contains("templateOverrides"));
+        // a Gamelan release does not use the jar Dockerfile, so that override is not recorded for it
+        var gamelan = Publisher.generate(variantBundle("plain"), options(ReleaseOptions.Target.GAMELAN, "plain"), dir);
+        String gamelanRelease = text(gamelan, "src/main/resources/wayang/release.json");
+        assertFalse(gamelanRelease.contains("jar/Dockerfile.mustache"), gamelanRelease);
+        assertTrue(gamelanRelease.contains("common/README.md.mustache"), gamelanRelease);
+    }
+
+    @Test
+    void anOverrideCannotReplaceTheCodeThePomOrAnythingUnknown() throws IOException {
+        for (String name : List.of("jar/pom.xml.mustache", "gamelan/pom.xml.mustache", "common/Wiring.java.mustache", "common/Processes.java.mustache",
+                "jar/App.java.mustache", "common/Agents.java.mustache", "jar/Unknown.mustache", "Dockerfile")) {
+            Path dir = overrides(Map.of(name, "SECRET-LOOKING-CONTENT"));
+            var ex = assertThrows(IllegalStateException.class, () -> ReleaseTemplates.Overrides.load(dir), name);
+            assertTrue(ex.getMessage().contains(name), ex.getMessage());
+            assertFalse(ex.getMessage().contains("SECRET-LOOKING-CONTENT"), ex.getMessage());
+        }
+        assertThrows(IllegalStateException.class, () -> ReleaseTemplates.Overrides.load(Path.of("/nonexistent/wayang-templates")));
+    }
+
+    @Test
+    void anOverrideThatIsALinkTooBigOrNotUtf8IsRefused() throws IOException {
+        Path link = overrides(Map.of());
+        Path target = Files.createTempFile("wayang-target", ".txt");
+        Files.createDirectories(link.resolve("jar"));
+        Files.createSymbolicLink(link.resolve("jar/Dockerfile.mustache"), target);
+        assertThrows(IllegalStateException.class, () -> ReleaseTemplates.Overrides.load(link));
+
+        Path big = overrides(Map.of("jar/Dockerfile.mustache", "x".repeat(300 * 1024)));
+        assertThrows(IllegalStateException.class, () -> ReleaseTemplates.Overrides.load(big));
+
+        Path bad = overrides(Map.of());
+        Files.createDirectories(bad.resolve("jar"));
+        Files.write(bad.resolve("jar/Dockerfile.mustache"), new byte[] {(byte) 0xff, (byte) 0xfe, 'a'});
+        assertThrows(IllegalStateException.class, () -> ReleaseTemplates.Overrides.load(bad));
+    }
+
+    @Test
+    void anErrorInAnOverrideNamesTheTemplateAndLineButNoValue() throws IOException {
+        Path dir = overrides(Map.of("jar/Dockerfile.mustache", "FROM x\nLABEL a={{noSuchName}}\n"));
+        var ex = assertThrows(TemplateEngine.TemplateException.class,
+                () -> Publisher.generate(variantBundle("plain"), options(ReleaseOptions.Target.SERVICE, "plain"), dir));
+        assertTrue(ex.getMessage().contains("jar/Dockerfile.mustache") && ex.getMessage().contains("2"), ex.getMessage());
+        assertFalse(ex.getMessage().contains("gold-release"), ex.getMessage());
+    }
 }
