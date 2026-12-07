@@ -23,7 +23,7 @@ public final class JdbcReleaseArchiveLedgerInventory {
     }
 
     public record ReferenceEntry(String ownerType, String ownerId, String archiveSha256,
-            long createdAtMillis, boolean ownerResolved) {
+            long createdAtMillis, boolean ownerCheckSupported, boolean ownerExists) {
     }
 
     public record Snapshot(List<ObjectEntry> objects, List<ReferenceEntry> references) {
