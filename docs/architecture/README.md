@@ -16,6 +16,7 @@
 | Current artifact resolver implementation | [Release Artifact Resolution](release-artifact-resolution.md) | Existing component-to-artifact mapping, artifact lock and generated POM/SBOM verification |
 | End-to-end implementation gaps | [Studio-to-Release Implementation Audit](STUDIO-TO-RELEASE-IMPLEMENTATION-AUDIT.md) | Source-backed trace of Flutter contributions, Java contracts, runtime registries and publisher/artifact locks |
 | Agent tools, skills and generated agent runtime | [Agent Tools, Skills and Release](AGENT-TOOLS-SKILLS-AND-RELEASE.md) | Agent-specific contribution discovery, tool/skill binding and release behavior |
+| Agents calling agents; agents on the server's reference engine | [Agent as tool](AGENT-AS-TOOL.md), [Server agent runtime (design)](SERVER-AGENT-RUNTIME.md) | Sub-agent contract and limits; the proposed per-run `AgentRuntime` port and `wayang.agents=llm` |
 | Runtime management protocol and adapters | [Runtime management client](runtime-management-client.md) and [runtime management host](runtime-management-host.md) | Runtime registration/management contracts and their implementation boundaries |
 
 ## 2. Required reading by change type
