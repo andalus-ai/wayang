@@ -158,6 +158,7 @@ public final class WayangApi {
         copy.put("id", id);
         checkSize(copy);
         Studio.check(copy);
+        validateAgentPackageDependencies(copy);
         String projectId = Studio.projectId(copy);
         requireIn(p, Permission.DEFINITION_WRITE, projectId);
         if (projectId != null && projects.get(p.tenantId(), projectId).isEmpty()) {
