@@ -35,18 +35,19 @@ public final class JdbcTenantKnowledgeSchemaApprovalStore implements TenantKnowl
     public void create(KnowledgeSchemaApprovalRequest request) {
         if (request == null) throw new RagException("approval request is required");
         transaction(connection -> {
+            int inserted;
             try (PreparedStatement statement = connection.prepareStatement(
                     "INSERT INTO wayang_kg_schema_approval_request "
                     + "(tenant_id, request_id, schema_id, schema_version, schema_digest, requested_by, reason, "
                     + "required_approvals, created_at_ms, expires_at_ms, status) "
                     + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (tenant_id, request_id) DO NOTHING")) {
                 bindRequest(statement, request);
-                statement.executeUpdate();
+                inserted = statement.executeUpdate();
             }
             KnowledgeSchemaApprovalRequest existing = findRequest(connection, request.tenantId(), request.requestId())
                     .orElseThrow(() -> new SQLException("approval request missing after insert"));
             if (!sameRequest(existing, request)) throw new RagException("approval request ID is immutable");
-            if (existing.decisions().isEmpty() && history(connection, request.tenantId(), request.requestId(), 1).isEmpty()) {
+            if (inserted == 1) {
                 insertEvent(connection, new KnowledgeSchemaApprovalEvent(request.tenantId(), request.requestId(),
                         KnowledgeSchemaApprovalEvent.Type.REQUESTED, request.requestedBy(), request.reason(), null,
                         request.status(), request.createdAt()));
