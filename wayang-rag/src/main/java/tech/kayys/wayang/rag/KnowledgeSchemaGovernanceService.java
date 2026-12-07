@@ -119,9 +119,19 @@ public final class KnowledgeSchemaGovernanceService {
                 || approval.decisions().stream().anyMatch(decision -> decision.actor().equals(by))) {
             throw new RagException("separation of duties: requester or approver cannot publish the approved schema");
         }
-        List<KnowledgeSchemaPublication> published = store.publications(tenant, id);
         String base = compatibilityBaseVersion == null || compatibilityBaseVersion.isBlank()
                 ? null : required(compatibilityBaseVersion, "compatibilityBaseVersion");
+        Optional<KnowledgeSchemaPublication> existing = store.publication(tenant, id, revision);
+        if (existing.isPresent()) {
+            KnowledgeSchemaPublication previous = existing.get();
+            if (approval.status() != KnowledgeSchemaApprovalRequest.Status.PUBLISHED
+                    || !java.util.Objects.equals(previous.compatibilityBaseVersion(), base)
+                    || !previous.publishedBy().equals(by) || !previous.reason().equals(why)) {
+                throw new RagException("schema publication is immutable and approval request cannot be reused");
+            }
+            return previous;
+        }
+        List<KnowledgeSchemaPublication> published = store.publications(tenant, id);
         validateCompatibility(tenant, id, revision, schema, published, base);
         KnowledgeSchemaPublication publication = new KnowledgeSchemaPublication(tenant, id, revision,
                 base, by, why, clock.instant());
