@@ -8,7 +8,9 @@ import '../../providers/repository_provider.dart';
 /// Studio's adapter from its application-owned API/repository state to the
 /// feedback plugin's feature-owned contract.
 class StudioFeedbackHost implements FeedbackHost {
-  StudioFeedbackHost(this._ref);
+  StudioFeedbackHost(this._ref, {this.onCapturedErrorReported});
+
+  final void Function()? onCapturedErrorReported;
 
   final Ref _ref;
 
@@ -47,8 +49,5 @@ class StudioFeedbackHost implements FeedbackHost {
       _ref.read(repositoryProvider).setFeedbackStatus(id, done: done);
 
   @override
-  void clearCapturedError() {
-    // Wired to Studio's captured-error lifecycle when the host error provider
-    // is reintroduced in the reorganized app composition root.
-  }
+  void clearCapturedError() => onCapturedErrorReported?.call();
 }
