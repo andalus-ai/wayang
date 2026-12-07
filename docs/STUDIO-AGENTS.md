@@ -32,6 +32,7 @@ prompt) and **tools**. Hints mirror the server (`SkillExpander.check`): instruct
   approval", allow-lists are placeholders to replace); any other type adds a blank tool of that type. An older server without the catalog falls back to the
   types this Studio knows.
 - **Reuse existing tool**: copies a tool that another agent or skill already defines (renamed when the name clashes).
+- **Call another agent**: tool type `agent`. The tool's settings card has a dropdown of the saved agents (from every project, "Name · Project"); the callee is stored by id in `config.agent`. Hints mirror the server checks: a callee is required and must look like an id (letters, digits, `_`, `.`, `-`, at most 100). The cycle, missing-callee and approval-gated-callee checks run on the server when you validate or publish, and the message names the agents involved. See [AGENT-AS-TOOL](architecture/AGENT-AS-TOOL.md).
 - The connector type field autocompletes from the catalog; any other type name is still accepted and checked by the server.
 
 An extension's connectors appear here without a Studio release; the extension describes them with `WayangExtension.toolTypes()`

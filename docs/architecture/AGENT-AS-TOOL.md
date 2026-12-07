@@ -12,8 +12,8 @@ An agent's tools are already `type` + `config` + model-supplied arguments, and `
 |---|---|
 | Reference | By agent id, resolved in the same tenant as the parent (the tenant comes from the run, never from the model's arguments). The callee must be a saved agent (published for releases; the draft is not used). |
 | Cycles | Rejected statically: the graph of `agent` tools (agent to callee) must be acyclic. Checked when an agent is saved/validated and again at release; a self-call is a cycle. |
-| Depth | Also bounded at run time: a depth counter set by the engine (`wayang.agentDepth`, never writable by the model), default 3, maximum 5; deeper calls fail with a plain error the parent model can read. |
-| Budget | The callee's timeout is capped to what remains of the parent's; the callee has its own `maxSteps` and `maxToolCalls`, and every callee tool call counts toward one run-wide tool-call cap so fan-out cannot multiply it. |
+| Depth | Also bounded at run time: the guard's frame for the call (found by a run token it generates, never writable by the model), default 3, maximum 5; deeper calls fail with a plain error the parent model can read. |
+| Budget | The callee's timeout is capped to what remains of the parent's; the callee has its own `maxSteps` and `maxToolCalls`, and sub-agent calls are counted across the whole top-level run (default 20). **Not built:** one run-wide cap on all tool calls; the tree is bounded by depth times calls times each agent's `maxToolCalls`. |
 | Approvals | Version 1 **rejects** an agent that has approval-gated tools being used as a sub-agent (validation and release fail with the tool names). Propagating a nested approval request to the parent's approver is a later step: until then the safe answer is no. |
 | Memory | A sub-agent call is stateless: a fresh conversation per call; the callee's `memory` option is not used. |
 | Secrets | The callee resolves its own `${secret:..}` and `${config:..}` through the same stores; no secret value is ever put in the call arguments, the result, an error or a log (the existing redaction applies to the nested loop). |
