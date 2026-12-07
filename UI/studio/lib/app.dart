@@ -4,7 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:wy_core/wy_core.dart';
 import 'package:wy_feedback_plugin/feedback/feedback_host.dart';
 import 'package:wy_internal_plugin/channels/channels_host.dart';
+import 'package:wy_agent_plugin/mcp/mcp_host.dart';
 import 'features/channels/studio_channels_host.dart';
+import 'features/mcp/studio_mcp_host.dart';
 import 'features/shell/app_shell.dart';
 import 'providers/settings_provider.dart';
 import 'features/feedback/studio_feedback_host.dart';
@@ -28,6 +30,9 @@ class WayangStudioApp extends ConsumerWidget {
         ),
         channelsHostProvider.overrideWith(
           (providerRef) => StudioChannelsHost(providerRef),
+        ),
+        mcpHostProvider.overrideWith(
+          (providerRef) => StudioMcpHost(providerRef),
         ),
       ],
       child: MaterialApp(

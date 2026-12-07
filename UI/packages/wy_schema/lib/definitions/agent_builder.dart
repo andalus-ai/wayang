@@ -6,11 +6,36 @@ const _json = JsonEncoder.withIndent('  ');
 
 /// A Wayang-managed MCP endpoint offered as a convenience when authoring an agent.
 /// This is endpoint metadata only; it does not imply connectivity or authorization.
+class McpToolChoice {
+  const McpToolChoice({
+    required this.name,
+    required this.description,
+    required this.arguments,
+    this.inputSchema = const {},
+    required this.readOnly,
+    required this.destructive,
+  });
+  final String name;
+  final String description;
+  final List<String> arguments;
+  final Map<String, dynamic> inputSchema;
+  final bool readOnly;
+  final bool destructive;
+}
+
+/// A saved Wayang MCP endpoint and its imported tools-list metadata.
+/// Metadata is for authoring assistance, not proof of reachability or permission.
 class McpServerChoice {
-  const McpServerChoice({required this.id, required this.title, required this.endpoint});
+  const McpServerChoice({
+    required this.id,
+    required this.title,
+    required this.endpoint,
+    this.tools = const [],
+  });
   final String id;
   final String title;
   final String endpoint;
+  final List<McpToolChoice> tools;
 }
 
 /// Form view of an agent definition. The JSON text stays the source of truth: every edit rewrites it (unknown keys are kept), and a change made
@@ -927,6 +952,7 @@ class _AgentBuilderState extends State<AgentBuilder> {
         {String? url,
         String? selectedOperation,
         String? toolName,
+        Map<String, dynamic>? inputSchema,
         bool? fail}) {
       final config = Map<String, dynamic>.from(tool.config);
       if (url != null) {
@@ -949,6 +975,9 @@ class _AgentBuilderState extends State<AgentBuilder> {
         } else {
           config['tool'] = toolName.trim();
         }
+      }
+      if (inputSchema != null) {
+        config['parameters'] = Map<String, dynamic>.from(inputSchema);
       }
       if (fail != null) {
         if (fail) {
@@ -1061,8 +1090,7 @@ class _AgentBuilderState extends State<AgentBuilder> {
           ),
           if (operation != 'listTools') ...[
             const SizedBox(height: 8),
-            _field('mcp-${tool.name}-tool', tool.config['tool'],
-                'Remote tool name', (v) => changeConfig(toolName: v))
+            _mcpRemoteToolPicker(tool, changeConfig),
           ],
           SwitchListTile(
               dense: true,
@@ -1080,6 +1108,132 @@ class _AgentBuilderState extends State<AgentBuilder> {
               style: TextStyle(fontSize: 11, color: AppColors.textMutedDark)),
         ]),
       ),
+    );
+  }
+
+  /// Uses imported tools/list metadata from the selected saved server; manual names remain supported.
+  Widget _mcpRemoteToolPicker(
+    AgentToolForm tool,
+    void Function({String? url, String? selectedOperation, String? toolName, Map<String, dynamic>? inputSchema, bool? fail}) changeConfig,
+  ) {
+    if (_mcpServersFuture == null) {
+      return _field('mcp-${tool.name}-tool', tool.config['tool'],
+          'Remote tool name', (v) => changeConfig(toolName: v));
+    }
+    return FutureBuilder<List<McpServerChoice>>(
+      future: _mcpServersFuture,
+      builder: (context, snapshot) {
+        if (snapshot.hasError || !snapshot.hasData) {
+          return _field('mcp-${tool.name}-tool', tool.config['tool'],
+              'Remote tool name', (v) => changeConfig(toolName: v));
+        }
+        final url = tool.config['url'] is String ? tool.config['url'] as String : '';
+        McpServerChoice? server;
+        for (final candidate in snapshot.data!) {
+          if (candidate.endpoint == url) {
+            server = candidate;
+            break;
+          }
+        }
+        final tools = server?.tools ?? const <McpToolChoice>[];
+        if (server == null || tools.isEmpty) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _field('mcp-${tool.name}-tool', tool.config['tool'],
+                  'Remote tool name', (v) => changeConfig(toolName: v)),
+              if (server != null)
+                const Padding(
+                  padding: EdgeInsets.only(bottom: 8),
+                  child: Text(
+                    'This server has no imported tool metadata. Enter the remote tool name manually.',
+                    style: TextStyle(fontSize: 11, color: AppColors.textMutedDark),
+                  ),
+                ),
+            ],
+          );
+        }
+        final current = tool.config['tool'] is String ? tool.config['tool'] as String : '';
+        final selected = tools.any((entry) => entry.name == current) ? current : null;
+        final selectedTool = selected == null
+            ? null
+            : tools.firstWhere((entry) => entry.name == selected);
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            DropdownButtonFormField<String>(
+              key: ValueKey('mcp-${tool.name}-remote-tool-picker'),
+              value: selected,
+              isExpanded: true,
+              decoration: const InputDecoration(
+                labelText: 'Remote tool from server catalog',
+                helperText: 'Choose an imported operation to call.',
+                isDense: true,
+                border: OutlineInputBorder(),
+              ),
+              items: [
+                for (final entry in tools)
+                  DropdownMenuItem(
+                    value: entry.name,
+                    child: Text(entry.name, overflow: TextOverflow.ellipsis),
+                  ),
+              ],
+              onChanged: (name) {
+                if (name != null) changeConfig(toolName: name);
+              },
+            ),
+            if (selectedTool != null) ...[
+              const SizedBox(height: 6),
+              Text(
+                selectedTool.description.isEmpty
+                    ? 'No description supplied by the MCP server.'
+                    : selectedTool.description,
+                style: const TextStyle(fontSize: 11, color: AppColors.textMutedDark),
+              ),
+              const SizedBox(height: 5),
+              Wrap(
+                spacing: 6,
+                runSpacing: 4,
+                children: [
+                  if (selectedTool.readOnly)
+                    const Chip(label: Text('Read-only', style: TextStyle(fontSize: 10)), visualDensity: VisualDensity.compact),
+                  if (selectedTool.destructive)
+                    const Chip(label: Text('Destructive hint', style: TextStyle(fontSize: 10)), visualDensity: VisualDensity.compact),
+                  if (!selectedTool.readOnly && !selectedTool.destructive)
+                    const Chip(label: Text('Write / unclassified', style: TextStyle(fontSize: 10)), visualDensity: VisualDensity.compact),
+                ],
+              ),
+              Text(
+                selectedTool.arguments.isEmpty
+                    ? 'No named arguments declared.'
+                    : 'Arguments: ${selectedTool.arguments.join(', ')}',
+                style: const TextStyle(fontSize: 11, color: AppColors.textMutedDark),
+              ),
+              if (selectedTool.inputSchema.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  key: ValueKey('mcp-${tool.name}-apply-input-schema'),
+                  onPressed: () => changeConfig(inputSchema: selectedTool.inputSchema),
+                  icon: const Icon(Icons.schema_outlined, size: 16),
+                  label: Text(tool.config['parameters'] is Map ? 'Replace model argument schema' : 'Use remote input schema'),
+                ),
+                const Text('This copies the remote JSON Schema into config.parameters so the model is asked for the declared inputs and Wayang checks arguments before calling the connector. It replaces any existing model argument schema; it does not change the MCP server.', style: TextStyle(fontSize: 10, color: AppColors.textMutedDark)),
+              ],
+              const Text(
+                'MCP annotations are hints, not authorization or a safety guarantee. The server validates calls at runtime.',
+                style: TextStyle(fontSize: 10, color: AppColors.textMutedDark),
+              ),
+            ] else ...[
+              _field('mcp-${tool.name}-tool-manual', current,
+                  'Custom remote tool name', (v) => changeConfig(toolName: v)),
+              const Text(
+                'This name is not in the imported catalog. You can still enter a custom remote tool name; runtime validation remains authoritative.',
+                style: TextStyle(fontSize: 11, color: AppColors.warning),
+              ),
+            ],
+          ],
+        );
+      },
     );
   }
 

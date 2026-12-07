@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wy_agent_plugin/mcp/mcp_screen.dart';
+import 'package:wy_agent_plugin/mcp/mcp_models.dart';
 
 McpServerInfo server(String id, String title, String baseUrl) => McpServerInfo(
       id: id,

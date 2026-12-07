@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:wayang_studio/features/mcp/mcp_edit.dart';
+import 'package:wy_agent_plugin/mcp/mcp_edit.dart';
 
 void main() {
   test('server ids', () {

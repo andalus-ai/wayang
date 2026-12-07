@@ -436,7 +436,22 @@ class _DefinitionsScreenState extends ConsumerState<DefinitionsScreen> {
                   loadToolTypes: () => ref.read(toolTypesProvider.future),
                   loadMcpServers: () async => [
                     for (final server in await ref.read(repositoryProvider).listMcpServers())
-                      McpServerChoice(id: server.id, title: server.title, endpoint: server.endpoint),
+                      McpServerChoice(
+                        id: server.id,
+                        title: server.title,
+                        endpoint: server.endpoint,
+                        tools: [
+                          for (final tool in server.tools)
+                            McpToolChoice(
+                              name: tool.name,
+                              description: tool.description,
+                              arguments: tool.args,
+                              inputSchema: tool.inputSchema,
+                              readOnly: tool.readOnly,
+                              destructive: tool.destructive,
+                            ),
+                        ],
+                      ),
                   ],
                   loadSkillIds: () async => [
                     for (final definition in await ref.read(

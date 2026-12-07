@@ -1,12 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:wayang_studio/features/api/api_client.dart';
-import 'package:wayang_studio/features/studio/wayang_repository.dart';
-import 'package:wayang_studio/features/mcp/mcp_screen.dart';
-import 'package:wayang_studio/models/wayang.dart';
-import 'package:wayang_studio/providers/app_providers.dart';
-import 'package:wayang_studio/design_system/wds.dart';
+import 'package:wy_agent_plugin/mcp/mcp_screen.dart';
+import 'package:wy_agent_plugin/mcp/mcp_host.dart';
+import 'package:wy_agent_plugin/mcp/mcp_models.dart';
+import 'package:wds/wds.dart';
 
 McpServerInfo _server(String id) => McpServerInfo(
       id: id,
@@ -25,31 +23,34 @@ McpServerInfo _server(String id) => McpServerInfo(
       security: const [],
     );
 
-class _FakeRepo extends WayangRepository {
-  _FakeRepo()
-      : super(ApiClient(const ApiConfig(baseUrl: 'http://localhost:0')));
-
+class _FakeMcpHost implements McpHost {
   final previews = <Map<String, dynamic>>[];
   final created = <String>[];
 
   @override
-  Future<List<McpServerInfo>> listMcpServers() async => [_server('pets')];
+  Future<List<McpServerInfo>> listServers() async => [_server('pets')];
 
   @override
-  @override
-  Future<McpServerInfo> getMcpServer(String id) async => _server(id);
+  Future<McpServerInfo> getServer(String id) async => _server(id);
 
-  Future<McpServerInfo> previewMcpServer(Map<String, dynamic> request) async {
+  @override
+  Future<McpServerInfo> previewServer(Map<String, dynamic> request) async {
     previews.add(request);
     return _server('preview');
   }
 
   @override
-  Future<McpServerInfo> createMcpServer(
+  Future<McpServerInfo> createServer(
       String id, Map<String, dynamic> request) async {
     created.add(id);
     return _server(id);
   }
+
+  @override
+  Future<McpServerInfo> refreshServer(String id) async => _server(id);
+
+  @override
+  Future<void> deleteServer(String id) async {}
 }
 
 Finder _field(String label) => find.byWidgetPredicate(
@@ -63,9 +64,9 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    final repo = _FakeRepo();
+    final repo = _FakeMcpHost();
     await tester.pumpWidget(ProviderScope(
-      overrides: [repositoryProvider.overrideWithValue(repo)],
+      overrides: [mcpHostProvider.overrideWith((ref) => repo)],
       child: const MaterialApp(home: Scaffold(body: McpScreen())),
     ));
     await tester.pumpAndSettle();

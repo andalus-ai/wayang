@@ -252,3 +252,30 @@ Before changing extension composition, connector reuse, package resolution, rele
 - Preserve target-specific loading constraints: Quarkus/native extensions are packaged at build time; arbitrary JVM class hot-loading is not implied; Flutter AOT UI code is not an arbitrary runtime-loadable plugin. Prefer declarative UI contributions or include executable UI packages during application build/assembly.
 - Reuse the existing WayangExtension, PluginManifest, registries, component lock, artifact lock and publisher. Do not create a parallel plugin manager, dependency resolver or release manifest.
 - When proposing a profile, state its artifact contents, external prerequisites, operational guarantees, startup/runtime footprint implications and verification evidence. A profile name alone does not prove minimality, HA, scaling or cloud-native support.
+
+
+## Extension-to-release contract audit
+
+Before changing PluginManifest, PluginRegistry, ComponentRegistry, ComponentLockfile, ReleaseArtifactCatalog, Publisher, generated release locks or deployment targets, read [Extension and Release Contract Audit](docs/architecture/EXTENSION-RELEASE-CONTRACT-AUDIT.md). It records the inspected current contracts, their actual integration gaps, compatibility constraints and required verification gates. Reuse the existing package/component/artifact resolution seams; do not create a parallel resolver or claim a runtime is minimal without checking the effective generated dependency graph.
+
+
+## Architecture documentation ownership
+
+Use [the Architecture Documentation Map](docs/architecture/README.md) to identify the authoritative document for each concern and the existing module that owns it. This index is the navigation and consolidation guide; it does not replace the linked specifications. Extend the existing owner document/module, keep design-time and generated-runtime dependencies separate, and do not create duplicate registries, manifests, compilers, resolvers, lockfiles or Maven modules without a demonstrated gap and compatibility plan.
+
+
+## Studio-to-release implementation integration
+
+Before changing Flutter Studio plugin manifests, Java definition/node/capability-pack providers, runtime plugin/component registries or publishing roots, read [Studio-to-Release Implementation Audit](docs/architecture/STUDIO-TO-RELEASE-IMPLEMENTATION-AUDIT.md). It records the inspected current call paths and integration gaps. Preserve the existing registry and publisher owners; connect them through explicit versioned mappings and end-to-end contract tests rather than introducing parallel registries or a second release compiler. Keep imported Studio metadata descriptive only: trusted JVM providers own executable identity, permissions and runtime availability. The Studio manifest-to-trusted-pack-to-published-definition-to-artifact-lock chain must be proven by tests before claiming full integration.
+## Java capability ecosystem and Aljabr integration
+
+Before adding numerical, statistical, scientific-computing, tensor, ML, NLP or model-computation capabilities, read [Java Capability Ecosystem and Aljabr Integration](docs/architecture/JAVA-CAPABILITY-ECOSYSTEM-AND-ALJABR-INTEGRATION.md).
+
+- Aljabr is the canonical reusable Java computational framework; do not duplicate its algorithms in Wayang. Use thin, typed Wayang adapters over Aljabr-owned public APIs.
+- Wayang owns workflow-facing operators/components, external-system connectors, schemas, authoring contributions, composition and release dependency resolution. Aljabr does not become Wayang's database, vector-store, messaging or SaaS connector framework.
+- Preserve ecosystem ownership: AQLI owns inference serving; Tafkir owns training/adaptation workflow orchestration; Andalus owns agent runtime; Gamelan owns durable workflow execution. Integrate through their existing adapters/contracts.
+- Do not infer implementation maturity from a module, model-family project, parser, provider descriptor or roadmap entry. Check Aljabr's current capability inventory, exact public API, build profile, tests and published artifact before depending on it.
+- Aljabr currently documents JDK 25 while Wayang's root Maven build targets Java 21. Do not add a direct Aljabr dependency or silently raise Wayang's baseline until bytecode, dependency, Quarkus and runtime compatibility are verified. Use a versioned isolated worker only when a real use case justifies it.
+- Keep Aljabr and third-party computational artifacts optional and narrowly scoped. Never pull all models, GPU/native backends, AQLI serving or Tafkir training into a basic Wayang runtime.
+- Distinguish capability contracts, contribution kinds, implementation providers, extension packages, composite packs and Studio modes. Extend the existing extension SPI/manifest additively; do not create a parallel plugin framework.
+- For every new adapter, document input/output types, numerical semantics, provider requirements, lifecycle/cancellation, resource limits, compatibility, dependency closure and maturity evidence.

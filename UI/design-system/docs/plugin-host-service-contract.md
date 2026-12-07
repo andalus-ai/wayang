@@ -6,13 +6,14 @@ Plugins need a small set of cross-cutting capabilities from the application
 that hosts them. They should not reach into Studio source files, import
 Studio-owned providers, or depend on the host's API/repository implementation.
 
-The first shared contract lives in
-`wy_plugin_core/lib/host/host_services.dart` and is exported by the
-`wy_plugin_core` public barrel.
+The shared contracts live in `wy_plugin_core` and are exported by its public
+barrel. `StudioHostServices` is intentionally limited to application-level
+UI integration. `requiredHostProvider<T>` standardizes only the fail-fast
+provider behavior shared by host contracts.
 
 ## Shared host capabilities
 
-`StudioHostServices` intentionally covers only application-level services:
+`StudioHostServices` covers:
 
 - Read the active host section key.
 - Navigate to a registered host destination.
@@ -21,21 +22,24 @@ The first shared contract lives in
 - Copy text using the host's platform integration.
 
 The provider throws until the containing application explicitly supplies an
-implementation. This makes missing composition visible instead of silently
-falling back to global state or a no-op.
+implementation. Missing composition must not silently fall back to global
+state or a no-op.
 
-## What does not belong in this contract
+## Feature-specific contracts remain separate
+
+Feature-specific plugins define narrow, typed ports in their own packages:
+
+- Feedback owns `FeedbackHost` and feedback DTOs.
+- Channels owns `ChannelsHost` and trigger/OAuth/process DTOs.
+- MCP owns `McpHost` and MCP catalog DTOs.
+
+The containing application implements adapters such as
+`StudioFeedbackHost`, `StudioChannelsHost` and `StudioMcpHost`. These
+feature ports must not be folded into `StudioHostServices`.
 
 Do not add a generic `WayangRepository`, `ApiClient`, tenant selector,
-authorization bypass, persistence handle, or arbitrary service locator here.
-Those are not universal UI host capabilities.
-
-Feature-specific plugins define narrow, typed ports in their own packages.
-For example, the feedback plugin should own a `FeedbackHost` port for sending
-and administering feedback; the host adapts its own repository to that port.
-The channels plugin should own a channel-management port. The MCP plugin
-should own an MCP catalog/connection port. These ports should expose
-plugin-owned DTOs or stable shared schema types, never Studio screen models.
+authorization bypass, persistence handle, or arbitrary service locator to
+`wy_plugin_core`. Those are not universal UI host capabilities.
 
 ## Dependency direction
 
@@ -56,37 +60,34 @@ Plugin packages must not import UI/studio/lib/** or reach into another
 plugin's private implementation.
 ```
 
-## Migration sequence
+## Composition and testing
 
-1. Land the shared host-service contract and contract tests.
-2. **Completed in M47:** the feedback package now owns `FeedbackHost`, its
-   Riverpod provider, and its feature DTO/error input. Studio implements
-   `StudioFeedbackHost` and supplies it from the application composition
-   scope. The dialog and list screen no longer import Studio implementation
-   files. The host exposes only a non-secret API base URL plus feedback
-   operations; credentials and tenant state remain inside Studio's API layer.
-3. Apply the same pattern independently to Channels and MCP.
-4. Add composition tests proving the host supplies every required service.
-5. Only then remove transitional relative imports and expose plugin packages
-   through their public barrels.
+Every host provider uses the shared `requiredHostProvider<T>` factory.
+This does not register or discover an implementation: Studio must still
+override each provider at its composition root.
+
+See [Plugin host contract testing](plugin-host-contract-testing.md) for the
+required missing-host, supplied-host, DTO-boundary and feature-behavior tests.
 
 ## Security and lifecycle
 
-Host services are convenience and integration contracts, not an authorization
-boundary or sandbox. The backend remains authoritative for tenant isolation,
-permissions and policy. Host adapters must preserve those checks.
+Host services are integration contracts, not an authorization boundary or
+sandbox. The backend remains authoritative for tenant isolation, permissions
+and policy. Host adapters must preserve those checks.
 
 The provider is scoped to the containing Riverpod container. Do not retain
 BuildContext, WidgetRef or container references in long-lived plugin objects.
 Keep calls asynchronous where platform or host work may take time, and check
 widget lifecycle before updating UI after an await.
 
+## Implementation status
 
-## M48 implementation
-
-The built-in Channels package now owns `ChannelsHost`, its provider and
-plugin-facing trigger/OAuth/process DTOs. Studio supplies
-`StudioChannelsHost`, which adapts the existing repository. The Channels
-screen consumes only this contract for trigger and OAuth operations. The
-internal plugin package exposes its screen and host contract through its
-public barrel and declares its direct shared-foundation dependencies.
+- **M47 — Feedback:** the package owns `FeedbackHost`, its provider and
+  feature DTO/error input. Studio supplies `StudioFeedbackHost`.
+- **M48 — Channels:** the package owns `ChannelsHost`, its provider and
+  trigger/OAuth/process DTOs. Studio supplies `StudioChannelsHost`.
+- **M49 — MCP:** the package owns `McpHost`, its provider and catalog DTOs.
+  Studio supplies `StudioMcpHost`.
+- **M50 — Shared composition:** all four providers use the same
+  `wy_plugin_core` fail-fast provider factory while feature-specific ports
+  remain independently owned.
