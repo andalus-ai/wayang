@@ -34,7 +34,7 @@ flowchart TD
 2. Extension-typed definitions resolve explicit `nodes[].typeId` and `elements[].typeId` references. Arbitrary domain node shapes without a Wayang `typeId` are left to their owning domain contract. A trusted `NodeDescriptor` may declare `requiredRuntimeComponents` for the executable component roots behind that node.
 3. Every resolved node descriptor must belong to a trusted capability pack with an exact semantic version. Legacy providers without a pack version remain discoverable but cannot satisfy release provenance.
 4. A trusted definition descriptor that declares an `engineId` must resolve to exactly one trusted engine adapter. Missing or ambiguous adapters fail release generation.
-5. Node-descriptor and engine-adapter `requiredRuntimeComponents` are combined into the bundle's release-only `requires.runtimeComponents` roots. The existing profile-filtered `ComponentRegistry` resolves these roots and their transitive dependencies; existing component, project-dependency and artifact lock generation remains authoritative.
+5. Node-descriptor and engine-adapter `requiredRuntimeComponents` are combined into the bundle's release-only `requires.runtimeComponents` roots. Per-definition provenance records the exact node IDs, adapter IDs and component roots for each `kind:id` or `apiVersion:id` selector. The existing profile-filtered `ComponentRegistry` resolves these roots and their transitive dependencies; existing component, project-dependency and artifact lock generation remains authoritative.
 
 ## Trust and privacy boundaries
 
@@ -58,6 +58,6 @@ The implementation is covered by:
 - `ReleaseProvenanceResolverTest`: typed definition → node descriptor → capability pack and engine adapter → runtime component root.
 - `ReleaseServiceTest`: built-in BPMN release provenance is resolved and source tenant/project identifiers are absent.
 - `ReleaseBundleMetadataTest`: privacy-safe provenance and runtime component requirements parse.
-- `PublishTest`: trusted runtime component roots enter the existing component lock.
+- `PublishTest`: typed definition node/adapter requirements are attributed in the project dependency graph and enter the existing component lock.
 
 CI status is tracked on the implementation pull request; do not treat the presence of these tests as evidence that a particular CI run has passed.
