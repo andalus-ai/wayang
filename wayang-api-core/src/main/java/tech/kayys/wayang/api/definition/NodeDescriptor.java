@@ -23,7 +23,16 @@ public record NodeDescriptor(
         String legacyType,
         Map<String, Object> configSchema,
         List<NodePortDescriptor> ports,
-        Map<String, Object> attributes) {
+        Map<String, Object> attributes,
+        List<String> requiredRuntimeComponents) {
+
+    /** Backwards-compatible descriptor constructor without explicit runtime roots. */
+    public NodeDescriptor(String typeId, String descriptorVersion, String label, String domain,
+            String capabilityPack, String legacyType, Map<String, Object> configSchema,
+            List<NodePortDescriptor> ports, Map<String, Object> attributes) {
+        this(typeId, descriptorVersion, label, domain, capabilityPack, legacyType,
+                configSchema, ports, attributes, List.of());
+    }
 
     private static final Pattern TYPE_ID = Pattern.compile("[a-z][a-z0-9.-]*/[a-z][a-z0-9.-]*");
     private static final Pattern VERSION = Pattern.compile("[0-9]+\\.[0-9]+\\.[0-9]+(?:[-+][A-Za-z0-9.-]+)?");
@@ -55,6 +64,17 @@ public record NodeDescriptor(
             }
         }
         attributes = immutableObject(Objects.requireNonNull(attributes, "attributes"));
+        requiredRuntimeComponents = Objects.requireNonNull(requiredRuntimeComponents, "requiredRuntimeComponents")
+                .stream().sorted().toList();
+        Set<String> componentIds = new LinkedHashSet<>();
+        for (String componentId : requiredRuntimeComponents) {
+            if (componentId == null || !componentId.matches("[a-z][a-z0-9]*(?:[.-][a-z0-9]+)+")) {
+                throw new IllegalArgumentException("requiredRuntimeComponents must contain namespaced component IDs");
+            }
+            if (!componentIds.add(componentId)) {
+                throw new IllegalArgumentException("Duplicate required runtime component '" + componentId + "'");
+            }
+        }
     }
 
     private static Map<String, Object> immutableObject(Map<String, Object> source) {
