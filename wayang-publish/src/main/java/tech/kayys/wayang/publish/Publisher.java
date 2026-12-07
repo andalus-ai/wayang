@@ -288,6 +288,11 @@ public final class Publisher {
                         .thenComparing(ReleaseBundle.Definition::id))
                 .map(d -> Map.of("kind", d.kind(), "id", d.id(), "publishedVersion", d.version()))
                 .toList());
+        source.put("typedDefinitions", bundle.typedDefinitions().stream()
+                .sorted(java.util.Comparator.comparing(ReleaseBundle.TypedDefinition::apiVersion)
+                        .thenComparing(ReleaseBundle.TypedDefinition::id))
+                .map(d -> Map.of("apiVersion", d.apiVersion(), "id", d.id(), "publishedVersion", d.version()))
+                .toList());
         if (bundle.provenance() != null) {
             var p = bundle.provenance();
             source.put("provenance", Map.of(
