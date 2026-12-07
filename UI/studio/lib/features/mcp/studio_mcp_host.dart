@@ -54,5 +54,6 @@ class StudioMcpHost implements McpHost {
         readOnly: value.readOnly,
         destructive: value.destructive,
         args: value.args,
+        inputSchema: value.inputSchema,
       );
 }
