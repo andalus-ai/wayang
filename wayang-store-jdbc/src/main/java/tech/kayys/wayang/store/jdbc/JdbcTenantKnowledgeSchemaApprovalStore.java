@@ -81,12 +81,14 @@ public final class JdbcTenantKnowledgeSchemaApprovalStore implements TenantKnowl
                 PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setString(1, tenant);
             statement.setInt(2, limit);
-            List<KnowledgeSchemaApprovalRequest> result = new ArrayList<>();
+            List<String> requestIds = new ArrayList<>();
             try (ResultSet rows = statement.executeQuery()) {
-                while (rows.next()) {
-                    result.add(findRequest(connection, tenant, rows.getString(1))
-                            .orElseThrow(() -> new SQLException("approval request disappeared while listing")));
-                }
+                while (rows.next()) requestIds.add(rows.getString(1));
+            }
+            List<KnowledgeSchemaApprovalRequest> result = new ArrayList<>();
+            for (String requestId : requestIds) {
+                result.add(findRequest(connection, tenant, requestId)
+                        .orElseThrow(() -> new SQLException("approval request disappeared while listing")));
             }
             return List.copyOf(result);
         } catch (SQLException e) {
