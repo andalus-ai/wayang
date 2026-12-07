@@ -95,9 +95,10 @@ The Studio should remain low-code-first: discoverable palettes, schema-driven fo
 2. **PluginManifest currently requires at least one runtime component.** That excludes a pure authoring/UI/schema/validator package unless it invents a runtime component. This conflicts with the intended contribution shapes (authoring-only, compile-time, runtime, worker and deployment artifacts). Evolve the existing manifest additively to support non-runtime contribution packages, or define a compatible contribution inventory under the existing package contract; do not add a second manifest.
 3. **Component roots are still BPMN-oriented.** `ComponentRequirements` maps BPMN `ElementType` to component IDs. `ComponentLockfile` parses `PROCESS` elements using that enum and explicit component bindings. Agent-only releases have a special fallback. This is a useful current path, not a general compiler for all future typed definition kinds and capability packs.
 4. **Publisher artifact selection is partly hard-coded.** `Publisher` selects `wayang-embed` or `wayang-gamelan-worker`, then adds connector/endpoint/knowledge/multimodal/MCP roots from connector and trigger sets. This works for current release behavior but is not yet a general artifact graph derived from arbitrary selected plugin contributions and engine adapters.
-5. **The release lock layers are intentionally different but need one verified chain.** Component lock, project dependency graph, artifact lock, generated POM and SBOM each describe different graph layers. The release manifest should preserve attribution and digests across them, and verification should establish that every selected component/provider maps to the required packaged artifact(s), with no unreferenced runtime artifact.
-6. **Service decomposition remains a target, not current proof.** Existing `SERVICE` is a generated HTTP service. It must not be represented as arbitrary compiler partitioning into independently deployable microservices.
-7. **Target-specific engine support must remain explicit.** The Gamelan release notes document durability assumptions and unverified live-server integration; standalone/service releases have different in-memory run durability. Preserve these distinctions in release planning and generated manifests.
+5. **The release bundle has a provenance scaffold, but it is not populated/resolved by the normal export path.** `ReleaseBundle` can parse capability-pack, node-descriptor and engine-adapter provenance requirements. However, `WorkspaceService.export()` currently emits `inventoryStatus: not-resolved` with empty lists, and the inspected `ReleaseService` calls `Publisher.generate()` without first resolving these requirements against the trusted registries. The structure is a useful starting point, not proof of dependency resolution.
+6. **The release lock layers are intentionally different but need one verified chain.** Component lock, project dependency graph, artifact lock, generated POM and SBOM each describe different graph layers. The release manifest should preserve attribution and digests across them, and verification should establish that every selected component/provider maps to the required packaged artifact(s), with no unreferenced runtime artifact.
+7. **Service decomposition remains a target, not current proof.** Existing `SERVICE` is a generated HTTP service. It must not be represented as arbitrary compiler partitioning into independently deployable microservices.
+8. **Target-specific engine support must remain explicit.** The Gamelan release notes document durability assumptions and unverified live-server integration; standalone/service releases have different in-memory run durability. Preserve these distinctions in release planning and generated manifests.
 
 ## 6. Consolidated lifecycle target
 
@@ -138,10 +139,12 @@ The dashed mapping is the principal missing seam: a Studio declaration is not it
 
 ### P0 — contract mapping and end-to-end traceability
 
-1. Define a versioned, server-owned mapping from Studio capability/contribution IDs to trusted Java definition types, capability packs, node descriptors, engine adapters and runtime component/artifact requirements.
-2. Make the mapping inspectable through the existing catalog APIs so Studio can show availability and compatibility without trusting imported workspace metadata.
-3. Ensure each published definition records the exact selected contribution/pack/provider references needed for compilation; retain compatibility for existing legacy definitions.
-4. Add one end-to-end contract test: a test Studio contribution manifest maps to a trusted Java pack/provider, a published document selects its component roots, and the release locks the expected artifact closure.
+1. Add backward-compatible canonical definition type IDs to the workspace bundle envelope and export/import path; preserve existing enum-backed `kind` documents during migration.
+2. Define a versioned, server-owned mapping from Studio capability/contribution IDs to trusted Java definition types, capability packs, node descriptors, engine adapters and runtime component/artifact requirements.
+3. Populate and validate the existing bundle provenance scaffold from trusted server registries; never accept imported provenance as authority.
+4. Make the mapping inspectable through existing catalog APIs so Studio can show availability and compatibility without trusting imported workspace metadata.
+5. Ensure each published definition records the exact selected contribution/pack/provider references needed for compilation; retain compatibility for existing legacy definitions.
+6. Add one end-to-end contract test: a test Studio contribution manifest maps to a trusted Java pack/provider, a published typed document selects its component roots, and the release locks the expected artifact closure.
 
 ### P1 — make authoring contributions real and reusable
 
