@@ -273,3 +273,7 @@ The authoring environment and the generated application are different products a
 Console is a management plane, not an execution dependency. Generated services must continue to run if Studio, the marketplace or Console is unavailable. The deployment profile must preserve the design's domain semantics and declare any durability, scaling, state-store, engine and availability guarantees it can actually provide.
 
 For the target architecture, see [Studio Authoring to Generated Applications](architecture/STUDIO-AUTHORING-TO-GENERATED-APPLICATIONS.md).
+
+## Production topology direction
+
+The existing STANDALONE, SERVICE and GAMELAN targets remain the current release contract. The broader target direction—including full/slim monoliths, focused application services, multi-artifact distributed releases and a future Kubernetes Operator—is documented in [Composable Plugins and Production Release Architecture](architecture/COMPOSABLE-PLUGINS-AND-RELEASE-TOPOLOGIES.md). A component lock is not proof of a minimal runtime: the generated Maven/SBOM dependency graph must be checked independently, and the current broad transitive runtime dependencies remain a known limitation.

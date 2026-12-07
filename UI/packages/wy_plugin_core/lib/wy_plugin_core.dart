@@ -6,3 +6,4 @@ export 'mode_descriptor.dart';
 export 'plugins/capability_manifest.dart';
 export 'plugins/mode_registry.dart';
 export 'plugins/plugin.dart';
+export 'host/host_services.dart';
