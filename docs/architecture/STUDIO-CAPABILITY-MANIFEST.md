@@ -24,9 +24,14 @@ These IDs describe current built-in editor contributions. They do not assert tha
 
 The trusted Java `DefinitionTypeRegistry` remains the source of truth for canonical document types and schemas. The read-only endpoint `GET /api/v1/catalog/definition-types` exposes its descriptors to Studio and other clients. It includes the canonical `apiVersion`, kind, optional legacy kind, schema and declared engine IDs.
 
-A Studio contribution's `documentKind` must match one of these server-owned `apiVersion` values. Its declared `engineIds` must agree with the server descriptor's engine requirements. The Flutter manifest is still descriptive metadata: the endpoint does not import it, register providers from it, or allow clients to override server contracts. Unknown document kinds and engine mismatches are compatibility errors, not invitations to infer a mapping.
+A Studio contribution's `documentKind` must match one of these server-owned `apiVersion` values. Its declared `engineIds` must agree with the server descriptor's `studioEngineIds`. The Flutter manifest is still descriptive metadata: the endpoint does not import it, register providers from it, or allow clients to override server contracts. Unknown document kinds and engine mismatches are compatibility errors, not invitations to infer a mapping.
 
 For the current built-ins, the pipeline document type is `wayang.integration.pipeline/v1`; `wayang.pipeline/v1` is not a registered server type.
+
+Studio's host composition injects its installed capability manifests into the API repository. Before a draft save or publish request is sent, the repository fetches the trusted catalog and verifies every declared `documentKind` and its Studio engine IDs. Unknown document types, duplicate catalog IDs, or engine mismatches stop the operation locally with a compatibility error and the specific mismatches. The server remains authoritative and independently validates documents during persistence and release; this client check is an early feedback mechanism, not a security boundary.
+
+Built-in server descriptors declare their engine ownership explicitly: process → `wayang.bpmn`, decision → `wayang.dmn`, agent → `andalus.agent`, pipeline → `wayang.integration`, and skill → no Studio engine. New or older servers that do not expose the catalog cannot silently satisfy this check; the request fails before the write is attempted.
+
 
 ## Dependency scope rules
 
