@@ -75,7 +75,7 @@ public final class ReleaseBundle {
     private final Provenance provenance;
 
     private ReleaseBundle(String name, List<Definition> defs, List<TypedDefinition> typedDefs, List<Trigger> triggers,
-            Map<String, String> config, List<String> secrets, List<String> cfgNames, String sha, Provenance provenance) {
+            Map<String, String> config, List<String> secrets, List<String> cfgNames, List<String> runtimeComponents, String sha, Provenance provenance) {
         this.name = name;
         this.triggers = List.copyOf(triggers);
         this.definitions = List.copyOf(defs);
@@ -303,12 +303,19 @@ public final class ReleaseBundle {
 
     private static Provenance parseProvenance(Object raw) {
         if (raw == null) return null; // backwards-compatible workspace/v1
-        if (!(raw instanceof Map<?, ?> m)
-                || (m.get("sourceTenantId") != null && (!(m.get("sourceTenantId") instanceof String tenant) || tenant.isBlank()))
-                || (m.get("sourceProjectId") != null && (!(m.get("sourceProjectId") instanceof String project) || project.isBlank()))
-                || (m.get("sourceTenantId") == null) != (m.get("sourceProjectId") == null)
-                || !(m.get("inventoryStatus") instanceof String status)
-                || !List.of("resolved", "partial", "not-resolved").contains(status)) {
+        if (!(raw instanceof Map<?, ?> m)) {
+            throw new IllegalArgumentException("Workspace provenance identity or inventoryStatus is malformed");
+        }
+        Object rawTenant = m.get("sourceTenantId");
+        Object rawProject = m.get("sourceProjectId");
+        String tenant = rawTenant instanceof String value ? value : null;
+        String project = rawProject instanceof String value ? value : null;
+        Object rawStatus = m.get("inventoryStatus");
+        String status = rawStatus instanceof String value ? value : null;
+        if ((rawTenant != null && tenant == null) || (rawProject != null && project == null)
+                || (tenant != null && tenant.isBlank()) || (project != null && project.isBlank())
+                || (tenant == null) != (project == null)
+                || status == null || !List.of("resolved", "partial", "not-resolved").contains(status)) {
             throw new IllegalArgumentException("Workspace provenance identity or inventoryStatus is malformed");
         }
         List<CapabilityPack> packs = new ArrayList<>();
