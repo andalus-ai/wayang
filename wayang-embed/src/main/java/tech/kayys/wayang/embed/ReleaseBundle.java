@@ -16,6 +16,10 @@ public final class ReleaseBundle {
     public record Definition(String kind, String id, int version, Map<String, Object> document) {
     }
 
+    /** Extension-defined documents are preserved as release metadata, not interpreted as core BPMN/DMN definitions. */
+    public record TypedDefinition(String apiVersion, String id, int version, Map<String, Object> document) {
+    }
+
     public record CapabilityPack(String id, String version) {}
     public record NodeDescriptorRequirement(String typeId, String descriptorVersion, String capabilityPack, String capabilityPackVersion) {}
     public record EngineAdapterRequirement(String id, String version) {}
@@ -62,17 +66,19 @@ public final class ReleaseBundle {
     private final String name;
     private final List<Trigger> triggers;
     private final List<Definition> definitions;
+    private final List<TypedDefinition> typedDefinitions;
     private final Map<String, String> config;
     private final List<String> requiredSecrets;
     private final List<String> requiredConfig;
     private final String sha256;
     private final Provenance provenance;
 
-    private ReleaseBundle(String name, List<Definition> defs, List<Trigger> triggers, Map<String, String> config, List<String> secrets,
-            List<String> cfgNames, String sha, Provenance provenance) {
+    private ReleaseBundle(String name, List<Definition> defs, List<TypedDefinition> typedDefs, List<Trigger> triggers,
+            Map<String, String> config, List<String> secrets, List<String> cfgNames, String sha, Provenance provenance) {
         this.name = name;
         this.triggers = List.copyOf(triggers);
         this.definitions = List.copyOf(defs);
+        this.typedDefinitions = List.copyOf(typedDefs);
         this.config = Map.copyOf(config);
         this.requiredSecrets = List.copyOf(secrets);
         this.requiredConfig = List.copyOf(cfgNames);
@@ -86,6 +92,10 @@ public final class ReleaseBundle {
 
     public List<Definition> definitions() {
         return definitions;
+    }
+
+    public List<TypedDefinition> typedDefinitions() {
+        return typedDefinitions;
     }
 
     public List<Trigger> triggers() {
@@ -120,8 +130,10 @@ public final class ReleaseBundle {
         } catch (RuntimeException e) {
             throw new IllegalArgumentException("The release bundle is not valid JSON");
         }
-        if (!(root instanceof Map<?, ?> m) || !"wayang.workspace".equals(m.get("format")) || !(m.get("formatVersion") instanceof Number v) || v.intValue() != 1) {
-            throw new IllegalArgumentException("The release bundle is not a wayang.workspace bundle of format version 1");
+        if (!(root instanceof Map<?, ?> m) || !"wayang.workspace".equals(m.get("format"))
+                || !(m.get("formatVersion") instanceof Number v) || (v.intValue() != 1 && v.intValue() != 2)
+                || v.doubleValue() != v.intValue()) {
+            throw new IllegalArgumentException("The release bundle is not a supported wayang.workspace bundle (version 1 or 2)");
         }
         Provenance provenance = parseProvenance(m.get("provenance"));
         List<Definition> defs = new ArrayList<>();
@@ -140,6 +152,25 @@ public final class ReleaseBundle {
                 runtimeDocument.remove("agentPackageDependencies");
                 defs.add(new Definition(kind, id, ver, runtimeDocument));
             }
+        }
+        List<TypedDefinition> typedDefs = new ArrayList<>();
+        java.util.Set<String> typedIds = new java.util.HashSet<>();
+        if (m.get("typedDefinitions") instanceof List<?> typed) {
+            for (Object o : typed) {
+                if (!(o instanceof Map<?, ?> d) || !(d.get("apiVersion") instanceof String apiVersion) || apiVersion.isBlank()
+                        || !(d.get("id") instanceof String id) || !id.matches("[A-Za-z0-9_.-]{1,100}")
+                        || !(d.get("document") instanceof Map<?, ?> doc) || !typedIds.add(apiVersion + "/" + id)) {
+                    throw new IllegalArgumentException("A typed definition in the release bundle is malformed or repeated");
+                }
+                int ver = d.get("publishedVersion") instanceof Number n ? n.intValue() : 0;
+                if (ver < 1) {
+                    throw new IllegalArgumentException("Typed definition " + apiVersion + "/" + id
+                            + " has no published version: a release carries published versions only");
+                }
+                typedDefs.add(new TypedDefinition(apiVersion, id, ver, new LinkedHashMap<>(castMap(doc))));
+            }
+        } else if (m.containsKey("typedDefinitions")) {
+            throw new IllegalArgumentException("typedDefinitions in the release bundle must be an array");
         }
         java.util.Set<String> processIds = new java.util.HashSet<>();
         for (Definition d : defs) {
@@ -223,7 +254,7 @@ public final class ReleaseBundle {
         }
         String name = m.get("project") instanceof Map<?, ?> p && p.get("name") instanceof String s ? s : "release";
         String sha = m.get("integrity") instanceof Map<?, ?> i && i.get("sha256") instanceof String s ? s : "";
-        return new ReleaseBundle(name, defs, triggers, cfg, secrets, cfgNames, sha, provenance);
+        return new ReleaseBundle(name, defs, typedDefs, triggers, cfg, secrets, cfgNames, sha, provenance);
     }
 
     /** The {@code model} of every agent: AGENT definitions, and agents written inline in a process node. */
