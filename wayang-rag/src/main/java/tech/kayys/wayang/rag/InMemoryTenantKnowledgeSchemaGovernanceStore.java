@@ -84,8 +84,7 @@ public final class InMemoryTenantKnowledgeSchemaGovernanceStore implements Tenan
         Key key = new Key(publication.tenantId(), publication.schemaId(), publication.version());
         String requestKey = approval.tenantId() + "|" + approval.requestId();
         if (consumedApprovalRequests.contains(requestKey)) {
-            if (approval.status() == KnowledgeSchemaApprovalRequest.Status.PUBLISHED
-                    && publication.equals(publications.get(key))) return;
+            if (publication.equals(publications.get(key))) return;
             throw new RagException("approval request has already been consumed");
         }
         publish(publication);
