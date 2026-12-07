@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Test;
 
 import tech.kayys.wayang.rag.KnowledgeSchema;
 import tech.kayys.wayang.rag.KnowledgeSchemaApprovalDecision;
+import tech.kayys.wayang.rag.KnowledgeSchemaApprovalEvent;
 import tech.kayys.wayang.rag.KnowledgeSchemaApprovalPolicy;
 import tech.kayys.wayang.rag.KnowledgeSchemaApprovalRequest;
 import tech.kayys.wayang.rag.KnowledgeSchemaApprovalService;
