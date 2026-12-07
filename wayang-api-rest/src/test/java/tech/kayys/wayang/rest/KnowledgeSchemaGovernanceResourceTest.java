@@ -16,6 +16,10 @@ import tech.kayys.wayang.api.Permission;
 import tech.kayys.wayang.api.Principal;
 import tech.kayys.wayang.api.Role;
 import tech.kayys.wayang.rag.InMemoryTenantKnowledgeSchemaGovernanceStore;
+import tech.kayys.wayang.rag.InMemoryTenantKnowledgeSchemaApprovalStore;
+import tech.kayys.wayang.rag.KnowledgeSchemaApprovalDecision;
+import tech.kayys.wayang.rag.KnowledgeSchemaApprovalPolicy;
+import tech.kayys.wayang.rag.KnowledgeSchemaApprovalService;
 import tech.kayys.wayang.rag.KnowledgeSchema;
 import tech.kayys.wayang.rag.KnowledgeSchemaGovernanceService;
 import tech.kayys.wayang.rag.TenantKnowledgeSchemaRegistry;
@@ -50,12 +54,16 @@ class KnowledgeSchemaGovernanceResourceTest {
 
     @Test
     void publicationDoesNotImplyActivation() {
-        var service = service(registry());
+        var registry = registry();
+        var service = service(registry);
         service.register("tenant-a", schema("1.0"));
-        var publisher = resource(granted(Permission.KNOWLEDGE_SCHEMA_PUBLISH), service);
+        var approvalService = approvalService(registry);
+        var approval = approve("tenant-a", "example.graph", "1.0", service, approvalService);
+        var publisher = resource(new Principal("tenant-a", "publisher", Set.of(),
+                Set.of(Permission.KNOWLEDGE_SCHEMA_PUBLISH)), service, approvalService);
 
         publisher.publish("example.graph", "1.0",
-                new KnowledgeSchemaGovernanceResource.PublishRequest(null, "initial approval"));
+                new KnowledgeSchemaGovernanceResource.PublishRequest(null, "initial publication", approval.requestId()));
 
         assertThrows(ApiException.class, () -> publisher.activate("example.graph", "1.0",
                 new KnowledgeSchemaGovernanceResource.TransitionRequest(0, "activate")));
@@ -77,12 +85,15 @@ class KnowledgeSchemaGovernanceResourceTest {
 
     @Test
     void publisherCannotActivateTheirOwnSchemaVersion() {
-        var service = service(registry());
+        var registry = registry();
+        var service = service(registry);
         service.register("tenant-a", schema("1.0"));
+        var approvalService = approvalService(registry);
+        var approval = approve("tenant-a", "example.graph", "1.0", service, approvalService);
         var publisherAndActivator = resource(new Principal("tenant-a", "same-operator", Set.of(),
-                Set.of(Permission.KNOWLEDGE_SCHEMA_PUBLISH, Permission.KNOWLEDGE_SCHEMA_ACTIVATE)), service);
+                Set.of(Permission.KNOWLEDGE_SCHEMA_PUBLISH, Permission.KNOWLEDGE_SCHEMA_ACTIVATE)), service, approvalService);
         publisherAndActivator.publish("example.graph", "1.0",
-                new KnowledgeSchemaGovernanceResource.PublishRequest(null, "publish"));
+                new KnowledgeSchemaGovernanceResource.PublishRequest(null, "publish", approval.requestId()));
 
         var error = assertThrows(ApiException.class, () -> publisherAndActivator.activate("example.graph", "1.0",
                 new KnowledgeSchemaGovernanceResource.TransitionRequest(0, "activate own version")));
@@ -94,15 +105,17 @@ class KnowledgeSchemaGovernanceResourceTest {
     void derivesTenantAndActorFromAuthenticatedPrincipal() {
         var registry = registry();
         var service = service(registry);
+        var approvalService = approvalService(registry);
         var resource = resource(new Principal("trusted-tenant", "authenticated-publisher", Set.of(),
-                Set.of(Permission.KNOWLEDGE_SCHEMA_REGISTER, Permission.KNOWLEDGE_SCHEMA_PUBLISH)), service);
+                Set.of(Permission.KNOWLEDGE_SCHEMA_REGISTER, Permission.KNOWLEDGE_SCHEMA_PUBLISH)), service, approvalService);
 
         resource.register("example.graph",
                 new KnowledgeSchemaGovernanceResource.RegisterSchemaRequest(
                         "1.0", Set.of("Organization"), Map.of()));
 
+        var approval = approve("trusted-tenant", "example.graph", "1.0", service, approvalService);
         var publication = resource.publish("example.graph", "1.0",
-                new KnowledgeSchemaGovernanceResource.PublishRequest(null, "initial approval"));
+                new KnowledgeSchemaGovernanceResource.PublishRequest(null, "initial approval", approval.requestId()));
 
         assertEquals("trusted-tenant", publication.tenantId());
         assertEquals("authenticated-publisher", publication.publishedBy());
@@ -127,6 +140,11 @@ class KnowledgeSchemaGovernanceResourceTest {
 
     private static KnowledgeSchemaGovernanceResource resource(Principal principal,
             KnowledgeSchemaGovernanceService service) {
+        return resource(principal, service, approvalService(registry()));
+    }
+
+    private static KnowledgeSchemaGovernanceResource resource(Principal principal,
+            KnowledgeSchemaGovernanceService service, KnowledgeSchemaApprovalService approvalService) {
         var resource = new KnowledgeSchemaGovernanceResource();
         resource.principals = new Principals() {
             @Override
@@ -139,8 +157,28 @@ class KnowledgeSchemaGovernanceResourceTest {
             public KnowledgeSchemaGovernanceService service() {
                 return service;
             }
+            @Override
+            public KnowledgeSchemaApprovalService approvalService() {
+                return approvalService;
+            }
         };
         return resource;
+    }
+
+    private static KnowledgeSchemaApprovalService approvalService(TenantKnowledgeSchemaRegistry registry) {
+        return new KnowledgeSchemaApprovalService(registry, new InMemoryTenantKnowledgeSchemaApprovalStore(),
+                Clock.fixed(Instant.parse("2026-12-06T00:00:00Z"), ZoneOffset.UTC),
+                KnowledgeSchemaApprovalPolicy.secureDefaults());
+    }
+
+    private static tech.kayys.wayang.rag.KnowledgeSchemaApprovalRequest approve(String tenant, String schemaId,
+            String version, KnowledgeSchemaGovernanceService service, KnowledgeSchemaApprovalService approvals) {
+        var request = approvals.request(tenant, schemaId, version, "requester", "publish candidate",
+                Instant.parse("2026-12-08T00:00:00Z"));
+        approvals.decide(tenant, request.requestId(), "reviewer-a",
+                KnowledgeSchemaApprovalDecision.Outcome.APPROVE, "reviewed");
+        return approvals.decide(tenant, request.requestId(), "reviewer-b",
+                KnowledgeSchemaApprovalDecision.Outcome.APPROVE, "reviewed");
     }
 
     private static KnowledgeSchemaGovernanceService service(TenantKnowledgeSchemaRegistry registry) {
