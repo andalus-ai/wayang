@@ -1,6 +1,7 @@
 package tech.kayys.wayang.api.project;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Clock;
@@ -23,6 +24,8 @@ import tech.kayys.wayang.api.definition.NodeDescriptorRegistry;
 import tech.kayys.wayang.api.run.EventBus;
 import tech.kayys.wayang.api.project.ProjectStore;
 import tech.kayys.wayang.runtime.WaitRegistry;
+import tech.kayys.wayang.runtime.ComponentRegistry;
+import tech.kayys.wayang.runtime.Profile;
 import tech.kayys.wayang.api.run.ReferenceRunEngine;
 
 class ReleaseProvenanceResolverTest {
@@ -80,6 +83,14 @@ class ReleaseProvenanceResolverTest {
         assertEquals("acme.workflow.adapter", ((Map<?, ?>) ((List<?>) provenance.get("engineAdapters")).get(0)).get("id"));
         assertEquals(List.of("wayang.agent.invoke", "wayang.bpmn.control-flow"),
                 ((Map<?, ?>) bundle.get("requires")).get("runtimeComponents"));
+        assertThrows(IllegalArgumentException.class,
+                () -> ReleaseProvenanceResolver.resolve(new java.util.LinkedHashMap<>(
+                                Map.of("definitions", List.of(), "typedDefinitions", List.of(
+                                        Map.of("apiVersion", "acme.invoice/v1", "id", "invoice-100",
+                                                "document", Map.of("invoiceNumber", "INV-100",
+                                                        "nodes", List.of(Map.of("typeId", "acme.storage/read"))))))),
+                        api, packs, nodes, adapters, ComponentRegistry.standard(Profile.INTEGRATION)),
+                "an adapter requiring an AGENT component must not resolve for an integration-only release");
         Map<?, ?> attributed = (Map<?, ?>) ((List<?>) provenance.get("definitionRequirements")).get(0);
         assertEquals("acme.invoice/v1:invoice-100", attributed.get("selector"));
         assertEquals(List.of("acme.storage/read"), attributed.get("nodeTypeIds"));
