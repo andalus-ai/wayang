@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import tech.kayys.wayang.runtime.json.Json;
 
@@ -289,6 +290,14 @@ public final class ReleaseBundle {
         }
         String name = m.get("project") instanceof Map<?, ?> p && p.get("name") instanceof String s ? s : "release";
         String sha = m.get("integrity") instanceof Map<?, ?> i && i.get("sha256") instanceof String s ? s : "";
+        if (provenance != null) {
+            Set<String> runtimeRootSet = new java.util.HashSet<>(runtimeComponents);
+            for (DefinitionRequirement requirement : provenance.definitionRequirements()) {
+                if (!runtimeRootSet.containsAll(requirement.componentRoots())) {
+                    throw new IllegalArgumentException("Definition provenance component roots are not present in requires.runtimeComponents");
+                }
+            }
+        }
         return new ReleaseBundle(name, defs, typedDefs, triggers, cfg, secrets, cfgNames, runtimeComponents, sha, provenance);
     }
 
