@@ -12,7 +12,7 @@ public record KnowledgeSchemaApprovalEvent(
         KnowledgeSchemaApprovalDecision.Outcome decision,
         KnowledgeSchemaApprovalRequest.Status resultingStatus,
         Instant occurredAt) {
-    public enum Type { REQUESTED, DECISION_RECORDED, REVOKED, EXPIRED }
+    public enum Type { REQUESTED, DECISION_RECORDED, PUBLISHED, REVOKED, EXPIRED }
 
     public KnowledgeSchemaApprovalEvent {
         tenantId = required(tenantId, "tenantId", 200);
