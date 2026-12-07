@@ -3,13 +3,10 @@ package tech.kayys.wayang.api.definition;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Objects;
-import java.util.ServiceLoader;
-import java.util.Set;
 
 /**
  * Immutable cross-domain node descriptor registry. The registry supplies
