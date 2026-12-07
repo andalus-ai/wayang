@@ -59,8 +59,12 @@ plugin's private implementation.
 ## Migration sequence
 
 1. Land the shared host-service contract and contract tests.
-2. Add a feedback-owned port and a Studio adapter; remove feedback plugin
-   imports from Studio source and providers.
+2. **Completed in M47:** the feedback package now owns `FeedbackHost`, its
+   Riverpod provider, and its feature DTO/error input. Studio implements
+   `StudioFeedbackHost` and supplies it from the application composition
+   scope. The dialog and list screen no longer import Studio implementation
+   files. The host exposes only a non-secret API base URL plus feedback
+   operations; credentials and tenant state remain inside Studio's API layer.
 3. Apply the same pattern independently to Channels and MCP.
 4. Add composition tests proving the host supplies every required service.
 5. Only then remove transitional relative imports and expose plugin packages
