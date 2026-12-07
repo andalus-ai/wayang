@@ -11,6 +11,7 @@ dependencies:
   flutter:
     sdk: flutter
   flutter_riverpod: ^3.5.0
+  material_ui: ^1.12.0
 
   wy_plugin_core:
     path: ../wy_plugin_core
