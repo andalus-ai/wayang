@@ -18,6 +18,7 @@ import java.util.Set;
 public final class NodeDescriptorRegistry {
 
     private final Map<String, NodeDescriptor> byTypeId;
+    private final Map<String, NodeDescriptor> byLegacyType;
 
     private NodeDescriptorRegistry(List<NodeDescriptor> descriptors) {
         Map<String, NodeDescriptor> indexed = new LinkedHashMap<>();
@@ -27,7 +28,16 @@ public final class NodeDescriptorRegistry {
                 throw new IllegalStateException("Duplicate node type id '" + descriptor.typeId() + "'");
             }
         }
+        Map<String, NodeDescriptor> legacy = new LinkedHashMap<>();
+        for (NodeDescriptor descriptor : indexed.values()) {
+            if (descriptor.legacyType() == null) continue;
+            NodeDescriptor previous = legacy.putIfAbsent(descriptor.legacyType(), descriptor);
+            if (previous != null) {
+                throw new IllegalStateException("Duplicate legacy node type '" + descriptor.legacyType() + "'");
+            }
+        }
         this.byTypeId = Collections.unmodifiableMap(new LinkedHashMap<>(indexed));
+        this.byLegacyType = Collections.unmodifiableMap(legacy);
     }
 
     /** Built-in descriptors adapted from the existing BPMN catalog. */
@@ -42,29 +52,21 @@ public final class NodeDescriptorRegistry {
         return new NodeDescriptorRegistry(all);
     }
 
-    /** Loads trusted providers from the thread context class loader. */
+    /** Loads through the canonical capability-pack provider discovery path. */
     public static NodeDescriptorRegistry load() {
-        ClassLoader context = Thread.currentThread().getContextClassLoader();
-        return load(context == null ? NodeDescriptorRegistry.class.getClassLoader() : context);
+        return fromCapabilityPacks(CapabilityPackRegistry.load());
     }
 
-    /** Loads providers from the supplied class loader and rejects collisions deterministically. */
+    /** Loads through the canonical capability-pack provider discovery path. */
     public static NodeDescriptorRegistry load(ClassLoader classLoader) {
-        List<NodeDescriptor> all = new ArrayList<>(BpmnNodeDescriptorAdapter.descriptors());
-        Set<String> providerIds = new LinkedHashSet<>();
-        ServiceLoader.load(NodeDescriptorProvider.class, classLoader).forEach(provider -> {
-            if (provider.id() == null || provider.id().isBlank()) {
-                throw new IllegalStateException("Node descriptor provider id must not be blank");
-            }
-            if (!providerIds.add(provider.id())) {
-                throw new IllegalStateException("Duplicate node descriptor provider id '" + provider.id() + "'");
-            }
-            List<NodeDescriptor> contributed = provider.nodeDescriptors();
-            if (contributed == null) {
-                throw new IllegalStateException("Node descriptor provider '" + provider.id() + "' returned null");
-            }
-            all.addAll(contributed);
-        });
+        return fromCapabilityPacks(CapabilityPackRegistry.load(classLoader));
+    }
+
+    /** Builds the node lookup view from already validated trusted capability packs. */
+    public static NodeDescriptorRegistry fromCapabilityPacks(CapabilityPackRegistry packs) {
+        Objects.requireNonNull(packs, "packs");
+        List<NodeDescriptor> all = new ArrayList<>();
+        packs.packs().forEach(pack -> all.addAll(pack.nodeDescriptors()));
         return new NodeDescriptorRegistry(all);
     }
 
@@ -74,6 +76,15 @@ public final class NodeDescriptorRegistry {
 
     public NodeDescriptor require(String typeId) {
         return find(typeId).orElseThrow(() -> new IllegalArgumentException("Unknown node type id '" + typeId + "'"));
+    }
+
+    public Optional<NodeDescriptor> findLegacyType(String legacyType) {
+        return Optional.ofNullable(byLegacyType.get(legacyType));
+    }
+
+    public NodeDescriptor requireLegacyType(String legacyType) {
+        return findLegacyType(legacyType).orElseThrow(() ->
+                new IllegalArgumentException("Unknown legacy node type '" + legacyType + "'"));
     }
 
     public List<NodeDescriptor> descriptors() {
