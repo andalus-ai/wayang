@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:wy_feedback_plugin/feedback/feedback_host.dart';
+import 'package:wy_feedback_plugin/feedback/feedback_model.dart';
 
 import '../../providers/api_config_provider.dart';
 import '../../providers/navigation_provider.dart';
