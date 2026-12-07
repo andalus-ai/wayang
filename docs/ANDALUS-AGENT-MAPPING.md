@@ -27,19 +27,14 @@ Wayang itself enforces only what it can on the way out: persona composition and 
 
 Read in `andalus` 9d717f6 (`DefaultAgentToolExecutor`, `PolicyEvaluationContexts`, `ToolPermissionContext`) and `andalus-framework` d979007; still not run.
 
-* **The governance policies never see the caller.** `DefaultAgentToolExecutor` evaluates policies with `ToolPermissionContext.standalone(executionId, tool, level)`:
-  tenant `null`, user `null`, roles `["*"]`, and `PolicyEvaluationContexts.create` sets `agentId` to `null`. The framework already ships `AgentToolPolicy`
-  (a per-agent tool allow-list), but it only applies when `context.agentId()` equals its agent, so on this path it can never match; tenant and role policies
-  likewise see no tenant and a wildcard role.
-* **Per-execution state lives in an application-scoped singleton.** `DefaultAgentToolExecutor` is `@ApplicationScoped` and keeps `currentExecutionId`,
-  `currentTenantId`, `currentUserId` and `currentBudget` in volatile fields that `DefaultAgentExecution` overwrites through `bindExecutionContext(...)` at the start
-  of each execution. Two executions running at once share them: the budget, the audit/ledger tags and the cache provenance of one can be attributed to the other
-  (*to confirm under concurrency: I did not run it, and an injected executor per execution might exist outside the code I read*).
-
-Consequence: adding `agentId` (or the Wayang `requireApproval` list) to that singleton would put another per-execution field into the same race, so one agent's
-allow-list or approval rule could be applied to another agent's call. I did not make that change. The sound shape is an immutable, per-execution wrapper
-(`ScopedToolExecutor(delegate, executionId, tenantId, userId, agentId, budget, constraints)`) created by `AgentExecutionService.create(...)`, which builds a full
-`PolicyEvaluationContext` and calls `ToolPolicyEvaluator.evaluate(PolicyEvaluationContext)` before delegating, with a test that runs two executions concurrently.
+* **Superseded (checked again on andalus `main`, December 2026).** The two findings written here earlier no longer hold: `DefaultAgentToolExecutor` has no
+  `currentExecutionId`/`currentTenantId`/`currentUserId`/`currentBudget` fields any more; it takes an immutable `AgentToolExecutionContext` per call (execution id,
+  correlation id, parent execution id, tenant, user, agent id, principal, roles, permissions, budgets, constraints, attributes) built by `AgentExecutionService`,
+  and it builds the policy context from it, so `agentId` and the tenant reach the governance policies. The per-agent tool allow-list is also in
+  (andalus-ai/andalus#263). What the tool sees of a run is `ToolContext` attributes (`andalus.execution.id`, `andalus.agent.id`, tenant, user, roles, plus the
+  agent's constraints and the caller's attributes).
+  What is still true: `ExecutionService.startAgent(...)` (what `AndalusAgentInvoker` calls) has no implementation in `andalus` or `andalus-framework`;
+  the runtime's entry is `AgentExecutionService.create(...)`. Nothing in this adapter can run an agent against the real runtime until that is bridged.
 That touches the execution kernel's constructors and lifecycle, so it wants the Andalus owners' agreement before code.
 
 ## Proposed split

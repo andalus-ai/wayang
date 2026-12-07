@@ -60,6 +60,8 @@ Read in `andalus-ai/andalus` at `c22ca8d` and `andalus-ai/andalus-framework` at 
 5. Studio picker and tests.
 6. Nested approval propagation.
 
+7. **Blocked, checked December 2026:** the Wayang-owned Andalus `Tool` (a `tech.kayys.andalus.tool.Tool` in `wayang-adapter-andalus`, which would need `andalus-tool` on the adapter's classpath and in the `andalus` CI job) is not started. Two reasons, both on the Andalus side: `ExecutionService.startAgent`, which `AndalusAgentInvoker` calls, has no implementation in `andalus` or `andalus-framework` (the runtime's entry is `AgentExecutionService.create(AgentDefinition, AgentRequest, ExecutionBudget, AgentCallerContext)`), so nothing could run the parent agent whose tool this would be; and a tool only learns its run from `ToolContext` (`andalus.execution.id`, caller attributes), so tying that to Wayang's run token needs an agreed way to pass a per-run attribute from the invoker to the tool, which is a question for the owners, not something to guess. Until the adapter is bridged to `AgentExecutionService`, agent tools run only on the embedded runtime (STANDALONE), which is where they are built and tested.
+
 ## Acceptance
 
 A parent agent can call a callee saved in another project in a STANDALONE release with no agent platform; a cyclic or approval-gated setup fails at validation, not at run time; the depth and budget limits hold under a callee that calls itself through a third agent.
