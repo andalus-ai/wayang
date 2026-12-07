@@ -18,18 +18,23 @@ class DefinitionTypeContract {
   final List<String> studioEngineIds;
 
   factory DefinitionTypeContract.fromJson(Map<String, dynamic> json) {
+    final apiVersion = json['apiVersion'];
+    final kind = json['kind'];
+    final legacyKind = json['legacyKind'];
     final schema = json['schema'];
     final engines = json['studioEngineIds'];
+    if (apiVersion is! String || kind is! String ||
+        (legacyKind != null && legacyKind is! String) ||
+        schema is! Map || engines is! List ||
+        engines.any((value) => value is! String)) {
+      throw const FormatException('Malformed trusted definition-type descriptor');
+    }
     return DefinitionTypeContract(
-      apiVersion: json['apiVersion'] as String,
-      kind: json['kind'] as String,
-      legacyKind: json['legacyKind'] as String?,
-      schema: schema is Map
-          ? schema.map((key, value) => MapEntry('$key', value))
-          : const {},
-      studioEngineIds: engines is List
-          ? engines.map((value) => '$value').toList(growable: false)
-          : const [],
+      apiVersion: apiVersion,
+      kind: kind,
+      legacyKind: legacyKind as String?,
+      schema: schema.map((key, value) => MapEntry('$key', value)),
+      studioEngineIds: engines.cast<String>().toList(growable: false),
     );
   }
 }
