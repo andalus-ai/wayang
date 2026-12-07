@@ -1,5 +1,4 @@
-/// A Calculator.
-class Calculator {
-  /// Returns [value] plus 1.
-  int addOne(int value) => value + 1;
-}
+/// Public API for Wayang's agent authoring capabilities.
+export 'mcp/mcp_host.dart';
+export 'mcp/mcp_models.dart';
+export 'mcp/mcp_screen.dart';
