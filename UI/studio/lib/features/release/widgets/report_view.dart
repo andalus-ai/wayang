@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../services/release_service.dart';
+import '../models/import_export.dart';
 import 'package:wds/components/badge.dart';
 
 /// The outcome of an import or template run: problems, warnings, what still needs setting up, and each item.
