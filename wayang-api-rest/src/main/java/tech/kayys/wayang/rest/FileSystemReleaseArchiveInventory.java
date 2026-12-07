@@ -87,7 +87,8 @@ public final class FileSystemReleaseArchiveInventory {
                 public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) {
                     if (!countEntry(file)) return FileVisitResult.TERMINATE;
                     if (attrs.isSymbolicLink() || !attrs.isRegularFile()) {
-                        addUnexpected(file, "Entry is not a regular file");
+                        findings.add(new Finding(relative(file), Classification.UNEXPECTED_ENTRY, null, null, 0,
+                                "Entry is not a regular file"));
                         return FileVisitResult.CONTINUE;
                     }
                     inspectObject(file, attrs.size());
