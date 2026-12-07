@@ -13,6 +13,13 @@ public interface TenantKnowledgeSchemaGovernanceStore {
     void publish(KnowledgeSchemaPublication publication);
 
     /**
+     * Atomically consumes one approved request and publishes its exact schema version.
+     * Implementations must verify the persisted request, digest, quorum and single-use invariant
+     * in the same transaction as publication and both audit events.
+     */
+    void publishApproved(KnowledgeSchemaPublication publication, KnowledgeSchemaApprovalRequest approval);
+
+    /**
      * Activates a published version if the current generation equals expectedGeneration.
      * A successful transition increments the generation and appends an event atomically.
      */
