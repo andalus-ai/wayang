@@ -49,6 +49,50 @@ The report includes totals by classification, scan start/end time, configured ro
 - **Operator-only:** expose through an administrative capability with audit logging. Do not make the inventory globally available through project-scoped release history or download APIs.
 - **No automatic repair:** even a seemingly obvious missing ledger row must not be inserted automatically; the original release transaction and ownership context may need investigation.
 
+
+## Initial filesystem inventory implementation
+
+The first code increment adds `FileSystemReleaseArchiveInventory` in `wayang-api-rest`. It is deliberately a storage-specific inventory primitive, not yet the complete M1.10.8 reconciliation service.
+
+Implemented behavior:
+
+- Walks the configured archive root without enabling symbolic-link traversal.
+- Recognizes only the existing two-level lowercase SHA-256 object layout.
+- Hashes actual file bytes and distinguishes valid objects from digest/path mismatches.
+- Reports unexpected paths and non-regular entries without opening them as archives.
+- Enforces maximum visited entries, per-object size and total bytes read; limit exhaustion sets `complete=false`.
+- Returns relative paths and immutable findings; it does not return archive bytes or mutate files.
+
+The scanner does not yet compare PostgreSQL ledger rows, detect missing referenced objects or orphan owner references, expose an operator endpoint, or enforce a wall-clock deadline. Those remain outstanding M1.10.8 work. Its report is not an atomic snapshot and must never be used as deletion authorization.
+
+
+## Initial PostgreSQL ledger inventory implementation
+
+The JDBC adapter `JdbcReleaseArchiveLedgerInventory` provides a bounded, read-only snapshot of archive object rows and owner references.
+
+- Reads object digests, creation times and reference counts from `wayang_release_archive_object` and `wayang_release_archive_reference`.
+- Resolves the currently supported `release` owner type against `wayang_release_record` using the same canonical tenant/project/release tuple used by the ownership ledger.
+- Distinguishes an owner type that can be checked from an owner that was checked but is missing. Other owner types are explicitly marked as not yet checkable rather than being falsely declared valid or orphaned.
+- Applies independent object and reference result limits. If an additional row exists beyond either limit, the scan fails explicitly instead of returning a truncated snapshot as complete.
+- Uses a read-only JDBC connection and rolls back the read transaction; it performs no ledger writes.
+
+This is a JDBC inventory primitive, not yet the combined filesystem/database reconciliation coordinator. It does not identify missing filesystem objects, validate file bytes, infer ownership for unsupported owner types, or expose an operator API. The snapshot is bounded but not a globally atomic snapshot with the filesystem.
+
+
+## Combined reconciliation coordinator
+
+`ReleaseArchiveReconciliationCoordinator` combines a JDBC ledger snapshot with a filesystem inventory and emits immutable classifications. It is a pure coordinator over the two read-only adapter results; it does not open connections or access files itself.
+
+The coordinator:
+
+- Classifies referenced and unreferenced ledger objects against the observed filesystem digest inventory.
+- Identifies valid/corrupt filesystem objects that have no ledger object row.
+- Preserves unexpected filesystem-entry findings.
+- Emits orphaned-owner-reference findings only for owner types whose lookup is explicitly supported and whose owner record is absent.
+- Emits `INDETERMINATE_LEDGER_OBJECT` instead of claiming an object is missing when the filesystem scan is incomplete.
+
+The coordinator is not yet an operator API or a scheduled job. The database snapshot and filesystem scan are separate observations and may describe different instants. Unsupported owner types are not declared healthy; they remain outside the current orphan-detection coverage. No repair, mutation or deletion operation exists in this increment.
+
 ## Future deletion gate
 
 M1.10.8 does not authorize garbage collection. A later GC increment must not delete an object merely because one report labels it unreferenced.

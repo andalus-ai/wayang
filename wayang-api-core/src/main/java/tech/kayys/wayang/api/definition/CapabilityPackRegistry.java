@@ -52,6 +52,12 @@ public final class CapabilityPackRegistry {
         return new CapabilityPackRegistry(List.of());
     }
 
+    /** Built-in BPMN capability pack, versioned with the built-in node descriptor contract. */
+    public static CapabilityPackRegistry builtins() {
+        return new CapabilityPackRegistry(List.of(new CapabilityPack("wayang-bpmn", "1.0.0",
+                BpmnNodeDescriptorAdapter.descriptors())));
+    }
+
     public static CapabilityPackRegistry fromProviders(Collection<? extends NodeDescriptorProvider> providers) {
         Objects.requireNonNull(providers, "providers");
         List<CapabilityPack> packs = new ArrayList<>();
@@ -93,7 +99,9 @@ public final class CapabilityPackRegistry {
         List<NodeDescriptorProvider> providers = new ArrayList<>();
         ServiceLoader.load(NodeDescriptorProvider.class, Objects.requireNonNull(classLoader, "classLoader"))
                 .forEach(providers::add);
-        return fromProviders(providers);
+        List<CapabilityPack> all = new ArrayList<>(builtins().packs());
+        all.addAll(fromProviders(providers).packs());
+        return new CapabilityPackRegistry(all);
     }
 
     public Optional<CapabilityPack> find(String id) {

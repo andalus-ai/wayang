@@ -13,7 +13,7 @@ import 'package:wds/components/wds_surface.dart';
 import 'package:wds/inspector.dart';
 import 'package:wds/show_toast.dart';
 
-import '../../../../../packages/wy_core/lib/repository/repository_provider.dart';
+import '../../../providers/repository_provider.dart';
 import '../../api/api_client.dart';
 import '../../projects/provider/project_provider.dart';
 import '../models/config_item.dart';

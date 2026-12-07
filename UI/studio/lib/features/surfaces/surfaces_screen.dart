@@ -1,7 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:wds/wds.dart';
 
 import '../api/api_client.dart';
+import '../studio/platform.dart';
+import '../../providers/navigation_provider.dart';
+import '../../providers/repository_provider.dart';
+import 'models/surface_action.dart';
+import 'models/surface_check.dart';
 import 'models/surface_helper.dart';
 import 'surface_view.dart';
 
@@ -194,12 +200,13 @@ class _SurfacesScreenState extends ConsumerState<SurfacesScreen> {
 
   Widget _result(SurfaceCheck? check) {
     if (_error != null) return WdsFieldMessage(message: _error!);
-    if (check == null)
+    if (check == null) {
       return const WdsEmptyState(
           icon: Icons.preview_outlined,
           title: 'Nothing to preview',
           description:
               'Choose a sample or paste a surface definition, then run server validation.');
+    }
     if (!check.ok || check.surface == null) {
       return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         const WdsFieldMessage(message: 'The server refused this surface.'),

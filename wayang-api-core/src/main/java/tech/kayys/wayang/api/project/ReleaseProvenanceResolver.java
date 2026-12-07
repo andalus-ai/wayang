@@ -1,0 +1,232 @@
+package tech.kayys.wayang.api.project;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
+
+import tech.kayys.wayang.api.WayangApi;
+import tech.kayys.wayang.api.definition.CapabilityPackRegistry;
+import tech.kayys.wayang.api.definition.DefinitionKind;
+import tech.kayys.wayang.api.definition.DefinitionTypeDescriptor;
+import tech.kayys.wayang.api.definition.EngineAdapterDescriptor;
+import tech.kayys.wayang.api.definition.EngineAdapterRegistry;
+import tech.kayys.wayang.api.definition.NodeDescriptor;
+import tech.kayys.wayang.api.definition.NodeDescriptorRegistry;
+import tech.kayys.wayang.api.definition.Studio;
+
+/**
+ * Resolves workspace document requirements against trusted server-side
+ * definition, capability-pack, node-descriptor and engine-adapter registries.
+ *
+ * <p>Bundle-supplied provenance is never used as authority. This resolver
+ * replaces the export scaffold from the current server registries and writes
+ * only stable identities and exact versions into the release bundle.</p>
+ */
+public final class ReleaseProvenanceResolver {
+
+    private ReleaseProvenanceResolver() {
+    }
+
+    public static void resolve(Map<String, Object> bundle, WayangApi api,
+            CapabilityPackRegistry capabilityPacks, NodeDescriptorRegistry nodeDescriptors,
+            EngineAdapterRegistry engineAdapters) {
+        java.util.Objects.requireNonNull(bundle, "bundle");
+        java.util.Objects.requireNonNull(api, "api");
+        java.util.Objects.requireNonNull(capabilityPacks, "capabilityPacks");
+        java.util.Objects.requireNonNull(nodeDescriptors, "nodeDescriptors");
+        java.util.Objects.requireNonNull(engineAdapters, "engineAdapters");
+
+        Map<String, CapabilityPackRegistry.CapabilityPack> packs = new TreeMap<>();
+        Map<String, NodeDescriptor> nodes = new TreeMap<>();
+        Map<String, EngineAdapterDescriptor> adapters = new TreeMap<>();
+        Set<String> runtimeComponents = new TreeSet<>();
+        List<Map<String, Object>> definitionRequirements = new ArrayList<>();
+
+        for (Object raw : list(bundle.get("definitions"), "definitions")) {
+            if (!(raw instanceof Map<?, ?> entry)
+                    || !(entry.get("kind") instanceof String kindName)
+                    || !(entry.get("document") instanceof Map<?, ?> document)) {
+                throw new IllegalArgumentException("A workspace definition is malformed during provenance resolution");
+            }
+            DefinitionKind kind;
+            try {
+                kind = DefinitionKind.parse(kindName);
+            } catch (RuntimeException e) {
+                throw new IllegalArgumentException("Unknown workspace definition kind '" + kindName + "'");
+            }
+            DefinitionTypeDescriptor type = api.definitionType(kind)
+                    .orElseThrow(() -> new IllegalArgumentException("No trusted definition descriptor for " + kind));
+            RequirementInventory local = new RequirementInventory();
+            collectEngineAdapters(type, engineAdapters, adapters, runtimeComponents, local);
+            if (kind == DefinitionKind.PROCESS) {
+                collectLegacyProcessNodes(document.get("elements"), nodeDescriptors, capabilityPacks, packs, nodes, runtimeComponents, local);
+            }
+            definitionRequirements.add(local.document(kind.name() + ":" + String.valueOf(entry.get("id"))));
+        }
+
+        for (Object raw : list(bundle.get("typedDefinitions"), "typedDefinitions")) {
+            if (!(raw instanceof Map<?, ?> entry)
+                    || !(entry.get("apiVersion") instanceof String apiVersion)
+                    || !(entry.get("document") instanceof Map<?, ?> document)) {
+                throw new IllegalArgumentException("A typed workspace definition is malformed during provenance resolution");
+            }
+            DefinitionTypeDescriptor type = api.definitionType(apiVersion)
+                    .orElseThrow(() -> new IllegalArgumentException("Definition type '" + apiVersion + "' is not registered on this server"));
+            if (!(entry.get("id") instanceof String definitionId) || definitionId.isBlank()) {
+                throw new IllegalArgumentException("Typed definition '" + apiVersion + "' has no stable id");
+            }
+            Object documentId = document.get("id");
+            if (documentId != null && !definitionId.equals(String.valueOf(documentId))) {
+                throw new IllegalArgumentException("Typed definition '" + apiVersion + ":" + definitionId
+                        + "' document id does not match its published selector");
+            }
+            @SuppressWarnings("unchecked")
+            Map<String, Object> executable = Studio.executable((Map<String, Object>) document);
+            List<String> schemaErrors = type.validate(executable);
+            if (!schemaErrors.isEmpty()) {
+                throw new IllegalArgumentException("Typed definition '" + apiVersion + ":" + definitionId
+                        + "' no longer satisfies its trusted schema: " + schemaErrors);
+            }
+            RequirementInventory local = new RequirementInventory();
+            collectEngineAdapters(type, engineAdapters, adapters, runtimeComponents, local);
+            collectTypedNodes(document.get("nodes"), nodeDescriptors, capabilityPacks, packs, nodes, runtimeComponents, local, true);
+            collectTypedNodes(document.get("elements"), nodeDescriptors, capabilityPacks, packs, nodes, runtimeComponents, local, false);
+            definitionRequirements.add(local.document(apiVersion + ":" + String.valueOf(entry.get("id"))));
+        }
+
+        definitionRequirements.sort(java.util.Comparator.comparing(item -> String.valueOf(item.get("selector"))));
+
+        List<Map<String, Object>> packEntries = packs.values().stream()
+                .map(pack -> Map.<String, Object>of("id", pack.id(), "version", pack.version())).toList();
+        List<Map<String, Object>> nodeEntries = nodes.values().stream()
+                .map(node -> {
+                    CapabilityPackRegistry.CapabilityPack pack = packs.get(node.capabilityPack());
+                    return Map.<String, Object>of("typeId", node.typeId(),
+                            "descriptorVersion", node.descriptorVersion(),
+                            "capabilityPack", pack.id(), "capabilityPackVersion", pack.version());
+                }).toList();
+        List<Map<String, Object>> adapterEntries = adapters.values().stream()
+                .map(adapter -> Map.<String, Object>of("id", adapter.id(), "version", adapter.version())).toList();
+
+        Map<String, Object> provenance = new LinkedHashMap<>();
+        provenance.put("inventoryStatus", packEntries.isEmpty() && nodeEntries.isEmpty() && adapterEntries.isEmpty()
+                ? "not-resolved" : "resolved");
+        provenance.put("capabilityPacks", packEntries);
+        provenance.put("nodeDescriptors", nodeEntries);
+        provenance.put("engineAdapters", adapterEntries);
+        provenance.put("definitionRequirements", definitionRequirements);
+        bundle.put("provenance", provenance);
+
+        Map<String, Object> requires = new LinkedHashMap<>();
+        if (bundle.get("requires") instanceof Map<?, ?> existing) {
+            existing.forEach((key, value) -> requires.put(String.valueOf(key), value));
+        }
+        requires.put("runtimeComponents", List.copyOf(runtimeComponents));
+        bundle.put("requires", requires);
+    }
+
+    private static void collectEngineAdapters(DefinitionTypeDescriptor type, EngineAdapterRegistry registry,
+            Map<String, EngineAdapterDescriptor> adapters, Set<String> runtimeComponents, RequirementInventory local) {
+        for (String engineId : type.engineIds()) {
+            List<EngineAdapterDescriptor> matches = registry.forEngineId(engineId);
+            if (matches.isEmpty()) {
+                throw new IllegalArgumentException("Definition type '" + type.apiVersion()
+                        + "' declares engine '" + engineId + "' but no trusted engine adapter is installed");
+            }
+            if (matches.size() != 1) {
+                throw new IllegalArgumentException("Engine '" + engineId + "' resolves to multiple trusted adapters: "
+                        + matches.stream().map(EngineAdapterDescriptor::id).toList());
+            }
+            EngineAdapterDescriptor adapter = matches.getFirst();
+            EngineAdapterDescriptor previous = adapters.putIfAbsent(adapter.id(), adapter);
+            if (previous != null && !previous.version().equals(adapter.version())) {
+                throw new IllegalArgumentException("Conflicting versions for engine adapter '" + adapter.id() + "'");
+            }
+            runtimeComponents.addAll(adapter.requiredRuntimeComponents());
+            local.engineAdapterIds.add(adapter.id());
+            local.componentRoots.addAll(adapter.requiredRuntimeComponents());
+        }
+    }
+
+    private static void collectLegacyProcessNodes(Object rawElements, NodeDescriptorRegistry nodes,
+            CapabilityPackRegistry packs, Map<String, CapabilityPackRegistry.CapabilityPack> packEntries,
+            Map<String, NodeDescriptor> nodeEntries, Set<String> runtimeComponents, RequirementInventory local) {
+        if (!(rawElements instanceof List<?> elements)) {
+            throw new IllegalArgumentException("A process definition has no element list for node provenance resolution");
+        }
+        for (Object raw : elements) {
+            if (!(raw instanceof Map<?, ?> element) || !(element.get("type") instanceof String type)) {
+                throw new IllegalArgumentException("A process contains an element without a legacy node type");
+            }
+            addNode(nodes.requireLegacyType(type.toUpperCase(java.util.Locale.ROOT)), packs, packEntries, nodeEntries, runtimeComponents, local);
+        }
+    }
+
+    private static void collectTypedNodes(Object rawNodes, NodeDescriptorRegistry nodes,
+            CapabilityPackRegistry packs, Map<String, CapabilityPackRegistry.CapabilityPack> packEntries,
+            Map<String, NodeDescriptor> nodeEntries, Set<String> runtimeComponents, RequirementInventory local, boolean strict) {
+        if (rawNodes == null) return;
+        if (!(rawNodes instanceof List<?> values)) {
+            if (strict) throw new IllegalArgumentException("Typed definition nodes must be an array");
+            return;
+        }
+        for (Object raw : values) {
+            if (!(raw instanceof Map<?, ?> node)) {
+                if (strict) throw new IllegalArgumentException("A typed definition node must be an object");
+                continue;
+            }
+            Object typeId = node.get("typeId");
+            if (typeId == null) continue; // arbitrary domain nodes are not Wayang node contributions
+            if (!(typeId instanceof String id) || id.isBlank()) {
+                throw new IllegalArgumentException("A typed definition node typeId must be a non-empty string");
+            }
+            addNode(nodes.require(id), packs, packEntries, nodeEntries, runtimeComponents, local);
+        }
+    }
+
+    private static void addNode(NodeDescriptor node, CapabilityPackRegistry packs,
+            Map<String, CapabilityPackRegistry.CapabilityPack> packEntries, Map<String, NodeDescriptor> nodeEntries,
+            Set<String> runtimeComponents, RequirementInventory local) {
+        CapabilityPackRegistry.CapabilityPack pack = packs.find(node.capabilityPack())
+                .orElseThrow(() -> new IllegalArgumentException("Node '" + node.typeId()
+                        + "' belongs to capability pack '" + node.capabilityPack() + "' which is not installed"));
+        if (pack.version() == null) {
+            throw new IllegalArgumentException("Capability pack '" + pack.id() + "' has no exact version declaration");
+        }
+        if (pack.nodeDescriptors().stream().noneMatch(candidate -> candidate.typeId().equals(node.typeId())
+                && candidate.descriptorVersion().equals(node.descriptorVersion()))) {
+            throw new IllegalArgumentException("Node descriptor '" + node.typeId()
+                    + "' is not owned by the trusted capability-pack version '" + pack.version() + "'");
+        }
+        packEntries.put(pack.id(), pack);
+        nodeEntries.put(node.typeId(), node);
+        runtimeComponents.addAll(node.requiredRuntimeComponents());
+        local.nodeTypeIds.add(node.typeId());
+        local.componentRoots.addAll(node.requiredRuntimeComponents());
+    }
+
+    private static final class RequirementInventory {
+        private final Set<String> nodeTypeIds = new TreeSet<>();
+        private final Set<String> engineAdapterIds = new TreeSet<>();
+        private final Set<String> componentRoots = new TreeSet<>();
+
+        private Map<String, Object> document(String selector) {
+            Map<String, Object> entry = new LinkedHashMap<>();
+            entry.put("selector", selector);
+            entry.put("nodeTypeIds", List.copyOf(nodeTypeIds));
+            entry.put("engineAdapterIds", List.copyOf(engineAdapterIds));
+            entry.put("componentRoots", List.copyOf(componentRoots));
+            return entry;
+        }
+    }
+
+    private static List<?> list(Object value, String field) {
+        if (value == null) return List.of();
+        if (value instanceof List<?> list) return list;
+        throw new IllegalArgumentException("Workspace " + field + " must be an array");
+    }
+}

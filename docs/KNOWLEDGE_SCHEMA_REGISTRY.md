@@ -180,3 +180,23 @@ The provider-neutral wayang-rag module now defines an explicit approval-request 
 TenantKnowledgeSchemaApprovalStore is the persistence contract. InMemoryTenantKnowledgeSchemaApprovalStore is a bounded, synchronized reference implementation for tests and local development only. It is not durable or distributed. KnowledgeSchemaApprovalService verifies that the exact schema version exists in the tenant registry and computes the content fingerprint before creating a request.
 
 This phase does not yet provide a PostgreSQL adapter, REST endpoints/permission codes, durable append-only approval-event history, or an atomic approval-to-publication operation. An approved request is not itself a publication and cannot activate a schema. Those controls must be implemented before this lifecycle is exposed as production governance. The next increment should add transactional PostgreSQL persistence and immutable decision/revocation/expiry events; a later integration must make publication conditional on the exact approved request and digest in one transaction.
+
+
+## Phase 13O — Durable PostgreSQL approval store
+
+`JdbcTenantKnowledgeSchemaApprovalStore` implements `TenantKnowledgeSchemaApprovalStore` in `wayang-store-jdbc`. `JdbcSchema.apply(dataSource)` applies `wayang/schema-knowledge-schema-approval.sql` after the tenant schema registry and governance tables.
+
+The adapter persists:
+- Approval request identity, exact tenant/schema/version, schema content digest, requester, reason, quorum, creation/expiry and status.
+- One immutable decision per actor, enforced by the composite primary key `(tenant_id, request_id, actor)`.
+- Append-only request, decision, expiry and revocation lifecycle events, ordered by a database sequence.
+
+Each decision/revoke/expiry operation locks the tenant/request row with `SELECT ... FOR UPDATE`. The decision row, request status transition and audit event commit in one transaction. Concurrent approvers therefore observe the same serialized status; once quorum is reached, later decisions cannot change the result. An identical retry by an actor returns the already-recorded state; a conflicting retry is rejected.
+
+Creation verifies that the supplied digest exactly matches `content_sha256` on the tenant's immutable schema registry row, in the same transaction. `KnowledgeSchemaFingerprint` is the shared canonical JSON SHA-256 implementation used by the registry and approval service. A request cannot be created with a forged digest, an unregistered tenant/schema version, a pre-approved status or pre-populated decisions. Request creation and its first audit event are atomic.
+
+The adapter is tenant-scoped storage, not an authorization system. API callers must continue deriving tenant and actor from authenticated server-side context. The event table is append-only through this adapter; production database roles should deny direct UPDATE/DELETE on decision and event tables.
+
+Integration tests use `WAYANG_TEST_JDBC_URL` and cover persistence across adapter instances, digest matching, tenant isolation, requester separation, idempotent decision retries, quorum under concurrent approvers, expiry and audit history. If the variable is absent, the tests return without opening a database; run them against an isolated PostgreSQL instance to verify database behavior.
+
+This phase does not expose REST endpoints and does not yet make publication conditional on approval in one transaction. The next phase must atomically consume an approved request while publishing the exact schema version and rechecking the exact digest; a status check followed by a separate publication call is not sufficient.

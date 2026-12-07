@@ -81,6 +81,20 @@ public final class WayangApi {
         return mode;
     }
 
+    /** Trusted server-side definition descriptor lookup; imported bundle metadata is never used to register types. */
+    public Optional<tech.kayys.wayang.api.definition.DefinitionTypeDescriptor> definitionType(String apiVersion) {
+        return definitionTypes.find(apiVersion);
+    }
+
+    public Optional<tech.kayys.wayang.api.definition.DefinitionTypeDescriptor> definitionType(DefinitionKind legacyKind) {
+        return definitionTypes.find(legacyKind);
+    }
+
+    public List<tech.kayys.wayang.api.definition.DefinitionTypeDescriptor> definitionTypes() {
+        return definitionTypes.descriptors();
+    }
+
+
     private void requireExecution() {
         if (!mode.executes()) {
             throw new ApiException(ApiException.Code.CONFLICT,
@@ -119,21 +133,54 @@ public final class WayangApi {
 
     public WayangApi(DefinitionStore store, ProjectStore projects, RunEngine engine, WaitRegistry waits, EventBus bus,
             Clock clock) {
+        this(store, projects, engine, waits, bus, clock,
+                tech.kayys.wayang.api.definition.DefinitionTypeRegistry.load());
+    }
+
+    /** Explicit registry injection for embedded deployments and deterministic extension tests. */
+    public WayangApi(DefinitionStore store, ProjectStore projects, RunEngine engine, WaitRegistry waits, EventBus bus,
+            Clock clock, tech.kayys.wayang.api.definition.DefinitionTypeRegistry definitionTypes) {
         this.store = store;
         this.projects = projects;
         this.engine = engine;
         this.waits = waits;
         this.bus = bus;
         this.clock = clock;
-        this.definitionTypes = tech.kayys.wayang.api.definition.DefinitionTypeRegistry.load();
+        this.definitionTypes = java.util.Objects.requireNonNull(definitionTypes, "definitionTypes");
     }
 
     // ------------------------------------------------------------- definitions
 
-    /**
-     * Saves a document using its canonical, registered apiVersion. This path
-     * supports extension-defined document types without expanding DefinitionKind.
-     */
+    /** Registered extension definition types; built-in legacy kinds remain on the enum API. */
+    public List<tech.kayys.wayang.api.definition.DefinitionTypeDescriptor> extensionDefinitionTypes() {
+        return definitionTypes.descriptors().stream().filter(d -> d.legacyKind() == null).toList();
+    }
+
+    /** Validate an extension document during workspace dry-run without persisting it. */
+    public List<String> validateTypedDocument(Principal p, String apiVersion, String id, Map<String, Object> doc) {
+        requireAnywhere(p, Permission.DEFINITION_WRITE);
+        var descriptor = definitionTypes.find(apiVersion)
+                .filter(d -> d.legacyKind() == null)
+                .orElseThrow(() -> ApiException.badRequest("Unknown extension definition apiVersion '" + apiVersion + "'"));
+        if (doc == null) throw ApiException.badRequest("Missing document");
+        checkId(id);
+        Object documentId = doc.get("id");
+        if (documentId != null && !id.equals(String.valueOf(documentId))) {
+            throw ApiException.badRequest("Document id '" + documentId + "' does not match path id '" + id + "'");
+        }
+        Map<String, Object> copy = new LinkedHashMap<>(doc);
+        copy.put("id", id);
+        checkSize(copy);
+        Studio.check(copy);
+        validateAgentPackageDependencies(copy);
+        String projectId = Studio.projectId(copy);
+        requireIn(p, Permission.DEFINITION_WRITE, projectId);
+        if (projectId != null && projects.get(p.tenantId(), projectId).isEmpty()) {
+            throw ApiException.badRequest("Unknown project '" + projectId + "'");
+        }
+        return descriptor.validate(Studio.executable(copy));
+    }
+
     public StoredDefinition saveTypedDraft(Principal p, String apiVersion, String id, Map<String, Object> doc,
             Long expectedRevision) {
         requireAnywhere(p, Permission.DEFINITION_WRITE);
