@@ -64,4 +64,4 @@ Errors name the template and line, never a value. Values are data: a `{{` inside
    - A release built with overrides says so: `release.json` gets `templateOverrides` (template name to SHA-256), only for the overrides this release actually used.
    - Not checked: what an override's text does once deployed (an operator's Dockerfile can do anything); that is the operator's responsibility, as with any file they ship.
 
-Generated projects are still never built with Maven by this repository's tests (they are compile-checked only); that is unchanged.
+The Java a release generates is compiled by `GeneratedSourcesCompileTest` (STANDALONE and SERVICE, every variant) against the Wayang modules; the Gamelan sources are not compiled by any test, and no test builds a whole generated project (pom, resources, packaging). Nothing here runs a generated release.
