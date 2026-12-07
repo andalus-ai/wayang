@@ -1,12 +1,53 @@
+import 'dart:convert';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:wds/components/icon_button.dart';
-import 'package:wds/components/page_header.dart';
-import 'package:wds/components/wds_button.dart';
+import 'package:wy_core/wy_core.dart';
+import 'package:wds/wds.dart';
+
+import 'mcp_edit.dart';
+import 'mcp_host.dart';
+import 'mcp_models.dart';
+
+String _mcpErrorText(Object error) => error.toString();
+
+Map<String, dynamic>? _parseMcpJsonObject(String source) {
+  try {
+    final value = jsonDecode(source);
+    return value is Map ? Map<String, dynamic>.from(value) : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+Future<bool> _confirmMcpAction(
+  BuildContext context, {
+  required String title,
+  required String message,
+  required String confirmLabel,
+}) async =>
+    await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(title),
+        content: Text(message),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(confirmLabel),
+          ),
+        ],
+      ),
+    ) ??
+    false;
 
 final mcpServersProvider = FutureProvider.autoDispose<List<McpServerInfo>>(
-  (ref) => ref.watch(repositoryProvider).listMcpServers(),
+  (ref) => ref.watch(mcpHostProvider).listServers(),
 );
 
 /// MCP servers generated from an OpenAPI / Swagger document. Any MCP client can use the endpoint; workflows call a tool
@@ -56,8 +97,8 @@ class _McpScreenState extends ConsumerState<McpScreen> {
             child: servers.when(
               loading: () => const LoadingView(),
               error: (e, _) => ErrorView(
-                message: errText(e),
-                needsSettings: needsSettings(e),
+                message: _mcpErrorText(e),
+                onPressed: () {},
                 onRetry: () => ref.invalidate(mcpServersProvider),
               ),
               data: (list) => list.isEmpty
@@ -193,7 +234,7 @@ class _ServerCard extends ConsumerWidget {
               if (s.sourceUrl != null && s.sourceUrl!.isNotEmpty)
                 OutlinedButton.icon(
                   onPressed: () async {
-                    final confirmed = await showConfirmDialog(
+                    final confirmed = await _confirmMcpAction(
                       context,
                       title: 'Re-import ${s.id} from its OpenAPI URL?',
                       message:
@@ -214,7 +255,7 @@ class _ServerCard extends ConsumerWidget {
                       }
                     } catch (e) {
                       if (context.mounted) {
-                        showToast(context, errText(e), isError: true);
+                        showToast(context, _mcpErrorText(e), isError: true);
                       }
                     }
                   },
@@ -229,11 +270,10 @@ class _ServerCard extends ConsumerWidget {
                     title: 'Delete ${s.id}?',
                     message: 'Clients using its endpoint will stop working.',
                     confirmLabel: 'Delete',
-                    destructive: true,
                   );
                   if (!ok) return;
                   try {
-                    await ref.read(repositoryProvider).deleteMcpServer(s.id);
+                    await ref.read(mcpHostProvider).deleteServer(s.id);
                     ref.invalidate(mcpServersProvider);
                   } catch (e) {
                     if (context.mounted) {
@@ -263,8 +303,8 @@ class _ToolList extends ConsumerStatefulWidget {
 
 class _ToolListState extends ConsumerState<_ToolList> {
   late final Future<McpServerInfo> _future = ref
-      .read(repositoryProvider)
-      .getMcpServer(widget.id);
+      .read(mcpHostProvider)
+      .getServer(widget.id);
 
   @override
   Widget build(BuildContext context) {
@@ -581,7 +621,7 @@ class _ImportDialogState extends ConsumerState<_ImportDialog> {
   ];
 
   Map<String, dynamic>? _request() {
-    final headers = tryParseJsonObject(_headers.text);
+    final headers = _parseMcpJsonObject(_headers.text);
     if (headers == null) {
       setState(
         () => _error = 'Headers must be a JSON object, e.g. {"Authorization": "Bearer \${secret:PETS_TOKEN}"}',
@@ -629,12 +669,12 @@ class _ImportDialogState extends ConsumerState<_ImportDialog> {
       _error = null;
     });
     try {
-      final repo = ref.read(repositoryProvider);
+      final host = ref.read(mcpHostProvider);
       if (create) {
-        await repo.createMcpServer(_id.text.trim(), req);
+        await host.createServer(_id.text.trim(), req);
         if (mounted) Navigator.pop(context, true);
       } else {
-        final p = await repo.previewMcpServer(req);
+        final p = await host.previewServer(req);
         if (mounted) setState(() => _preview = p);
       }
     } catch (e) {
