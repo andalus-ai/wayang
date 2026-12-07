@@ -20,6 +20,7 @@ import tech.kayys.wayang.rag.InMemoryTenantKnowledgeSchemaApprovalStore;
 import tech.kayys.wayang.rag.KnowledgeSchemaApprovalDecision;
 import tech.kayys.wayang.rag.KnowledgeSchemaApprovalPolicy;
 import tech.kayys.wayang.rag.KnowledgeSchemaApprovalService;
+import tech.kayys.wayang.rag.KnowledgeSchemaApprovalRequest;
 import tech.kayys.wayang.rag.KnowledgeSchema;
 import tech.kayys.wayang.rag.KnowledgeSchemaGovernanceService;
 import tech.kayys.wayang.rag.TenantKnowledgeSchemaRegistry;
