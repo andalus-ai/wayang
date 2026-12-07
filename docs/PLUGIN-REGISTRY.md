@@ -17,3 +17,7 @@ The bounded version-range evaluator supports exact versions, `*`, caret (`^`), t
 ## Deliberate boundaries
 
 This increment does not install/remove artifacts, parse manifests from disk, verify publisher identity/signatures, evaluate runtime compatibility expressions, grant permissions, load classes, hot-upgrade plugins, or launch workers. Those require explicit trust, lifecycle, and deployment boundaries. The catalog is an input to a later release compiler, not proof that a plugin is safe to execute.
+
+## Manifest compatibility
+
+The JVM runtime manifest and Flutter Studio capability manifest are distinct contracts. The current JVM schema requires a non-empty component inventory and the Java record has a stable nine-field constructor. Before evolving it to typed contributions, read the [Plugin Manifest v1 Compatibility Baseline](architecture/PLUGIN-MANIFEST-V1-COMPATIBILITY.md). The baseline pins current behavior and clarifies that the JSON Schema is not currently wired to a runtime manifest parser or validator.
