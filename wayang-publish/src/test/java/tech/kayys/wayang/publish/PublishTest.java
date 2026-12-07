@@ -141,6 +141,10 @@ class PublishTest {
         assertEquals(List.of("acme.storage/read"), typedGraphEntry.get("nodeTypeIds"));
         assertEquals(List.of("acme.workflow.adapter"), typedGraphEntry.get("engineAdapterIds"));
         assertTrue(((List<?>) dependencyGraph.get("definitionRoots")).contains("wayang.agent.invoke"));
+        Map<?, ?> artifactLock = (Map<?, ?>) Json.read(text(generated, "src/main/resources/wayang/artifact-lock.json"));
+        assertTrue(((List<?>) artifactLock.get("roots")).contains("wayang-agent"));
+        assertTrue(((List<?>) artifactLock.get("artifacts")).stream()
+                .anyMatch(artifact -> "wayang-agent".equals(((Map<?, ?>) artifact).get("artifactId"))));
     }
 
     @Test
