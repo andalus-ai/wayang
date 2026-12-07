@@ -45,6 +45,7 @@ public final class ReleaseProvenanceResolver {
         Map<String, NodeDescriptor> nodes = new TreeMap<>();
         Map<String, EngineAdapterDescriptor> adapters = new TreeMap<>();
         Set<String> runtimeComponents = new TreeSet<>();
+        List<Map<String, Object>> definitionRequirements = new ArrayList<>();
 
         for (Object raw : list(bundle.get("definitions"), "definitions")) {
             if (!(raw instanceof Map<?, ?> entry)
@@ -60,10 +61,12 @@ public final class ReleaseProvenanceResolver {
             }
             DefinitionTypeDescriptor type = api.definitionType(kind)
                     .orElseThrow(() -> new IllegalArgumentException("No trusted definition descriptor for " + kind));
-            collectEngineAdapters(type, engineAdapters, adapters, runtimeComponents);
+            RequirementInventory local = new RequirementInventory();
+            collectEngineAdapters(type, engineAdapters, adapters, runtimeComponents, local);
             if (kind == DefinitionKind.PROCESS) {
-                collectLegacyProcessNodes(document.get("elements"), nodeDescriptors, capabilityPacks, packs, nodes, runtimeComponents);
+                collectLegacyProcessNodes(document.get("elements"), nodeDescriptors, capabilityPacks, packs, nodes, runtimeComponents, local);
             }
+            definitionRequirements.add(local.document(kind.name() + ":" + String.valueOf(entry.get("id"))));
         }
 
         for (Object raw : list(bundle.get("typedDefinitions"), "typedDefinitions")) {
@@ -74,9 +77,11 @@ public final class ReleaseProvenanceResolver {
             }
             DefinitionTypeDescriptor type = api.definitionType(apiVersion)
                     .orElseThrow(() -> new IllegalArgumentException("Definition type '" + apiVersion + "' is not registered on this server"));
-            collectEngineAdapters(type, engineAdapters, adapters, runtimeComponents);
-            collectTypedNodes(document.get("nodes"), nodeDescriptors, capabilityPacks, packs, nodes, runtimeComponents);
-            collectTypedNodes(document.get("elements"), nodeDescriptors, capabilityPacks, packs, nodes, runtimeComponents);
+            RequirementInventory local = new RequirementInventory();
+            collectEngineAdapters(type, engineAdapters, adapters, runtimeComponents, local);
+            collectTypedNodes(document.get("nodes"), nodeDescriptors, capabilityPacks, packs, nodes, runtimeComponents, local);
+            collectTypedNodes(document.get("elements"), nodeDescriptors, capabilityPacks, packs, nodes, runtimeComponents, local);
+            definitionRequirements.add(local.document(apiVersion + ":" + String.valueOf(entry.get("id"))));
         }
 
         List<Map<String, Object>> packEntries = packs.values().stream()
@@ -97,6 +102,7 @@ public final class ReleaseProvenanceResolver {
         provenance.put("capabilityPacks", packEntries);
         provenance.put("nodeDescriptors", nodeEntries);
         provenance.put("engineAdapters", adapterEntries);
+        provenance.put("definitionRequirements", definitionRequirements);
         bundle.put("provenance", provenance);
 
         Map<String, Object> requires = new LinkedHashMap<>();
@@ -108,7 +114,7 @@ public final class ReleaseProvenanceResolver {
     }
 
     private static void collectEngineAdapters(DefinitionTypeDescriptor type, EngineAdapterRegistry registry,
-            Map<String, EngineAdapterDescriptor> adapters, Set<String> runtimeComponents) {
+            Map<String, EngineAdapterDescriptor> adapters, Set<String> runtimeComponents, RequirementInventory local) {
         for (String engineId : type.engineIds()) {
             List<EngineAdapterDescriptor> matches = registry.forEngineId(engineId);
             if (matches.isEmpty()) {
@@ -125,12 +131,14 @@ public final class ReleaseProvenanceResolver {
                 throw new IllegalArgumentException("Conflicting versions for engine adapter '" + adapter.id() + "'");
             }
             runtimeComponents.addAll(adapter.requiredRuntimeComponents());
+            local.engineAdapterIds.add(adapter.id());
+            local.componentRoots.addAll(adapter.requiredRuntimeComponents());
         }
     }
 
     private static void collectLegacyProcessNodes(Object rawElements, NodeDescriptorRegistry nodes,
             CapabilityPackRegistry packs, Map<String, CapabilityPackRegistry.CapabilityPack> packEntries,
-            Map<String, NodeDescriptor> nodeEntries, Set<String> runtimeComponents) {
+            Map<String, NodeDescriptor> nodeEntries, Set<String> runtimeComponents, RequirementInventory local) {
         if (!(rawElements instanceof List<?> elements)) {
             throw new IllegalArgumentException("A process definition has no element list for node provenance resolution");
         }
@@ -138,13 +146,13 @@ public final class ReleaseProvenanceResolver {
             if (!(raw instanceof Map<?, ?> element) || !(element.get("type") instanceof String type)) {
                 throw new IllegalArgumentException("A process contains an element without a legacy node type");
             }
-            addNode(nodes.requireLegacyType(type.toUpperCase(java.util.Locale.ROOT)), packs, packEntries, nodeEntries, runtimeComponents);
+            addNode(nodes.requireLegacyType(type.toUpperCase(java.util.Locale.ROOT)), packs, packEntries, nodeEntries, runtimeComponents, local);
         }
     }
 
     private static void collectTypedNodes(Object rawNodes, NodeDescriptorRegistry nodes,
             CapabilityPackRegistry packs, Map<String, CapabilityPackRegistry.CapabilityPack> packEntries,
-            Map<String, NodeDescriptor> nodeEntries, Set<String> runtimeComponents) {
+            Map<String, NodeDescriptor> nodeEntries, Set<String> runtimeComponents, RequirementInventory local) {
         if (rawNodes == null) return;
         if (!(rawNodes instanceof List<?> values)) {
             throw new IllegalArgumentException("Typed definition nodes/elements must be an array");
@@ -158,13 +166,13 @@ public final class ReleaseProvenanceResolver {
             if (!(typeId instanceof String id) || id.isBlank()) {
                 throw new IllegalArgumentException("A typed definition node typeId must be a non-empty string");
             }
-            addNode(nodes.require(id), packs, packEntries, nodeEntries, runtimeComponents);
+            addNode(nodes.require(id), packs, packEntries, nodeEntries, runtimeComponents, local);
         }
     }
 
     private static void addNode(NodeDescriptor node, CapabilityPackRegistry packs,
             Map<String, CapabilityPackRegistry.CapabilityPack> packEntries, Map<String, NodeDescriptor> nodeEntries,
-            Set<String> runtimeComponents) {
+            Set<String> runtimeComponents, RequirementInventory local) {
         CapabilityPackRegistry.CapabilityPack pack = packs.find(node.capabilityPack())
                 .orElseThrow(() -> new IllegalArgumentException("Node '" + node.typeId()
                         + "' belongs to capability pack '" + node.capabilityPack() + "' which is not installed"));
@@ -179,6 +187,23 @@ public final class ReleaseProvenanceResolver {
         packEntries.put(pack.id(), pack);
         nodeEntries.put(node.typeId(), node);
         runtimeComponents.addAll(node.requiredRuntimeComponents());
+        local.nodeTypeIds.add(node.typeId());
+        local.componentRoots.addAll(node.requiredRuntimeComponents());
+    }
+
+    private static final class RequirementInventory {
+        private final Set<String> nodeTypeIds = new TreeSet<>();
+        private final Set<String> engineAdapterIds = new TreeSet<>();
+        private final Set<String> componentRoots = new TreeSet<>();
+
+        private Map<String, Object> document(String selector) {
+            Map<String, Object> entry = new LinkedHashMap<>();
+            entry.put("selector", selector);
+            entry.put("nodeTypeIds", List.copyOf(nodeTypeIds));
+            entry.put("engineAdapterIds", List.copyOf(engineAdapterIds));
+            entry.put("componentRoots", List.copyOf(componentRoots));
+            return entry;
+        }
     }
 
     private static List<?> list(Object value, String field) {
