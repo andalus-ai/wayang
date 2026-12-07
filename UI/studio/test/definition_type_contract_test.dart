@@ -17,7 +17,7 @@ void main() {
           documentKind: 'wayang.process/v1',
         ),
       ],
-      engineIds: ['wayang.bpmn'],
+      studioEngineIds: ['wayang.bpmn'],
     );
 
     test('accepts a Studio contribution matching the trusted server catalog', () {
@@ -104,12 +104,12 @@ void main() {
         'kind': 'Process',
         'legacyKind': 'PROCESS',
         'schema': {'type': 'object'},
-        'engineIds': ['wayang.bpmn'],
+        'studioEngineIds': ['wayang.bpmn'],
       });
 
       expect(descriptor.apiVersion, 'wayang.process/v1');
       expect(descriptor.legacyKind, 'PROCESS');
-      expect(descriptor.engineIds, ['wayang.bpmn']);
+      expect(descriptor.studioEngineIds, ['wayang.bpmn']);
       expect(descriptor.schema, {'type': 'object'});
     });
   });
