@@ -82,8 +82,13 @@ public class KnowledgeSchemaGovernanceResource {
         Principal principal = require(Permission.KNOWLEDGE_SCHEMA_PUBLISH);
         if (request == null) throw ApiException.badRequest("publication body is required");
         try {
-            return governance.service().publish(principal.tenantId(), schemaId, version,
-                    request.compatibilityBaseVersion(), principal.userId(), request.reason());
+            if (request.approvalRequestId() == null || request.approvalRequestId().isBlank()) {
+                throw ApiException.badRequest("approvalRequestId is required; schema publication requires an approved request");
+            }
+            var approval = governance.approvalService().find(principal.tenantId(), request.approvalRequestId())
+                    .orElseThrow(() -> ApiException.notFound("Knowledge schema approval request"));
+            return governance.service().publishApproved(principal.tenantId(), schemaId, version,
+                    request.compatibilityBaseVersion(), principal.userId(), request.reason(), approval);
         } catch (RagException e) {
             throw conflict(e);
         }
@@ -157,7 +162,10 @@ public class KnowledgeSchemaGovernanceResource {
             Map<String, RelationshipTypeDefinition> relationshipTypes) {
     }
 
-    public record PublishRequest(String compatibilityBaseVersion, String reason) {
+    public record PublishRequest(String compatibilityBaseVersion, String reason, String approvalRequestId) {
+        public PublishRequest(String compatibilityBaseVersion, String reason) {
+            this(compatibilityBaseVersion, reason, null);
+        }
     }
 
     public record TransitionRequest(long expectedGeneration, String reason) {
