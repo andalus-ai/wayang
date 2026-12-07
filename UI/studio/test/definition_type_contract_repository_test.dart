@@ -60,4 +60,52 @@ void main() {
     expect(requests.single.method, 'GET');
     expect(requests.single.url.path, '/api/v1/catalog/definition-types');
   });
+  test('publish refuses to publish when the server lacks the Studio engine contract', () async {
+    final requests = <http.Request>[];
+    final client = MockClient((request) async {
+      requests.add(request);
+      return http.Response(
+        jsonEncode([
+          {
+            'apiVersion': 'wayang.process/v1',
+            'kind': 'Process',
+            'schema': {'type': 'object'},
+            'studioEngineIds': [],
+          },
+        ]),
+        200,
+        headers: {'content-type': 'application/json'},
+      );
+    });
+    const manifest = StudioCapabilityManifest(
+      id: 'bpmn',
+      version: '1.0.0',
+      name: 'BPMN',
+      description: 'Process authoring',
+      contributions: [
+        StudioCapabilityContribution(
+          id: 'bpmn.editor',
+          kind: StudioContributionKind.editor,
+          version: '1.0.0',
+          documentKind: 'wayang.process/v1',
+        ),
+      ],
+      engineIds: ['wayang.bpmn'],
+    );
+    final repository = WayangRepository(
+      ApiClient(const ApiConfig(baseUrl: 'https://wayang.example'), client: client),
+      capabilityManifests: const [manifest],
+    );
+
+    await expectLater(
+      repository.publish(DefinitionKind.process, 'orders'),
+      throwsA(isA<WayangApiException>()
+          .having((error) => error.code, 'code', 'STUDIO_CONTRACT_MISMATCH')),
+    );
+
+    expect(requests, hasLength(1));
+    expect(requests.single.method, 'GET');
+    expect(requests.single.url.path, '/api/v1/catalog/definition-types');
+  });
+
 }
