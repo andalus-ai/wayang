@@ -7,3 +7,4 @@ export 'plugins/capability_manifest.dart';
 export 'plugins/mode_registry.dart';
 export 'plugins/plugin.dart';
 export 'host/host_services.dart';
+export 'host/required_host_provider.dart';

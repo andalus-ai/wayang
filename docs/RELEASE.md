@@ -1,5 +1,7 @@
 # From design to release
 
+> Architecture navigation: see the [Wayang Architecture Documentation Map](architecture/README.md) for the authoritative Studio lifecycle, plugin composition, module ownership, release-resolution and implementation-audit documents.
+
 Wayang is a low-code application generator with two distinct phases.
 
 1. **Studio authoring/design:** the integrated authoring environment provides the complete supported design-time capability catalog across its Studio realms: editors, schemas, validators, palettes, connector catalogs, preview/test tools, templates and compiler/release tooling. It can be packaged as one monolithic Studio application. This is intentionally a superset of any one project's eventual runtime dependencies.
