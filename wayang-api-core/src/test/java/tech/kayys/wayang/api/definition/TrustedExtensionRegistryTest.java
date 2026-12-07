@@ -74,7 +74,7 @@ class TrustedExtensionRegistryTest {
                 "1.0.0", "acme-engine", "acme-engine",
                 List.of("acme.runtime.worker", "wayang.bpmn.control-flow"));
         assertEquals(List.of("acme.runtime.worker", "wayang.bpmn.control-flow"),
-                adapter.requiredRuntimeComponents());
+                adapter.requiredRuntimeComponents(), "runtime component roots are canonicalized");
     }
 
     @Test
@@ -91,8 +91,9 @@ class TrustedExtensionRegistryTest {
         EngineAdapterRegistry registry = EngineAdapterRegistry.fromProviders(List.of(provider));
 
         assertEquals(adapter, registry.require("acme.engine.adapter", "1.4.0"));
-        assertEquals(List.of("wayang.bpmn.control-flow", "acme.runtime.worker"),
-                registry.require("acme.engine.adapter", "1.4.0").requiredRuntimeComponents());
+        assertEquals(List.of("acme.runtime.worker", "wayang.bpmn.control-flow"),
+                registry.require("acme.engine.adapter", "1.4.0").requiredRuntimeComponents(),
+                "runtime component roots are canonicalized");
         assertThrows(EngineAdapterRegistry.ResolutionException.class,
                 () -> registry.require("acme.engine.adapter", "1.3.0"));
         assertThrows(EngineAdapterRegistry.ResolutionException.class,

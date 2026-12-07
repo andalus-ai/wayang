@@ -113,6 +113,8 @@ for navigation, dock tabs and capability manifests.
   authorization system. Plugin installation, trust, activation and access
   control remain separate host/platform responsibilities.
 
+Studio registers feature host adapters through [the host composition boundary](design-system/docs/studio-host-composition.md).
+
 Feature plugins own their capability-specific host interfaces and DTOs.
 `wy_plugin_core` supplies only cross-cutting UI host services and the
 `requiredHostProvider<T>` composition primitive. See

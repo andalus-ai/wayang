@@ -78,6 +78,76 @@ class PublishTest {
     // ------------------------------------------------------------------ what is generated
 
     @Test
+    @SuppressWarnings("unchecked")
+    void typedWorkspaceDefinitionsArePreservedInTheGeneratedRelease() {
+        Map<String, Object> source = (Map<String, Object>) Json.read(bundle(false, false, "Typed"));
+        source.put("formatVersion", 2);
+        source.put("typedDefinitions", List.of(Map.of(
+                "apiVersion", "acme.invoice/v1",
+                "id", "invoice-100",
+                "publishedVersion", 3,
+                "document", Map.of("id", "invoice-100", "invoiceNumber", "INV-100"))));
+
+        var generated = Publisher.generate(Json.write(source), OPTS);
+        assertTrue(generated.files().containsKey("src/main/resources/wayang/typed-definitions.json"));
+        Map<?, ?> typed = (Map<?, ?>) Json.read(text(generated, "src/main/resources/wayang/typed-definitions.json"));
+        assertEquals("wayang.typed-definitions", typed.get("format"));
+        Map<?, ?> definition = (Map<?, ?>) ((List<?>) typed.get("definitions")).get(0);
+        assertEquals("acme.invoice/v1", definition.get("apiVersion"));
+        assertEquals("INV-100", ((Map<?, ?>) definition.get("document")).get("invoiceNumber"));
+
+        Map<?, ?> manifest = (Map<?, ?>) Json.read(text(generated, "src/main/resources/wayang/release-manifest.json"));
+        Map<?, ?> sourceManifest = (Map<?, ?>) manifest.get("source");
+        Map<?, ?> typedIdentity = (Map<?, ?>) ((List<?>) sourceManifest.get("typedDefinitions")).get(0);
+        assertEquals("acme.invoice/v1", typedIdentity.get("apiVersion"));
+        assertEquals(3, ((Number) typedIdentity.get("publishedVersion")).intValue());
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void trustedRuntimeComponentRequirementsEnterTheComponentAndArtifactLocks() {
+        Map<String, Object> source = (Map<String, Object>) Json.read(bundle(false, false, "Runtime roots"));
+        source.put("formatVersion", 2);
+        source.put("typedDefinitions", List.of(Map.of(
+                "apiVersion", "acme.invoice/v1", "id", "invoice-100", "publishedVersion", 2,
+                "document", Map.of("nodes", List.of(Map.of("typeId", "acme.storage/read"))))));
+        Map<String, Object> requires = new LinkedHashMap<>((Map<String, Object>) source.get("requires"));
+        requires.put("runtimeComponents", List.of("wayang.agent.invoke"));
+        source.put("requires", requires);
+        source.put("provenance", Map.of(
+                "inventoryStatus", "resolved",
+                "capabilityPacks", List.of(Map.of("id", "acme-storage", "version", "2.1.0")),
+                "nodeDescriptors", List.of(Map.of("typeId", "acme.storage/read", "descriptorVersion", "1.2.0",
+                        "capabilityPack", "acme-storage", "capabilityPackVersion", "2.1.0")),
+                "engineAdapters", List.of(Map.of("id", "acme.workflow.adapter", "version", "1.4.0")),
+                "definitionRequirements", List.of(
+                        Map.of("selector", "PROCESS:report", "nodeTypeIds", List.of(),
+                                "engineAdapterIds", List.of(), "componentRoots", List.of()),
+                        Map.of("selector", "acme.invoice/v1:invoice-100",
+                        "nodeTypeIds", List.of("acme.storage/read"),
+                        "engineAdapterIds", List.of("acme.workflow.adapter"),
+                        "componentRoots", List.of("wayang.agent.invoke")))));
+        var generated = Publisher.generate(Json.write(source), OPTS);
+
+        Map<?, ?> componentLock = (Map<?, ?>) Json.read(text(generated, "src/main/resources/wayang/component-lock.json"));
+        assertTrue(((List<?>) componentLock.get("roots")).contains("wayang.agent.invoke"));
+        assertTrue(((List<?>) componentLock.get("components")).stream()
+                .anyMatch(component -> "wayang.agent.invoke".equals(((Map<?, ?>) component).get("id"))));
+        Map<?, ?> dependencyGraph = (Map<?, ?>) Json.read(text(generated, "src/main/resources/wayang/project-dependency-graph.json"));
+        assertTrue(dependencyGraph.containsKey("components"));
+        Map<?, ?> typedGraphEntry = (Map<?, ?>) ((List<?>) dependencyGraph.get("typedDefinitions")).get(0);
+        assertEquals("acme.invoice/v1", typedGraphEntry.get("apiVersion"));
+        assertEquals(List.of("wayang.agent.invoke"), typedGraphEntry.get("componentRoots"));
+        assertEquals(List.of("acme.storage/read"), typedGraphEntry.get("nodeTypeIds"));
+        assertEquals(List.of("acme.workflow.adapter"), typedGraphEntry.get("engineAdapterIds"));
+        assertTrue(((List<?>) dependencyGraph.get("definitionRoots")).contains("wayang.agent.invoke"));
+        Map<?, ?> artifactLock = (Map<?, ?>) Json.read(text(generated, "src/main/resources/wayang/artifact-lock.json"));
+        assertTrue(((List<?>) artifactLock.get("roots")).contains("wayang-agent"));
+        assertTrue(((List<?>) artifactLock.get("artifacts")).stream()
+                .anyMatch(artifact -> "wayang-agent".equals(((Map<?, ?>) artifact).get("artifactId"))));
+    }
+
+    @Test
     void aConnectorFreeReleaseDependsOnTheEmbeddedRuntimeAlone() {
         var p = Publisher.generate(bundle(false, false, "Plain"), OPTS);
         String pom = text(p, "pom.xml");
@@ -125,7 +195,7 @@ class PublishTest {
         assertEquals("report", sourceDefinition.get("id"));
         assertEquals(4, ((Number) sourceDefinition.get("publishedVersion")).intValue());
         assertEquals(List.of("API_TOKEN"), manifest.get("requiredSecretRefs"));
-        assertEquals("not-carried-by-wayang.workspace/v1",
+        assertEquals("not-carried-by-legacy-wayang.workspace/v1",
                 ((Map<?, ?>) manifest.get("unresolvedContractInputs")).get("capabilityPackVersions"));
         assertTrue(manifest.get("sha256") instanceof String digest && digest.matches("[0-9a-f]{64}"));
         assertFalse(text(p, "src/main/resources/wayang/release-manifest.json").contains("Bearer abc"));
@@ -175,7 +245,7 @@ class PublishTest {
                 "inventoryStatus", "resolved",
                 "capabilityPacks", List.of(Map.of("id", "acme.agent", "version", "1.2.0")),
                 "nodeDescriptors", List.of(Map.of("typeId", "wayang.agent/chat", "descriptorVersion", "2.1.0",
-                        "capabilityPack", "agent", "capabilityPackVersion", "1.2.0")),
+                        "capabilityPack", "acme.agent", "capabilityPackVersion", "1.2.0")),
                 "engineAdapters", List.of(Map.of("id", "andalus.gamelan", "version", "0.9.0"))));
         var generated = Publisher.generate(Json.write(source), OPTS);
         Map<?, ?> manifest = (Map<?, ?>) Json.read(text(generated, "src/main/resources/wayang/release-manifest.json"));

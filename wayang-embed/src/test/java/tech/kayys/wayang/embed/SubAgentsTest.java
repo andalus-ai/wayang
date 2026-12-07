@@ -411,6 +411,36 @@ class SubAgentsTest {
     }
 
     @Test
+    void theOperatorsLimitsComeFromTheEnvironmentAndABadOneRefusesToStart() {
+        agent("a", 60);
+        // defaults when unset or blank
+        assertNotNull(SubAgents.of(agents, k -> null));
+        assertNotNull(SubAgents.of(agents, k -> " "));
+        // a depth of 1 allows exactly one callee
+        agent("b", 60);
+        next.put("a", "a");
+        var inner = new ArrayList<String>();
+        SubAgents one = SubAgents.of(agents, k -> k.equals("WAYANG_SUBAGENTS_MAX_DEPTH") ? "1" : null);
+        String out = String.valueOf(one.guard((spec, in) -> {
+            inner.add(spec.id());
+            try {
+                return one.connector().call(withRun(Map.of("agent", "a"), in), Map.of("prompt", "p"));
+            } catch (RuntimeException e) {
+                return Map.of("output", e.getMessage());
+            }
+        }).invoke(agents.get("a"), Map.of()).get("output"));
+        assertEquals(List.of("a", "a"), inner);
+        assertTrue(out.contains("depth limit of 1"), out);
+        for (String bad : new String[] { "0", "-1", "6", "abc", "1.5", "99999999999" }) {
+            var e = assertThrows(IllegalStateException.class, () -> SubAgents.of(agents, k -> k.equals("WAYANG_SUBAGENTS_MAX_DEPTH") ? bad : null), bad);
+            assertTrue(e.getMessage().contains("WAYANG_SUBAGENTS_MAX_DEPTH") && e.getMessage().contains("1 to 5"), e.getMessage());
+            assertFalse(e.getMessage().contains(bad) && bad.length() > 6, "the value is not echoed");
+        }
+        assertThrows(IllegalStateException.class, () -> SubAgents.of(agents, k -> k.equals("WAYANG_SUBAGENTS_MAX_CALLS") ? "1001" : null));
+        assertThrows(IllegalStateException.class, () -> SubAgents.of(agents, k -> k.equals("WAYANG_SUBAGENTS_MAX_TOOL_CALLS") ? "0" : null));
+    }
+
+    @Test
     void aFailingCalleeIsReportedToTheParentWithItsMessageAndTheParentGoesOn() {
         agent("a", 60);
         agent("b", 60);

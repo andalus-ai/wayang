@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import '../../models/wayang.dart' show asList, asMap;
+import 'package:wy_core/utils/utils.dart';
 
 /// One node of a test run: how it ended (COMPLETED, SKIPPED, WAITING, FAILED) and what it added to the run.
 class TestStep {

@@ -26,6 +26,9 @@ public final class InMemoryTenantKnowledgeSchemaApprovalStore implements TenantK
     @Override
     public synchronized void create(KnowledgeSchemaApprovalRequest request) {
         if (request == null) throw new RagException("approval request is required");
+        if (request.status() != KnowledgeSchemaApprovalRequest.Status.PENDING || !request.decisions().isEmpty()) {
+            throw new RagException("new approval requests must start pending without decisions");
+        }
         Key key = new Key(request.tenantId(), request.requestId());
         KnowledgeSchemaApprovalRequest existing = requests.get(key);
         if (existing != null) {
@@ -62,6 +65,13 @@ public final class InMemoryTenantKnowledgeSchemaApprovalStore implements TenantK
         String by = required(actor, "actor");
         if (outcome == null) throw new RagException("decision outcome is required");
         if (at == null) throw new RagException("decision time is required");
+        if (by.equals(current.requestedBy())) throw new RagException("requester cannot approve or reject their own request");
+        Optional<KnowledgeSchemaApprovalDecision> prior = current.decisions().stream()
+                .filter(d -> d.actor().equals(by)).findFirst();
+        if (prior.isPresent()) {
+            if (prior.get().outcome() == outcome && prior.get().reason().equals(required(reason, "reason"))) return current;
+            throw new RagException("an approval decision is immutable");
+        }
         if (current.status() == KnowledgeSchemaApprovalRequest.Status.PENDING && !at.isBefore(current.expiresAt())) {
             KnowledgeSchemaApprovalRequest expired = replace(current, KnowledgeSchemaApprovalRequest.Status.EXPIRED, current.decisions());
             requests.put(key, expired);
@@ -72,13 +82,6 @@ public final class InMemoryTenantKnowledgeSchemaApprovalStore implements TenantK
         }
         if (current.status() != KnowledgeSchemaApprovalRequest.Status.PENDING) {
             throw new RagException("approval request is no longer pending");
-        }
-        if (by.equals(current.requestedBy())) throw new RagException("requester cannot approve or reject their own request");
-        Optional<KnowledgeSchemaApprovalDecision> prior = current.decisions().stream()
-                .filter(d -> d.actor().equals(by)).findFirst();
-        if (prior.isPresent()) {
-            if (prior.get().outcome() == outcome && prior.get().reason().equals(required(reason, "reason"))) return current;
-            throw new RagException("an approval decision is immutable");
         }
         KnowledgeSchemaApprovalDecision decision = new KnowledgeSchemaApprovalDecision(by, outcome, reason, at);
         List<KnowledgeSchemaApprovalDecision> decisions = new ArrayList<>(current.decisions());
@@ -107,6 +110,9 @@ public final class InMemoryTenantKnowledgeSchemaApprovalStore implements TenantK
         if (current.status() == KnowledgeSchemaApprovalRequest.Status.PENDING && !at.isBefore(current.expiresAt())) {
             KnowledgeSchemaApprovalRequest expired = replace(current, KnowledgeSchemaApprovalRequest.Status.EXPIRED, current.decisions());
             requests.put(key, expired);
+            append(key, new KnowledgeSchemaApprovalEvent(expired.tenantId(), expired.requestId(),
+                    KnowledgeSchemaApprovalEvent.Type.EXPIRED, "system", "approval request expired", null,
+                    expired.status(), at));
             return expired;
         }
         if (current.status() != KnowledgeSchemaApprovalRequest.Status.PENDING
