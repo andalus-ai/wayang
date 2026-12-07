@@ -67,7 +67,8 @@ class ReleaseProvenanceResolverTest {
         bundle.put("typedDefinitions", List.of(Map.of(
                 "apiVersion", "acme.invoice/v1",
                 "id", "invoice-100",
-                "document", Map.of("nodes", List.of(Map.of("typeId", "acme.storage/read"))))));
+                "document", Map.of("invoiceNumber", "INV-100",
+                        "nodes", List.of(Map.of("typeId", "acme.storage/read"))))));
         bundle.put("requires", Map.of("secrets", List.of(), "config", List.of()));
 
         ReleaseProvenanceResolver.resolve(bundle, api, packs, nodes, adapters);
