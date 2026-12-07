@@ -13,7 +13,7 @@ final feedbackKindFilterProvider = StateProvider<String?>((ref) => null);
 
 final feedbackListProvider = FutureProvider.autoDispose<List<FeedbackItem>>(
   (ref) => ref
-      .watch(repositoryProvider)
+      .watch(feedbackHostProvider)
       .listFeedback(kind: ref.watch(feedbackKindFilterProvider)),
 );
 
@@ -56,7 +56,7 @@ class FeedbackScreen extends ConsumerWidget {
           onPressed: () async {
             try {
               final csv = await ref
-                  .read(repositoryProvider)
+                  .read(feedbackHostProvider)
                   .exportFeedbackCsv(kind: filter);
               await Clipboard.setData(ClipboardData(text: csv));
               if (context.mounted) {
@@ -67,7 +67,7 @@ class FeedbackScreen extends ConsumerWidget {
               }
             } catch (e) {
               if (context.mounted) {
-                showToast(context, errText(e), isError: true);
+                showToast(context, e.toString(), isError: true);
               }
             }
           },
@@ -251,13 +251,13 @@ class _FeedbackCard extends ConsumerWidget {
                 onPressed: () async {
                   try {
                     await ref
-                        .read(repositoryProvider)
+                        .read(feedbackHostProvider)
                         .setFeedbackStatus(item.id, done: !item.isDone);
                     ref.invalidate(feedbackListProvider);
                     ref.invalidate(feedbackSummaryProvider);
                   } catch (e) {
                     if (context.mounted)
-                      showToast(context, errText(e), isError: true);
+                      showToast(context, e.toString(), isError: true);
                   }
                 },
               ),
