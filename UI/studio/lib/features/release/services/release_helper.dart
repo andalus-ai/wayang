@@ -75,6 +75,7 @@ String releaseDownloadCommand(
   final escapedBody = body.replaceAll("'", "'\\''");
   return "curl -sS -X POST '$base/api/v1/projects/$projectId/release' -H \"Authorization: Bearer \\$WAYANG_TOKEN\" "
       "-H 'Content-Type: application/json' -d '" + escapedBody + "' -o '" + zipName + "'";
+}
 
 /// Parameters of the assistant templates, checked before sending (the server checks again).
 String? assistantFieldProblem(String field, String value) {
