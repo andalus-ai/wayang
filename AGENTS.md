@@ -252,3 +252,8 @@ Before changing extension composition, connector reuse, package resolution, rele
 - Preserve target-specific loading constraints: Quarkus/native extensions are packaged at build time; arbitrary JVM class hot-loading is not implied; Flutter AOT UI code is not an arbitrary runtime-loadable plugin. Prefer declarative UI contributions or include executable UI packages during application build/assembly.
 - Reuse the existing WayangExtension, PluginManifest, registries, component lock, artifact lock and publisher. Do not create a parallel plugin manager, dependency resolver or release manifest.
 - When proposing a profile, state its artifact contents, external prerequisites, operational guarantees, startup/runtime footprint implications and verification evidence. A profile name alone does not prove minimality, HA, scaling or cloud-native support.
+
+
+## Extension-to-release contract audit
+
+Before changing PluginManifest, PluginRegistry, ComponentRegistry, ComponentLockfile, ReleaseArtifactCatalog, Publisher, generated release locks or deployment targets, read [Extension and Release Contract Audit](docs/architecture/EXTENSION-RELEASE-CONTRACT-AUDIT.md). It records the inspected current contracts, their actual integration gaps, compatibility constraints and required verification gates. Reuse the existing package/component/artifact resolution seams; do not create a parallel resolver or claim a runtime is minimal without checking the effective generated dependency graph.
