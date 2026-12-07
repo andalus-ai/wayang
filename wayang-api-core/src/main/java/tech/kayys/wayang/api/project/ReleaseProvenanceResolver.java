@@ -17,6 +17,9 @@ import tech.kayys.wayang.api.definition.EngineAdapterRegistry;
 import tech.kayys.wayang.api.definition.NodeDescriptor;
 import tech.kayys.wayang.api.definition.NodeDescriptorRegistry;
 import tech.kayys.wayang.api.definition.Studio;
+import tech.kayys.wayang.api.definition.WorkspaceReleaseDependencyResolver;
+import tech.kayys.wayang.runtime.ComponentRegistry;
+import tech.kayys.wayang.runtime.Profile;
 
 /**
  * Resolves workspace document requirements against trusted server-side
@@ -34,11 +37,20 @@ public final class ReleaseProvenanceResolver {
     public static void resolve(Map<String, Object> bundle, WayangApi api,
             CapabilityPackRegistry capabilityPacks, NodeDescriptorRegistry nodeDescriptors,
             EngineAdapterRegistry engineAdapters) {
+        resolve(bundle, api, capabilityPacks, nodeDescriptors, engineAdapters,
+                ComponentRegistry.standard(Profile.FULL));
+    }
+
+    /** Resolves the same domain inventory against the target profile's trusted runtime component catalog. */
+    public static void resolve(Map<String, Object> bundle, WayangApi api,
+            CapabilityPackRegistry capabilityPacks, NodeDescriptorRegistry nodeDescriptors,
+            EngineAdapterRegistry engineAdapters, ComponentRegistry components) {
         java.util.Objects.requireNonNull(bundle, "bundle");
         java.util.Objects.requireNonNull(api, "api");
         java.util.Objects.requireNonNull(capabilityPacks, "capabilityPacks");
         java.util.Objects.requireNonNull(nodeDescriptors, "nodeDescriptors");
         java.util.Objects.requireNonNull(engineAdapters, "engineAdapters");
+        java.util.Objects.requireNonNull(components, "components");
 
         Map<String, CapabilityPackRegistry.CapabilityPack> packs = new TreeMap<>();
         Map<String, NodeDescriptor> nodes = new TreeMap<>();
@@ -99,6 +111,21 @@ public final class ReleaseProvenanceResolver {
         }
 
         definitionRequirements.sort(java.util.Comparator.comparing(item -> String.valueOf(item.get("selector"))));
+
+        // The shared resolver is the single authority for exact trusted versions and profile-aware
+        // component closure. Domain extraction above supplies requirements; it does not decide
+        // whether a target runtime can actually provide them.
+        List<WorkspaceReleaseDependencyResolver.NodeRequirement> nodeRequirements = nodes.values().stream()
+                .map(node -> {
+                    CapabilityPackRegistry.CapabilityPack pack = packs.get(node.capabilityPack());
+                    return new WorkspaceReleaseDependencyResolver.NodeRequirement(node.typeId(),
+                            node.descriptorVersion(), pack.id(), pack.version());
+                }).toList();
+        List<WorkspaceReleaseDependencyResolver.AdapterRequirement> adapterRequirements = adapters.values().stream()
+                .map(adapter -> new WorkspaceReleaseDependencyResolver.AdapterRequirement(
+                        adapter.id(), adapter.version())).toList();
+        new WorkspaceReleaseDependencyResolver(nodeDescriptors, capabilityPacks, engineAdapters, components)
+                .resolve(nodeRequirements, adapterRequirements, runtimeComponents);
 
         List<Map<String, Object>> packEntries = packs.values().stream()
                 .map(pack -> Map.<String, Object>of("id", pack.id(), "version", pack.version())).toList();

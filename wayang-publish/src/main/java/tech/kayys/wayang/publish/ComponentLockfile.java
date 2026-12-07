@@ -33,6 +33,9 @@ final class ComponentLockfile {
     static Result create(ReleaseBundle bundle, Profile profile, Extensions extensions, Set<String> connectorNames) {
         ComponentRegistry registry = ComponentRegistry.standard(profile, extensions);
         TreeSet<String> roots = new TreeSet<>();
+        // Trusted node/engine-adapter requirements were extracted by the design server.
+        // Include them in the same profile-filtered closure as BPMN and connector roots.
+        roots.addAll(bundle.requiredRuntimeComponents());
         for (ReleaseBundle.Definition definition : bundle.definitions()) {
             if (!"PROCESS".equals(definition.kind())) continue;
             Object rawElements = definition.document().get("elements");

@@ -7,6 +7,9 @@ import tech.kayys.wayang.api.WayangApi;
 import tech.kayys.wayang.api.definition.CapabilityPackRegistry;
 import tech.kayys.wayang.api.definition.EngineAdapterRegistry;
 import tech.kayys.wayang.api.definition.NodeDescriptorRegistry;
+import tech.kayys.wayang.runtime.ComponentRegistry;
+import tech.kayys.wayang.runtime.Extensions;
+import tech.kayys.wayang.runtime.Profile;
 import tech.kayys.wayang.agent.AgentPackageArtifactCatalog;
 import tech.kayys.wayang.agent.AgentPackageDependencyDeclaration;
 import tech.kayys.wayang.agent.AgentPackageReleaseDependencyResolver;
@@ -164,17 +167,19 @@ public final class ReleaseService {
         Project project = api.getProject(p, projectId);
         Map<String, Object> bundle = workspace.export(p, projectId, true, true);
         resolveAgentPackageDependencies(p, projectId, bundle);
-        try {
-            ReleaseProvenanceResolver.resolve(bundle, api, capabilityPacks, nodeDescriptors, engineAdapters);
-            workspace.refreshIntegrity(bundle);
-        } catch (IllegalArgumentException e) {
-            throw ApiException.badRequest("Release extension provenance resolution failed: " + e.getMessage());
-        }
         ReleaseOptions o;
         try {
             o = ReleaseOptions.of(options, defaultArtifact(project.name()), wayangVersion);
         } catch (IllegalArgumentException e) {
             throw ApiException.badRequest(e.getMessage());
+        }
+        try {
+            Profile profile = Profile.parse(o.profile());
+            ComponentRegistry components = ComponentRegistry.standard(profile, Extensions.load(profile));
+            ReleaseProvenanceResolver.resolve(bundle, api, capabilityPacks, nodeDescriptors, engineAdapters, components);
+            workspace.refreshIntegrity(bundle);
+        } catch (IllegalArgumentException e) {
+            throw ApiException.badRequest("Release extension provenance resolution failed: " + e.getMessage());
         }
         Publisher.Project gen;
         try {
