@@ -158,7 +158,7 @@ public final class WorkspaceService {
         }
         if (!unmatched.isEmpty()) {
             throw new ApiException(ApiException.Code.VALIDATION_FAILED,
-                    "Nothing in this project matches these selectors (use kind:id, for example process:orders)", new ArrayList<>(unmatched));
+                    "Nothing in this project matches these selectors (use kind:id for built-ins or apiVersion:id for extension types)", new ArrayList<>(unmatched));
         }
         if (!unpublished.isEmpty()) {
             throw new ApiException(ApiException.Code.VALIDATION_FAILED,
