@@ -183,7 +183,16 @@ class ReleaseServiceTest {
         assertTrue(bundle.contains("poll1") && bundle.contains("hook1"), "enabled triggers are part of a release");
         assertFalse(bundle.contains("off1"), "a switched-off trigger is not");
         assertFalse(bundle.contains("secretHash"), "no hash of the design-time webhook secret");
-        assertFalse(bundle.contains("projectId") || bundle.contains(pid), "nothing ties it to this server");
+        Map<?, ?> exportedWorkspace = (Map<?, ?>) tech.kayys.wayang.runtime.json.Json.read(bundle);
+        assertFalse(exportedWorkspace.containsKey("studio"), "editor-only project metadata is not carried");
+        Map<?, ?> provenance = (Map<?, ?>) exportedWorkspace.get("provenance");
+        assertEquals("acme", provenance.get("sourceTenantId"));
+        assertEquals(pid, provenance.get("sourceProjectId"),
+                "source identity is retained only as informational provenance");
+        List<?> exportedDefinitions = (List<?>) exportedWorkspace.get("definitions");
+        assertTrue(exportedDefinitions.stream().allMatch(raw -> raw instanceof Map<?, ?> definition
+                && definition.get("document") instanceof Map<?, ?> document && !document.containsKey("studio")),
+                "published executable definitions do not carry Studio project metadata");
         assertTrue(bundle.contains("unpublished changes") && bundle.contains("orders"), "the newer draft is reported");
         assertTrue(files.get("pom.xml").contains("<groupId>com.shop</groupId>"));
         assertTrue(files.get("pom.xml").contains("wayang-connectors"));

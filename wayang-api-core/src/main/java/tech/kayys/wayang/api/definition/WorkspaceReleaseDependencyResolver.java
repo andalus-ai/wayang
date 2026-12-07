@@ -30,7 +30,16 @@ public final class WorkspaceReleaseDependencyResolver {
    packIds.add(p.id()); rn.add(new ResolvedNode(d.typeId(),d.descriptorVersion(),p.id(),p.version()));
   }
   if(runtimeRoots!=null) runtimeRoots.stream().filter(Objects::nonNull).map(String::trim).filter(x->!x.isEmpty()).forEach(roots::add);
-  for(var r:as.values()) { var a=adapters.require(r.id(),r.version()); ra.add(new ResolvedAdapter(a.id(),a.version())); roots.addAll(a.requiredRuntimeComponents()); }
+  for(var r:as.values()) {
+   EngineAdapterDescriptor a;
+   try {
+    a=adapters.require(r.id(),r.version());
+   } catch (EngineAdapterRegistry.ResolutionException e) {
+    throw new ResolutionException(e.getMessage());
+   }
+   ra.add(new ResolvedAdapter(a.id(),a.version()));
+   roots.addAll(a.requiredRuntimeComponents());
+  }
   List<ResolvedComponent> closure=components.resolve(roots).stream().map(c->new ResolvedComponent(c.id(),c.version())).toList();
   return new Resolution(List.copyOf(packIds),rn.stream().sorted(Comparator.comparing(ResolvedNode::typeId)).toList(),ra.stream().sorted(Comparator.comparing(ResolvedAdapter::id)).toList(),closure);
  }
