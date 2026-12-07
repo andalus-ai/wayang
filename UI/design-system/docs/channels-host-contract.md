@@ -22,4 +22,8 @@ tenant isolation and permission checks.
 
 The port is an integration seam, not a sandbox or authorization boundary.
 Missing host composition throws immediately rather than silently returning
-empty data or no-op behavior.
+empty data or no-op behavior. The provider uses the shared
+`requiredHostProvider` factory from `wy_plugin_core`.
+
+For the common missing-host, supplied-host and typed-boundary test pattern,
+see [Plugin host contract testing](plugin-host-contract-testing.md).

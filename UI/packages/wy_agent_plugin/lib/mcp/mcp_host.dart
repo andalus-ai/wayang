@@ -1,4 +1,5 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:wy_plugin_core/wy_plugin_core.dart'
+    show requiredHostProvider;
 
 import 'mcp_models.dart';
 
@@ -15,6 +16,4 @@ abstract interface class McpHost {
   Future<void> deleteServer(String id);
 }
 
-final mcpHostProvider = Provider<McpHost>((ref) {
-  throw StateError('McpHost was not supplied by the containing application.');
-});
+final mcpHostProvider = requiredHostProvider<McpHost>('McpHost');
