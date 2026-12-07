@@ -77,8 +77,8 @@ public final class ReleaseProvenanceResolver {
                     .orElseThrow(() -> new IllegalArgumentException("Definition type '" + apiVersion + "' is not registered on this server"));
             RequirementInventory local = new RequirementInventory();
             collectEngineAdapters(type, engineAdapters, adapters, runtimeComponents, local);
-            collectTypedNodes(document.get("nodes"), nodeDescriptors, capabilityPacks, packs, nodes, runtimeComponents, local);
-            collectTypedNodes(document.get("elements"), nodeDescriptors, capabilityPacks, packs, nodes, runtimeComponents, local);
+            collectTypedNodes(document.get("nodes"), nodeDescriptors, capabilityPacks, packs, nodes, runtimeComponents, local, true);
+            collectTypedNodes(document.get("elements"), nodeDescriptors, capabilityPacks, packs, nodes, runtimeComponents, local, false);
             definitionRequirements.add(local.document(apiVersion + ":" + String.valueOf(entry.get("id"))));
         }
 
@@ -150,14 +150,16 @@ public final class ReleaseProvenanceResolver {
 
     private static void collectTypedNodes(Object rawNodes, NodeDescriptorRegistry nodes,
             CapabilityPackRegistry packs, Map<String, CapabilityPackRegistry.CapabilityPack> packEntries,
-            Map<String, NodeDescriptor> nodeEntries, Set<String> runtimeComponents, RequirementInventory local) {
+            Map<String, NodeDescriptor> nodeEntries, Set<String> runtimeComponents, RequirementInventory local, boolean strict) {
         if (rawNodes == null) return;
         if (!(rawNodes instanceof List<?> values)) {
-            throw new IllegalArgumentException("Typed definition nodes/elements must be an array");
+            if (strict) throw new IllegalArgumentException("Typed definition nodes must be an array");
+            return;
         }
         for (Object raw : values) {
             if (!(raw instanceof Map<?, ?> node)) {
-                throw new IllegalArgumentException("A typed definition node must be an object");
+                if (strict) throw new IllegalArgumentException("A typed definition node must be an object");
+                continue;
             }
             Object typeId = node.get("typeId");
             if (typeId == null) continue; // arbitrary domain nodes are not Wayang node contributions
