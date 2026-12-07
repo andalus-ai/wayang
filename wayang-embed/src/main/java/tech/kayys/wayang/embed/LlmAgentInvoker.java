@@ -218,6 +218,7 @@ public final class LlmAgentInvoker implements AgentInvoker {
         Set<String> secretValues = new HashSet<>();
         // set by the engine (AgentHandler) from the run, never by the model or the agent author
         String tenant = input.get("tenant") instanceof String t ? t : "";
+        String agentRun = input.get(SubAgents.RUN_KEY) instanceof String r ? r : null; // set by SubAgents.guard
         if (key != null) {
             secretValues.add(key);
         }
@@ -277,7 +278,7 @@ public final class LlmAgentInvoker implements AgentInvoker {
                 if (toolCalls > maxToolCalls) {
                     throw new IllegalStateException("Agent " + spec.id() + " asked for more than " + maxToolCalls + " tool calls in one run");
                 }
-                results.add(runTool(spec, tools, c, secretValues, pending, tenant));
+                results.add(runTool(spec, tools, c, secretValues, pending, tenant, agentRun));
             }
             if (anthropic) {
                 List<Object> blocks = new ArrayList<>();
@@ -412,7 +413,7 @@ public final class LlmAgentInvoker implements AgentInvoker {
     // ------------------------------------------------------------------ tools
 
     /** The text handed back to the model: the result, or the reason the call was not made. */
-    private String runTool(AgentSpec spec, Map<String, AgentSpec.Tool> tools, Call c, Set<String> secretValues, List<Map<String, Object>> pending, String tenant) {
+    private String runTool(AgentSpec spec, Map<String, AgentSpec.Tool> tools, Call c, Set<String> secretValues, List<Map<String, Object>> pending, String tenant, String agentRun) {
         AgentSpec.Tool t = tools.get(c.name);
         if (t == null) {
             return cut("Error: no such tool '" + c.name + "'");
@@ -447,6 +448,10 @@ public final class LlmAgentInvoker implements AgentInvoker {
             @SuppressWarnings("unchecked")
             Map<String, Object> cfg = (Map<String, Object>) resolve(t.config(), used);
             cfg.remove("parameters");
+            cfg.remove(SubAgents.RUN_CONFIG); // whatever the author wrote
+            if (tech.kayys.wayang.agent.SubAgentGraph.TOOL_TYPE.equals(t.type()) && agentRun != null) {
+                cfg.put(SubAgents.RUN_CONFIG, agentRun); // which agent call this tool belongs to, set by the guard
+            }
             if (connector.tenantScoped()) {
                 // same rule as a service node: the run's tenant replaces anything the author wrote
                 cfg.put(SecretResolver.TENANT_VARIABLE, tenant);

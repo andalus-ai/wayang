@@ -51,7 +51,7 @@ class SubAgentsTest {
             StringBuilder o = new StringBuilder(spec.id());
             for (int i = 0; i < times.getOrDefault(spec.id(), 1); i++) {
                 try {
-                    var r = sub.connector().call(Map.of("agent", callee, SecretResolver.TENANT_VARIABLE, "t1"), Map.of("prompt", "go " + callee));
+                    var r = sub.connector().call(withRun(Map.of("agent", callee, SecretResolver.TENANT_VARIABLE, "t1"), input), Map.of("prompt", "go " + callee));
                     o.append(" <- ").append(r.get("output"));
                 } catch (RuntimeException e) {
                     o.append(" | ERR ").append(e.getMessage());
@@ -86,6 +86,13 @@ class SubAgentsTest {
         assertEquals(Map.of("output", "leaf b", "truncated", true), direct, "no pendingCalls or usage leak to the parent");
     }
 
+    /** The tool's config as the invoker hands it over: the author's settings plus the token of the agent call the tool belongs to. */
+    private static Map<String, Object> withRun(Map<String, Object> config, Map<String, Object> invokerInput) {
+        Map<String, Object> c = new HashMap<>(config);
+        c.put(SubAgents.RUN_CONFIG, invokerInput.get(SubAgents.RUN_KEY));
+        return c;
+    }
+
     /** Calls the connector while "inside" a run of agent a, as its tool would. */
     private Map<String, Object> callFromInside(Map<String, Object> config, Map<String, Object> args) {
         var holder = new Object() {
@@ -94,7 +101,7 @@ class SubAgentsTest {
         // sub.guard replaces the invoker the connector uses: a's run goes through the same guard, callees answer as leaves
         AgentInvoker caller = sub.guard((spec, in) -> {
             if (spec.id().equals("a")) {
-                holder.out = sub.connector().call(config, args);
+                holder.out = sub.connector().call(withRun(config, in), args);
                 return Map.of("output", "x");
             }
             return leaf(spec);
@@ -124,7 +131,7 @@ class SubAgentsTest {
         setup(3, 20);
         sub.guard((spec, in) -> {
             if (spec.id().equals("a")) {
-                sub.connector().call(Map.of("agent", "b"), Map.of("prompt", "p", "variables", Map.of("topic", "refunds")));
+                sub.connector().call(withRun(Map.of("agent", "b"), in), Map.of("prompt", "p", "variables", Map.of("topic", "refunds")));
             } else {
                 inputs.put("b", in);
             }
@@ -281,6 +288,82 @@ class SubAgentsTest {
     }
 
     @Test
+    void aToolRunningOnAnotherThreadStillBelongsToItsAgentCall() throws Exception {
+        agent("a", 600);
+        agent("b", 600);
+        setup(3, 20);
+        var result = new Object() {
+            Map<String, Object> out;
+        };
+        sub.guard((spec, in) -> {
+            if (spec.id().equals("a")) {
+                try { // Andalus runs a tool on CompletableFuture.supplyAsync: the frame must be found by token, not by thread
+                    result.out = java.util.concurrent.CompletableFuture.supplyAsync(() -> sub.connector().call(withRun(Map.of("agent", "b"), in), Map.of("prompt", "p"))).get();
+                } catch (Exception e) {
+                    throw new IllegalStateException(e);
+                }
+            }
+            return Map.of("output", "leaf " + spec.id());
+        }).invoke(agents.get("a"), Map.of());
+        assertEquals(Map.of("output", "leaf b"), result.out);
+    }
+
+    @Test
+    void aTokenOfAnotherRunOrAMadeUpOneOrNoneIsRefusedAndOnlyTheGuardMakesTokens() {
+        agent("a", 60);
+        agent("b", 60);
+        setup(3, 20);
+        for (Object bad : new Object[] { "made-up", "", 5, null }) {
+            var config = new HashMap<String, Object>(Map.of("agent", "b"));
+            config.put(SubAgents.RUN_CONFIG, bad);
+            assertThrows(IllegalStateException.class, () -> sub.connector().call(config, Map.of("prompt", "p")));
+        }
+        // a token the caller puts into the input is not trusted: the guard replaces it with its own
+        var seen = new ArrayList<Object>();
+        sub.guard((spec, in) -> {
+            seen.add(in.get(SubAgents.RUN_KEY));
+            return Map.of("output", "x");
+        }).invoke(agents.get("a"), Map.of(SubAgents.RUN_KEY, "forged"));
+        assertFalse("forged".equals(seen.get(0)));
+        // and a finished run's token is dead
+        var old = new ArrayList<Object>();
+        sub.guard((spec, in) -> {
+            old.add(in.get(SubAgents.RUN_KEY));
+            return Map.of("output", "x");
+        }).invoke(agents.get("a"), Map.of());
+        var config = new HashMap<String, Object>(Map.of("agent", "b"));
+        config.put(SubAgents.RUN_CONFIG, old.get(0));
+        assertThrows(IllegalStateException.class, () -> sub.connector().call(config, Map.of("prompt", "p")));
+    }
+
+    @Test
+    void concurrentTopLevelRunsDoNotShareTheirCounts() throws Exception {
+        agent("a", 600);
+        agent("b", 600);
+        SubAgents own = new SubAgents(agents, 3, 2, System::nanoTime); // its own invoker: the scripted one above keeps unsynchronized logs
+        AgentInvoker top2 = own.guard((spec, in) -> {
+            if (!spec.id().equals("a")) {
+                return Map.of("output", "leaf");
+            }
+            own.connector().call(withRun(Map.of("agent", "b"), in), Map.of("prompt", "1"));
+            own.connector().call(withRun(Map.of("agent", "b"), in), Map.of("prompt", "2"));
+            return Map.of("output", "done");
+        });
+        var pool = java.util.concurrent.Executors.newFixedThreadPool(8);
+        try {
+            List<java.util.concurrent.Future<Object>> fs = new ArrayList<>();
+            for (int i = 0; i < 40; i++) {
+                fs.add(pool.submit(() -> top2.invoke(agents.get("a"), Map.of()).get("output")));
+            }
+            for (var f : fs) {
+                assertEquals("done", f.get()); // a shared count would have hit the limit of 2 by now
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    @Test
     void aFailingCalleeIsReportedToTheParentWithItsMessageAndTheParentGoesOn() {
         agent("a", 60);
         agent("b", 60);
@@ -291,7 +374,7 @@ class SubAgentsTest {
                 throw new IllegalStateException("Agent b: the secret llm.x.api-key is not set");
             }
             try {
-                sub.connector().call(Map.of("agent", "b"), Map.of("prompt", "p"));
+                sub.connector().call(withRun(Map.of("agent", "b"), in), Map.of("prompt", "p"));
                 return Map.of("output", "no error?");
             } catch (RuntimeException e) {
                 return Map.of("output", "parent saw: " + e.getMessage());

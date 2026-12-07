@@ -3,6 +3,8 @@ package tech.kayys.wayang.embed;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.LongSupplier;
 
 import tech.kayys.wayang.agent.AgentGuardrails;
@@ -20,7 +22,9 @@ import tech.kayys.wayang.runtime.json.Json;
  * {@value SubAgentGraph#TOOL_TYPE}, and the guard that does the accounting.
  *
  * <p>There is no second tool-calling loop: the connector hands the callee to the same {@link AgentInvoker} that runs the parent, wrapped by
- * {@link #guard}. The guard knows, per thread, which agent call it is inside (tools run on the calling thread), and so enforces without
+ * {@link #guard}. The guard knows which agent call a tool belongs to by a run token it generates for every call, hands to the invoker in the
+ * input ({@value #RUN_KEY}) and takes back in the tool's config ({@value #RUN_CONFIG}, put there by the invoker, never by the model or the agent
+ * author). It is not kept per thread: an engine that runs tools on another thread (Andalus does) finds the same frame. It enforces without
  * trusting anything the model sent:
  * <ul>
  * <li>depth: a callee deeper than {@code maxDepth} (default {@value #DEFAULT_MAX_DEPTH}, at most {@value #MAX_DEPTH}) is not run;</li>
@@ -47,8 +51,13 @@ public final class SubAgents {
     private final int maxDepth;
     private final int maxCalls;
     private final LongSupplier nanos;
-    private final ThreadLocal<Frame> current = new ThreadLocal<>();
-    private volatile AgentInvoker guarded;
+    /** The key of the invoker input that carries the run token of the agent call being made; the guard sets it, whatever the caller put there. */
+    public static final String RUN_KEY = "agentRun";
+    /** The key of a sub-agent tool's config that carries it back; the invoker sets it for tools of type {@value SubAgentGraph#TOOL_TYPE} only. */
+    public static final String RUN_CONFIG = "wayang.agentRun";
+
+    private final Map<String, Frame> frames = new ConcurrentHashMap<>(); // run token to the call it belongs to, while that call runs
+    private volatile AgentInvoker inner;
 
     private static final class Root {
         int calls;
@@ -81,17 +90,15 @@ public final class SubAgents {
     }
 
     /**
-     * The invoker to run every agent through (top-level agents and callees alike): it counts depth, calls and time around {@code inner}. The
-     * connector calls what this returns, so call it once the real invoker is known.
+     * The invoker to run every top-level agent through: it counts depth, calls and time around {@code inner}, and gives every call a run token.
+     * The connector runs callees through the same {@code inner}, so call this once the real invoker is known.
      */
     public AgentInvoker guard(AgentInvoker inner) {
-        AgentInvoker g = (spec, input) -> run(inner, spec, input);
-        this.guarded = g;
-        return g;
+        this.inner = inner;
+        return (spec, input) -> run(null, spec, input);
     }
 
-    private Map<String, Object> run(AgentInvoker inner, AgentSpec spec, Map<String, Object> input) {
-        Frame parent = current.get();
+    private Map<String, Object> run(Frame parent, AgentSpec spec, Map<String, Object> input) {
         long now = nanos.getAsLong();
         Frame frame;
         AgentSpec effective = spec;
@@ -117,15 +124,14 @@ public final class SubAgents {
             }
             frame = new Frame(depth, Math.min(parent.deadline(), now + seconds(timeout)), parent.root());
         }
-        current.set(frame);
+        String token = UUID.randomUUID().toString();
+        frames.put(token, frame);
+        Map<String, Object> withToken = new LinkedHashMap<>(input);
+        withToken.put(RUN_KEY, token);
         try {
-            return inner.invoke(effective, input);
+            return inner.invoke(effective, withToken);
         } finally {
-            if (parent == null) {
-                current.remove();
-            } else {
-                current.set(parent);
-            }
+            frames.remove(token);
         }
     }
 
@@ -160,8 +166,8 @@ public final class SubAgents {
     }
 
     private Map<String, Object> callAgent(Map<String, Object> config, Map<String, Object> inputs) {
-        AgentInvoker invoker = guarded;
-        if (invoker == null || current.get() == null) {
+        Frame parent = config.get(RUN_CONFIG) instanceof String token ? frames.get(token) : null;
+        if (inner == null || parent == null) {
             throw new IllegalStateException("Only an agent can call another agent through this tool");
         }
         AgentSpec callee = config.get("agent") instanceof String id ? agents.get(id) : null;
@@ -194,7 +200,7 @@ public final class SubAgents {
         input.put("tenant", config.get(tech.kayys.wayang.runtime.SecretResolver.TENANT_VARIABLE) instanceof String t ? t : "");
         Map<String, Object> result;
         try {
-            result = invoker.invoke(callee, input);
+            result = run(parent, callee, input);
         } catch (Limit e) {
             throw e;
         } catch (RuntimeException e) {

@@ -22,6 +22,7 @@ import tech.kayys.wayang.runtime.json.Json;
  * A release whose parent agent calls a child agent through a tool of type {@code agent}, with the real {@link LlmAgentInvoker} talking to a
  * scripted local model: the same loop runs the parent and the child, and the child's answer reaches the parent as a tool result.
  */
+@SuppressWarnings("unchecked")
 class SubAgentsReleaseTest {
 
     private static Map<String, Object> agentDoc(String id, String system, List<Map<String, Object>> tools, List<String> approval) {
@@ -111,6 +112,25 @@ class SubAgentsReleaseTest {
             assertTrue(answer.contains("parent got:") && answer.contains("child says 42"), answer);
             assertEquals(List.of("how many refunds?"), childPrompts);
             assertTrue(childSystems.get(0).startsWith("You are the child."), childSystems.get(0));
+        } finally {
+            srv.stop(0);
+        }
+    }
+
+    @Test
+    void aRunTokenWrittenIntoAToolsConfigIsReplacedByTheRealOne() throws Exception {
+        HttpServer srv = model();
+        try {
+            Map<String, Object> ask = new LinkedHashMap<>(askTool("child"));
+            Map<String, Object> cfg = new LinkedHashMap<>((Map<String, Object>) ask.get("config"));
+            cfg.put(SubAgents.RUN_CONFIG, "forged-by-the-author");
+            ask.put("config", cfg);
+            var parent = agentDoc("parent", "You are the parent.", List.of(ask), List.of());
+            var child = agentDoc("child", "You are the child.", List.of(), List.of());
+            var rt = runtime("http://127.0.0.1:" + srv.getAddress().getPort(), bundle(List.of(parent, child)));
+            var info = rt.start("flow", Map.of("text", "go"));
+            assertEquals("COMPLETED", info.status(), String.valueOf(info.error()));
+            assertTrue(String.valueOf(info.variables().get("think.output")).contains("child says 42"));
         } finally {
             srv.stop(0);
         }
