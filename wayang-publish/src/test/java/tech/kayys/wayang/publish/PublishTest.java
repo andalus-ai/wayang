@@ -100,7 +100,7 @@ class PublishTest {
         Map<?, ?> sourceManifest = (Map<?, ?>) manifest.get("source");
         Map<?, ?> typedIdentity = (Map<?, ?>) ((List<?>) sourceManifest.get("typedDefinitions")).get(0);
         assertEquals("acme.invoice/v1", typedIdentity.get("apiVersion"));
-        assertEquals(3, typedIdentity.get("publishedVersion"));
+        assertEquals(3, ((Number) typedIdentity.get("publishedVersion")).intValue());
     }
 
     @Test
@@ -241,7 +241,7 @@ class PublishTest {
                 "inventoryStatus", "resolved",
                 "capabilityPacks", List.of(Map.of("id", "acme.agent", "version", "1.2.0")),
                 "nodeDescriptors", List.of(Map.of("typeId", "wayang.agent/chat", "descriptorVersion", "2.1.0",
-                        "capabilityPack", "agent", "capabilityPackVersion", "1.2.0")),
+                        "capabilityPack", "acme.agent", "capabilityPackVersion", "1.2.0")),
                 "engineAdapters", List.of(Map.of("id", "andalus.gamelan", "version", "0.9.0"))));
         var generated = Publisher.generate(Json.write(source), OPTS);
         Map<?, ?> manifest = (Map<?, ?>) Json.read(text(generated, "src/main/resources/wayang/release-manifest.json"));
