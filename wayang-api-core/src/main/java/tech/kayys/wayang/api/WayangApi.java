@@ -119,13 +119,20 @@ public final class WayangApi {
 
     public WayangApi(DefinitionStore store, ProjectStore projects, RunEngine engine, WaitRegistry waits, EventBus bus,
             Clock clock) {
+        this(store, projects, engine, waits, bus, clock,
+                tech.kayys.wayang.api.definition.DefinitionTypeRegistry.load());
+    }
+
+    /** Explicit registry injection for embedded deployments and deterministic extension tests. */
+    public WayangApi(DefinitionStore store, ProjectStore projects, RunEngine engine, WaitRegistry waits, EventBus bus,
+            Clock clock, tech.kayys.wayang.api.definition.DefinitionTypeRegistry definitionTypes) {
         this.store = store;
         this.projects = projects;
         this.engine = engine;
         this.waits = waits;
         this.bus = bus;
         this.clock = clock;
-        this.definitionTypes = tech.kayys.wayang.api.definition.DefinitionTypeRegistry.load();
+        this.definitionTypes = java.util.Objects.requireNonNull(definitionTypes, "definitionTypes");
     }
 
     // ------------------------------------------------------------- definitions
