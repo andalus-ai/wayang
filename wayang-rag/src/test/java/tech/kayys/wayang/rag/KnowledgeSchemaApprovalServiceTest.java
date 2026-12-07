@@ -34,6 +34,10 @@ class KnowledgeSchemaApprovalServiceTest {
                 KnowledgeSchemaApprovalDecision.Outcome.APPROVE, "approved");
         assertEquals(KnowledgeSchemaApprovalRequest.Status.APPROVED, approved.status());
         assertEquals(2, approved.approvalCount());
+        var replay = service.decide("tenant-a", request.requestId(), "reviewer-b",
+                KnowledgeSchemaApprovalDecision.Outcome.APPROVE, "approved");
+        assertEquals(KnowledgeSchemaApprovalRequest.Status.APPROVED, replay.status());
+        assertEquals(2, replay.decisions().size());
     }
 
     @Test
