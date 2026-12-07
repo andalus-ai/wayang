@@ -62,7 +62,7 @@ public final class ReleaseProvenanceResolver {
                     .orElseThrow(() -> new IllegalArgumentException("No trusted definition descriptor for " + kind));
             collectEngineAdapters(type, engineAdapters, adapters, runtimeComponents);
             if (kind == DefinitionKind.PROCESS) {
-                collectLegacyProcessNodes(document.get("elements"), nodeDescriptors, capabilityPacks, packs, nodes);
+                collectLegacyProcessNodes(document.get("elements"), nodeDescriptors, capabilityPacks, packs, nodes, runtimeComponents);
             }
         }
 
@@ -75,8 +75,8 @@ public final class ReleaseProvenanceResolver {
             DefinitionTypeDescriptor type = api.definitionType(apiVersion)
                     .orElseThrow(() -> new IllegalArgumentException("Definition type '" + apiVersion + "' is not registered on this server"));
             collectEngineAdapters(type, engineAdapters, adapters, runtimeComponents);
-            collectTypedNodes(document.get("nodes"), nodeDescriptors, capabilityPacks, packs, nodes);
-            collectTypedNodes(document.get("elements"), nodeDescriptors, capabilityPacks, packs, nodes);
+            collectTypedNodes(document.get("nodes"), nodeDescriptors, capabilityPacks, packs, nodes, runtimeComponents);
+            collectTypedNodes(document.get("elements"), nodeDescriptors, capabilityPacks, packs, nodes, runtimeComponents);
         }
 
         List<Map<String, Object>> packEntries = packs.values().stream()
@@ -130,7 +130,7 @@ public final class ReleaseProvenanceResolver {
 
     private static void collectLegacyProcessNodes(Object rawElements, NodeDescriptorRegistry nodes,
             CapabilityPackRegistry packs, Map<String, CapabilityPackRegistry.CapabilityPack> packEntries,
-            Map<String, NodeDescriptor> nodeEntries) {
+            Map<String, NodeDescriptor> nodeEntries, Set<String> runtimeComponents) {
         if (!(rawElements instanceof List<?> elements)) {
             throw new IllegalArgumentException("A process definition has no element list for node provenance resolution");
         }
@@ -138,13 +138,13 @@ public final class ReleaseProvenanceResolver {
             if (!(raw instanceof Map<?, ?> element) || !(element.get("type") instanceof String type)) {
                 throw new IllegalArgumentException("A process contains an element without a legacy node type");
             }
-            addNode(nodes.requireLegacyType(type.toUpperCase(java.util.Locale.ROOT)), packs, packEntries, nodeEntries);
+            addNode(nodes.requireLegacyType(type.toUpperCase(java.util.Locale.ROOT)), packs, packEntries, nodeEntries, runtimeComponents);
         }
     }
 
     private static void collectTypedNodes(Object rawNodes, NodeDescriptorRegistry nodes,
             CapabilityPackRegistry packs, Map<String, CapabilityPackRegistry.CapabilityPack> packEntries,
-            Map<String, NodeDescriptor> nodeEntries) {
+            Map<String, NodeDescriptor> nodeEntries, Set<String> runtimeComponents) {
         if (rawNodes == null) return;
         if (!(rawNodes instanceof List<?> values)) {
             throw new IllegalArgumentException("Typed definition nodes/elements must be an array");
@@ -158,12 +158,13 @@ public final class ReleaseProvenanceResolver {
             if (!(typeId instanceof String id) || id.isBlank()) {
                 throw new IllegalArgumentException("A typed definition node typeId must be a non-empty string");
             }
-            addNode(nodes.require(id), packs, packEntries, nodeEntries);
+            addNode(nodes.require(id), packs, packEntries, nodeEntries, runtimeComponents);
         }
     }
 
     private static void addNode(NodeDescriptor node, CapabilityPackRegistry packs,
-            Map<String, CapabilityPackRegistry.CapabilityPack> packEntries, Map<String, NodeDescriptor> nodeEntries) {
+            Map<String, CapabilityPackRegistry.CapabilityPack> packEntries, Map<String, NodeDescriptor> nodeEntries,
+            Set<String> runtimeComponents) {
         CapabilityPackRegistry.CapabilityPack pack = packs.find(node.capabilityPack())
                 .orElseThrow(() -> new IllegalArgumentException("Node '" + node.typeId()
                         + "' belongs to capability pack '" + node.capabilityPack() + "' which is not installed"));
@@ -177,6 +178,7 @@ public final class ReleaseProvenanceResolver {
         }
         packEntries.put(pack.id(), pack);
         nodeEntries.put(node.typeId(), node);
+        runtimeComponents.addAll(node.requiredRuntimeComponents());
     }
 
     private static List<?> list(Object value, String field) {
