@@ -134,6 +134,28 @@ public final class WayangApi {
      * Saves a document using its canonical, registered apiVersion. This path
      * supports extension-defined document types without expanding DefinitionKind.
      */
+    /** Registered extension definition types; built-in legacy kinds remain on the enum API. */
+    public List<tech.kayys.wayang.api.definition.DefinitionTypeDescriptor> extensionDefinitionTypes() {
+        return definitionTypes.descriptors().stream().filter(d -> d.legacyKind() == null).toList();
+    }
+
+    /** Validate an extension document during workspace dry-run without persisting it. */
+    public List<String> validateTypedDocument(Principal p, String apiVersion, Map<String, Object> doc) {
+        requireAnywhere(p, Permission.DEFINITION_WRITE);
+        var descriptor = definitionTypes.find(apiVersion)
+                .filter(d -> d.legacyKind() == null)
+                .orElseThrow(() -> ApiException.badRequest("Unknown extension definition apiVersion '" + apiVersion + "'"));
+        if (doc == null) throw ApiException.badRequest("Missing document");
+        checkSize(doc);
+        Studio.check(doc);
+        String projectId = Studio.projectId(doc);
+        requireIn(p, Permission.DEFINITION_WRITE, projectId);
+        if (projectId != null && projects.get(p.tenantId(), projectId).isEmpty()) {
+            throw ApiException.badRequest("Unknown project '" + projectId + "'");
+        }
+        return descriptor.validate(Studio.executable(doc));
+    }
+
     public StoredDefinition saveTypedDraft(Principal p, String apiVersion, String id, Map<String, Object> doc,
             Long expectedRevision) {
         requireAnywhere(p, Permission.DEFINITION_WRITE);
