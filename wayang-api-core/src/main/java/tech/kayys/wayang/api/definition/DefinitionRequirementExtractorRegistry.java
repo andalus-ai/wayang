@@ -90,24 +90,26 @@ public final class DefinitionRequirementExtractorRegistry {
             @Override public String apiVersion() { return apiVersion; }
             @Override public Extraction extract(Map<String, Object> document) {
                 List<NodeReference> result = new ArrayList<>();
-                collect(document.get("nodes"), result, false);
-                collect(document.get("elements"), result, legacyProcess);
+                collect(document.get("nodes"), result, false, true);
+                collect(document.get("elements"), result, legacyProcess, legacyProcess);
                 return new Extraction(result);
             }
-            private void collect(Object raw, List<NodeReference> result, boolean acceptLegacyType) {
+            private void collect(Object raw, List<NodeReference> result, boolean acceptLegacyType, boolean strict) {
                 if (raw == null) return;
                 if (!(raw instanceof List<?> values)) {
-                    throw new IllegalArgumentException("Definition '" + apiVersion + "' node collection must be an array");
+                    if (strict) throw new IllegalArgumentException("Definition '" + apiVersion + "' node collection must be an array");
+                    return;
                 }
                 for (Object item : values) {
                     if (!(item instanceof Map<?, ?> node)) {
-                        throw new IllegalArgumentException("Definition '" + apiVersion + "' node entry must be an object");
+                        if (strict) throw new IllegalArgumentException("Definition '" + apiVersion + "' node entry must be an object");
+                        continue;
                     }
                     Object typeId = node.get("typeId");
                     Object legacyType = acceptLegacyType ? node.get("type") : null;
                     if (typeId instanceof String id && !id.isBlank()) result.add(new NodeReference(id, null));
                     else if (legacyType instanceof String type && !type.isBlank()) result.add(new NodeReference(null, type));
-                    else if (typeId != null || legacyType != null) {
+                    else if (typeId != null || legacyType != null || (acceptLegacyType && strict)) {
                         throw new IllegalArgumentException("Definition '" + apiVersion + "' contains an invalid node identifier");
                     }
                 }
