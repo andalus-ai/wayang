@@ -17,7 +17,7 @@ void main() {
           documentKind: 'wayang.process/v1',
         ),
       ],
-      studioEngineIds: ['wayang.bpmn'],
+      engineIds: ['wayang.bpmn'],
     );
 
     test('accepts a Studio contribution matching the trusted server catalog', () {
@@ -29,7 +29,7 @@ void main() {
             kind: 'Process',
             legacyKind: 'PROCESS',
             schema: const {'type': 'object'},
-            engineIds: const ['wayang.bpmn'],
+            studioEngineIds: const ['wayang.bpmn'],
           ),
         ],
       );
@@ -71,7 +71,7 @@ void main() {
             apiVersion: 'wayang.process/v1',
             kind: 'Process',
             schema: const {'type': 'object'},
-            engineIds: const ['wayang.integration'],
+            studioEngineIds: const ['wayang.integration'],
           ),
         ],
       );
@@ -87,7 +87,7 @@ void main() {
         apiVersion: 'wayang.process/v1',
         kind: 'Process',
         schema: const {'type': 'object'},
-        engineIds: const ['wayang.bpmn'],
+        studioEngineIds: const ['wayang.bpmn'],
       );
       final errors = validateDefinitionTypeContracts(
         manifests: [bpmn],
