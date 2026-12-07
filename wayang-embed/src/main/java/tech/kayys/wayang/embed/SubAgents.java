@@ -5,6 +5,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.LongSupplier;
 
 import tech.kayys.wayang.agent.AgentGuardrails;
@@ -44,23 +45,56 @@ public final class SubAgents {
     public static final int DEFAULT_MAX_DEPTH = 3;
     public static final int MAX_DEPTH = 5;
     public static final int DEFAULT_MAX_CALLS = 20;
+    /** Tool calls, by every agent of one top-level run together (the calls to sub-agents included). */
+    public static final int DEFAULT_MAX_TOOL_CALLS = 100;
+    public static final int MAX_TOOL_CALLS = 1000;
     static final int MAX_PROMPT_CHARS = 20_000;
     private static final int MAX_MESSAGE_CHARS = 500;
 
     private final Map<String, AgentSpec> agents;
     private final int maxDepth;
     private final int maxCalls;
+    private final int maxToolCalls;
     private final LongSupplier nanos;
     /** The key of the invoker input that carries the run token of the agent call being made; the guard sets it, whatever the caller put there. */
     public static final String RUN_KEY = "agentRun";
     /** The key of a sub-agent tool's config that carries it back; the invoker sets it for tools of type {@value SubAgentGraph#TOOL_TYPE} only. */
     public static final String RUN_CONFIG = "wayang.agentRun";
+    /** The key of the invoker input that carries the run's {@link ToolBudget}: an in-process object, set by the guard, never read from a bundle. */
+    static final String TOOL_BUDGET_KEY = "agentToolBudget";
 
     private final Map<String, Frame> frames = new ConcurrentHashMap<>(); // run token to the call it belongs to, while that call runs
     private volatile AgentInvoker inner;
 
-    private static final class Root {
+    /**
+     * The run-wide tool-call allowance an invoker charges before each tool call ({@link #TOOL_BUDGET_KEY}). Shared by the whole tree of one
+     * top-level run: each agent has its own {@code maxToolCalls}, this one keeps a tree of agents from multiplying them.
+     */
+    interface ToolBudget {
+        /** Takes one call; false (and nothing taken) when the run has used them all. */
+        boolean tryCharge();
+
+        int limit();
+    }
+
+    private static final class Root implements ToolBudget {
         int calls;
+        final AtomicInteger tools = new AtomicInteger();
+        final int toolLimit;
+
+        Root(int toolLimit) {
+            this.toolLimit = toolLimit;
+        }
+
+        @Override
+        public boolean tryCharge() {
+            return tools.incrementAndGet() <= toolLimit;
+        }
+
+        @Override
+        public int limit() {
+            return toolLimit;
+        }
     }
 
     /** A limit was hit: its message is already plain and safe to show, so it is not wrapped again. */
@@ -74,13 +108,18 @@ public final class SubAgents {
     }
 
     public SubAgents(Map<String, AgentSpec> agents) {
-        this(agents, DEFAULT_MAX_DEPTH, DEFAULT_MAX_CALLS, System::nanoTime);
+        this(agents, DEFAULT_MAX_DEPTH, DEFAULT_MAX_CALLS, DEFAULT_MAX_TOOL_CALLS, System::nanoTime);
     }
 
     SubAgents(Map<String, AgentSpec> agents, int maxDepth, int maxCalls, LongSupplier nanos) {
+        this(agents, maxDepth, maxCalls, DEFAULT_MAX_TOOL_CALLS, nanos);
+    }
+
+    SubAgents(Map<String, AgentSpec> agents, int maxDepth, int maxCalls, int maxToolCalls, LongSupplier nanos) {
         this.agents = Map.copyOf(agents);
         this.maxDepth = Math.max(1, Math.min(MAX_DEPTH, maxDepth));
         this.maxCalls = Math.max(1, maxCalls);
+        this.maxToolCalls = Math.max(1, Math.min(MAX_TOOL_CALLS, maxToolCalls));
         this.nanos = nanos;
     }
 
@@ -103,7 +142,7 @@ public final class SubAgents {
         Frame frame;
         AgentSpec effective = spec;
         if (parent == null) {
-            frame = new Frame(0, now + seconds(spec.timeoutSeconds()), new Root());
+            frame = new Frame(0, now + seconds(spec.timeoutSeconds()), new Root(maxToolCalls));
         } else {
             int depth = parent.depth() + 1;
             if (depth > maxDepth) {
@@ -128,6 +167,7 @@ public final class SubAgents {
         frames.put(token, frame);
         Map<String, Object> withToken = new LinkedHashMap<>(input);
         withToken.put(RUN_KEY, token);
+        withToken.put(TOOL_BUDGET_KEY, frame.root()); // replaces anything the caller put there
         try {
             return inner.invoke(effective, withToken);
         } finally {
