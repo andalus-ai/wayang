@@ -257,3 +257,8 @@ Before changing extension composition, connector reuse, package resolution, rele
 ## Extension-to-release contract audit
 
 Before changing PluginManifest, PluginRegistry, ComponentRegistry, ComponentLockfile, ReleaseArtifactCatalog, Publisher, generated release locks or deployment targets, read [Extension and Release Contract Audit](docs/architecture/EXTENSION-RELEASE-CONTRACT-AUDIT.md). It records the inspected current contracts, their actual integration gaps, compatibility constraints and required verification gates. Reuse the existing package/component/artifact resolution seams; do not create a parallel resolver or claim a runtime is minimal without checking the effective generated dependency graph.
+
+
+## Architecture documentation ownership
+
+Use [the Architecture Documentation Map](docs/architecture/README.md) to identify the authoritative document for each concern and the existing module that owns it. This index is the navigation and consolidation guide; it does not replace the linked specifications. Extend the existing owner document/module, keep design-time and generated-runtime dependencies separate, and do not create duplicate registries, manifests, compilers, resolvers, lockfiles or Maven modules without a demonstrated gap and compatibility plan.
