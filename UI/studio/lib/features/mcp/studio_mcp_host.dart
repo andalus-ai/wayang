@@ -2,8 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:wy_agent_plugin/mcp/mcp_host.dart';
 import 'package:wy_agent_plugin/mcp/mcp_models.dart';
 
-import '../mcp/mcp/mcp_server_info.dart' as studio;
-import '../mcp/mcp/mcp_tool_info.dart' as studio;
+import 'mcp/mcp_server_info.dart' as studio_server;
+import 'mcp/mcp_tool_info.dart' as studio_tool;
 import '../studio/wayang_repository.dart';
 import '../../providers/repository_provider.dart';
 
@@ -37,7 +37,7 @@ class StudioMcpHost implements McpHost {
   @override
   Future<void> deleteServer(String id) => _repository.deleteMcpServer(id);
 
-  McpServerInfo _server(studio.McpServerInfo value) => McpServerInfo(
+  McpServerInfo _server(studio_server.McpServerInfo value) => McpServerInfo(
         id: value.id,
         title: value.title,
         baseUrl: value.baseUrl,
@@ -48,7 +48,7 @@ class StudioMcpHost implements McpHost {
         security: value.security,
       );
 
-  McpToolInfo _tool(studio.McpToolInfo value) => McpToolInfo(
+  McpToolInfo _tool(studio_tool.McpToolInfo value) => McpToolInfo(
         name: value.name,
         description: value.description,
         readOnly: value.readOnly,
