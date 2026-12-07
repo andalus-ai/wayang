@@ -30,7 +30,8 @@ class ReleaseProvenanceResolverTest {
     @Test
     void resolvesTypedDefinitionNodePackEngineAdapterAndRuntimeComponentFromTrustedProviders() {
         NodeDescriptor node = new NodeDescriptor("acme.storage/read", "1.2.0", "Read file",
-                "storage", "acme-storage", null, Map.of("type", "object"), List.of(), Map.of());
+                "storage", "acme-storage", null, Map.of("type", "object"), List.of(), Map.of(),
+                List.of("wayang.bpmn.control-flow"));
         NodeDescriptorProvider nodeProvider = new NodeDescriptorProvider() {
             @Override public String id() { return "acme-storage"; }
             @Override public String capabilityPackVersion() { return "2.1.0"; }
@@ -74,6 +75,7 @@ class ReleaseProvenanceResolverTest {
         assertEquals("acme-storage", ((Map<?, ?>) ((List<?>) provenance.get("capabilityPacks")).get(0)).get("id"));
         assertEquals("acme.storage/read", ((Map<?, ?>) ((List<?>) provenance.get("nodeDescriptors")).get(0)).get("typeId"));
         assertEquals("acme.workflow.adapter", ((Map<?, ?>) ((List<?>) provenance.get("engineAdapters")).get(0)).get("id"));
-        assertEquals(List.of("wayang.agent.invoke"), ((Map<?, ?>) bundle.get("requires")).get("runtimeComponents"));
+        assertEquals(List.of("wayang.agent.invoke", "wayang.bpmn.control-flow"),
+                ((Map<?, ?>) bundle.get("requires")).get("runtimeComponents"));
     }
 }
