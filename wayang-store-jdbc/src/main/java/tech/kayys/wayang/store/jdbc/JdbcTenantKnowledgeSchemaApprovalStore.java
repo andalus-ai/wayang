@@ -35,6 +35,7 @@ public final class JdbcTenantKnowledgeSchemaApprovalStore implements TenantKnowl
     public void create(KnowledgeSchemaApprovalRequest request) {
         if (request == null) throw new RagException("approval request is required");
         transaction(connection -> {
+            assertSchemaDigest(connection, request);
             int inserted;
             try (PreparedStatement statement = connection.prepareStatement(
                     "INSERT INTO wayang_kg_schema_approval_request "
@@ -295,6 +296,23 @@ public final class JdbcTenantKnowledgeSchemaApprovalStore implements TenantKnowl
             statement.setString(2, tenant);
             statement.setString(3, id);
             if (statement.executeUpdate() != 1) throw new SQLException("approval request disappeared during transition");
+        }
+    }
+
+    private static void assertSchemaDigest(Connection connection, KnowledgeSchemaApprovalRequest request)
+            throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement(
+                "SELECT content_sha256 FROM wayang_kg_schema_version "
+                + "WHERE tenant_id = ? AND schema_id = ? AND schema_version = ? FOR SHARE")) {
+            statement.setString(1, request.tenantId());
+            statement.setString(2, request.schemaId());
+            statement.setString(3, request.schemaVersion());
+            try (ResultSet rows = statement.executeQuery()) {
+                if (!rows.next()) throw new RagException("schema version is not registered for this tenant");
+                if (!request.schemaDigest().equals(rows.getString("content_sha256"))) {
+                    throw new RagException("approval digest does not match the registered schema content");
+                }
+            }
         }
     }
 
