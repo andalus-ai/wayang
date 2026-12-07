@@ -1,0 +1,83 @@
+import 'package:wy_plugin_core/plugins/capability_manifest.dart';
+
+/// Trusted server definition-type descriptor returned by
+/// `GET /api/v1/catalog/definition-types`.
+class DefinitionTypeContract {
+  const DefinitionTypeContract({
+    required this.apiVersion,
+    required this.kind,
+    required this.schema,
+    required this.studioEngineIds,
+    this.legacyKind,
+  });
+
+  final String apiVersion;
+  final String kind;
+  final String? legacyKind;
+  final Map<String, dynamic> schema;
+  final List<String> studioEngineIds;
+
+  factory DefinitionTypeContract.fromJson(Map<String, dynamic> json) {
+    final schema = json['schema'];
+    final engines = json['studioEngineIds'];
+    return DefinitionTypeContract(
+      apiVersion: json['apiVersion'] as String,
+      kind: json['kind'] as String,
+      legacyKind: json['legacyKind'] as String?,
+      schema: schema is Map
+          ? schema.map((key, value) => MapEntry('$key', value))
+          : const {},
+      studioEngineIds: engines is List
+          ? engines.map((value) => '$value').toList(growable: false)
+          : const [],
+    );
+  }
+}
+
+/// Compares the installed Studio authoring inventory with trusted server
+/// contracts. It deliberately does not infer aliases or register new types.
+List<String> validateDefinitionTypeContracts({
+  required List<StudioCapabilityManifest> manifests,
+  required List<DefinitionTypeContract> serverTypes,
+}) {
+  final errors = <String>[];
+  final byApiVersion = <String, DefinitionTypeContract>{};
+  for (final type in serverTypes) {
+    if (byApiVersion.containsKey(type.apiVersion)) {
+      errors.add('Server catalog contains duplicate apiVersion "${type.apiVersion}".');
+    } else {
+      byApiVersion[type.apiVersion] = type;
+    }
+  }
+
+  for (final manifest in manifests) {
+    final documentKinds = manifest.contributions
+        .map((contribution) => contribution.documentKind)
+        .whereType<String>()
+        .toSet()
+        .toList()
+      ..sort();
+    for (final apiVersion in documentKinds) {
+      final descriptor = byApiVersion[apiVersion];
+      if (descriptor == null) {
+        errors.add(
+          'Studio capability "${manifest.id}" declares unsupported document type "$apiVersion".',
+        );
+        continue;
+      }
+      final declaredEngines = manifest.engineIds.toSet();
+      final trustedEngines = descriptor.studioEngineIds.toSet();
+      if (declaredEngines.length != trustedEngines.length ||
+          !declaredEngines.containsAll(trustedEngines)) {
+        errors.add(
+          'Studio capability "${manifest.id}" engine IDs for "$apiVersion" '
+          'do not match the server contract (Studio: ${_sorted(declaredEngines)}; '
+          'server: ${_sorted(trustedEngines)}).',
+        );
+      }
+    }
+  }
+  return List.unmodifiable(errors);
+}
+
+List<String> _sorted(Set<String> values) => values.toList()..sort();
