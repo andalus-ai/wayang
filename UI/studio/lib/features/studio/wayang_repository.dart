@@ -50,7 +50,18 @@ class WayangRepository {
 
   Future<void> _ensureDefinitionTypeCompatibility() async {
     if (_capabilityManifests.isEmpty) return;
-    final serverTypes = await definitionTypeCatalog();
+    late final List<DefinitionTypeContract> serverTypes;
+    try {
+      serverTypes = await definitionTypeCatalog();
+    } on WayangApiException catch (error) {
+      if (!error.isNotFound) rethrow;
+      throw const WayangApiException(
+        409,
+        'STUDIO_CONTRACT_CATALOG_UNAVAILABLE',
+        'The connected Wayang server does not expose the trusted definition-type catalog required by this Studio version.',
+        ['Upgrade the server before saving or publishing definitions.'],
+      );
+    }
     final errors = validateDefinitionTypeContracts(
       manifests: _capabilityManifests,
       serverTypes: serverTypes,
