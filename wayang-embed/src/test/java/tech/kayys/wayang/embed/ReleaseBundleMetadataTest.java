@@ -32,7 +32,7 @@ class ReleaseBundleMetadataTest {
                 "inventoryStatus", "resolved",
                 "capabilityPacks", List.of(Map.of("id", "acme.agent", "version", "1.2.0")),
                 "nodeDescriptors", List.of(Map.of("typeId", "wayang.agent/chat", "descriptorVersion", "2.1.0",
-                        "capabilityPack", "agent", "capabilityPackVersion", "1.2.0")),
+                        "capabilityPack", "acme.agent", "capabilityPackVersion", "1.2.0")),
                 "engineAdapters", List.of(Map.of("id", "andalus.gamelan", "version", "0.9.0"))));
         bundle.put("integrity", Map.of("sha256", "a".repeat(64)));
 
