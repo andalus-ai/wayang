@@ -77,5 +77,10 @@ class ReleaseProvenanceResolverTest {
         assertEquals("acme.workflow.adapter", ((Map<?, ?>) ((List<?>) provenance.get("engineAdapters")).get(0)).get("id"));
         assertEquals(List.of("wayang.agent.invoke", "wayang.bpmn.control-flow"),
                 ((Map<?, ?>) bundle.get("requires")).get("runtimeComponents"));
+        Map<?, ?> attributed = (Map<?, ?>) ((List<?>) provenance.get("definitionRequirements")).get(0);
+        assertEquals("acme.invoice/v1:invoice-100", attributed.get("selector"));
+        assertEquals(List.of("acme.storage/read"), attributed.get("nodeTypeIds"));
+        assertEquals(List.of("acme.workflow.adapter"), attributed.get("engineAdapterIds"));
+        assertEquals(List.of("wayang.agent.invoke", "wayang.bpmn.control-flow"), attributed.get("componentRoots"));
     }
 }
