@@ -24,10 +24,11 @@ authorization bypasses or arbitrary key-based lookup to the shared package.
 
 ## Required provider pattern
 
-A contract declares its provider with the shared factory:
+A contract declares its provider with the shared public package entry point:
 
 ```dart
-import 'package:wy_plugin_core/host/required_host_provider.dart';
+import 'package:wy_plugin_core/wy_plugin_core.dart'
+    show requiredHostProvider;
 
 final exampleHostProvider =
     requiredHostProvider<ExampleHost>('ExampleHost');
