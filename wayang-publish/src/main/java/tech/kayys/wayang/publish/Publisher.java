@@ -308,15 +308,16 @@ public final class Publisher {
                 .toList());
         if (bundle.provenance() != null) {
             var p = bundle.provenance();
-            source.put("provenance", Map.of(
-                    "sourceTenantId", p.sourceTenantId(),
-                    "sourceProjectId", p.sourceProjectId(),
-                    "inventoryStatus", p.inventoryStatus(),
-                    "capabilityPacks", p.capabilityPacks().stream().map(x -> Map.of("id", x.id(), "version", x.version())).toList(),
-                    "nodeDescriptors", p.nodeDescriptors().stream().map(x -> Map.of("typeId", x.typeId(),
-                            "descriptorVersion", x.descriptorVersion(), "capabilityPack", x.capabilityPack(),
-                            "capabilityPackVersion", x.capabilityPackVersion())).toList(),
-                    "engineAdapters", p.engineAdapters().stream().map(x -> Map.of("id", x.id(), "version", x.version())).toList()));
+            Map<String, Object> provenance = new LinkedHashMap<>();
+            if (p.sourceTenantId() != null) provenance.put("sourceTenantId", p.sourceTenantId());
+            if (p.sourceProjectId() != null) provenance.put("sourceProjectId", p.sourceProjectId());
+            provenance.put("inventoryStatus", p.inventoryStatus());
+            provenance.put("capabilityPacks", p.capabilityPacks().stream().map(x -> Map.of("id", x.id(), "version", x.version())).toList());
+            provenance.put("nodeDescriptors", p.nodeDescriptors().stream().map(x -> Map.of("typeId", x.typeId(),
+                    "descriptorVersion", x.descriptorVersion(), "capabilityPack", x.capabilityPack(),
+                    "capabilityPackVersion", x.capabilityPackVersion())).toList());
+            provenance.put("engineAdapters", p.engineAdapters().stream().map(x -> Map.of("id", x.id(), "version", x.version())).toList());
+            source.put("provenance", provenance);
         }
         manifest.put("source", source);
         manifest.put("deployment", Map.of(
