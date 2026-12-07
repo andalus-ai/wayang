@@ -24,7 +24,6 @@ McpServerInfo _server(String id) => McpServerInfo(
     );
 
 class _FakeMcpHost implements McpHost {
-
   final previews = <Map<String, dynamic>>[];
   final created = <String>[];
 
@@ -34,6 +33,7 @@ class _FakeMcpHost implements McpHost {
   @override
   Future<McpServerInfo> getServer(String id) async => _server(id);
 
+  @override
   Future<McpServerInfo> previewServer(Map<String, dynamic> request) async {
     previews.add(request);
     return _server('preview');
