@@ -65,6 +65,15 @@ final class ComponentLockfile {
             }
             roots.addAll(ComponentRequirements.componentIds(types, explicitComponentIds));
         }
+        Object rawRequires = bundle.rawRequires();
+        if (rawRequires instanceof Map<?, ?> requirements && requirements.get("runtimeComponents") instanceof List<?> requested) {
+            for (Object value : requested) {
+                if (!(value instanceof String id) || id.isBlank()) {
+                    throw new IllegalArgumentException("Release requires.runtimeComponents must contain non-empty component IDs");
+                }
+                roots.add(id);
+            }
+        }
         if (connectorNames != null && !connectorNames.isEmpty()) {
             roots.add("wayang.service.connector");
             for (String connector : new TreeSet<>(connectorNames)) {
