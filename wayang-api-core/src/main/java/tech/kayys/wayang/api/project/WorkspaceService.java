@@ -512,6 +512,11 @@ public final class WorkspaceService {
         Map<String, Long> typedRevisions = new LinkedHashMap<>();
         for (TypedDef d : typedDefs) {
             String key = d.apiVersion() + "/" + d.id();
+            if (api.extensionDefinitionTypes().stream().noneMatch(t -> t.apiVersion().equals(d.apiVersion()))) {
+                items.add(new Item(d.apiVersion(), d.id(), "validate", "error", "Unknown extension definition type"));
+                problems.add(key + ": unknown extension definition apiVersion");
+                continue;
+            }
             Map<String, DefinitionSummary> byId = existingTyped.computeIfAbsent(d.apiVersion(),
                     v -> new LinkedHashMap<>(api.listTyped(p, v, null).stream().collect(
                             java.util.stream.Collectors.toMap(DefinitionSummary::id, x -> x, (a, b) -> a, LinkedHashMap::new))));
