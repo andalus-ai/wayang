@@ -89,6 +89,63 @@ public final class KnowledgeSchemaGovernanceService {
         return publication;
     }
 
+    /**
+     * Publishes only with an approved, exact-version request. The persistence adapter
+     * rechecks and consumes the request atomically with publication.
+     */
+    public KnowledgeSchemaPublication publishApproved(String tenantId, String schemaId, String version,
+            String compatibilityBaseVersion, String actor, String reason,
+            KnowledgeSchemaApprovalRequest approval) {
+        String tenant = required(tenantId, "tenantId");
+        String id = required(schemaId, "schemaId");
+        String revision = required(version, "version");
+        String by = required(actor, "actor");
+        String why = required(reason, "reason");
+        if (approval == null || approval.status() != KnowledgeSchemaApprovalRequest.Status.APPROVED) {
+            throw new RagException("an approved schema request is required for publication");
+        }
+        if (!approval.tenantId().equals(tenant) || !approval.schemaId().equals(id)
+                || !approval.schemaVersion().equals(revision)) {
+            throw new RagException("approval request does not match the exact tenant schema version");
+        }
+        KnowledgeSchema schema = registry.find(tenant, id, revision)
+                .orElseThrow(() -> new RagException("schema version is not registered for this tenant"));
+        String digest = KnowledgeSchemaFingerprint.sha256(schema);
+        if (!digest.equals(approval.schemaDigest())) {
+            throw new RagException("approval digest does not match the registered schema content");
+        }
+        if (approval.requestedBy().equals(by)
+                || approval.decisions().stream().anyMatch(decision -> decision.actor().equals(by))) {
+            throw new RagException("separation of duties: requester or approver cannot publish the approved schema");
+        }
+        List<KnowledgeSchemaPublication> published = store.publications(tenant, id);
+        String base = compatibilityBaseVersion == null || compatibilityBaseVersion.isBlank()
+                ? null : required(compatibilityBaseVersion, "compatibilityBaseVersion");
+        validateCompatibility(tenant, id, revision, schema, published, base);
+        KnowledgeSchemaPublication publication = new KnowledgeSchemaPublication(tenant, id, revision,
+                base, by, why, clock.instant());
+        store.publishApproved(publication, approval);
+        return store.publication(tenant, id, revision).orElse(publication);
+    }
+
+    private void validateCompatibility(String tenant, String id, String revision, KnowledgeSchema schema,
+            List<KnowledgeSchemaPublication> published, String base) {
+        if (base == null) {
+            if (!published.isEmpty()) throw new RagException("subsequent publication requires an explicit compatibility base version");
+            return;
+        }
+        if (base.equals(revision)) throw new RagException("compatibility base must differ from candidate version");
+        if (store.publication(tenant, id, base).isEmpty()) {
+            throw new RagException("compatibility base version must already be published for this tenant");
+        }
+        KnowledgeSchema previous = registry.find(tenant, id, base)
+                .orElseThrow(() -> new RagException("published compatibility base is missing from schema registry"));
+        KnowledgeSchemaCompatibilityResult compatibility = KnowledgeSchemaCompatibility.check(previous, schema);
+        if (!compatibility.compatible()) {
+            throw new RagException("schema publication rejected: " + String.join("; ", compatibility.breakingChanges()));
+        }
+    }
+
     public KnowledgeSchemaActivationState activate(String tenantId, String schemaId, String version,
             long expectedGeneration, String actor, String reason) {
         String tenant = required(tenantId, "tenantId");
