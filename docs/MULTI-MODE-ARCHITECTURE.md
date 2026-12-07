@@ -279,3 +279,7 @@ Publishing/compiling selects immutable published documents, validates cross-doma
 A single HTTP SERVICE release is not arbitrary multi-service decomposition. Multi-service generation requires explicit service boundaries, contracts, state ownership, discovery/placement, health, backpressure, idempotency/fencing, drain, recovery and security/observability propagation. Console manages deployments; it is never a workflow engine or synchronous runtime dependency. Existing applications continue to execute if Studio or Console is unavailable.
 
 The complete diagrams, artifact contract, current-versus-target status and implementation sequence are in [Studio Authoring to Generated Applications](architecture/STUDIO-AUTHORING-TO-GENERATED-APPLICATIONS.md).
+
+## Composable plugins and production release topologies
+
+The platform-level design for atomic and composite plugins, independent UI/backend/worker artifacts, dependency closure resolution, monolith and focused-service releases, distributed workers, and the future Kubernetes deployment target is defined in [Composable Plugins and Production Release Architecture](architecture/COMPOSABLE-PLUGINS-AND-RELEASE-TOPOLOGIES.md). This supplements the mode/capability-pack model above; it does not change the meaning of existing modes or release targets.
