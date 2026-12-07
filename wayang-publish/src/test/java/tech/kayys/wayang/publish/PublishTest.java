@@ -107,9 +107,23 @@ class PublishTest {
     @SuppressWarnings("unchecked")
     void trustedRuntimeComponentRequirementsEnterTheComponentAndArtifactLocks() {
         Map<String, Object> source = (Map<String, Object>) Json.read(bundle(false, false, "Runtime roots"));
+        source.put("formatVersion", 2);
+        source.put("typedDefinitions", List.of(Map.of(
+                "apiVersion", "acme.invoice/v1", "id", "invoice-100", "publishedVersion", 2,
+                "document", Map.of("nodes", List.of(Map.of("typeId", "acme.storage/read"))))));
         Map<String, Object> requires = new LinkedHashMap<>((Map<String, Object>) source.get("requires"));
         requires.put("runtimeComponents", List.of("wayang.agent.invoke"));
         source.put("requires", requires);
+        source.put("provenance", Map.of(
+                "inventoryStatus", "resolved",
+                "capabilityPacks", List.of(Map.of("id", "acme-storage", "version", "2.1.0")),
+                "nodeDescriptors", List.of(Map.of("typeId", "acme.storage/read", "descriptorVersion", "1.2.0",
+                        "capabilityPack", "acme-storage", "capabilityPackVersion", "2.1.0")),
+                "engineAdapters", List.of(Map.of("id", "acme.workflow.adapter", "version", "1.4.0")),
+                "definitionRequirements", List.of(Map.of("selector", "acme.invoice/v1:invoice-100",
+                        "nodeTypeIds", List.of("acme.storage/read"),
+                        "engineAdapterIds", List.of("acme.workflow.adapter"),
+                        "componentRoots", List.of("wayang.agent.invoke")))));
         var generated = Publisher.generate(Json.write(source), OPTS);
 
         Map<?, ?> componentLock = (Map<?, ?>) Json.read(text(generated, "src/main/resources/wayang/component-lock.json"));
@@ -118,6 +132,12 @@ class PublishTest {
                 .anyMatch(component -> "wayang.agent.invoke".equals(((Map<?, ?>) component).get("id"))));
         Map<?, ?> dependencyGraph = (Map<?, ?>) Json.read(text(generated, "src/main/resources/wayang/project-dependency-graph.json"));
         assertTrue(dependencyGraph.containsKey("components"));
+        Map<?, ?> typedGraphEntry = (Map<?, ?>) ((List<?>) dependencyGraph.get("typedDefinitions")).get(0);
+        assertEquals("acme.invoice/v1", typedGraphEntry.get("apiVersion"));
+        assertEquals(List.of("wayang.agent.invoke"), typedGraphEntry.get("componentRoots"));
+        assertEquals(List.of("acme.storage/read"), typedGraphEntry.get("nodeTypeIds"));
+        assertEquals(List.of("acme.workflow.adapter"), typedGraphEntry.get("engineAdapterIds"));
+        assertTrue(((List<?>) dependencyGraph.get("definitionRoots")).contains("wayang.agent.invoke"));
     }
 
     @Test
