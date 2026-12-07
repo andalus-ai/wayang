@@ -1,5 +1,5 @@
 name: wy_feedback_plugin
-description: "A new Flutter package project."
+description: "Reusable feedback capability with an application-supplied host contract."
 version: 0.0.1
 homepage:
 
@@ -10,6 +10,7 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  flutter_riverpod: ^3.5.0
 
   wy_plugin_core:
     path: ../wy_plugin_core
