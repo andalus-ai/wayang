@@ -69,6 +69,26 @@ class JdbcTenantKnowledgeSchemaApprovalStoreTest {
     }
 
     @Test
+    void rejectsApprovalRequestsWhoseDigestDoesNotMatchTheRegisteredVersion() throws Exception {
+        var dataSource = dataSource();
+        if (dataSource == null) return;
+        JdbcSchema.apply(dataSource);
+        var registry = new JdbcKnowledgeSchemaRegistry(dataSource);
+        var schema = schema("1.0");
+        String tenant = "approval-digest-" + UUID.randomUUID();
+        registry.register(tenant, schema);
+        var valid = request(tenant, "tampered", schema, "author", 1);
+        var tampered = new KnowledgeSchemaApprovalRequest(valid.requestId(), valid.tenantId(), valid.schemaId(),
+                valid.schemaVersion(), "0".repeat(64), valid.requestedBy(), valid.reason(),
+                valid.requiredApprovals(), valid.createdAt(), valid.expiresAt(), valid.status(), valid.decisions());
+
+        assertThrows(RagException.class,
+                () -> new JdbcTenantKnowledgeSchemaApprovalStore(dataSource).create(tampered));
+        assertTrue(new JdbcTenantKnowledgeSchemaApprovalStore(dataSource)
+                .find(tenant, "tampered").isEmpty());
+    }
+
+    @Test
     void tenantIsolationAndRequesterSeparationAreEnforced() throws Exception {
         var dataSource = dataSource();
         if (dataSource == null) return;
