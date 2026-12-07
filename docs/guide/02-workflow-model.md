@@ -110,3 +110,27 @@ An agent spec has `id`, `name`, `model`, `systemPrompt`, `inputTemplate`, `tools
 **Tool `parameters` are enforced, not just shown to the model.** When a tool declares `parameters.properties`, the model's arguments are checked before anything runs (or is queued for approval). Undeclared arguments are refused unless `additionalProperties: true`; `required`, `type`, `enum`, `maxLength`, `minimum` and `maximum` are checked. A refused call is not made and the model is told which argument was wrong (never its value). A tool with no `properties` accepts any arguments, so declare them for tools that reach the network.
 
 **Skills.** A `SKILL` definition holds reusable `instructions` (up to 20,000 characters), optional `tools` (same shape as an agent's) and optional `requireApproval` (names of its own tools). An agent lists them as `"skills": ["refunds"]` (at most 8). When the agent is loaded, each skill's instructions are appended to its system prompt under `## Skill: <name>` and its tools and approvals are added, so guardrails, argument checks and the approval allow-list treat them like the agent's own. A skill may declare `requires: [{"type": "slack"}]`, the connector types of tools it needs: it never adds or authorises them, the agent author binds a tool of that type (on the agent or another skill), and an agent that lists the skill without one fails validation naming the skill and the type. A tool name defined twice, a duplicate skill or a skill that does not exist is an error, never a silent override. Publishing an agent whose skill is not published fails validation; an import that brings the skill along passes. A release includes the skills it needs, and their connectors are wired in. In Studio, the Skills section lists, validates and publishes skills. Each skill opens as a form (name, instructions as plain text or Markdown with a character count and a preview of how it is added to the prompt, and tools) or as raw JSON. Tools can be added blank, from the **catalog** (every connector the server has registered, grouped by category, with a ready-made tool where its connector or extension describes one), or by reusing a tool another agent or skill already defines; the connector type field suggests the registered connectors. A connector an extension adds shows up in the catalog without a Studio release. The agent form has a Skills field with the published skills as one-tap suggestions. Skills are not versioned independently: an agent uses the latest published version of each skill when it loads.
+
+**Sub-agents (an agent that calls another saved agent).** A tool of `type: "agent"` with `config: {"agent": "<id>"}` lets one agent hand a question to another saved agent. The model supplies `prompt` (and optionally `variables`); the callee's final answer comes back as the tool result, and nothing else does (no usage, no pending approvals). It is not a connector and not a second engine: the callee runs through the same `AgentInvoker` and the same tool loop as the parent.
+
+```mermaid
+sequenceDiagram
+  participant M as parent model
+  participant P as parent agent loop
+  participant G as SubAgents guard
+  participant C as callee agent loop
+  M->>P: tool call ask(prompt)
+  P->>G: agent tool, run token from the guard
+  G->>G: depth, calls, time left, graph known
+  G->>C: invoke callee (fresh conversation, run's tenant)
+  C-->>G: output
+  G-->>P: {output} cut and marked untrusted
+  P-->>M: tool result
+```
+
+Rules (details and reasons in [AGENT-AS-TOOL](../architecture/AGENT-AS-TOOL.md)):
+
+* The agents' `agent` tools must form an acyclic graph; a cycle (a self-call included), a callee that does not exist or a callee with approval-gated tools fails validation, publish and the start of the runtime, naming agents and tools but never echoing what was written in `config`.
+* At run time the guard bounds depth (default 3, at most 5), the number of sub-agent calls in one top-level run (default 20, shared by every branch of that run) the tool calls of all agents of that run together (default 100; the operator can change the three limits with `WAYANG_SUBAGENTS_MAX_DEPTH`, `_MAX_CALLS` and `_MAX_TOOL_CALLS`) and time (a callee gets at most what is left of its parent's `timeoutSeconds`). A limit reached is a plain error the parent model can read, not a failed run. The model cannot change any of it: the guard identifies a call by a random run token it generates itself.
+* A call is stateless (no memory, no history), runs in the run's tenant (never taken from the model) and with the callee's own persona, guardrails, secrets and tools. The answer is cut to the tool-result bound and treated as untrusted data by the parent.
+* A release carries the callee with the caller (the dependency graph records the call as an `AGENT_AS_TOOL` reference and the release notes list who can call whom). Runs on the embedded runtime: STANDALONE and SERVICE releases. **Not available** on the Gamelan target (the publisher refuses it), on the server's in-memory engine (no agent runtime) or on Andalus (see [ANDALUS-AGENT-MAPPING](../ANDALUS-AGENT-MAPPING.md)).

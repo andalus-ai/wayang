@@ -364,6 +364,83 @@ class SubAgentsTest {
     }
 
     @Test
+    void toolCallsAreCountedAcrossTheWholeTreeOfARunAndNotAcrossRuns() {
+        agent("a", 600);
+        agent("b", 600);
+        SubAgents own = new SubAgents(agents, 3, 20, 5, clock::get);
+        var granted = new ArrayList<Boolean>();
+        AgentInvoker top2 = own.guard((spec, in) -> {
+            var budget = (SubAgents.ToolBudget) in.get(SubAgents.TOOL_BUDGET_KEY);
+            assertEquals(5, budget.limit());
+            for (int i = 0; i < 3; i++) {
+                granted.add(budget.tryCharge());
+            }
+            if (spec.id().equals("a")) {
+                own.connector().call(withRun(Map.of("agent", "b"), in), Map.of("prompt", "p"));
+            }
+            return Map.of("output", "x");
+        });
+        top2.invoke(agents.get("a"), Map.of());
+        // a takes 3, its callee b asks for 3 more: only 2 are left
+        assertEquals(List.of(true, true, true, true, true, false), granted);
+        granted.clear();
+        top2.invoke(agents.get("b"), Map.of()); // the next top-level run starts with a full allowance
+        assertEquals(List.of(true, true, true), granted);
+    }
+
+    @Test
+    void aBudgetPassedInTheInputIsNotTrusted() {
+        agent("a", 60);
+        setup(3, 20);
+        SubAgents.ToolBudget forged = new SubAgents.ToolBudget() {
+            public boolean tryCharge() {
+                return true;
+            }
+
+            public int limit() {
+                return 1_000_000;
+            }
+        };
+        var seen = new ArrayList<Object>();
+        sub.guard((spec, in) -> {
+            seen.add(in.get(SubAgents.TOOL_BUDGET_KEY));
+            return Map.of("output", "x");
+        }).invoke(agents.get("a"), Map.of(SubAgents.TOOL_BUDGET_KEY, forged));
+        assertTrue(forged != seen.get(0));
+        assertEquals(SubAgents.DEFAULT_MAX_TOOL_CALLS, ((SubAgents.ToolBudget) seen.get(0)).limit());
+    }
+
+    @Test
+    void theOperatorsLimitsComeFromTheEnvironmentAndABadOneRefusesToStart() {
+        agent("a", 60);
+        // defaults when unset or blank
+        assertNotNull(SubAgents.of(agents, k -> null));
+        assertNotNull(SubAgents.of(agents, k -> " "));
+        // a depth of 1 allows exactly one callee
+        agent("b", 60);
+        next.put("a", "a");
+        var inner = new ArrayList<String>();
+        SubAgents one = SubAgents.of(agents, k -> k.equals("WAYANG_SUBAGENTS_MAX_DEPTH") ? "1" : null);
+        String out = String.valueOf(one.guard((spec, in) -> {
+            inner.add(spec.id());
+            try {
+                return one.connector().call(withRun(Map.of("agent", "a"), in), Map.of("prompt", "p"));
+            } catch (RuntimeException e) {
+                return Map.of("output", e.getMessage());
+            }
+        }).invoke(agents.get("a"), Map.of()).get("output"));
+        assertEquals(List.of("a", "a"), inner);
+        assertTrue(out.contains("depth limit of 1"), out);
+        for (String bad : new String[] { "0", "-1", "6", "abc", "1.5", "99999999999" }) {
+            var e = assertThrows(IllegalStateException.class, () -> SubAgents.of(agents, k -> k.equals("WAYANG_SUBAGENTS_MAX_DEPTH") ? bad : null), bad);
+            assertTrue(e.getMessage().contains("WAYANG_SUBAGENTS_MAX_DEPTH") && e.getMessage().contains("1 to 5"), e.getMessage());
+            assertFalse(e.getMessage().contains(bad) && bad.length() > 6, "the value is not echoed");
+        }
+        assertThrows(IllegalStateException.class, () -> SubAgents.of(agents, k -> k.equals("WAYANG_SUBAGENTS_MAX_CALLS") ? "1001" : null));
+        assertThrows(IllegalStateException.class, () -> SubAgents.of(agents, k -> k.equals("WAYANG_SUBAGENTS_MAX_TOOL_CALLS") ? "0" : null));
+    }
+
+    @Test
     void aFailingCalleeIsReportedToTheParentWithItsMessageAndTheParentGoesOn() {
         agent("a", 60);
         agent("b", 60);

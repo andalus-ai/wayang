@@ -26,6 +26,16 @@ What is enforced, how it is tested, and what is **not** covered. Report anything
   with an exponent beyond +-400 (a million-digit number took seconds to parse; `1e999999999` would need a gigabyte to print).
 - The expression engine has a step budget and no I/O, reflection, regex or randomness. CES scripts share one budget.
 
+## Agents that call agents
+A tool of type `agent` runs another saved agent inside the same run. What keeps it contained (`SubAgents`, tested with a scripted invoker and end to end against a scripted local model):
+- The graph is acyclic (checked on save, publish and runtime start); depth is at most 5 and sub-agent calls per top-level run default to 20, so a loop or a fan-out ends in an ordinary error.
+- The guard knows which call a tool belongs to by a random token it generates; the model, the agent author and the caller of the invoker cannot set it, and a finished or made-up token is refused.
+- The callee runs in the run's tenant, with its own secrets and tools, stateless; a callee with approval-gated tools is refused (a nested approval has no approver to reach). Only its final answer returns, cut to the tool-result bound and treated as untrusted data by the parent.
+- Errors and refusals name agents and tools, never prompts, arguments, `config` values or secrets.
+- All tool calls of every agent in one top-level run share one allowance (default 100, at most 1000), so a tree of agents cannot multiply each agent's `maxToolCalls`; past it a tool is not called and the model is told.
+- The operator sets the limits with `WAYANG_SUBAGENTS_MAX_DEPTH` (1-5, default 3), `WAYANG_SUBAGENTS_MAX_CALLS` (1-1000, default 20) and `WAYANG_SUBAGENTS_MAX_TOOL_CALLS` (1-1000, default 100). A value that is not a whole number in range refuses to start, naming the variable; it is never clamped silently, and a workflow cannot change them.
+Not covered: it has never run against a real model.
+
 ## Scripts
 `javascript` / `python` (JSR-223) are **off by default** and are **not a sandbox**; see `docs/SCRIPTING.md`. Enable only for trusted authors.
 

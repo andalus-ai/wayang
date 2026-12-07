@@ -4,6 +4,9 @@ import tech.kayys.wayang.api.ApiException;
 import tech.kayys.wayang.api.Principal;
 import tech.kayys.wayang.api.Permission;
 import tech.kayys.wayang.api.WayangApi;
+import tech.kayys.wayang.api.definition.CapabilityPackRegistry;
+import tech.kayys.wayang.api.definition.EngineAdapterRegistry;
+import tech.kayys.wayang.api.definition.NodeDescriptorRegistry;
 import tech.kayys.wayang.agent.AgentPackageArtifactCatalog;
 import tech.kayys.wayang.agent.AgentPackageDependencyDeclaration;
 import tech.kayys.wayang.agent.AgentPackageReleaseDependencyResolver;
@@ -53,6 +56,9 @@ public final class ReleaseService {
     private final WorkspaceService workspace;
     private final WayangApi api;
     private final String wayangVersion;
+    private final CapabilityPackRegistry capabilityPacks;
+    private final NodeDescriptorRegistry nodeDescriptors;
+    private final EngineAdapterRegistry engineAdapters;
     private volatile ReleaseSigner signer; // optional public-key signer
     private volatile InstalledAgentStore installedAgents;
     private volatile AgentPackageArtifactCatalog agentPackageArtifacts;
@@ -61,9 +67,18 @@ public final class ReleaseService {
     private volatile ReleaseArchiveStore releaseArchives;
 
     public ReleaseService(WorkspaceService workspace, WayangApi api, String wayangVersion) {
-        this.workspace = workspace;
-        this.api = api;
-        this.wayangVersion = wayangVersion;
+        this(workspace, api, wayangVersion, CapabilityPackRegistry.load(), EngineAdapterRegistry.load());
+    }
+
+    /** Explicit trusted registry injection for embedded deployments and deterministic release tests. */
+    public ReleaseService(WorkspaceService workspace, WayangApi api, String wayangVersion,
+            CapabilityPackRegistry capabilityPacks, EngineAdapterRegistry engineAdapters) {
+        this.workspace = java.util.Objects.requireNonNull(workspace, "workspace");
+        this.api = java.util.Objects.requireNonNull(api, "api");
+        this.wayangVersion = java.util.Objects.requireNonNull(wayangVersion, "wayangVersion");
+        this.capabilityPacks = java.util.Objects.requireNonNull(capabilityPacks, "capabilityPacks");
+        this.nodeDescriptors = NodeDescriptorRegistry.fromCapabilityPacks(capabilityPacks);
+        this.engineAdapters = java.util.Objects.requireNonNull(engineAdapters, "engineAdapters");
     }
 
     /** Also sign every archive with an Ed25519 key anyone can verify with the public key. */
@@ -149,6 +164,12 @@ public final class ReleaseService {
         Project project = api.getProject(p, projectId);
         Map<String, Object> bundle = workspace.export(p, projectId, true, true);
         resolveAgentPackageDependencies(p, projectId, bundle);
+        try {
+            ReleaseProvenanceResolver.resolve(bundle, api, capabilityPacks, nodeDescriptors, engineAdapters);
+            workspace.refreshIntegrity(bundle);
+        } catch (IllegalArgumentException e) {
+            throw ApiException.badRequest("Release extension provenance resolution failed: " + e.getMessage());
+        }
         ReleaseOptions o;
         try {
             o = ReleaseOptions.of(options, defaultArtifact(project.name()), wayangVersion);

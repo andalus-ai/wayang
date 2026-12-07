@@ -1,0 +1,63 @@
+package tech.kayys.wayang.rest;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import java.util.List;
+
+import org.junit.jupiter.api.Test;
+
+import tech.kayys.wayang.store.jdbc.JdbcReleaseArchiveLedgerInventory;
+
+class ReleaseArchiveReconciliationCoordinatorTest {
+
+    @Test
+    void classifiesLedgerAndFilesystemDifferencesWithoutMutation() {
+        String referenced = "a".repeat(64);
+        String unreferenced = "b".repeat(64);
+        String untracked = "c".repeat(64);
+        var ledger = new JdbcReleaseArchiveLedgerInventory.Snapshot(
+                List.of(new JdbcReleaseArchiveLedgerInventory.ObjectEntry(referenced, 1, 1),
+                        new JdbcReleaseArchiveLedgerInventory.ObjectEntry(unreferenced, 2, 0)),
+                List.of(new JdbcReleaseArchiveLedgerInventory.ReferenceEntry(
+                        "release", "tenant\nproject\nmissing", referenced, 1, true, false)));
+        var filesystem = new FileSystemReleaseArchiveInventory.Report(true, 8, 20,
+                List.of(new FileSystemReleaseArchiveInventory.Finding("aa/aa/" + referenced + ".zip",
+                                FileSystemReleaseArchiveInventory.Classification.VALID_OBJECT,
+                                referenced, referenced, 10, "valid"),
+                        new FileSystemReleaseArchiveInventory.Finding("bb/bb/" + unreferenced + ".zip",
+                                FileSystemReleaseArchiveInventory.Classification.CORRUPT_OBJECT,
+                                unreferenced, "d".repeat(64), 10, "digest mismatch"),
+                        new FileSystemReleaseArchiveInventory.Finding("cc/cc/" + untracked + ".zip",
+                                FileSystemReleaseArchiveInventory.Classification.VALID_OBJECT,
+                                untracked, untracked, 10, "valid"),
+                        new FileSystemReleaseArchiveInventory.Finding("notes.txt",
+                                FileSystemReleaseArchiveInventory.Classification.UNEXPECTED_ENTRY,
+                                null, null, 0, "unexpected")));
+
+        var report = ReleaseArchiveReconciliationCoordinator.reconcile(ledger, filesystem);
+        assertTrue(report.complete());
+        assertTrue(has(report, ReleaseArchiveReconciliationCoordinator.Classification.REFERENCED_PRESENT_VALID));
+        assertTrue(has(report, ReleaseArchiveReconciliationCoordinator.Classification.UNREFERENCED_LEDGER_OBJECT_CORRUPT));
+        assertTrue(has(report, ReleaseArchiveReconciliationCoordinator.Classification.UNTRACKED_FILESYSTEM_OBJECT_VALID));
+        assertTrue(has(report, ReleaseArchiveReconciliationCoordinator.Classification.UNEXPECTED_FILESYSTEM_ENTRY));
+        assertTrue(has(report, ReleaseArchiveReconciliationCoordinator.Classification.ORPHANED_OWNER_REFERENCE));
+    }
+
+    @Test
+    void incompleteFilesystemScanNeverProducesMissingObjectConclusion() {
+        String digest = "a".repeat(64);
+        var ledger = new JdbcReleaseArchiveLedgerInventory.Snapshot(
+                List.of(new JdbcReleaseArchiveLedgerInventory.ObjectEntry(digest, 1, 2)), List.of());
+        var filesystem = new FileSystemReleaseArchiveInventory.Report(false, 10, 100, List.of());
+
+        var report = ReleaseArchiveReconciliationCoordinator.reconcile(ledger, filesystem);
+        assertFalse(report.complete());
+        assertTrue(has(report, ReleaseArchiveReconciliationCoordinator.Classification.INDETERMINATE_LEDGER_OBJECT));
+        assertFalse(has(report, ReleaseArchiveReconciliationCoordinator.Classification.REFERENCED_MISSING));
+    }
+
+    private static boolean has(ReleaseArchiveReconciliationCoordinator.Report report,
+            ReleaseArchiveReconciliationCoordinator.Classification classification) {
+        return report.findings().stream().anyMatch(f -> f.classification() == classification);
+    }
+}

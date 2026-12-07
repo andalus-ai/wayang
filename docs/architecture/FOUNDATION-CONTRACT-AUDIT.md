@@ -352,3 +352,8 @@ A separate `EngineAdapterRegistry` loads trusted `EngineAdapterProvider` contrib
 Both registries reject duplicate identities and invalid versions and do not load code, grant permissions, or trust imported Studio manifests. These contracts establish the authoritative inventory side of M1.6.3.
 
 **Remaining:** extract required node types and engine adapters from published definitions using domain-owned parsers; map every required node to its owning pack and exact descriptor version; resolve adapter runtime-component roots against the release target's profile; produce a deterministic complete/partial/unresolved inventory; and block publication for unresolved required dependencies. No publish-time behavior is changed by this registry-contract slice.
+
+
+## M1.6.3.2 — Trusted workspace dependency resolution
+
+WorkspaceReleaseDependencyResolver accepts typed requirements extracted by domain-owned parsers and resolves them against the server's NodeDescriptorRegistry, CapabilityPackRegistry, EngineAdapterRegistry, and profile-specific ComponentRegistry. It verifies exact descriptor, pack, and adapter versions, verifies that the trusted pack contributes the requested descriptor, and expands runtime roots into a dependency-first component closure. It does not parse Studio JSON or trust inventory supplied by an imported workspace. PROCESS, DECISION, AGENT, PIPELINE, and SKILL parsers remain responsible for their own extraction semantics. Missing or mismatched requirements fail closed. Domain-parser wiring into export and publishing remains the next integration slice.

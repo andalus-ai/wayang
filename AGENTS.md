@@ -62,6 +62,9 @@ Rules for contributors: a definition means the same across Studio product modes 
 ## Plugin and runtime safety
 
 - Treat plugin manifests and remote worker responses as untrusted input.
+- Recompute release provenance from trusted server-side definition, capability-pack, node-descriptor and engine-adapter registries; never trust imported bundle provenance as executable authority.
+- Keep node descriptor discovery behind the capability-pack registry; derive lookup views from the same validated provider inventory rather than discovering the same providers independently.
+- Feed engine-adapter runtime component requirements into the existing component and artifact lock pipeline; do not create a parallel release dependency graph.
 - Reject duplicate component/plugin IDs and incompatible versions deterministically.
 - Ensure plugin shutdown drains active work and closes owned resources. Do not promise safe classloader unloading without tests proving it.
 - Do not silently fall back to a different placement when doing so changes data residency, security, consistency, or execution semantics.
@@ -193,6 +196,19 @@ Required invariants:
 - Before changing shared tool/connection/operation DTOs, inspect `andalus-ai/wayang-core` for an existing canonical contract. Do not create a competing shared schema.
 
 
+## Sub-agents (agent as tool)
+
+Before changing the `agent` tool type, `SubAgentGraph`, `SubAgents`, the publisher's sub-agent check, the Studio callee picker or anything that lets one agent run another, read `docs/architecture/AGENT-AS-TOOL.md`.
+
+Required invariants:
+
+- A sub-agent is a tool of `type: agent` with `config.agent`, run through the same `AgentInvoker` and tool loop as any agent. Do not build a second tool-calling loop, a second engine, or a parallel registry of callable agents.
+- The `agent`-tool graph must be acyclic and every callee must exist in the same release/tenant; a callee with approval-gated tools is refused until nested approvals exist. Validation, publish and runtime start all check it (`SubAgentGraph`); an error names agents and tools, never what was written in `config`.
+- Depth, sub-agent call count, the run-wide tool-call allowance and time are enforced by the guard (`SubAgents`) at run time, identified by the run token the guard generates (never by thread, never from model arguments, input or author config). The callee's timeout never exceeds what is left of its parent's.
+- A call is stateless and tenant-scoped from the run; only the callee's final `output` returns, bounded and treated as untrusted data. No usage, pending approvals or history cross the boundary.
+- The Gamelan target and any runtime without the guard must refuse a release that uses the tool rather than ship a tool that can never run. Keep the gap honest in docs: the Andalus path is blocked upstream (`startAgent` has no implementation) and sub-agents have never run against a real model.
+- Changes to this area need tests for the cycle, depth, fan-out, time, approval, secret/echo and other-thread cases, and an update of `docs/architecture/AGENT-AS-TOOL.md`, `docs/guide/02-workflow-model.md` and `docs/SECURITY.md`.
+
 ## Studio authoring and generated-application lifecycle
 
 Read [Studio Authoring to Generated Applications](docs/architecture/STUDIO-AUTHORING-TO-GENERATED-APPLICATIONS.md) before changing Studio packaging, capability-pack loading, project compilation, release profiles, generated runtimes or Console integration.
@@ -279,3 +295,15 @@ Before adding numerical, statistical, scientific-computing, tensor, ML, NLP or m
 - Keep Aljabr and third-party computational artifacts optional and narrowly scoped. Never pull all models, GPU/native backends, AQLI serving or Tafkir training into a basic Wayang runtime.
 - Distinguish capability contracts, contribution kinds, implementation providers, extension packages, composite packs and Studio modes. Extend the existing extension SPI/manifest additively; do not create a parallel plugin framework.
 - For every new adapter, document input/output types, numerical semantics, provider requirements, lifecycle/cancellation, resource limits, compatibility, dependency closure and maturity evidence.
+
+
+## Flutter Studio file decomposition and maintainability
+
+- Do not create or grow **God files**: files that accumulate unrelated responsibilities, oversized widgets, large switch/conditional trees, or many unrelated helper methods. In particular, do not put all Agent Builder behavior in `agent_builder.dart`.
+- Treat a file exceeding roughly 500 lines, or a widget/state class exceeding roughly 300 lines, as a decomposition signal. These are review thresholds, not rigid limits; explain any justified exception.
+- Keep screen/widget entry points as composition roots. Extract cohesive feature sections, state/controllers, schema/model types, validators, and reusable UI into focused files with clear ownership.
+- Prefer existing package/module boundaries and established Flutter patterns. Use Dart `part` files only when private library-level access is genuinely needed to split one cohesive library; otherwise prefer public/internal collaborators with explicit interfaces.
+- Avoid merely moving code into arbitrarily named chunks. Each extracted file must have one clear responsibility and a descriptive name (for example, Agent Builder skills, tools, MCP configuration, or presentation helpers).
+- Before adding a feature, inspect the target file's size and responsibilities and extend the appropriate extracted owner instead of appending another section to the entry-point file.
+- When decomposing an existing large file, preserve behavior and serialized contracts, add/retain focused widget/unit tests, and update imports and documentation. Do not combine a large refactor with unrelated UX or runtime changes.
+- In PR descriptions, state the resulting file/class sizes and responsibility split when a large UI file is decomposed.

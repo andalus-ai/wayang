@@ -219,6 +219,7 @@ public final class LlmAgentInvoker implements AgentInvoker {
         // set by the engine (AgentHandler) from the run, never by the model or the agent author
         String tenant = input.get("tenant") instanceof String t ? t : "";
         String agentRun = input.get(SubAgents.RUN_KEY) instanceof String r ? r : null; // set by SubAgents.guard
+        SubAgents.ToolBudget runTools = input.get(SubAgents.TOOL_BUDGET_KEY) instanceof SubAgents.ToolBudget b ? b : null; // so is this
         if (key != null) {
             secretValues.add(key);
         }
@@ -277,6 +278,12 @@ public final class LlmAgentInvoker implements AgentInvoker {
                 toolCalls++;
                 if (toolCalls > maxToolCalls) {
                     throw new IllegalStateException("Agent " + spec.id() + " asked for more than " + maxToolCalls + " tool calls in one run");
+                }
+                if (runTools != null && !runTools.tryCharge()) {
+                    // the whole tree of agents of this run has used its tool calls: tell the model, do not fail the run
+                    results.add(cut("Error: this run has reached its limit of " + runTools.limit() + " tool calls across all agents; '" + c.name
+                            + "' was not called. Answer with what you have."));
+                    continue;
                 }
                 results.add(runTool(spec, tools, c, secretValues, pending, tenant, agentRun));
             }

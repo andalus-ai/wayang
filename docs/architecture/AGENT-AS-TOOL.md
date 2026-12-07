@@ -12,8 +12,8 @@ An agent's tools are already `type` + `config` + model-supplied arguments, and `
 |---|---|
 | Reference | By agent id, resolved in the same tenant as the parent (the tenant comes from the run, never from the model's arguments). The callee must be a saved agent (published for releases; the draft is not used). |
 | Cycles | Rejected statically: the graph of `agent` tools (agent to callee) must be acyclic. Checked when an agent is saved/validated and again at release; a self-call is a cycle. |
-| Depth | Also bounded at run time: a depth counter set by the engine (`wayang.agentDepth`, never writable by the model), default 3, maximum 5; deeper calls fail with a plain error the parent model can read. |
-| Budget | The callee's timeout is capped to what remains of the parent's; the callee has its own `maxSteps` and `maxToolCalls`, and every callee tool call counts toward one run-wide tool-call cap so fan-out cannot multiply it. |
+| Depth | Also bounded at run time: the guard's frame for the call (found by a run token it generates, never writable by the model), default 3, maximum 5; deeper calls fail with a plain error the parent model can read. |
+| Budget | The callee's timeout is capped to what remains of the parent's; the callee has its own `maxSteps` and `maxToolCalls`, sub-agent calls are counted across the whole top-level run (default 20), and so are all tool calls of every agent of the tree (default 100, at most 1000; the `agent` calls count too): past it a tool is not called and the model is told so in the tool result, the run does not fail. The three limits (depth, sub-agent calls, tool calls) are the operator's: `WAYANG_SUBAGENTS_MAX_DEPTH` / `_MAX_CALLS` / `_MAX_TOOL_CALLS`, validated at start. The allowance is an in-process object the guard puts in the invoker input (`agentToolBudget`), replacing anything the caller put there. |
 | Approvals | Version 1 **rejects** an agent that has approval-gated tools being used as a sub-agent (validation and release fail with the tool names). Propagating a nested approval request to the parent's approver is a later step: until then the safe answer is no. |
 | Memory | A sub-agent call is stateless: a fresh conversation per call; the callee's `memory` option is not used. |
 | Secrets | The callee resolves its own `${secret:..}` and `${config:..}` through the same stores; no secret value is ever put in the call arguments, the result, an error or a log (the existing redaction applies to the nested loop). |
@@ -61,6 +61,8 @@ Read in `andalus-ai/andalus` at `c22ca8d` and `andalus-ai/andalus-framework` at 
 6. Nested approval propagation.
 
 7. **Blocked, checked December 2026:** the Wayang-owned Andalus `Tool` (a `tech.kayys.andalus.tool.Tool` in `wayang-adapter-andalus`, which would need `andalus-tool` on the adapter's classpath and in the `andalus` CI job) is not started. Two reasons, both on the Andalus side: `ExecutionService.startAgent`, which `AndalusAgentInvoker` calls, has no implementation in `andalus` or `andalus-framework` (the runtime's entry is `AgentExecutionService.create(AgentDefinition, AgentRequest, ExecutionBudget, AgentCallerContext)`), so nothing could run the parent agent whose tool this would be; and a tool only learns its run from `ToolContext` (`andalus.execution.id`, caller attributes), so tying that to Wayang's run token needs an agreed way to pass a per-run attribute from the invoker to the tool, which is a question for the owners, not something to guess. Until the adapter is bridged to `AgentExecutionService`, agent tools run only on the embedded runtime (STANDALONE), which is where they are built and tested.
+
+8. **Trying it before release:** the server's reference engine has no agent runtime, so a Studio test run cannot call a sub-agent. The design for one (per-run `AgentRuntime` port, `wayang.agents=llm`) is in [SERVER-AGENT-RUNTIME](SERVER-AGENT-RUNTIME.md).
 
 ## Acceptance
 

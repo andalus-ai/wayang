@@ -92,6 +92,13 @@ public final class EngineAdapterRegistry {
         return adapters.values().stream().sorted(Comparator.comparing(EngineAdapterDescriptor::id)).toList();
     }
 
+    /** Trusted adapters implementing one canonical Studio engine id. */
+    public List<EngineAdapterDescriptor> forEngineId(String engineId) {
+        if (engineId == null || engineId.isBlank()) return List.of();
+        return adapters.values().stream().filter(adapter -> adapter.engineId().equals(engineId))
+                .sorted(Comparator.comparing(EngineAdapterDescriptor::id)).toList();
+    }
+
     private static String requireId(String value, String field) {
         if (value == null || !ID.matcher(value).matches()) {
             throw new IllegalArgumentException(field + " must be a namespaced lowercase identifier");
