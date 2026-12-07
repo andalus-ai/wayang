@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:wy_core/wy_core.dart';
 import 'package:wds/wds.dart';
+import 'package:wy_plugin_core/wy_plugin_core.dart';
 import 'feedback_model.dart';
 import 'feedback_host.dart';
 
@@ -85,7 +86,12 @@ class _FeedbackDialogState extends ConsumerState<FeedbackDialog> {
   Future<void> _cancel() async {
     final initial = widget.message ?? widget.error?.message ?? '';
     if (_message.text.trim() != initial.trim()) {
-      final ok = await ref.read(feedbackHostProvider).confirmDiscardFeedback();
+      final ok = await ref.read(studioHostServicesProvider).confirm(
+        title: 'Discard this feedback?',
+        message: 'What you wrote will be lost.',
+        confirmLabel: 'Discard',
+        destructive: true,
+      );
       if (!ok || !mounted) return;
     }
     Navigator.pop(context);
