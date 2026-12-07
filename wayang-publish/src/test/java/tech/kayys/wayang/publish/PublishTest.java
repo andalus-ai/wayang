@@ -78,6 +78,32 @@ class PublishTest {
     // ------------------------------------------------------------------ what is generated
 
     @Test
+    @SuppressWarnings("unchecked")
+    void typedWorkspaceDefinitionsArePreservedInTheGeneratedRelease() {
+        Map<String, Object> source = (Map<String, Object>) Json.read(bundle(false, false, "Typed"));
+        source.put("formatVersion", 2);
+        source.put("typedDefinitions", List.of(Map.of(
+                "apiVersion", "acme.invoice/v1",
+                "id", "invoice-100",
+                "publishedVersion", 3,
+                "document", Map.of("id", "invoice-100", "invoiceNumber", "INV-100"))));
+
+        var generated = Publisher.generate(Json.write(source), OPTS);
+        assertTrue(generated.files().containsKey("src/main/resources/wayang/typed-definitions.json"));
+        Map<?, ?> typed = (Map<?, ?>) Json.read(text(generated, "src/main/resources/wayang/typed-definitions.json"));
+        assertEquals("wayang.typed-definitions", typed.get("format"));
+        Map<?, ?> definition = (Map<?, ?>) ((List<?>) typed.get("definitions")).get(0);
+        assertEquals("acme.invoice/v1", definition.get("apiVersion"));
+        assertEquals("INV-100", ((Map<?, ?>) definition.get("document")).get("invoiceNumber"));
+
+        Map<?, ?> manifest = (Map<?, ?>) Json.read(text(generated, "src/main/resources/wayang/release-manifest.json"));
+        Map<?, ?> sourceManifest = (Map<?, ?>) manifest.get("source");
+        Map<?, ?> typedIdentity = (Map<?, ?>) ((List<?>) sourceManifest.get("typedDefinitions")).get(0);
+        assertEquals("acme.invoice/v1", typedIdentity.get("apiVersion"));
+        assertEquals(3, typedIdentity.get("publishedVersion"));
+    }
+
+    @Test
     void aConnectorFreeReleaseDependsOnTheEmbeddedRuntimeAlone() {
         var p = Publisher.generate(bundle(false, false, "Plain"), OPTS);
         String pom = text(p, "pom.xml");
