@@ -308,5 +308,3 @@ part of '../agent_builder.dart';
       },
     );
   }
-
-  /// The connector type with the built-in types as suggestions; any other type name is still accepted.

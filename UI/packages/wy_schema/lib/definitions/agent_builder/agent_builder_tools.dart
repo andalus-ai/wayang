@@ -356,6 +356,7 @@ part of '../agent_builder.dart';
 
   /// Guided settings for the documented MCP client connector contract. Secrets and less common mappings stay in advanced JSON.
 
+  /// The connector type with the built-in types as suggestions; any other type name is still accepted.
   Widget _typeField(int i, AgentToolForm t, void Function(String) onChanged) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),

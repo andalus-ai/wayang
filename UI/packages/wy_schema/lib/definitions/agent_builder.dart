@@ -276,23 +276,6 @@ class _AgentBuilderState extends State<AgentBuilder> {
   }
 
 
-        width: double.infinity,
-        margin: const EdgeInsets.only(top: 4),
-        padding: const EdgeInsets.all(10),
-        decoration: BoxDecoration(
-            border: Border.all(
-                color: AppColors.textMutedDark.withValues(alpha: 0.4)),
-            borderRadius: BorderRadius.circular(6)),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text(
-              'What the model is told (placeholders are filled in at run time)',
-              style: TextStyle(fontSize: 11, color: AppColors.textMutedDark)),
-          const SizedBox(height: 4),
-          SelectableText(composed.isEmpty ? '(nothing yet)' : composed,
-              style: const TextStyle(fontFamily: 'monospace', fontSize: 12)),
-        ]),
-      );
-}
 
 /// A tool's free-form config as JSON: written back only while it parses as an object.
 class _ConfigField extends StatefulWidget {
