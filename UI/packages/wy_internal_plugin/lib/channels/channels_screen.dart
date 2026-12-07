@@ -3,16 +3,59 @@ import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:wy_internal_plugin/channels/channels_host.dart';
+import 'package:wy_core/wy_core.dart';
+import 'package:wds/wds.dart';
 
 import 'channel_edit.dart';
 
-final triggersProvider = FutureProvider.autoDispose<List<TriggerInfo>>(
-  (ref) => ref.watch(repositoryProvider).listTriggers(),
+String _channelErrorText(Object error) => error.toString();
+String _channelDate(DateTime value) =>
+    '${value.toLocal().year.toString().padLeft(4, '0')}-'
+    '${value.toLocal().month.toString().padLeft(2, '0')}-'
+    '${value.toLocal().day.toString().padLeft(2, '0')}';
+
+Future<bool> _confirmChannelAction(
+  BuildContext context, {
+  required String title,
+  required String message,
+  required String confirmLabel,
+}) async =>
+    await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(title),
+        content: Text(message),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(confirmLabel),
+          ),
+        ],
+      ),
+    ) ??
+    false;
+
+Map<String, dynamic>? _parseChannelConfig(String source) {
+  try {
+    final value = jsonDecode(source);
+    return value is Map ? Map<String, dynamic>.from(value) : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+final triggersProvider = FutureProvider.autoDispose<List<ChannelTrigger>>(
+  (ref) => ref.watch(channelsHostProvider).listTriggers(),
 );
 
 final oauthConnectionsProvider =
-    FutureProvider.autoDispose<List<OAuthConnectionInfo>>(
-      (ref) => ref.watch(repositoryProvider).listOAuthConnections(),
+    FutureProvider.autoDispose<List<ChannelOAuthConnection>>(
+      (ref) => ref.watch(channelsHostProvider).listOAuthConnections(),
     );
 
 /// Starting points for the config editor. Credentials are always `${secret:NAME}` references: the server refuses
@@ -173,8 +216,8 @@ class _TriggersTab extends ConsumerWidget {
           child: triggers.when(
             loading: () => const LoadingView(),
             error: (e, _) => ErrorView(
-              message: errText(e),
-              needsSettings: needsSettings(e),
+              message: _channelErrorText(e),
+              onPressed: () {},
               onRetry: () => ref.invalidate(triggersProvider),
             ),
             data: (list) => list.isEmpty
@@ -193,11 +236,9 @@ class _TriggersTab extends ConsumerWidget {
   }
 
   Future<void> _create(BuildContext context, WidgetRef ref) async {
-    final processes = await ref
-        .read(definitionsProvider(DefinitionKind.process).future)
-        .catchError((_) => <DefinitionSummary>[]);
+    final processes = await ref.read(channelsHostProvider).listPublishedProcesses().catchError((_) => <ChannelProcessOption>[]);
     if (!context.mounted) return;
-    final created = await showDialog<CreatedTrigger>(
+    final created = await showDialog<ChannelTriggerCreated>(
       context: context,
       builder: (_) => _CreateTriggerDialog(processes: processes),
     );
@@ -255,7 +296,7 @@ class _TriggersTab extends ConsumerWidget {
 
 class _TriggerCard extends ConsumerWidget {
   const _TriggerCard({required this.t});
-  final TriggerInfo t;
+  final ChannelTrigger t;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -292,7 +333,7 @@ class _TriggerCard extends ConsumerWidget {
         ),
         subtitle: Text(
           '${t.kind} → ${t.processId}'
-          '${t.lastPolledAt == null ? '' : ' · ${t.isSchedule ? 'last ran' : 'polled'} ${formatDateShort(t.lastPolledAt!)}'}'
+          '${t.lastPolledAt == null ? '' : ' · ${t.isSchedule ? 'last ran' : 'polled'} ${_channelDate(t.lastPolledAt!)}'}'
           '${failing ? '\n${t.lastError}' : ''}',
           style: const TextStyle(fontSize: 11),
         ),
@@ -304,7 +345,7 @@ class _TriggerCard extends ConsumerWidget {
               value: t.enabled,
               onChanged: (v) async {
                 try {
-                  await ref.read(repositoryProvider).setTriggerEnabled(t.id, v);
+                  await ref.read(channelsHostProvider).setTriggerEnabled(t.id, v);
                   ref.invalidate(triggersProvider);
                 } catch (e) {
                   if (context.mounted)
@@ -316,12 +357,11 @@ class _TriggerCard extends ConsumerWidget {
               tooltip: 'Delete trigger',
               icon: const Icon(Icons.delete_outline_rounded, size: 18),
               onPressed: () async {
-                final ok = await showConfirmDialog(
+                final ok = await _confirmChannelAction(
                   context,
                   title: 'Delete ${t.id}?',
                   message: 'Messages arriving on this channel will no longer start runs.',
                   confirmLabel: 'Delete',
-                  destructive: true,
                 );
                 if (!ok) return;
                 try {
@@ -353,7 +393,7 @@ class _TriggerCard extends ConsumerWidget {
 
 class _CreateTriggerDialog extends ConsumerStatefulWidget {
   const _CreateTriggerDialog({required this.processes});
-  final List<DefinitionSummary> processes;
+  final List<ChannelProcessOption> processes;
 
   @override
   ConsumerState<_CreateTriggerDialog> createState() =>
@@ -389,7 +429,7 @@ class _CreateTriggerDialogState extends ConsumerState<_CreateTriggerDialog> {
   }
 
   Future<void> _submit() async {
-    final cfg = tryParseJsonObject(_config.text);
+    final cfg = _parseChannelConfig(_config.text);
     final existing =
         ref.read(triggersProvider).valueOrNull?.map((t) => t.id) ??
         const <String>[];
@@ -704,7 +744,7 @@ class _AccountsTab extends ConsumerWidget {
 
 class _ConnectionCard extends ConsumerWidget {
   const _ConnectionCard({required this.c});
-  final OAuthConnectionInfo c;
+  final ChannelOAuthConnection c;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
