@@ -8,7 +8,9 @@ import 'providers/settings_provider.dart';
 import 'features/feedback/studio_feedback_host.dart';
 
 class WayangStudioApp extends ConsumerWidget {
-  const WayangStudioApp({super.key});
+  const WayangStudioApp({super.key, this.onCapturedErrorReported});
+
+  final VoidCallback? onCapturedErrorReported;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -17,16 +19,19 @@ class WayangStudioApp extends ConsumerWidget {
     return ProviderScope(
       overrides: [
         feedbackHostProvider.overrideWith(
-          (providerRef) => StudioFeedbackHost(providerRef),
+          (providerRef) => StudioFeedbackHost(
+            providerRef,
+            onCapturedErrorReported: onCapturedErrorReported,
+          ),
         ),
       ],
       child: MaterialApp(
-      title: 'Wayang Studio',
-      debugShowCheckedModeBanner: false,
-      themeMode: themeMode,
-      theme: AppTheme.light(),
-      darkTheme: AppTheme.dark(),
-      home: const AppShell(),
+        title: 'Wayang Studio',
+        debugShowCheckedModeBanner: false,
+        themeMode: themeMode,
+        theme: AppTheme.light(),
+        darkTheme: AppTheme.dark(),
+        home: const AppShell(),
       ),
     );
   }
