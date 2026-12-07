@@ -137,6 +137,33 @@ class SubAgentsReleaseTest {
     }
 
     @Test
+    void whenTheRunsToolCallsAreUsedUpTheModelIsToldAndTheToolIsNotCalled() throws Exception {
+        HttpServer srv = model();
+        try {
+            var llm = new LlmAgentInvoker(Map.of(), null, null, Map.of("WAYANG_LLM_OLLAMA_URL", "http://127.0.0.1:" + srv.getAddress().getPort())::get);
+            SubAgents.ToolBudget spent = new SubAgents.ToolBudget() {
+                public boolean tryCharge() {
+                    return false;
+                }
+
+                public int limit() {
+                    return 7;
+                }
+            };
+            @SuppressWarnings("unchecked")
+            Map<String, Object> askConfig = (Map<String, Object>) askTool("child").get("config");
+            var spec = new tech.kayys.wayang.agent.AgentSpec("parent", null, "ollama/parent", "You are the parent.", null,
+                    List.of(new tech.kayys.wayang.agent.AgentSpec.Tool("ask", "agent", "Ask the child agent", askConfig)), 4, 20, null, null, null);
+            var out = llm.invoke(spec, new LinkedHashMap<>(Map.of("prompt", "go", "agentToolBudget", spent)));
+            String answer = String.valueOf(out.get("output"));
+            assertTrue(answer.contains("limit of 7 tool calls across all agents"), answer);
+            assertTrue(childPrompts.isEmpty(), "the callee was never run: " + childPrompts);
+        } finally {
+            srv.stop(0);
+        }
+    }
+
+    @Test
     void aReleaseWhoseAgentsCallEachOtherInACircleDoesNotStart() {
         var a = agentDoc("parent", "p", List.of(askTool("child")), List.of());
         var b = agentDoc("child", "c", List.of(askTool("parent")), List.of());
