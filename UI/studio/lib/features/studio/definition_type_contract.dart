@@ -7,7 +7,7 @@ class DefinitionTypeContract {
     required this.apiVersion,
     required this.kind,
     required this.schema,
-    required this.engineIds,
+    required this.studioEngineIds,
     this.legacyKind,
   });
 
@@ -15,11 +15,11 @@ class DefinitionTypeContract {
   final String kind;
   final String? legacyKind;
   final Map<String, dynamic> schema;
-  final List<String> engineIds;
+  final List<String> studioEngineIds;
 
   factory DefinitionTypeContract.fromJson(Map<String, dynamic> json) {
     final schema = json['schema'];
-    final engines = json['engineIds'];
+    final engines = json['studioEngineIds'];
     return DefinitionTypeContract(
       apiVersion: json['apiVersion'] as String,
       kind: json['kind'] as String,
@@ -27,7 +27,7 @@ class DefinitionTypeContract {
       schema: schema is Map
           ? schema.map((key, value) => MapEntry('$key', value))
           : const {},
-      engineIds: engines is List
+      studioEngineIds: engines is List
           ? engines.map((value) => '$value').toList(growable: false)
           : const [],
     );
@@ -66,7 +66,7 @@ List<String> validateDefinitionTypeContracts({
         continue;
       }
       final declaredEngines = manifest.engineIds.toSet();
-      final trustedEngines = descriptor.engineIds.toSet();
+      final trustedEngines = descriptor.studioEngineIds.toSet();
       if (declaredEngines.length != trustedEngines.length ||
           !declaredEngines.containsAll(trustedEngines)) {
         errors.add(
