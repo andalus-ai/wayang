@@ -249,7 +249,7 @@ Before changing the Flutter Studio plugin registry, realm contributions or relea
 - Capability manifests are declarative metadata; they do not install code, grant permissions, prove engine availability or implement dependency resolution.
 - Keep domain document kinds and engine ownership separate. Do not turn BPMN/DMN/agent/integration definitions into one universal graph model.
 - The Flutter Studio manifest is not a replacement for the JVM runtime PluginManifest. Align them only through an explicit future extension-package contract.
-- Use `GET /api/v1/catalog/definition-types` as the server-owned source of canonical document `apiVersion` values and trusted schemas. Every Studio contribution `documentKind` must match a catalog entry; engine declarations must be checked against that entry. Never register or override server definition types from Flutter manifest data.
+- Use `GET /api/v1/catalog/definition-types` as the server-owned source of canonical document `apiVersion` values and trusted schemas. Every Studio contribution `documentKind` must match a catalog entry; compare Studio manifest `engineIds` only with descriptor `studioEngineIds`. Descriptor `engineIds` are runtime adapter requirements for release resolution and must not be conflated with Studio engine ownership. Never register or override server definition types from Flutter manifest data.
 - Validate stable IDs, versions, duplicate contributions and dependency declarations. Keep future/unsupported realms out of the built-in registry until their authoring capabilities exist.
 
 
