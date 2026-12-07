@@ -304,3 +304,57 @@ testWidgets('MCP settings can select a saved Wayang server without replacing adv
   expect(config['timeoutMs'], 12000);
 });
 
+
+testWidgets('MCP tool picker shows imported operation metadata and stores selected tool', (tester) async {
+  final controller = TextEditingController(text: jsonEncode({
+    'id': 'assistant',
+    'tools': [{
+      'name': 'crm_lookup', 'type': 'mcp',
+      'config': {'url': 'https://wayang.example.test/mcp'},
+    }],
+  }));
+  addTearDown(controller.dispose);
+  tallViewport(tester);
+  await tester.pumpWidget(MaterialApp(home: Scaffold(
+    body: AgentBuilder(
+      controller: controller,
+      loadMcpServers: () async => const [
+        McpServerChoice(
+          id: 'crm',
+          title: 'CRM tools',
+          endpoint: 'https://wayang.example.test/mcp',
+          tools: [
+            McpToolChoice(
+              name: 'find_customer',
+              description: 'Find a customer by email address.',
+              arguments: ['email', 'includeOrders'],
+              readOnly: true,
+              destructive: false,
+            ),
+            McpToolChoice(
+              name: 'delete_customer',
+              description: 'Delete a customer record.',
+              arguments: ['customerId'],
+              readOnly: false,
+              destructive: true,
+            ),
+          ],
+        ),
+      ],
+    ),
+  )));
+  await tester.pumpAndSettle();
+
+  expect(find.byKey(const ValueKey('mcp-crm_lookup-remote-tool-picker')), findsOneWidget);
+  await tester.tap(find.byKey(const ValueKey('mcp-crm_lookup-remote-tool-picker')));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('find_customer').last);
+  await tester.pumpAndSettle();
+
+  expect(find.text('Find a customer by email address.'), findsOneWidget);
+  expect(find.textContaining('Arguments: email, includeOrders'), findsOneWidget);
+  expect(find.text('Read-only'), findsOneWidget);
+  final doc = jsonDecode(controller.text) as Map;
+  final config = ((doc['tools'] as List).single as Map)['config'] as Map;
+  expect(config['tool'], 'find_customer');
+});

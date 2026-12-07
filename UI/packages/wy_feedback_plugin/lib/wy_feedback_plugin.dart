@@ -1,5 +1,5 @@
-/// A Calculator.
-class Calculator {
-  /// Returns [value] plus 1.
-  int addOne(int value) => value + 1;
-}
+/// Public API for the Wayang feedback capability.
+export 'feedback/feedback_dialog.dart';
+export 'feedback/feedback_host.dart';
+export 'feedback/feedback_model.dart';
+export 'feedback/feedback_screen.dart';

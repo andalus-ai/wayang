@@ -1,14 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart' show StateProvider;
 
-import '../../../../studio/lib/core/theme.dart';
-import '../../../../studio/lib/core/utils.dart';
-import '../../../../studio/lib/core/widgets.dart';
-import '../../../../studio/lib/features/api/api_client.dart';
+import 'package:wy_core/wy_core.dart';
+import 'package:wds/wds.dart';
 import 'feedback_model.dart';
-import '../../../../studio/lib/providers/app_providers.dart';
-import '../../../../studio/lib/design_system/wds.dart';
+import 'feedback_host.dart';
 import 'feedback_dialog.dart';
 
 /// Which kind the admin list is filtered to (null = all).
@@ -16,7 +14,7 @@ final feedbackKindFilterProvider = StateProvider<String?>((ref) => null);
 
 final feedbackListProvider = FutureProvider.autoDispose<List<FeedbackItem>>(
   (ref) => ref
-      .watch(repositoryProvider)
+      .watch(feedbackHostProvider)
       .listFeedback(kind: ref.watch(feedbackKindFilterProvider)),
 );
 
@@ -26,7 +24,7 @@ final _feedbackHideDoneProvider = StateProvider.autoDispose<bool>(
 );
 
 final feedbackSummaryProvider = FutureProvider.autoDispose<FeedbackSummary>(
-  (ref) => ref.watch(repositoryProvider).feedbackSummary(),
+  (ref) => ref.watch(feedbackHostProvider).feedbackSummary(),
 );
 
 /// What people sent from Studio, newest first. Reading needs the tenant ADMIN role; anyone else sees the server's refusal and can still
@@ -59,7 +57,7 @@ class FeedbackScreen extends ConsumerWidget {
           onPressed: () async {
             try {
               final csv = await ref
-                  .read(repositoryProvider)
+                  .read(feedbackHostProvider)
                   .exportFeedbackCsv(kind: filter);
               await Clipboard.setData(ClipboardData(text: csv));
               if (context.mounted) {
@@ -70,7 +68,7 @@ class FeedbackScreen extends ConsumerWidget {
               }
             } catch (e) {
               if (context.mounted) {
-                showToast(context, errText(e), isError: true);
+                showToast(context, e.toString(), isError: true);
               }
             }
           },
@@ -81,7 +79,7 @@ class FeedbackScreen extends ConsumerWidget {
           variant: WdsButtonVariant.secondary,
           onPressed: () async {
             final command = feedbackExportCommand(
-              ref.read(apiConfigProvider).baseUrl,
+              ref.read(feedbackHostProvider).apiBaseUrl,
               kind: filter,
             );
             await Clipboard.setData(ClipboardData(text: command));
@@ -145,11 +143,12 @@ class FeedbackScreen extends ConsumerWidget {
       child: items.when(
         loading: () => const LoadingView(),
         error: (error, _) => ErrorView(
-          message: errText(error),
-          needsSettings: needsSettings(error),
+          message: error.toString(),
+          
           onRetry: () {
             ref.invalidate(feedbackListProvider);
           },
+          onPressed: () {},
         ),
         data: (list) {
           if (list.isEmpty) {
@@ -234,7 +233,7 @@ class _FeedbackCard extends ConsumerWidget {
             style: const TextStyle(fontSize: 13),
           ),
           subtitle: Text(
-            '${item.kindLabel} · ${item.user}${item.time == null ? '' : ' · ${formatDateShort(item.time!)}'}${item.isDone ? ' · done' : ''}',
+            '${item.kindLabel} · ${item.user}${item.time == null ? '' : ' · ${item.time!.toLocal().toIso8601String().substring(0, 16).replaceFirst('T', ' ')}'}${item.isDone ? ' · done' : ''}',
             style: const TextStyle(fontSize: 11),
           ),
           childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
@@ -253,13 +252,13 @@ class _FeedbackCard extends ConsumerWidget {
                 onPressed: () async {
                   try {
                     await ref
-                        .read(repositoryProvider)
+                        .read(feedbackHostProvider)
                         .setFeedbackStatus(item.id, done: !item.isDone);
                     ref.invalidate(feedbackListProvider);
                     ref.invalidate(feedbackSummaryProvider);
                   } catch (e) {
                     if (context.mounted)
-                      showToast(context, errText(e), isError: true);
+                      showToast(context, e.toString(), isError: true);
                   }
                 },
               ),

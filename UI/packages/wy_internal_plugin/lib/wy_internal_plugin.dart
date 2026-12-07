@@ -1,5 +1,3 @@
-/// A Calculator.
-class Calculator {
-  /// Returns [value] plus 1.
-  int addOne(int value) => value + 1;
-}
+/// Public API for Wayang's built-in integration capabilities.
+export 'channels/channels_host.dart';
+export 'channels/channels_screen.dart';
