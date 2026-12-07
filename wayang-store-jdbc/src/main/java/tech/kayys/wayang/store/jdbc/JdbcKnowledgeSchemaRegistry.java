@@ -1,14 +1,10 @@
 package tech.kayys.wayang.store.jdbc;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
-import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -18,6 +14,7 @@ import java.util.Set;
 import javax.sql.DataSource;
 
 import tech.kayys.wayang.rag.KnowledgeSchema;
+import tech.kayys.wayang.rag.KnowledgeSchemaFingerprint;
 import tech.kayys.wayang.rag.RagException;
 import tech.kayys.wayang.rag.RelationshipTypeDefinition;
 import tech.kayys.wayang.rag.TenantKnowledgeSchemaRegistry;
@@ -43,7 +40,7 @@ public final class JdbcKnowledgeSchemaRegistry implements TenantKnowledgeSchemaR
         String tenant = required(tenantId, "tenantId", 200);
         if (schema == null) throw new RagException("knowledge schema is required");
         String document = encode(schema);
-        String digest = sha256(document);
+        String digest = KnowledgeSchemaFingerprint.sha256(schema);
         String insert = "INSERT INTO wayang_kg_schema_version "
                 + "(tenant_id, schema_id, schema_version, schema_json, content_sha256, created_at_ms) "
                 + "VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (tenant_id, schema_id, schema_version) DO NOTHING";
