@@ -244,8 +244,8 @@ class _ServerCard extends ConsumerWidget {
                     if (!confirmed || !context.mounted) return;
                     try {
                       final n = await ref
-                          .read(repositoryProvider)
-                          .refreshMcpServer(s.id);
+                          .read(mcpHostProvider)
+                          .refreshServer(s.id);
                       ref.invalidate(mcpServersProvider);
                       if (context.mounted) {
                         showToast(
@@ -265,7 +265,7 @@ class _ServerCard extends ConsumerWidget {
               const Spacer(),
               TextButton.icon(
                 onPressed: () async {
-                  final ok = await showConfirmDialog(
+                  final ok = await _confirmMcpAction(
                     context,
                     title: 'Delete ${s.id}?',
                     message: 'Clients using its endpoint will stop working.',
@@ -277,7 +277,7 @@ class _ServerCard extends ConsumerWidget {
                     ref.invalidate(mcpServersProvider);
                   } catch (e) {
                     if (context.mounted) {
-                      showToast(context, errText(e), isError: true);
+                      showToast(context, _mcpErrorText(e), isError: true);
                     }
                   }
                 },
