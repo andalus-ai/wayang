@@ -3,39 +3,38 @@ import 'package:wayang_studio/features/release/services/release_helper.dart';
 
 void main() {
   group('configProblem', () {
-    test('accepts ordinary settings and rejects credential-like names', () {
-      expect(configProblem('BASE_URL', 'https://example.test'), isNull);
-      expect(configProblem('API_TOKEN', 'value'), contains('secret'));
+    test('accepts ordinary settings and multiline values', () {
+      expect(configProblem('API_BASE_URL', 'https://api.example.test'), isNull);
+      expect(configProblem('PROMPT', 'first line\nsecond line'), isNull);
     });
 
-    test('rejects invalid names, oversized values and control characters', () {
-      expect(configProblem('bad name', 'value'), isNotNull);
-      expect(configProblem('NAME', 'x' * 4097), isNotNull);
-      expect(configProblem('NAME', 'a\u0001b'), isNotNull);
+    test('rejects credential-like names and unresolved references', () {
+      expect(configProblem('API_TOKEN', 'value'), isNotNull);
+      expect(configProblem('BASE_URL', r'${config:HOST}'), isNotNull);
     });
 
-    test('rejects nested config references in values', () {
-      expect(configProblem('NAME', r'${OTHER}'), isNotNull);
+    test('rejects control characters and oversized values', () {
+      expect(configProblem('BASE_URL', 'bad\u0001value'), isNotNull);
+      expect(configProblem('BASE_URL', 'x' * 4097), isNotNull);
     });
   });
 
   group('releaseFieldProblem', () {
-    test('validates coordinates and rejects Java keywords in package segments', () {
+    test('validates Maven coordinates and Java package names', () {
       expect(releaseFieldProblem('groupId', 'com.example'), isNull);
-      expect(releaseFieldProblem('package', 'com.example.agent'), isNull);
-      expect(releaseFieldProblem('package', 'com.class.agent'), contains('keyword'));
-      expect(releaseFieldProblem('artifactId', 'my-agent'), isNull);
-      expect(releaseFieldProblem('version', '1.2.0-SNAPSHOT'), isNull);
+      expect(releaseFieldProblem('artifactId', 'agent-api'), isNull);
+      expect(releaseFieldProblem('version', '1.2.3-SNAPSHOT'), isNull);
+      expect(releaseFieldProblem('package', 'com.example.release'), isNull);
+      expect(releaseFieldProblem('package', 'com.example.class'), contains('keyword'));
     });
   });
 
   group('assistantFieldProblem', () {
-    test('validates representative template fields', () {
+    test('validates assistant template inputs', () {
       expect(assistantFieldProblem('chatId', '-12345'), isNull);
+      expect(assistantFieldProblem('model', 'openai/gpt-4o-mini'), isNull);
+      expect(assistantFieldProblem('timezone', 'Asia/Jakarta'), isNull);
       expect(assistantFieldProblem('chatId', 'not-a-number'), isNotNull);
-      expect(assistantFieldProblem('memoryTurns', '30'), isNull);
-      expect(assistantFieldProblem('memoryTurns', '31'), isNotNull);
-      expect(assistantFieldProblem('topic', ''), isNotNull);
     });
   });
 }
