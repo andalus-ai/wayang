@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:wy_core/wy_core.dart';
 import 'package:wds/wds.dart';
-import 'package:wy_plugin_core/wy_plugin_core.dart';
 import 'feedback_model.dart';
 import 'feedback_host.dart';
 
@@ -86,12 +85,23 @@ class _FeedbackDialogState extends ConsumerState<FeedbackDialog> {
   Future<void> _cancel() async {
     final initial = widget.message ?? widget.error?.message ?? '';
     if (_message.text.trim() != initial.trim()) {
-      final ok = await ref.read(studioHostServicesProvider).confirm(
-        title: 'Discard this feedback?',
-        message: 'What you wrote will be lost.',
-        confirmLabel: 'Discard',
-        destructive: true,
-      );
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Discard this feedback?'),
+          content: const Text('What you wrote will be lost.'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Keep editing'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Discard'),
+            ),
+          ],
+        ),
+      ) ?? false;
       if (!ok || !mounted) return;
     }
     Navigator.pop(context);
@@ -220,7 +230,8 @@ class _FeedbackDialogState extends ConsumerState<FeedbackDialog> {
                   ),
                 ],
               ),
-              if (_problem != null) WdsFieldMessage(message: _problem!),
+              if (_problem != null)
+                Text(_problem!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
             ],
           ),
         ),
