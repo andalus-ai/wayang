@@ -292,3 +292,15 @@ Before adding numerical, statistical, scientific-computing, tensor, ML, NLP or m
 - Keep Aljabr and third-party computational artifacts optional and narrowly scoped. Never pull all models, GPU/native backends, AQLI serving or Tafkir training into a basic Wayang runtime.
 - Distinguish capability contracts, contribution kinds, implementation providers, extension packages, composite packs and Studio modes. Extend the existing extension SPI/manifest additively; do not create a parallel plugin framework.
 - For every new adapter, document input/output types, numerical semantics, provider requirements, lifecycle/cancellation, resource limits, compatibility, dependency closure and maturity evidence.
+
+
+## Flutter Studio file decomposition and maintainability
+
+- Do not create or grow **God files**: files that accumulate unrelated responsibilities, oversized widgets, large switch/conditional trees, or many unrelated helper methods. In particular, do not put all Agent Builder behavior in `agent_builder.dart`.
+- Treat a file exceeding roughly 500 lines, or a widget/state class exceeding roughly 300 lines, as a decomposition signal. These are review thresholds, not rigid limits; explain any justified exception.
+- Keep screen/widget entry points as composition roots. Extract cohesive feature sections, state/controllers, schema/model types, validators, and reusable UI into focused files with clear ownership.
+- Prefer existing package/module boundaries and established Flutter patterns. Use Dart `part` files only when private library-level access is genuinely needed to split one cohesive library; otherwise prefer public/internal collaborators with explicit interfaces.
+- Avoid merely moving code into arbitrarily named chunks. Each extracted file must have one clear responsibility and a descriptive name (for example, Agent Builder skills, tools, MCP configuration, or presentation helpers).
+- Before adding a feature, inspect the target file's size and responsibilities and extend the appropriate extracted owner instead of appending another section to the entry-point file.
+- When decomposing an existing large file, preserve behavior and serialized contracts, add/retain focused widget/unit tests, and update imports and documentation. Do not combine a large refactor with unrelated UX or runtime changes.
+- In PR descriptions, state the resulting file/class sizes and responsibility split when a large UI file is decomposed.
