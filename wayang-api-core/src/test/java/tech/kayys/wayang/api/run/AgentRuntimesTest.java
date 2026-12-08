@@ -44,6 +44,13 @@ class AgentRuntimesTest {
         }
     }
 
+    @Test
+    void aBadTenantTokenCapStopsTheServerFromStartingAndNamesTheVariable() {
+        var e = assertThrows(IllegalArgumentException.class, () -> AgentRuntimes.select("llm", Map.of(), null, null,
+                k -> "WAYANG_LLM_TENANT_DAILY_TOKENS".equals(k) ? "lots" : null));
+        assertTrue(e.getMessage().contains("WAYANG_LLM_TENANT_DAILY_TOKENS") && !e.getMessage().contains("lots"), e.getMessage());
+    }
+
     private void publish(DefinitionKind kind, String id, Map<String, Object> doc) {
         api().saveDraft(acme, kind, id, doc, null);
         api().publish(acme, kind, id);

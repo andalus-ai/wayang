@@ -31,6 +31,12 @@ public final class LlmAgentRuntime implements AgentRuntime {
     private final LlmAgentInvoker base;
     private final Map<String, ServiceHandler.Connector> connectors;
     private final Function<String, String> env;
+    private final long tenantDailyTokens;
+    private final java.time.Clock clock = java.time.Clock.systemUTC();
+    private final java.util.concurrent.ConcurrentHashMap<String, TokenBudget> tenantBudgets = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** Most tenants tracked at once; a tenant with no use today is dropped before a new one is refused. */
+    static final int MAX_TENANTS = 10_000;
 
     /** @param connectors the tools agents can call (the server's configured connectors), by type */
     public LlmAgentRuntime(Map<String, ServiceHandler.Connector> connectors, SecretResolver secrets, ConfigResolver config, Function<String, String> env) {
@@ -41,13 +47,35 @@ public final class LlmAgentRuntime implements AgentRuntime {
         this.base = base;
         this.connectors = connectors == null ? Map.of() : Map.copyOf(connectors);
         this.env = env;
+        // read once, at startup: a bad value refuses to start rather than silently leaving tenants uncapped
+        this.tenantDailyTokens = TokenBudget.parseTenantLimit(env == null ? null : env.apply("WAYANG_LLM_TENANT_DAILY_TOKENS"));
+    }
+
+    /** The tenant's daily budget (the same cap for every tenant), or none when no cap is set. */
+    private TokenBudget budgetOf(String tenant) {
+        if (tenantDailyTokens <= 0) {
+            return null;
+        }
+        TokenBudget known = tenantBudgets.get(tenant);
+        if (known != null) {
+            return known;
+        }
+        if (tenantBudgets.size() >= MAX_TENANTS) {
+            tenantBudgets.values().removeIf(b -> b.usedToday() == 0); // yesterday's tenants
+            if (tenantBudgets.size() >= MAX_TENANTS) {
+                throw new IllegalStateException("Too many tenants are using models today to track a budget for another one");
+            }
+        }
+        return tenantBudgets.computeIfAbsent(tenant, t -> TokenBudget.forTenant(tenantDailyTokens, clock));
     }
 
     @Override
     public AgentInvoker forRun(String tenant, Map<String, AgentSpec> agents) {
         Map<String, AgentSpec> own = Map.copyOf(agents);
+        TokenBudget mine = budgetOf(tenant);
+        LlmAgentInvoker model = mine == null ? base : base.withTenantBudget(mine);
         if (!SubAgents.used(own.values())) {
-            return base.withConnectors(connectors);
+            return model.withConnectors(connectors);
         }
         List<String> problems = SubAgentGraph.problems(own);
         if (!problems.isEmpty()) {
@@ -56,6 +84,6 @@ public final class LlmAgentRuntime implements AgentRuntime {
         SubAgents sub = SubAgents.of(own, env);
         Map<String, ServiceHandler.Connector> tools = new LinkedHashMap<>(connectors);
         tools.put(SubAgentGraph.TOOL_TYPE, sub.connector());
-        return sub.guard(base.withConnectors(tools));
+        return sub.guard(model.withConnectors(tools));
     }
 }
