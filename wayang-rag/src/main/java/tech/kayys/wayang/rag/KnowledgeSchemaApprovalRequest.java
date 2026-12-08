@@ -37,7 +37,11 @@ public record KnowledgeSchemaApprovalRequest(
         if (approvalPolicyVersion < 0) throw new RagException("approvalPolicyVersion cannot be negative");
         approvalPolicyDigest = required(approvalPolicyDigest, "approvalPolicyDigest", 64).toLowerCase(java.util.Locale.ROOT);
         if (!approvalPolicyDigest.matches("[0-9a-f]{64}")) throw new RagException("approvalPolicyDigest must be a SHA-256 hex digest");
-        eligibleApprovers = eligibleApprovers == null ? Set.of() : Set.copyOf(eligibleApprovers);
+        if (approvalPolicyVersion > 0 && approvalPolicyDigest.matches("0{64}")) {
+            throw new RagException("a versioned approval request must pin a non-zero policy digest");
+        }
+        eligibleApprovers = eligibleApprovers == null ? Set.of() : Set.copyOf(
+                eligibleApprovers.stream().map(actor -> required(actor, "eligibleApprover", 200)).toList());
         if (!eligibleApprovers.isEmpty() && eligibleApprovers.size() < requiredApprovals) {
             throw new RagException("eligible approver set must contain at least the required quorum");
         }
