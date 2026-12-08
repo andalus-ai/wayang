@@ -232,13 +232,18 @@ public final class JdbcTenantKnowledgeSchemaApprovalStore implements TenantKnowl
                 return Optional.of(new KnowledgeSchemaApprovalRequest(id, tenant, rows.getString("schema_id"),
                         rows.getString("schema_version"), rows.getString("schema_digest"), rows.getString("requested_by"),
                         rows.getString("reason"), rows.getInt("required_approvals"),
-                        rows.getInt("policy_version"), rows.getString("policy_digest"),
+                        policyVersion(rows), rows.getString("policy_digest"),
                         eligibleApprovers(connection, tenant, id),
                         Instant.ofEpochMilli(rows.getLong("created_at_ms")),
                         Instant.ofEpochMilli(rows.getLong("expires_at_ms")),
                         Status.valueOf(rows.getString("status")), decisions));
             }
         }
+    }
+
+    private static int policyVersion(ResultSet rows) throws SQLException {
+        int version = rows.getInt("policy_version");
+        return rows.wasNull() ? 0 : version;
     }
 
     private static void insertEligibleApprovers(Connection connection, KnowledgeSchemaApprovalRequest request)
@@ -408,7 +413,8 @@ public final class JdbcTenantKnowledgeSchemaApprovalStore implements TenantKnowl
         statement.setLong(9, request.createdAt().toEpochMilli());
         statement.setLong(10, request.expiresAt().toEpochMilli());
         statement.setString(11, request.status().name());
-        statement.setInt(12, request.approvalPolicyVersion());
+        if (request.approvalPolicyVersion() == 0) statement.setNull(12, Types.INTEGER);
+        else statement.setInt(12, request.approvalPolicyVersion());
         statement.setString(13, request.approvalPolicyDigest());
     }
 
