@@ -82,6 +82,7 @@ Configuration (`application.properties`):
 |---|---|---|
 | `wayang.store` | `memory` (default), `jdbc` | definitions + wait tickets; `jdbc` uses the default Quarkus datasource and creates tables unless `wayang.jdbc.init-schema=false` |
 | `wayang.engine` | `reference` (default), `gamelan` | in-memory demo engine, or durable runs on Gamelan (`wayang.gamelan.endpoint`, `wayang.gamelan.api-key`) |
+| `wayang.agents` | `none` (default), `llm` | reference engine only: `llm` runs agent tasks, and agents calling agents, on the release's model loop (`LlmAgentRuntime`) with the server's connectors, secrets and config; models are the operator's (`WAYANG_LLM_<PROVIDER>_URL`, `llm.<provider>.api-key`); limits `WAYANG_SUBAGENTS_*`; ignored (with a warning) under `gamelan`; anything else fails at start-up. The daily token budget (`WAYANG_LLM_DAILY_TOKENS`) is per process, not per tenant: use `llm` on single-tenant or trusted installs only. Design: [SERVER-AGENT-RUNTIME](architecture/SERVER-AGENT-RUNTIME.md) |
 | `WAYANG_MODE` (env) | `community` (default), `design` | design only: run, task, message and timer calls answer 409 (`docs/EDITIONS.md`); anything else fails at start-up |
 | `wayang.auth.tenant-claim` | default `tenant_id` | JWT claim carrying the tenant |
 

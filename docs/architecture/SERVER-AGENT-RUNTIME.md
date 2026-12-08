@@ -1,6 +1,6 @@
 # Agents on the server's reference engine (design)
 
-Status: **design; increments 1 and 2 built** (the port and the per-run call, behaviour unchanged by default). Written from the code as of December 2026 (`WayangBeans`, `ReferenceRunEngine`, `LlmAgentInvoker`, `SubAgents`).
+Status: **design; increments 1-3 built** (the port and the per-run call, behaviour unchanged by default). Written from the code as of December 2026 (`WayangBeans`, `ReferenceRunEngine`, `LlmAgentInvoker`, `SubAgents`).
 
 ## Problem
 
@@ -48,7 +48,7 @@ Where agents do run today: in a generated release (`EmbeddedRuntime` with `LlmAg
 
 1. **Built:** `AgentRuntime` in `wayang-agent` (`AgentRuntime.fixed(invoker)` is what the engine did before) and `ReferenceRunEngine.withAgentRuntime(...)`: asked once per started run with that tenant's agents; an `IllegalStateException` from it fails the start with a 422 (`VALIDATION_FAILED`) that carries its message, so an author's agent cycle is not a 500. Default unchanged. Tests (`AgentRuntimeEngineTest`): default invoker, once per run, only the tenant's own agents, nothing shared between runs, refusal fails the start and runs no agent, null refused.
 2. **Built:** `LlmAgentRuntime` in `wayang-embed` (tests with a scripted model transport: a plain agent, a sub-agent call through the run's guard, cycle / missing / other-tenant callee refused with a message naming agents only, operator limits applied, a bad limit refuses the run). One `LlmAgentInvoker` for the runtime, so `WAYANG_LLM_DAILY_TOKENS` stays shared and per process; one `SubAgents` per run. Not yet wired into the server.
-3. `wayang.agents=llm` in `WayangBeans`, the `wayang-embed` dependency, `docs/API.md` row, and Studio's test run showing the agent steps.
+3. **Built:** `wayang.agents=none|llm` in `WayangBeans` through `AgentRuntimes.select` (api-core, tested: `none`/blank off, `llm` on, anything else refused; end to end through `WayangApi` with a scripted local model, including a sub-agent), `docs/API.md` row, `application.properties` comment; with `gamelan` it is ignored and a warning says so. **Not built:** Studio's test run showing the agent steps (a Studio change, separate).
 4. Per-tenant token budget (design needed: where the tenant's allowance lives).
 
 ## Open questions for the owners
