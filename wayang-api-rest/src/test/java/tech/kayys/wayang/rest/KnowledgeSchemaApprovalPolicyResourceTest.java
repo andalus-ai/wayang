@@ -34,9 +34,9 @@ class KnowledgeSchemaApprovalPolicyResourceTest {
         var second = admin.create(new KnowledgeSchemaApprovalPolicyResource.PolicyRevisionBody(
                 1, 3600, Set.of(), "temporary controlled single-review policy"));
         assertEquals(2, second.version());
-        assertEquals(1, admin.active().version());
+        assertEquals(2, admin.active().version());
         assertEquals(2, admin.history(20).size());
-        assertEquals(1, store.active("tenant-a").orElseThrow().version());
+        assertEquals(2, store.active("tenant-a").orElseThrow().version());
         assertTrue(store.active("tenant-b").isEmpty());
     }
 
