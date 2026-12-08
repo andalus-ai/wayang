@@ -45,9 +45,15 @@ CREATE INDEX IF NOT EXISTS wayang_kg_schema_approval_policy_event_history
 
 -- Approval requests pin the policy revision and eligibility snapshot used at creation.
 ALTER TABLE wayang_kg_schema_approval_request
-    ADD COLUMN IF NOT EXISTS policy_version INTEGER NOT NULL DEFAULT 0;
+    ADD COLUMN IF NOT EXISTS policy_version INTEGER;
 ALTER TABLE wayang_kg_schema_approval_request
     ADD COLUMN IF NOT EXISTS policy_digest CHAR(64) NOT NULL DEFAULT '0000000000000000000000000000000000000000000000000000000000000000';
+ALTER TABLE wayang_kg_schema_approval_request
+    DROP CONSTRAINT IF EXISTS wayang_kg_schema_approval_request_policy_version_fk;
+ALTER TABLE wayang_kg_schema_approval_request
+    ADD CONSTRAINT wayang_kg_schema_approval_request_policy_version_fk
+    FOREIGN KEY (tenant_id, policy_version)
+    REFERENCES wayang_kg_schema_approval_policy_version (tenant_id, policy_version);
 
 CREATE TABLE IF NOT EXISTS wayang_kg_schema_approval_request_eligible_approver (
     tenant_id       VARCHAR(200) NOT NULL,
