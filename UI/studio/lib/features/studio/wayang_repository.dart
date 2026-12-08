@@ -27,6 +27,7 @@ import 'package:wy_agent_plugin/agent/tool_type_infoe.dart' show ToolTypeInfo;
 import '../api/api_client.dart';
 import 'definition_type_contract.dart';
 import 'package:wy_plugin_core/plugins/capability_manifest.dart';
+import '../surfaces/models/surface_helper.dart';
 import '../runs/test_run.dart';
 import '../release/services/release_service.dart';
 
