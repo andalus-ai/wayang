@@ -39,6 +39,7 @@ public final class JdbcTenantKnowledgeSchemaApprovalStore implements TenantKnowl
         }
         transaction(connection -> {
             assertSchemaDigest(connection, request);
+            assertPolicySnapshot(connection, request);
             int inserted;
             try (PreparedStatement statement = connection.prepareStatement(
                     "INSERT INTO wayang_kg_schema_approval_request "
@@ -336,6 +337,45 @@ public final class JdbcTenantKnowledgeSchemaApprovalStore implements TenantKnowl
             statement.setString(2, tenant);
             statement.setString(3, id);
             if (statement.executeUpdate() != 1) throw new SQLException("approval request disappeared during transition");
+        }
+    }
+
+    private static void assertPolicySnapshot(Connection connection, KnowledgeSchemaApprovalRequest request)
+            throws SQLException {
+        if (request.approvalPolicyVersion() == 0) return; // legacy request created before tenant policy governance
+        String sql = "SELECT required_approvals, maximum_lifetime_seconds, policy_digest "
+                + "FROM wayang_kg_schema_approval_policy_version WHERE tenant_id = ? AND policy_version = ? FOR SHARE";
+        int quorum;
+        long maximumLifetime;
+        String digest;
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setString(1, request.tenantId());
+            statement.setInt(2, request.approvalPolicyVersion());
+            try (ResultSet rows = statement.executeQuery()) {
+                if (!rows.next()) throw new RagException("approval policy revision is not registered for this tenant");
+                quorum = rows.getInt("required_approvals");
+                maximumLifetime = rows.getLong("maximum_lifetime_seconds");
+                digest = rows.getString("policy_digest");
+            }
+        }
+        if (quorum != request.requiredApprovals() || !digest.equals(request.approvalPolicyDigest())) {
+            throw new RagException("approval request policy snapshot does not match its immutable tenant policy revision");
+        }
+        long requestedLifetime = java.time.Duration.between(request.createdAt(), request.expiresAt()).toSeconds();
+        if (requestedLifetime > maximumLifetime) {
+            throw new RagException("approval request expiry exceeds its pinned tenant policy");
+        }
+        java.util.Set<String> storedApprovers = new java.util.HashSet<>();
+        try (PreparedStatement statement = connection.prepareStatement(
+                "SELECT actor FROM wayang_kg_schema_approval_policy_approver WHERE tenant_id = ? AND policy_version = ?")) {
+            statement.setString(1, request.tenantId());
+            statement.setInt(2, request.approvalPolicyVersion());
+            try (ResultSet rows = statement.executeQuery()) {
+                while (rows.next()) storedApprovers.add(rows.getString(1));
+            }
+        }
+        if (!storedApprovers.equals(request.eligibleApprovers())) {
+            throw new RagException("approval request eligible approvers do not match its pinned tenant policy");
         }
     }
 
