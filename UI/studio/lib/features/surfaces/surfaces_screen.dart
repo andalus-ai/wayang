@@ -8,6 +8,7 @@ import '../../providers/navigation_provider.dart';
 import '../../providers/repository_provider.dart';
 import 'models/surface_action.dart';
 import 'models/surface_example.dart';
+import 'models/surface_example.dart';
 import 'models/surface_check.dart';
 import 'models/surface_helper.dart';
 import 'surface_view.dart';

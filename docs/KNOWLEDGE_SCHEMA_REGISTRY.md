@@ -228,3 +228,17 @@ Routes under `/api/v1/knowledge/schemas/{schemaId}`:
 - `POST /versions/{version}/publish` — requires `approvalRequestId` and consumes that approval atomically.
 
 This phase does not yet add approval revocation through the REST API, delegated approval policy administration, or multi-stage/quorum policy configuration. The secure default quorum remains two distinct approvers. The request's creator and the publisher are separate actors, and approvers cannot publish the request they approved.
+
+
+## Phase 13Q — Configurable approval policy and controlled revocation
+
+Approval policy is now deployment-configurable without introducing a second policy or identity engine:
+
+- `wayang.knowledge.schema.approval.required-approvals` sets the number of distinct approvals required (1–20; default 2).
+- `wayang.knowledge.schema.approval.maximum-lifetime-days` caps the requested expiry window (1–365 days; default 30). Requests outside the configured window are rejected before persistence.
+- The policy is captured in each request's immutable `requiredApprovals` and `expiresAt` fields. Changing configuration therefore affects new requests only; it does not silently rewrite in-flight approvals.
+- `DELETE /api/v1/knowledge/schemas/{schemaId}/approval-requests/{requestId}` explicitly revokes a pending or approved request. The reason is mandatory, and the actor is derived from the authenticated principal.
+- Revocation requires the separate tenant-wide `KNOWLEDGE_SCHEMA_REVOKE_APPROVAL` permission (`wayang.knowledge.schema.revoke.approval`). It is not granted to VIEWER, OPERATOR or DESIGNER by default; ADMIN continues to receive it. JWT explicit permission claims and Numu use the same stable permission enum/code.
+- Revocation and its immutable lifecycle event are persisted in the same JDBC transaction. A published, rejected, revoked or expired request cannot be reopened through this endpoint.
+
+The approval store already implements transactional revoke and audit behavior; this phase exposes it through a dedicated capability and makes quorum/expiry policy explicit. Revocation does not unpublish a schema version and cannot reverse a completed publication. A separate publication withdrawal/deprecation lifecycle would need its own governed operation and audit semantics.

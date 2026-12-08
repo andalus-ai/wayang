@@ -187,9 +187,9 @@ class ReleaseServiceTest {
         assertFalse(exportedWorkspace.containsKey("studio"), "editor-only project metadata is not carried");
         Map<?, ?> provenance = (Map<?, ?>) exportedWorkspace.get("provenance");
         assertFalse(provenance.containsKey("sourceTenantId"),
-                "release provenance must not disclose the source tenant");
+                "tenant identity must not be embedded in a distributable release");
         assertFalse(provenance.containsKey("sourceProjectId"),
-                "release provenance must not disclose the source project");
+                "project identity must not be embedded in a distributable release");
         List<?> exportedDefinitions = (List<?>) exportedWorkspace.get("definitions");
         assertTrue(exportedDefinitions.stream().allMatch(raw -> raw instanceof Map<?, ?> definition
                 && definition.get("document") instanceof Map<?, ?> document && !document.containsKey("studio")),

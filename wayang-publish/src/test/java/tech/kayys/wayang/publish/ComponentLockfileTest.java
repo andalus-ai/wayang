@@ -25,6 +25,16 @@ class ComponentLockfileTest {
                         "id", "support-agent",
                         "publishedVersion", 1,
                         "document", Map.of("name", "Support"))),
+                "provenance", Map.of(
+                        "inventoryStatus", "partial",
+                        "capabilityPacks", List.of(),
+                        "nodeDescriptors", List.of(),
+                        "engineAdapters", List.of(),
+                        "definitionRequirements", List.of(Map.of(
+                                "selector", "AGENT:support-agent",
+                                "nodeTypeIds", List.of(),
+                                "engineAdapterIds", List.of(),
+                                "componentRoots", List.of("wayang.agent.invoke")))),
                 "requires", Map.of("runtimeComponents", List.of("wayang.agent.invoke")));
 
         ReleaseBundle bundle = ReleaseBundle.parse(Json.write(workspace));

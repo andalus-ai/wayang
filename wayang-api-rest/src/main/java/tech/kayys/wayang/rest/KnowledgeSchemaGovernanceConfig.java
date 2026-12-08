@@ -1,6 +1,7 @@
 package tech.kayys.wayang.rest;
 
 import java.time.Clock;
+import java.time.Duration;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -30,6 +31,12 @@ public class KnowledgeSchemaGovernanceConfig {
     @ConfigProperty(name = "wayang.knowledge.schema.governance.require-distinct-actors", defaultValue = "true")
     boolean requireDistinctActors;
 
+    @ConfigProperty(name = "wayang.knowledge.schema.approval.required-approvals", defaultValue = "2")
+    int requiredApprovals;
+
+    @ConfigProperty(name = "wayang.knowledge.schema.approval.maximum-lifetime-days", defaultValue = "30")
+    long maximumLifetimeDays;
+
     @Inject
     WayangBeans beans;
 
@@ -50,10 +57,10 @@ public class KnowledgeSchemaGovernanceConfig {
                 current = approvalService;
                 if (current == null) {
                     var dataSource = beans.jdbc();
+                    var policy = new KnowledgeSchemaApprovalPolicy(requiredApprovals, Duration.ofDays(maximumLifetimeDays));
                     current = new KnowledgeSchemaApprovalService(
                             new JdbcKnowledgeSchemaRegistry(dataSource),
-                            new JdbcTenantKnowledgeSchemaApprovalStore(dataSource), clock,
-                            KnowledgeSchemaApprovalPolicy.secureDefaults());
+                            new JdbcTenantKnowledgeSchemaApprovalStore(dataSource), clock, policy);
                     approvalService = current;
                 }
             }

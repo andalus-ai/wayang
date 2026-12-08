@@ -11,6 +11,8 @@ import java.util.TreeSet;
 import tech.kayys.wayang.api.WayangApi;
 import tech.kayys.wayang.api.definition.CapabilityPackRegistry;
 import tech.kayys.wayang.api.definition.DefinitionKind;
+import tech.kayys.wayang.api.definition.DefinitionRequirementExtractor;
+import tech.kayys.wayang.api.definition.DefinitionRequirementExtractorRegistry;
 import tech.kayys.wayang.api.definition.DefinitionTypeDescriptor;
 import tech.kayys.wayang.api.definition.EngineAdapterDescriptor;
 import tech.kayys.wayang.api.definition.EngineAdapterRegistry;
@@ -45,6 +47,17 @@ public final class ReleaseProvenanceResolver {
     public static void resolve(Map<String, Object> bundle, WayangApi api,
             CapabilityPackRegistry capabilityPacks, NodeDescriptorRegistry nodeDescriptors,
             EngineAdapterRegistry engineAdapters, ComponentRegistry components) {
+        resolve(bundle, api, capabilityPacks, nodeDescriptors, engineAdapters, components, DefinitionRequirementExtractorRegistry.load());
+    }
+
+    /**
+     * As above with the trusted domain extractors given instead of discovered, for a server that composes its own set and for tests: every
+     * definition type in the bundle needs one, or the resolution fails naming the type.
+     */
+    public static void resolve(Map<String, Object> bundle, WayangApi api,
+            CapabilityPackRegistry capabilityPacks, NodeDescriptorRegistry nodeDescriptors,
+            EngineAdapterRegistry engineAdapters, ComponentRegistry components, DefinitionRequirementExtractorRegistry extractors) {
+        java.util.Objects.requireNonNull(extractors, "extractors");
         java.util.Objects.requireNonNull(bundle, "bundle");
         java.util.Objects.requireNonNull(api, "api");
         java.util.Objects.requireNonNull(capabilityPacks, "capabilityPacks");
@@ -74,9 +87,8 @@ public final class ReleaseProvenanceResolver {
                     .orElseThrow(() -> new IllegalArgumentException("No trusted definition descriptor for " + kind));
             RequirementInventory local = new RequirementInventory();
             collectEngineAdapters(type, engineAdapters, adapters, runtimeComponents, local);
-            if (kind == DefinitionKind.PROCESS) {
-                collectLegacyProcessNodes(document.get("elements"), nodeDescriptors, capabilityPacks, packs, nodes, runtimeComponents, local);
-            }
+            collectExtractedNodes(extractors.require(type.apiVersion()).extract(stringMap(document)),
+                    nodeDescriptors, capabilityPacks, packs, nodes, runtimeComponents, local);
             definitionRequirements.add(local.document(kind.name() + ":" + String.valueOf(entry.get("id"))));
         }
 
@@ -105,8 +117,8 @@ public final class ReleaseProvenanceResolver {
             }
             RequirementInventory local = new RequirementInventory();
             collectEngineAdapters(type, engineAdapters, adapters, runtimeComponents, local);
-            collectTypedNodes(document.get("nodes"), nodeDescriptors, capabilityPacks, packs, nodes, runtimeComponents, local, true);
-            collectTypedNodes(document.get("elements"), nodeDescriptors, capabilityPacks, packs, nodes, runtimeComponents, local, false);
+            collectExtractedNodes(extractors.require(apiVersion).extract(stringMap(document)),
+                    nodeDescriptors, capabilityPacks, packs, nodes, runtimeComponents, local);
             definitionRequirements.add(local.document(apiVersion + ":" + String.valueOf(entry.get("id"))));
         }
 
@@ -179,40 +191,27 @@ public final class ReleaseProvenanceResolver {
         }
     }
 
-    private static void collectLegacyProcessNodes(Object rawElements, NodeDescriptorRegistry nodes,
-            CapabilityPackRegistry packs, Map<String, CapabilityPackRegistry.CapabilityPack> packEntries,
+    private static void collectExtractedNodes(DefinitionRequirementExtractor.Extraction extraction,
+            NodeDescriptorRegistry nodes, CapabilityPackRegistry packs,
+            Map<String, CapabilityPackRegistry.CapabilityPack> packEntries,
             Map<String, NodeDescriptor> nodeEntries, Set<String> runtimeComponents, RequirementInventory local) {
-        if (!(rawElements instanceof List<?> elements)) {
-            throw new IllegalArgumentException("A process definition has no element list for node provenance resolution");
-        }
-        for (Object raw : elements) {
-            if (!(raw instanceof Map<?, ?> element) || !(element.get("type") instanceof String type)) {
-                throw new IllegalArgumentException("A process contains an element without a legacy node type");
-            }
-            addNode(nodes.requireLegacyType(type.toUpperCase(java.util.Locale.ROOT)), packs, packEntries, nodeEntries, runtimeComponents, local);
+        for (DefinitionRequirementExtractor.NodeReference reference : extraction.nodes()) {
+            NodeDescriptor descriptor = reference.typeId() != null
+                    ? nodes.require(reference.typeId())
+                    : nodes.requireLegacyType(reference.legacyType().toUpperCase(java.util.Locale.ROOT));
+            addNode(descriptor, packs, packEntries, nodeEntries, runtimeComponents, local);
         }
     }
 
-    private static void collectTypedNodes(Object rawNodes, NodeDescriptorRegistry nodes,
-            CapabilityPackRegistry packs, Map<String, CapabilityPackRegistry.CapabilityPack> packEntries,
-            Map<String, NodeDescriptor> nodeEntries, Set<String> runtimeComponents, RequirementInventory local, boolean strict) {
-        if (rawNodes == null) return;
-        if (!(rawNodes instanceof List<?> values)) {
-            if (strict) throw new IllegalArgumentException("Typed definition nodes must be an array");
-            return;
-        }
-        for (Object raw : values) {
-            if (!(raw instanceof Map<?, ?> node)) {
-                if (strict) throw new IllegalArgumentException("A typed definition node must be an object");
-                continue;
+    private static Map<String, Object> stringMap(Map<?, ?> source) {
+        Map<String, Object> result = new LinkedHashMap<>();
+        source.forEach((key, value) -> {
+            if (!(key instanceof String name)) {
+                throw new IllegalArgumentException("Definition document keys must be strings");
             }
-            Object typeId = node.get("typeId");
-            if (typeId == null) continue; // arbitrary domain nodes are not Wayang node contributions
-            if (!(typeId instanceof String id) || id.isBlank()) {
-                throw new IllegalArgumentException("A typed definition node typeId must be a non-empty string");
-            }
-            addNode(nodes.require(id), packs, packEntries, nodeEntries, runtimeComponents, local);
-        }
+            result.put(name, value);
+        });
+        return result;
     }
 
     private static void addNode(NodeDescriptor node, CapabilityPackRegistry packs,

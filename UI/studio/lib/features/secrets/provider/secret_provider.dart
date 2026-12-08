@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/legacy.dart';
 
 import '../models/secret_meta.dart';
 import '../../../providers/repository_provider.dart';
-import '../models/key_status.dart';
+import '../../release/models/key_status.dart';
 
 final secretsProvider = FutureProvider.autoDispose<List<SecretMeta>>(
     (ref) => ref.watch(repositoryProvider).listSecrets());

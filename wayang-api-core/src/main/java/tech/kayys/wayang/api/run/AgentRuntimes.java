@@ -1,0 +1,33 @@
+package tech.kayys.wayang.api.run;
+
+import java.util.Map;
+import java.util.Optional;
+import java.util.function.Function;
+
+import tech.kayys.wayang.agent.AgentRuntime;
+import tech.kayys.wayang.embed.LlmAgentRuntime;
+import tech.kayys.wayang.runtime.ConfigResolver;
+import tech.kayys.wayang.runtime.SecretResolver;
+import tech.kayys.wayang.runtime.ServiceHandler;
+
+/** The server's choice of where agent tasks run on the reference engine ({@code wayang.agents}); see docs/architecture/SERVER-AGENT-RUNTIME.md. */
+public final class AgentRuntimes {
+
+    private AgentRuntimes() {
+    }
+
+    /**
+     * @param kind {@code none} (default when blank: agent tasks fail as before, naming no agent runtime) or {@code llm} (the release's model loop,
+     *     {@link LlmAgentRuntime}); anything else is refused so a typo does not silently leave agents off
+     * @return the runtime to hand to the engine, empty for {@code none}
+     */
+    public static Optional<AgentRuntime> select(String kind, Map<String, ServiceHandler.Connector> connectors, SecretResolver secrets,
+            ConfigResolver config, Function<String, String> env) {
+        String k = kind == null || kind.isBlank() ? "none" : kind.strip();
+        return switch (k) {
+            case "none" -> Optional.empty();
+            case "llm" -> Optional.of(new LlmAgentRuntime(connectors, secrets, config, env));
+            default -> throw new IllegalStateException("wayang.agents must be none or llm, not '" + k + "'");
+        };
+    }
+}
