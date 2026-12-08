@@ -361,8 +361,7 @@ public final class JdbcTenantKnowledgeSchemaApprovalStore implements TenantKnowl
         if (quorum != request.requiredApprovals() || !digest.equals(request.approvalPolicyDigest())) {
             throw new RagException("approval request policy snapshot does not match its immutable tenant policy revision");
         }
-        long requestedLifetime = java.time.Duration.between(request.createdAt(), request.expiresAt()).toSeconds();
-        if (requestedLifetime > maximumLifetime) {
+        if (request.expiresAt().isAfter(request.createdAt().plusSeconds(maximumLifetime))) {
             throw new RagException("approval request expiry exceeds its pinned tenant policy");
         }
         java.util.Set<String> storedApprovers = new java.util.HashSet<>();
