@@ -16,6 +16,8 @@ import tech.kayys.wayang.rag.KnowledgeSchemaGovernanceService;
 import tech.kayys.wayang.store.jdbc.JdbcKnowledgeSchemaRegistry;
 import tech.kayys.wayang.store.jdbc.JdbcTenantKnowledgeSchemaGovernanceStore;
 import tech.kayys.wayang.store.jdbc.JdbcTenantKnowledgeSchemaApprovalStore;
+import tech.kayys.wayang.store.jdbc.JdbcTenantKnowledgeSchemaApprovalPolicyStore;
+import tech.kayys.wayang.rag.TenantKnowledgeSchemaApprovalPolicyStore;
 
 /**
  * Wires schema governance to the durable tenant-scoped PostgreSQL stores.
@@ -45,6 +47,7 @@ public class KnowledgeSchemaGovernanceConfig {
 
     private volatile KnowledgeSchemaGovernanceService service;
     private volatile KnowledgeSchemaApprovalService approvalService;
+    private volatile TenantKnowledgeSchemaApprovalPolicyStore approvalPolicyStore;
 
     public KnowledgeSchemaApprovalService approvalService() {
         if (!"jdbc".equals(storeKind)) {
@@ -60,8 +63,26 @@ public class KnowledgeSchemaGovernanceConfig {
                     var policy = new KnowledgeSchemaApprovalPolicy(requiredApprovals, Duration.ofDays(maximumLifetimeDays));
                     current = new KnowledgeSchemaApprovalService(
                             new JdbcKnowledgeSchemaRegistry(dataSource),
-                            new JdbcTenantKnowledgeSchemaApprovalStore(dataSource), clock, policy);
+                            new JdbcTenantKnowledgeSchemaApprovalStore(dataSource), approvalPolicyStore(), clock, policy);
                     approvalService = current;
+                }
+            }
+        }
+        return current;
+    }
+
+    public TenantKnowledgeSchemaApprovalPolicyStore approvalPolicyStore() {
+        if (!"jdbc".equals(storeKind)) {
+            throw new ApiException(ApiException.Code.UNAVAILABLE,
+                    "Knowledge schema approval policies require wayang.store=jdbc and a configured PostgreSQL datasource");
+        }
+        TenantKnowledgeSchemaApprovalPolicyStore current = approvalPolicyStore;
+        if (current == null) {
+            synchronized (this) {
+                current = approvalPolicyStore;
+                if (current == null) {
+                    current = new JdbcTenantKnowledgeSchemaApprovalPolicyStore(beans.jdbc());
+                    approvalPolicyStore = current;
                 }
             }
         }

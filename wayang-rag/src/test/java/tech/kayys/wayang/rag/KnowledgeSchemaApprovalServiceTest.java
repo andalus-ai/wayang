@@ -120,6 +120,43 @@ class KnowledgeSchemaApprovalServiceTest {
                 "excessive expiry", NOW.plusSeconds(2 * 24 * 60 * 60 + 1)));
     }
 
+    @Test
+    void tenantPolicyRevisionsAreImmutableAndApprovalRequestsPinTheirExactPolicy() {
+        var registry = registry();
+        registry.register("tenant-a", schema("1.0"));
+        var policies = new InMemoryTenantKnowledgeSchemaApprovalPolicyStore();
+        var approvals = new InMemoryTenantKnowledgeSchemaApprovalStore();
+        var service = new KnowledgeSchemaApprovalService(registry, approvals, policies,
+                Clock.fixed(NOW, ZoneOffset.UTC), KnowledgeSchemaApprovalPolicy.secureDefaults());
+
+        var first = service.request("tenant-a", "example.graph", "1.0", "author",
+                "request under initial tenant policy", NOW.plusSeconds(3600));
+        assertEquals(1, first.approvalPolicyVersion());
+        assertEquals(2, first.requiredApprovals());
+
+        var revision = policies.createNext("tenant-a",
+                new KnowledgeSchemaApprovalPolicy(1, java.time.Duration.ofDays(7)),
+                Set.of("reviewer-approved"), "tenant-admin", "restrict eligible reviewers", NOW);
+        assertEquals(2, revision.version());
+        assertNotEquals(first.approvalPolicyDigest(), revision.digest());
+
+        var second = service.request("tenant-a", "example.graph", "1.0", "author",
+                "request under restricted policy", NOW.plusSeconds(3600));
+        assertEquals(2, second.approvalPolicyVersion());
+        assertEquals(Set.of("reviewer-approved"), second.eligibleApprovers());
+        assertEquals(1, second.requiredApprovals());
+        assertThrows(RagException.class, () -> service.decide("tenant-a", second.requestId(), "unlisted-reviewer",
+                KnowledgeSchemaApprovalDecision.Outcome.APPROVE, "not eligible"));
+        assertEquals(KnowledgeSchemaApprovalRequest.Status.APPROVED,
+                service.decide("tenant-a", second.requestId(), "reviewer-approved",
+                        KnowledgeSchemaApprovalDecision.Outcome.APPROVE, "eligible review").status());
+
+        assertEquals(1, service.find("tenant-a", first.requestId()).orElseThrow().approvalPolicyVersion());
+        assertEquals(2, service.find("tenant-a", first.requestId()).orElseThrow().requiredApprovals());
+        assertTrue(policies.active("tenant-b").isEmpty());
+        assertEquals(2, policies.history("tenant-a", 10).size());
+    }
+
     private static KnowledgeSchemaApprovalService service(TenantKnowledgeSchemaRegistry registry,
             TenantKnowledgeSchemaApprovalStore store, KnowledgeSchemaApprovalPolicy policy) {
         return new KnowledgeSchemaApprovalService(registry, store, Clock.fixed(NOW, ZoneOffset.UTC), policy);
