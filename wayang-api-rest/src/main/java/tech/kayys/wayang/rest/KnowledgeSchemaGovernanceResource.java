@@ -251,6 +251,9 @@ public class KnowledgeSchemaGovernanceResource {
     public record ApprovalRequestBody(String reason, Instant expiresAt) {
     }
 
+    public record RevokeApprovalBody(String reason) {
+    }
+
     public record ApprovalDecisionBody(KnowledgeSchemaApprovalDecision.Outcome outcome, String reason) {
     }
 
