@@ -49,11 +49,11 @@ public final class JdbcTenantKnowledgeSchemaApprovalStore implements TenantKnowl
                 bindRequest(statement, request);
                 inserted = statement.executeUpdate();
             }
+            if (inserted == 1) insertEligibleApprovers(connection, request);
             KnowledgeSchemaApprovalRequest existing = findRequest(connection, request.tenantId(), request.requestId())
                     .orElseThrow(() -> new SQLException("approval request missing after insert"));
             if (!sameRequest(existing, request)) throw new RagException("approval request ID is immutable");
             if (inserted == 1) {
-                insertEligibleApprovers(connection, request);
                 insertEvent(connection, new KnowledgeSchemaApprovalEvent(request.tenantId(), request.requestId(),
                         KnowledgeSchemaApprovalEvent.Type.REQUESTED, request.requestedBy(), request.reason(), null,
                         request.status(), request.createdAt()));
