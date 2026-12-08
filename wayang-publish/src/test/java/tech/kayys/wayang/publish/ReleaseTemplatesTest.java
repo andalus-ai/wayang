@@ -73,9 +73,9 @@ class ReleaseTemplatesTest {
         return Json.write(m);
     }
 
-    /** Targets a variant can be released for: an agent-only release and agents that call agents are refused on Gamelan. */
+    /** Targets a variant can be released for: an agent-only release is refused on Gamelan (it needs a process). */
     static boolean releasable(ReleaseOptions.Target target, String variant) {
-        return !((variant.equals("agentonly") || variant.equals("sub")) && target == ReleaseOptions.Target.GAMELAN);
+        return !(variant.equals("agentonly") && target == ReleaseOptions.Target.GAMELAN);
     }
 
     static String variantBundle(String variant) {
@@ -125,7 +125,7 @@ class ReleaseTemplatesTest {
                 }
             }
         }
-        assertEquals(138, compared, "every templated file of every variant that can be released for a target (13 releases)");
+        assertEquals(151, compared, "every templated file of every variant that can be released for a target (14 releases)");
     }
 
     @Test

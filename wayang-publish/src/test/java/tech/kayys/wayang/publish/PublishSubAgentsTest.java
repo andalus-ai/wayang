@@ -117,10 +117,17 @@ class PublishSubAgentsTest {
     }
 
     @Test
-    void theGamelanTargetRefusesBecauseItsExecutorsCannotRunTheTool() {
+    void theGamelanTargetIsReleasedToo_theWorkerRunsTheCallThroughItsComponents() {
+        var gamelan = new ReleaseOptions(ReleaseOptions.Target.GAMELAN, "com.acme", "sub-release", "1.0.0", "com.acme.release", "0.0.1", 8080);
+        var p = Publisher.generate(bundle(agent("helper", List.of(ask("specialist")), List.of()), agent("specialist", List.of(), List.of())), gamelan);
+        assertTrue(p.notes().stream().anyMatch(n -> n.startsWith("Agents call other agents") && n.contains("helper -> specialist")), p.notes().toString());
+    }
+
+    @Test
+    void theGamelanTargetStillRefusesAnUnsoundGraph() {
         var gamelan = new ReleaseOptions(ReleaseOptions.Target.GAMELAN, "com.acme", "sub-release", "1.0.0", "com.acme.release", "0.0.1", 8080);
         var e = assertThrows(IllegalArgumentException.class, () -> Publisher.generate(
-                bundle(agent("helper", List.of(ask("specialist")), List.of()), agent("specialist", List.of(), List.of())), gamelan));
-        assertTrue(e.getMessage().contains("Gamelan"), e.getMessage());
+                bundle(agent("helper", List.of(ask("specialist")), List.of()), agent("specialist", List.of(ask("helper")), List.of())), gamelan));
+        assertTrue(e.getMessage().startsWith("Agents calling agents:"), e.getMessage());
     }
 }
