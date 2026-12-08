@@ -17,7 +17,6 @@ import tech.kayys.wayang.rag.KnowledgeSchemaApprovalDecision;
 import tech.kayys.wayang.rag.KnowledgeSchemaApprovalPolicy;
 import tech.kayys.wayang.rag.KnowledgeSchemaApprovalService;
 import tech.kayys.wayang.rag.KnowledgeSchemaApprovalRequest;
-import tech.kayys.wayang.rag.KnowledgeSchemaFingerprint;
 import tech.kayys.wayang.rag.RelationshipTypeDefinition;
 
 /** PostgreSQL integration tests; enabled by WAYANG_TEST_JDBC_URL. */
