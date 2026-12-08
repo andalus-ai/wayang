@@ -116,7 +116,7 @@ public final class WorkspaceService {
                 if (releaseMode && s.hasDraft() && !api.getDraft(p, kind, s.id()).document().equals(d.document())) {
                     newerDrafts.add(s.id()); // a draft identical to the published version is not a change
                 }
-                Map<String, Object> doc = portable(d.document());
+                Map<String, Object> doc = portable(d.document(), releaseMode);
                 Map<String, Object> e = new LinkedHashMap<>();
                 e.put("kind", kind.name());
                 e.put("id", s.id());
@@ -149,7 +149,7 @@ public final class WorkspaceService {
                 entry.put("apiVersion", apiVersion);
                 entry.put("id", s.id());
                 entry.put("publishedVersion", s.latestVersion());
-                entry.put("document", portable(d.document()));
+                entry.put("document", portable(d.document(), releaseMode));
                 typedDefs.add(entry);
             }
         }
@@ -274,8 +274,16 @@ public final class WorkspaceService {
 
     /** The document without what binds it to this server's project: the id of the project it sits in. */
     @SuppressWarnings("unchecked")
-    private static Map<String, Object> portable(Map<String, Object> doc) {
+    /**
+     * The document as a bundle carries it: never the project it was designed in. A workspace export keeps the editor's layout and tags
+     * (so a project can be moved and still look the same); a release is a distributable application, so it carries no Studio metadata at all.
+     */
+    private static Map<String, Object> portable(Map<String, Object> doc, boolean release) {
         Map<String, Object> d = new LinkedHashMap<>(doc);
+        if (release) {
+            d.remove(Studio.KEY);
+            return d;
+        }
         Object studio = d.get(Studio.KEY);
         if (studio instanceof Map<?, ?> m) {
             Map<String, Object> s = new LinkedHashMap<>((Map<String, Object>) m);

@@ -21,6 +21,7 @@ puts your token in the text).
 
 The input is the project's workspace bundle (see `docs/WORKSPACE.md`) built in *release mode*:
 
+* **no editor metadata**. A definition's `studio` block (layout, tags, project id) is dropped from every definition in a release; a plain workspace export keeps the layout and tags but not the project id.
 * **published versions only**. A draft is never used; a definition that was never published stops the release and is named. If a
   newer draft exists it is reported in the bundle's notes, and the published version is what ships.
 * **enabled triggers only** (switched-off ones are dropped, no design-time secret hashes), **no secret values** (only `${secret:NAME}` references), **only the settings the definitions refer to**
