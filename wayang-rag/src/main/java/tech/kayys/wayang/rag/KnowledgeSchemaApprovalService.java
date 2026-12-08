@@ -41,19 +41,19 @@ public final class KnowledgeSchemaApprovalService {
         String requester = required(actor, "actor");
         String why = required(reason, "reason");
         Instant now = clock.instant();
+        if (expiresAt == null || !expiresAt.isAfter(now)) {
+            throw new RagException("approval expiry must be in the future");
+        }
+        KnowledgeSchema schema = registry.find(tenant, id, revision)
+                .orElseThrow(() -> new RagException("schema version is not registered for this tenant"));
         KnowledgeSchemaApprovalPolicyVersion tenantPolicy = policyStore == null ? null
                 : policyStore.activeOrCreateDefault(tenant, policy, requester, now);
         int quorum = tenantPolicy == null ? policy.requiredApprovals() : tenantPolicy.requiredApprovals();
         java.time.Duration maximumLifetime = tenantPolicy == null ? policy.maximumRequestLifetime()
                 : tenantPolicy.maximumRequestLifetime();
-        if (expiresAt == null || !expiresAt.isAfter(now)) {
-            throw new RagException("approval expiry must be in the future");
-        }
         if (expiresAt.isAfter(now.plus(maximumLifetime))) {
             throw new RagException("approval expiry exceeds the tenant approval policy maximum request lifetime");
         }
-        KnowledgeSchema schema = registry.find(tenant, id, revision)
-                .orElseThrow(() -> new RagException("schema version is not registered for this tenant"));
         KnowledgeSchemaApprovalRequest request = new KnowledgeSchemaApprovalRequest(
                 UUID.randomUUID().toString(), tenant, id, revision, KnowledgeSchemaFingerprint.sha256(schema),
                 requester, why, quorum, tenantPolicy == null ? 0 : tenantPolicy.version(),
