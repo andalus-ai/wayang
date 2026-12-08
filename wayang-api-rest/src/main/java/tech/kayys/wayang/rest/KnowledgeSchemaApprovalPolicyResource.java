@@ -1,6 +1,7 @@
 package tech.kayys.wayang.rest;
 
 import java.time.Duration;
+import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 import java.util.Set;
@@ -34,6 +35,9 @@ public class KnowledgeSchemaApprovalPolicyResource {
     @Inject
     Principals principals;
 
+    @Inject
+    Clock clock;
+
     @GET
     public KnowledgeSchemaApprovalPolicyVersion active() {
         Principal principal = require(Permission.KNOWLEDGE_SCHEMA_READ);
@@ -58,7 +62,7 @@ public class KnowledgeSchemaApprovalPolicyResource {
             KnowledgeSchemaApprovalPolicy policy = new KnowledgeSchemaApprovalPolicy(
                     request.requiredApprovals(), Duration.ofSeconds(request.maximumRequestLifetimeSeconds()));
             return governance.approvalPolicyStore().createNext(principal.tenantId(), policy,
-                    request.eligibleApprovers(), principal.userId(), request.reason(), Instant.now());
+                    request.eligibleApprovers(), principal.userId(), request.reason(), clock.instant());
         } catch (RagException e) {
             throw new ApiException(ApiException.Code.BAD_REQUEST, e.getMessage());
         }
