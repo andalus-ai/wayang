@@ -13,12 +13,36 @@ public final class TokenBudget {
 
     private final long limit;
     private final Clock clock;
+    private final String whose;
     private LocalDate day;
     private long used;
 
     public TokenBudget(long limit, Clock clock) {
+        this(limit, clock, "");
+    }
+
+    /** @param whose how the limit is worded in the refusal, e.g. " for this tenant" (never a tenant name) */
+    private TokenBudget(long limit, Clock clock, String whose) {
         this.limit = Math.max(0, limit);
         this.clock = clock;
+        this.whose = whose;
+    }
+
+    /** A cap for one tenant ({@code WAYANG_LLM_TENANT_DAILY_TOKENS}); its refusal says "for this tenant" and never names the tenant. */
+    public static TokenBudget forTenant(long limit, Clock clock) {
+        return new TokenBudget(limit, clock, " for this tenant");
+    }
+
+    /** The tenant cap for a setting such as "50000", or no cap when absent; @throws IllegalArgumentException when it is not a number */
+    public static long parseTenantLimit(String setting) {
+        if (setting == null || setting.isBlank()) {
+            return 0;
+        }
+        try {
+            return Math.max(0, Long.parseLong(setting.strip()));
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException("WAYANG_LLM_TENANT_DAILY_TOKENS must be a whole number of tokens");
+        }
     }
 
     /** @return the budget for a setting such as "200000", or one with no cap when the setting is absent; @throws IllegalArgumentException when it is not a number */
@@ -45,7 +69,7 @@ public final class TokenBudget {
     public synchronized void check() {
         roll();
         if (limit > 0 && used >= limit) {
-            throw new IllegalStateException("The daily limit of " + limit + " model tokens is used up; it resets at 00:00 UTC");
+            throw new IllegalStateException("The daily limit of " + limit + " model tokens" + whose + " is used up; it resets at 00:00 UTC");
         }
     }
 
