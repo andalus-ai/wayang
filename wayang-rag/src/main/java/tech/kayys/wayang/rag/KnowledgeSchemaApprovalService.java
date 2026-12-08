@@ -12,6 +12,7 @@ public final class KnowledgeSchemaApprovalService {
     private final TenantKnowledgeSchemaApprovalStore store;
     private final Clock clock;
     private final KnowledgeSchemaApprovalPolicy policy;
+    private final TenantKnowledgeSchemaApprovalPolicyStore policyStore;
 
     public KnowledgeSchemaApprovalService(TenantKnowledgeSchemaRegistry registry,
             TenantKnowledgeSchemaApprovalStore store, Clock clock, KnowledgeSchemaApprovalPolicy policy) {
@@ -19,6 +20,17 @@ public final class KnowledgeSchemaApprovalService {
         this.store = java.util.Objects.requireNonNull(store, "store");
         this.clock = java.util.Objects.requireNonNull(clock, "clock");
         this.policy = java.util.Objects.requireNonNull(policy, "policy");
+        this.policyStore = null;
+    }
+
+    public KnowledgeSchemaApprovalService(TenantKnowledgeSchemaRegistry registry,
+            TenantKnowledgeSchemaApprovalStore store, TenantKnowledgeSchemaApprovalPolicyStore policyStore,
+            Clock clock, KnowledgeSchemaApprovalPolicy defaults) {
+        this.registry = java.util.Objects.requireNonNull(registry, "registry");
+        this.store = java.util.Objects.requireNonNull(store, "store");
+        this.policyStore = java.util.Objects.requireNonNull(policyStore, "policyStore");
+        this.clock = java.util.Objects.requireNonNull(clock, "clock");
+        this.policy = java.util.Objects.requireNonNull(defaults, "defaults");
     }
 
     public KnowledgeSchemaApprovalRequest request(String tenantId, String schemaId, String version,
@@ -29,18 +41,25 @@ public final class KnowledgeSchemaApprovalService {
         String requester = required(actor, "actor");
         String why = required(reason, "reason");
         Instant now = clock.instant();
+        KnowledgeSchemaApprovalPolicyVersion tenantPolicy = policyStore == null ? null
+                : policyStore.activeOrCreateDefault(tenant, policy, requester, now);
+        int quorum = tenantPolicy == null ? policy.requiredApprovals() : tenantPolicy.requiredApprovals();
+        java.time.Duration maximumLifetime = tenantPolicy == null ? policy.maximumRequestLifetime()
+                : tenantPolicy.maximumRequestLifetime();
         if (expiresAt == null || !expiresAt.isAfter(now)) {
             throw new RagException("approval expiry must be in the future");
         }
-        if (expiresAt.isAfter(now.plus(policy.maximumRequestLifetime()))) {
-            throw new RagException("approval expiry exceeds the configured maximum request lifetime");
+        if (expiresAt.isAfter(now.plus(maximumLifetime))) {
+            throw new RagException("approval expiry exceeds the tenant approval policy maximum request lifetime");
         }
         KnowledgeSchema schema = registry.find(tenant, id, revision)
                 .orElseThrow(() -> new RagException("schema version is not registered for this tenant"));
         KnowledgeSchemaApprovalRequest request = new KnowledgeSchemaApprovalRequest(
                 UUID.randomUUID().toString(), tenant, id, revision, KnowledgeSchemaFingerprint.sha256(schema),
-                requester, why, policy.requiredApprovals(), now, expiresAt,
-                KnowledgeSchemaApprovalRequest.Status.PENDING, List.of());
+                requester, why, quorum, tenantPolicy == null ? 0 : tenantPolicy.version(),
+                tenantPolicy == null ? "0000000000000000000000000000000000000000000000000000000000000000" : tenantPolicy.digest(),
+                tenantPolicy == null ? java.util.Set.of() : tenantPolicy.eligibleApprovers(),
+                now, expiresAt, KnowledgeSchemaApprovalRequest.Status.PENDING, List.of());
         store.create(request);
         return request;
     }
