@@ -51,7 +51,7 @@ class JdbcTenantKnowledgeSchemaApprovalPolicyStoreTest {
         assertEquals(firstPolicy.digest(), firstRequest.approvalPolicyDigest());
 
         var secondPolicy = policies.createNext(tenant, new KnowledgeSchemaApprovalPolicy(1, Duration.ofDays(2)),
-                Set.of("eligible-reviewer"), "tenant-admin", "restrict approval actors", NOW.plusSeconds(1));
+                Set.of("eligible-reviewer"), "tenant-admin", "restrict approval actors", NOW);
         assertEquals(2, secondPolicy.version());
         var restarted = new JdbcTenantKnowledgeSchemaApprovalPolicyStore(dataSource);
         assertEquals(secondPolicy, restarted.active(tenant).orElseThrow());
