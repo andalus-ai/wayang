@@ -40,9 +40,25 @@ public final class ReleaseComponents implements WayangComponents {
         this.defs = defs;
         Map<String, ServiceHandler.Connector> withExtensions = tech.kayys.wayang.runtime.Extensions.load(tech.kayys.wayang.runtime.Profile.fromEnvironment())
                 .mergeConnectors(connectors == null ? Map.of() : connectors);
-        this.connectors = Map.copyOf(tech.kayys.wayang.embed.AgentActions.with(withExtensions, secrets, config, defs.agents().values()));
+        // Agents that call other agents: the graph must be sound (no cycle, no missing or approval-gated callee) before anything runs, and
+        // every call goes through the same guard as in the embedded runtime (depth, fan-out, tool-call budget, time). A callee is answered
+        // by the invoker in this process, inside the parent's agent step: one durable step for the whole conversation, as for its tools.
+        Map<String, AgentSpec> agents = defs.agents();
+        tech.kayys.wayang.embed.SubAgents subAgents = null;
+        Map<String, ServiceHandler.Connector> toolConnectors = withExtensions;
+        if (tech.kayys.wayang.embed.SubAgents.used(agents.values())) {
+            java.util.List<String> graph = tech.kayys.wayang.agent.SubAgentGraph.problems(agents);
+            if (!graph.isEmpty()) {
+                throw new IllegalStateException("Agents calling agents: " + String.join("; ", graph));
+            }
+            subAgents = tech.kayys.wayang.embed.SubAgents.of(agents, System::getenv);
+            toolConnectors = new java.util.LinkedHashMap<>(withExtensions);
+            toolConnectors.put(tech.kayys.wayang.agent.SubAgentGraph.TOOL_TYPE, subAgents.connector());
+        }
+        this.connectors = Map.copyOf(tech.kayys.wayang.embed.AgentActions.with(toolConnectors, secrets, config, agents.values()));
         // An agent's tools run through the release's connectors, extension ones (rag-search...) included; the invoker was built without them.
-        this.invoker = invoker instanceof tech.kayys.wayang.embed.LlmAgentInvoker llm ? llm.withConnectors(withExtensions) : invoker;
+        AgentInvoker inv = invoker instanceof tech.kayys.wayang.embed.LlmAgentInvoker llm ? llm.withConnectors(toolConnectors) : invoker;
+        this.invoker = subAgents != null && inv != null ? subAgents.guard(inv) : inv;
         this.secrets = secrets;
         this.config = config;
     }
