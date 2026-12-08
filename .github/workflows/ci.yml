@@ -67,6 +67,9 @@ jobs:
               if java -jar "$d/target/app.jar" check; then echo "check should have failed"; exit 1; fi
             fi
           done
+      # The jar of a release with agents that call agents, served next to a scripted model (no key, no network): the parent really calls its sub-agent.
+      - name: Run the sub-agent release from its jar
+        run: .github/scripts/smoke-subagents.sh "${{ github.workspace }}/target/release-smoke/subagents"
 
   core:
     # Everything except the three modules that need Gamelan (wayang-api-rest, wayang-gamelan-worker, wayang-adapter-gamelan): Wayang's own
@@ -119,6 +122,9 @@ jobs:
               if java -jar "$d/target/app.jar" check; then echo "check should have failed"; exit 1; fi
             fi
           done
+      # The jar of a release with agents that call agents, served next to a scripted model (no key, no network): the parent really calls its sub-agent.
+      - name: Run the sub-agent release from its jar
+        run: .github/scripts/smoke-subagents.sh "${{ github.workspace }}/target/release-smoke/subagents"
 
 
   wayang-core-adapter:
