@@ -98,11 +98,13 @@ public final class JdbcTenantKnowledgeSchemaApprovalPolicyStore implements Tenan
                 PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setString(1, tenant);
             statement.setInt(2, limit);
-            List<KnowledgeSchemaApprovalPolicyVersion> result = new ArrayList<>();
+            List<Integer> versions = new ArrayList<>();
             try (ResultSet rows = statement.executeQuery()) {
-                while (rows.next()) result.add(find(connection, tenant, rows.getInt(1))
-                        .orElseThrow(() -> new SQLException("policy revision disappeared while listing")));
+                while (rows.next()) versions.add(rows.getInt(1));
             }
+            List<KnowledgeSchemaApprovalPolicyVersion> result = new ArrayList<>();
+            for (int version : versions) result.add(find(connection, tenant, version)
+                    .orElseThrow(() -> new SQLException("policy revision disappeared while listing")));
             return List.copyOf(result);
         } catch (SQLException e) {
             throw failure("tenant approval policy history lookup failed", e);
@@ -212,6 +214,11 @@ public final class JdbcTenantKnowledgeSchemaApprovalPolicyStore implements Tenan
 
     private static Optional<KnowledgeSchemaApprovalPolicyVersion> find(Connection connection, String tenant, int version)
             throws SQLException {
+        int quorum;
+        long lifetime;
+        String actor;
+        String reason;
+        long createdAt;
         try (PreparedStatement statement = connection.prepareStatement(
                 "SELECT required_approvals, maximum_lifetime_seconds, created_by, reason, created_at_ms "
                 + "FROM wayang_kg_schema_approval_policy_version WHERE tenant_id = ? AND policy_version = ?")) {
@@ -219,12 +226,15 @@ public final class JdbcTenantKnowledgeSchemaApprovalPolicyStore implements Tenan
             statement.setInt(2, version);
             try (ResultSet rows = statement.executeQuery()) {
                 if (!rows.next()) return Optional.empty();
-                return Optional.of(new KnowledgeSchemaApprovalPolicyVersion(tenant, version,
-                        rows.getInt("required_approvals"), rows.getLong("maximum_lifetime_seconds"),
-                        approvers(connection, tenant, version), rows.getString("created_by"), rows.getString("reason"),
-                        Instant.ofEpochMilli(rows.getLong("created_at_ms"))));
+                quorum = rows.getInt("required_approvals");
+                lifetime = rows.getLong("maximum_lifetime_seconds");
+                actor = rows.getString("created_by");
+                reason = rows.getString("reason");
+                createdAt = rows.getLong("created_at_ms");
             }
         }
+        return Optional.of(new KnowledgeSchemaApprovalPolicyVersion(tenant, version, quorum, lifetime,
+                approvers(connection, tenant, version), actor, reason, Instant.ofEpochMilli(createdAt)));
     }
 
     private static Set<String> approvers(Connection connection, String tenant, int version) throws SQLException {
