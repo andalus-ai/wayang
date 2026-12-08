@@ -27,7 +27,7 @@ import org.junit.jupiter.api.Test;
  *
  * <p>Covers the jar targets (STANDALONE, SERVICE) for every variant. The Gamelan target needs the Gamelan SDK and Quarkus, which this module does not
  * depend on, so its sources are not compiled here (still checked as text by the golden tests). Only {@code src/main/java} is compiled; the pom, the
- * resources and the project as a whole are not built by any test of this repository.
+ * resources and the project as a whole are not built by this test; {@link GeneratedReleaseRunsTest} runs the compiled result.
  */
 class GeneratedSourcesCompileTest {
 
@@ -46,6 +46,11 @@ class GeneratedSourcesCompileTest {
     }
 
     private static List<String> compile(Map<String, byte[]> files) throws IOException {
+        return compile(files, Files.createTempDirectory("wayang-generated-classes"));
+    }
+
+    /** Compiles the project's {@code src/main/java} into {@code out} and returns the errors (none when it compiled). */
+    static List<String> compile(Map<String, byte[]> files, Path out) throws IOException {
         JavaCompiler javac = ToolProvider.getSystemJavaCompiler();
         assertNotNull(javac, "these tests need a JDK, not a JRE");
         List<JavaFileObject> sources = new ArrayList<>();
@@ -55,7 +60,6 @@ class GeneratedSourcesCompileTest {
             }
         });
         assertFalse(sources.isEmpty(), "a release has Java sources");
-        Path out = Files.createTempDirectory("wayang-generated-classes");
         var diagnostics = new DiagnosticCollector<JavaFileObject>();
         boolean ok = javac.getTask(new StringWriter(), null, diagnostics,
                 List.of("-proc:none", "-nowarn", "--release", "21", "-d", out.toString(), "-cp", System.getProperty("java.class.path")), null, sources).call();
