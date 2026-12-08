@@ -49,7 +49,7 @@ Read in `andalus-ai/andalus` at `c22ca8d` and `andalus-ai/andalus-framework` at 
 - Do not map to `A2AClientTool` (remote protocol, fixed name, no depth or fan-out limits of ours) or to handoff (different meaning).
 - Run the callee through the Wayang `AgentInvoker` port from a Wayang-owned `Tool` in `wayang-adapter-andalus`, so the contract here (stateless callee, only `output` returns, graph checks, depth, fan-out, time) stays the same everywhere.
 - It needs three small Andalus changes first, each its own branch + PR for the owners: the per-agent tool allow-list (1), a per-tool "no retry" flag and a per-tool timeout on the descriptor (2, 3). Wayang's part is to key `SubAgents.guard` by run id (4, **built**) and to mark the tool as not cacheable (5, still open: it belongs to the Andalus-side `Tool` wrapper that does not exist yet; Wayang's own `LlmAgentInvoker` has no result cache).
-- Until then the Andalus path keeps refusing: the Publisher already refuses Gamelan, and the server's in-memory engine has no agent runtime.
+- Until then the Andalus path keeps refusing: the Publisher already refuses Gamelan, and the server's in-memory engine has no agent runtime unless `wayang.agents=llm` ([SERVER-AGENT-RUNTIME](SERVER-AGENT-RUNTIME.md)).
 
 ## Increments (each shippable and testable alone)
 
@@ -62,7 +62,7 @@ Read in `andalus-ai/andalus` at `c22ca8d` and `andalus-ai/andalus-framework` at 
 
 7. **Blocked, checked December 2026:** the Wayang-owned Andalus `Tool` (a `tech.kayys.andalus.tool.Tool` in `wayang-adapter-andalus`, which would need `andalus-tool` on the adapter's classpath and in the `andalus` CI job) is not started. Two reasons, both on the Andalus side: `ExecutionService.startAgent`, which `AndalusAgentInvoker` calls, has no implementation in `andalus` or `andalus-framework` (the runtime's entry is `AgentExecutionService.create(AgentDefinition, AgentRequest, ExecutionBudget, AgentCallerContext)`), so nothing could run the parent agent whose tool this would be; and a tool only learns its run from `ToolContext` (`andalus.execution.id`, caller attributes), so tying that to Wayang's run token needs an agreed way to pass a per-run attribute from the invoker to the tool, which is a question for the owners, not something to guess. Until the adapter is bridged to `AgentExecutionService`, agent tools run only on the embedded runtime (STANDALONE), which is where they are built and tested.
 
-8. **Trying it before release:** the server's reference engine has no agent runtime, so a Studio test run cannot call a sub-agent. The design for one (per-run `AgentRuntime` port, `wayang.agents=llm`) is in [SERVER-AGENT-RUNTIME](SERVER-AGENT-RUNTIME.md).
+8. **Trying it before release:** the server's reference engine has no agent runtime, so a Studio test run cannot call a sub-agent by default. `wayang.agents=llm` (per-run `AgentRuntime`, built; design and limits in [SERVER-AGENT-RUNTIME](SERVER-AGENT-RUNTIME.md)) turns it on.
 
 ## Acceptance
 
