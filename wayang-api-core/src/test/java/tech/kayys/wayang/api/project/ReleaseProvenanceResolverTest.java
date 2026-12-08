@@ -74,7 +74,26 @@ class ReleaseProvenanceResolverTest {
                         "nodes", List.of(Map.of("typeId", "acme.storage/read"))))));
         bundle.put("requires", Map.of("secrets", List.of(), "config", List.of()));
 
-        ReleaseProvenanceResolver.resolve(bundle, api, packs, nodes, adapters);
+        // the trusted domain pack that understands "acme.invoice/v1" documents: the resolver never interprets a document it has no extractor for
+        var acmeExtractors = new tech.kayys.wayang.api.definition.DefinitionRequirementExtractorProvider() {
+            @Override public String id() { return "acme-invoice"; }
+            @Override public List<tech.kayys.wayang.api.definition.DefinitionRequirementExtractor> extractors() {
+                return List.of(new tech.kayys.wayang.api.definition.DefinitionRequirementExtractor() {
+                    @Override public String apiVersion() { return "acme.invoice/v1"; }
+                    @Override public Extraction extract(Map<String, Object> document) {
+                        List<NodeReference> refs = new java.util.ArrayList<>();
+                        for (Object n : (List<?>) document.get("nodes")) {
+                            refs.add(new NodeReference((String) ((Map<?, ?>) n).get("typeId"), null));
+                        }
+                        return new Extraction(refs);
+                    }
+                });
+            }
+        };
+        var extractors = tech.kayys.wayang.api.definition.DefinitionRequirementExtractorRegistry.fromProviders(
+                List.of(tech.kayys.wayang.api.definition.DefinitionRequirementExtractorRegistry.builtins(), acmeExtractors));
+
+        ReleaseProvenanceResolver.resolve(bundle, api, packs, nodes, adapters, ComponentRegistry.standard(Profile.FULL), extractors);
 
         Map<?, ?> provenance = (Map<?, ?>) bundle.get("provenance");
         assertEquals("resolved", provenance.get("inventoryStatus"));
@@ -89,8 +108,17 @@ class ReleaseProvenanceResolverTest {
                                         Map.of("apiVersion", "acme.invoice/v1", "id", "invoice-100",
                                                 "document", Map.of("invoiceNumber", "INV-100",
                                                         "nodes", List.of(Map.of("typeId", "acme.storage/read"))))))),
-                        api, packs, nodes, adapters, ComponentRegistry.standard(Profile.INTEGRATION)),
+                        api, packs, nodes, adapters, ComponentRegistry.standard(Profile.INTEGRATION), extractors),
                 "an adapter requiring an AGENT component must not resolve for an integration-only release");
+        var unknownType = assertThrows(IllegalArgumentException.class,
+                () -> ReleaseProvenanceResolver.resolve(new java.util.LinkedHashMap<>(
+                                Map.of("definitions", List.of(), "typedDefinitions", List.of(
+                                        Map.of("apiVersion", "acme.invoice/v1", "id", "invoice-100",
+                                                "document", Map.of("invoiceNumber", "INV-100", "nodes", List.of()))))),
+                        api, packs, nodes, adapters, ComponentRegistry.standard(Profile.FULL),
+                        tech.kayys.wayang.api.definition.DefinitionRequirementExtractorRegistry.fromProviders(List.of())),
+                "a definition type with no trusted extractor does not resolve");
+        assertTrue(unknownType.getMessage().contains("acme.invoice/v1") && !unknownType.getMessage().contains("INV-100"), unknownType.getMessage());
         Map<?, ?> attributed = (Map<?, ?>) ((List<?>) provenance.get("definitionRequirements")).get(0);
         assertEquals("acme.invoice/v1:invoice-100", attributed.get("selector"));
         assertEquals(List.of("acme.storage/read"), attributed.get("nodeTypeIds"));

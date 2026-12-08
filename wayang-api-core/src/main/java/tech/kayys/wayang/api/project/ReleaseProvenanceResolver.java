@@ -47,6 +47,17 @@ public final class ReleaseProvenanceResolver {
     public static void resolve(Map<String, Object> bundle, WayangApi api,
             CapabilityPackRegistry capabilityPacks, NodeDescriptorRegistry nodeDescriptors,
             EngineAdapterRegistry engineAdapters, ComponentRegistry components) {
+        resolve(bundle, api, capabilityPacks, nodeDescriptors, engineAdapters, components, DefinitionRequirementExtractorRegistry.load());
+    }
+
+    /**
+     * As above with the trusted domain extractors given instead of discovered, for a server that composes its own set and for tests: every
+     * definition type in the bundle needs one, or the resolution fails naming the type.
+     */
+    public static void resolve(Map<String, Object> bundle, WayangApi api,
+            CapabilityPackRegistry capabilityPacks, NodeDescriptorRegistry nodeDescriptors,
+            EngineAdapterRegistry engineAdapters, ComponentRegistry components, DefinitionRequirementExtractorRegistry extractors) {
+        java.util.Objects.requireNonNull(extractors, "extractors");
         java.util.Objects.requireNonNull(bundle, "bundle");
         java.util.Objects.requireNonNull(api, "api");
         java.util.Objects.requireNonNull(capabilityPacks, "capabilityPacks");
@@ -54,7 +65,6 @@ public final class ReleaseProvenanceResolver {
         java.util.Objects.requireNonNull(engineAdapters, "engineAdapters");
         java.util.Objects.requireNonNull(components, "components");
 
-        DefinitionRequirementExtractorRegistry extractors = DefinitionRequirementExtractorRegistry.load();
         Map<String, CapabilityPackRegistry.CapabilityPack> packs = new TreeMap<>();
         Map<String, NodeDescriptor> nodes = new TreeMap<>();
         Map<String, EngineAdapterDescriptor> adapters = new TreeMap<>();
