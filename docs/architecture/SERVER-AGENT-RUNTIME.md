@@ -1,6 +1,6 @@
 # Agents on the server's reference engine (design)
 
-Status: **design; increments 1 and 2 built** (the port and the per-run call, behaviour unchanged by default). Written from the code as of December 2026 (`WayangBeans`, `ReferenceRunEngine`, `LlmAgentInvoker`, `SubAgents`).
+Status: **design; increments 1-4 built** (the port and the per-run call, behaviour unchanged by default). Written from the code as of December 2026 (`WayangBeans`, `ReferenceRunEngine`, `LlmAgentInvoker`, `SubAgents`).
 
 ## Problem
 
@@ -39,7 +39,7 @@ Where agents do run today: in a generated release (`EmbeddedRuntime` with `LlmAg
 | Secrets | Only `${secret:NAME}` through the engine's resolver with its audit listener; the LLM key is `llm.<provider>.api-key`; nothing is echoed in errors (as in releases). |
 | Where the server connects | The model endpoint is the operator's (`WAYANG_LLM_<PROVIDER>_URL`), never the workflow's; tools are the server's configured connectors, behind the same `UrlGuard` as service tasks. An agent can reach nothing a service task cannot. |
 | Approval-gated tools | Refused to the model (a run cannot pause an agent); a callee with approval-gated tools fails the graph check. Studio's human tasks for agent approvals are a separate feature. |
-| Cost and abuse | `maxSteps`, `maxToolCalls`, `timeoutSeconds`, the daily token budget (`WAYANG_LLM_DAILY_TOKENS`) and the sub-agent limits apply. **Gap:** the token budget is per process, not per tenant; a multi-tenant server needs a per-tenant budget before `llm` is turned on for untrusted tenants. Until then the setting is documented as for single-tenant or trusted installs. |
+| Cost and abuse | `maxSteps`, `maxToolCalls`, `timeoutSeconds`, the daily token budget (`WAYANG_LLM_DAILY_TOKENS`, per process), the per-tenant daily budget (`WAYANG_LLM_TENANT_DAILY_TOKENS`, see increment 4) and the sub-agent limits apply. A tenant that used its cap gets "The daily limit of N model tokens for this tenant is used up" (never its name); the others are unaffected. |
 | Conversation memory | Unchanged (`withMemory` of the engine). |
 | Failure | An unknown provider, missing key or unreachable model fails the agent task like any task failure; a graph problem fails the start, not each call. |
 | Gamelan engine | Unchanged. The setting is read only for `wayang.engine=reference`; with `gamelan` it is ignored and a startup warning says so. |
@@ -48,11 +48,11 @@ Where agents do run today: in a generated release (`EmbeddedRuntime` with `LlmAg
 
 1. **Built:** `AgentRuntime` in `wayang-agent` (`AgentRuntime.fixed(invoker)` is what the engine did before) and `ReferenceRunEngine.withAgentRuntime(...)`: asked once per started run with that tenant's agents; an `IllegalStateException` from it fails the start with a 422 (`VALIDATION_FAILED`) that carries its message, so an author's agent cycle is not a 500. Default unchanged. Tests (`AgentRuntimeEngineTest`): default invoker, once per run, only the tenant's own agents, nothing shared between runs, refusal fails the start and runs no agent, null refused.
 2. **Built:** `LlmAgentRuntime` in `wayang-embed` (tests with a scripted model transport: a plain agent, a sub-agent call through the run's guard, cycle / missing / other-tenant callee refused with a message naming agents only, operator limits applied, a bad limit refuses the run). One `LlmAgentInvoker` for the runtime, so `WAYANG_LLM_DAILY_TOKENS` stays shared and per process; one `SubAgents` per run. Not yet wired into the server.
-3. `wayang.agents=llm` in `WayangBeans`, the `wayang-embed` dependency, `docs/API.md` row, and Studio's test run showing the agent steps.
-4. Per-tenant token budget (design needed: where the tenant's allowance lives).
+3. **Built:** `wayang.agents=none|llm` in `WayangBeans` through `AgentRuntimes.select` (api-core, tested: `none`/blank off, `llm` on, anything else refused; end to end through `WayangApi` with a scripted local model, including a sub-agent), `docs/API.md` row, `application.properties` comment; with `gamelan` it is ignored and a warning says so. **Not built:** Studio's test run showing the agent steps (a Studio change, separate).
+4. **Built:** per-tenant daily token budget. `LlmAgentRuntime.forRun(tenant, ...)` already knows the tenant, so the allowance lives there: `WAYANG_LLM_TENANT_DAILY_TOKENS` (unset or 0 = no cap) gives every tenant the same cap, kept in a map of `TokenBudget` by tenant and handed to the run's invoker (`LlmAgentInvoker.withTenantBudget`), which checks and charges it next to the process budget. Sub-agents use the run's invoker, so they spend the tenant that started the run. Choices: the cap is read once at start-up and a bad value refuses to start (fail closed, naming the variable only); the map holds at most 10,000 tenants, drops those with no use today first, and past that refuses another tenant's run rather than leaving it uncapped; the refusal never names the tenant. **Not built:** different caps per tenant (a plan or quota service would own that), counts shared between replicas or kept over a restart (same as the process budget), a tenant view of its use.
 
 ## Open questions for the owners
 
 * Should `LlmAgentRuntime` live in `wayang-embed` next to `LlmAgentInvoker` (proposed; `wayang-api-core` already depends on that module), or in a small adapter module?
-* Should `llm` be refused when more than one tenant exists until a per-tenant budget exists, or documented only?
+* Should `llm` be refused when more than one tenant exists and no `WAYANG_LLM_TENANT_DAILY_TOKENS` is set, or documented only (as now)? Different caps per tenant need an owner for the quota.
 * Does Studio want the agent steps (`steps`, `toolCalls`, `usage`) in the run view? They are already in the invoker's result.

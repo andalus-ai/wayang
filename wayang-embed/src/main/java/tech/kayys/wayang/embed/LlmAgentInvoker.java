@@ -79,6 +79,7 @@ public final class LlmAgentInvoker implements AgentInvoker {
     private final Function<String, String> env;
     private final Transport transport;
     private final TokenBudget budget;
+    private final TokenBudget tenantBudget; // null: no per-tenant cap on this invoker
 
     public LlmAgentInvoker(Map<String, ServiceHandler.Connector> connectors, SecretResolver secrets, ConfigResolver config, Function<String, String> env) {
         this(connectors, secrets, config, env, jdkTransport());
@@ -92,6 +93,7 @@ public final class LlmAgentInvoker implements AgentInvoker {
         this.env = env;
         this.transport = transport;
         this.budget = TokenBudget.parse(env == null ? null : env.apply("WAYANG_LLM_DAILY_TOKENS"), java.time.Clock.systemUTC());
+        this.tenantBudget = null;
     }
 
     private LlmAgentInvoker(LlmAgentInvoker from, Map<String, ServiceHandler.Connector> connectors) {
@@ -101,6 +103,22 @@ public final class LlmAgentInvoker implements AgentInvoker {
         this.env = from.env;
         this.transport = from.transport;
         this.budget = from.budget; // the daily budget stays shared
+        this.tenantBudget = from.tenantBudget;
+    }
+
+    private LlmAgentInvoker(LlmAgentInvoker from, TokenBudget tenantBudget) {
+        this.connectors = from.connectors;
+        this.secrets = from.secrets;
+        this.config = from.config;
+        this.env = from.env;
+        this.transport = from.transport;
+        this.budget = from.budget;
+        this.tenantBudget = tenantBudget;
+    }
+
+    /** The same invoker that also checks and charges one tenant's daily budget (besides the shared one). */
+    public LlmAgentInvoker withTenantBudget(TokenBudget tenantBudget) {
+        return new LlmAgentInvoker(this, tenantBudget);
     }
 
     /**
@@ -247,6 +265,9 @@ public final class LlmAgentInvoker implements AgentInvoker {
                 body.put("tools", toolDefinitions(tools, anthropic));
             }
             budget.check();
+            if (tenantBudget != null) {
+                tenantBudget.check();
+            }
             if (maxTotal > 0 && usedIn + usedOut >= maxTotal) {
                 throw new IllegalStateException("Agent " + spec.id() + " used its limit of " + maxTotal + " tokens for one run");
             }
@@ -255,6 +276,9 @@ public final class LlmAgentInvoker implements AgentInvoker {
             usedIn += u[0];
             usedOut += u[1];
             budget.charge(u[0] + u[1]);
+            if (tenantBudget != null) {
+                tenantBudget.charge(u[0] + u[1]);
+            }
 
             List<Call> calls = new ArrayList<>();
             String text = anthropic ? readAnthropic(reply, calls, messages) : readOpenAi(reply, calls, messages);

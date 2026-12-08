@@ -20,6 +20,7 @@ import tech.kayys.wayang.adapter.gamelan.WayangRuntime;
 import tech.kayys.wayang.api.definition.DefinitionStore;
 import tech.kayys.wayang.api.run.EventBus;
 import tech.kayys.wayang.api.project.ProjectStore;
+import tech.kayys.wayang.api.run.AgentRuntimes;
 import tech.kayys.wayang.api.run.ReferenceRunEngine;
 import tech.kayys.wayang.api.run.RunEngine;
 import tech.kayys.wayang.api.WayangApi;
@@ -48,6 +49,8 @@ public class WayangBeans {
     String storeKind;
     @ConfigProperty(name = "wayang.engine", defaultValue = "reference")
     String engineKind;
+    @ConfigProperty(name = "wayang.agents", defaultValue = "none")
+    String agentsKind;
     @ConfigProperty(name = "wayang.jdbc.init-schema", defaultValue = "true")
     boolean initSchema;
     @ConfigProperty(name = "wayang.gamelan.endpoint")
@@ -134,12 +137,19 @@ public class WayangBeans {
                 if (audit.secretReadListener() != null) {
                     e.withSecretAccessListener(audit.secretReadListener());
                 }
+                // agent tasks (and agents calling agents) on the in-memory engine: off unless the operator turns it on; see docs/architecture/SERVER-AGENT-RUNTIME.md
+                AgentRuntimes.select(agentsKind, connectors.all(), secrets.resolver(), configs.service(), System::getenv).ifPresent(e::withAgentRuntime);
                 yield e;
             }
-            case "gamelan" -> new GamelanRunEngine(
+            case "gamelan" -> {
+                if (!"none".equals(agentsKind) && !agentsKind.isBlank()) {
+                    java.util.logging.Logger.getLogger("wayang.agents").warning("wayang.agents is only read by the reference engine; with wayang.engine=gamelan agents run on the Gamelan worker");
+                }
+                yield new GamelanRunEngine(
                     new GamelanClients(gamelanEndpoint.orElseThrow(() -> new IllegalStateException("wayang.gamelan.endpoint is required")),
                             gamelanApiKey.orElse(null), Duration.ofSeconds(30)),
                     runtime.get(), bus, clock);
+            }
             default -> throw new IllegalStateException("wayang.engine must be reference or gamelan, not '" + engineKind + "'");
         };
     }
