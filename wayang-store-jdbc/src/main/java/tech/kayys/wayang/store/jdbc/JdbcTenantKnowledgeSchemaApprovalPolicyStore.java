@@ -218,9 +218,10 @@ public final class JdbcTenantKnowledgeSchemaApprovalPolicyStore implements Tenan
         long lifetime;
         String actor;
         String reason;
+        String storedDigest;
         long createdAt;
         try (PreparedStatement statement = connection.prepareStatement(
-                "SELECT required_approvals, maximum_lifetime_seconds, created_by, reason, created_at_ms "
+                "SELECT required_approvals, maximum_lifetime_seconds, policy_digest, created_by, reason, created_at_ms "
                 + "FROM wayang_kg_schema_approval_policy_version WHERE tenant_id = ? AND policy_version = ?")) {
             statement.setString(1, tenant);
             statement.setInt(2, version);
@@ -228,13 +229,16 @@ public final class JdbcTenantKnowledgeSchemaApprovalPolicyStore implements Tenan
                 if (!rows.next()) return Optional.empty();
                 quorum = rows.getInt("required_approvals");
                 lifetime = rows.getLong("maximum_lifetime_seconds");
+                storedDigest = rows.getString("policy_digest");
                 actor = rows.getString("created_by");
                 reason = rows.getString("reason");
                 createdAt = rows.getLong("created_at_ms");
             }
         }
-        return Optional.of(new KnowledgeSchemaApprovalPolicyVersion(tenant, version, quorum, lifetime,
-                approvers(connection, tenant, version), actor, reason, Instant.ofEpochMilli(createdAt)));
+        KnowledgeSchemaApprovalPolicyVersion policy = new KnowledgeSchemaApprovalPolicyVersion(tenant, version, quorum, lifetime,
+                approvers(connection, tenant, version), actor, reason, Instant.ofEpochMilli(createdAt));
+        if (!policy.digest().equals(storedDigest)) throw new RagException("stored tenant approval policy digest is invalid");
+        return Optional.of(policy);
     }
 
     private static Set<String> approvers(Connection connection, String tenant, int version) throws SQLException {
