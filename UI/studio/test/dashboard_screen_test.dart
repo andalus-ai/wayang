@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wy_schema/wy_schema.dart';
 import 'package:wayang_studio/features/studio/studio_modes.dart';
+import 'package:wayang_studio/features/studio/studio_provider.dart';
 import 'package:wayang_studio/features/dashboard/dashboard_screen.dart';
 import 'package:wayang_studio/features/runs/core/run_view.dart';
 import 'package:wayang_studio/features/runs/core/task_view.dart';
