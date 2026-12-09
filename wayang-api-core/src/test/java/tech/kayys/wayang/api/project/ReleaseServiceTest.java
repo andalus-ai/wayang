@@ -4,6 +4,9 @@ import tech.kayys.wayang.api.ApiException;
 import tech.kayys.wayang.api.config.ConfigService;
 import tech.kayys.wayang.api.config.ConfigStore;
 import tech.kayys.wayang.api.definition.DefinitionKind;
+import tech.kayys.wayang.api.definition.CapabilityPackRegistry;
+import tech.kayys.wayang.api.definition.EngineAdapterRegistry;
+import tech.kayys.wayang.api.definition.DefinitionRequirementExtractorRegistry;
 import tech.kayys.wayang.api.definition.DefinitionStore;
 import tech.kayys.wayang.api.run.EventBus;
 import tech.kayys.wayang.api.secret.InMemorySecretStore;
@@ -107,6 +110,18 @@ class ReleaseServiceTest {
             }
         }
         return m;
+    }
+
+    @Test
+    void explicitlyComposedExtractorRegistryIsUsedForEveryReleaseOperation() {
+        String pid = project();
+        var noExtractors = DefinitionRequirementExtractorRegistry.fromProviders(List.of());
+        var isolated = new ReleaseService(ws, api, "0.0.1", CapabilityPackRegistry.load(),
+                EngineAdapterRegistry.load(), noExtractors);
+
+        ApiException failure = assertThrows(ApiException.class, () -> isolated.plan(acme, pid, null));
+        assertTrue(failure.getMessage().contains("No trusted domain requirement extractor"),
+                "release planning must use the service's composed extractor registry");
     }
 
     @Test
