@@ -11,6 +11,11 @@
         <dependencies>
             <dependency>
                 <groupId>tech.kayys.wayang</groupId>
+                <artifactId>wayang-definition-spi</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>tech.kayys.wayang</groupId>
                 <artifactId>wayang-expression</artifactId>
                 <version>${project.version}</version>
             </dependency>
