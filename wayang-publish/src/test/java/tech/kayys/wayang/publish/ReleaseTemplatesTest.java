@@ -27,7 +27,7 @@ class ReleaseTemplatesTest {
     static final String[] MIGRATED = {"Dockerfile", ".dockerignore", ".gitignore", ".env.example", "deploy/kubernetes.yaml", "README.md",
             "src/main/resources/application.properties", "pom.xml",
             "src/main/java/com/acme/gold/App.java", "src/main/java/com/acme/gold/Agents.java", "src/main/java/com/acme/gold/ReleaseApp.java",
-            "src/main/java/com/acme/gold/ReleaseWiring.java",
+            "src/main/java/com/acme/gold/ReleaseWiring.java", "src/main/java/com/acme/gold/WebClientProvider.java",
             "src/main/java/com/acme/gold/Wiring.java", "src/main/java/com/acme/gold/Processes.java"};
 
     private static Map<String, Object> hooks(String base) {
