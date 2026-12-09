@@ -2,9 +2,15 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wayang_studio/features/studio/studio_modes.dart';
+import 'package:wayang_studio/features/studio/studio_provider.dart';
 import 'package:wayang_studio/features/dashboard/dashboard_screen.dart';
-import 'package:wayang_studio/models/wayang.dart';
-import 'package:wayang_studio/providers/app_providers.dart';
+import 'package:wy_schema/wy_schema.dart';
+import 'package:wayang_studio/features/runs/core/run_view.dart';
+import 'package:wayang_studio/features/runs/core/task_view.dart';
+import 'package:wayang_studio/features/runs/execute_run_provider.dart';
+import 'package:wayang_studio/providers/definition_provider.dart';
+import 'package:wayang_studio/providers/navigation_provider.dart';
+import 'package:wayang_studio/providers/run_provider.dart';
 
 void main() {
   ProviderContainer containerWithDashboardData() {

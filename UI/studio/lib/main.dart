@@ -1,10 +1,9 @@
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:wy_feedback_plugin/feedback/feedback_model.dart';
 
 import 'app.dart';
-import 'providers/app_providers.dart';
+import 'providers/run_provider.dart';
 
 void main() {
   final container = ProviderContainer();
@@ -22,5 +21,9 @@ void main() {
     return false;
   };
   runApp(UncontrolledProviderScope(
-      container: container, child: const WayangStudioApp()));
+      container: container,
+      child: WayangStudioApp(
+        onCapturedErrorReported: () =>
+            container.read(lastErrorProvider.notifier).state = null,
+      )));
 }
