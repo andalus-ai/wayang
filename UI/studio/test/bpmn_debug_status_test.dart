@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:wayang_studio/design_system/wds.dart';
-import 'package:wayang_studio/features/bpmn/debug_panel.dart';
-import 'package:wayang_studio/models/wayang.dart';
+import 'package:wds/wds.dart';
+import 'package:wy_bpmn_plugin/widgets/debug_panel.dart';
+import 'package:wayang_studio/features/runs/core/run_view.dart' show RunStatus;
 
 void main() {
   group('BPMN debug run status tones', () {
