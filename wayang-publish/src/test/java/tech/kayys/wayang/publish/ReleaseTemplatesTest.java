@@ -125,7 +125,7 @@ class ReleaseTemplatesTest {
                 }
             }
         }
-        assertEquals(151, compared, "every templated file of every variant that can be released for a target (14 releases)");
+        assertEquals(155, compared, "every templated file of every variant that can be released for a target (14 releases)");
     }
 
     @Test
