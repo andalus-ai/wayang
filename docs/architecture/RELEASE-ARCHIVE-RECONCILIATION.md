@@ -159,3 +159,6 @@ The platform audit foundation now has a transport-neutral `PlatformAuditEvent` /
 - The JDBC schema is idempotently installed by `JdbcSchema.apply`. The database role should be granted SELECT and INSERT only on the platform audit tables; application code exposes no update/delete operation.
 
 This increment does not yet wire the store into an endpoint or provide audit querying/retention administration. The next increment must ensure the STARTED event is durably appended before opening either inventory, and append a COMPLETED event for both success and failure. If audit persistence fails, the cross-tenant inventory operation must fail closed and must not proceed.
+
+
+The first CI attempt caught a Java type-inference issue in the JDBC adapter's multi-catch rollback path (`Exception` inferred for the union type). The adapter now distinguishes `SQLException` from runtime failures before wrapping/rethrowing; a fresh CI run is required to verify the correction. The initial attempt did not complete a Wayang JDBC module build successfully.
