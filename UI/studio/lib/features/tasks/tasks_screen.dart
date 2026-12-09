@@ -8,7 +8,7 @@ import 'package:wy_core/wy_core.dart';
 import 'package:wy_core/core/utils.dart';
 import 'package:wds/wds.dart';
 import '../api/api_client.dart';
-import 'core/task_view.dart';
+import '../runs/core/task_view.dart';
 import '../../providers/repository_provider.dart';
 import '../../providers/navigation_provider.dart';
 import '../../providers/run_provider.dart' show selectedRunIdProvider;
