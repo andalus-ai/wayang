@@ -10,9 +10,16 @@ public interface TenantKnowledgeSchemaApprovalPolicyStore {
     KnowledgeSchemaApprovalPolicyVersion activeOrCreateDefault(String tenantId, KnowledgeSchemaApprovalPolicy defaults,
             String actor, Instant at);
 
-    /** Creates and activates the next immutable revision in one transaction. */
+    /**
+     * Creates and activates the next immutable revision only when the tenant's current generation
+     * equals expectedGeneration. Implementations must check and advance the generation atomically.
+     */
     KnowledgeSchemaApprovalPolicyVersion createNext(String tenantId, KnowledgeSchemaApprovalPolicy policy,
-            java.util.Set<String> eligibleApprovers, String actor, String reason, Instant at);
+            java.util.Set<String> eligibleApprovers, String actor, String reason, Instant at,
+            long expectedGeneration);
+
+    /** Returns the active policy and generation; an unconfigured tenant has generation zero and no active policy. */
+    KnowledgeSchemaApprovalPolicyState state(String tenantId);
 
     Optional<KnowledgeSchemaApprovalPolicyVersion> active(String tenantId);
 
