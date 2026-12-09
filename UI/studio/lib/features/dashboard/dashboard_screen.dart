@@ -11,6 +11,7 @@ import '../shell/mode_picker.dart';
 import '../studio/studio_helper.dart';
 import '../studio/studio_modes.dart';
 import '../studio/studio_provider.dart';
+import '../studio/studio_provider.dart';
 import '../../providers/definition_provider.dart';
 import '../../providers/navigation_provider.dart';
 import '../../providers/run_provider.dart';

@@ -1,10 +1,15 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:wy_schema/wy_schema.dart';
 import 'package:wayang_studio/features/studio/studio_modes.dart';
 import 'package:wayang_studio/features/dashboard/dashboard_screen.dart';
-import 'package:wayang_studio/models/wayang.dart';
-import 'package:wayang_studio/providers/app_providers.dart';
+import 'package:wayang_studio/features/runs/core/run_view.dart';
+import 'package:wayang_studio/features/runs/core/task_view.dart';
+import 'package:wayang_studio/features/runs/execute_run_provider.dart';
+import 'package:wayang_studio/providers/definition_provider.dart';
+import 'package:wayang_studio/providers/navigation_provider.dart';
+import 'package:wayang_studio/providers/run_provider.dart';
 
 void main() {
   ProviderContainer containerWithDashboardData() {
@@ -21,21 +26,12 @@ void main() {
                 assignee: 'Operations'),
           ]),
       executesProvider.overrideWith((ref) async => true),
-      definitionsProvider(DefinitionKind.process)
-          .overrideWith((ref) async => const <DefinitionSummary>[]),
-      definitionsProvider(DefinitionKind.decision)
-          .overrideWith((ref) async => const <DefinitionSummary>[]),
-      definitionsProvider(DefinitionKind.agent)
-          .overrideWith((ref) async => const <DefinitionSummary>[]),
-      definitionsProvider(DefinitionKind.skill)
-          .overrideWith((ref) async => const <DefinitionSummary>[]),
-      definitionsProvider(DefinitionKind.pipeline)
-          .overrideWith((ref) async => const <DefinitionSummary>[]),
+      for (final kind in DefinitionKind.values)
+        definitionsProvider(kind).overrideWith((ref) async => const <DefinitionSummary>[]),
     ]);
   }
 
-  testWidgets(
-      'overview presents quick actions and navigates to selected builder',
+  testWidgets('overview presents quick actions and navigates to selected builder',
       (tester) async {
     final container = containerWithDashboardData();
     addTearDown(container.dispose);
@@ -62,12 +58,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(container.read(selectedNavKeyProvider), 'mcp');
 
-    // The agents action sits below the fold of the default test viewport: a tap there would miss.
-    await tester
-        .ensureVisible(find.byKey(const ValueKey('dashboard-action-agents')));
+    await tester.ensureVisible(find.byKey(const ValueKey('dashboard-action-agents')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('dashboard-action-agents')));
-
     await tester.pumpAndSettle();
     expect(container.read(selectedNavKeyProvider), 'agents');
   });
