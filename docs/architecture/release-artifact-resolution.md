@@ -200,3 +200,10 @@ The fixture on the current main branch includes that attribution. Runtime
 component roots must remain exactly equal to the union of per-definition
 `componentRoots`; relaxing that invariant would reintroduce an untrusted
 dependency path.
+
+
+## Descriptor-owned runtime roots in the shared resolver (M1.6.3.7)
+
+The shared WorkspaceReleaseDependencyResolver is the final authority for the target profile's runtime-component closure. It always adds NodeDescriptor.requiredRuntimeComponents for every resolved node, alongside engine-adapter roots and any additional roots explicitly supplied by trusted domain metadata. Callers cannot accidentally omit a node's runtime requirements by passing an empty supplemental-root collection.
+
+Blank supplemental roots are rejected instead of silently discarded. The resolver passes the complete set through ComponentRegistry, which validates profile availability, exact transitive dependency versions, and cycles while producing deterministic dependency-first output. A regression test covers a node-owned root with its own transitive dependency, independent of the engine adapter's root.
