@@ -35,6 +35,11 @@ import '../settings/settings_screen.dart';
 import '../surfaces/surfaces_screen.dart';
 import '../tasks/tasks_screen.dart';
 
+FeedbackCapturedError? _feedbackError(CapturedError? error) =>
+    error == null
+        ? null
+        : FeedbackCapturedError(message: error.message, stack: error.stack);
+
 /// One entry in the assembled navigation — either a fixed platform section
 /// or a plugin's [PluginNavEntry], unified so the rail/compact-nav/top-bar
 /// don't need to know which.
@@ -421,7 +426,8 @@ class _TopBar extends ConsumerWidget {
                         : Icons.report_problem_rounded,
                     size: 19,
                     color: caught == null ? null : AppColors.danger),
-                onPressed: () => showFeedbackDialog(context, error: _feedbackError(caught)),
+                onPressed: () => showFeedbackDialog(
+                  context, error: _feedbackError(caught)),
               );
             }),
             IconButton(

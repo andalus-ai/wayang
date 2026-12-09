@@ -10,14 +10,17 @@ void main() {
   final previous = FlutterError.onError;
   FlutterError.onError = (details) {
     container.read(lastErrorProvider.notifier).state =
-        CapturedError.of(details.exception, details.stack);
+        captureError(details.exception, details.stack);
     (previous ?? FlutterError.presentError)(details);
   };
   PlatformDispatcher.instance.onError = (error, stack) {
-    container.read(lastErrorProvider.notifier).state =
-        CapturedError.of(error, stack);
+    container.read(lastErrorProvider.notifier).state = captureError(error, stack);
     return false;
   };
   runApp(UncontrolledProviderScope(
-      container: container, child: const WayangStudioApp()));
+      container: container,
+      child: WayangStudioApp(
+        onCapturedErrorReported: () =>
+            container.read(lastErrorProvider.notifier).state = null,
+      )));
 }

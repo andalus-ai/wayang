@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wayang_studio/features/tasks/tasks_screen.dart';
-import 'package:wayang_studio/models/wayang.dart';
+import 'package:wayang_studio/features/runs/core/task_view.dart';
 
 TaskView t(String id, String kind, {String? title, DateTime? due, String? assignee, String run = 'r1'}) =>
     TaskView(token: id, runId: run, nodeId: 'n$id', kind: kind, title: title, dueAt: due, assignee: assignee);
