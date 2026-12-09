@@ -33,19 +33,21 @@ for k in sys.argv[1:]:
     d=d.get(k) if isinstance(d,dict) else None
 print("" if d is None else d)' "$@"; }
 
-echo "== 1. start with the shipped defaults (store: $STORE)"
-if ! start 0; then
-  echo "OBSERVED: the standalone runtime does NOT start with its shipped defaults. Log tail:"
-  grep -v "Unrecognized configuration property" "$WORK/gamelan.log" | tail -12 | cut -c1-220 | sed 's/^/    /'
-  echo "  retrying with explicit ids for the settings that had no value"
+IDS=(GAMELAN_ENGINE_ID=probe-engine GAMELAN_RECOVERY_LEASE_OWNER_ID=probe-owner
+     GAMELAN_WORKFLOW_WAKEUP_DEAD_LETTER_AUDIT_RETENTION_LEASE_OWNER_ID=probe-owner GAMELAN_WORKFLOW_WAKEUP_OUTBOX_OWNER_ID=probe-owner)
+reason() { grep -v "Unrecognized configuration property" "$WORK/gamelan.log" | grep -E "startup validation failed|Failed to load config|ERROR|Caused by" | head -6 | cut -c1-1500 | sed 's/^/    /'; }
+echo "== 1. start (store: $STORE), trying progressively more explicit settings"
+STARTED=""
+for attempt in "defaults:" "explicit ids:IDS" "explicit ids + contract=standalone:IDS,CONTRACT=standalone" "explicit ids + contract=none:IDS,CONTRACT=none"; do
+  name="${attempt%%:*}"; spec="${attempt#*:}"
+  EXTRA_ENV=()
+  case "$spec" in *IDS*) EXTRA_ENV+=("${IDS[@]}");; esac
+  case "$spec" in *CONTRACT=*) EXTRA_ENV+=("GAMELAN_RUNTIME_CAPABILITIES_CONTRACT=${spec##*CONTRACT=}");; esac
   : > "$WORK/gamelan.log"
-  EXTRA_ENV=(GAMELAN_ENGINE_ID=probe-engine GAMELAN_RECOVERY_LEASE_OWNER_ID=probe-owner \
-    GAMELAN_WORKFLOW_WAKEUP_DEAD_LETTER_AUDIT_RETENTION_LEASE_OWNER_ID=probe-owner \
-    GAMELAN_WORKFLOW_WAKEUP_OUTBOX_OWNER_ID=probe-owner)
-  start 0 || { echo "FAIL: still does not start with explicit ids"; grep -v "Unrecognized configuration property" "$WORK/gamelan.log" | tail -40 | cut -c1-240; exit 1; }
-fi
-echo "  health: $(curl -s "$BASE/health" | head -c 300)"
-
+  if start 0; then STARTED="$name"; echo "  OBSERVED: starts with: $name"; break; fi
+  echo "  OBSERVED: does NOT start with: $name"; reason
+done
+[ -n "$STARTED" ] || { echo "FAIL: no combination started"; exit 1; }
 echo "== 2. register a definition with one task no executor will pick up"
 DEF='{"name":"probe-wait","version":"1.0.0","description":"probe","nodes":[{"id":"wait-here","name":"wait here","type":"TASK","executorType":"probe-executor-that-does-not-exist","dependsOn":[],"critical":true}]}'
 code=$(curl -s -o "$WORK/def.json" -w '%{http_code}' -H 'content-type: application/json' -d "$DEF" "$BASE/api/v1/workflow-definitions")
