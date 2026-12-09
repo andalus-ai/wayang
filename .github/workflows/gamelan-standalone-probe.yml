@@ -1,0 +1,31 @@
+# Exploratory, never required: does Gamelan's standalone runtime keep a waiting run across kill -9 with only a directory as infrastructure?
+# The answer decides the `standalone` deployment profile (docs/architecture/DEPLOYMENT-MODES.md). Separate from ci.yml so it cannot turn main red.
+name: gamelan-standalone-probe
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - ".github/workflows/gamelan-standalone-probe.yml"
+      - ".github/scripts/probe-gamelan-standalone.sh"
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+      - name: Gamelan
+        uses: actions/checkout@v4
+        with:
+          repository: andalus-ai/gamelan
+          path: deps/gamelan
+      - name: Build the standalone runtime
+        run: mvn -B -q -f deps/gamelan/pom.xml package -DskipTests -pl runtime/gamelan-runtime-standalone -am
+      - name: Probe
+        run: .github/scripts/probe-gamelan-standalone.sh deps/gamelan/runtime/gamelan-runtime-standalone/target/quarkus-app

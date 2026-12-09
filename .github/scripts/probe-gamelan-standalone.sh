@@ -1,0 +1,81 @@
+#!/usr/bin/env bash
+# Probe: does Gamelan's standalone runtime keep a waiting run across a kill -9 and a restart, with no infrastructure but a directory?
+# It is a probe, not a contract: hard failures are only "did not start", "request refused" and "run lost after restart".
+# Everything else it sees is printed as OBSERVED so the design decision rests on what the runtime really does.
+# usage: probe-gamelan-standalone.sh <path to gamelan-runtime-standalone/target/quarkus-app>
+set -uo pipefail
+APP="${1:?path to quarkus-app}"
+PORT="${PROBE_PORT:-3100}"
+BASE="http://127.0.0.1:$PORT"
+WORK="$(mktemp -d)"
+STORE="$WORK/store"; mkdir -p "$STORE"
+PID=""
+trap '[ -n "$PID" ] && kill -9 "$PID" 2>/dev/null; true' EXIT
+
+start() {
+  ( cd "$WORK" && \
+    GAMELAN_WORKFLOW_STORE_DIR="$STORE/workflow" GAMELAN_AGENT_CONTEXT_DIR="$STORE/agent-context" \
+    GAMELAN_ORCHESTRATOR_NO_EXECUTOR_POLICY=wait \
+    exec java -Dquarkus.http.host=127.0.0.1 -Dquarkus.http.port="$PORT" -jar "$APP/quarkus-run.jar" >>"$WORK/gamelan.log" 2>&1 ) &
+  PID=$!
+  for _ in $(seq 1 120); do
+    if curl -fs "$BASE/health" >/dev/null 2>&1; then echo "  up after restart=$1 pid=$PID"; return 0; fi
+    kill -0 "$PID" 2>/dev/null || { echo "FAIL: process exited during start"; tail -60 "$WORK/gamelan.log"; exit 1; }
+    sleep 1
+  done
+  echo "FAIL: not healthy within 120s"; tail -60 "$WORK/gamelan.log"; exit 1
+}
+fail() { echo "FAIL: $*"; echo "--- last log lines"; tail -60 "$WORK/gamelan.log"; exit 1; }
+jget() { python3 -c 'import sys,json
+d=json.load(sys.stdin)
+for k in sys.argv[1:]:
+    d=d.get(k) if isinstance(d,dict) else None
+print("" if d is None else d)' "$@"; }
+
+echo "== 1. start (store: $STORE)"
+start 0
+echo "  health: $(curl -s "$BASE/health" | head -c 300)"
+
+echo "== 2. register a definition with one task no executor will pick up"
+DEF='{"name":"probe-wait","version":"1.0.0","description":"probe","nodes":[{"id":"wait-here","name":"wait here","type":"TASK","executorType":"probe-executor-that-does-not-exist","dependsOn":[],"critical":true}]}'
+code=$(curl -s -o "$WORK/def.json" -w '%{http_code}' -H 'content-type: application/json' -d "$DEF" "$BASE/api/v1/workflow-definitions")
+echo "  create definition: HTTP $code $(head -c 300 "$WORK/def.json")"
+case "$code" in 2*) ;; *) fail "definition refused";; esac
+DEF_ID=$(jget id < "$WORK/def.json"); echo "  definition id: $DEF_ID"
+[ -n "$DEF_ID" ] || fail "no definition id in response"
+
+echo "== 3. create and start a run"
+code=$(curl -s -o "$WORK/run.json" -w '%{http_code}' -H 'content-type: application/json' -d "{\"workflowDefinitionId\":\"$DEF_ID\",\"inputs\":{\"probe\":\"1\"}}" "$BASE/api/v1/workflow-runs")
+echo "  create run: HTTP $code $(head -c 300 "$WORK/run.json")"
+case "$code" in 2*) ;; *) fail "run refused";; esac
+RUN_ID=$(jget runId < "$WORK/run.json"); [ -n "$RUN_ID" ] || fail "no run id"
+code=$(curl -s -o "$WORK/start.json" -w '%{http_code}' -X POST "$BASE/api/v1/workflow-runs/$RUN_ID/start")
+echo "  start run: HTTP $code $(head -c 300 "$WORK/start.json")"
+sleep 3
+BEFORE=$(curl -s "$BASE/api/v1/workflow-runs/$RUN_ID")
+echo "  OBSERVED before kill: status=$(echo "$BEFORE" | jget status) path=$(echo "$BEFORE" | jget executionPath)"
+
+echo "== 4. kill -9 and restart on the same directory"
+kill -9 "$PID"; wait "$PID" 2>/dev/null; PID=""
+find "$STORE" -type f | head -20 | sed 's/^/  on disk: /'
+start 1
+
+echo "== 5. after restart"
+code=$(curl -s -o "$WORK/after.json" -w '%{http_code}' "$BASE/api/v1/workflow-runs/$RUN_ID")
+echo "  get run: HTTP $code $(head -c 300 "$WORK/after.json")"
+[ "$code" = 200 ] || fail "run lost after restart"
+echo "  OBSERVED after restart: status=$(jget status < "$WORK/after.json")"
+code=$(curl -s -o /dev/null -w '%{http_code}' "$BASE/api/v1/workflow-definitions/$DEF_ID")
+echo "  OBSERVED definition after restart: HTTP $code"
+echo "  OBSERVED history: $(curl -s "$BASE/api/v1/workflow-runs/$RUN_ID/history" | head -c 300)"
+echo "  OBSERVED snapshot: $(curl -s "$BASE/api/v1/workflow-runs/$RUN_ID/snapshot" | head -c 300)"
+
+echo "== 6. a change after restart still works: cancel"
+code=$(curl -s -o "$WORK/cancel.json" -w '%{http_code}' -X POST -H 'content-type: application/json' -d '{}' "$BASE/api/v1/workflow-runs/$RUN_ID/cancel")
+echo "  cancel: HTTP $code $(head -c 200 "$WORK/cancel.json")"
+sleep 1
+echo "  OBSERVED after cancel: status=$(curl -s "$BASE/api/v1/workflow-runs/$RUN_ID" | jget status)"
+
+echo "== 7. what is listening"
+(ss -ltnp 2>/dev/null || netstat -ltnp 2>/dev/null) | grep java | sed 's/^/  /'
+echo "PROBE DONE"
