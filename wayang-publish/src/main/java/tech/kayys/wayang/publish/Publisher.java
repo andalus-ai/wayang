@@ -619,10 +619,6 @@ public final class Publisher {
         if (!any) {
             return null;
         }
-        if (o.target() == ReleaseOptions.Target.GAMELAN) {
-            // the Gamelan executors run agents through ReleaseComponents, which does not provide the agent tool: refuse rather than ship a tool that can never run
-            throw new IllegalArgumentException("Agents that call other agents run in STANDALONE and SERVICE releases; the Gamelan target does not provide the agent tool yet");
-        }
         Map<String, tech.kayys.wayang.agent.AgentSpec> agents = new tech.kayys.wayang.embed.ReleaseDefinitions(b).agents();
         List<String> problems = SubAgentGraph.problems(agents);
         if (!problems.isEmpty()) {

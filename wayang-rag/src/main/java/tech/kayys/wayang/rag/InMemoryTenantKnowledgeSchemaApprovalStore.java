@@ -66,6 +66,9 @@ public final class InMemoryTenantKnowledgeSchemaApprovalStore implements TenantK
         if (outcome == null) throw new RagException("decision outcome is required");
         if (at == null) throw new RagException("decision time is required");
         if (by.equals(current.requestedBy())) throw new RagException("requester cannot approve or reject their own request");
+        if (!current.eligibleApprovers().isEmpty() && !current.eligibleApprovers().contains(by)) {
+            throw new RagException("actor is not an eligible approver under the request's pinned policy");
+        }
         Optional<KnowledgeSchemaApprovalDecision> prior = current.decisions().stream()
                 .filter(d -> d.actor().equals(by)).findFirst();
         if (prior.isPresent()) {
@@ -166,7 +169,8 @@ public final class InMemoryTenantKnowledgeSchemaApprovalStore implements TenantK
             KnowledgeSchemaApprovalRequest.Status status, List<KnowledgeSchemaApprovalDecision> decisions) {
         return new KnowledgeSchemaApprovalRequest(current.requestId(), current.tenantId(), current.schemaId(),
                 current.schemaVersion(), current.schemaDigest(), current.requestedBy(), current.reason(),
-                current.requiredApprovals(), current.createdAt(), current.expiresAt(), status, decisions);
+                current.requiredApprovals(), current.approvalPolicyVersion(), current.approvalPolicyDigest(),
+                current.eligibleApprovers(), current.createdAt(), current.expiresAt(), status, decisions);
     }
 
     private static Key key(String tenantId, String requestId) {

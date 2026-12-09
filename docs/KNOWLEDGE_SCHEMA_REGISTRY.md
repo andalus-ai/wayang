@@ -242,3 +242,19 @@ Approval policy is now deployment-configurable without introducing a second poli
 - Revocation and its immutable lifecycle event are persisted in the same JDBC transaction. A published, rejected, revoked or expired request cannot be reopened through this endpoint.
 
 The approval store already implements transactional revoke and audit behavior; this phase exposes it through a dedicated capability and makes quorum/expiry policy explicit. Revocation does not unpublish a schema version and cannot reverse a completed publication. A separate publication withdrawal/deprecation lifecycle would need its own governed operation and audit semantics.
+
+
+## Phase 13R — Tenant-scoped, versioned approval policies
+
+Approval settings are now governed per tenant instead of relying only on deployment-wide quorum and expiry values.
+
+- `TenantKnowledgeSchemaApprovalPolicyStore` is the provider-neutral policy registry SPI. The in-memory implementation is bounded and intended for tests/local development; the JDBC implementation is the production persistence adapter.
+- Each tenant has immutable, monotonically increasing policy revisions. Creating a revision and switching the active pointer happen atomically. Older revisions remain queryable and are never edited or deleted through this API.
+- A policy revision contains quorum, maximum request lifetime and an optional explicit set of eligible approver actor IDs. An empty eligible set means any authenticated actor with the approval permission may decide; a non-empty set is an allow-list and must contain at least the quorum.
+- Every approval request snapshots the exact policy version and digest, quorum, expiry and eligible-approver set. Changing the tenant's active policy affects only requests created afterward. Decisions enforce the request's captured allow-list, not the current policy.
+- If a tenant has no policy when its first approval request is created, the service atomically bootstraps revision 1 from the configured secure defaults. Tenant administrators can then create a new active revision.
+- Tenant identity and policy author are derived from the authenticated principal at the REST boundary. The new tenant-wide `KNOWLEDGE_SCHEMA_POLICY_MANAGE` capability maps to `wayang.knowledge.schema.policy.manage`; it is not granted to VIEWER, OPERATOR or DESIGNER by default. Existing `KNOWLEDGE_SCHEMA_READ` permits reading active policy and policy history.
+- Routes: `GET /api/v1/knowledge/schema-approval-policy`, `GET /api/v1/knowledge/schema-approval-policy/history`, and `POST /api/v1/knowledge/schema-approval-policy`. The POST creates and activates the next immutable revision and requires a reason.
+- PostgreSQL persists policy revisions, eligible approvers, active pointer/generation and append-only create/activation events. Approval request rows pin the policy revision/digest and an independent eligible-approver snapshot.
+
+Policy eligibility is an additional restriction layered on the existing Wayang permission check; it does not grant `KNOWLEDGE_SCHEMA_APPROVE` to anyone. Numu/JWT authorization remains the source of capability grants. Existing requests retain their previous quorum and eligible set even after a new policy is activated.

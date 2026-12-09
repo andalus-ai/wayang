@@ -39,15 +39,17 @@ public final class JdbcTenantKnowledgeSchemaApprovalStore implements TenantKnowl
         }
         transaction(connection -> {
             assertSchemaDigest(connection, request);
+            assertPolicySnapshot(connection, request);
             int inserted;
             try (PreparedStatement statement = connection.prepareStatement(
                     "INSERT INTO wayang_kg_schema_approval_request "
                     + "(tenant_id, request_id, schema_id, schema_version, schema_digest, requested_by, reason, "
-                    + "required_approvals, created_at_ms, expires_at_ms, status) "
-                    + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (tenant_id, request_id) DO NOTHING")) {
+                    + "required_approvals, created_at_ms, expires_at_ms, status, policy_version, policy_digest) "
+                    + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (tenant_id, request_id) DO NOTHING")) {
                 bindRequest(statement, request);
                 inserted = statement.executeUpdate();
             }
+            if (inserted == 1) insertEligibleApprovers(connection, request);
             KnowledgeSchemaApprovalRequest existing = findRequest(connection, request.tenantId(), request.requestId())
                     .orElseThrow(() -> new SQLException("approval request missing after insert"));
             if (!sameRequest(existing, request)) throw new RagException("approval request ID is immutable");
@@ -107,6 +109,9 @@ public final class JdbcTenantKnowledgeSchemaApprovalStore implements TenantKnowl
         return transaction(connection -> {
             KnowledgeSchemaApprovalRequest current = lockRequest(connection, tenant, id);
             if (by.equals(current.requestedBy())) throw new RagException("requester cannot approve or reject their own request");
+            if (!current.eligibleApprovers().isEmpty() && !current.eligibleApprovers().contains(by)) {
+                throw new RagException("actor is not an eligible approver under the request's pinned policy");
+            }
             Optional<KnowledgeSchemaApprovalDecision> previous = current.decisions().stream()
                     .filter(d -> d.actor().equals(by)).findFirst();
             if (previous.isPresent()) {
@@ -216,7 +221,7 @@ public final class JdbcTenantKnowledgeSchemaApprovalStore implements TenantKnowl
     private static Optional<KnowledgeSchemaApprovalRequest> findRequest(Connection connection, String tenant, String id)
             throws SQLException {
         String sql = "SELECT schema_id, schema_version, schema_digest, requested_by, reason, required_approvals, "
-                + "created_at_ms, expires_at_ms, status FROM wayang_kg_schema_approval_request "
+                + "created_at_ms, expires_at_ms, status, policy_version, policy_digest FROM wayang_kg_schema_approval_request "
                 + "WHERE tenant_id = ? AND request_id = ?";
         try (PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setString(1, tenant);
@@ -227,9 +232,45 @@ public final class JdbcTenantKnowledgeSchemaApprovalStore implements TenantKnowl
                 return Optional.of(new KnowledgeSchemaApprovalRequest(id, tenant, rows.getString("schema_id"),
                         rows.getString("schema_version"), rows.getString("schema_digest"), rows.getString("requested_by"),
                         rows.getString("reason"), rows.getInt("required_approvals"),
+                        policyVersion(rows), rows.getString("policy_digest"),
+                        eligibleApprovers(connection, tenant, id),
                         Instant.ofEpochMilli(rows.getLong("created_at_ms")),
                         Instant.ofEpochMilli(rows.getLong("expires_at_ms")),
                         Status.valueOf(rows.getString("status")), decisions));
+            }
+        }
+    }
+
+    private static int policyVersion(ResultSet rows) throws SQLException {
+        int version = rows.getInt("policy_version");
+        return rows.wasNull() ? 0 : version;
+    }
+
+    private static void insertEligibleApprovers(Connection connection, KnowledgeSchemaApprovalRequest request)
+            throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement(
+                "INSERT INTO wayang_kg_schema_approval_request_eligible_approver (tenant_id, request_id, actor) VALUES (?, ?, ?)")) {
+            for (String actor : request.eligibleApprovers()) {
+                statement.setString(1, request.tenantId());
+                statement.setString(2, request.requestId());
+                statement.setString(3, actor);
+                statement.addBatch();
+            }
+            statement.executeBatch();
+        }
+    }
+
+    private static java.util.Set<String> eligibleApprovers(Connection connection, String tenant, String id)
+            throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement(
+                "SELECT actor FROM wayang_kg_schema_approval_request_eligible_approver "
+                + "WHERE tenant_id = ? AND request_id = ? ORDER BY actor")) {
+            statement.setString(1, tenant);
+            statement.setString(2, id);
+            try (ResultSet rows = statement.executeQuery()) {
+                java.util.LinkedHashSet<String> result = new java.util.LinkedHashSet<>();
+                while (rows.next()) result.add(rows.getString(1));
+                return java.util.Set.copyOf(result);
             }
         }
     }
@@ -304,6 +345,44 @@ public final class JdbcTenantKnowledgeSchemaApprovalStore implements TenantKnowl
         }
     }
 
+    private static void assertPolicySnapshot(Connection connection, KnowledgeSchemaApprovalRequest request)
+            throws SQLException {
+        if (request.approvalPolicyVersion() == 0) return; // legacy request created before tenant policy governance
+        String sql = "SELECT required_approvals, maximum_lifetime_seconds, policy_digest "
+                + "FROM wayang_kg_schema_approval_policy_version WHERE tenant_id = ? AND policy_version = ? FOR SHARE";
+        int quorum;
+        long maximumLifetime;
+        String digest;
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setString(1, request.tenantId());
+            statement.setInt(2, request.approvalPolicyVersion());
+            try (ResultSet rows = statement.executeQuery()) {
+                if (!rows.next()) throw new RagException("approval policy revision is not registered for this tenant");
+                quorum = rows.getInt("required_approvals");
+                maximumLifetime = rows.getLong("maximum_lifetime_seconds");
+                digest = rows.getString("policy_digest");
+            }
+        }
+        if (quorum != request.requiredApprovals() || !digest.equals(request.approvalPolicyDigest())) {
+            throw new RagException("approval request policy snapshot does not match its immutable tenant policy revision");
+        }
+        if (request.expiresAt().isAfter(request.createdAt().plusSeconds(maximumLifetime))) {
+            throw new RagException("approval request expiry exceeds its pinned tenant policy");
+        }
+        java.util.Set<String> storedApprovers = new java.util.HashSet<>();
+        try (PreparedStatement statement = connection.prepareStatement(
+                "SELECT actor FROM wayang_kg_schema_approval_policy_approver WHERE tenant_id = ? AND policy_version = ?")) {
+            statement.setString(1, request.tenantId());
+            statement.setInt(2, request.approvalPolicyVersion());
+            try (ResultSet rows = statement.executeQuery()) {
+                while (rows.next()) storedApprovers.add(rows.getString(1));
+            }
+        }
+        if (!storedApprovers.equals(request.eligibleApprovers())) {
+            throw new RagException("approval request eligible approvers do not match its pinned tenant policy");
+        }
+    }
+
     private static void assertSchemaDigest(Connection connection, KnowledgeSchemaApprovalRequest request)
             throws SQLException {
         try (PreparedStatement statement = connection.prepareStatement(
@@ -334,6 +413,9 @@ public final class JdbcTenantKnowledgeSchemaApprovalStore implements TenantKnowl
         statement.setLong(9, request.createdAt().toEpochMilli());
         statement.setLong(10, request.expiresAt().toEpochMilli());
         statement.setString(11, request.status().name());
+        if (request.approvalPolicyVersion() == 0) statement.setNull(12, Types.INTEGER);
+        else statement.setInt(12, request.approvalPolicyVersion());
+        statement.setString(13, request.approvalPolicyDigest());
     }
 
     private static boolean sameRequest(KnowledgeSchemaApprovalRequest left, KnowledgeSchemaApprovalRequest right) {
@@ -341,15 +423,18 @@ public final class JdbcTenantKnowledgeSchemaApprovalStore implements TenantKnowl
                 && left.schemaId().equals(right.schemaId()) && left.schemaVersion().equals(right.schemaVersion())
                 && left.schemaDigest().equals(right.schemaDigest()) && left.requestedBy().equals(right.requestedBy())
                 && left.reason().equals(right.reason()) && left.requiredApprovals() == right.requiredApprovals()
-                && left.createdAt().equals(right.createdAt()) && left.expiresAt().equals(right.expiresAt())
-                ;
+                && left.approvalPolicyVersion() == right.approvalPolicyVersion()
+                && left.approvalPolicyDigest().equals(right.approvalPolicyDigest())
+                && left.eligibleApprovers().equals(right.eligibleApprovers())
+                && left.createdAt().equals(right.createdAt()) && left.expiresAt().equals(right.expiresAt());
     }
 
     private static KnowledgeSchemaApprovalRequest copy(KnowledgeSchemaApprovalRequest current, Status status,
             List<KnowledgeSchemaApprovalDecision> decisions) {
         return new KnowledgeSchemaApprovalRequest(current.requestId(), current.tenantId(), current.schemaId(),
                 current.schemaVersion(), current.schemaDigest(), current.requestedBy(), current.reason(),
-                current.requiredApprovals(), current.createdAt(), current.expiresAt(), status, decisions);
+                current.requiredApprovals(), current.approvalPolicyVersion(), current.approvalPolicyDigest(),
+                current.eligibleApprovers(), current.createdAt(), current.expiresAt(), status, decisions);
     }
 
     private <T> T transaction(SqlWork<T> work) {
