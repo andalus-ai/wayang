@@ -36,7 +36,11 @@ print("" if d is None else d)' "$@"; }
 
 IDS=(GAMELAN_ENGINE_ID=probe-engine GAMELAN_RECOVERY_LEASE_OWNER_ID=probe-owner
      GAMELAN_WORKFLOW_WAKEUP_DEAD_LETTER_AUDIT_RETENTION_LEASE_OWNER_ID=probe-owner GAMELAN_WORKFLOW_WAKEUP_OUTBOX_OWNER_ID=probe-owner)
-reason() { grep -v "Unrecognized configuration property" "$WORK/gamelan.log" | grep -E "startup validation failed|Failed to load config|ERROR|Caused by" | head -6 | cut -c1-1500 | sed 's/^/    /'; }
+reason() {
+  local f; f="$(grep -v "Unrecognized configuration property" "$WORK/gamelan.log")"
+  local hits; hits="$(echo "$f" | grep -E "startup validation failed|Failed to load config|ERROR|Caused by" | awk '!seen[substr($0,1,160)]++' | head -5 | cut -c1-1200)"
+  if [ -n "$hits" ]; then echo "$hits" | sed 's/^/    /'; else echo "    (no error line; last log lines)"; echo "$f" | tail -8 | cut -c1-300 | sed 's/^/    /'; fi
+}
 echo "== 1. start (store: $STORE), trying progressively more explicit settings"
 STARTED=""
 echo "  (a Redis is reachable on 6379 in this job: $(timeout 2 bash -c 'exec 3<>/dev/tcp/127.0.0.1/6379' 2>/dev/null && echo yes || echo no))"
