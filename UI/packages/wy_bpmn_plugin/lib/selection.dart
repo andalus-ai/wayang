@@ -1,7 +1,7 @@
 import 'dart:ui';
 
-import '../../wds_bpmn/models/bpmn.dart';
-import 'bpmn_canvas.dart';
+import 'bpmn.dart';
+import 'node_geometry.dart';
 
 /// Ids of the nodes whose box touches [rect] (canvas coordinates).
 Set<String> nodesInRect(BpmnDiagram diagram, Rect rect) => {
@@ -65,7 +65,7 @@ double nudgeStep({required bool fine, double grid = 20}) => fine ? 1 : grid;
 List<BpmnNode> findNodes(BpmnDiagram diagram, String query) {
   final words = query
       .toLowerCase()
-      .split(RegExp(r'\s+'))
+      .split(RegExp(r'\\s+'))
       .where((w) => w.isNotEmpty)
       .toList();
   if (words.isEmpty) return diagram.nodeList;

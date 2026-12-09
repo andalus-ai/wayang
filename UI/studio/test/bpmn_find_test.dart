@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:wayang_studio/features/bpmn/selection.dart';
-import '../../packages/wds_bpmn/lib/bpmn.dart';
+import 'package:wy_bpmn_plugin/bpmn.dart';
+import 'package:wy_bpmn_plugin/selection.dart';
 
 void main() {
   final d = BpmnDiagram.empty
