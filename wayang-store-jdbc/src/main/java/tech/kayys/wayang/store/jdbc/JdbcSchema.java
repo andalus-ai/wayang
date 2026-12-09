@@ -21,6 +21,7 @@ public final class JdbcSchema {
             "/wayang/schema-knowledge-schema-governance.sql",
             "/wayang/schema-knowledge-schema-approval.sql",
             "/wayang/schema-knowledge-schema-approval-policy.sql",
+            "/wayang/schema-agent-package-artifacts.sql",
             "/wayang/schema-release-archives.sql",
             "/wayang/schema-platform-audit.sql");
 
