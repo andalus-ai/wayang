@@ -1,6 +1,6 @@
 # Deployment modes of a generated release
 
-> Status: **proposed**, nothing here is built yet. It answers: which deployment options a release should offer, which is the default, and how Gamelan fits (embedded or as its own service). Facts about today are from `docs/RELEASE.md`; facts about Gamelan are from its repository at 0.1.1 and have not been run from Wayang.
+> Status: the **standalone default is decided** (owner, 2026-12-09); the enterprise topologies are **proposed**. Nothing here is built yet. It answers: which deployment options a release should offer, which is the default, and how Wayang, Gamelan and Andalus fit together. Facts about today are from `docs/RELEASE.md`; facts about Gamelan are from its repository at 0.1.1 and have not been run from Wayang.
 
 ## Today
 
@@ -17,7 +17,7 @@ Two choices are independent: **where the engine runs** (in the release's own pro
 
 | Profile | Engine | State | Replicas | For |
 |---|---|---|---|---|
-| `standalone` (**default**) | Gamelan **embedded** in the release's JVM (Gamelan's local SDK, same-JVM transport) | local files (or embedded H2) under `WAYANG_STATE_DIR` | 1 | one service that owns everything: a laptop, a VM, one container with a volume. Runs survive a restart. |
+| `standalone` (**default**, decided) | Gamelan **embedded** in the release's JVM (Gamelan's local SDK, same-JVM transport) | local files (or embedded H2) under `WAYANG_STATE_DIR` | 1 | one service that owns everything: a laptop, a VM, one container with a volume. Runs survive a restart. |
 | `cluster` | Gamelan as **its own service** (remote SDK, today's `GAMELAN` target) | Gamelan's: PostgreSQL, Kafka, Redis (its `distributed`/`production` contracts) | N workers | enterprises, microservices, cloud native: the release is a worker and client of a shared engine |
 | `light` | Wayang's reference engine, JDK-only, as today's `STANDALONE`/`SERVICE` | memory | 1 | CLI tools, edge, tests, Studio test runs, anything where a Quarkus runtime is too heavy and losing waiting runs is acceptable |
 
@@ -47,7 +47,46 @@ Why `standalone` is the default: the largest documented limitation of a generate
 3. Make `EMBEDDED` the default for new releases, update `docs/RELEASE.md`, the generated README (HA statement, PVC, backup), the Kubernetes manifest (`Recreate`, PVC) and Studio's release dialog.
 4. `cluster`: keep today's remote mode, add a start-up smoke against a stub Gamelan endpoint (what the release does when the endpoint is missing or slow must be decided: not ready, never crash-looping).
 
-## Questions for the owner
+## Decided: `standalone` is the simple release
 
-* Is flipping the default from the JDK-only jar to embedded Gamelan acceptable (the cost above), or should `light` remain the default and `standalone` be opt-in?
-* Is H2 acceptable for the embedded store, or should it be files only (Gamelan offers both)?
+`standalone` is for the community, demos and a desktop: **one artifact, one command, no other service**. It trades high availability and horizontal scale for simplicity, says so in its README, and is not the enterprise answer. State is **files** under `WAYANG_STATE_DIR` (no extra dependency, and what Gamelan's own `offline-agent` contract requires); H2 only if the spike shows files cannot do it. Simple does not mean unguarded: the floor below holds in every profile.
+
+### The armor floor (every profile, standalone included)
+
+Already true of a generated release today (docs/RELEASE.md): API key on `/v1` and `/metrics`, `/healthz` and `/readyz`, JSON request logs and audit lines without secrets, Prometheus `/metrics`, graceful drain on SIGTERM, W3C `traceparent` correlation, a rate limit, bounded request sizes, secrets only as `${secret:NAME}`, `doctor`. The Gamelan-embedded release must keep every one of these (its HTTP service is the same one).
+
+Missing, and part of "armored" for standalone: **an OpenAPI document** served by the release itself (`GET /v1/openapi.json`, generated from the routes it really has, so it cannot drift), and **OpenTelemetry span export** (off by default, an endpoint setting; today only log correlation exists). Both are small, independent of the engine, and come right after the spike.
+
+## Enterprise: suggestion
+
+Not one enterprise model per piece of infrastructure. The useful question is **which of the three services share a process**; infrastructure (discovery, sidecar, mesh, ingress) is a property of the platform the same artifacts run on, not a mode.
+
+The ecosystem is Wayang (the generated application: workflows, connectors, triggers), Gamelan (durable workflow engine) and Andalus (agent runtime). Each can be in the release's process or a service of its own:
+
+| Topology | Wayang | Gamelan | Andalus (agents) | When |
+|---|---|---|---|---|
+| `standalone` | the release | embedded | in-process (`LlmAgentInvoker`) | community, demo, desktop |
+| `cluster` (**enterprise default**) | N stateless workers | **one shared service** (HA, PostgreSQL) | in the worker | most enterprises: scale the workers, operate one engine |
+| `distributed` | N workers | shared service | **its own service** (`AndalusAgentInvoker` over the network) | agents scale or are governed apart from workflows: GPU pools, a separate team, a separate trust zone |
+
+Why these three and no more: `cluster` is the point where coupling stops costing anything (an agent call is a function call, a failure domain is one pod) while the part that needs HA, the engine, is shared and durable. Decouple Andalus (`distributed`) only when its scaling, ownership or trust differs from the workflow's, because each decoupling adds a network hop, a failure mode and an auth boundary to every agent call. Splitting Wayang itself into several releases (one per bounded workflow) needs no new topology: they are several `cluster` workers on the same engine. `light` stays outside the table (no engine at all).
+
+**`distributed` is blocked upstream today**: Andalus has no implementation of `ExecutionService.startAgent`, the call `AndalusAgentInvoker` makes (docs/architecture/AGENT-AS-TOOL.md). It stays a design target until that exists; nothing in `standalone` or `cluster` depends on it.
+
+### Enterprise production practice (checklist for `cluster` and `distributed`)
+
+* **Platform integration, not Wayang features**: service discovery is the platform's (Kubernetes Service DNS; Consul where used); the release only takes endpoints as configuration and answers probes. A sidecar or mesh does mTLS, retries and traffic policy: the release must be mesh-friendly (plain HTTP behind the proxy, forwards `traceparent`, honours `Retry-After`, no TLS assumptions) and must not implement its own mesh. The optional Console registration (Management Agent, off by default) is orthogonal and never required to run.
+* **Identity**: OIDC/JWT through Numu instead of the single API key, per-caller rate limits and quotas (the per-tenant token budget exists); the API key remains the community mode.
+* **State**: PostgreSQL for the engine and for Wayang's own state (cursors, schedules, memory) instead of files, so any worker can die; Kafka/Redis as Gamelan's `distributed`/`production` contracts require.
+* **Kubernetes**: immutable image by digest, non-root, read-only root filesystem, resource requests and limits, startup/liveness/readiness probes, `PodDisruptionBudget`, `NetworkPolicy`, rollout with `maxUnavailable: 0`, a horizontal autoscaler on engine queue depth or CPU, secrets from the platform (never baked in).
+* **Supply chain**: provenance and verified artifacts already exist for a release (RELEASE-PROVENANCE-RESOLUTION); add an SBOM and signature verification at deploy time.
+* **Observability**: OTLP spans (the same setting as `standalone`), RED metrics, audit stream to the platform's log pipeline, dashboards and alerts shipped as examples.
+* **Operations**: one runbook per topology (upgrade, rollback, backup and restore, drain), and a documented, tested upgrade order (engine before workers).
+
+## Order of work
+
+1. **Spike for `standalone`** (CI): embedded Gamelan composed into the worker with a hand-written pom; acceptance: a process reaches a user task, the process is stopped and started again, the task is completed and the run finishes. The finding changes this document first if it fails.
+2. `engine: EMBEDDED | REMOTE` in `ReleaseOptions`, templates, goldens, the restart test on the generated project; `EMBEDDED` becomes the default.
+3. The armor gaps: served OpenAPI, OTLP export. Generated README, Kubernetes manifest (`Recreate`, volume) and Studio dialog for `standalone`.
+4. Only then `cluster`: today's remote target made production-grade against the checklist above (stub-Gamelan start-up smoke first).
+5. `distributed` when Andalus can be called as a service.
