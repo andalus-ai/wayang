@@ -5,6 +5,10 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import org.junit.jupiter.api.Test;
 
+import java.util.Map;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
 import tech.kayys.wayang.api.definition.DefinitionRequirementExtractorRegistry;
 
 class DefinitionRequirementExtractorDiscoveryTest {
@@ -19,6 +23,14 @@ class DefinitionRequirementExtractorDiscoveryTest {
                 "wayang.skill/v1" }) {
             assertDoesNotThrow(() -> registry.require(apiVersion), apiVersion);
         }
+    }
+
+    @Test
+    void processProviderPreservesLegacyElementNodeTypes() {
+        var registry = DefinitionRequirementExtractorRegistry.load();
+        var extracted = registry.require("wayang.process/v1").extract(Map.of(
+                "elements", java.util.List.of(Map.of("type", "SERVICE_TASK"))));
+        assertEquals("SERVICE_TASK", extracted.nodes().getFirst().legacyType());
     }
 
     @Test
