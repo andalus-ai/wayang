@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:wayang_studio/features/bpmn/shortcuts_help.dart';
+import 'package:wy_bpmn_plugin/shortcuts_help.dart';
 
 void main() {
   test('every group has entries with non-empty keys and descriptions', () {
