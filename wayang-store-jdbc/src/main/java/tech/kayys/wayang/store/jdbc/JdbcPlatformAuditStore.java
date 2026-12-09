@@ -74,8 +74,8 @@ public final class JdbcPlatformAuditStore implements PlatformAuditStore {
                 } catch (SQLException rollbackFailure) {
                     failure.addSuppressed(rollbackFailure);
                 }
-                if (failure instanceof RuntimeException runtime) throw runtime;
-                throw failure("append", failure);
+                if (failure instanceof SQLException sqlFailure) throw failure("append", sqlFailure);
+                throw (RuntimeException) failure;
             }
         } catch (SQLException e) {
             throw failure("append", e);
