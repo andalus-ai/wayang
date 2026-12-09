@@ -5,6 +5,7 @@ import 'package:wy_core/wy_core.dart';
 import 'package:wds/wds.dart';
 import 'package:wy_plugin_core/wy_plugin_core.dart';
 import 'package:wy_feedback_plugin/feedback/feedback_dialog.dart';
+import 'package:wy_feedback_plugin/feedback/feedback_host.dart';
 import 'package:wy_feedback_plugin/feedback/feedback_screen.dart';
 
 import '../../registry.dart';
@@ -37,6 +38,10 @@ import '../tasks/tasks_screen.dart';
 /// One entry in the assembled navigation — either a fixed platform section
 /// or a plugin's [PluginNavEntry], unified so the rail/compact-nav/top-bar
 /// don't need to know which.
+FeedbackCapturedError? _feedbackError(CapturedError? error) => error == null
+    ? null
+    : FeedbackCapturedError(message: error.message, stack: error.stack);
+
 class _NavItem {
   const _NavItem(
       {required this.key,
@@ -384,7 +389,7 @@ class _TopBar extends ConsumerWidget {
               onSelected: (value) {
                 if (value == 'feedback') {
                   showFeedbackDialog(context,
-                      error: ref.read(lastErrorProvider));
+                      error: _feedbackError(ref.read(lastErrorProvider)));
                 } else if (value == 'theme') {
                   ref.read(themeModeProvider.notifier).state =
                       themeMode == ThemeMode.dark
@@ -416,7 +421,7 @@ class _TopBar extends ConsumerWidget {
                         : Icons.report_problem_rounded,
                     size: 19,
                     color: caught == null ? null : AppColors.danger),
-                onPressed: () => showFeedbackDialog(context, error: caught),
+                onPressed: () => showFeedbackDialog(context, error: _feedbackError(caught)),
               );
             }),
             IconButton(
