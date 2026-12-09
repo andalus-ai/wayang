@@ -46,6 +46,15 @@
             <artifactId>quarkus-arc</artifactId>
         </dependency>
         <dependency>
+            <!-- the Vert.x bean WebClientProvider uses, and the Mutiny web client the Gamelan SDK beans inject -->
+            <groupId>io.quarkus</groupId>
+            <artifactId>quarkus-vertx</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.smallrye.reactive</groupId>
+            <artifactId>smallrye-mutiny-vertx-web-client</artifactId>
+        </dependency>
+        <dependency>
             <groupId>tech.kayys.wayang</groupId>
             <artifactId>wayang-connectors</artifactId>
             <version>${wayang.version}</version>

@@ -70,6 +70,15 @@ jobs:
       # The jar of a release with agents that call agents, served next to a scripted model (no key, no network): the parent really calls its sub-agent.
       - name: Run the sub-agent release from its jar
         run: .github/scripts/smoke-subagents.sh "${{ github.workspace }}/target/release-smoke/subagents"
+      # The GAMELAN target: its generated worker sources compile against the real Gamelan SDK installed above, and the Quarkus app is built. It is not
+      # started (that needs a Gamelan server), so this proves the project builds, not that it runs.
+      - name: Build the generated Gamelan release
+        run: |
+          set -e
+          mvn -B -q install -DskipTests -pl wayang-gamelan-worker -am
+          d="${{ github.workspace }}/target/release-smoke/gamelan"
+          mvn -B -q -f "$d/pom.xml" package
+          test -f "$d/target/quarkus-app/quarkus-run.jar"
 
   core:
     # Everything except the three modules that need Gamelan (wayang-api-rest, wayang-gamelan-worker, wayang-adapter-gamelan): Wayang's own
