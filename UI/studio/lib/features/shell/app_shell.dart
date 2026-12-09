@@ -35,18 +35,9 @@ import '../settings/settings_screen.dart';
 import '../surfaces/surfaces_screen.dart';
 import '../tasks/tasks_screen.dart';
 
-FeedbackCapturedError? _feedbackError(CapturedError? error) =>
-    error == null
-        ? null
-        : FeedbackCapturedError(message: error.message, stack: error.stack);
-
 /// One entry in the assembled navigation — either a fixed platform section
 /// or a plugin's [PluginNavEntry], unified so the rail/compact-nav/top-bar
 /// don't need to know which.
-FeedbackCapturedError? _feedbackError(CapturedError? error) => error == null
-    ? null
-    : FeedbackCapturedError(message: error.message, stack: error.stack);
-
 class _NavItem {
   const _NavItem(
       {required this.key,
@@ -394,7 +385,7 @@ class _TopBar extends ConsumerWidget {
               onSelected: (value) {
                 if (value == 'feedback') {
                   showFeedbackDialog(context,
-                      error: _feedbackError(ref.read(lastErrorProvider)));
+                      error: ref.read(lastErrorProvider));
                 } else if (value == 'theme') {
                   ref.read(themeModeProvider.notifier).state =
                       themeMode == ThemeMode.dark
@@ -427,7 +418,7 @@ class _TopBar extends ConsumerWidget {
                     size: 19,
                     color: caught == null ? null : AppColors.danger),
                 onPressed: () => showFeedbackDialog(
-                  context, error: _feedbackError(caught)),
+                  context, error: caught),
               );
             }),
             IconButton(
