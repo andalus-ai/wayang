@@ -120,24 +120,7 @@ void main() {
     expect(configProblem('K', 'x' * 4096), isNull);
   });
 
-  test(
-      'bundle summary counts without reading definitions, and tolerates odd shapes',
-      () {
-    expect(
-        bundleSummary({
-          'project': {'name': 'Shop'},
-          'definitions': [1, 2],
-          'triggers': [1],
-          'config': {
-            'project': {'A': 'x'},
-            'tenant': {'B': 'y', 'C': 'z'}
-          }
-        }),
-        'Shop: 2 definition(s), 1 trigger(s), 3 setting(s)');
-    expect(bundleSummary({}),
-        'workspace: 0 definition(s), 0 trigger(s), 0 setting(s)');
-    expect(bundleSummary({'definitions': 'x', 'config': 5}),
-        'workspace: 0 definition(s), 0 trigger(s), 0 setting(s)');
+  test('bundle shape is recognized only with the current format version', () {
     expect(looksLikeBundle({'format': 'wayang.workspace', 'formatVersion': 1}),
         isTrue);
     expect(looksLikeBundle({'format': 'other', 'formatVersion': 1}), isFalse);

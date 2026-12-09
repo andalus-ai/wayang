@@ -43,6 +43,10 @@ FeedbackCapturedError? _feedbackError(CapturedError? error) =>
 /// One entry in the assembled navigation — either a fixed platform section
 /// or a plugin's [PluginNavEntry], unified so the rail/compact-nav/top-bar
 /// don't need to know which.
+FeedbackCapturedError? _feedbackError(CapturedError? error) => error == null
+    ? null
+    : FeedbackCapturedError(message: error.message, stack: error.stack);
+
 class _NavItem {
   const _NavItem(
       {required this.key,
