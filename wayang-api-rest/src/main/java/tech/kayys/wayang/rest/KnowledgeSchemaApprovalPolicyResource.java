@@ -60,7 +60,7 @@ public class KnowledgeSchemaApprovalPolicyResource {
         try {
             KnowledgeSchemaApprovalPolicy policy = new KnowledgeSchemaApprovalPolicy(
                     request.requiredApprovals(), Duration.ofSeconds(request.maximumRequestLifetimeSeconds()));
-            return governance.approvalPolicyStore().createNext(principal.tenantId(), policy,
+            governance.approvalPolicyStore().createNext(principal.tenantId(), policy,
                     request.eligibleApprovers(), principal.userId(), request.reason(), clock.instant(), request.expectedGeneration());
             return governance.approvalPolicyStore().state(principal.tenantId());
         } catch (RagException e) {
