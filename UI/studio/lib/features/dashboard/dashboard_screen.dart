@@ -3,10 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:wy_schema/wy_schema.dart';
 
 import '../../providers/definition_provider.dart';
-import '../../providers/navigation_provider.dart';
 import '../../providers/run_provider.dart';
-import '../runs/core/run_view.dart';
-import '../runs/core/task_view.dart';
 import '../runs/execute_run_provider.dart';
 import '../studio/studio_provider.dart';
 import 'dashboard_attention.dart';
@@ -30,14 +27,13 @@ class DashboardScreen extends ConsumerWidget {
       for (final kind in DefinitionKind.values)
         kind: ref.watch(definitionsProvider(kind)),
     };
-    final connected = _workspaceConnected(runs, tasks, definitions.values);
 
     return ListView(
       padding: const EdgeInsets.all(20),
       children: [
         DashboardHero(mode: mode, executes: executes),
         const SizedBox(height: 16),
-        DashboardConnection(connected: connected),
+        DashboardConnection(connected: _workspaceConnected(definitions.values)),
         const SizedBox(height: 24),
         DashboardQuickActions(mode: mode),
         const SizedBox(height: 24),
@@ -54,11 +50,13 @@ class DashboardScreen extends ConsumerWidget {
   }
 }
 
-bool _workspaceConnected(
-  AsyncValue<List<RunView>> runs,
-  AsyncValue<List<TaskView>> tasks,
+/// One successful definition request proves API reachability; execution endpoints
+/// may legitimately be unavailable on a design-only server.
+bool? _workspaceConnected(
   Iterable<AsyncValue<List<DefinitionSummary>>> definitions,
 ) {
-  final states = [runs, tasks, ...definitions];
-  return states.every((state) => state.hasValue);
+  final states = definitions.toList();
+  if (states.any((state) => state.hasValue)) return true;
+  if (states.isNotEmpty && states.every((state) => state.hasError)) return false;
+  return null;
 }
