@@ -15,9 +15,9 @@ trap '[ -n "$PID" ] && kill -9 "$PID" 2>/dev/null; true' EXIT
 EXTRA_ENV=()
 start() {
   ( cd "$WORK" && \
-    env "${EXTRA_ENV[@]}" GAMELAN_WORKFLOW_STORE_DIR="$STORE/workflow" GAMELAN_AGENT_CONTEXT_DIR="$STORE/agent-context" \
+    exec env ${EXTRA_ENV[@]+"${EXTRA_ENV[@]}"} GAMELAN_WORKFLOW_STORE_DIR="$STORE/workflow" GAMELAN_AGENT_CONTEXT_DIR="$STORE/agent-context" \
     GAMELAN_ORCHESTRATOR_NO_EXECUTOR_POLICY=wait \
-    exec java -Dquarkus.http.host=127.0.0.1 -Dquarkus.http.port="$PORT" -jar "$APP/quarkus-run.jar" >>"$WORK/gamelan.log" 2>&1 ) &
+    java -Dquarkus.http.host=127.0.0.1 -Dquarkus.http.port="$PORT" -jar "$APP/quarkus-run.jar" >>"$WORK/gamelan.log" 2>&1 ) &
   PID=$!
   for _ in $(seq 1 120); do
     if curl -fs "$BASE/health" >/dev/null 2>&1; then echo "  up (restart=$1) pid=$PID"; return 0; fi
