@@ -258,3 +258,17 @@ Approval settings are now governed per tenant instead of relying only on deploym
 - PostgreSQL persists policy revisions, eligible approvers, active pointer/generation and append-only create/activation events. Approval request rows pin the policy revision/digest and an independent eligible-approver snapshot.
 
 Policy eligibility is an additional restriction layered on the existing Wayang permission check; it does not grant `KNOWLEDGE_SCHEMA_APPROVE` to anyone. Numu/JWT authorization remains the source of capability grants. Existing requests retain their previous quorum and eligible set even after a new policy is activated.
+
+
+## Phase 13S — Optimistic concurrency for tenant approval policy changes
+
+Tenant policy revisions now require an explicit expected generation when an administrator creates and activates the next revision.
+
+- The policy store exposes a tenant policy state containing the active policy (when configured) and a monotonically increasing generation. An unconfigured tenant reports generation `0` and no active policy.
+- `POST /api/v1/knowledge/schema-approval-policy` requires `expectedGeneration` in addition to quorum, maximum lifetime, eligible approvers and reason.
+- The request succeeds only when `expectedGeneration` equals the current tenant generation. The revision insert, active-pointer update, generation increment and activation audit event remain in one transaction.
+- A stale generation returns HTTP `409 Conflict`; the administrator must reload policy state and explicitly reconcile before retrying. The server never silently applies a stale form over a newer policy.
+- The response returns the resulting policy state and generation so clients can use it as the expected generation for the next edit.
+- The in-memory reference store enforces the same compare-and-set contract under synchronization. The PostgreSQL adapter locks the tenant state row before checking and incrementing the generation.
+
+This is optimistic concurrency control, not a policy rollback feature. Policy revisions remain immutable; a correction is another revision based on the latest generation. Existing approval requests continue to use their pinned policy version and digest.
