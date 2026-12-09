@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
-import '../../wds_bpmn/models/bpmn.dart';
+import 'bpmn.dart';
 import 'selection.dart';
 
 const double layoutColumn = 220;
