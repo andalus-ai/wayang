@@ -99,6 +99,17 @@ Three compositions, to be decided by the spike, in this order of preference:
 
 Recommendation: spike A first because it is the product we want to hand to a person on a desktop; fall back to B if the engine cannot run beside the release's own HTTP service within a reasonable size and start time. Whichever wins, the profile's contract (same API, same armor, runs survive a restart) is the same and the choice stays inside the generated pom and `application.properties`.
 
+## Finding: Gamelan's standalone runtime, probed (2026-12-09)
+
+`.github/workflows/gamelan-standalone-probe.yml` builds `gamelan-runtime-standalone` from Gamelan `main` and starts it as its own process on a directory store (run it by hand with `gh workflow run gamelan-standalone-probe.yml`; `gamelan_ref` probes another branch). What it showed, in the order the runtime failed:
+
+1. **It does not start with its shipped defaults.** Four settings have no value: `gamelan.engine.id` (`${random.uuid}`), `gamelan.recovery.distributed-lease.owner-id`, `gamelan.workflow.wakeup.dead-letter-audit.retention.lease.owner-id` and `gamelan.workflow.wakeup.outbox-owner-id`. Giving them values (`GAMELAN_*` environment variables) is enough to get past that.
+2. **It contradicts its own capability contract.** The shipped `offline-agent` contract wants a file task queue and an in-memory retry manager; the runtime wires `RedisTaskQueue`, and it tries to reach Redis on 6379 even with `gamelan.scheduler.mode=local`. Selecting the `standalone` contract (`GAMELAN_RUNTIME_CAPABILITIES_CONTRACT=standalone`) starts it, but only with a Redis present, so "no infrastructure" does not hold today.
+3. **The file store could not write a definition.** `Jackson2ObjectMapperProducer` returned a bare `ObjectMapper`, so the first `Instant` failed with HTTP 500. Fixed in Gamelan PR #137 (`JavaTimeModule`); with that branch the definition is accepted (HTTP 200).
+4. **Creating a run then returns HTTP 500 with nothing in the log.** Not diagnosed. The run therefore never got far enough to test the kill and restart, which is still the open question.
+
+Consequence for the plan: composition A (one JVM) and B (two processes) both rest on this runtime, and it is not yet a base for a "simple release". The spike's acceptance test stays the same; the probe is how to re-check it as Gamelan changes. Two further facts from the same work: Gamelan compiles for Java 25, so a `standalone` release that contains or launches it needs a JDK 25 (Wayang itself targets 21), and the runtime's health and OpenAPI paths differ from the properties it ships (`quarkus.smallrye-health.root-path` is reported as unrecognized).
+
 ## Order of work
 
 1. **Spike for `standalone`** (CI, composition A then B if needed): embedded Gamelan composed into the worker with a hand-written pom; acceptance: a process reaches a user task, the process is stopped and started again, the task is completed and the run finishes. The finding changes this document first if it fails.
