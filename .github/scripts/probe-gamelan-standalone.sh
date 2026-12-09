@@ -27,7 +27,14 @@ start() {
   kill -9 "$PID" 2>/dev/null; wait "$PID" 2>/dev/null; PID=""
   return 1
 }
-fail() { echo "FAIL: $*"; echo "--- last log lines"; grep -v "Unrecognized configuration property" "$WORK/gamelan.log" | tail -60 | cut -c1-240; exit 1; }
+fail() {
+  echo "FAIL: $*"
+  echo "--- errors in the runtime log (first of each kind)"
+  grep -v "Unrecognized configuration property" "$WORK/gamelan.log" | grep -E "ERROR|Exception|Caused by|WARN.*(fail|Fail)" | awk '!seen[substr($0,1,140)]++' | head -25 | cut -c1-700
+  echo "--- last log lines"
+  grep -v "Unrecognized configuration property" "$WORK/gamelan.log" | tail -15 | cut -c1-300
+  exit 1
+}
 jget() { python3 -c 'import sys,json
 d=json.load(sys.stdin)
 for k in sys.argv[1:]:
