@@ -595,5 +595,5 @@ See [Agent Package Artifact Repository](architecture/AGENT-PACKAGE-ARTIFACT-REPO
 ### M1.10.8c — Platform operator boundary and audit
 
 - **M1.10.8c.1 — Platform operator authorization:** implemented and merged in PR #1043. Uses an explicit deployment-owned subject allowlist; tenant ADMIN does not imply platform authority.
-- **M1.10.8c.2 — Durable platform audit event foundation:** implementation added in PR #TBD (pending review). Adds immutable start/completion event model, append-only store contract, JDBC adapter, and idempotent PostgreSQL schema. The store is not yet wired to an operator endpoint; endpoint exposure remains blocked until start/failure/success auditing is integrated and verified.
+- **M1.10.8c.2 — Durable platform audit event foundation:** implementation added in PR #1090 (open, pending review). Adds immutable start/completion event model, append-only store contract, JDBC adapter, and idempotent PostgreSQL schema. The store is not yet wired to an operator endpoint; endpoint exposure remains blocked until start/failure/success auditing is integrated and verified.
 - **M1.10.8c.3 — Bounded read-only reconciliation endpoint:** not implemented. Must authorize and durably append STARTED before either inventory is opened, append COMPLETED on every outcome, and expose only bounded aggregate findings to platform operators.
