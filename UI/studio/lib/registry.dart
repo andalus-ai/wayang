@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:wy_agent_plugin/agents_plugins.dart';
+import 'package:wy_agent_plugin/skills/skills_plugin.dart';
 import 'package:wy_bpmn_plugin/bpmn_plugin.dart';
 import 'package:wy_dmn_plugin/dmn_plugin.dart';
 import 'package:wy_plugin_core/wy_plugin_core.dart';

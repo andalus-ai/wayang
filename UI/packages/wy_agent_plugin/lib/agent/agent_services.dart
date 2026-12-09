@@ -389,6 +389,14 @@ AgentToolForm uniqueTool(AgentToolForm t, List<AgentToolForm> existing) {
   );
 }
 
+/// A reusable tool and the definition it was collected from.
+class ReusableTool {
+  const ReusableTool(this.source, this.tool);
+
+  final String source;
+  final AgentToolForm tool;
+}
+
 /// The tools of [docs] (source label to document), one entry per distinct name+type, at most [limit]. Tools without a name or type are skipped.
 List<ReusableTool> reusableTools(
   Map<String, Map<String, dynamic>> docs, {

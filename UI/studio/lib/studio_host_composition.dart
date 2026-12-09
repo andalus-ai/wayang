@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
 
 import 'package:wy_feedback_plugin/feedback/feedback_host.dart';
 import 'package:wy_internal_plugin/channels/channels_host.dart';
