@@ -1,6 +1,13 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:wy_agent_plugin/agent/agent_services.dart';
+import 'package:wy_agent_plugin/agent/tool_type_infoe.dart';
+import 'package:wy_schema/wy_schema.dart';
 
-/// The server's tool types; the types this Studio knows when the server has no tool catalog (an older server) or cannot be reached.
+import '../features/projects/provider/project_provider.dart';
+import 'repository_provider.dart';
+
+/// The server's tool types; the types this Studio knows when the server has no
+/// tool catalog (an older server) or cannot be reached.
 final toolTypesProvider =
     FutureProvider.autoDispose<List<ToolTypeInfo>>((ref) async {
   try {
@@ -10,21 +17,25 @@ final toolTypesProvider =
   return fallbackToolTypes();
 });
 
-/// Tools already defined by published or draft agents and skills (at most 25 of each), for reuse in the skill and agent forms.
-/// A document that cannot be loaded is skipped: this is a convenience, never a blocker.
+/// Tools already defined by published or draft agents and skills (at most 25
+/// of each), for reuse in the skill and agent forms. Unreadable documents are
+/// skipped: this is a convenience, never a blocker.
 final reusableToolsProvider =
     FutureProvider.autoDispose<List<ReusableTool>>((ref) async {
   final repo = ref.watch(repositoryProvider);
   final docs = <String, Map<String, dynamic>>{};
+  final projectId = ref.watch(activeProjectIdProvider);
   for (final kind in [DefinitionKind.skill, DefinitionKind.agent]) {
-    final list = await repo
-        .listDefinitions(kind, projectId: ref.watch(activeProjectIdProvider))
+    final definitions = await repo
+        .listDefinitions(kind, projectId: projectId)
         .catchError((Object _) => <DefinitionSummary>[]);
-    for (final s in list.take(25)) {
+    for (final summary in definitions.take(25)) {
       try {
-        docs['${kind.path} ${s.id}'] =
-            (await repo.loadForEditing(kind, s.id)).document;
-      } catch (_) {}
+        docs['${kind.path} ${summary.id}'] =
+            (await repo.loadForEditing(kind, summary.id)).document;
+      } catch (_) {
+        // A broken document must not prevent other tools from being reused.
+      }
     }
   }
   return reusableTools(docs);
