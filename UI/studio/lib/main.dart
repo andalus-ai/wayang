@@ -18,5 +18,9 @@ void main() {
     return false;
   };
   runApp(UncontrolledProviderScope(
-      container: container, child: const WayangStudioApp()));
+      container: container,
+      child: WayangStudioApp(
+        onCapturedErrorReported: () =>
+            container.read(lastErrorProvider.notifier).state = null,
+      )));
 }
