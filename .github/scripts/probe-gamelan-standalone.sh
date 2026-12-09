@@ -4,7 +4,7 @@
 # Everything else it sees is printed as OBSERVED so the design decision rests on what the runtime really does.
 # usage: probe-gamelan-standalone.sh <path to gamelan-runtime-standalone/target/quarkus-app>
 set -uo pipefail
-APP="${1:?path to quarkus-app}"
+APP="$(cd "${1:?path to quarkus-app}" && pwd)"
 PORT="${PROBE_PORT:-3100}"
 BASE="http://127.0.0.1:$PORT"
 WORK="$(mktemp -d)"
