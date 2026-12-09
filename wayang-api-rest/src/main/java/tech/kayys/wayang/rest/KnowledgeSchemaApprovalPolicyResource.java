@@ -20,6 +20,7 @@ import tech.kayys.wayang.api.Permission;
 import tech.kayys.wayang.api.Principal;
 import tech.kayys.wayang.rag.KnowledgeSchemaApprovalPolicy;
 import tech.kayys.wayang.rag.KnowledgeSchemaApprovalPolicyVersion;
+import tech.kayys.wayang.rag.KnowledgeSchemaApprovalPolicyState;
 import tech.kayys.wayang.rag.RagException;
 
 /** Tenant-wide immutable approval policy revisions and active policy selection. */
@@ -38,10 +39,9 @@ public class KnowledgeSchemaApprovalPolicyResource {
     Clock clock;
 
     @GET
-    public KnowledgeSchemaApprovalPolicyVersion active() {
+    public KnowledgeSchemaApprovalPolicyState active() {
         Principal principal = require(Permission.KNOWLEDGE_SCHEMA_READ);
-        return governance.approvalPolicyStore().active(principal.tenantId())
-                .orElseThrow(() -> ApiException.notFound("Tenant knowledge schema approval policy"));
+        return governance.approvalPolicyStore().state(principal.tenantId());
     }
 
     @GET
@@ -54,15 +54,19 @@ public class KnowledgeSchemaApprovalPolicyResource {
     }
 
     @POST
-    public KnowledgeSchemaApprovalPolicyVersion create(PolicyRevisionBody request) {
+    public KnowledgeSchemaApprovalPolicyState create(PolicyRevisionBody request) {
         Principal principal = require(Permission.KNOWLEDGE_SCHEMA_POLICY_MANAGE);
         if (request == null) throw ApiException.badRequest("approval policy body is required");
         try {
             KnowledgeSchemaApprovalPolicy policy = new KnowledgeSchemaApprovalPolicy(
                     request.requiredApprovals(), Duration.ofSeconds(request.maximumRequestLifetimeSeconds()));
             return governance.approvalPolicyStore().createNext(principal.tenantId(), policy,
-                    request.eligibleApprovers(), principal.userId(), request.reason(), clock.instant());
+                    request.eligibleApprovers(), principal.userId(), request.reason(), clock.instant(), request.expectedGeneration());
+            return governance.approvalPolicyStore().state(principal.tenantId());
         } catch (RagException e) {
+            if (e.getMessage() != null && e.getMessage().contains("generation is stale")) {
+                throw new ApiException(ApiException.Code.CONFLICT, e.getMessage());
+            }
             throw new ApiException(ApiException.Code.BAD_REQUEST, e.getMessage());
         }
     }
@@ -74,6 +78,6 @@ public class KnowledgeSchemaApprovalPolicyResource {
     }
 
     public record PolicyRevisionBody(int requiredApprovals, long maximumRequestLifetimeSeconds,
-            Set<String> eligibleApprovers, String reason) {
+            Set<String> eligibleApprovers, String reason, long expectedGeneration) {
     }
 }
