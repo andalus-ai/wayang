@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Test;
 class DefinitionRequirementExtractorRegistryTest {
     @Test
     void providerOwnsTypedAndLegacyNodeInterpretation() {
-        var registry = DefinitionRequirementExtractorRegistry.fromProviders(List.of(new TestProvider()));
+        var registry = DefinitionRequirementExtractorRegistry.fromProviders(List.of(new TestProvider("test.process")));
         var extracted = registry.require("acme.process/v1").extract(Map.of(
                 "nodes", List.of(Map.of("typeId", "acme.storage/read")),
                 "elements", List.of(Map.of("type", "SERVICE_TASK"))));
@@ -23,7 +23,7 @@ class DefinitionRequirementExtractorRegistryTest {
     @Test
     void duplicateApiVersionOwnershipIsRejected() {
         assertThrows(IllegalStateException.class, () -> DefinitionRequirementExtractorRegistry.fromProviders(
-                List.of(new TestProvider(), new TestProvider())));
+                List.of(new TestProvider("test.process.one"), new TestProvider("test.process.two"))));
     }
 
     @Test
@@ -33,7 +33,9 @@ class DefinitionRequirementExtractorRegistryTest {
     }
 
     private static final class TestProvider implements DefinitionRequirementExtractorProvider {
-        @Override public String id() { return "test.process"; }
+        private final String id;
+        private TestProvider(String id) { this.id = id; }
+        @Override public String id() { return id; }
         @Override public List<DefinitionRequirementExtractor> extractors() {
             return List.of(new StructuredDefinitionRequirementExtractor("acme.process/v1", true, true) {});
         }
