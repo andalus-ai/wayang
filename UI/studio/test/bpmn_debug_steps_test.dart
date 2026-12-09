@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:wayang_studio/features/bpmn/debug_steps.dart';
+import 'package:wy_bpmn_plugin/debug_steps.dart';
 
 void main() {
   const path = ['start', 'review', 'approve', 'end'];
