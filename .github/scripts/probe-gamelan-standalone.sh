@@ -20,7 +20,7 @@ start() {
     java -Dquarkus.http.host=127.0.0.1 -Dquarkus.http.port="$PORT" -jar "$APP/quarkus-run.jar" >>"$WORK/gamelan.log" 2>&1 ) &
   PID=$!
   for _ in $(seq 1 120); do
-    if curl -fs "$BASE/health" >/dev/null 2>&1; then echo "  up (restart=$1) pid=$PID"; return 0; fi
+    if [ "$(curl -s -o /dev/null -w '%{http_code}' "$BASE/api/v1/workflow-definitions")" = 200 ]; then echo "  up (restart=$1) pid=$PID"; return 0; fi
     kill -0 "$PID" 2>/dev/null || { PID=""; return 1; }
     sleep 1
   done
