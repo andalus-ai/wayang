@@ -130,6 +130,8 @@ class TasksScreen extends ConsumerWidget {
               error: (e, _) => ErrorView(
                   message: errText(e),
                   needsSettings: needsSettings(e),
+                  onPressed: () =>
+                      ref.read(selectedNavKeyProvider.notifier).state = 'settings',
                   onRetry: () => ref.invalidate(tasksProvider)),
               data: (all) {
                 final now = DateTime.now();
