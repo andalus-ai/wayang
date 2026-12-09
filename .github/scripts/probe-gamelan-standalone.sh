@@ -63,8 +63,8 @@ case "$code" in 2*) ;; *) fail "definition refused";; esac
 DEF_ID=$(jget id < "$WORK/def.json"); echo "  definition id: $DEF_ID"
 [ -n "$DEF_ID" ] || fail "no definition id in response"
 
-echo "== 3. create and start a run"
-code=$(curl -s -o "$WORK/run.json" -w '%{http_code}' -H 'content-type: application/json' -d "{\"workflowDefinitionId\":\"$DEF_ID\",\"inputs\":{\"probe\":\"1\"}}" "$BASE/api/v1/workflow-runs")
+echo "== 3. create a run (autoStart) and ask to start it again"
+code=$(curl -s -o "$WORK/run.json" -w '%{http_code}' -H 'content-type: application/json' -d "{\"workflowId\":\"$DEF_ID\",\"workflowVersion\":\"1.0.0\",\"inputs\":{\"probe\":\"1\"},\"autoStart\":true}" "$BASE/api/v1/workflow-runs")
 echo "  create run: HTTP $code $(head -c 300 "$WORK/run.json")"
 case "$code" in 2*) ;; *) fail "run refused";; esac
 RUN_ID=$(jget runId < "$WORK/run.json"); [ -n "$RUN_ID" ] || fail "no run id"
