@@ -12,28 +12,38 @@ STORE="$WORK/store"; mkdir -p "$STORE"
 PID=""
 trap '[ -n "$PID" ] && kill -9 "$PID" 2>/dev/null; true' EXIT
 
+EXTRA_ENV=()
 start() {
   ( cd "$WORK" && \
-    GAMELAN_WORKFLOW_STORE_DIR="$STORE/workflow" GAMELAN_AGENT_CONTEXT_DIR="$STORE/agent-context" \
+    env "${EXTRA_ENV[@]}" GAMELAN_WORKFLOW_STORE_DIR="$STORE/workflow" GAMELAN_AGENT_CONTEXT_DIR="$STORE/agent-context" \
     GAMELAN_ORCHESTRATOR_NO_EXECUTOR_POLICY=wait \
     exec java -Dquarkus.http.host=127.0.0.1 -Dquarkus.http.port="$PORT" -jar "$APP/quarkus-run.jar" >>"$WORK/gamelan.log" 2>&1 ) &
   PID=$!
   for _ in $(seq 1 120); do
-    if curl -fs "$BASE/health" >/dev/null 2>&1; then echo "  up after restart=$1 pid=$PID"; return 0; fi
-    kill -0 "$PID" 2>/dev/null || { echo "FAIL: process exited during start"; tail -60 "$WORK/gamelan.log"; exit 1; }
+    if curl -fs "$BASE/health" >/dev/null 2>&1; then echo "  up (restart=$1) pid=$PID"; return 0; fi
+    kill -0 "$PID" 2>/dev/null || return 1
     sleep 1
   done
-  echo "FAIL: not healthy within 120s"; tail -60 "$WORK/gamelan.log"; exit 1
+  return 1
 }
-fail() { echo "FAIL: $*"; echo "--- last log lines"; tail -60 "$WORK/gamelan.log"; exit 1; }
+fail() { echo "FAIL: $*"; echo "--- last log lines"; grep -v "Unrecognized configuration property" "$WORK/gamelan.log" | tail -60 | cut -c1-240; exit 1; }
 jget() { python3 -c 'import sys,json
 d=json.load(sys.stdin)
 for k in sys.argv[1:]:
     d=d.get(k) if isinstance(d,dict) else None
 print("" if d is None else d)' "$@"; }
 
-echo "== 1. start (store: $STORE)"
-start 0
+echo "== 1. start with the shipped defaults (store: $STORE)"
+if ! start 0; then
+  echo "OBSERVED: the standalone runtime does NOT start with its shipped defaults. Log tail:"
+  grep -v "Unrecognized configuration property" "$WORK/gamelan.log" | tail -12 | cut -c1-220 | sed 's/^/    /'
+  echo "  retrying with explicit ids for the settings that had no value"
+  : > "$WORK/gamelan.log"
+  EXTRA_ENV=(GAMELAN_ENGINE_ID=probe-engine GAMELAN_RECOVERY_LEASE_OWNER_ID=probe-owner \
+    GAMELAN_WORKFLOW_WAKEUP_DEAD_LETTER_AUDIT_RETENTION_LEASE_OWNER_ID=probe-owner \
+    GAMELAN_WORKFLOW_WAKEUP_OUTBOX_OWNER_ID=probe-owner)
+  start 0 || { echo "FAIL: still does not start with explicit ids"; grep -v "Unrecognized configuration property" "$WORK/gamelan.log" | tail -40 | cut -c1-240; exit 1; }
+fi
 echo "  health: $(curl -s "$BASE/health" | head -c 300)"
 
 echo "== 2. register a definition with one task no executor will pick up"
@@ -58,7 +68,7 @@ echo "  OBSERVED before kill: status=$(echo "$BEFORE" | jget status) path=$(echo
 echo "== 4. kill -9 and restart on the same directory"
 kill -9 "$PID"; wait "$PID" 2>/dev/null; PID=""
 find "$STORE" -type f | head -20 | sed 's/^/  on disk: /'
-start 1
+start 1 || { echo "FAIL: does not start again on the same directory"; grep -v "Unrecognized configuration property" "$WORK/gamelan.log" | tail -40 | cut -c1-240; exit 1; }
 
 echo "== 5. after restart"
 code=$(curl -s -o "$WORK/after.json" -w '%{http_code}' "$BASE/api/v1/workflow-runs/$RUN_ID")
