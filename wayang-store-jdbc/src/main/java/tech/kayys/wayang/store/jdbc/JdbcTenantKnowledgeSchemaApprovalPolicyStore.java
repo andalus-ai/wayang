@@ -49,13 +49,17 @@ public final class JdbcTenantKnowledgeSchemaApprovalPolicyStore implements Tenan
 
     @Override
     public KnowledgeSchemaApprovalPolicyVersion createNext(String tenantId, KnowledgeSchemaApprovalPolicy policy,
-            Set<String> eligibleApprovers, String actor, String reason, Instant at) {
+            Set<String> eligibleApprovers, String actor, String reason, Instant at, long expectedGeneration) {
         String tenant = required(tenantId, "tenantId", 200);
         String by = required(actor, "actor", 200);
         String why = required(reason, "reason", 1000);
         if (policy == null || at == null) throw new RagException("approval policy and time are required");
         return transaction(connection -> {
             lockTenant(connection, tenant);
+            long currentGeneration = generation(connection, tenant);
+            if (expectedGeneration != currentGeneration) {
+                throw new RagException("approval policy generation is stale; reload tenant policy state and retry");
+            }
             int next = maxVersion(connection, tenant) + 1;
             KnowledgeSchemaApprovalPolicyVersion revision = new KnowledgeSchemaApprovalPolicyVersion(tenant, next,
                     policy.requiredApprovals(), policy.maximumRequestLifetime().toSeconds(), eligibleApprovers,
@@ -64,6 +68,21 @@ public final class JdbcTenantKnowledgeSchemaApprovalPolicyStore implements Tenan
             activate(connection, revision, by, why, at, next);
             return revision;
         });
+    }
+
+    @Override
+    public tech.kayys.wayang.rag.KnowledgeSchemaApprovalPolicyState state(String tenantId) {
+        String tenant = required(tenantId, "tenantId", 200);
+        try (Connection connection = dataSource.getConnection()) {
+            Integer version = activeVersion(connection, tenant);
+            long generation = generation(connection, tenant);
+            KnowledgeSchemaApprovalPolicyVersion policy = version == null ? null
+                    : find(connection, tenant, version).orElseThrow(
+                            () -> new SQLException("active tenant approval policy is missing"));
+            return new tech.kayys.wayang.rag.KnowledgeSchemaApprovalPolicyState(tenant, generation, policy);
+        } catch (SQLException e) {
+            throw failure("tenant approval policy state lookup failed", e);
+        }
     }
 
     @Override
@@ -135,6 +154,16 @@ public final class JdbcTenantKnowledgeSchemaApprovalPolicyStore implements Tenan
                 if (!rows.next()) return null;
                 int version = rows.getInt(1);
                 return rows.wasNull() ? null : version;
+            }
+        }
+    }
+
+    private static long generation(Connection connection, String tenant) throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement(
+                "SELECT generation FROM wayang_kg_schema_approval_policy_state WHERE tenant_id = ?")) {
+            statement.setString(1, tenant);
+            try (ResultSet rows = statement.executeQuery()) {
+                return rows.next() ? rows.getLong(1) : 0L;
             }
         }
     }
