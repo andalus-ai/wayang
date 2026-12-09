@@ -13,6 +13,12 @@ jobs:
   probe:
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    # Offered on purpose: the first probe run showed the standalone runtime tries to reach Redis on start. The script reports whether it starts
+    # with and without one; this job has one so the restart question can still be answered.
+    services:
+      redis:
+        image: redis:7
+        ports: ["6379:6379"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
