@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import '../../packages/wy_agent_plugin/lib/agent/agent_form.dart';
+import '../../packages/wy_agent_plugin/lib/agent/agent_services.dart';
+import '../../packages/wy_agent_plugin/lib/agent/agent_persona_form.dart';
+import '../../packages/wy_agent_plugin/lib/agent/agent_guardrails_form.dart';
 
 void main() {
   skillTests();
