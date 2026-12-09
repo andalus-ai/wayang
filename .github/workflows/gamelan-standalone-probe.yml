@@ -38,6 +38,6 @@ jobs:
           ref: ${{ inputs.gamelan_ref }}
           path: deps/gamelan
       - name: Build the standalone runtime
-        run: mvn -B -q -f deps/gamelan/pom.xml package -DskipTests -pl runtime/gamelan-runtime-standalone -am
+        run: mvn -B -q -f deps/gamelan/pom.xml package -Dmaven.test.skip=true -pl runtime/gamelan-runtime-standalone -am
       - name: Probe
         run: .github/scripts/probe-gamelan-standalone.sh deps/gamelan/runtime/gamelan-runtime-standalone/target/quarkus-app
