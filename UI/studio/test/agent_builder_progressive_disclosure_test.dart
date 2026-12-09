@@ -176,6 +176,7 @@ void main() {
     expect(find.textContaining('differs from the latest imported MCP schema'), findsOneWidget);
   });
 
+
   testWidgets('rag-search exposes guided knowledge settings and preserves other connector configuration', (tester) async {
     final controller = TextEditingController(text: jsonEncode({
       'id': 'assistant',

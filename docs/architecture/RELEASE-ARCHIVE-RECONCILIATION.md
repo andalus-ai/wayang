@@ -145,3 +145,20 @@ This increment adds the authorization primitive and unit tests only. It does not
 The existing `AuditService` is tenant-scoped and intentionally skips successful GET requests. It cannot safely represent a cross-tenant platform maintenance operation. The operator endpoint must not be exposed until a dedicated platform-scope audit event path is available. Reusing the tenant audit log or recording a global operation under an arbitrary tenant would be misleading and could leak cross-tenant metadata.
 
 The next increment must add durable platform audit records (actor subject, operation, request bounds, outcome, timestamps and aggregate result counts; never archive contents or credentials) and then expose the bounded read-only report. The endpoint must call the platform authorizer before opening either inventory.
+
+
+## Platform audit event persistence (M1.10.8c.2)
+
+The platform audit foundation now has a transport-neutral `PlatformAuditEvent` / `PlatformAuditStore` contract and a PostgreSQL adapter.
+
+- Platform audit is stored separately from tenant-scoped `wayang_audit`; no tenant ID is fabricated for a cross-tenant operation.
+- A long-running operation is represented by two immutable rows sharing an operation ID: a `STARTED` event written before inventory access and a `COMPLETED` event written after success or failure. Rows are never updated.
+- Each event captures the authenticated actor subject, operation, bounded request limits, operation start time, completion time where applicable, scan completeness, aggregate classification counts and a bounded failure code.
+- Classification counts are stored in a child table in the same transaction as the completion event.
+- The event model rejects unbounded subjects, invalid limits, negative counts, malformed classification names and inconsistent start/completion state.
+- The JDBC schema is idempotently installed by `JdbcSchema.apply`. The database role should be granted SELECT and INSERT only on the platform audit tables; application code exposes no update/delete operation.
+
+This increment does not yet wire the store into an endpoint or provide audit querying/retention administration. The next increment must ensure the STARTED event is durably appended before opening either inventory, and append a COMPLETED event for both success and failure. If audit persistence fails, the cross-tenant inventory operation must fail closed and must not proceed.
+
+
+The first CI attempt caught a Java type-inference issue in the JDBC adapter's multi-catch rollback path (`Exception` inferred for the union type). The adapter now distinguishes `SQLException` from runtime failures before wrapping/rethrowing; a fresh CI run is required to verify the correction. The initial attempt did not complete a Wayang JDBC module build successfully.

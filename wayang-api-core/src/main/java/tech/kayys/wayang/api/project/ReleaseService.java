@@ -6,6 +6,7 @@ import tech.kayys.wayang.api.Permission;
 import tech.kayys.wayang.api.WayangApi;
 import tech.kayys.wayang.api.definition.CapabilityPackRegistry;
 import tech.kayys.wayang.api.definition.EngineAdapterRegistry;
+import tech.kayys.wayang.api.definition.DefinitionRequirementExtractorRegistry;
 import tech.kayys.wayang.api.definition.NodeDescriptorRegistry;
 import tech.kayys.wayang.runtime.ComponentRegistry;
 import tech.kayys.wayang.runtime.Extensions;
@@ -62,6 +63,7 @@ public final class ReleaseService {
     private final CapabilityPackRegistry capabilityPacks;
     private final NodeDescriptorRegistry nodeDescriptors;
     private final EngineAdapterRegistry engineAdapters;
+    private final DefinitionRequirementExtractorRegistry requirementExtractors;
     private volatile ReleaseSigner signer; // optional public-key signer
     private volatile InstalledAgentStore installedAgents;
     private volatile AgentPackageArtifactCatalog agentPackageArtifacts;
@@ -70,18 +72,30 @@ public final class ReleaseService {
     private volatile ReleaseArchiveStore releaseArchives;
 
     public ReleaseService(WorkspaceService workspace, WayangApi api, String wayangVersion) {
-        this(workspace, api, wayangVersion, CapabilityPackRegistry.load(), EngineAdapterRegistry.load());
+        this(workspace, api, wayangVersion, CapabilityPackRegistry.load(), EngineAdapterRegistry.load(),
+                DefinitionRequirementExtractorRegistry.load());
     }
 
     /** Explicit trusted registry injection for embedded deployments and deterministic release tests. */
     public ReleaseService(WorkspaceService workspace, WayangApi api, String wayangVersion,
             CapabilityPackRegistry capabilityPacks, EngineAdapterRegistry engineAdapters) {
+        this(workspace, api, wayangVersion, capabilityPacks, engineAdapters, DefinitionRequirementExtractorRegistry.load());
+    }
+
+    /**
+     * Fully composed trusted registry injection. Discovery happens once when the service is composed,
+     * not for every plan or release operation.
+     */
+    public ReleaseService(WorkspaceService workspace, WayangApi api, String wayangVersion,
+            CapabilityPackRegistry capabilityPacks, EngineAdapterRegistry engineAdapters,
+            DefinitionRequirementExtractorRegistry requirementExtractors) {
         this.workspace = java.util.Objects.requireNonNull(workspace, "workspace");
         this.api = java.util.Objects.requireNonNull(api, "api");
         this.wayangVersion = java.util.Objects.requireNonNull(wayangVersion, "wayangVersion");
         this.capabilityPacks = java.util.Objects.requireNonNull(capabilityPacks, "capabilityPacks");
         this.nodeDescriptors = NodeDescriptorRegistry.fromCapabilityPacks(capabilityPacks);
         this.engineAdapters = java.util.Objects.requireNonNull(engineAdapters, "engineAdapters");
+        this.requirementExtractors = java.util.Objects.requireNonNull(requirementExtractors, "requirementExtractors");
     }
 
     /** Also sign every archive with an Ed25519 key anyone can verify with the public key. */
@@ -176,7 +190,7 @@ public final class ReleaseService {
         try {
             Profile profile = Profile.parse(o.profile());
             ComponentRegistry components = ComponentRegistry.standard(profile, Extensions.load(profile));
-            ReleaseProvenanceResolver.resolve(bundle, api, capabilityPacks, nodeDescriptors, engineAdapters, components);
+            ReleaseProvenanceResolver.resolve(bundle, api, capabilityPacks, nodeDescriptors, engineAdapters, components, requirementExtractors);
             workspace.refreshIntegrity(bundle);
         } catch (IllegalArgumentException e) {
             throw ApiException.badRequest("Release extension provenance resolution failed: " + e.getMessage());
