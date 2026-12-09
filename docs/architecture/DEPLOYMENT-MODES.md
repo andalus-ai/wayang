@@ -1,0 +1,108 @@
+# Deployment modes of a generated release
+
+> Status: the **standalone default is decided** (owner, 2026-12-09); the enterprise topologies are **proposed**. Nothing here is built yet. It answers: which deployment options a release should offer, which is the default, and how Wayang, Gamelan and Andalus fit together. Facts about today are from `docs/RELEASE.md`; facts about Gamelan are from its repository at 0.1.1 and have not been run from Wayang.
+
+## Today
+
+| Target | What it is | Runs | Durable runs |
+|---|---|---|---|
+| `STANDALONE`, `SERVICE` | JDK-only jar, Wayang's reference engine in the process | in memory | **No**: a restart loses waiting runs (`WAYANG_STATE_DIR` keeps cursors, schedules, memory, ratings, not runs) |
+| `GAMELAN` | Quarkus project, Wayang's worker plus the Gamelan SDK **remote** clients | on a Gamelan service you run (`WAYANG_GAMELAN_ENDPOINT`) | Yes, Gamelan's |
+
+So there is no option that is durable *and* needs no other service, and the one durable option cannot be tried without a Gamelan server. Wayang must not grow a second durable engine (project rule), so durability has to come from Gamelan in both cases.
+
+## Proposal: two axes, three named profiles
+
+Two choices are independent: **where the engine runs** (in the release's own process, or a Gamelan service) and **where its state lives** (memory, local files, a shared database). Offering every combination is a support burden, so the release names three profiles:
+
+| Profile | Engine | State | Replicas | For |
+|---|---|---|---|---|
+| `standalone` (**default**, decided) | Gamelan **embedded** in the release's JVM (Gamelan's local SDK, same-JVM transport) | local files (or embedded H2) under `WAYANG_STATE_DIR` | 1 | one service that owns everything: a laptop, a VM, one container with a volume. Runs survive a restart. |
+| `cluster` | Gamelan as **its own service** (remote SDK, today's `GAMELAN` target) | Gamelan's: PostgreSQL, Kafka, Redis (its `distributed`/`production` contracts) | N workers | enterprises, microservices, cloud native: the release is a worker and client of a shared engine |
+| `light` | Wayang's reference engine, JDK-only, as today's `STANDALONE`/`SERVICE` | memory | 1 | CLI tools, edge, tests, Studio test runs, anything where a Quarkus runtime is too heavy and losing waiting runs is acceptable |
+
+`standalone` and `cluster` run **the same worker code** (`ReleaseComponents`, the agent, connector and sub-agent wiring, all behind Gamelan's executor SPI). The Wayang worker depends only on Gamelan's `-core` SDK jars; what differs is the transport pair (`gamelan-sdk-client-local` + `gamelan-sdk-executor-local` versus the `-remote` pair) and the persistence and runtime-contract configuration. That is why this is cheap: a different pom and `application.properties`, not a different program. The same bundle runs in any profile; the profile never changes what a workflow means (see COMPOSABLE-PLUGINS-AND-RELEASE-TOPOLOGIES).
+
+Why `standalone` is the default: the largest documented limitation of a generated release today is "runs are lost on restart", and the person who generates a release with no further choices should not meet it in production. The price is Quarkus instead of a plain jar, a bigger image and slower start, and a Quarkus version pinned to what Gamelan is built against (3.32.2 today); `light` stays for those who cannot pay it.
+
+## Operating practice per profile
+
+* **Same operational surface everywhere**: `/healthz` and `/readyz` (ready only when the engine and, in `cluster`, the Gamelan endpoint answer), `doctor`, API key, secrets only as `${secret:NAME}`, the same logs and audit. A profile may add checks, never remove them.
+* **`standalone`**: one writer for the state directory. In Kubernetes: `replicas: 1`, `strategy: Recreate`, a PersistentVolumeClaim for `WAYANG_STATE_DIR`, graceful shutdown that stops taking new runs first. Back up the directory (it holds conversation text and run state: protect it like a database). Not highly available by design; say so in the generated README.
+* **`cluster`**: Gamelan is operated separately (its own docs for PostgreSQL/Kafka/Redis); the release carries only endpoint, API key and tenant. Workers scale horizontally; a worker that waits holds its node, so keep the documented one-replica rule for waiting workflows until Gamelan's re-dispatch is proven for it (docs/RELEASE.md, GAMELAN target).
+* **Moving between profiles**: the bundle and its definitions move unchanged; **in-flight runs do not**. Drain (let waiting runs finish or cancel them), then switch. No run export or import is promised.
+* **Choosing**: at release time, as an option next to the target (`engine: embedded | remote`; `light` is today's `STANDALONE`/`SERVICE`). The artifact differs, so it is not a runtime switch. Studio shows the three profiles with what each gives up.
+
+## What is not known yet (this is why the first step is a spike)
+
+1. **Whether Gamelan's local SDK composes in a generated project.** `gamelan-runtime-standalone` is a full Quarkus application (REST, gRPC, H2, plugin upload), not a library. The local SDK clients call the engine's `WorkflowRunManager` directly, so what a release needs is engine-core, runtime-core and a persistence module on the classpath, as Gamelan's own `offline-agent` profile lists (`gamelan-engine-spi`, `-engine-core`, `-runtime-core`, `-runtime-standalone`, `-sdk-client-local`, `-sdk-executor-local`). Whether that starts without the rest of the standalone runtime, under Quarkus 3.32.2, is unverified.
+2. **Whether runs survive a restart there** with the file store (`gamelan.workflow.persistence.store=file`): a claim from Gamelan's docs, not yet shown from Wayang.
+3. **Whether a waiting node re-attaches** after a restart in the embedded transport as the docs say it does for the remote one.
+4. How much heavier the embedded release is (image size, start time, memory), measured, not guessed.
+
+## Steps
+
+1. **Spike, in CI**: a hand-written pom (not yet generated) that adds the embedded Gamelan modules to the worker, started in the `java` job. Acceptance: start a process that reaches a user task, stop the process, start it again, complete the task, and the run finishes. If that fails, the finding changes this document before anything is generated.
+2. `ReleaseOptions` gets `engine` (`EMBEDDED`/`REMOTE`, only for `GAMELAN`); the pom and `application.properties` templates swap the transport pair and persistence settings; goldens; `ReleaseSmokeGenerator` builds both; the restart test above runs on the generated project.
+3. Make `EMBEDDED` the default for new releases, update `docs/RELEASE.md`, the generated README (HA statement, PVC, backup), the Kubernetes manifest (`Recreate`, PVC) and Studio's release dialog.
+4. `cluster`: keep today's remote mode, add a start-up smoke against a stub Gamelan endpoint (what the release does when the endpoint is missing or slow must be decided: not ready, never crash-looping).
+
+## Decided: `standalone` is the simple release
+
+`standalone` is for the community, demos and a desktop: **one artifact, one command, no other service**. It trades high availability and horizontal scale for simplicity, says so in its README, and is not the enterprise answer. State is **files** under `WAYANG_STATE_DIR` (no extra dependency, and what Gamelan's own `offline-agent` contract requires); H2 only if the spike shows files cannot do it. Simple does not mean unguarded: the floor below holds in every profile.
+
+### The armor floor (every profile, standalone included)
+
+Already true of a generated release today (docs/RELEASE.md): API key on `/v1` and `/metrics`, `/healthz` and `/readyz`, JSON request logs and audit lines without secrets, Prometheus `/metrics`, graceful drain on SIGTERM, W3C `traceparent` correlation, a rate limit, bounded request sizes, secrets only as `${secret:NAME}`, `doctor`. The Gamelan-embedded release must keep every one of these (its HTTP service is the same one).
+
+Missing, and part of "armored" for standalone: **an OpenAPI document** served by the release itself (`GET /v1/openapi.json`, generated from the routes it really has, so it cannot drift), and **OpenTelemetry span export** (off by default, an endpoint setting; today only log correlation exists). Both are small, independent of the engine, and come right after the spike.
+
+## Enterprise: suggestion
+
+Not one enterprise model per piece of infrastructure. The useful question is **which of the three services share a process**; infrastructure (discovery, sidecar, mesh, ingress) is a property of the platform the same artifacts run on, not a mode.
+
+The ecosystem is Wayang (the generated application: workflows, connectors, triggers), Gamelan (durable workflow engine) and Andalus (agent runtime). Each can be in the release's process or a service of its own:
+
+| Topology | Wayang | Gamelan | Andalus (agents) | When |
+|---|---|---|---|---|
+| `standalone` | the release | embedded | in-process (`LlmAgentInvoker`) | community, demo, desktop |
+| `cluster` (**enterprise default**) | N stateless workers | **one shared service** (HA, PostgreSQL) | in the worker | most enterprises: scale the workers, operate one engine |
+| `distributed` | N workers | shared service | **its own service** (`AndalusAgentInvoker` over the network) | agents scale or are governed apart from workflows: GPU pools, a separate team, a separate trust zone |
+
+Why these three and no more: `cluster` is the point where coupling stops costing anything (an agent call is a function call, a failure domain is one pod) while the part that needs HA, the engine, is shared and durable. Decouple Andalus (`distributed`) only when its scaling, ownership or trust differs from the workflow's, because each decoupling adds a network hop, a failure mode and an auth boundary to every agent call. Splitting Wayang itself into several releases (one per bounded workflow) needs no new topology: they are several `cluster` workers on the same engine. `light` stays outside the table (no engine at all).
+
+**`distributed` is blocked upstream today**: Andalus has no implementation of `ExecutionService.startAgent`, the call `AndalusAgentInvoker` makes (docs/architecture/AGENT-AS-TOOL.md). It stays a design target until that exists; nothing in `standalone` or `cluster` depends on it.
+
+### Enterprise production practice (checklist for `cluster` and `distributed`)
+
+* **Platform integration, not Wayang features**: service discovery is the platform's (Kubernetes Service DNS; Consul where used); the release only takes endpoints as configuration and answers probes. A sidecar or mesh does mTLS, retries and traffic policy: the release must be mesh-friendly (plain HTTP behind the proxy, forwards `traceparent`, honours `Retry-After`, no TLS assumptions) and must not implement its own mesh. The optional Console registration (Management Agent, off by default) is orthogonal and never required to run.
+* **Identity**: OIDC/JWT through Numu instead of the single API key, per-caller rate limits and quotas (the per-tenant token budget exists); the API key remains the community mode.
+* **State**: PostgreSQL for the engine and for Wayang's own state (cursors, schedules, memory) instead of files, so any worker can die; Kafka/Redis as Gamelan's `distributed`/`production` contracts require.
+* **Kubernetes**: immutable image by digest, non-root, read-only root filesystem, resource requests and limits, startup/liveness/readiness probes, `PodDisruptionBudget`, `NetworkPolicy`, rollout with `maxUnavailable: 0`, a horizontal autoscaler on engine queue depth or CPU, secrets from the platform (never baked in).
+* **Supply chain**: provenance and verified artifacts already exist for a release (RELEASE-PROVENANCE-RESOLUTION); add an SBOM and signature verification at deploy time.
+* **Observability**: OTLP spans (the same setting as `standalone`), RED metrics, audit stream to the platform's log pipeline, dashboards and alerts shipped as examples.
+* **Operations**: one runbook per topology (upgrade, rollback, backup and restore, drain), and a documented, tested upgrade order (engine before workers).
+
+## What "embedded Gamelan" turns out to mean (read from Gamelan 0.1.1, not run)
+
+* The engine is **`gamelan-engine`**, a heavy Quarkus module (PostgreSQL and Hibernate Reactive, Kafka, Redis, gRPC and OpenTelemetry clients, JWT, fault tolerance). The **file** repositories (`FileWorkflowRunRepository`, history, recovery lease, definitions) and the in-memory ones live in `gamelan-runtime-core`. `gamelan-runtime-standalone` is that engine plus runtime-core, configured as: `gamelan.workflow.persistence.store=file`, `gamelan.executor.transport=LOCAL`, `gamelan.event.publisher.family=local`, `gamelan.scheduler.mode=local`, `gamelan.agent.context.store=file`, `gamelan.runtime.capabilities.contract=offline-agent`, H2 for JDBC, Hibernate Reactive disabled. It is an application, not a library.
+* The local SDK is small (`LocalWorkflowRunClient` calls `WorkflowRunManager` directly; `LocalExecutorRuntime` finds `@Executor` CDI beans in the same JVM). Wayang's worker already depends only on the `-core` SDK jars, so the **client side is a small change**: a local counterpart of `GamelanClients` (today `new GamelanClients(endpoint, apiKey, timeout)` over the remote SDK).
+* The **cost is the engine's dependency weight** in a release that is supposed to be simple, and whether its beans start without the rest of the standalone runtime. Gamelan's `examples/gamelan-test-standalone` is outdated (it names artifacts that no longer exist) and talks to the engine over REST, so it is not a recipe.
+
+Three compositions, to be decided by the spike, in this order of preference:
+
+| | How | For | Against |
+|---|---|---|---|
+| **A. one JVM** | the release is a Quarkus app with `gamelan-engine`, `gamelan-runtime-core`, `gamelan-executor-registry`, the local SDK pair and the worker, configured like the standalone runtime above | the cleanest "one artifact, one process, one command" | heaviest jar; the engine's extension set and config must coexist with the release's; unproven |
+| **B. one artifact, two processes** | a launcher starts Gamelan's standalone runtime on loopback and the release connects with today's **remote** SDK | reuses the only path that already builds and is tested; engine and worker upgrade independently | two JVMs (memory), a lifecycle to supervise, the runtime jar or image must be fetched too |
+| **C. one container, two processes** | same as B packaged as an image with a supervisor | simple for Docker users | not a desktop story; same costs as B |
+
+Recommendation: spike A first because it is the product we want to hand to a person on a desktop; fall back to B if the engine cannot run beside the release's own HTTP service within a reasonable size and start time. Whichever wins, the profile's contract (same API, same armor, runs survive a restart) is the same and the choice stays inside the generated pom and `application.properties`.
+
+## Order of work
+
+1. **Spike for `standalone`** (CI, composition A then B if needed): embedded Gamelan composed into the worker with a hand-written pom; acceptance: a process reaches a user task, the process is stopped and started again, the task is completed and the run finishes. The finding changes this document first if it fails.
+2. `engine: EMBEDDED | REMOTE` in `ReleaseOptions`, templates, goldens, the restart test on the generated project; `EMBEDDED` becomes the default.
+3. The armor gaps: served OpenAPI, OTLP export. Generated README, Kubernetes manifest (`Recreate`, volume) and Studio dialog for `standalone`.
+4. Only then `cluster`: today's remote target made production-grade against the checklist above (stub-Gamelan start-up smoke first).
+5. `distributed` when Andalus can be called as a service.
