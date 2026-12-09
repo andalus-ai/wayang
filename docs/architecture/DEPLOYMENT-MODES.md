@@ -83,9 +83,25 @@ Why these three and no more: `cluster` is the point where coupling stops costing
 * **Observability**: OTLP spans (the same setting as `standalone`), RED metrics, audit stream to the platform's log pipeline, dashboards and alerts shipped as examples.
 * **Operations**: one runbook per topology (upgrade, rollback, backup and restore, drain), and a documented, tested upgrade order (engine before workers).
 
+## What "embedded Gamelan" turns out to mean (read from Gamelan 0.1.1, not run)
+
+* The engine is **`gamelan-engine`**, a heavy Quarkus module (PostgreSQL and Hibernate Reactive, Kafka, Redis, gRPC and OpenTelemetry clients, JWT, fault tolerance). The **file** repositories (`FileWorkflowRunRepository`, history, recovery lease, definitions) and the in-memory ones live in `gamelan-runtime-core`. `gamelan-runtime-standalone` is that engine plus runtime-core, configured as: `gamelan.workflow.persistence.store=file`, `gamelan.executor.transport=LOCAL`, `gamelan.event.publisher.family=local`, `gamelan.scheduler.mode=local`, `gamelan.agent.context.store=file`, `gamelan.runtime.capabilities.contract=offline-agent`, H2 for JDBC, Hibernate Reactive disabled. It is an application, not a library.
+* The local SDK is small (`LocalWorkflowRunClient` calls `WorkflowRunManager` directly; `LocalExecutorRuntime` finds `@Executor` CDI beans in the same JVM). Wayang's worker already depends only on the `-core` SDK jars, so the **client side is a small change**: a local counterpart of `GamelanClients` (today `new GamelanClients(endpoint, apiKey, timeout)` over the remote SDK).
+* The **cost is the engine's dependency weight** in a release that is supposed to be simple, and whether its beans start without the rest of the standalone runtime. Gamelan's `examples/gamelan-test-standalone` is outdated (it names artifacts that no longer exist) and talks to the engine over REST, so it is not a recipe.
+
+Three compositions, to be decided by the spike, in this order of preference:
+
+| | How | For | Against |
+|---|---|---|---|
+| **A. one JVM** | the release is a Quarkus app with `gamelan-engine`, `gamelan-runtime-core`, `gamelan-executor-registry`, the local SDK pair and the worker, configured like the standalone runtime above | the cleanest "one artifact, one process, one command" | heaviest jar; the engine's extension set and config must coexist with the release's; unproven |
+| **B. one artifact, two processes** | a launcher starts Gamelan's standalone runtime on loopback and the release connects with today's **remote** SDK | reuses the only path that already builds and is tested; engine and worker upgrade independently | two JVMs (memory), a lifecycle to supervise, the runtime jar or image must be fetched too |
+| **C. one container, two processes** | same as B packaged as an image with a supervisor | simple for Docker users | not a desktop story; same costs as B |
+
+Recommendation: spike A first because it is the product we want to hand to a person on a desktop; fall back to B if the engine cannot run beside the release's own HTTP service within a reasonable size and start time. Whichever wins, the profile's contract (same API, same armor, runs survive a restart) is the same and the choice stays inside the generated pom and `application.properties`.
+
 ## Order of work
 
-1. **Spike for `standalone`** (CI): embedded Gamelan composed into the worker with a hand-written pom; acceptance: a process reaches a user task, the process is stopped and started again, the task is completed and the run finishes. The finding changes this document first if it fails.
+1. **Spike for `standalone`** (CI, composition A then B if needed): embedded Gamelan composed into the worker with a hand-written pom; acceptance: a process reaches a user task, the process is stopped and started again, the task is completed and the run finishes. The finding changes this document first if it fails.
 2. `engine: EMBEDDED | REMOTE` in `ReleaseOptions`, templates, goldens, the restart test on the generated project; `EMBEDDED` becomes the default.
 3. The armor gaps: served OpenAPI, OTLP export. Generated README, Kubernetes manifest (`Recreate`, volume) and Studio dialog for `standalone`.
 4. Only then `cluster`: today's remote target made production-grade against the checklist above (stub-Gamelan start-up smoke first).
