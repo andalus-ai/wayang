@@ -13,6 +13,7 @@ public final class InMemoryTenantKnowledgeSchemaApprovalPolicyStore implements T
     private final int capacity;
     private final Map<String, List<KnowledgeSchemaApprovalPolicyVersion>> versions = new HashMap<>();
     private final Map<String, Integer> active = new HashMap<>();
+    private final Map<String, Long> generations = new HashMap<>();
 
     public InMemoryTenantKnowledgeSchemaApprovalPolicyStore() { this(10_000); }
 
@@ -27,14 +28,18 @@ public final class InMemoryTenantKnowledgeSchemaApprovalPolicyStore implements T
         String tenant = required(tenantId, "tenantId");
         Integer current = active.get(tenant);
         if (current != null) return find(tenant, current).orElseThrow();
-        return createNext(tenant, defaults, Set.of(), actor, "Initial tenant approval policy", at);
+        return createNext(tenant, defaults, Set.of(), actor, "Initial tenant approval policy", at, generations.getOrDefault(tenant, 0L));
     }
 
     @Override
     public synchronized KnowledgeSchemaApprovalPolicyVersion createNext(String tenantId,
-            KnowledgeSchemaApprovalPolicy policy, Set<String> eligibleApprovers, String actor, String reason, Instant at) {
+            KnowledgeSchemaApprovalPolicy policy, Set<String> eligibleApprovers, String actor, String reason, Instant at, long expectedGeneration) {
         String tenant = required(tenantId, "tenantId");
         if (policy == null) throw new RagException("approval policy is required");
+        long currentGeneration = generations.getOrDefault(tenant, 0L);
+        if (expectedGeneration != currentGeneration) {
+            throw new RagException("approval policy generation is stale; reload tenant policy state and retry");
+        }
         List<KnowledgeSchemaApprovalPolicyVersion> current = versions.getOrDefault(tenant, List.of());
         if (versions.values().stream().mapToInt(List::size).sum() >= capacity) {
             throw new RagException("approval policy store capacity exceeded");
@@ -47,7 +52,16 @@ public final class InMemoryTenantKnowledgeSchemaApprovalPolicyStore implements T
         updated.add(revision);
         versions.put(tenant, List.copyOf(updated));
         active.put(tenant, next);
+        generations.put(tenant, currentGeneration + 1);
         return revision;
+    }
+
+    @Override
+    public synchronized KnowledgeSchemaApprovalPolicyState state(String tenantId) {
+        String tenant = required(tenantId, "tenantId");
+        Integer version = active.get(tenant);
+        KnowledgeSchemaApprovalPolicyVersion policy = version == null ? null : find(tenant, version).orElseThrow();
+        return new KnowledgeSchemaApprovalPolicyState(tenant, generations.getOrDefault(tenant, 0L), policy);
     }
 
     @Override

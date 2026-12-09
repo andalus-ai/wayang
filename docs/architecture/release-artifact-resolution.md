@@ -128,8 +128,8 @@ Providers are discovered through Java `ServiceLoader` using
 `DefinitionRequirementExtractorProvider`. Each provider has a stable ID and
 contributes extractors keyed by canonical definition `apiVersion`. Duplicate
 provider IDs, duplicate apiVersion ownership, null contributions, and missing
-extractors fail closed. Current built-in process, decision, agent, pipeline,
-and skill formats have explicit built-in registrations. Extension definition
+extractors fail closed. Process, decision, agent, pipeline, and skill formats are contributed by
+providers packaged with their owning domain modules. Extension definition
 types must contribute their own extractor; the resolver does not guess a
 universal `nodes` or `elements` shape for unknown types.
 
@@ -145,7 +145,9 @@ the shared dependency resolver.
 The API server composes a single immutable
 `DefinitionRequirementExtractorRegistry` when it creates a
 `ReleaseService`. The default constructor discovers service providers once
-through the configured class loader and adds the platform's built-in provider.
+through the configured class loader. The registry itself contains no domain
+built-ins; it is populated only by provider artifacts present on the runtime
+classpath.
 Embedded deployments and tests may inject an explicit registry alongside the
 capability-pack and engine-adapter registries.
 
@@ -155,8 +157,46 @@ for the lifetime of the service and gives tests and embedded hosts a way to
 compose a deliberately restricted trusted set. A missing extractor remains a
 fail-closed release error.
 
-The SPI remains in API core as a neutral contract. Domain modules contribute
-providers through their own `META-INF/services` entries when they are packaged
-as independent capability modules. This lifecycle change does not add hard
-dependencies from API core to optional domain modules, preserving profile-based
-runtime composition.
+The SPI lives in the dependency-light `wayang-definition-spi` module, below
+the domain modules in the dependency graph. Process, DMN, Agent/Skill, and
+Integration modules each contribute a provider through their own
+`META-INF/services` entry. API core consumes the SPI through the runtime
+composition but has no reverse dependency on the domain modules. A generated
+runtime that omits a domain module also omits its provider; definitions owned
+by that module then fail closed as unsupported. The common structural helper
+lives beside the contract, while each provider owns its canonical apiVersion
+and extraction policy.
+
+
+## Domain provider packaging (M1.6.3.6)
+
+The extractor contract, provider contract, immutable registry, and small
+structured-document helper are packaged in `wayang-definition-spi`. This
+module has no dependency on API core, runtime, or any domain implementation.
+That placement avoids a dependency cycle: domain modules can implement the
+SPI, while the API service can consume it through the composed runtime.
+
+The current provider ownership is explicit:
+
+- `wayang-business-process`: `wayang.process/v1`, including legacy
+  `elements[].type` references;
+- `wayang-dmn`: `wayang.decision/v1`;
+- `wayang-agent`: `wayang.agent/v1` and `wayang.skill/v1`;
+- `wayang-integration`: `wayang.integration.pipeline/v1`.
+
+Each module owns its service descriptor and provider implementation. The
+registry no longer appends a central built-in provider. Discovery therefore
+reflects the actual runtime classpath, which is important for generated
+minimal-profile artifacts and third-party capability packs. The runtime test
+suite verifies that the standard runtime composition discovers all five
+currently packaged definition families and does not invent extractors for
+unknown apiVersions.
+
+The earlier M1.6.3.4 `ComponentLockfileTest` failure was a test-fixture
+regression, not a parser defect: the failing workflow commit
+`041b7fa1c3661b057967aa9880a90610af0a8ec3` supplied
+`requires.runtimeComponents` without the required per-definition provenance.
+The fixture on the current main branch includes that attribution. Runtime
+component roots must remain exactly equal to the union of per-definition
+`componentRoots`; relaxing that invariant would reintroduce an untrusted
+dependency path.

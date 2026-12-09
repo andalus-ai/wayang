@@ -10,10 +10,9 @@ import org.junit.jupiter.api.Test;
 
 class DefinitionRequirementExtractorRegistryTest {
     @Test
-    void builtInProcessExtractorOwnsLegacyAndTypedNodeInterpretation() {
-        var registry = DefinitionRequirementExtractorRegistry.fromProviders(
-                List.of(DefinitionRequirementExtractorRegistry.builtins()));
-        var extracted = registry.require("wayang.process/v1").extract(Map.of(
+    void providerOwnsTypedAndLegacyNodeInterpretation() {
+        var registry = DefinitionRequirementExtractorRegistry.fromProviders(List.of(new TestProvider("test.process")));
+        var extracted = registry.require("acme.process/v1").extract(Map.of(
                 "nodes", List.of(Map.of("typeId", "acme.storage/read")),
                 "elements", List.of(Map.of("type", "SERVICE_TASK"))));
         assertEquals(List.of(
@@ -23,10 +22,8 @@ class DefinitionRequirementExtractorRegistryTest {
 
     @Test
     void duplicateApiVersionOwnershipIsRejected() {
-        var first = provider("first", "acme.invoice/v1");
-        var second = provider("second", "acme.invoice/v1");
-        assertThrows(IllegalStateException.class,
-                () -> DefinitionRequirementExtractorRegistry.fromProviders(List.of(first, second)));
+        assertThrows(IllegalStateException.class, () -> DefinitionRequirementExtractorRegistry.fromProviders(
+                List.of(new TestProvider("test.process.one"), new TestProvider("test.process.two"))));
     }
 
     @Test
@@ -35,15 +32,12 @@ class DefinitionRequirementExtractorRegistryTest {
         assertThrows(IllegalArgumentException.class, () -> registry.require("acme.invoice/v1"));
     }
 
-    private static DefinitionRequirementExtractorProvider provider(String id, String apiVersion) {
-        return new DefinitionRequirementExtractorProvider() {
-            @Override public String id() { return id; }
-            @Override public List<DefinitionRequirementExtractor> extractors() {
-                return List.of(new DefinitionRequirementExtractor() {
-                    @Override public String apiVersion() { return apiVersion; }
-                    @Override public Extraction extract(Map<String, Object> document) { return new Extraction(List.of()); }
-                });
-            }
-        };
+    private static final class TestProvider implements DefinitionRequirementExtractorProvider {
+        private final String id;
+        private TestProvider(String id) { this.id = id; }
+        @Override public String id() { return id; }
+        @Override public List<DefinitionRequirementExtractor> extractors() {
+            return List.of(new StructuredDefinitionRequirementExtractor("acme.process/v1", true, true) {});
+        }
     }
 }

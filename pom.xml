@@ -10,6 +10,7 @@
     <description>Low-code agentic factory, BPMN, EIP and DMN platform on top of Andalus (agents) and Gamelan (durable workflows)</description>
     <modules>
         <module>wayang-bom</module>
+        <module>wayang-definition-spi</module>
         <module>wayang-expression</module>
         <module>wayang-cel</module>
         <module>wayang-dmn</module>

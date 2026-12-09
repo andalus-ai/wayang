@@ -8,10 +8,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.ServiceLoader;
 
-/**
- * Immutable registry for domain-owned definition requirement extraction.
- * Exactly one trusted extractor must own each apiVersion used in a release.
- */
+/** Immutable registry; each definition apiVersion must have exactly one trusted owner. */
 public final class DefinitionRequirementExtractorRegistry {
     private final Map<String, DefinitionRequirementExtractor> byApiVersion;
 
@@ -58,7 +55,6 @@ public final class DefinitionRequirementExtractorRegistry {
         List<DefinitionRequirementExtractorProvider> providers = new ArrayList<>();
         ServiceLoader.load(DefinitionRequirementExtractorProvider.class, Objects.requireNonNull(loader, "classLoader"))
                 .forEach(providers::add);
-        providers.add(builtins());
         return fromProviders(providers);
     }
 
@@ -68,52 +64,5 @@ public final class DefinitionRequirementExtractorRegistry {
             throw new IllegalArgumentException("No trusted domain requirement extractor is installed for definition type '" + apiVersion + "'");
         }
         return extractor;
-    }
-
-    /** Built-in extractors explicitly own each current Wayang document family. */
-    public static DefinitionRequirementExtractorProvider builtins() {
-        return new DefinitionRequirementExtractorProvider() {
-            @Override public String id() { return "wayang.builtin-definition-extractors"; }
-            @Override public List<DefinitionRequirementExtractor> extractors() {
-                return List.of(
-                        structured("wayang.process/v1", true),
-                        structured("wayang.decision/v1", false),
-                        structured("wayang.agent/v1", false),
-                        structured("wayang.integration.pipeline/v1", false),
-                        structured("wayang.skill/v1", false));
-            }
-        };
-    }
-
-    private static DefinitionRequirementExtractor structured(String apiVersion, boolean legacyProcess) {
-        return new DefinitionRequirementExtractor() {
-            @Override public String apiVersion() { return apiVersion; }
-            @Override public Extraction extract(Map<String, Object> document) {
-                List<NodeReference> result = new ArrayList<>();
-                collect(document.get("nodes"), result, false, true);
-                collect(document.get("elements"), result, legacyProcess, legacyProcess);
-                return new Extraction(result);
-            }
-            private void collect(Object raw, List<NodeReference> result, boolean acceptLegacyType, boolean strict) {
-                if (raw == null) return;
-                if (!(raw instanceof List<?> values)) {
-                    if (strict) throw new IllegalArgumentException("Definition '" + apiVersion + "' node collection must be an array");
-                    return;
-                }
-                for (Object item : values) {
-                    if (!(item instanceof Map<?, ?> node)) {
-                        if (strict) throw new IllegalArgumentException("Definition '" + apiVersion + "' node entry must be an object");
-                        continue;
-                    }
-                    Object typeId = node.get("typeId");
-                    Object legacyType = acceptLegacyType ? node.get("type") : null;
-                    if (typeId instanceof String id && !id.isBlank()) result.add(new NodeReference(id, null));
-                    else if (legacyType instanceof String type && !type.isBlank()) result.add(new NodeReference(null, type));
-                    else if (typeId != null || legacyType != null || (acceptLegacyType && strict)) {
-                        throw new IllegalArgumentException("Definition '" + apiVersion + "' contains an invalid node identifier");
-                    }
-                }
-            }
-        };
     }
 }

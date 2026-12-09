@@ -51,10 +51,16 @@ class JdbcTenantKnowledgeSchemaApprovalPolicyStoreTest {
         assertEquals(firstPolicy.digest(), firstRequest.approvalPolicyDigest());
 
         var secondPolicy = policies.createNext(tenant, new KnowledgeSchemaApprovalPolicy(1, Duration.ofDays(2)),
-                Set.of("eligible-reviewer"), "tenant-admin", "restrict approval actors", NOW);
+                Set.of("eligible-reviewer"), "tenant-admin", "restrict approval actors", NOW, 1);
+        assertEquals(2, policies.state(tenant).generation());
+        assertThrows(RuntimeException.class, () -> policies.createNext(tenant,
+                new KnowledgeSchemaApprovalPolicy(1, Duration.ofDays(2)), Set.of(), "stale-admin",
+                "stale policy edit", NOW, 1));
+        assertEquals(2, policies.history(tenant, 10).size());
         assertEquals(2, secondPolicy.version());
         var restarted = new JdbcTenantKnowledgeSchemaApprovalPolicyStore(dataSource);
         assertEquals(secondPolicy, restarted.active(tenant).orElseThrow());
+        assertEquals(2, restarted.state(tenant).generation());
         assertEquals(2, restarted.history(tenant, 10).size());
 
         var secondRequest = service.request(tenant, "tenant.graph", "1.0", "author",
