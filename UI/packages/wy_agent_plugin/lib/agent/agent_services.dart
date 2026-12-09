@@ -3,6 +3,8 @@
 library;
 
 import 'agent_tool_form.dart';
+import 'agent_persona_form.dart';
+import 'agent_guardrails_form.dart';
 import 'tool_suggestion.dart';
 
 const agentRedactKinds = ['email', 'phone', 'card'];
@@ -387,6 +389,14 @@ AgentToolForm uniqueTool(AgentToolForm t, List<AgentToolForm> existing) {
     config: t.config,
     needsApproval: t.needsApproval,
   );
+}
+
+/// A reusable tool and the definition it was collected from.
+class ReusableTool {
+  const ReusableTool(this.source, this.tool);
+
+  final String source;
+  final AgentToolForm tool;
 }
 
 /// The tools of [docs] (source label to document), one entry per distinct name+type, at most [limit]. Tools without a name or type are skipped.
