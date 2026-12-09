@@ -138,3 +138,25 @@ capability-pack, engine-adapter, and component registries remain the sole
 authorities for exact versions and profile-aware runtime closure. Domain
 extractors therefore cannot introduce arbitrary runtime components or bypass
 the shared dependency resolver.
+
+
+## Extractor registry lifecycle (M1.6.3.5)
+
+The API server composes a single immutable
+`DefinitionRequirementExtractorRegistry` when it creates a
+`ReleaseService`. The default constructor discovers service providers once
+through the configured class loader and adds the platform's built-in provider.
+Embedded deployments and tests may inject an explicit registry alongside the
+capability-pack and engine-adapter registries.
+
+A release plan and a release build use the same composed registry; they do not
+rediscover providers per request. This makes provider visibility deterministic
+for the lifetime of the service and gives tests and embedded hosts a way to
+compose a deliberately restricted trusted set. A missing extractor remains a
+fail-closed release error.
+
+The SPI remains in API core as a neutral contract. Domain modules contribute
+providers through their own `META-INF/services` entries when they are packaged
+as independent capability modules. This lifecycle change does not add hard
+dependencies from API core to optional domain modules, preserving profile-based
+runtime composition.
