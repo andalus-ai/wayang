@@ -261,7 +261,7 @@ public final class Publisher {
             f.put("src/main/resources/wayang/typed-definitions.json",
                     Json.write(typedDocument).getBytes(StandardCharsets.UTF_8));
         }
-        f.put("src/main/resources/wayang/release-manifest.json", releaseManifest(bundle, o, componentLock, dependencyGraph, artifactLock, used, secrets).getBytes(StandardCharsets.UTF_8));
+        f.put("src/main/resources/wayang/release-manifest.json", releaseManifest(bundle, o, componentLock, dependencyGraph, artifactLock, used, secrets, f).getBytes(StandardCharsets.UTF_8));
         return new Project(f, List.copyOf(processes), componentLock.componentIds(), List.copyOf(used), agents, secrets, List.copyOf(notes));
     }
 
@@ -289,7 +289,7 @@ public final class Publisher {
      */
     private static String releaseManifest(ReleaseBundle bundle, ReleaseOptions options,
             ComponentLockfile.Result componentLock, ProjectDependencyGraph.Result dependencyGraph,
-            ReleaseArtifactLockfile.Result artifactLock, Set<String> connectors, List<String> secretRefs) {
+            ReleaseArtifactLockfile.Result artifactLock, Set<String> connectors, List<String> secretRefs, Map<String, byte[]> releaseFiles) {
         Map<String, Object> manifest = new LinkedHashMap<>();
         manifest.put("format", "wayang.release-manifest");
         manifest.put("formatVersion", 1);
@@ -339,6 +339,17 @@ public final class Publisher {
                 "componentLockSha256", componentLock.sha256(),
                 "projectDependencyGraphSha256", dependencyGraph.sha256(),
                 "artifactLockSha256", artifactLock.sha256()));
+        Map<String, String> fileDigests = new TreeMap<>();
+        Map.of("wayang/bundle.json", "src/main/resources/wayang/bundle.json",
+                "wayang/component-lock.json", "src/main/resources/wayang/component-lock.json",
+                "wayang/project-dependency-graph.json", "src/main/resources/wayang/project-dependency-graph.json",
+                "wayang/artifact-lock.json", "src/main/resources/wayang/artifact-lock.json")
+                .forEach((resource, path) -> {
+                    byte[] bytes = releaseFiles.get(path);
+                    if (bytes == null) throw new IllegalStateException("Release integrity input is missing: " + path);
+                    fileDigests.put(resource, sha256(bytes));
+                });
+        manifest.put("files", fileDigests);
         Map<String, Object> unresolved = new LinkedHashMap<>();
         if (bundle.provenance() == null) {
             unresolved.put("tenantAndProjectIds", "not-carried-by-legacy-wayang.workspace/v1");
@@ -365,6 +376,14 @@ public final class Publisher {
         }
         if (value instanceof List<?> list) return list.stream().map(Publisher::canonicalManifest).toList();
         return value;
+    }
+
+    private static String sha256(byte[] value) {
+        try {
+            return java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(value));
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 is unavailable", e);
+        }
     }
 
     private static String sha256(String value) {
