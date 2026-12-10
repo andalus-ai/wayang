@@ -1,12 +1,10 @@
 package tech.kayys.wayang.rest;
 
-import java.nio.file.Path;
 import java.time.Clock;
 
 import jakarta.inject.Inject;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.POST;
-import jakarta.ws.rs.Path as JaxrsPath;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.MediaType;
@@ -19,7 +17,7 @@ import tech.kayys.wayang.store.jdbc.JdbcPlatformAuditStore;
 import tech.kayys.wayang.store.jdbc.JdbcReleaseArchiveLedgerInventory;
 
 /** Platform-operator-only, audited, bounded and read-only release archive reconciliation. */
-@JaxrsPath("/api/v1/platform/release-archives")
+@jakarta.ws.rs.Path("/api/v1/platform/release-archives")
 @Consumes(MediaType.APPLICATION_JSON)
 @Produces(MediaType.APPLICATION_JSON)
 @Blocking
@@ -63,7 +61,7 @@ public class PlatformArchiveReconciliationResource {
         return service.reconcile(principal.userId(), limits, () -> {
             var ledger = new JdbcReleaseArchiveLedgerInventory(dataSource).scan(
                     limits.maxObjects(), limits.maxReferences());
-            var filesystem = new FileSystemReleaseArchiveInventory(Path.of(releases.archiveDirectory),
+            var filesystem = new FileSystemReleaseArchiveInventory(java.nio.file.Path.of(releases.archiveDirectory),
                     new FileSystemReleaseArchiveInventory.Limits(limits.maxEntries(), limits.maxBytes(),
                             limits.maxBytes())).scan();
             return ReleaseArchiveReconciliationCoordinator.reconcile(ledger, filesystem);
