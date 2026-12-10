@@ -59,13 +59,15 @@ public final class FileSystemReleaseArchiveInventory {
         List<Finding> findings = new ArrayList<>();
         ScanState state = new ScanState(findings);
         if (!Files.exists(root, LinkOption.NOFOLLOW_LINKS)) {
-            return new Report(true, 0, 0, findings);
+            findings.add(new Finding(".", Classification.UNEXPECTED_ENTRY, null, null, 0,
+                    "Archive root does not exist; filesystem inventory is unavailable"));
+            return new Report(false, 0, 0, findings);
         }
         try {
             if (Files.isSymbolicLink(root) || !Files.isDirectory(root, LinkOption.NOFOLLOW_LINKS)) {
                 findings.add(new Finding(".", Classification.UNEXPECTED_ENTRY, null, null, 0,
                         "Archive root is not a non-symbolic directory"));
-                return new Report(true, 1, 0, findings);
+                return new Report(false, 1, 0, findings);
             }
             Files.walkFileTree(root, new SimpleFileVisitor<>() {
                 @Override
@@ -97,6 +99,7 @@ public final class FileSystemReleaseArchiveInventory {
 
                 @Override
                 public FileVisitResult visitFileFailed(Path file, IOException failure) {
+                    state.complete = false;
                     addUnexpected(file, "Entry could not be inspected: " + failure.getClass().getSimpleName());
                     return FileVisitResult.CONTINUE;
                 }
