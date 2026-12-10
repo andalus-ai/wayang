@@ -5,6 +5,10 @@ import static org.junit.jupiter.api.Assertions.*;
 import java.sql.PreparedStatement;
 import java.time.Instant;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
 import org.junit.jupiter.api.Test;
 
@@ -50,6 +54,58 @@ class JdbcReleaseArchiveGcStoreTest {
         assertFalse(store.releaseClaim(digest, claim.token()));
         assertTrue(store.listClaims(100).stream().anyMatch(item -> item.archiveSha256().equals(digest)
                 && item.state() == JdbcReleaseArchiveGcStore.State.QUARANTINED));
+    }
+
+    @Test
+    void concurrentClaimAndRetainCannotBothSucceed() throws Exception {
+        var dataSource = dataSource();
+        if (dataSource == null) return;
+        JdbcSchema.apply(dataSource);
+        String digest = digest();
+        long old = Instant.parse("2025-01-01T00:00:00Z").toEpochMilli();
+        try (var connection = dataSource.getConnection();
+                var insert = connection.prepareStatement("""
+                        INSERT INTO wayang_release_archive_object (archive_sha256, created_ms)
+                        VALUES (?, ?) ON CONFLICT (archive_sha256) DO NOTHING
+                        """)) {
+            insert.setString(1, digest);
+            insert.setLong(2, old);
+            insert.executeUpdate();
+        }
+
+        var gc = new JdbcReleaseArchiveGcStore(dataSource);
+        var writer = new JdbcReleaseRecordStore(dataSource);
+        var record = new tech.kayys.wayang.api.project.ReleaseRecord(
+                "tenant-gc-race", "project-gc-race", "release-" + UUID.randomUUID(),
+                "gc-race-app", "1.0.0", "4".repeat(64), digest, null, "5".repeat(64),
+                null, null, null, "gc-race-test", Instant.now());
+        Instant cutoff = Instant.parse("2026-01-01T00:00:00Z");
+        var start = new CountDownLatch(1);
+        try (ExecutorService executor = Executors.newFixedThreadPool(2)) {
+            Future<java.util.Optional<JdbcReleaseArchiveGcStore.Claim>> claim = executor.submit(() -> {
+                start.await();
+                return gc.claim(digest, cutoff, "gc-race-test", Instant.now());
+            });
+            Future<Boolean> retained = executor.submit(() -> {
+                start.await();
+                try {
+                    writer.save(record, java.util.List.of());
+                    return true;
+                } catch (IllegalStateException gcWon) {
+                    return false;
+                }
+            });
+            start.countDown();
+            boolean claimed = claim.get().isPresent();
+            boolean retainedSuccessfully = retained.get();
+            assertNotEquals(claimed, retainedSuccessfully,
+                    "exactly one of GC claim or release retention must win the object-row lock");
+            if (claimed) {
+                assertTrue(writer.get(record.tenantId(), record.projectId(), record.releaseId()).isEmpty());
+            } else {
+                assertTrue(gc.listClaims(10).stream().noneMatch(item -> item.archiveSha256().equals(digest)));
+            }
+        }
     }
 
     @Test
