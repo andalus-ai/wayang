@@ -190,7 +190,10 @@ public final class ReleaseService {
         try {
             Profile profile = Profile.parse(o.profile());
             ComponentRegistry components = ComponentRegistry.standard(profile, Extensions.load(profile));
-            ReleaseProvenanceResolver.resolve(bundle, api, capabilityPacks, nodeDescriptors, engineAdapters, components, requirementExtractors);
+            DefinitionRequirementExtractorRegistry profileExtractors = requirementExtractors.forProfileFeatures(
+                    profile.features().stream().map(feature -> feature.name().toLowerCase(Locale.ROOT))
+                            .collect(java.util.stream.Collectors.toUnmodifiableSet()));
+            ReleaseProvenanceResolver.resolve(bundle, api, capabilityPacks, nodeDescriptors, engineAdapters, components, profileExtractors);
             workspace.refreshIntegrity(bundle);
         } catch (IllegalArgumentException e) {
             throw ApiException.badRequest("Release extension provenance resolution failed: " + e.getMessage());

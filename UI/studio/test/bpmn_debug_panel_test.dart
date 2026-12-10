@@ -5,11 +5,11 @@ import 'package:wayang_studio/features/api/api_client.dart';
 import 'package:wayang_studio/features/runs/run_events.dart';
 import 'package:wayang_studio/features/runs/test_run.dart';
 import 'package:wayang_studio/features/studio/wayang_repository.dart';
-import 'package:wayang_studio/features/bpmn/debug_panel.dart';
+import 'package:wy_bpmn_plugin/widgets/debug_panel.dart';
 import 'package:wayang_studio/features/runs/runs_screen.dart'
     show runDetailProvider, runEventsProvider;
 import 'package:wayang_studio/models/wayang.dart';
-import 'package:wayang_studio/providers/bpmn_provider.dart';
+import 'package:wy_bpmn_plugin/provider/bpmn_provider.dart';
 
 void main() {
   const run = RunView(

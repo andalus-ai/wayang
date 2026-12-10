@@ -2,7 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/painting.dart' show Color;
 
-import '../../wds_bpmn/models/bpmn.dart';
+import 'bpmn.dart';
+import 'node_geometry.dart';
 import 'bpmn_canvas.dart';
 import 'selection.dart';
 

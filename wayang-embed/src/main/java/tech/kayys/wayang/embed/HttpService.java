@@ -65,7 +65,8 @@ public final class HttpService implements AutoCloseable {
     private java.util.function.Consumer<String> logger; // nullable: no log
     private java.time.Duration grace = java.time.Duration.ofSeconds(20);
     private RateLimiter limiter; // nullable: no limit
-    private static final java.util.regex.Pattern TRACEPARENT = java.util.regex.Pattern.compile("00-([0-9a-f]{32})-[0-9a-f]{16}-[0-9a-f]{2}");
+    private OtlpTraces tracer; // nullable: no trace export
+    private static final java.util.regex.Pattern TRACEPARENT = java.util.regex.Pattern.compile("00-([0-9a-f]{32})-([0-9a-f]{16})-[0-9a-f]{2}");
     private static final java.util.regex.Pattern REQUEST_ID = java.util.regex.Pattern.compile("[A-Za-z0-9._-]{1,64}");
 
     /** @param apiKey null or blank means no authentication (loopback only) */
@@ -78,6 +79,12 @@ public final class HttpService implements AutoCloseable {
             throw new IllegalStateException("Refusing to listen on " + bind.getAddress().getHostAddress()
                     + " without an API key: set WAYANG_API_KEY (or WAYANG_BIND=127.0.0.1 to keep it local)");
         }
+    }
+
+    /** Exports one span per request (not the probes) to an OpenTelemetry collector; see {@link OtlpTraces}. Closed with the service. */
+    HttpService withTracing(OtlpTraces t) {
+        this.tracer = t;
+        return this;
     }
 
     /** Serves the release's webhook routes under {@code /hooks/<id>} and starts its poll loops. Call before {@link #start()}. */
@@ -203,6 +210,9 @@ public final class HttpService implements AutoCloseable {
         if (pool != null) {
             pool.shutdownNow();
         }
+        if (tracer != null) {
+            tracer.close(); // after the last request has been recorded
+        }
     }
 
     // ------------------------------------------------------------------ routing
@@ -222,6 +232,9 @@ public final class HttpService implements AutoCloseable {
         java.util.regex.Matcher tm = tp == null ? null : TRACEPARENT.matcher(tp);
         if (tm != null && tm.matches() && !tm.group(1).equals("0".repeat(32))) {
             ex.setAttribute("traceId", tm.group(1)); // W3C trace context: correlate logs with the caller's trace
+            if (!tm.group(2).equals("0".repeat(16))) {
+                ex.setAttribute("parentSpanId", tm.group(2));
+            }
         }
         try {
             if (draining && (path.startsWith("/v1/") || path.startsWith("/hooks/"))) {
@@ -283,6 +296,11 @@ public final class HttpService implements AutoCloseable {
             ex.close();
             inFlight.decrementAndGet();
             metrics.record(ServiceMetrics.route(path), m, status, took);
+            if (tracer != null && !path.equals("/healthz") && !path.equals("/readyz") && !path.equals("/metrics")) {
+                long end = OtlpTraces.epochNanos(java.time.Instant.now());
+                tracer.record((String) ex.getAttribute("traceId"), (String) ex.getAttribute("parentSpanId"),
+                        ServiceMetrics.knownMethod(m) ? m : "_OTHER", spanRoute(path), status, end - took, end, rid);
+            }
             if (!path.equals("/healthz") && !path.equals("/readyz") && !path.equals("/metrics")) {
                 Map<String, Object> f = new LinkedHashMap<>();
                 f.put("requestId", rid);
@@ -736,6 +754,40 @@ public final class HttpService implements AutoCloseable {
      * {@code /v1/tasks/<token>/complete} becomes {@code /v1/tasks/{token}/complete} and {@code /hooks/<name>} becomes
      * {@code /hooks/{hook}}. Anything else is kept, cut to 200 characters.
      */
+    /** The route template of a path for traces: ids and tokens never appear, so the set of values is bounded. */
+    static String spanRoute(String path) {
+        String[] seg = path.split("/", -1);
+        if (path.startsWith("/hooks/")) {
+            return "/hooks/{id}";
+        }
+        if (seg.length >= 3 && seg[1].equals("v1")) {
+            String a = seg[2];
+            boolean idd = seg.length >= 4;
+            String tail = seg.length >= 5 ? "/" + seg[4] : "";
+            switch (a) {
+                case "runs", "files" -> {
+                    return idd ? "/v1/" + a + "/{id}" + (a.equals("runs") && tail.equals("/cancel") ? tail : "") : "/v1/" + a;
+                }
+                case "agents" -> {
+                    return idd ? "/v1/agents/{id}" + (tail.equals("/chat") ? tail : "") : "/v1/agents";
+                }
+                case "processes" -> {
+                    return idd ? "/v1/processes/{id}" + (tail.equals("/runs") ? tail : "") : "/v1/processes";
+                }
+                case "tasks" -> {
+                    return idd ? "/v1/tasks/{token}" + (tail.equals("/complete") ? tail : "") : "/v1/tasks";
+                }
+                case "release", "triggers", "ratings", "openapi.json" -> {
+                    return seg.length == 3 ? "/v1/" + a : "/v1/other";
+                }
+                default -> {
+                    return "/v1/other";
+                }
+            }
+        }
+        return "/other";
+    }
+
     static String logPath(String path) {
         String p = path;
         if (p.startsWith("/v1/tasks/")) {

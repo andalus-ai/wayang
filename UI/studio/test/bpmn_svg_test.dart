@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:wayang_studio/features/bpmn/diagram_svg.dart';
-import '../../packages/wds_bpmn/lib/bpmn.dart';
+import 'package:wy_bpmn_plugin/diagram_svg.dart';
+import 'package:wy_bpmn_plugin/bpmn.dart';
 
 void main() {
   notesInSvgTests();

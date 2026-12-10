@@ -3,9 +3,9 @@ import 'dart:ui';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wayang_studio/features/api/api_client.dart';
 import 'package:wayang_studio/features/studio/wayang_repository.dart';
-import 'package:wayang_studio/features/bpmn/auto_layout.dart';
-import '../../packages/wds_bpmn/lib/bpmn.dart';
-import 'package:wayang_studio/providers/bpmn_provider.dart';
+import 'package:wy_bpmn_plugin/auto_layout.dart';
+import 'package:wy_bpmn_plugin/bpmn.dart';
+import 'package:wy_bpmn_plugin/provider/bpmn_provider.dart';
 
 BpmnDiagram _chain() {
   var d = BpmnDiagram.empty;
