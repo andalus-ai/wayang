@@ -190,3 +190,10 @@ The PostgreSQL adapter now provides a durable claim protocol for one content-add
 - The claim store can list bounded recovery work.
 
 **Safety boundary:** this increment does not move or delete archive bytes, does not expose an operator endpoint, and does not schedule GC. `markQuarantined` is a ledger transition that must only be called after a storage adapter has confirmed a no-replace quarantine move. Final reference checks immediately before quarantine, storage conditional-move semantics, crash recovery, audit events and eventual deletion remain separate required steps. No reconciliation report is deletion authorization.
+
+
+## M1.10.9c — Audited operator controls
+
+The bounded platform-operator preview, claim and recovery-listing routes are specified in [RELEASE-ARCHIVE-GC-OPERATIONS.md](RELEASE-ARCHIVE-GC-OPERATIONS.md). They reuse the explicit platform subject allowlist and append-only platform audit stream. Preview is read-only; claim creation does not move archive bytes; recovery listing does not mutate claims.
+
+Quarantine execution is not exposed as an HTTP action. The quarantine coordinator still needs to be integrated into a worker with corresponding audit events before automation is enabled. No delete action is introduced.
