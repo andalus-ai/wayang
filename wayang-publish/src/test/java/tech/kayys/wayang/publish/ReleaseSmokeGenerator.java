@@ -108,7 +108,9 @@ class ReleaseSmokeGenerator {
         Path root = Path.of(System.getProperty("wayang.release.smoke.dir"));
         String version = System.getProperty("wayang.release.smoke.version", "0.0.1");
         var o = new ReleaseOptions(ReleaseOptions.Target.GAMELAN, "com.acme", "smoke-gamelan-plain", "1.0.0", "com.acme.smoke", version, 8080);
-        var project = Publisher.generate(ReleaseTemplatesTest.variantBundle("plain"), o);
+        // The test bundles carry "deadbeef" as their workspace digest; a release verifies a 64-hex one at start (ReleaseIntegrity), so give it one.
+        String bundle = ReleaseTemplatesTest.variantBundle("plain").replace("\"deadbeef\"", "\"" + "ab".repeat(32) + "\"");
+        var project = Publisher.generate(bundle, o);
         Path dir = root.resolve("gamelan-plain");
         for (Map.Entry<String, byte[]> f : project.files().entrySet()) {
             Path file = dir.resolve(f.getKey()).normalize();
