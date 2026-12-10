@@ -12,6 +12,7 @@ on:
     paths:
       - ".github/workflows/gamelan-release-e2e.yml"
       - ".github/scripts/e2e-gamelan-release.sh"
+      - "wayang-publish/src/test/java/tech/kayys/wayang/publish/ReleaseSmokeGenerator.java"
 permissions:
   contents: read
 jobs:
