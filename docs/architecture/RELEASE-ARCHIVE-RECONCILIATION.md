@@ -190,3 +190,12 @@ The PostgreSQL adapter now provides a durable claim protocol for one content-add
 - The claim store can list bounded recovery work.
 
 **Safety boundary:** this increment does not move or delete archive bytes, does not expose an operator endpoint, and does not schedule GC. `markQuarantined` is a ledger transition that must only be called after a storage adapter has confirmed a no-replace quarantine move. Final reference checks immediately before quarantine, storage conditional-move semantics, crash recovery, audit events and eventual deletion remain separate required steps. No reconciliation report is deletion authorization.
+
+
+## M1.10.9b — Quarantine protocol (implementation proposed)
+
+The implementation proposal is documented in [RELEASE-ARCHIVE-QUARANTINE.md](RELEASE-ARCHIVE-QUARANTINE.md). It adds a JDBC coordinator that holds the archive-object row lock while checking the active claim token, rechecking all archive owner references, invoking the storage operation and transitioning the claim to QUARANTINED in the same database transaction.
+
+The filesystem primitive uses atomic hard-link creation as a no-replace operation, verifies SHA-256 at both names and removes the active name only after the quarantine name is verified. This deliberately permits a recoverable two-name crash window. Recovery must reuse the same durable claim token and inspect both names. Hard links require a same-filesystem quarantine directory; this is not a portable object-store contract.
+
+The proposal has no scheduler, HTTP endpoint, audit workflow or deletion path. It has not yet been verified by CI or a PostgreSQL-backed concurrency test. A filesystem adapter must be invoked only with a trusted source-relative path and a storage root protected from untrusted concurrent mutation.
