@@ -110,6 +110,11 @@ void main() {
       find.byKey(const ValueKey('agent-starter-template-customer-support')),
     );
     await tester.pumpAndSettle();
+    expect(find.text('Replace current instructions?'), findsOneWidget);
+    await tester.tap(
+      find.byKey(const ValueKey('apply-agent-starter-template')),
+    );
+    await tester.pumpAndSettle();
 
     final draft = jsonDecode(controller.text) as Map<String, dynamic>;
     expect(draft['id'], 'existing-agent');
