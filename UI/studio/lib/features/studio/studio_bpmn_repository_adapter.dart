@@ -1,9 +1,9 @@
 import 'package:wy_bpmn_plugin/bpmn.dart';
 import 'package:wy_bpmn_plugin/bpmn_repository.dart';
-import 'package:wy_bpmn_plugin/bpmn_mapper.dart';
 import 'package:wy_schema/wy_schema.dart';
 
 import 'wayang_repository.dart';
+import '../api/api_client.dart';
 
 /// Studio composition adapter: translates the feature-owned BPMN port to the
 /// Studio repository and its API/schema types.
