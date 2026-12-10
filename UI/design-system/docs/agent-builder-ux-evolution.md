@@ -432,3 +432,24 @@ coordination layer. Conflict resolution against a concurrently changed server
 revision, undo/redo, and shared structured validation presentation remain
 follow-up work. Basic, Visual and Pro still need to consume this same session
 when the Agent Blueprint workspace is introduced.
+
+
+## 16. AB1.4 Basic workspace starter flow
+
+The guided Behavior section now offers a collapsed **Start with a template**
+entry point for common starting goals: customer support, research and internal
+knowledge assistance. Selecting a starter fills only the persona and system
+instruction fields. It deliberately preserves the agent identity, model,
+tools, skills, memory, connector configuration, runtime settings and unknown
+JSON fields.
+
+The templates are editable starting points, not installed skills, connected
+services, verified policies or claims about runtime capabilities. They do not
+automatically add tools or knowledge sources. Users must explicitly configure
+and authorize those capabilities in the Capabilities section, then validate
+and test the agent.
+
+This first AB1.4 slice reduces the blank-page problem without inventing model
+catalog, knowledge-ingestion or connection semantics that are not yet exposed
+by authoritative contracts. Model selection, first-run connection guidance,
+and a test-before-publish guided journey remain follow-up increments.
