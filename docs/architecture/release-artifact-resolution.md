@@ -202,8 +202,28 @@ component roots must remain exactly equal to the union of per-definition
 dependency path.
 
 
-## Descriptor-owned runtime roots in the shared resolver (M1.6.3.7)
+## Profile-scoped definition providers (M1.6.3.7)
 
-The shared WorkspaceReleaseDependencyResolver is the final authority for the target profile's runtime-component closure. It always adds NodeDescriptor.requiredRuntimeComponents for every resolved node, alongside engine-adapter roots and any additional roots explicitly supplied by trusted domain metadata. Callers cannot accidentally omit a node's runtime requirements by passing an empty supplemental-root collection.
+The extractor SPI remains independent of the runtime's `Profile` type. Each
+domain provider may declare the profile feature names required to interpret its
+definition family. The base Process/BPMN provider declares no optional feature;
+DMN declares `dmn`, Agent/Skill declares `agent`, and Integration Pipeline
+declares `eip`.
 
-Blank supplemental roots are rejected instead of silently discarded. The resolver passes the complete set through ComponentRegistry, which validates profile availability, exact transitive dependency versions, and cycles while producing deterministic dependency-first output. A regression test covers a node-owned root with its own transitive dependency, independent of the engine adapter's root.
+The service composes the complete trusted provider registry once. For each
+release plan/build it derives an immutable profile-scoped view from the selected
+target profile and passes that view into provenance resolution. This preserves
+one-time provider discovery while ensuring the selected deployment profile
+cannot resolve definitions owned by disabled domain features. For example,
+Automation can resolve Process and Decision definitions but not Agent or
+Integration Pipeline definitions; Integration can resolve Process and
+Integration Pipeline definitions but not Decision or Agent definitions.
+Agentic can resolve Process, Agent/Skill and Integration Pipeline definitions.
+Full enables all currently packaged families.
+
+This is a release-time compatibility gate, not a claim that the Maven runtime
+has become component-minimal. The current `wayang-runtime` POM still brings
+all four domain modules transitively. Physical artifact pruning remains a
+separate packaging/runtime modularization task; the profile-scoped registry
+prevents a release from accepting a definition whose owning feature is disabled
+even while running on the full Studio/server classpath.

@@ -15,17 +15,12 @@ import 'diagram_svg.dart';
 import 'guides.dart';
 import 'minimap.dart';
 import 'selection.dart';
+import 'node_geometry.dart';
 import 'shortcuts_help.dart';
 
 const double kLaneHeaderWidth = 120;
 const double kBpmnCanvasWidth = 3200;
 const double kDefaultLaneHeight = 220;
-
-Size bpmnNodeSize(BpmnElementType type) {
-  if (type.isEvent) return const Size(52, 52);
-  if (type.isGateway) return const Size(52, 52);
-  return const Size(176, 78);
-}
 
 Color bpmnNodeColor(BpmnElementType type) {
   if (type == BpmnElementType.startEvent) return AppColors.success;

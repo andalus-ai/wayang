@@ -15,13 +15,17 @@ import java.util.concurrent.atomic.LongAdder;
 final class ServiceMetrics {
 
     static final double[] BUCKETS = {0.01, 0.05, 0.1, 0.5, 1, 5, 30, 120};
-    private static final Set<String> V1 = Set.of("release", "files", "triggers", "ratings", "agents", "processes", "runs", "tasks");
+    private static final Set<String> V1 = Set.of("release", "files", "triggers", "ratings", "agents", "processes", "runs", "tasks", "openapi.json");
     private static final Set<String> METHODS = Set.of("GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS");
 
     private final long startNanos = System.nanoTime();
     private final Map<String, LongAdder> requests = new ConcurrentHashMap<>();
     private final Map<String, LongAdder[]> buckets = new ConcurrentHashMap<>(); // route -> one adder per bucket, plus +Inf
     private final Map<String, LongAdder> nanos = new ConcurrentHashMap<>();
+
+    static boolean knownMethod(String m) {
+        return METHODS.contains(m);
+    }
 
     /** The bounded route label for a request path. */
     static String route(String path) {
@@ -35,7 +39,7 @@ final class ServiceMetrics {
             String seg = path.substring(4);
             int slash = seg.indexOf('/');
             seg = slash < 0 ? seg : seg.substring(0, slash);
-            return V1.contains(seg) ? "v1_" + seg : "v1_other";
+            return V1.contains(seg) ? "v1_" + seg.replace(".json", "") : "v1_other";
         }
         return "other";
     }

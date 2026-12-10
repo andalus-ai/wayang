@@ -14,7 +14,7 @@ import 'features/mcp/studio_mcp_host.dart';
 /// Keep this list as the single composition point for capability-owned host
 /// contracts. Plugins define interfaces and DTOs; Studio owns these adapters
 /// and supplies them in the ProviderScope that contains the application UI.
-List<Override> studioHostOverrides({
+studioHostOverrides({
   void Function()? onCapturedErrorReported,
 }) =>
     [
