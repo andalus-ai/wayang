@@ -57,6 +57,56 @@ class JdbcReleaseArchiveGcStoreTest {
     }
 
     @Test
+    void previewReturnsOnlyOldUnreferencedUnclaimedObjects() throws Exception {
+        var dataSource = dataSource();
+        if (dataSource == null) return;
+        JdbcSchema.apply(dataSource);
+        String eligible = digest();
+        String referenced = digest();
+        String tooNew = digest();
+        String alreadyClaimed = digest();
+        long old = Instant.parse("2025-01-01T00:00:00Z").toEpochMilli();
+        long recent = Instant.parse("2026-12-09T00:00:00Z").toEpochMilli();
+        try (var connection = dataSource.getConnection();
+                var insert = connection.prepareStatement("""
+                        INSERT INTO wayang_release_archive_object (archive_sha256, created_ms)
+                        VALUES (?, ?) ON CONFLICT (archive_sha256) DO NOTHING
+                        """)) {
+            for (String digest : java.util.List.of(eligible, referenced, alreadyClaimed)) {
+                insert.setString(1, digest);
+                insert.setLong(2, old);
+                insert.addBatch();
+            }
+            insert.setString(1, tooNew);
+            insert.setLong(2, recent);
+            insert.addBatch();
+            insert.executeBatch();
+        }
+        try (var connection = dataSource.getConnection();
+                var reference = connection.prepareStatement("""
+                        INSERT INTO wayang_release_archive_reference
+                            (owner_type, owner_id, archive_sha256, created_ms)
+                        VALUES ('preview-test', ?, ?, ?)
+                        ON CONFLICT DO NOTHING
+                        """)) {
+            reference.setString(1, UUID.randomUUID().toString());
+            reference.setString(2, referenced);
+            reference.setLong(3, old);
+            reference.executeUpdate();
+        }
+        var store = new JdbcReleaseArchiveGcStore(dataSource);
+        Instant cutoff = Instant.parse("2026-01-01T00:00:00Z");
+        assertTrue(store.claim(alreadyClaimed, cutoff, "preview-test", Instant.now()).isPresent());
+
+        var candidates = store.previewCandidates(cutoff, 100);
+        assertTrue(candidates.stream().anyMatch(candidate -> candidate.archiveSha256().equals(eligible)));
+        assertFalse(candidates.stream().anyMatch(candidate -> candidate.archiveSha256().equals(referenced)));
+        assertFalse(candidates.stream().anyMatch(candidate -> candidate.archiveSha256().equals(tooNew)));
+        assertFalse(candidates.stream().anyMatch(candidate -> candidate.archiveSha256().equals(alreadyClaimed)));
+        assertThrows(IllegalArgumentException.class, () -> store.previewCandidates(cutoff, 1_001));
+    }
+
+    @Test
     void concurrentClaimAndRetainCannotBothSucceed() throws Exception {
         var dataSource = dataSource();
         if (dataSource == null) return;
