@@ -313,6 +313,27 @@ public final class JdbcReleaseRecordStore implements ReleaseRecordStore {
             statement.setString(1, archiveSha256);
             statement.executeUpdate();
         }
+        // Serialize retain with GC claim creation on the same object row. If GC wins, this
+        // transaction must fail rather than resurrecting a claimed/quarantined object.
+        try (PreparedStatement lock = connection.prepareStatement("""
+                SELECT archive_sha256 FROM wayang_release_archive_object
+                WHERE archive_sha256 = ? FOR UPDATE
+                """)) {
+            lock.setString(1, archiveSha256);
+            try (ResultSet rs = lock.executeQuery()) {
+                if (!rs.next()) throw new IllegalStateException("Release archive ledger object disappeared");
+            }
+        }
+        try (PreparedStatement claim = connection.prepareStatement("""
+                SELECT 1 FROM wayang_release_archive_gc_claim WHERE archive_sha256 = ?
+                """)) {
+            claim.setString(1, archiveSha256);
+            try (ResultSet rs = claim.executeQuery()) {
+                if (rs.next()) {
+                    throw new IllegalStateException("Release archive is claimed for garbage collection");
+                }
+            }
+        }
         String referenceSql = """
                 INSERT INTO wayang_release_archive_reference (owner_type, owner_id, archive_sha256, created_ms)
                 VALUES (?, ?, ?, (extract(epoch from clock_timestamp()) * 1000)::bigint)
