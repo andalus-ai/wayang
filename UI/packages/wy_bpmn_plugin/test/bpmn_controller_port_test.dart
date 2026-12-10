@@ -13,7 +13,7 @@ class _FakeBpmnRepository implements BpmnRepositoryPort {
   @override
   Future<BpmnDiagram> loadDiagram(String id) async {
     loads++;
-    return BpmnDiagram.empty.copyWith(id: id);
+    return BpmnDiagram(id: id);
   }
 
   @override
