@@ -39,6 +39,17 @@ void main() {
       expect(session.revision, 2);
     });
 
+    test('save response cannot replace a reloaded version of same definition', () {
+      session.load(id: 'support', text: '{"name":"Old"}', revision: 1);
+      final submitted = session.snapshot();
+      session.load(id: 'support', text: '{"name":"Reloaded"}', revision: 2);
+
+      expect(session.markSaved(submitted, revision: 3), isFalse);
+      expect(session.revision, 2);
+      expect(session.baseline, '{"name":"Reloaded"}');
+      expect(session.isDirty, isFalse);
+    });
+
     test('validation snapshot becomes stale after an edit', () {
       session.load(id: 'support', text: '{}', revision: 1);
       final validated = session.snapshot();
