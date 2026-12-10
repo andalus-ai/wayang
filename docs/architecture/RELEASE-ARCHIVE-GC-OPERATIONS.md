@@ -13,7 +13,7 @@ All routes are protected by the existing `PlatformOperatorAuthorizer` subject al
 | `POST /api/v1/platform/release-archives/gc/preview?graceBeforeMs=...&limit=...` | Dry-run candidate preview; default limit 100, maximum 1,000. Does not create claims or mutate storage. |
 | `POST /api/v1/platform/release-archives/gc/claims/{digest}?graceBeforeMs=...` | Attempts one durable UUID-fenced claim. No bytes are moved. |
 | `GET /api/v1/platform/release-archives/gc/claims?limit=...` | Bounded recovery inventory of CLAIMED and QUARANTINED claims. |
-| `POST /api/v1/platform/release-archives/gc/claims/{digest}/quarantine?claimToken=...` | Explicit platform-operator quarantine action, fenced by the durable claim UUID. The filesystem path is derived server-side from the digest. |
+| `POST /api/v1/platform/release-archives/gc/claims/{digest}/quarantine` (JSON body: `{"claimToken":"..."}`) | Explicit platform-operator quarantine action, fenced by the durable claim UUID. The filesystem path is derived server-side from the digest. |
 
 The caller supplies an explicit epoch-millisecond grace cutoff. The preview query selects only archive objects older than or equal to that cutoff, with no row in the complete archive-reference table and no existing GC claim. It is an observation, not a reservation: the subsequent claim operation repeats the eligibility check under the archive-object row lock.
 
