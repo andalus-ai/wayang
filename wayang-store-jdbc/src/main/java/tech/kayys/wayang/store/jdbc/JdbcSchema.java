@@ -23,6 +23,7 @@ public final class JdbcSchema {
             "/wayang/schema-knowledge-schema-approval-policy.sql",
             "/wayang/schema-agent-package-artifacts.sql",
             "/wayang/schema-release-archives.sql",
+            "/wayang/schema-release-archive-gc.sql",
             "/wayang/schema-platform-audit.sql");
 
     private JdbcSchema() {
