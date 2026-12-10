@@ -28,7 +28,10 @@ class PlatformArchiveReconciliationServiceTest {
     }
 
     private static PlatformArchiveReconciliationCoordinator.Report emptyReport() {
-        return new PlatformArchiveReconciliationCoordinator.Report(true, 3, 4, 5, 6, List.of());
+        return new PlatformArchiveReconciliationCoordinator.Report(true, 3, 4, 5, 6,
+                List.of(new ReleaseArchiveReconciliationCoordinator.Finding(
+                        ReleaseArchiveReconciliationCoordinator.Classification.REFERENCED_MISSING,
+                        "a".repeat(64), null, null, null, "missing")));
     }
 
     @Test
@@ -46,6 +49,8 @@ class PlatformArchiveReconciliationServiceTest {
         assertEquals(2, audit.events.size());
         assertEquals(PlatformAuditEvent.Outcome.SUCCEEDED, audit.events.get(1).outcome());
         assertEquals(audit.events.get(0).operationId(), audit.events.get(1).operationId());
+        assertEquals(Map.of("REFERENCED_MISSING", 1L), report.classificationCounts());
+        assertEquals(report.classificationCounts(), audit.events.get(1).classificationCounts());
     }
 
     @Test
