@@ -36,6 +36,7 @@ class AgentPackageReleaseDependencyResolverTest {
             @Override public int releaseOwner(String ownerType, String ownerId) { throw new UnsupportedOperationException(); }
             @Override public List<ArtifactReference> findUnreferenced(int limit) { return List.of(); }
             @Override public List<ArtifactReference> findUnreferencedBefore(Instant before, int limit) { return List.of(); }
+            @Override public Optional<DigestLifecycle> findDigestLifecycle(String sha256) { return Optional.empty(); }
         };
     }
 

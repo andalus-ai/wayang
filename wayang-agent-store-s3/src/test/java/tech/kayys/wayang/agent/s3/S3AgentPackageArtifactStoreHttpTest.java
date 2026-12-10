@@ -167,7 +167,8 @@ class S3AgentPackageArtifactStoreHttpTest {
                 exchange.sendResponseHeaders(404, -1);
             } else {
                 exchange.getResponseHeaders().set("Content-Length", Integer.toString(value.length));
-                exchange.sendResponseHeaders(200, -1);
+                // S3 HeadObject must expose the stored object size.
+                exchange.sendResponseHeaders(200, value.length);
             }
             exchange.close();
             return;
