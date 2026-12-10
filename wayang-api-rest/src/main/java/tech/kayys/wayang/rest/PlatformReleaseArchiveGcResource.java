@@ -3,7 +3,6 @@ package tech.kayys.wayang.rest;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.UUID;
-import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -101,8 +100,8 @@ public class PlatformReleaseArchiveGcResource {
         }
         var dataSource = beans.jdbc();
         var service = new PlatformReleaseArchiveGcQuarantineService(dataSource,
-                new JdbcPlatformAuditStore(dataSource), Path.of(releases.archiveDirectory),
-                Path.of(releases.archiveQuarantineDirectory), clock);
+                new JdbcPlatformAuditStore(dataSource), java.nio.file.Path.of(releases.archiveDirectory),
+                java.nio.file.Path.of(releases.archiveQuarantineDirectory), clock);
         var outcome = service.quarantine(principal.userId(), digest, token);
         return new QuarantineResult(outcome.name(), outcome == tech.kayys.wayang.store.jdbc.JdbcReleaseArchiveQuarantineCoordinator.Outcome.QUARANTINED);
     }
