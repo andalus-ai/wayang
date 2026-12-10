@@ -457,6 +457,10 @@ public final class HttpService implements AutoCloseable {
             out.put("agents", new java.util.ArrayList<>(rt.agentIds()));
             out.putAll(identity());
             send(ex, 200, out);
+        } else if (p.length == 1 && p[0].equals("openapi.json")) {
+            only(ex, m, "GET");
+            send(ex, 200, OpenApi.build(rt.bundle().name(), rt.bundle().sha256(), rt.processIds(), rt.agentIds(), rt.connector("file-put") != null,
+                    triggers != null));
         } else if (p.length >= 1 && p[0].equals("files") && p.length <= 2) {
             files(ex, m, p);
         } else if (p.length == 1 && p[0].equals("triggers")) {

@@ -67,6 +67,7 @@ carried. Vault, cloud (`aws.`, `gcp.`, `azure.`) and `file.` secret names are no
 
 ```
 GET  /healthz   GET /readyz            probes, no auth (readyz: 503 while a required secret is missing; counts only)
+GET  /v1/openapi.json                  the OpenAPI 3.0 description of this release (needs the API key): its own process and agent ids as enums, file and webhook routes only if it serves them; a test fails when a documented route stops existing
 GET  /v1/release                       project, processes + versions, agents, bundle hash, missing secret names, and the release identity (target, Wayang version, components, connectors, component/artifact lock digests) for an inventory such as the Console's
 POST /v1/processes/{id}/runs           {"input": {...}}  -> 201 with the run (maybe WAITING with a task token)
 GET  /v1/runs[?processId=&limit=]      GET /v1/runs/{id}      POST /v1/runs/{id}/cancel
