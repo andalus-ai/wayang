@@ -14,6 +14,7 @@ import tech.kayys.wayang.agent.AgentInvoker;
 import tech.kayys.wayang.agent.AgentSpec;
 import tech.kayys.wayang.dmn.DecisionModel;
 import tech.kayys.wayang.embed.ReleaseBundle;
+import tech.kayys.wayang.embed.ReleaseIntegrity;
 import tech.kayys.wayang.embed.ReleaseDefinitions;
 import tech.kayys.wayang.embed.ReleaseSecrets;
 import tech.kayys.wayang.runtime.ConfigResolver;
@@ -37,6 +38,7 @@ public class ReleaseWiring implements WayangComponents {
     @PostConstruct
     void init() {
         Function<String, String> env = System::getenv;
+        ReleaseIntegrity.verify(ReleaseWiring.class.getClassLoader());
         try (var in = ReleaseWiring.class.getResourceAsStream("/wayang/bundle.json")) {
             if (in == null) {
                 throw new IllegalStateException("The release bundle is missing from the jar");

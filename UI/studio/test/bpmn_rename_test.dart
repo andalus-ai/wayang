@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:wayang_studio/features/api/api_client.dart';
 import 'package:wayang_studio/features/studio/wayang_repository.dart';
 import 'package:wy_bpmn_plugin/bpmn.dart';
+import 'package:wy_bpmn_plugin/provider/bpmn_controller.dart';
 import 'package:wy_bpmn_plugin/provider/bpmn_provider.dart';
 
 BpmnController _controller() => BpmnController(

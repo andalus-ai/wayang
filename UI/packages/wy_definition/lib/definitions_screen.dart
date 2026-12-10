@@ -8,6 +8,7 @@ import '../../../studio/lib/features/api/api_client.dart';
 import '../../wy_schema/lib/definitions/definition/definition_kind.dart';
 import '../../wy_schema/lib/definitions/definition/validation_item.dart';
 import 'definition_edit.dart';
+import 'definition_draft_session.dart';
 
 import '../../../studio/lib/features/mapper/pipeline_builder.dart';
 import '../../wy_schema/lib/definitions/agent_builder.dart';
@@ -23,13 +24,14 @@ class DefinitionsScreen extends ConsumerStatefulWidget {
 }
 
 class _DefinitionsScreenState extends ConsumerState<DefinitionsScreen> {
-  String? _id;
-  int? _revision;
-  final _text = TextEditingController();
+  final _session = DefinitionDraftSession();
+  String? get _id => _session.definitionId;
+  set _id(String? value) => _session.definitionId = value;
+  int? get _revision => _session.revision;
+  set _revision(int? value) => _session.revision = value;
+  TextEditingController get _text => _session.controller;
   bool _loading = false;
   bool _busy = false; // validate / save / publish in flight
-  String _baseline =
-      ''; // the text as loaded or last saved; differs => unsaved edits
   String _query = '';
   bool _visualBuilder = true;
   AgentWorkspaceMode _agentWorkspaceMode = AgentWorkspaceMode.basic;
@@ -48,12 +50,12 @@ class _DefinitionsScreenState extends ConsumerState<DefinitionsScreen> {
       setState(() {}); // the dirty marker and the guards read the text
   }
 
-  bool get _dirty => definitionDirty(_id, _text.text, _baseline);
+  bool get _dirty => _session.isDirty;
 
   @override
   void dispose() {
     _text.removeListener(_edited);
-    _text.dispose();
+    _session.dispose();
     super.dispose();
   }
 
@@ -77,9 +79,11 @@ class _DefinitionsScreenState extends ConsumerState<DefinitionsScreen> {
       final d = await ref
           .read(repositoryProvider)
           .loadForEditing(widget.kind, id);
-      _revision = d.isDraft ? d.revision : null;
-      _text.text = const JsonEncoder.withIndent('  ').convert(d.document);
-      _baseline = _text.text;
+      _session.load(
+        id: id,
+        text: const JsonEncoder.withIndent('  ').convert(d.document),
+        revision: d.isDraft ? d.revision : null,
+      );
       setState(() => _loading = false);
     } catch (e) {
       setState(() {
@@ -98,10 +102,11 @@ class _DefinitionsScreenState extends ConsumerState<DefinitionsScreen> {
   Future<void> _validate() async {
     final doc = _doc();
     if (doc == null || _busy) return;
+    final validating = _session.snapshot();
     setState(() => _busy = true);
     try {
       final r = await ref.read(repositoryProvider).validate(widget.kind, doc);
-      if (!mounted) return;
+      if (!mounted || !_session.isCurrent(validating)) return;
       setState(() {
         _items = r.items;
         _error = null;
@@ -118,14 +123,13 @@ class _DefinitionsScreenState extends ConsumerState<DefinitionsScreen> {
     final doc = _doc();
     final id = _id;
     if (doc == null || id == null || _busy) return false;
-    final saving = _text.text;
+    final saving = _session.snapshot();
     setState(() => _busy = true);
     try {
       final saved = await ref
           .read(repositoryProvider)
           .saveDraft(widget.kind, id, doc, revision: _revision);
-      _revision = saved.revision;
-      _baseline = saving; // edits typed while the save ran stay unsaved
+      _session.markSaved(saving, revision: saved.revision);
       ref.invalidate(definitionsProvider(widget.kind));
       if (mounted) {
         setState(() {
@@ -220,9 +224,11 @@ class _DefinitionsScreenState extends ConsumerState<DefinitionsScreen> {
       _items = const [];
       _info = null;
       _error = null;
-      _baseline = ''; // a new document is unsaved until it is saved
-      _text.text = const JsonEncoder.withIndent('  ')
-          .convert(newDefinitionTemplate(widget.kind, _id!));
+      _session.startNew(
+        id: id,
+        text: const JsonEncoder.withIndent('  ')
+            .convert(newDefinitionTemplate(widget.kind, id)),
+      );
     });
   }
 

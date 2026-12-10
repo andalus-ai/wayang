@@ -10,6 +10,7 @@ import java.util.Map;
 import tech.kayys.wayang.embed.Cli;
 import tech.kayys.wayang.embed.EmbeddedRuntime;
 import tech.kayys.wayang.embed.ReleaseBundle;
+import tech.kayys.wayang.embed.ReleaseIntegrity;
 import tech.kayys.wayang.embed.ReleaseSecrets;
 import tech.kayys.wayang.embed.ReleaseTriggers;
 import tech.kayys.wayang.runtime.ServiceHandler;
@@ -26,6 +27,7 @@ public final class App {
 
     public static void main(String[] args) throws IOException {
         java.util.function.Function<String, String> env = System::getenv;
+        ReleaseIntegrity.verify(App.class.getClassLoader());
         String json;
         try (InputStream in = App.class.getResourceAsStream("/wayang/bundle.json")) {
             if (in == null) {
