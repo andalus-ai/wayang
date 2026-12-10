@@ -85,10 +85,10 @@ public class PlatformReleaseArchiveGcResource {
 
     @POST
     @Path("/claims/{digest}/quarantine")
-    public QuarantineResult quarantine(@PathParam("digest") String digest,
-            @QueryParam("claimToken") String claimToken) {
+    public QuarantineResult quarantine(@PathParam("digest") String digest, QuarantineRequest request) {
         Principal principal = principals.current();
         authorizer.require(principal);
+        String claimToken = request == null ? null : request.claimToken();
         if (claimToken == null || claimToken.isBlank()) {
             throw ApiException.badRequest("claimToken is required");
         }
@@ -107,6 +107,7 @@ public class PlatformReleaseArchiveGcResource {
         return new QuarantineResult(outcome.name(), outcome == tech.kayys.wayang.store.jdbc.JdbcReleaseArchiveQuarantineCoordinator.Outcome.QUARANTINED);
     }
 
+    public record QuarantineRequest(String claimToken) { }
     public record QuarantineResult(String outcome, boolean quarantined) { }
 
     @GET
