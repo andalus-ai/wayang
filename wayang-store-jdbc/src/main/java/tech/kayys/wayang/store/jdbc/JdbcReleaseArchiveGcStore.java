@@ -77,7 +77,7 @@ public final class JdbcReleaseArchiveGcStore {
             } catch (SQLException | RuntimeException failure) {
                 rollback(connection, failure);
                 if (failure instanceof RuntimeException runtime) throw runtime;
-                throw failure("claim", failure);
+                throw failure("claim", (SQLException) failure); // the multi-catch variable is typed Exception; only an SQLException is left here
             }
         } catch (SQLException failure) {
             throw failure("claim", failure);
