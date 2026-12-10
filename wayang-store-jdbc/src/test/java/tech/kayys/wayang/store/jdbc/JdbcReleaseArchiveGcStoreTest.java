@@ -11,6 +11,12 @@ import org.junit.jupiter.api.Test;
 /** PostgreSQL integration tests; skipped unless WAYANG_TEST_JDBC_URL is configured. */
 class JdbcReleaseArchiveGcStoreTest {
 
+    private static String digest() throws Exception {
+        return java.util.HexFormat.of().formatHex(
+                java.security.MessageDigest.getInstance("SHA-256")
+                        .digest(UUID.randomUUID().toString().getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+    }
+
     private static JdbcWaitRegistryIT.DriverManagerDataSource dataSource() {
         String url = System.getenv("WAYANG_TEST_JDBC_URL");
         return url == null || url.isBlank() ? null : new JdbcWaitRegistryIT.DriverManagerDataSource(url);
@@ -21,7 +27,7 @@ class JdbcReleaseArchiveGcStoreTest {
         var dataSource = dataSource();
         if (dataSource == null) return;
         JdbcSchema.apply(dataSource);
-        String digest = "d".repeat(64);
+        String digest = digest();
         long old = Instant.parse("2025-01-01T00:00:00Z").toEpochMilli();
         try (var connection = dataSource.getConnection();
                 PreparedStatement insert = connection.prepareStatement("""
@@ -51,9 +57,9 @@ class JdbcReleaseArchiveGcStoreTest {
         var dataSource = dataSource();
         if (dataSource == null) return;
         JdbcSchema.apply(dataSource);
-        String referenced = "e".repeat(64);
-        String tooNew = "f".repeat(64);
-        String claimed = "1".repeat(64);
+        String referenced = digest();
+        String tooNew = digest();
+        String claimed = digest();
         long old = Instant.parse("2025-01-01T00:00:00Z").toEpochMilli();
         long recent = Instant.parse("2026-12-09T00:00:00Z").toEpochMilli();
         try (var connection = dataSource.getConnection()) {
