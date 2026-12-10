@@ -406,3 +406,28 @@ The initial Agent Workspace foundation slice is implemented in the existing defi
 - The existing save, validate, test-run, publish, dirty-state and unsaved-change lifecycle remains owned by the existing definition editor.
 
 This is deliberately a first shell increment, not completion of the full Agent Workspace information architecture. Destination navigation, shared draft/session abstraction, dedicated Basic flows and the Agent Blueprint canvas remain subsequent work. Do not mark AB1 complete based on this slice.
+
+
+## 15. AB1.3 shared draft session implementation
+
+The definition editor now delegates editable text, definition identity, draft
+revision and persisted baseline to `DefinitionDraftSession`. Every authoring
+surface receives the same session-owned `TextEditingController`; no workspace
+should create a second canonical document.
+
+The session captures immutable snapshots for asynchronous operations:
+
+- Saving acknowledges the exact submitted text and returned server revision.
+  Edits made while the request is in flight remain dirty.
+- A save response for a different currently-open definition cannot replace its
+  baseline or revision.
+- Validation results are applied only when the visible draft still matches the
+  validated snapshot; stale results are discarded.
+- Loading an existing definition establishes its baseline; creating a new one
+  starts dirty with no server revision.
+
+This is the first shared-state foundation, not yet a full multi-workspace
+coordination layer. Conflict resolution against a concurrently changed server
+revision, undo/redo, and shared structured validation presentation remain
+follow-up work. Basic, Visual and Pro still need to consume this same session
+when the Agent Blueprint workspace is introduced.
