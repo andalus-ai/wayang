@@ -136,7 +136,7 @@ class KnowledgeSchemaApprovalServiceTest {
 
         var revision = policies.createNext("tenant-a",
                 new KnowledgeSchemaApprovalPolicy(1, java.time.Duration.ofDays(7)),
-                Set.of("reviewer-approved"), "tenant-admin", "restrict eligible reviewers", NOW);
+                Set.of("reviewer-approved"), "tenant-admin", "restrict eligible reviewers", NOW, 1L);
         assertEquals(2, revision.version());
         assertNotEquals(first.approvalPolicyDigest(), revision.digest());
 
