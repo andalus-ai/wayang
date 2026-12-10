@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import '../models/bpmn_clip.dart';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -24,17 +26,6 @@ const double bpmnGrid = 20;
 
 /// Whether dragging snaps nodes to the grid.
 final bpmnSnapProvider = StateProvider<bool>((ref) => false);
-
-/// Nodes (with the flows that run between them) copied from a diagram, ready to paste into this or another process. Kept in memory
-/// only: it is not written to the system clipboard and is gone when Studio closes.
-class BpmnClip {
-  const BpmnClip(this.nodes, this.flows);
-
-  final List<BpmnNode> nodes;
-  final List<BpmnFlow> flows;
-
-  bool get isEmpty => nodes.isEmpty;
-}
 
 /// What Ctrl+C / Ctrl+X last copied. Survives switching processes, which is what makes copying between processes work.
 final bpmnClipboardProvider = StateProvider<BpmnClip?>((ref) => null);
