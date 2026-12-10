@@ -162,3 +162,16 @@ This increment does not yet wire the store into an endpoint or provide audit que
 
 
 The first CI attempt caught a Java type-inference issue in the JDBC adapter's multi-catch rollback path (`Exception` inferred for the union type). The adapter now distinguishes `SQLException` from runtime failures before wrapping/rethrowing; a fresh CI run is required to verify the correction. The initial attempt did not complete a Wayang JDBC module build successfully.
+
+
+## Audited platform reconciliation endpoint (M1.10.8c.3)
+
+The REST API exposes `POST /api/v1/platform/release-archives/reconcile` for platform operators only. The authenticated principal is resolved first and must match the deployment-owned `wayang.platform.operator-subjects` allowlist; tenant ADMIN is not sufficient. Authorization happens before JDBC or filesystem inventory construction.
+
+The request accepts optional bounds: `maxObjects` (default 10,000; maximum 100,000), `maxReferences` (default 50,000; maximum 500,000), `maxEntries` (default 100,000; maximum 1,000,000), and `maxBytes` (default is capped by the configured release archive maximum; maximum 1 GiB). The per-object and total filesystem byte bounds both use `maxBytes`.
+
+The response contains only aggregate totals and non-zero classification counts. It does not return tenant IDs, owner IDs, archive digests, relative paths, absolute paths or archive bytes. An incomplete scan is explicitly returned as `complete=false`; it is never represented as a clean inventory.
+
+The orchestration appends a durable platform-scope `STARTED` event before invoking the inventory supplier. If that append fails, neither inventory is opened. A `COMPLETED` event is appended for both successful (including bounded/incomplete) scans and failed scans. Failure codes are fixed bounded identifiers; exception messages and paths are not written to the audit record. If completion auditing fails, the endpoint fails closed and does not return the report. The endpoint is read-only: it does not repair, move or delete files or modify ledger ownership.
+
+Production use requires `wayang.store=jdbc`, a configured PostgreSQL datasource, the platform audit schema installed by `JdbcSchema.apply`, a persistent archive directory, and an explicit operator subject allowlist. This endpoint is an observational report, not deletion authorization.
