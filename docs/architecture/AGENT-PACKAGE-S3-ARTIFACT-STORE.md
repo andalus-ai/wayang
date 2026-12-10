@@ -44,7 +44,8 @@ Construct S3Client outside the adapter. Use the AWS SDK default credential provi
 The S3 module includes a protocol-level test fixture backed by the JDK HTTP server.
 It drives the real AWS SDK S3 client through endpoint override and path-style
 addressing, without Docker or an external MinIO dependency. The tests cover
-HEAD/GET object reads, coordinate lookup, missing keys, malformed coordinate
-records, and digest mismatch detection. A production MinIO compatibility test
+HEAD/GET/PUT object operations, coordinate lookup, verified archive uploads,
+idempotent publication, immutable package versions, missing keys, malformed
+coordinate records, and digest mismatch detection. A production MinIO compatibility test
 can be added to the deployment integration suite when that infrastructure is
 available.
