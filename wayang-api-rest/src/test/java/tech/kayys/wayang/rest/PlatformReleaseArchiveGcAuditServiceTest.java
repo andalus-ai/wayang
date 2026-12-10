@@ -6,7 +6,6 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.Map;
-import java.util.concurrent.atomic.AtomicBoolean;
 import org.junit.jupiter.api.Test;
 import tech.kayys.wayang.api.audit.PlatformAuditEvent;
 import tech.kayys.wayang.api.audit.PlatformAuditStore;
@@ -42,7 +41,6 @@ class PlatformReleaseArchiveGcAuditServiceTest {
         var store = new PlatformAuditStore.InMemory();
         var service = new PlatformReleaseArchiveGcAuditService(store,
                 Clock.fixed(NOW, ZoneOffset.UTC));
-        var thrown = new AtomicBoolean();
 
         assertThrows(IllegalStateException.class, () -> service.execute("operator@example",
                 PlatformAuditEvent.Operation.RELEASE_ARCHIVE_GC_CLAIM,
