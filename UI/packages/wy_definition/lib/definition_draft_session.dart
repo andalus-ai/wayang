@@ -6,11 +6,13 @@ class DraftSnapshot {
     required this.definitionId,
     required this.text,
     required this.generation,
+    required this.documentEpoch,
   });
 
   final String definitionId;
   final String text;
   final int generation;
+  final int documentEpoch;
 }
 
 /// Owns the editable definition text and its persisted baseline.
@@ -27,6 +29,7 @@ class DefinitionDraftSession {
   int? revision;
   String _baseline = '';
   int _generation = 0;
+  int _documentEpoch = 0;
 
   String get baseline => _baseline;
   int get generation => _generation;
@@ -43,6 +46,7 @@ class DefinitionDraftSession {
     required String text,
     required int? revision,
   }) {
+    _documentEpoch++;
     definitionId = id;
     this.revision = revision;
     controller.text = text;
@@ -51,6 +55,7 @@ class DefinitionDraftSession {
 
   /// Starts a new, unsaved definition.
   void startNew({required String id, required String text}) {
+    _documentEpoch++;
     definitionId = id;
     revision = null;
     _baseline = '';
@@ -67,6 +72,7 @@ class DefinitionDraftSession {
       definitionId: id,
       text: controller.text,
       generation: _generation,
+      documentEpoch: _documentEpoch,
     );
   }
 
@@ -75,7 +81,10 @@ class DefinitionDraftSession {
   /// If the user edited while the request was in flight, those newer edits
   /// remain dirty because the baseline is advanced only to [snapshot.text].
   bool markSaved(DraftSnapshot snapshot, {required int revision}) {
-    if (definitionId != snapshot.definitionId) return false;
+    if (definitionId != snapshot.definitionId ||
+        _documentEpoch != snapshot.documentEpoch) {
+      return false;
+    }
     _baseline = snapshot.text;
     this.revision = revision;
     return true;
@@ -85,7 +94,8 @@ class DefinitionDraftSession {
   bool isCurrent(DraftSnapshot snapshot) =>
       definitionId == snapshot.definitionId &&
       controller.text == snapshot.text &&
-      _generation == snapshot.generation;
+      _generation == snapshot.generation &&
+      _documentEpoch == snapshot.documentEpoch;
 
   void dispose() {
     controller.removeListener(_onTextChanged);
