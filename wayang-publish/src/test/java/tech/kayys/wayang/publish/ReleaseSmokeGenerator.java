@@ -98,4 +98,24 @@ class ReleaseSmokeGenerator {
         }
         assertTrue(Files.isRegularFile(dir.resolve("pom.xml")));
     }
+
+    /**
+     * A GAMELAN release with one process (start, user task, end) and no agents or connectors, so it needs no model and no network: the
+     * end-to-end check in {@code .github/scripts/e2e-gamelan-release.sh} starts it next to Gamelan's standalone runtime.
+     */
+    @Test
+    void writesAPlainGamelanRelease() throws Exception {
+        Path root = Path.of(System.getProperty("wayang.release.smoke.dir"));
+        String version = System.getProperty("wayang.release.smoke.version", "0.0.1");
+        var o = new ReleaseOptions(ReleaseOptions.Target.GAMELAN, "com.acme", "smoke-gamelan-plain", "1.0.0", "com.acme.smoke", version, 8080);
+        var project = Publisher.generate(ReleaseTemplatesTest.variantBundle("plain"), o);
+        Path dir = root.resolve("gamelan-plain");
+        for (Map.Entry<String, byte[]> f : project.files().entrySet()) {
+            Path file = dir.resolve(f.getKey()).normalize();
+            assertTrue(file.startsWith(dir), "generated path escapes the project: " + f.getKey());
+            Files.createDirectories(file.getParent());
+            Files.write(file, f.getValue());
+        }
+        assertTrue(Files.isRegularFile(dir.resolve("pom.xml")));
+    }
 }

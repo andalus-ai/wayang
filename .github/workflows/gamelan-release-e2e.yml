@@ -1,0 +1,44 @@
+# Exploratory, never required: a generated GAMELAN release started next to Gamelan's standalone runtime. This is the shape of the `standalone`
+# deployment profile (docs/architecture/DEPLOYMENT-MODES.md). Separate from ci.yml so it cannot turn main red.
+name: gamelan-release-e2e
+on:
+  workflow_dispatch:
+    inputs:
+      gamelan_ref:
+        description: Branch, tag or SHA of andalus-ai/gamelan (empty = its default branch)
+        required: false
+        default: ""
+  pull_request:
+    paths:
+      - ".github/workflows/gamelan-release-e2e.yml"
+      - ".github/scripts/e2e-gamelan-release.sh"
+permissions:
+  contents: read
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25" # Gamelan compiles with release 25, so the standalone runtime and the generated release's SDK need it to run
+          cache: maven
+      - name: Gamelan
+        uses: actions/checkout@v4
+        with:
+          repository: andalus-ai/gamelan
+          ref: ${{ inputs.gamelan_ref }}
+          path: deps/gamelan
+      - name: Install Gamelan
+        run: mvn -B -q -f deps/gamelan/pom.xml install -DskipTests
+      - name: Install the Wayang modules the release needs
+        run: mvn -B -q install -DskipTests -pl wayang-embed,wayang-connectors,wayang-knowledge,wayang-gamelan-worker -am
+      - name: Generate and build the release
+        run: |
+          mvn -B -q -pl wayang-publish -am test -Dtest=ReleaseSmokeGenerator -Dsurefire.failIfNoSpecifiedTests=false \
+            -Dwayang.release.smoke.dir=${{ github.workspace }}/target/release-smoke
+          mvn -B -q -f target/release-smoke/gamelan-plain/pom.xml package
+      - name: Run it next to Gamelan
+        run: .github/scripts/e2e-gamelan-release.sh deps/gamelan/runtime/gamelan-runtime-standalone/target/quarkus-app target/release-smoke/gamelan-plain
