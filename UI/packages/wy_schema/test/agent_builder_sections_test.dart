@@ -121,7 +121,7 @@ void main() {
     expect((draft['options'] as Map)['customFlag'], isTrue);
     expect(draft['systemPrompt'], contains('Help customers'));
     expect(
-      (draft['persona'] as Map)['role'],
+      ((draft['options'] as Map)['persona'] as Map)['role'],
       'Customer support assistant',
     );
   });
