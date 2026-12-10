@@ -291,7 +291,6 @@ class _AgentBuilderState extends State<AgentBuilder> {
     ];
 
     final runtime = <Widget>[
-      _section('Runtime limits'),
       const Text(
         'Optional execution limits. Leaving a value empty keeps the runtime default.',
         style: TextStyle(fontSize: 12, color: AppColors.textMutedDark),
