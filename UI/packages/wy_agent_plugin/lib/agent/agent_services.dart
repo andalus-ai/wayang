@@ -3,6 +3,7 @@
 library;
 
 import 'agent_tool_form.dart';
+import 'tool_type_infoe.dart';
 import 'agent_persona_form.dart';
 import 'agent_guardrails_form.dart';
 import 'tool_suggestion.dart';

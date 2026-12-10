@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:wayang_studio/features/bpmn/shortcuts_help.dart';
+import 'package:wy_bpmn_plugin/shortcuts_help.dart';
 
 void main() {
   test('every group has entries with non-empty keys and descriptions', () {
@@ -16,7 +16,7 @@ void main() {
   });
 
   test('the sheet mentions each keyboard binding the canvas registers', () {
-    final canvas = File('lib/features/bpmn/bpmn_canvas.dart').readAsStringSync();
+    final canvas = File('../packages/wy_bpmn_plugin/lib/bpmn_canvas.dart').readAsStringSync();
     final sheet = bpmnShortcutHelp.values.expand((g) => g).map((s) => '${s.keys} ${s.does}').join('\n').toLowerCase();
     final bound = <String, String>{
       'LogicalKeyboardKey.delete': 'delete',
