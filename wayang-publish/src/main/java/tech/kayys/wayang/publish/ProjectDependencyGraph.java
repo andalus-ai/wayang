@@ -242,6 +242,91 @@ final class ProjectDependencyGraph {
         return new Result(Json.write(canonical(document)), digest);
     }
 
+
+    /**
+     * Verifies that the project graph is a faithful view of the exact component lock.
+     * Definition roots may be a subset of project roots, but may never introduce
+     * an unlocked component.
+     */
+    static void validateLockConsistency(Result graphResult, ComponentLockfile.Result lockResult) {
+        Map<String, Object> graph = object(Json.read(graphResult.json()), "project dependency graph");
+        Map<String, Object> lock = object(Json.read(lockResult.json()), "component lock");
+        String lockDigest = required(lock, "sha256");
+        if (!lockDigest.equals(lockResult.sha256())) {
+            throw new IllegalArgumentException("Component lock digest does not match its result metadata");
+        }
+        if (!lockDigest.equals(required(graph, "componentLockSha256"))) {
+            throw new IllegalArgumentException("Project dependency graph references a different component lock digest");
+        }
+        List<String> lockRoots = strings(lock.get("roots"), "component lock roots");
+        List<String> graphRoots = strings(graph.get("projectRoots"), "project dependency graph roots");
+        if (!new TreeSet<>(lockRoots).equals(new TreeSet<>(graphRoots))) {
+            throw new IllegalArgumentException("Project dependency graph roots differ from the component lock roots");
+        }
+        Map<String, String> lockedVersions = new java.util.TreeMap<>();
+        List<Map<String, Object>> lockedComponents = componentEntries(lock.get("components"), "component lock");
+        for (Map<String, Object> component : lockedComponents) {
+            String id = required(component, "id");
+            String version = required(component, "version");
+            if (lockedVersions.putIfAbsent(id, version) != null) {
+                throw new IllegalArgumentException("Component lock contains duplicate component '" + id + "'");
+            }
+        }
+        for (String root : lockRoots) {
+            if (!lockedVersions.containsKey(root)) {
+                throw new IllegalArgumentException("Component lock root '" + root + "' is absent from its component closure");
+            }
+        }
+        Map<String, String> graphVersions = new java.util.TreeMap<>();
+        List<Map<String, Object>> graphComponents = componentEntries(graph.get("components"), "project dependency graph");
+        for (Map<String, Object> component : graphComponents) {
+            String id = required(component, "id");
+            String version = required(component, "version");
+            if (graphVersions.putIfAbsent(id, version) != null) {
+                throw new IllegalArgumentException("Project dependency graph contains duplicate component '" + id + "'");
+            }
+        }
+        if (!lockedVersions.equals(graphVersions)) {
+            throw new IllegalArgumentException("Project dependency graph component inventory differs from the component lock");
+        }
+        List<String> definitionRoots = strings(graph.get("definitionRoots"), "definition roots");
+        for (String root : definitionRoots) {
+            if (!lockedVersions.containsKey(root)) {
+                throw new IllegalArgumentException("Definition root '" + root + "' is not present in the component lock");
+            }
+        }
+        for (Map<String, Object> component : lockedComponents) {
+            Object rawDependencies = component.getOrDefault("dependencies", List.of());
+            if (!(rawDependencies instanceof List<?> dependencies)) {
+                throw new IllegalArgumentException("Component '" + component.get("id") + "' dependencies must be an array");
+            }
+            for (Object rawDependency : dependencies) {
+                Map<String, Object> dependency = object(rawDependency, "component dependency");
+                String dependencyId = required(dependency, "componentId");
+                String dependencyVersion = required(dependency, "version");
+                String lockedVersion = lockedVersions.get(dependencyId);
+                if (lockedVersion == null) {
+                    throw new IllegalArgumentException("Component '" + component.get("id")
+                            + "' depends on unlocked component '" + dependencyId + "'");
+                }
+                if (!lockedVersion.equals(dependencyVersion)) {
+                    throw new IllegalArgumentException("Component '" + component.get("id")
+                            + "' requires '" + dependencyId + "' at " + dependencyVersion
+                            + " but the lock contains " + lockedVersion);
+                }
+            }
+        }
+    }
+
+    private static List<Map<String, Object>> componentEntries(Object raw, String owner) {
+        if (!(raw instanceof List<?> entries)) {
+            throw new IllegalArgumentException(owner + " has no component array");
+        }
+        List<Map<String, Object>> result = new ArrayList<>();
+        for (Object entry : entries) result.add(object(entry, owner + " component"));
+        return result;
+    }
+
     /**
      * Reject missing in-bundle references required to execute a published process or agent.
      * External infrastructure references (knowledge bases, embedder endpoints and storage) remain
