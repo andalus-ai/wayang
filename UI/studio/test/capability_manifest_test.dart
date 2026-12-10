@@ -1,10 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:wayang_studio/plugins/bpmn_plugin.dart';
-import 'package:wayang_studio/plugins/capability_manifest.dart';
-import 'package:wayang_studio/plugins/definitions_plugins.dart';
-import 'package:wayang_studio/plugins/dmn_plugin.dart';
-import 'package:wayang_studio/plugins/registry.dart';
-import 'package:wayang_studio/plugins/mode_registry.dart';
+import 'package:wy_agent_plugin/agents_plugins.dart';
+import 'package:wy_agent_plugin/skills/skills_plugin.dart';
+import 'package:wy_bpmn_plugin/bpmn_plugin.dart';
+import 'package:wy_dmn_plugin/dmn_plugin.dart';
+import 'package:wy_plugin_core/wy_plugin_core.dart';
+import 'package:wayang_studio/registry.dart';
 import 'package:wayang_studio/features/studio/studio_modes.dart';
 
 void main() {
@@ -50,7 +50,18 @@ void main() {
         SkillsPlugin(),
         PipelinesPlugin()
       ];
-      final registry = StudioModeRegistry.fromPlugins(plugins);
+      final registry = StudioModeRegistry.fromPlugins(
+        plugins,
+        modes: [
+          for (final mode in StudioMode.values)
+            StudioModeDefinition(
+              id: mode.name,
+              label: mode.label,
+              tagline: mode.tagline,
+              description: mode.description,
+            ),
+        ],
+      );
       expect(registry.capabilitiesFor('all'),
           {'bpmn', 'dmn', 'agents', 'skills', 'pipelines'});
       expect(registry.capabilitiesFor('agent'), {'agents', 'skills'});
