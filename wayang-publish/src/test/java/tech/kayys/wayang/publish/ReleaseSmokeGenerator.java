@@ -27,7 +27,7 @@ class ReleaseSmokeGenerator {
         String version = System.getProperty("wayang.release.smoke.version", "0.0.1");
         for (ReleaseOptions.Target target : new ReleaseOptions.Target[] {ReleaseOptions.Target.STANDALONE, ReleaseOptions.Target.SERVICE}) {
             var o = new ReleaseOptions(target, "com.acme", "smoke-" + target.name().toLowerCase(), "1.0.0", "com.acme.smoke", version, 8080);
-            var project = Publisher.generate(PublishTest.bundle(true, false, "Smoke"), o);
+            var project = Publisher.generate(PublishTest.runnable(PublishTest.bundle(true, false, "Smoke")), o);
             Path dir = root.resolve(target.name().toLowerCase());
             for (Map.Entry<String, byte[]> f : project.files().entrySet()) {
                 Path file = dir.resolve(f.getKey()).normalize();
@@ -52,7 +52,7 @@ class ReleaseSmokeGenerator {
                 "tools", List.of(Map.of("name", "lookup", "type", "rag-search", "description", "Search contracts",
                         "config", Map.of("knowledge", "contracts"))))));
         var o = new ReleaseOptions(ReleaseOptions.Target.STANDALONE, "com.acme", "smoke-rag", "1.0.0", "com.acme.smoke", version, 8080);
-        var project = Publisher.generate(Json.write(m), o);
+        var project = Publisher.generate(PublishTest.runnable(Json.write(m)), o);
         assertTrue(new String(project.files().get("pom.xml")).contains("wayang-knowledge"));
         Path dir = root.resolve("rag");
         for (Map.Entry<String, byte[]> f : project.files().entrySet()) {
@@ -69,7 +69,7 @@ class ReleaseSmokeGenerator {
         Path root = Path.of(System.getProperty("wayang.release.smoke.dir"));
         String version = System.getProperty("wayang.release.smoke.version", "0.0.1");
         var o = new ReleaseOptions(ReleaseOptions.Target.SERVICE, "com.acme", "smoke-subagents", "1.0.0", "com.acme.smoke", version, 8080);
-        var project = Publisher.generate(ReleaseTemplatesTest.variantBundle("sub"), o);
+        var project = Publisher.generate(PublishTest.runnable(ReleaseTemplatesTest.variantBundle("sub")), o);
         Path dir = root.resolve("subagents");
         for (Map.Entry<String, byte[]> f : project.files().entrySet()) {
             Path file = dir.resolve(f.getKey()).normalize();
@@ -88,7 +88,7 @@ class ReleaseSmokeGenerator {
         Path root = Path.of(System.getProperty("wayang.release.smoke.dir"));
         String version = System.getProperty("wayang.release.smoke.version", "0.0.1");
         var o = new ReleaseOptions(ReleaseOptions.Target.GAMELAN, "com.acme", "smoke-gamelan", "1.0.0", "com.acme.smoke", version, 8080);
-        var project = Publisher.generate(ReleaseTemplatesTest.variantBundle("sub"), o);
+        var project = Publisher.generate(PublishTest.runnable(ReleaseTemplatesTest.variantBundle("sub")), o);
         Path dir = root.resolve("gamelan");
         for (Map.Entry<String, byte[]> f : project.files().entrySet()) {
             Path file = dir.resolve(f.getKey()).normalize();
@@ -108,7 +108,7 @@ class ReleaseSmokeGenerator {
         Path root = Path.of(System.getProperty("wayang.release.smoke.dir"));
         String version = System.getProperty("wayang.release.smoke.version", "0.0.1");
         var o = new ReleaseOptions(ReleaseOptions.Target.GAMELAN, "com.acme", "smoke-gamelan-plain", "1.0.0", "com.acme.smoke", version, 8080);
-        var project = Publisher.generate(ReleaseTemplatesTest.variantBundle("plain"), o);
+        var project = Publisher.generate(PublishTest.runnable(ReleaseTemplatesTest.variantBundle("plain")), o);
         Path dir = root.resolve("gamelan-plain");
         for (Map.Entry<String, byte[]> f : project.files().entrySet()) {
             Path file = dir.resolve(f.getKey()).normalize();
