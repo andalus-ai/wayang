@@ -124,6 +124,46 @@ public final class JdbcReleaseArchiveGcStore {
         }
     }
 
+
+    /** A bounded, read-only preview of old objects with no owner references and no active claim. */
+    public record Candidate(String archiveSha256, Instant createdAt) { }
+
+    public List<Candidate> previewCandidates(Instant graceCutoff, int limit) {
+        Objects.requireNonNull(graceCutoff, "graceCutoff");
+        if (limit < 1 || limit > 1_000) {
+            throw new IllegalArgumentException("limit must be between 1 and 1000");
+        }
+        String sql = """
+                SELECT object.archive_sha256, object.created_ms
+                FROM wayang_release_archive_object object
+                WHERE object.created_ms <= ?
+                  AND NOT EXISTS (
+                      SELECT 1 FROM wayang_release_archive_reference reference
+                      WHERE reference.archive_sha256 = object.archive_sha256
+                  )
+                  AND NOT EXISTS (
+                      SELECT 1 FROM wayang_release_archive_gc_claim claim
+                      WHERE claim.archive_sha256 = object.archive_sha256
+                  )
+                ORDER BY object.created_ms, object.archive_sha256
+                LIMIT ?
+                """;
+        try (Connection connection = dataSource.getConnection();
+                PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, graceCutoff.toEpochMilli());
+            statement.setInt(2, limit);
+            List<Candidate> candidates = new ArrayList<>();
+            try (ResultSet rs = statement.executeQuery()) {
+                while (rs.next()) {
+                    candidates.add(new Candidate(rs.getString(1).trim(), Instant.ofEpochMilli(rs.getLong(2))));
+                }
+            }
+            return List.copyOf(candidates);
+        } catch (SQLException failure) {
+            throw failure("preview candidates", failure);
+        }
+    }
+
     /** Lists durable claims for a recovery worker; no automatic lease expiry can steal a live claim. */
     public List<Claim> listClaims(int limit) {
         if (limit < 1 || limit > 10_000) throw new IllegalArgumentException("limit must be between 1 and 10000");
