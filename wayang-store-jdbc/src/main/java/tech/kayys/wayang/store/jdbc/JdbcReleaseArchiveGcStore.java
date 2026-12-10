@@ -134,18 +134,18 @@ public final class JdbcReleaseArchiveGcStore {
             throw new IllegalArgumentException("limit must be between 1 and 1000");
         }
         String sql = """
-                SELECT object.archive_sha256, object.created_ms
-                FROM wayang_release_archive_object object
-                WHERE object.created_ms <= ?
+                SELECT archive_object.archive_sha256, archive_object.created_ms
+                FROM wayang_release_archive_object archive_object
+                WHERE archive_object.created_ms <= ?
                   AND NOT EXISTS (
-                      SELECT 1 FROM wayang_release_archive_reference reference
-                      WHERE reference.archive_sha256 = object.archive_sha256
+                      SELECT 1 FROM wayang_release_archive_reference archive_ref
+                      WHERE archive_ref.archive_sha256 = archive_object.archive_sha256
                   )
                   AND NOT EXISTS (
-                      SELECT 1 FROM wayang_release_archive_gc_claim claim
-                      WHERE claim.archive_sha256 = object.archive_sha256
+                      SELECT 1 FROM wayang_release_archive_gc_claim gc_claim
+                      WHERE gc_claim.archive_sha256 = archive_object.archive_sha256
                   )
-                ORDER BY object.created_ms, object.archive_sha256
+                ORDER BY archive_object.created_ms, archive_object.archive_sha256
                 LIMIT ?
                 """;
         try (Connection connection = dataSource.getConnection();
