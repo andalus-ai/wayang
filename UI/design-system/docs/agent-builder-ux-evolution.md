@@ -385,7 +385,7 @@ AB1 is complete only when:
 Keep changes reviewable and avoid a wholesale rewrite.
 
 - **AB1.1:** Agent Builder UX architecture and design contract (this document).
-- **AB1.2:** Shared Agent Workspace shell, navigation and workspace selector.
+- **AB1.2:** Shared Agent Workspace shell, navigation and workspace selector. The first implementation slice adds the Basic / Visual / Pro mode selector to the existing agent definition editor; Visual is intentionally disabled until the Agent Blueprint canvas exists.
 - **AB1.3:** Shared draft/session state, save/validate lifecycle and cross-workspace safety.
 - **AB1.4:** Basic workspace refactor and first-run guided flow.
 - **AB1.5:** Pro workspace and JSON/editor parity.
@@ -393,3 +393,16 @@ Keep changes reviewable and avoid a wholesale rewrite.
 - **AB1.7:** Responsive, accessibility, golden tests and documentation closure.
 
 Each PR must inspect the latest `main`, preserve concurrent changes, include focused tests, and report exact verification commands/results. Do not claim a UI is implemented based only on a design document or placeholder route.
+
+
+## 14. AB1.2 implementation status
+
+The initial Agent Workspace foundation slice is implemented in the existing definition editor:
+
+- **Basic** selects the existing guided AgentBuilder form without changing its JSON editing behavior.
+- **Pro** selects the canonical JSON editor.
+- **Visual** is visible but disabled until the Agent Blueprint canvas is delivered. It does not masquerade as the existing form or imply that drag-and-drop composition is available.
+- The selector is isolated as a small reusable widget and has a focused widget test.
+- The existing save, validate, test-run, publish, dirty-state and unsaved-change lifecycle remains owned by the existing definition editor.
+
+This is deliberately a first shell increment, not completion of the full Agent Workspace information architecture. Destination navigation, shared draft/session abstraction, dedicated Basic flows and the Agent Blueprint canvas remain subsequent work. Do not mark AB1 complete based on this slice.
