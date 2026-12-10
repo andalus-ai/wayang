@@ -12,6 +12,7 @@ import 'definition_edit.dart';
 import '../../../studio/lib/features/mapper/pipeline_builder.dart';
 import '../../wy_schema/lib/definitions/agent_builder.dart';
 import 'definition_test_dialog.dart';
+import 'agent_workspace_mode_selector.dart';
 
 class DefinitionsScreen extends ConsumerStatefulWidget {
   const DefinitionsScreen({super.key, required this.kind});
@@ -31,6 +32,7 @@ class _DefinitionsScreenState extends ConsumerState<DefinitionsScreen> {
       ''; // the text as loaded or last saved; differs => unsaved edits
   String _query = '';
   bool _visualBuilder = true;
+  AgentWorkspaceMode _agentWorkspaceMode = AgentWorkspaceMode.basic;
   String? _error;
   String? _info;
   List<ValidationItem> _items = const [];
@@ -340,7 +342,13 @@ class _DefinitionsScreenState extends ConsumerState<DefinitionsScreen> {
               runSpacing: 8,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                if (supportsVisualBuilder)
+                if (widget.kind == DefinitionKind.agent)
+                  AgentWorkspaceModeSelector(
+                    mode: _agentWorkspaceMode,
+                    onChanged: (mode) =>
+                        setState(() => _agentWorkspaceMode = mode),
+                  )
+                else if (supportsVisualBuilder)
                   SegmentedButton<bool>(
                     showSelectedIcon: false,
                     segments: [
@@ -429,7 +437,8 @@ class _DefinitionsScreenState extends ConsumerState<DefinitionsScreen> {
                   loadReusable: () => ref.read(reusableToolsProvider.future),
                   loadToolTypes: () => ref.read(toolTypesProvider.future),
                 )
-              : widget.kind == DefinitionKind.agent && _visualBuilder
+              : widget.kind == DefinitionKind.agent &&
+                    _agentWorkspaceMode == AgentWorkspaceMode.basic
               ? AgentBuilder(
                   controller: _text,
                   loadReusable: () => ref.read(reusableToolsProvider.future),
@@ -538,7 +547,7 @@ class _DefinitionsScreenState extends ConsumerState<DefinitionsScreen> {
               description: widget.kind == DefinitionKind.pipeline
                   ? 'Compose integration steps visually or edit the underlying JSON. Server validation remains authoritative.'
                   : widget.kind == DefinitionKind.agent
-                  ? 'Build an agent with the form or edit the underlying JSON. The server validates before anything can be published.'
+                  ? 'Create an agent in Basic mode or edit its canonical JSON in Pro. Agent Blueprint (Visual) is being introduced separately.'
                   : widget.kind == DefinitionKind.skill
                   ? 'A skill is reusable know-how: instructions (required) and optional tools. Agents list skills by id; publish a skill before an agent uses it.'
                   : 'JSON editor — the document is validated by the server before it can be published.',
