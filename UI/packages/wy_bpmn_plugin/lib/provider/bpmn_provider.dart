@@ -1,6 +1,9 @@
 import 'dart:async';
 
 import '../models/bpmn_clip.dart';
+import 'bpmn_repository_provider.dart';
+
+export '../models/bpmn_clip.dart';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -34,7 +37,7 @@ final bpmnClipboardProvider = StateProvider<BpmnClip?>((ref) => null);
 final bpmnControllerProvider =
     StateNotifierProvider<BpmnController, BpmnEditorState>((ref) {
       return BpmnController(
-        ref.watch(repositoryProvider),
+        ref.watch(bpmnRepositoryPortProvider),
         ref.watch(activeBpmnDiagramIdProvider) ?? '',
       );
     });
