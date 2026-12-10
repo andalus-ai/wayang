@@ -606,7 +606,7 @@ See [Agent Package Artifact Repository](architecture/AGENT-PACKAGE-ARTIFACT-REPO
 
 - [x] **M1.10.9a — Durable atomic GC claim foundation:** add durable UUID-fenced claims, grace-cutoff eligibility, all-owner reference check, bounded recovery listing, and shared object-row locking between GC claims and release retention. Claims do not expire automatically.
 - [ ] **M1.10.9b — Quarantine storage protocol:** add conditional no-replace quarantine moves, durable transition/recovery, and a final reference recheck under the object-row lock before the move.
-- [ ] **M1.10.9c — Platform audit and operator workflow:** audit candidate selection, claims, quarantine, recovery and failures; expose bounded platform-operator controls with dry-run as the default.
+- [ ] **M1.10.9c — Platform audit and operator workflow:** implementation proposed in PR for audited dry-run candidate preview, UUID-fenced claim creation and bounded recovery inventory. Quarantine-worker audit integration and PostgreSQL-backed verification remain outstanding.
 - [ ] **M1.10.9d — Deletion policy:** explicit retention for every owner class, quarantine retention window, irreversible delete protocol and crash-recovery tests. Do not enable until all owner classes and storage backends have a defined contract.
 
 **Current safety boundary:** M1.10.9a creates no endpoint, scheduler, filesystem mutation or deletion path. Existing release references are preserved. Unknown owner types still block claims because eligibility checks the complete reference table, not only owner types currently understood by reconciliation.
