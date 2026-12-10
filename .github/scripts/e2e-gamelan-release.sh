@@ -39,8 +39,8 @@ ready() { for _ in $(seq 1 ${1:-60}); do [ "$(curl -s -o /dev/null -w '%{http_co
 logs() {
   for f in gamelan release; do
     echo "--- $f log: errors (first of each kind)"
-    grep -v "Unrecognized configuration property" "$WORK/$f.log" | grep -E "ERROR|Exception|Caused by|WARN" | awk '!s[substr($0,1,140)]++' | head -${2:-15} | cut -c1-500
-    echo "--- $f log: last lines"; grep -v "Unrecognized configuration property" "$WORK/$f.log" | tail -${3:-8} | cut -c1-300
+    grep -v "Unrecognized configuration property\|NetworkClient\|:4317\|^\s*at " "$WORK/$f.log" | grep -E "ERROR|Exception|Caused by|WARN" | awk '!s[substr($0,1,140)]++' | head -${2:-15} | cut -c1-500
+    echo "--- $f log: last non-stack lines"; grep -v "Unrecognized configuration property\|NetworkClient\|:4317\|^\s*at \|^\s*\.\.\." "$WORK/$f.log" | tail -${3:-8} | cut -c1-300
   done
 }
 fail() { echo "FAIL: $*"; logs; exit 1; }
