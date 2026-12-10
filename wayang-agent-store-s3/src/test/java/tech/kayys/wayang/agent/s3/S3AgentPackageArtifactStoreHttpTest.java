@@ -10,6 +10,20 @@ import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
 import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.S3Configuration;
+import tech.kayys.wayang.agent.AgentPackageArtifactVerifier;
+import tech.kayys.wayang.agent.AgentPackageSignature;
+import tech.kayys.wayang.agent.AgentPackageTrustStore;
+import java.io.ByteArrayOutputStream;
+import java.security.KeyPair;
+import java.security.KeyPairGenerator;
+import java.security.Signature;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.Base64;
+import java.util.List;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 
 import java.io.IOException;
 import java.net.InetSocketAddress;
@@ -84,6 +98,59 @@ class S3AgentPackageArtifactStoreHttpTest {
     }
 
     @Test
+    void storesVerifiedArchivesIdempotentlyAndPreventsCoordinateRebinding() throws Exception {
+        KeyPair keyPair = KeyPairGenerator.getInstance("Ed25519").generateKeyPair();
+        Instant now = Instant.parse("2026-12-10T00:00:00Z");
+        AgentPackageTrustStore.InMemory trust = new AgentPackageTrustStore.InMemory();
+        trust.trust(new AgentPackageTrustStore.TrustedPublisherKey("acme:publisher", "key-1",
+                keyPair.getPublic(), List.of("acme:"), now.minusSeconds(60), now.plusSeconds(3600), false));
+        AgentPackageArtifactVerifier verifier = new AgentPackageArtifactVerifier(
+                new tech.kayys.wayang.agent.AgentPackageReader(), trust, Clock.fixed(now, ZoneOffset.UTC));
+
+        byte[] firstArchive = signedArchive("first");
+        var verifiedFirst = verify(verifier, keyPair, firstArchive);
+        var stored = store.put(verifiedFirst, firstArchive);
+        assertEquals(stored, store.put(verifiedFirst, firstArchive));
+        assertEquals(stored, store.find("acme:support", "1.2.0").orElseThrow());
+        assertArrayEquals(firstArchive, store.get(stored.sha256()).orElseThrow().archive());
+
+        byte[] secondArchive = signedArchive("second");
+        var verifiedSecond = verify(verifier, keyPair, secondArchive);
+        assertThrows(IllegalStateException.class, () -> store.put(verifiedSecond, secondArchive));
+        assertEquals(stored, store.find("acme:support", "1.2.0").orElseThrow());
+    }
+
+    private static byte[] signedArchive(String prompt) throws Exception {
+        String manifest = """
+                {"apiVersion":"1.0","kind":"AgentPackage",
+                 "metadata":{"id":"acme:support","version":"1.2.0","publisher":"acme:publisher","displayName":"Support"},
+                 "spec":{"agentApiRange":"^1.0","agent":{"id":"support","model":"local/test","systemPrompt":"%s","tools":[]},
+                 "interface":{"inputSchema":{"type":"object"},"outputSchema":{"type":"object"}},
+                 "dependencies":[],"configuration":[],"requestedPermissions":[]}}
+                """.formatted(prompt);
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        try (ZipOutputStream zip = new ZipOutputStream(bytes, StandardCharsets.UTF_8)) {
+            zip.putNextEntry(new ZipEntry(AgentPackageArtifactVerifier.JSON_MANIFEST));
+            zip.write(manifest.getBytes(StandardCharsets.UTF_8));
+            zip.closeEntry();
+        }
+        return bytes.toByteArray();
+    }
+
+    private static AgentPackageArtifactVerifier.VerifiedArtifact verify(
+            AgentPackageArtifactVerifier verifier, KeyPair keyPair, byte[] archive) throws Exception {
+        String digest = sha256(archive);
+        AgentPackageSignature unsigned = new AgentPackageSignature(1, "Ed25519", "acme:support", "1.2.0",
+                "acme:publisher", "key-1", digest, Base64.getEncoder().encodeToString(new byte[64]));
+        Signature signer = Signature.getInstance("Ed25519");
+        signer.initSign(keyPair.getPrivate());
+        signer.update(unsigned.signedPayload());
+        AgentPackageSignature envelope = new AgentPackageSignature(1, "Ed25519", "acme:support", "1.2.0",
+                "acme:publisher", "key-1", digest, Base64.getEncoder().encodeToString(signer.sign()));
+        return verifier.verify(archive, envelope);
+    }
+
+    @Test
     void rejectsCorruptCoordinateRecords() throws Exception {
         String key = "/" + BUCKET + "/" + store.coordinateKey("acme:broken", "1.0.0");
         objects.put(key, "not-a-sha256".getBytes(StandardCharsets.US_ASCII));
@@ -123,7 +190,9 @@ class S3AgentPackageArtifactStoreHttpTest {
         if ("PUT".equals(method)) {
             byte[] incoming = exchange.getRequestBody().readAllBytes();
             if ("*".equals(exchange.getRequestHeaders().getFirst("If-None-Match")) && objects.containsKey(key)) {
-                byte[] error = "<Error><Code>PreconditionFailed</Code></Error>".getBytes(StandardCharsets.UTF_8);
+                byte[] error = "<Error><Code>PreconditionFailed</Code><Message>Already exists</Message></Error>"
+                        .getBytes(StandardCharsets.UTF_8);
+                exchange.getResponseHeaders().set("Content-Type", "application/xml");
                 exchange.sendResponseHeaders(412, error.length);
                 exchange.getResponseBody().write(error);
             } else {
