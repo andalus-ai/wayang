@@ -102,10 +102,11 @@ class _DefinitionsScreenState extends ConsumerState<DefinitionsScreen> {
   Future<void> _validate() async {
     final doc = _doc();
     if (doc == null || _busy) return;
+    final validating = _session.snapshot();
     setState(() => _busy = true);
     try {
       final r = await ref.read(repositoryProvider).validate(widget.kind, doc);
-      if (!mounted) return;
+      if (!mounted || !_session.isCurrent(validating)) return;
       setState(() {
         _items = r.items;
         _error = null;
