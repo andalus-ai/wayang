@@ -23,6 +23,10 @@ final class ServiceMetrics {
     private final Map<String, LongAdder[]> buckets = new ConcurrentHashMap<>(); // route -> one adder per bucket, plus +Inf
     private final Map<String, LongAdder> nanos = new ConcurrentHashMap<>();
 
+    static boolean knownMethod(String m) {
+        return METHODS.contains(m);
+    }
+
     /** The bounded route label for a request path. */
     static String route(String path) {
         if (path.equals("/healthz") || path.equals("/readyz") || path.equals("/metrics")) {
