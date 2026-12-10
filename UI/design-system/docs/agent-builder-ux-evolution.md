@@ -1,0 +1,395 @@
+# Agent Builder UX Evolution
+
+**Status:** Approved product direction / implementation specification  
+**Scope:** Agent Builder authoring experience, beginning with AB1 foundation  
+**Repository:** `andalus-ai/wayang`  
+**Baseline:** Current `main` as inspected on 2026-12-10
+
+## 1. Product decision
+
+Wayang Agent Builder will provide **three coordinated authoring workspaces over one canonical agent definition**:
+
+1. **Basic** — guided, form-first authoring for novice users.
+2. **Visual** — click-and-drag composition using Wayang's own agent-capability visual language.
+3. **Pro** — precise configuration for advanced users, including structured forms and JSON editing.
+
+The Visual workspace is a first-class authoring approach, not a decorative graph preview and not a copy of n8n. Users must be able to add, move, configure, connect where semantically meaningful, and remove agent building blocks using direct manipulation.
+
+The three workspaces are complementary. They must not create separate agent models, runtime semantics, or publishing pipelines.
+
+## 2. Current baseline and audit findings
+
+The current Flutter Agent Builder is a progressive-disclosure form over the JSON agent document. The JSON document remains the source of truth and the editor preserves unknown keys. The server remains authoritative for validation and publishing.
+
+Existing strengths to preserve:
+
+- Basics, persona, instructions, guardrails, skills, tools and runtime limits have recognizable sections.
+- Runtime limits and connector-specific tool JSON use progressive disclosure.
+- Skill references, published-skill discovery and connector requirement compatibility have authoring support.
+- MCP and RAG tools have guided configuration paths.
+- Tool and skill edits preserve unrelated/unknown definition keys.
+- JSON editing remains available for forward compatibility.
+- Agent and skill definitions share useful form infrastructure without implying they have identical fields.
+
+Current limitations to address:
+
+- The main authoring surface is still a long, continuous form.
+- Form/JSON is not a meaningful novice/intermediate/advanced experience split.
+- There is no first-class click-and-drag agent composition workspace.
+- The current visual hierarchy does not help users understand the agent's capabilities and relationships at a glance.
+- Testing, evaluation, diagnostics and release lifecycle are not yet a cohesive authoring journey.
+- A successful form/widget test does not establish a good end-to-end authoring experience.
+
+Relevant baseline files include:
+
+- `UI/packages/wy_schema/lib/definitions/agent_builder.dart`
+- `UI/packages/wy_schema/lib/definitions/agent_builder/agent_builder_*.dart`
+- `UI/packages/wy_definition/lib/definitions_screen.dart`
+- `UI/studio/test/agent_builder_progressive_disclosure_test.dart`
+- `UI/design-system/docs/agent-builder-workspace.md`
+
+This specification supersedes the assumption in the existing workspace note that the form should remain the only primary authoring surface. Existing form behaviors and data-preservation guarantees remain requirements.
+
+## 3. Experience principles
+
+### 3.1 One agent, multiple ways to author
+
+Basic, Visual and Pro are views/editors of the same canonical agent definition. Switching workspace must not silently change semantics or lose edits.
+
+### 3.2 Agent composition is not necessarily workflow execution
+
+The Visual workspace represents an agent's composition, capabilities and meaningful relationships. It is **not automatically a deterministic execution DAG**.
+
+An agent may decide dynamically which tool or skill to use. Drawing a line between an agent and a tool must not imply fixed execution order.
+
+Use explicit relationship types only when the domain contract defines their meaning, for example:
+
+- agent uses tool;
+- agent includes skill;
+- agent retrieves from knowledge source;
+- agent reads/writes memory;
+- agent delegates to another agent;
+- capability requires another capability;
+- input/output binding.
+
+Do not invent dependency or execution semantics from visual proximity or arbitrary wires.
+
+Deterministic workflow orchestration remains a Workflow/Integration design concern and is executed through Gamelan where appropriate. Agent execution remains owned by Andalus.
+
+### 3.3 Direct manipulation with form precision
+
+The canvas is for discovery, spatial organization and composition. The inspector/form is for precise configuration. Both edit the same definition.
+
+### 3.4 Progressive disclosure, not feature removal
+
+Basic must be approachable; Pro must not be artificially constrained. Advanced controls are hidden until useful, never discarded.
+
+### 3.5 Safe by default, explicit authority
+
+A canvas action may add an authoring reference, but must not silently create credentials, authorize external operations, grant permissions, or prove that a remote service is reachable. Server-side validation and runtime authorization remain authoritative.
+
+### 3.6 Extensible by design
+
+New plugin-provided building blocks must be discoverable without hardcoding every connector into the Agent Builder. Catalog metadata and schemas must be authoritative and versioned.
+
+## 4. Workspace model
+
+### 4.1 Basic workspace
+
+Purpose: help a first-time user create a useful, understandable agent without needing to know the underlying schema.
+
+Primary interaction:
+
+- Describe the agent's goal.
+- Choose a template or start blank.
+- Set identity and behavior using plain-language fields.
+- Add capabilities from a searchable catalog.
+- Connect existing integrations or request connection setup.
+- Review a readable summary.
+- Try sample conversations.
+- Validate and save a draft.
+
+Requirements:
+
+- Use task-oriented language rather than schema/property names.
+- Explain why a field matters and provide safe examples.
+- Show required, optional and advanced status clearly.
+- Provide sensible defaults only when the server contract defines them.
+- Never fabricate model capabilities, tool availability, connection health or runtime defaults.
+- AI-assisted generation may propose an editable draft; it must not publish, grant access or create secret material.
+- Preserve a direct path to Visual and Pro workspaces.
+
+### 4.2 Visual workspace
+
+Purpose: make the agent's structure understandable and editable through click-and-drag interaction.
+
+The visual language should be distinctively Wayang. It should not imitate n8n's generic left-to-right workflow graph or copy another product's node styling.
+
+**Proposed visual metaphor: an Agent Blueprint.**
+
+The agent is represented as a central identity/core element, surrounded by capability groups. Capability blocks have recognizable types and compact status indicators. Semantic relationships are shown with restrained connectors, labels and directional cues only when the relationship requires them.
+
+Suggested spatial zones:
+
+- **Identity & behavior:** persona, instructions, input/output contract.
+- **Reasoning & model:** model selection and model policy.
+- **Knowledge & memory:** retrieval sources, memory scopes and context.
+- **Actions:** tools and integrations.
+- **Skills:** reusable instructions/capability packages.
+- **Delegation:** referenced agents and handoff contracts.
+- **Trust & governance:** policies, approvals and limits.
+
+The zones are a visual organization, not mandatory schema containers. They must not create new persisted fields unless a server contract explicitly introduces them.
+
+Visual interactions:
+
+- Drag a catalog item onto an appropriate zone to add it.
+- Click a block to open its inspector.
+- Drag blocks to reorganize the canvas without changing execution semantics.
+- Create a connector only for a supported semantic relationship.
+- Show incompatible or missing prerequisites without silently removing the block.
+- Remove a block through an explicit action with confirmation when removal has consequential references.
+- Support undo/redo for canvas edits.
+- Provide keyboard-accessible alternatives for every drag operation.
+- Offer zoom, fit-to-content, pan, minimap/overview where useful, and a reset-layout action.
+- Keep layout metadata separate from agent runtime semantics. If persisted, layout state must be optional and safely ignored by runtimes.
+
+The canvas must not become a mandatory step. Users who prefer forms must be able to complete the same tasks without opening it.
+
+### 4.3 Pro workspace
+
+Purpose: provide exact control to advanced users and developers.
+
+Capabilities:
+
+- Full typed configuration forms where authoritative schemas exist.
+- JSON editor with validation and diagnostics.
+- Prompt/instruction engineering.
+- Structured input/output schemas.
+- Model and runtime tuning where supported.
+- Tool configuration and policy details.
+- Version/diff inspection.
+- Definition import/export and developer integration as supported by platform APIs.
+
+Unknown fields and forward-compatible content must remain preserved. JSON is an escape hatch and a first-class advanced tool, not the default novice interface.
+
+### 4.4 Workspace switching
+
+- Basic, Visual and Pro operate on one in-memory draft and canonical definition.
+- Switching must flush/commit the active editor state before rendering another workspace.
+- Invalid JSON or unresolved editor conflicts must be surfaced; never silently overwrite.
+- Unsupported definition fields remain intact.
+- Visual layout state must not be confused with agent behavior.
+- The active workspace is a user preference, not an execution property.
+- Workspace switching must not publish or deploy.
+
+## 5. Agent Workspace information architecture
+
+The Agent Workspace should provide a consistent shell with a compact set of destinations:
+
+1. **Overview** — purpose, status, readiness and next actions.
+2. **Behavior** — identity, persona, instructions, examples and I/O.
+3. **Capabilities** — tools, skills, integrations and delegation.
+4. **Knowledge & Memory** — retrieval sources and memory configuration.
+5. **Security** — policies, approvals, data handling and access boundaries.
+6. **Configuration** — model, execution limits and advanced settings.
+7. **Test & Evaluate** — playground, scenarios and evaluation suites.
+8. **Observability** — run history, traces and diagnostics when available.
+
+These destinations may be tabs, sections or contextual panels. Do not create eight heavyweight pages just to satisfy the information architecture. The shell should preserve a clear context and visible draft/publish status.
+
+The workspace selector (Basic / Visual / Pro) is distinct from the destination navigation.
+
+## 6. Core visual workspace layout
+
+Recommended desktop composition:
+
+- **Left rail:** searchable building-block catalog, grouped by capability.
+- **Center:** Agent Blueprint canvas.
+- **Right inspector:** selected block configuration and contextual help.
+- **Bottom drawer:** validation, test conversation, execution trace and diagnostics.
+
+Responsive behavior:
+
+- Tablet: collapsible catalog and inspector; canvas remains primary.
+- Mobile: use focused full-screen panels or a stepwise interaction; do not shrink the desktop canvas into an unusable miniature.
+- Every canvas operation has an accessible non-drag alternative (catalog add button, move controls, relationship editor and keyboard commands).
+
+### 6.1 Building-block visual grammar
+
+Each block should communicate:
+
+- capability type and recognizable icon;
+- human-readable name and short purpose;
+- configured / incomplete / unavailable / warning status;
+- connection or authorization state only when backed by live authoritative data;
+- version or source where relevant;
+- selection and focus state.
+
+Avoid excessive decoration, thick wires, rainbow node categories, and status colors as the only means of communication. Use a restrained Wayang design-system vocabulary, strong typography, consistent spacing, clear focus rings and readable contrast.
+
+### 6.2 Catalog taxonomy
+
+Initial categories:
+
+- Agent identity and behavior
+- Models and reasoning
+- Tools and integrations
+- Skills
+- Knowledge and retrieval
+- Memory
+- Delegated agents
+- Policies and approvals
+- Inputs and outputs
+
+Only show a block as available when the relevant plugin/catalog metadata says it is available. Distinguish installed, available-to-install, configured, connected and authorized states.
+
+## 7. Tool and connector experience
+
+Keep these concepts separate:
+
+1. **Tool definition** — the operation/capability an agent may invoke.
+2. **Connector/plugin** — the implementation that provides the capability.
+3. **Connection instance** — the configured external-system endpoint/account.
+4. **Credential reference** — a secure reference, never a literal secret in the definition.
+5. **Permission/policy** — what the agent is permitted to do.
+6. **Runtime invocation** — actual execution and outcome.
+
+Tool authoring layers:
+
+- **Basic:** purpose, selected connection, operation summary.
+- **Behavior & access:** read/write/destructive classification, approval, allowed operations, input/output mapping and error behavior.
+- **Advanced:** authoritative schema-driven configuration, credential references, timeouts, retry settings and connector-specific parameters.
+
+A configured connector type does not prove a connection is reachable, credentials are valid, or an operation is authorized. Use explicit status provenance and server validation.
+
+Catalog design must support atomic building blocks and composite capabilities. A composite plugin may depend on multiple atomic plugins; the UI should explain dependencies and avoid duplicating atomic implementations.
+
+## 8. Testing, evaluation and production lifecycle
+
+Testing is part of authoring, not a separate afterthought.
+
+Minimum journey:
+
+**Draft → Validate → Playground → Evaluate → Publish → Deploy → Observe**
+
+- Validate: schema, references, prerequisites and policy checks.
+- Playground: interactive test conversation using a draft-safe execution path.
+- Scenarios: saved input/expected behavior examples.
+- Evaluation: repeatable datasets, regression runs and comparison.
+- Trace: model/tool/skill steps, inputs/outputs, duration, errors and cost where available.
+- Publish: immutable version with validation evidence.
+- Deploy: environment/release workflow handled by the relevant Wayang deployment/runtime capabilities.
+- Observe: operational runs and diagnostics from the runtime.
+
+Do not show invented trace data, token counts, latency, cost or health. Display unavailable/unknown states honestly.
+
+Human approval, tool authorization and policy enforcement must be runtime-enforced. UI controls are authoring interfaces, not security boundaries.
+
+## 9. Canonical model and architecture constraints
+
+- The current agent JSON document remains the source of truth until an explicit, versioned server contract replaces it.
+- Do not create a parallel canvas-only agent model.
+- Do not introduce persisted JSON fields solely for visual layout without contract review.
+- If canvas layout is persisted, keep it in optional presentation metadata with a versioned schema and no execution meaning.
+- Preserve unknown root and nested keys when editing.
+- Reuse server-provided component/tool catalogs and authoritative JSON Schemas.
+- Do not infer defaults, provider capabilities or connector schemas.
+- Wayang owns authoring, definitions, validation orchestration, compilation and packaging.
+- Andalus owns agent execution, model/tool runtime, memory and agent lifecycle.
+- Gamelan owns durable workflow execution, scheduling, retries, persistence and run lifecycle.
+- Wayang Console remains a separate management-plane product.
+- Studio-only authoring dependencies must not leak into generated runtime packages.
+- Plugin discovery and activation must respect the existing plugin lifecycle and trust model.
+
+## 10. Accessibility, usability and quality requirements
+
+- Full keyboard operation, including add, select, move, connect, inspect and remove blocks.
+- Screen-reader labels for blocks, relationships, statuses and inspector controls.
+- Drag-and-drop must have click/keyboard alternatives.
+- Visible focus, selected and validation states.
+- Contrast and text scaling support.
+- Responsive behavior at compact widths.
+- No data loss on workspace switch, navigation, reload or failed save.
+- Clear dirty/saved/published state and unsaved-change protection.
+- Actionable validation messages with a path to the affected block/field.
+- Empty states teach the next action.
+- Error states distinguish user configuration, catalog availability, connection, authorization and runtime failures.
+
+## 11. Phased implementation plan
+
+### AB1 — UX foundation and workspace architecture
+
+- Document and establish Basic / Visual / Pro modes.
+- Introduce Agent Workspace shell and navigation.
+- Refactor the current form into reusable sections/inspectors without losing behavior.
+- Establish shared draft state, validation and unsaved-change handling.
+- Define Agent Blueprint visual grammar and design-system primitives.
+- Add responsive, accessibility and visual-regression baselines.
+- Keep the Visual workspace behind an explicit route/feature gate until its interactions are implemented.
+
+### AB2 — Agent Blueprint canvas
+
+- Implement catalog, canvas, block selection and inspector.
+- Support drag/drop add and spatial rearrangement.
+- Implement semantic relationships only where contracts support them.
+- Add undo/redo and accessible non-drag alternatives.
+- Keep canvas layout separate from runtime definition semantics.
+- Add round-trip and cross-workspace consistency tests.
+
+### AB3 — Capability configuration
+
+- Expand authoritative schema-driven tools and connection UX.
+- Add guided model, structured output, knowledge and memory editors as contracts permit.
+- Integrate policy/approval authoring with runtime enforcement contracts.
+- Add delegation and sub-agent references where supported.
+
+### AB4 — Playground and evaluation
+
+- Integrate draft-safe playground.
+- Add scenarios, evaluation suites and regression comparison.
+- Integrate execution traces and actionable diagnostics.
+
+### AB5 — Production lifecycle
+
+- Immutable versions and diffs.
+- Environment promotion and deployment status.
+- Rollback and release history.
+- Runtime observability and audit integration.
+
+### AB6 — Marketplace and ecosystem
+
+- Discoverable templates, skills, tools, composite capabilities and reusable agents.
+- Publisher, compatibility, dependency, permission and trust information.
+- Install/upgrade lifecycle that respects build-time and runtime plugin constraints.
+
+## 12. AB1 acceptance criteria
+
+AB1 is complete only when:
+
+1. The Agent Workspace has a coherent shell and navigation.
+2. Basic, Visual and Pro are explicit, understandable workspace choices.
+3. Basic remains form-first and supports the complete existing minimum agent authoring journey.
+4. Pro retains JSON editing and advanced configuration.
+5. The Visual workspace has a documented, ownable Agent Blueprint design language and a gated entry point; the canvas itself is delivered in AB2.
+6. All workspaces share the same canonical draft and validation lifecycle.
+7. Workspace switching does not lose known or unknown definition fields.
+8. Existing skills, MCP, RAG, guardrail and runtime-limit behavior remains intact.
+9. Unsaved changes and validation errors are visible and recoverable.
+10. Responsive and accessibility tests cover the new shell.
+11. Golden/widget tests cover representative novice and advanced journeys.
+12. Documentation clearly distinguishes implemented behavior from planned capabilities.
+
+## 13. Suggested PR sequence
+
+Keep changes reviewable and avoid a wholesale rewrite.
+
+- **AB1.1:** Agent Builder UX architecture and design contract (this document).
+- **AB1.2:** Shared Agent Workspace shell, navigation and workspace selector.
+- **AB1.3:** Shared draft/session state, save/validate lifecycle and cross-workspace safety.
+- **AB1.4:** Basic workspace refactor and first-run guided flow.
+- **AB1.5:** Pro workspace and JSON/editor parity.
+- **AB1.6:** Agent Blueprint canvas foundation and feature-gated route (then AB2 interaction PRs).
+- **AB1.7:** Responsive, accessibility, golden tests and documentation closure.
+
+Each PR must inspect the latest `main`, preserve concurrent changes, include focused tests, and report exact verification commands/results. Do not claim a UI is implemented based only on a design document or placeholder route.

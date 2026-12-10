@@ -1,3 +1,5 @@
+> **Status:** This document records the current form-based implementation and its preservation/compatibility requirements. The target product experience is defined in [Agent Builder UX Evolution](agent-builder-ux-evolution.md), which introduces Basic, Visual and Pro workspaces. This file remains the source for existing form behavior until those experiences are implemented.
+
 # Agent Builder workspace
 
 The Agent Builder form is a progressive-disclosure editor over the agent JSON
