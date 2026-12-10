@@ -453,3 +453,21 @@ This first AB1.4 slice reduces the blank-page problem without inventing model
 catalog, knowledge-ingestion or connection semantics that are not yet exposed
 by authoritative contracts. Model selection, first-run connection guidance,
 and a test-before-publish guided journey remain follow-up increments.
+
+
+## 17. AB1.4.2 Basic workspace setup overview
+
+The Basic Agent Builder now shows a compact, read-only **Draft setup overview**
+above its section navigation. It summarizes whether the agent name, model
+identifier and behavior instructions are present, and counts configured tool
+and skill references.
+
+This is intentionally a completeness hint over the current draft, not a
+readiness verdict. A saved model identifier does not prove that a model is
+available; a tool or skill reference does not prove that a service is
+connected, credentials exist, or the agent is authorized to invoke it. The
+overview does not replace server validation, test runs or runtime diagnostics.
+
+The overview is derived from the canonical JSON document and does not write
+defaults, alter fields or add a second source of truth. Missing capabilities
+are marked optional because agents may legitimately be conversational-only.
