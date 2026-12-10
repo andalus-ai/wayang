@@ -11,6 +11,13 @@ void tallViewport(WidgetTester tester) {
   addTearDown(tester.view.resetDevicePixelRatio);
 }
 
+Future<void> selectAgentSection(WidgetTester tester, String section) async {
+  await tester.tap(
+    find.byKey(ValueKey('agent-builder-section-$section')),
+  );
+  await tester.pumpAndSettle();
+}
+
 void main() {
   testWidgets('runtime limits are progressively disclosed and retain stored values', (tester) async {
     final controller = TextEditingController(text: '{"id":"support","name":"Support","model":"provider/model","maxSteps":12,"timeoutSeconds":90}');
@@ -19,6 +26,7 @@ void main() {
 
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: AgentBuilder(controller: controller))));
     await tester.pumpAndSettle();
+    await selectAgentSection(tester, 'runtime');
 
     expect(find.byKey(const ValueKey('agent-runtime-limits')), findsOneWidget);
     expect(find.text('Max steps (1-50)'), findsNothing);
@@ -40,6 +48,7 @@ void main() {
 
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: AgentBuilder(controller: controller))));
     await tester.pumpAndSettle();
+    await selectAgentSection(tester, 'runtime');
     await tester.tap(find.byKey(const ValueKey('agent-runtime-limits')));
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const ValueKey('maxSteps-0')), '18');
@@ -61,10 +70,14 @@ void main() {
     expect(find.byKey(const ValueKey('agent-section-basics')), findsOneWidget);
     expect(find.byKey(const ValueKey('agent-section-persona')), findsOneWidget);
     expect(find.byKey(const ValueKey('agent-section-instructions')), findsOneWidget);
-    expect(find.byKey(const ValueKey('agent-section-guardrails')), findsOneWidget);
+    expect(find.text('Give your agent a name and choose its model'), findsOneWidget);
+
+    await selectAgentSection(tester, 'capabilities');
     expect(find.byKey(const ValueKey('agent-section-skills')), findsOneWidget);
     expect(find.byKey(const ValueKey('agent-section-tools')), findsOneWidget);
-    expect(find.text('Give your agent a name and choose its model'), findsOneWidget);
+
+    await selectAgentSection(tester, 'guardrails');
+    expect(find.byKey(const ValueKey('agent-section-guardrails')), findsOneWidget);
   });
 
   testWidgets('tool JSON configuration is tucked into an advanced section and retains its values', (tester) async {
@@ -80,6 +93,7 @@ void main() {
 
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: AgentBuilder(controller: controller))));
     await tester.pumpAndSettle();
+    await selectAgentSection(tester, 'capabilities');
 
     final advanced = find.byKey(const ValueKey('tool0-advanced-config'));
     expect(advanced, findsOneWidget);
@@ -107,6 +121,7 @@ void main() {
       body: AgentBuilder(controller: controller, loadSkillIds: () async => ['tone', 'refunds']),
     )));
     await tester.pumpAndSettle();
+    await selectAgentSection(tester, 'capabilities');
 
     expect(find.byKey(const ValueKey('selected-skill-tone')), findsOneWidget);
     expect(find.byKey(const ValueKey('selected-skill-legacy-skill')), findsOneWidget);
@@ -171,6 +186,7 @@ void main() {
       ),
     )));
     await tester.pumpAndSettle();
+    await selectAgentSection(tester, 'capabilities');
 
     expect(find.byKey(const ValueKey('mcp-schema-drift-warning')), findsOneWidget);
     expect(find.textContaining('differs from the latest imported MCP schema'), findsOneWidget);
@@ -199,6 +215,7 @@ void main() {
 
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: AgentBuilder(controller: controller))));
     await tester.pumpAndSettle();
+    await selectAgentSection(tester, 'capabilities');
     expect(find.text('Knowledge retrieval'), findsOneWidget);
     expect(find.textContaining('It does not upload or ingest files.'), findsOneWidget);
 
@@ -240,6 +257,7 @@ testWidgets('mcp tools expose guided endpoint and operation settings while prese
 
   await tester.pumpWidget(MaterialApp(home: Scaffold(body: AgentBuilder(controller: controller))));
   await tester.pumpAndSettle();
+    await selectAgentSection(tester, 'capabilities');
   expect(find.text('MCP server connection'), findsOneWidget);
   expect(find.textContaining('does not create, authenticate or health-check'), findsOneWidget);
   await tester.enterText(find.byKey(const ValueKey('mcp-remote_lookup-url-0')), 'https://mcp-v2.example.test/mcp');
@@ -292,6 +310,7 @@ testWidgets('skill compatibility compares published prerequisites with configure
     ),
   )));
   await tester.pumpAndSettle();
+    await selectAgentSection(tester, 'capabilities');
 
   expect(find.text('slack · configured'), findsOneWidget);
   expect(find.text('gmail · missing'), findsOneWidget);
@@ -320,6 +339,7 @@ testWidgets('skill compatibility reports metadata loading failures as unknown', 
     ),
   )));
   await tester.pumpAndSettle();
+    await selectAgentSection(tester, 'capabilities');
 
   expect(find.textContaining('could not be inspected'), findsOneWidget);
   expect((jsonDecode(controller.text) as Map)['skills'], ['finance']);
@@ -351,6 +371,7 @@ testWidgets('MCP settings can select a saved Wayang server without replacing adv
     ),
   )));
   await tester.pumpAndSettle();
+    await selectAgentSection(tester, 'capabilities');
   await tester.tap(find.byKey(const ValueKey('mcp-remote_lookup-saved-server')));
   await tester.pumpAndSettle();
   await tester.tap(find.text('CRM tools · crm').last);
@@ -411,6 +432,7 @@ testWidgets('MCP tool picker shows imported operation metadata and stores select
     ),
   )));
   await tester.pumpAndSettle();
+    await selectAgentSection(tester, 'capabilities');
 
   expect(find.byKey(const ValueKey('mcp-crm_lookup-remote-tool-picker')), findsOneWidget);
   await tester.tap(find.byKey(const ValueKey('mcp-crm_lookup-remote-tool-picker')));
