@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import '../../packages/wy_schema/lib/definitions/agent_builder.dart';
 
-/// The builder is a lazy list: a tall viewport builds every section, so the runtime limits are there to find without scrolling.
+/// Give the guided editor a predictable desktop-sized viewport for section navigation tests.
 void tallViewport(WidgetTester tester) {
   tester.view.physicalSize = const Size(900, 4000);
   tester.view.devicePixelRatio = 1;
