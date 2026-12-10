@@ -7,9 +7,8 @@ import java.util.Optional;
 /**
  * Durable immutable package-coordinate index and owner-based retention references.
  *
- * <p>Artifact bytes remain in {@link AgentPackageArtifactStore}; this catalog only maps
+ * <p>Artifact bytes remain in {@link AgentPackageArtifactStore}; this catalog maps
  * (package ID, version) to a content digest and tracks durable consumers of that coordinate.
- * It is not an authorization boundary or a publisher trust store.
  */
 public interface AgentPackageArtifactCatalog {
 
@@ -25,19 +24,33 @@ public interface AgentPackageArtifactCatalog {
     /** Removes all package references held by the specified owner. */
     int releaseOwner(String ownerType, String ownerId);
 
-    /**
-     * Lists bounded, currently unreferenced coordinates without an age/grace-period filter.
-     * This is for inspection only; it must not be used as a deletion authorization.
-     */
+    /** Lists bounded, currently unreferenced coordinates without an age/grace-period filter. */
     List<ArtifactReference> findUnreferenced(int limit);
 
-    /**
-     * Lists unreferenced coordinates registered at or before the supplied cutoff.
-     * Callers implement a grace period by passing {@code now - configuredGracePeriod}.
-     * Results remain advisory: a collector must atomically re-check references and coordinate
-     * with concurrent retains before deleting catalog rows or artifact bytes.
-     */
+    /** Lists advisory unreferenced coordinates registered at or before the supplied cutoff. */
     List<ArtifactReference> findUnreferencedBefore(Instant createdBefore, int limit);
+
+    /**
+     * Returns the durable lifecycle row for a content digest.
+     * This is operational state, not authorization to delete the artifact.
+     */
+    Optional<DigestLifecycle> findDigestLifecycle(String sha256);
+
+    enum DigestState {
+        AVAILABLE,
+        GC_CLAIMED,
+        DELETING
+    }
+
+    record DigestLifecycle(String sha256, DigestState state, Instant createdAt,
+            Instant unreferencedSince, Instant leaseUntil, int attemptCount) {
+        public DigestLifecycle {
+            if (sha256 == null || !sha256.matches("[0-9a-f]{64}") || state == null
+                    || createdAt == null || attemptCount < 0) {
+                throw new IllegalArgumentException("Invalid Agent Package digest lifecycle");
+            }
+        }
+    }
 
     record ArtifactReference(String packageId, String version, String sha256) {
         public ArtifactReference {
