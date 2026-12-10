@@ -599,7 +599,7 @@ See [Agent Package Artifact Repository](architecture/AGENT-PACKAGE-ARTIFACT-REPO
 
 - **M1.10.8c.1 — Platform operator authorization:** implemented and merged in PR #1043. Uses an explicit deployment-owned subject allowlist; tenant ADMIN does not imply platform authority.
 - **M1.10.8c.2 — Durable platform audit event foundation:** implemented and merged in PR #1090. Adds immutable start/completion event model, append-only store contract, JDBC adapter, and idempotent PostgreSQL schema.
-- **M1.10.8c.3 — Bounded read-only reconciliation endpoint:** implementation proposed in the current PR. It authorizes against the platform subject allowlist, appends STARTED before invoking either inventory, appends COMPLETED on success/failure, and returns aggregate classifications only. Verification is pending CI and PostgreSQL integration execution.
+- **M1.10.8c.3 — Bounded read-only reconciliation endpoint:** implemented and merged in PR #1130. It authorizes against the platform subject allowlist, appends STARTED before invoking either inventory, appends COMPLETED on success/failure, and returns aggregate classifications only. The merge's CI run had failures in Core, Java and Studio; Andalus and Wayang Core adapter passed. Do not treat the endpoint's full integration path as green until the failing jobs are diagnosed and PostgreSQL-backed tests are verified.
 
 
 ### M1.10.9 — Safe release archive retention and garbage collection
