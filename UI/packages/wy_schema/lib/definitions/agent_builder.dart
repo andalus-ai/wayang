@@ -247,8 +247,8 @@ class _AgentBuilderState extends State<AgentBuilder> {
       leading: const Icon(Icons.auto_awesome_outlined),
       title: const Text('Start with a template'),
       subtitle: const Text(
-        'Choose a common goal to prefill role and instructions. '
-        'Your name, model, tools and other settings stay unchanged.',
+        'Choose a common goal to fill persona and instructions. '
+        'Existing persona and instructions will be replaced; other settings stay unchanged.',
       ),
       children: [
         for (final template in agentStarterTemplates)
@@ -258,8 +258,41 @@ class _AgentBuilderState extends State<AgentBuilder> {
             title: Text(template.title),
             subtitle: Text(template.description),
             trailing: const Icon(Icons.chevron_right_rounded),
-            onTap: () {
+            onTap: () async {
               final current = _doc ?? doc;
+              final currentPersona = AgentPersonaForm.read(current);
+              final hasExistingInstructions =
+                  (current['systemPrompt'] is String &&
+                      (current['systemPrompt'] as String).trim().isNotEmpty) ||
+                  currentPersona.role.trim().isNotEmpty ||
+                  currentPersona.tone.trim().isNotEmpty ||
+                  currentPersona.language.trim().isNotEmpty ||
+                  currentPersona.boundaries.isNotEmpty;
+              if (hasExistingInstructions) {
+                final confirmed = await showDialog<bool>(
+                  context: context,
+                  builder: (dialogContext) => AlertDialog(
+                    title: const Text('Replace current instructions?'),
+                    content: const Text(
+                      'This replaces the current role, tone, language, '
+                      'boundaries and system prompt. Your name, model, tools, '
+                      'skills, memory and other settings are kept.',
+                    ),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.pop(dialogContext, false),
+                        child: const Text('Keep current'),
+                      ),
+                      FilledButton(
+                        key: const ValueKey('apply-agent-starter-template'),
+                        onPressed: () => Navigator.pop(dialogContext, true),
+                        child: const Text('Replace instructions'),
+                      ),
+                    ],
+                  ),
+                );
+                if (confirmed != true || !mounted) return;
+              }
               final withPersonaFields = withPersona(
                 current,
                 _persona(
