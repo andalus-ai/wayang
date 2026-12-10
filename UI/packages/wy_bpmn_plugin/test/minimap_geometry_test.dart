@@ -2,7 +2,7 @@ import 'dart:ui';
 
 import 'package:flutter/material.dart' show Matrix4;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:wy_bpmn_plugin/minimap.dart';
+import 'package:wy_bpmn_plugin/minimap_geometry.dart';
 import 'package:wy_bpmn_plugin/bpmn.dart';
 
 void main() {

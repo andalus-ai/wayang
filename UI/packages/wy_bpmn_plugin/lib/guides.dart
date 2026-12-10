@@ -1,7 +1,7 @@
 import 'package:flutter/widgets.dart';
 
-import '../../wds_bpmn/models/bpmn.dart';
-import 'bpmn_canvas.dart';
+import 'bpmn.dart';
+import 'node_geometry.dart';
 
 /// Alignment guides for a drag: how far to nudge the moving box so an edge or centre meets one of another node's, and where to draw the lines.
 class Guides {
