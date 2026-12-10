@@ -2,8 +2,8 @@ import 'dart:ui';
 
 import 'package:flutter/material.dart' show Matrix4;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:wayang_studio/features/bpmn/minimap.dart';
-import '../../packages/wds_bpmn/lib/bpmn.dart';
+import 'package:wy_bpmn_plugin/minimap.dart';
+import 'package:wy_bpmn_plugin/bpmn.dart';
 
 void main() {
   final diagram = BpmnDiagram.empty

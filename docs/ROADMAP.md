@@ -222,6 +222,9 @@ Avoid circular dependencies: Console depends on Wayang management contracts, not
 Priority meanings: **P0** foundational correctness; **P1** production/distributed capability; **P2** ecosystem and advanced operations. Phases may overlap after their contracts stabilize.
 
 ### Phase 0 — Baseline, boundaries, and verification (P0)
+- [ ] Complete the Aljabr-to-Wayang capability source/build/publication audit before adding computational adapters. See [Aljabr Capability Integration Matrix](architecture/ALJABR-CAPABILITY-INTEGRATION-MATRIX.md).
+- [ ] Verify exact Aljabr module source, focused tests, JDK compatibility, published artifacts and clean consumer resolution for the first numerical/linear-algebra slice.
+- [ ] Keep statistics, broad classical ML, DataFrame and general NLP capabilities marked planned until their source and test evidence is established.
 
 - [ ] Reconcile current source, module graph, docs, and actual Maven build.
 - [ ] Keep verification claims accurate; add a reproducible CI build/test baseline.

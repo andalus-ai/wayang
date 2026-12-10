@@ -1,9 +1,9 @@
 import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:wayang_studio/features/bpmn/bpmn_canvas.dart';
-import 'package:wayang_studio/features/bpmn/guides.dart';
-import '../../packages/wds_bpmn/lib/bpmn.dart';
+import 'package:wy_bpmn_plugin/bpmn_canvas.dart';
+import 'package:wy_bpmn_plugin/guides.dart';
+import 'package:wy_bpmn_plugin/bpmn.dart';
 
 void main() {
   final size = bpmnNodeSize(BpmnElementType.userTask);
