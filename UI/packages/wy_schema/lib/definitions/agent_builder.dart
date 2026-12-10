@@ -193,10 +193,10 @@ class _AgentBuilderState extends State<AgentBuilder> {
           (v) => _put(withPersona(_doc ?? doc, _persona(language: v)))),
       _field(
           'boundaries',
-          persona.boundaries.join('\\n'),
+          persona.boundaries.join('\n'),
           'Boundaries, one per line (never do these)',
           (v) => _put(
-              withPersona(_doc ?? doc, _persona(boundaries: v.split('\\n')))),
+              withPersona(_doc ?? doc, _persona(boundaries: v.split('\n')))),
           lines: 3),
       _section('Instructions'),
       _field(
@@ -220,8 +220,8 @@ class _AgentBuilderState extends State<AgentBuilder> {
         'Published skills add reusable instructions and tools to this agent.',
         style: TextStyle(fontSize: 12, color: AppColors.textMutedDark),
       ),
-      _field('skills', readSkills(doc).join('\\n'), 'Skill ids',
-          (v) => _put(withSkills(_doc ?? doc, v.split('\\n'))),
+      _field('skills', readSkills(doc).join('\n'), 'Skill ids',
+          (v) => _put(withSkills(_doc ?? doc, v.split('\n'))),
           lines: 2),
       _skillSuggestions(doc),
       _skillCompatibility(doc),
@@ -271,7 +271,7 @@ class _AgentBuilderState extends State<AgentBuilder> {
                 redact: cur.redact,
                 blockedTerms: cur.blockedTerms)));
       }, number: true),
-      _field('blockedTerms', guard.blockedTerms.join('\\n'),
+      _field('blockedTerms', guard.blockedTerms.join('\n'),
           'Blocked terms, one per line (the whole answer is withheld if one appears)',
           (v) {
         final cur = AgentGuardrailsForm.read(_doc ?? doc);
@@ -280,7 +280,7 @@ class _AgentBuilderState extends State<AgentBuilder> {
             AgentGuardrailsForm(
                 maxOutputChars: cur.maxOutputChars,
                 redact: cur.redact,
-                blockedTerms: v.split('\\n'))));
+                blockedTerms: v.split('\n'))));
       }, lines: 2),
       const Padding(
         padding: EdgeInsets.only(top: 4),
