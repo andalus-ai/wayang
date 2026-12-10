@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:wy_feedback_plugin/feedback/feedback_host.dart';
 import 'package:wy_internal_plugin/channels/channels_host.dart';
 import 'package:wy_agent_plugin/mcp/mcp_host.dart';
+import 'package:wy_bpmn_plugin/bpmn_repository.dart';
 import 'package:wy_bpmn_plugin/provider/bpmn_repository_provider.dart';
 
 import 'package:wayang_studio/features/channels/studio_channels_host.dart';
