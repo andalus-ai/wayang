@@ -4,6 +4,7 @@ import software.amazon.awssdk.core.ResponseBytes;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.GetObjectRequest;
+import software.amazon.awssdk.services.s3.model.HeadObjectRequest;
 import software.amazon.awssdk.services.s3.model.GetObjectResponse;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 import software.amazon.awssdk.services.s3.model.S3Exception;
@@ -84,10 +85,16 @@ public final class S3AgentPackageArtifactStore implements AgentPackageArtifactSt
     public Optional<StoredArtifact> get(String digest) {
         if (!validDigest(digest)) return Optional.empty();
         try {
+            String key = objectKey(digest);
+            Optional<Long> storedLength = contentLength(key);
+            if (storedLength.isEmpty()) return Optional.empty();
+            if (storedLength.get() <= 0 || storedLength.get() > MAX_ARCHIVE_BYTES) {
+                throw new IllegalStateException("Stored Agent Package artifact exceeds the configured size limit");
+            }
             ResponseBytes<GetObjectResponse> response = client.getObjectAsBytes(
-                    GetObjectRequest.builder().bucket(bucket).key(objectKey(digest)).build());
+                    GetObjectRequest.builder().bucket(bucket).key(key).build());
             byte[] bytes = response.asByteArray();
-            if (bytes.length == 0 || bytes.length > MAX_ARCHIVE_BYTES || !sha256(bytes).equals(digest)) {
+            if (bytes.length != storedLength.get() || bytes.length == 0 || bytes.length > MAX_ARCHIVE_BYTES || !sha256(bytes).equals(digest)) {
                 throw new IllegalStateException("Stored Agent Package artifact failed size or SHA-256 integrity validation");
             }
             return Optional.of(new StoredArtifact(digest, bytes));
@@ -103,11 +110,31 @@ public final class S3AgentPackageArtifactStore implements AgentPackageArtifactSt
     public Optional<ArtifactReference> find(String packageId, String version) {
         if (packageId == null || packageId.isBlank() || version == null || version.isBlank()) return Optional.empty();
         try {
+            String key = coordinateKey(packageId, version);
+            Optional<Long> storedLength = contentLength(key);
+            if (storedLength.isEmpty()) return Optional.empty();
+            if (storedLength.get() <= 0 || storedLength.get() > 128) {
+                throw new IllegalStateException("S3 Agent Package coordinate index has an invalid size");
+            }
             ResponseBytes<GetObjectResponse> response = client.getObjectAsBytes(
-                    GetObjectRequest.builder().bucket(bucket).key(coordinateKey(packageId, version)).build());
+                    GetObjectRequest.builder().bucket(bucket).key(key).build());
+            if (response.asByteArray().length != storedLength.get()) {
+                throw new IllegalStateException("S3 Agent Package coordinate changed while being read");
+            }
             String digest = response.asUtf8String().strip();
             if (!validDigest(digest)) throw new IllegalStateException("S3 Agent Package coordinate index is corrupt");
             return Optional.of(new ArtifactReference(packageId, version, digest));
+        } catch (S3Exception e) {
+            if (e.statusCode() == 404 || "NoSuchKey".equals(e.awsErrorDetails() == null ? null : e.awsErrorDetails().errorCode())) {
+                return Optional.empty();
+            }
+            throw e;
+        }
+    }
+
+    private Optional<Long> contentLength(String key) {
+        try {
+            return Optional.ofNullable(client.headObject(HeadObjectRequest.builder().bucket(bucket).key(key).build()).contentLength());
         } catch (S3Exception e) {
             if (e.statusCode() == 404 || "NoSuchKey".equals(e.awsErrorDetails() == null ? null : e.awsErrorDetails().errorCode())) {
                 return Optional.empty();
