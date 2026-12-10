@@ -175,3 +175,18 @@ The response contains only aggregate totals and non-zero classification counts. 
 The orchestration appends a durable platform-scope `STARTED` event before invoking the inventory supplier. If that append fails, neither inventory is opened. A `COMPLETED` event is appended for both successful (including bounded/incomplete) scans and failed scans. Failure codes are fixed bounded identifiers; exception messages and paths are not written to the audit record. If completion auditing fails, the endpoint fails closed and does not return the report. The endpoint is read-only: it does not repair, move or delete files or modify ledger ownership.
 
 Production use requires `wayang.store=jdbc`, a configured PostgreSQL datasource, the platform audit schema installed by `JdbcSchema.apply`, a persistent archive directory, and an explicit operator subject allowlist. This endpoint is an observational report, not deletion authorization.
+
+
+## M1.10.9a — Durable atomic GC claims (non-destructive foundation)
+
+The PostgreSQL adapter now provides a durable claim protocol for one content-addressed archive digest.
+
+- A claim is eligible only when the ledger object exists, its creation time is at or before the caller-supplied grace cutoff, and **no owner reference of any owner type** exists.
+- Claim creation locks the archive-object row with `SELECT ... FOR UPDATE`, checks all references, and inserts a unique durable claim in the same transaction.
+- The release-retain path now takes the same object-row lock before inserting an owner reference and refuses any digest with an outstanding claim. Therefore a concurrent retain and claim serialize: either the reference commits first and GC cannot claim, or the claim commits first and retain fails closed.
+- Claims have opaque UUID fencing tokens, actor, timestamp and a constrained state (`CLAIMED` or `QUARANTINED`). The token is required for state transitions.
+- Claims do not expire automatically. A crashed worker leaves a durable recovery record; a new worker must inspect it instead of stealing a potentially live claim based on a lease timeout.
+- A claim can be released only while still `CLAIMED`. Once marked `QUARANTINED`, it cannot be silently released back to normal availability.
+- The claim store can list bounded recovery work.
+
+**Safety boundary:** this increment does not move or delete archive bytes, does not expose an operator endpoint, and does not schedule GC. `markQuarantined` is a ledger transition that must only be called after a storage adapter has confirmed a no-replace quarantine move. Final reference checks immediately before quarantine, storage conditional-move semantics, crash recovery, audit events and eventual deletion remain separate required steps. No reconciliation report is deletion authorization.
