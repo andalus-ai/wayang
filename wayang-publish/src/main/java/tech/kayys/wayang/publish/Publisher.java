@@ -100,6 +100,7 @@ public final class Publisher {
         }
         ComponentLockfile.Result componentLock = ComponentLockfile.create(bundle, profile, extensions, used);
         ProjectDependencyGraph.Result dependencyGraph = ProjectDependencyGraph.create(bundle, componentLock.json(), used);
+        ProjectDependencyGraph.validateLockConsistency(dependencyGraph, componentLock);
         ProjectDependencyGraph.validateRequiredReferences(dependencyGraph);
         Set<String> pollSources = new TreeSet<>();
         Set<String> providers = new TreeSet<>();
