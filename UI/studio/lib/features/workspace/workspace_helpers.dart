@@ -5,7 +5,7 @@
 
 List<String> parseSelectors(String value) {
   final seen = <String>{};
-  for (final token in value.split(RegExp(r'[\\s,]+'))) {
+  for (final token in value.split(RegExp(r'[\s,]+'))) {
     final selector = token.trim().toLowerCase();
     if (selector.isNotEmpty) seen.add(selector);
   }
