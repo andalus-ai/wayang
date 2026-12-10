@@ -30,7 +30,7 @@ public class PlatformArchiveReconciliationResource {
     @Inject Clock clock;
 
     @POST
-    @JaxrsPath("/reconcile")
+    @jakarta.ws.rs.Path("/reconcile")
     public PlatformArchiveReconciliationService.Report reconcile(
             @QueryParam("maxObjects") Integer maxObjects,
             @QueryParam("maxReferences") Integer maxReferences,
