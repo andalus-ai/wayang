@@ -30,7 +30,7 @@ CREATE INDEX IF NOT EXISTS idx_wayang_agent_package_reference_coordinate
     ON wayang_agent_package_reference (package_id, package_version);
 
 -- One lifecycle row per content digest, shared by every package coordinate using those bytes.
--- The claim columns are introduced now so later GC workers can use durable fencing/leases.
+-- Claim columns are persisted now for the subsequent fenced collector implementation.
 CREATE TABLE IF NOT EXISTS wayang_agent_package_digest (
     artifact_sha256 char(64) PRIMARY KEY,
     state varchar(16) NOT NULL DEFAULT 'AVAILABLE',
@@ -52,8 +52,8 @@ CREATE TABLE IF NOT EXISTS wayang_agent_package_digest (
 CREATE INDEX IF NOT EXISTS idx_wayang_agent_package_digest_gc
     ON wayang_agent_package_digest (state, unreferenced_since_ms, lease_until_ms);
 
--- Backfill lifecycle state for coordinates created before M1.13.1.
--- A digest is considered referenced if any coordinate using it has at least one owner.
+-- Backfill lifecycle state for pre-existing coordinates. Start a fresh grace period
+-- for previously unreferenced content; never inherit an old coordinate age as GC eligibility.
 INSERT INTO wayang_agent_package_digest
     (artifact_sha256, state, created_ms, unreferenced_since_ms, attempt_count, updated_ms)
 SELECT a.artifact_sha256,
@@ -66,7 +66,7 @@ SELECT a.artifact_sha256,
              ON r.package_id = referenced_coordinate.package_id
             AND r.package_version = referenced_coordinate.package_version
            WHERE referenced_coordinate.artifact_sha256 = a.artifact_sha256
-       ) THEN NULL ELSE MIN(a.created_ms) END,
+       ) THEN NULL ELSE (extract(epoch from clock_timestamp()) * 1000)::bigint END,
        0,
        (extract(epoch from clock_timestamp()) * 1000)::bigint
 FROM wayang_agent_package_artifact a
