@@ -55,7 +55,7 @@ Why `standalone` is the default: the largest documented limitation of a generate
 
 Already true of a generated release today (docs/RELEASE.md): API key on `/v1` and `/metrics`, `/healthz` and `/readyz`, JSON request logs and audit lines without secrets, Prometheus `/metrics`, graceful drain on SIGTERM, W3C `traceparent` correlation, a rate limit, bounded request sizes, secrets only as `${secret:NAME}`, `doctor`. The Gamelan-embedded release must keep every one of these (its HTTP service is the same one).
 
-Done: **an OpenAPI document** served by the release itself (`GET /v1/openapi.json`, built per release; `OpenApiTest` fails when a documented route stops existing; the reverse, a route missing from the document, is not detected because the routes are hand-written). Still missing, and part of "armored" for standalone: **OpenTelemetry span export** (off by default, an endpoint setting; today only log correlation exists). Both are small, independent of the engine, and come right after the spike.
+Done: **an OpenAPI document** served by the release itself (`GET /v1/openapi.json`, built per release; `OpenApiTest` fails when a documented route stops existing; the reverse, a route missing from the document, is not detected because the routes are hand-written). Also done: **OpenTelemetry span export** (off by default; `OTEL_EXPORTER_OTLP_ENDPOINT`, OTLP/HTTP JSON, one server span per request, never blocks a request; docs/RELEASE.md). Still missing for standalone: child spans for process nodes and connector calls, and sampling.
 
 ## Enterprise: suggestion
 

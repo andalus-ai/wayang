@@ -223,6 +223,11 @@ public final class Cli {
             if (!"off".equalsIgnoreCase(env.apply("WAYANG_ACCESS_LOG"))) {
                 svc.withLog(err::println);
             }
+            OtlpTraces tracing = OtlpTraces.fromEnv(env, rt.bundle().name(), rt.bundle().sha256(), err::println);
+            if (tracing != null) {
+                svc.withTracing(tracing);
+                out.println("trace export is on (OTLP over HTTP, JSON)");
+            }
             svc.start();
         } catch (IOException e) {
             throw new IllegalStateException("Cannot listen on " + bind + ":" + port + " (" + e.getClass().getSimpleName() + ")");
