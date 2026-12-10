@@ -2,6 +2,8 @@ package tech.kayys.wayang.rest;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.util.UUID;
+import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -41,6 +43,7 @@ public class PlatformReleaseArchiveGcResource {
     @Inject Principals principals;
     @Inject WayangBeans beans;
     @Inject Clock clock;
+    @Inject ReleaseConfig releases;
 
     @POST
     @Path("/preview")
@@ -79,6 +82,32 @@ public class PlatformReleaseArchiveGcResource {
                             new ClaimResult(claim.isPresent(), claim.orElse(null)), counts, true);
                 });
     }
+
+    @POST
+    @Path("/claims/{digest}/quarantine")
+    public QuarantineResult quarantine(@PathParam("digest") String digest,
+            @QueryParam("claimToken") String claimToken) {
+        Principal principal = principals.current();
+        authorizer.require(principal);
+        if (claimToken == null || claimToken.isBlank()) {
+            throw ApiException.badRequest("claimToken is required");
+        }
+        final UUID token;
+        try { token = UUID.fromString(claimToken); }
+        catch (IllegalArgumentException invalid) { throw ApiException.badRequest("claimToken must be a UUID"); }
+        if (!"jdbc".equals(beans.storeKind)) {
+            throw new ApiException(ApiException.Code.UNAVAILABLE,
+                    "Release archive GC requires wayang.store=jdbc");
+        }
+        var dataSource = beans.jdbc();
+        var service = new PlatformReleaseArchiveGcQuarantineService(dataSource,
+                new JdbcPlatformAuditStore(dataSource), Path.of(releases.archiveDirectory),
+                Path.of(releases.archiveQuarantineDirectory), clock);
+        var outcome = service.quarantine(principal.userId(), digest, token);
+        return new QuarantineResult(outcome.name(), outcome == tech.kayys.wayang.store.jdbc.JdbcReleaseArchiveQuarantineCoordinator.Outcome.QUARANTINED);
+    }
+
+    public record QuarantineResult(String outcome, boolean quarantined) { }
 
     @GET
     @Path("/claims")
