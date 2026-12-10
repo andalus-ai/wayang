@@ -397,13 +397,14 @@ Each PR must inspect the latest `main`, preserve concurrent changes, include foc
 
 ## 14. AB1.2 implementation status
 
-The initial Agent Workspace foundation slice is implemented in the existing definition editor:
+AB1.2 has been delivered incrementally in the existing definition editor:
 
-- **Basic** selects the existing guided AgentBuilder form without changing its JSON editing behavior.
+- **Basic** selects the guided AgentBuilder form.
 - **Pro** selects the canonical JSON editor.
-- **Visual** is visible but disabled until the Agent Blueprint canvas is delivered. It does not masquerade as the existing form or imply that drag-and-drop composition is available.
-- The selector is isolated as a small reusable widget and has a focused widget test.
-- The existing save, validate, test-run, publish, dirty-state and unsaved-change lifecycle remains owned by the existing definition editor.
+- **Visual** is visible but disabled until the Agent Blueprint canvas is delivered. It does not masquerade as the existing form or imply drag-and-drop composition.
+- The guided form now has working **Behavior**, **Capabilities**, **Guardrails** and **Runtime** sections. Each section contains the existing controls for that concern; this is real navigation, not placeholder destinations.
+- The existing save, validate, test-run, publish, dirty-state and unsaved-change lifecycle remains owned by the definition editor.
+- The form continues to edit the canonical JSON text and preserve unrelated/unknown keys. Memory configuration does not yet have a schema-backed guided editor, so it is intentionally not presented as a configurable section; Pro JSON remains available for it.
 
 This is deliberately a first shell increment, not completion of the full Agent Workspace information architecture. Destination navigation, shared draft/session abstraction, dedicated Basic flows and the Agent Blueprint canvas remain subsequent work. Do not mark AB1 complete based on this slice.
 
