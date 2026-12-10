@@ -227,3 +227,10 @@ all four domain modules transitively. Physical artifact pruning remains a
 separate packaging/runtime modularization task; the profile-scoped registry
 prevents a release from accepting a definition whose owning feature is disabled
 even while running on the full Studio/server classpath.
+
+
+## Release lock and project graph consistency (M1.6.4)
+
+Before rendering a generated project, the publisher validates the project dependency graph against the exact component lock. The graph must carry the same lock digest, project roots, and component ID/version inventory. Every definition-attributed root must be present in the locked closure, and every dependency edge must point to a locked component at the exact required version.
+
+Definition roots may be a subset of project roots because the lock can contain shared runtime/bootstrap roots not attributed to one definition. The reverse is never allowed. Missing dependencies, version conflicts, duplicate component identities, stale graph inventories, and lock-digest mismatches fail publication before artifact generation.
