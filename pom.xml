@@ -17,6 +17,7 @@
         <module>wayang-business-process</module>
         <module>wayang-integration</module>
         <module>wayang-agent</module>
+        <module>wayang-agent-store-s3</module>
         <module>wayang-runtime</module>
         <module>wayang-management-client</module>
         <module>wayang-embed</module>
