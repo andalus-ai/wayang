@@ -39,6 +39,18 @@ class FileSystemReleaseArchiveInventoryTest {
     }
 
     @Test
+    void missingArchiveRootIsUnavailableNotACompleteEmptyInventory() {
+        Path root = temporary.resolve("not-created");
+        var report = scanner(root, 100, 1000, 10000).scan();
+
+        assertFalse(report.complete());
+        assertEquals(1, report.findings().size());
+        assertEquals(FileSystemReleaseArchiveInventory.Classification.UNEXPECTED_ENTRY,
+                report.findings().get(0).classification());
+        assertTrue(report.findings().get(0).detail().contains("does not exist"));
+    }
+
+    @Test
     void reportsUnexpectedEntriesWithoutFollowingThem() throws Exception {
         Path root = temporary.resolve("archives");
         Files.createDirectories(root.resolve("notes"));
