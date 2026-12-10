@@ -113,4 +113,39 @@ class JdbcAgentPackageArtifactCatalogIT {
         assertThrows(IllegalArgumentException.class, () -> catalog.findUnreferencedBefore(cutoff, 0));
         assertThrows(NullPointerException.class, () -> catalog.findUnreferencedBefore(null, 10));
     }
+
+    @Test
+    void lifecycleIsSharedByCoordinatesAndTracksOwnerRetention() {
+        String url = System.getenv("WAYANG_TEST_JDBC_URL");
+        if (url == null || url.isBlank()) return;
+        var dataSource = new JdbcWaitRegistryIT.DriverManagerDataSource(url);
+        JdbcSchema.apply(dataSource);
+        AgentPackageArtifactCatalog catalog = new JdbcAgentPackageArtifactCatalog(dataSource);
+        String suffix = UUID.randomUUID().toString();
+        String digest = "f".repeat(64);
+        var first = new AgentPackageArtifactCatalog.ArtifactReference("acme:first-" + suffix, "1.0.0", digest);
+        var second = new AgentPackageArtifactCatalog.ArtifactReference("acme:second-" + suffix, "3.2.1", digest);
+
+        catalog.register(first);
+        var initial = catalog.findDigestLifecycle(digest).orElseThrow();
+        assertEquals(AgentPackageArtifactCatalog.DigestState.AVAILABLE, initial.state());
+        assertNotNull(initial.unreferencedSince());
+
+        catalog.register(second);
+        var shared = catalog.findDigestLifecycle(digest).orElseThrow();
+        assertEquals(initial.createdAt(), shared.createdAt(),
+                "multiple package coordinates share one digest lifecycle record");
+
+        String owner = "tenant-a/project/" + suffix;
+        catalog.retain("installed-agent", owner, first.packageId(), first.version());
+        var retained = catalog.findDigestLifecycle(digest).orElseThrow();
+        assertNull(retained.unreferencedSince(),
+                "any retained coordinate protects the shared digest");
+
+        catalog.releaseOwner("installed-agent", owner);
+        var released = catalog.findDigestLifecycle(digest).orElseThrow();
+        assertNotNull(released.unreferencedSince(),
+                "releasing the final owner starts the digest-level grace clock");
+        assertEquals(AgentPackageArtifactCatalog.DigestState.AVAILABLE, released.state());
+    }
 }
