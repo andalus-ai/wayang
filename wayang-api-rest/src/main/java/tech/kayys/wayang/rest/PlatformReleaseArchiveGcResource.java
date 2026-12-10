@@ -1,0 +1,127 @@
+package tech.kayys.wayang.rest;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import jakarta.inject.Inject;
+import jakarta.ws.rs.Consumes;
+import jakarta.ws.rs.GET;
+import jakarta.ws.rs.POST;
+import jakarta.ws.rs.Path;
+import jakarta.ws.rs.PathParam;
+import jakarta.ws.rs.Produces;
+import jakarta.ws.rs.QueryParam;
+import jakarta.ws.rs.core.MediaType;
+import io.smallrye.common.annotation.Blocking;
+import tech.kayys.wayang.api.ApiException;
+import tech.kayys.wayang.api.Principal;
+import tech.kayys.wayang.api.audit.PlatformAuditEvent;
+import tech.kayys.wayang.api.audit.PlatformAuditStore;
+import tech.kayys.wayang.store.jdbc.JdbcPlatformAuditStore;
+import tech.kayys.wayang.store.jdbc.JdbcReleaseArchiveGcStore;
+
+/** Bounded, platform-operator-only controls for non-destructive release archive GC. */
+@Path("/api/v1/platform/release-archives/gc")
+@Consumes(MediaType.APPLICATION_JSON)
+@Produces(MediaType.APPLICATION_JSON)
+@Blocking
+public class PlatformReleaseArchiveGcResource {
+    public record Preview(boolean dryRun, int candidateCount, List<JdbcReleaseArchiveGcStore.Candidate> candidates) {
+        public Preview { candidates = List.copyOf(candidates); }
+    }
+    public record ClaimResult(boolean claimed, JdbcReleaseArchiveGcStore.Claim claim) { }
+    public record RecoverySnapshot(int claimCount, List<JdbcReleaseArchiveGcStore.Claim> claims) {
+        public RecoverySnapshot { claims = List.copyOf(claims); }
+    }
+
+    @Inject PlatformOperatorAuthorizer authorizer;
+    @Inject Principals principals;
+    @Inject WayangBeans beans;
+    @Inject Clock clock;
+
+    @POST
+    @Path("/preview")
+    public Preview preview(@QueryParam("graceBeforeMs") Long graceBeforeMs,
+            @QueryParam("limit") Integer requestedLimit) {
+        Principal principal = principals.current();
+        authorizer.require(principal);
+        Instant cutoff = cutoff(graceBeforeMs);
+        int limit = limit(requestedLimit);
+        JdbcReleaseArchiveGcStore store = store();
+        var audit = audit();
+        List<JdbcReleaseArchiveGcStore.Candidate> candidates = new PlatformReleaseArchiveGcAuditService(
+                audit, clock).execute(principal.userId(), PlatformAuditEvent.Operation.RELEASE_ARCHIVE_GC_PREVIEW,
+                new PlatformReleaseArchiveGcAuditService.Bounds(limit), () -> {
+                    List<JdbcReleaseArchiveGcStore.Candidate> found = store.previewCandidates(cutoff, limit);
+                    return new PlatformReleaseArchiveGcAuditService.Result<>(found,
+                            Map.of("ELIGIBLE_CANDIDATE", (long) found.size()), true);
+                });
+        return new Preview(true, candidates.size(), candidates);
+    }
+
+    @POST
+    @Path("/claims/{digest}")
+    public ClaimResult claim(@PathParam("digest") String digest,
+            @QueryParam("graceBeforeMs") Long graceBeforeMs) {
+        Principal principal = principals.current();
+        authorizer.require(principal);
+        Instant cutoff = cutoff(graceBeforeMs);
+        JdbcReleaseArchiveGcStore store = store();
+        var result = new PlatformReleaseArchiveGcAuditService(audit(), clock).execute(
+                principal.userId(), PlatformAuditEvent.Operation.RELEASE_ARCHIVE_GC_CLAIM,
+                new PlatformReleaseArchiveGcAuditService.Bounds(1), () -> {
+                    var claim = store.claim(digest, cutoff, principal.userId(), clock.instant());
+                    Map<String, Long> counts = new LinkedHashMap<>();
+                    counts.put(claim.isPresent() ? "CLAIM_CREATED" : "CLAIM_NOT_ELIGIBLE", 1L);
+                    return new PlatformReleaseArchiveGcAuditService.Result<>(
+                            new ClaimResult(claim.isPresent(), claim.orElse(null)), counts, true);
+                });
+        return result;
+    }
+
+    @GET
+    @Path("/claims")
+    public RecoverySnapshot recovery(@QueryParam("limit") Integer requestedLimit) {
+        Principal principal = principals.current();
+        authorizer.require(principal);
+        int limit = limit(requestedLimit);
+        JdbcReleaseArchiveGcStore store = store();
+        List<JdbcReleaseArchiveGcStore.Claim> claims = new PlatformReleaseArchiveGcAuditService(
+                audit(), clock).execute(principal.userId(), PlatformAuditEvent.Operation.RELEASE_ARCHIVE_GC_RECOVERY,
+                new PlatformReleaseArchiveGcAuditService.Bounds(limit), () -> {
+                    List<JdbcReleaseArchiveGcStore.Claim> found = store.listClaims(limit);
+                    long quarantined = found.stream().filter(c -> c.state() == JdbcReleaseArchiveGcStore.State.QUARANTINED).count();
+                    long claimed = found.size() - quarantined;
+                    return new PlatformReleaseArchiveGcAuditService.Result<>(found,
+                            Map.of("CLAIMED_PENDING_RECOVERY", claimed, "QUARANTINED_PENDING_POLICY", quarantined), true);
+                });
+        return new RecoverySnapshot(claims.size(), claims);
+    }
+
+    private JdbcReleaseArchiveGcStore store() {
+        if (!"jdbc".equals(beans.storeKind)) {
+            throw new ApiException(ApiException.Code.UNAVAILABLE,
+                    "Release archive GC requires wayang.store=jdbc");
+        }
+        return new JdbcReleaseArchiveGcStore(beans.jdbc());
+    }
+
+    private PlatformAuditStore audit() {
+        return new JdbcPlatformAuditStore(beans.jdbc());
+    }
+
+    private static Instant cutoff(Long value) {
+        if (value == null) throw ApiException.badRequest("graceBeforeMs is required");
+        try { return Instant.ofEpochMilli(value); }
+        catch (RuntimeException invalid) { throw ApiException.badRequest("graceBeforeMs is invalid"); }
+    }
+
+    private static int limit(Integer value) {
+        int limit = value == null ? 100 : value;
+        if (limit < 1 || limit > 1_000) throw ApiException.badRequest("limit must be between 1 and 1000");
+        return limit;
+    }
+}
