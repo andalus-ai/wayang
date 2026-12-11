@@ -185,12 +185,10 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
       AgentBlueprintZone.reasoning: const Rect.fromLTWH(18, 150, 260, 150),
       AgentBlueprintZone.knowledge: const Rect.fromLTWH(18, 340, 260, 150),
       AgentBlueprintZone.actions: const Rect.fromLTWH(642, 150, 260, 150),
-      AgentBlueprintZone.skills: const Rect.fromLTWH(18, 340, 260, 150),
+      AgentBlueprintZone.skills: const Rect.fromLTWH(330, 340, 260, 150),
       AgentBlueprintZone.trust: const Rect.fromLTWH(642, 340, 260, 170),
     };
-    // Knowledge and Skills share a visual lane until their runtime schemas
-    // support distinct configured blocks in this first canvas increment.
-    final rect = rects[zone]!;
+        final rect = rects[zone]!;
     final color = Theme.of(context).colorScheme;
     return Positioned(
       left: rect.left,
