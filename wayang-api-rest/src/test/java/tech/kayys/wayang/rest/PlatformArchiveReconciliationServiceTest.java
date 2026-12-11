@@ -27,8 +27,8 @@ class PlatformArchiveReconciliationServiceTest {
         }
     }
 
-    private static PlatformArchiveReconciliationCoordinator.Report emptyReport() {
-        return new PlatformArchiveReconciliationCoordinator.Report(true, 3, 4, 5, 6,
+    private static ReleaseArchiveReconciliationCoordinator.Report emptyReport() {
+        return new ReleaseArchiveReconciliationCoordinator.Report(true, 3, 4, 5, 6,
                 List.of(new ReleaseArchiveReconciliationCoordinator.Finding(
                         ReleaseArchiveReconciliationCoordinator.Classification.REFERENCED_MISSING,
                         "a".repeat(64), null, null, null, "missing")));
