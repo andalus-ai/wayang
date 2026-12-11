@@ -37,3 +37,15 @@ Construct S3Client outside the adapter. Use the AWS SDK default credential provi
 - The JDBC AgentPackageArtifactCatalog remains the source for owner retention references.
 - This increment does not implement bucket provisioning, IAM policy creation, KMS key management, lifecycle policies, garbage collection, multi-region replication, or marketplace APIs.
 - The 64 MiB archive limit is below S3's single-PUT limit, so this implementation uses one PutObject rather than multipart upload.
+
+
+## Adapter contract tests
+
+The S3 module includes a protocol-level test fixture backed by the JDK HTTP server.
+It drives the real AWS SDK S3 client through endpoint override and path-style
+addressing, without Docker or an external MinIO dependency. The tests cover
+HEAD/GET/PUT object operations, coordinate lookup, verified archive uploads,
+idempotent publication, immutable package versions, missing keys, malformed
+coordinate records, and digest mismatch detection. A production MinIO compatibility test
+can be added to the deployment integration suite when that infrastructure is
+available.

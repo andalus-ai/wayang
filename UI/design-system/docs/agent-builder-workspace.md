@@ -52,13 +52,14 @@ editors are backed by authoritative schemas.
 
 ## Section hierarchy
 
-The editor uses a consistent icon, title, short purpose statement and divider
-for each major configuration area. The headings are visual landmarks, not a
-new wizard or a second navigation model: the form remains one continuous,
-keyboard- and screen-reader-friendly document. Skills retain their distinct
+The guided Agent form now groups its existing controls into four navigable
+sections: **Behavior**, **Capabilities**, **Guardrails** and **Runtime**. Each
+section has a concise purpose statement and contains the corresponding existing
+fields. Navigation changes only the visible section; all sections continue to
+edit the same canonical JSON text controller. Skills retain their distinct
 editor and do not show agent-only sections. Keep section copy concise and
-describe the actual fields beneath it; do not imply that MCP, knowledge or
-policy capabilities are configured here unless their authoritative editor is
+describe the actual fields beneath it; do not imply that memory or policy
+capabilities are configurable here unless their authoritative editor is
 present.
 
 ## Tool configuration disclosure
@@ -182,3 +183,25 @@ For MCP agent tools, the imported remote JSON Schema can be explicitly copied to
 
 
 For MCP agent tools, the imported remote JSON Schema can be explicitly copied to `config.parameters` with **Use remote input schema**. This schema is the model-facing argument contract: the model receives the declared inputs and Wayang validates the generated argument object before invoking the MCP connector. The action is explicit because it replaces any existing `config.parameters`; it does not alter the remote server schema, credentials or permissions. Authors can still edit the model-facing schema in Advanced configuration.
+
+
+## Guided editor section navigation
+
+The Agent form presents four focused sections rather than one uninterrupted
+long form:
+
+- **Behavior** — model, name, persona, instructions and composed-prompt preview.
+- **Capabilities** — published skills, skill compatibility hints and tools.
+- **Guardrails** — output redaction, blocked terms and output length limits.
+- **Runtime** — optional execution limits.
+
+Section navigation is presentation state only. It does not create separate
+documents or controllers. Edits continue to flow through the shared JSON text
+controller, preserving unrelated and unknown fields. The skill editor remains
+a separate experience.
+
+There is intentionally no guided **Knowledge & Memory** section yet. Existing
+memory-related JSON is preserved, but a typed editor must wait for authoritative
+runtime/schema contracts. Use Pro JSON for advanced fields until that editor is
+available. Do not infer that an existing RAG tool automatically configures
+memory.

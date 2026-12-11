@@ -234,3 +234,23 @@ even while running on the full Studio/server classpath.
 Before rendering a generated project, the publisher validates the project dependency graph against the exact component lock. The graph must carry the same lock digest, project roots, and component ID/version inventory. Every definition-attributed root must be present in the locked closure, and every dependency edge must point to a locked component at the exact required version.
 
 Definition roots may be a subset of project roots because the lock can contain shared runtime/bootstrap roots not attributed to one definition. The reverse is never allowed. Missing dependencies, version conflicts, duplicate component identities, stale graph inventories, and lock-digest mismatches fail publication before artifact generation.
+
+
+## M1.6.5 — Runtime release-manifest integrity gate
+
+The release manifest records SHA-256 digests of the exact packaged workspace bundle,
+component lock, project dependency graph, and artifact lock resource bytes. These raw
+file digests are separate from the semantic lock digests in the `locks` section. The
+manifest's own canonical digest omits its `sha256` field, avoiding self-reference.
+
+Generated Gamelan releases invoke `ReleaseIntegrity.verify` during CDI startup before
+parsing the workspace bundle or constructing runtime components. The verifier requires
+the complete fixed resource set, verifies the canonical manifest digest, checks each
+resource byte digest, and reconciles workspace provenance and semantic lock digests.
+Missing or changed files fail startup.
+
+This is an integrity/consistency gate, not a detached authenticity signature: an actor
+able to replace the manifest and all referenced files can recompute these hashes.
+Detached Ed25519 artifact signing remains a separate trust boundary and must be
+verified against an externally trusted key where authenticity is required. The signed
+artifact-digest manifest is deliberately not included, avoiding circularity.

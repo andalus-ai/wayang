@@ -184,3 +184,25 @@ Read [Agent Tools, Skills and Release Lifecycle](../AGENT-TOOLS-SKILLS-AND-RELEA
 - The model sees only selected tool schemas. The runtime rechecks connection, tenant, operation and policy on every invocation.
 - Release compilation must pin selected skills, connector operations and runtime extension dependencies. Credentials remain external secret references.
 - Existing code already catalogs registered connector types and expands skill tools into agents/releases. Operation discovery for configured connections and minimal operation-level runtime dependency closure remain planned; do not describe them as implemented until integration tests prove them.
+
+
+## 9. Model selection and orchestration boundary
+
+Wayang Studio consumes the authenticated application-facing model catalog owned
+by Andalus. It must not create a parallel provider/model registry or query
+provider SDKs and runtime-local databases directly. AQLI's model inventory is
+the local inventory for the AQLI runtime, not the cross-provider application
+catalog.
+
+The Framework's `ModelDescriptor` and immutable `ModelCatalogSnapshot`
+preserve exact composite `(providerId, modelId)` identity and unknown metadata.
+The runtime composition root owns descriptor discovery, freshness and
+publication. Wayang currently has a legacy string `model` field and no
+verified catalog-loader integration. Therefore the Basic model picker and a
+new persisted selection object remain blocked on the Andalus runtime API and
+agent-invocation contract; do not invent provider IDs, model lists or a wire
+format in Studio.
+
+See [Agent Model Selection Integration](../AGENT-MODEL-SELECTION-INTEGRATION.md)
+for the source audit, target API, compatibility rules, UI states and acceptance
+criteria.

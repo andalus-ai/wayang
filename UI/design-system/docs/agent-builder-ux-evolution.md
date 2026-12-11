@@ -397,12 +397,97 @@ Each PR must inspect the latest `main`, preserve concurrent changes, include foc
 
 ## 14. AB1.2 implementation status
 
-The initial Agent Workspace foundation slice is implemented in the existing definition editor:
+AB1.2 has been delivered incrementally in the existing definition editor:
 
-- **Basic** selects the existing guided AgentBuilder form without changing its JSON editing behavior.
+- **Basic** selects the guided AgentBuilder form.
 - **Pro** selects the canonical JSON editor.
-- **Visual** is visible but disabled until the Agent Blueprint canvas is delivered. It does not masquerade as the existing form or imply that drag-and-drop composition is available.
-- The selector is isolated as a small reusable widget and has a focused widget test.
-- The existing save, validate, test-run, publish, dirty-state and unsaved-change lifecycle remains owned by the existing definition editor.
+- **Visual** is visible but disabled until the Agent Blueprint canvas is delivered. It does not masquerade as the existing form or imply drag-and-drop composition.
+- The guided form now has working **Behavior**, **Capabilities**, **Guardrails** and **Runtime** sections. Each section contains the existing controls for that concern; this is real navigation, not placeholder destinations.
+- The existing save, validate, test-run, publish, dirty-state and unsaved-change lifecycle remains owned by the definition editor.
+- The form continues to edit the canonical JSON text and preserve unrelated/unknown keys. Memory configuration does not yet have a schema-backed guided editor, so it is intentionally not presented as a configurable section; Pro JSON remains available for it.
 
 This is deliberately a first shell increment, not completion of the full Agent Workspace information architecture. Destination navigation, shared draft/session abstraction, dedicated Basic flows and the Agent Blueprint canvas remain subsequent work. Do not mark AB1 complete based on this slice.
+
+
+## 15. AB1.3 shared draft session implementation
+
+The definition editor now delegates editable text, definition identity, draft
+revision and persisted baseline to `DefinitionDraftSession`. Every authoring
+surface receives the same session-owned `TextEditingController`; no workspace
+should create a second canonical document.
+
+The session captures immutable snapshots for asynchronous operations:
+
+- Saving acknowledges the exact submitted text and returned server revision.
+  Edits made while the request is in flight remain dirty.
+- A save response for a different currently-open definition cannot replace its
+  baseline or revision.
+- Validation results are applied only when the visible draft still matches the
+  validated snapshot; stale results are discarded.
+- Loading an existing definition establishes its baseline; creating a new one
+  starts dirty with no server revision.
+
+This is the first shared-state foundation, not yet a full multi-workspace
+coordination layer. Conflict resolution against a concurrently changed server
+revision, undo/redo, and shared structured validation presentation remain
+follow-up work. Basic, Visual and Pro still need to consume this same session
+when the Agent Blueprint workspace is introduced.
+
+
+## 16. AB1.4 Basic workspace starter flow
+
+The guided Behavior section now offers a collapsed **Start with a template**
+entry point for common starting goals: customer support, research and internal
+knowledge assistance. Selecting a starter fills only the persona and system
+instruction fields. It deliberately preserves the agent identity, model,
+tools, skills, memory, connector configuration, runtime settings and unknown
+JSON fields.
+
+The templates are editable starting points, not installed skills, connected
+services, verified policies or claims about runtime capabilities. They do not
+automatically add tools or knowledge sources. Users must explicitly configure
+and authorize those capabilities in the Capabilities section, then validate
+and test the agent.
+
+This first AB1.4 slice reduces the blank-page problem without inventing model
+catalog, knowledge-ingestion or connection semantics that are not yet exposed
+by authoritative contracts. Model selection, first-run connection guidance,
+and a test-before-publish guided journey remain follow-up increments.
+
+
+## 17. AB1.4.2 Basic workspace setup overview
+
+The Basic Agent Builder now shows a compact, read-only **Draft setup overview**
+above its section navigation. It summarizes whether the agent name, model
+identifier and behavior instructions are present, and counts configured tool
+and skill references.
+
+This is intentionally a completeness hint over the current draft, not a
+readiness verdict. A saved model identifier does not prove that a model is
+available; a tool or skill reference does not prove that a service is
+connected, credentials exist, or the agent is authorized to invoke it. The
+overview does not replace server validation, test runs or runtime diagnostics.
+
+The overview is derived from the canonical JSON document and does not write
+defaults, alter fields or add a second source of truth. Missing capabilities
+are marked optional because agents may legitimately be conversational-only.
+
+
+## 18. AB1.4.3 model selection integration gate
+
+A model picker must consume the Andalus application-facing federated model
+catalog, not a hard-coded list or an AQLI-only local inventory. The Framework
+already defines exact composite `(providerId, modelId)` descriptors and
+immutable catalog snapshots, but Wayang does not yet have a verified runtime
+catalog API or persisted agent-selection contract to consume.
+
+Until those contracts are available, the existing `model` string remains
+unchanged. Do not infer a provider from a model name, concatenate provider and
+model IDs into an ambiguous string, or persist a speculative selection object.
+The full integration gate and cross-repository sequence are documented in
+[Agent Model Selection Integration](../../../docs/architecture/AGENT-MODEL-SELECTION-INTEGRATION.md).
+
+This is a dependency and UX contract, not an implemented model picker. The next
+implementation dependency is the authenticated catalog and agent-selection
+API in Andalus; Wayang can then add a typed client, Basic picker and Pro
+round-trip support against that released contract.

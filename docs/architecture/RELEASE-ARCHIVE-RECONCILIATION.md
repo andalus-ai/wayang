@@ -197,3 +197,10 @@ The PostgreSQL adapter now provides a durable claim protocol for one content-add
 The bounded platform-operator preview, claim and recovery-listing routes are specified in [RELEASE-ARCHIVE-GC-OPERATIONS.md](RELEASE-ARCHIVE-GC-OPERATIONS.md). They reuse the explicit platform subject allowlist and append-only platform audit stream. Preview is read-only; claim creation does not move archive bytes; recovery listing does not mutate claims.
 
 Quarantine execution is not exposed as an HTTP action. The quarantine coordinator still needs to be integrated into a worker with corresponding audit events before automation is enabled. No delete action is introduced.
+## M1.10.9b — Quarantine protocol (implementation proposed)
+
+The implementation proposal is documented in [RELEASE-ARCHIVE-QUARANTINE.md](RELEASE-ARCHIVE-QUARANTINE.md). It adds a JDBC coordinator that holds the archive-object row lock while checking the active claim token, rechecking all archive owner references, invoking the storage operation and transitioning the claim to QUARANTINED in the same database transaction.
+
+The filesystem primitive uses atomic hard-link creation as a no-replace operation, verifies SHA-256 at both names and removes the active name only after the quarantine name is verified. This deliberately permits a recoverable two-name crash window. Recovery must reuse the same durable claim token and inspect both names. Hard links require a same-filesystem quarantine directory; this is not a portable object-store contract.
+
+The proposal has no scheduler, HTTP endpoint, audit workflow or deletion path. It has not yet been verified by CI or a PostgreSQL-backed concurrency test. A filesystem adapter must be invoked only with a trusted source-relative path and a storage root protected from untrusted concurrent mutation.

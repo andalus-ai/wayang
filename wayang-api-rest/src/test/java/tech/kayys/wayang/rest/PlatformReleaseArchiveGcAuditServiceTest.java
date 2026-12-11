@@ -16,10 +16,9 @@ class PlatformReleaseArchiveGcAuditServiceTest {
     @Test
     void appendsStartedAndCompletedEventsWithAggregateCounts() {
         var store = new PlatformAuditStore.InMemory();
-        var service = new PlatformReleaseArchiveGcAuditService(store,
-                Clock.fixed(NOW, ZoneOffset.UTC));
-
-        String value = service.execute("operator@example", PlatformAuditEvent.Operation.RELEASE_ARCHIVE_GC_PREVIEW,
+        var service = new PlatformReleaseArchiveGcAuditService(store, Clock.fixed(NOW, ZoneOffset.UTC));
+        String value = service.execute("operator@example",
+                PlatformAuditEvent.Operation.RELEASE_ARCHIVE_GC_PREVIEW,
                 new PlatformReleaseArchiveGcAuditService.Bounds(25),
                 () -> new PlatformReleaseArchiveGcAuditService.Result<>("preview",
                         Map.of("ELIGIBLE_CANDIDATE", 3L), true));
@@ -39,9 +38,7 @@ class PlatformReleaseArchiveGcAuditServiceTest {
     @Test
     void recordsFailureWithoutLeakingExceptionMessage() {
         var store = new PlatformAuditStore.InMemory();
-        var service = new PlatformReleaseArchiveGcAuditService(store,
-                Clock.fixed(NOW, ZoneOffset.UTC));
-
+        var service = new PlatformReleaseArchiveGcAuditService(store, Clock.fixed(NOW, ZoneOffset.UTC));
         assertThrows(IllegalStateException.class, () -> service.execute("operator@example",
                 PlatformAuditEvent.Operation.RELEASE_ARCHIVE_GC_CLAIM,
                 new PlatformReleaseArchiveGcAuditService.Bounds(1), () -> {
@@ -57,9 +54,7 @@ class PlatformReleaseArchiveGcAuditServiceTest {
 
     @Test
     void boundsAreStrictlyLimited() {
-        assertThrows(IllegalArgumentException.class,
-                () -> new PlatformReleaseArchiveGcAuditService.Bounds(0));
-        assertThrows(IllegalArgumentException.class,
-                () -> new PlatformReleaseArchiveGcAuditService.Bounds(1_001));
+        assertThrows(IllegalArgumentException.class, () -> new PlatformReleaseArchiveGcAuditService.Bounds(0));
+        assertThrows(IllegalArgumentException.class, () -> new PlatformReleaseArchiveGcAuditService.Bounds(1_001));
     }
 }

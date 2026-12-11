@@ -181,7 +181,15 @@ public final class Publisher {
                     + "the old secret shown at creation cannot be reused). Poll cursors are kept in memory unless WAYANG_STATE_DIR is set, so a restart without it re-reads from the start.");
         }
         boolean gamelan = o.target() == ReleaseOptions.Target.GAMELAN;
-        if (gamelan) {
+        if (gamelan && o.engine() == ReleaseOptions.Engine.EMBEDDED) {
+            notes.add("Runs are durable: the Gamelan engine runs inside this process and keeps its state as files under WAYANG_DATA_DIR (default ./data), so a restart "
+                    + "or crash resumes waiting runs. Mount a volume there and run exactly one replica: this is the single-writer edition for demos, desktops and "
+                    + "small installs, not a highly available one. Gamelan's own REST API listens on 127.0.0.1 only; the public API is this release's.");
+            notes.add("It needs a JDK 25 (Gamelan is compiled for it) and Quarkus 4.x. The generated project needs tech.kayys.wayang:wayang-gamelan-worker and wayang-embed"
+                    + (needsConnectors ? " and wayang-connectors" : "") + " version " + o.wayangVersion() + ", and the Gamelan engine, runtime-core, executor-registry and "
+                    + "the local SDKs version " + o.gamelanVersion() + ", from repositories you control. The workflows are deployed at start as release~<process>; /readyz stays 503 until that worked. "
+                    + "This target has no `check`/`run`/`info` commands.");
+        } else if (gamelan) {
             notes.add("Runs are Gamelan's: durable, they survive a restart of this service. Human tasks, timers and message waits are parked in this process, so run one replica "
                     + "when a workflow waits (a restart re-attaches them, but a second pod cannot complete them).");
             notes.add("Set WAYANG_GAMELAN_ENDPOINT (and WAYANG_GAMELAN_API_KEY, WAYANG_GAMELAN_GRPC_HOST/PORT, JWT) for your Gamelan engine, which must accept the tenant 'release'. "
@@ -230,6 +238,9 @@ public final class Publisher {
         meta.put("wayangVersion", o.wayangVersion());
         if (gamelan) {
             meta.put("gamelanVersion", o.gamelanVersion());
+            if (o.engine() != ReleaseOptions.Engine.REMOTE) {
+                meta.put("engine", o.engine().name()); // absent means REMOTE: releases made before the option existed stay byte-identical
+            }
             meta.put("quarkusVersion", o.quarkusVersion());
         }
         meta.put("processes", processes);
@@ -261,7 +272,7 @@ public final class Publisher {
             f.put("src/main/resources/wayang/typed-definitions.json",
                     Json.write(typedDocument).getBytes(StandardCharsets.UTF_8));
         }
-        f.put("src/main/resources/wayang/release-manifest.json", releaseManifest(bundle, o, componentLock, dependencyGraph, artifactLock, used, secrets).getBytes(StandardCharsets.UTF_8));
+        f.put("src/main/resources/wayang/release-manifest.json", releaseManifest(bundle, o, componentLock, dependencyGraph, artifactLock, used, secrets, f).getBytes(StandardCharsets.UTF_8));
         return new Project(f, List.copyOf(processes), componentLock.componentIds(), List.copyOf(used), agents, secrets, List.copyOf(notes));
     }
 
@@ -289,7 +300,7 @@ public final class Publisher {
      */
     private static String releaseManifest(ReleaseBundle bundle, ReleaseOptions options,
             ComponentLockfile.Result componentLock, ProjectDependencyGraph.Result dependencyGraph,
-            ReleaseArtifactLockfile.Result artifactLock, Set<String> connectors, List<String> secretRefs) {
+            ReleaseArtifactLockfile.Result artifactLock, Set<String> connectors, List<String> secretRefs, Map<String, byte[]> releaseFiles) {
         Map<String, Object> manifest = new LinkedHashMap<>();
         manifest.put("format", "wayang.release-manifest");
         manifest.put("formatVersion", 1);
@@ -339,6 +350,17 @@ public final class Publisher {
                 "componentLockSha256", componentLock.sha256(),
                 "projectDependencyGraphSha256", dependencyGraph.sha256(),
                 "artifactLockSha256", artifactLock.sha256()));
+        Map<String, String> fileDigests = new TreeMap<>();
+        Map.of("wayang/bundle.json", "src/main/resources/wayang/bundle.json",
+                "wayang/component-lock.json", "src/main/resources/wayang/component-lock.json",
+                "wayang/project-dependency-graph.json", "src/main/resources/wayang/project-dependency-graph.json",
+                "wayang/artifact-lock.json", "src/main/resources/wayang/artifact-lock.json")
+                .forEach((resource, path) -> {
+                    byte[] bytes = releaseFiles.get(path);
+                    if (bytes == null) throw new IllegalStateException("Release integrity input is missing: " + path);
+                    fileDigests.put(resource, sha256(bytes));
+                });
+        manifest.put("files", fileDigests);
         Map<String, Object> unresolved = new LinkedHashMap<>();
         if (bundle.provenance() == null) {
             unresolved.put("tenantAndProjectIds", "not-carried-by-legacy-wayang.workspace/v1");
@@ -365,6 +387,14 @@ public final class Publisher {
         }
         if (value instanceof List<?> list) return list.stream().map(Publisher::canonicalManifest).toList();
         return value;
+    }
+
+    private static String sha256(byte[] value) {
+        try {
+            return java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(value));
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 is unavailable", e);
+        }
     }
 
     private static String sha256(String value) {

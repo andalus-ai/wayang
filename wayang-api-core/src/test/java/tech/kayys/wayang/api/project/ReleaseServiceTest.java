@@ -336,6 +336,7 @@ class ReleaseServiceTest {
             @Override public int releaseOwner(String ownerType, String ownerId) { return 0; }
             @Override public List<ArtifactReference> findUnreferenced(int limit) { return List.of(); }
             @Override public List<ArtifactReference> findUnreferencedBefore(Instant before, int limit) { return List.of(); }
+            @Override public java.util.Optional<DigestLifecycle> findDigestLifecycle(String sha256) { return java.util.Optional.empty(); }
         };
         var records = new ReleaseRecordStore.InMemory();
         var service = new ReleaseService(ws, api, "0.0.1")

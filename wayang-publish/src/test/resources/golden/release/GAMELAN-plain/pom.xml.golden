@@ -13,9 +13,16 @@
         <wayang.version>0.0.1</wayang.version>
         <gamelan.version>0.1.1</gamelan.version>
         <quarkus.platform.version>3.32.2</quarkus.platform.version>
+        <!-- The Gamelan SDK's gRPC classes are generated with protobuf 4.35.1 and refuse to load against an older runtime; the Quarkus 3.32.2 BOM manages 4.33.2. -->
+        <protobuf.version>4.35.1</protobuf.version>
     </properties>
     <dependencyManagement>
         <dependencies>
+            <dependency>
+                <groupId>com.google.protobuf</groupId>
+                <artifactId>protobuf-java</artifactId>
+                <version>${protobuf.version}</version>
+            </dependency>
             <dependency>
                 <groupId>io.quarkus.platform</groupId>
                 <artifactId>quarkus-bom</artifactId>
