@@ -39,6 +39,13 @@ public final class JdbcReleaseArchiveGovernanceStore implements ReleaseArchiveGo
         Objects.requireNonNull(at, "at");
         String normalized = ReleaseArchiveStore.normalizeDigest(digest);
         return tx(c -> {
+            try (PreparedStatement lock = c.prepareStatement(
+                    "SELECT archive_sha256 FROM wayang_release_archive_object WHERE archive_sha256 = ? FOR UPDATE")) {
+                lock.setString(1, normalized);
+                try (ResultSet rs = lock.executeQuery()) {
+                    if (!rs.next()) throw new IllegalArgumentException("Unknown release archive object");
+                }
+            }
             try (PreparedStatement q = c.prepareStatement(
                     "SELECT hold_id FROM wayang_release_archive_hold WHERE idempotency_key = ?")) {
                 q.setObject(1, idempotencyKey);
@@ -73,7 +80,7 @@ public final class JdbcReleaseArchiveGovernanceStore implements ReleaseArchiveGo
         Objects.requireNonNull(holdId, "holdId"); validateActor(actor); validateReason(reason);
         Objects.requireNonNull(at, "at");
         return tx(c -> {
-            readHold(c, holdId); // Fail closed for an unknown hold.
+            lockHold(c, holdId);
             try (PreparedStatement q = c.prepareStatement(
                     "SELECT released_by FROM wayang_release_archive_hold_release WHERE hold_id = ? FOR UPDATE")) {
                 q.setObject(1, holdId);
@@ -120,7 +127,7 @@ public final class JdbcReleaseArchiveGovernanceStore implements ReleaseArchiveGo
         String normalized = ReleaseArchiveStore.normalizeDigest(digest);
         return tx(c -> {
             try (PreparedStatement q = c.prepareStatement("""
-                    SELECT request_id, archive_sha256, requester_subject, created_ms
+                    SELECT request_id, idempotency_key, archive_sha256, requester_subject, created_ms
                     FROM wayang_release_archive_approval_request WHERE idempotency_key = ?
                     """)) {
                 q.setObject(1, idempotencyKey);
@@ -257,6 +264,16 @@ public final class JdbcReleaseArchiveGovernanceStore implements ReleaseArchiveGo
             }
             return List.copyOf(result);
         });
+    }
+
+    private void lockHold(Connection c, UUID id) throws SQLException {
+        try (PreparedStatement q = c.prepareStatement(
+                "SELECT hold_id FROM wayang_release_archive_hold WHERE hold_id = ? FOR UPDATE")) {
+            q.setObject(1, id);
+            try (ResultSet rs = q.executeQuery()) {
+                if (!rs.next()) throw new IllegalArgumentException("Unknown archive legal hold");
+            }
+        }
     }
 
     private Hold readHold(Connection c, UUID id) throws SQLException {
