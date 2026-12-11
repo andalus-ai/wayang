@@ -36,7 +36,9 @@ public interface AgentPackageArtifactCatalog {
      * Returns false when the coordinate is already retired; rejects coordinates with live owners.
      * A digest remains reachable while any non-retired coordinate maps to it.
      */
-    boolean retireUnreferenced(String packageId, String version);
+    default boolean retireUnreferenced(String packageId, String version) {
+        throw new UnsupportedOperationException("This Agent Package catalog does not support coordinate retirement");
+    }
 
     /**
      * Atomically claims an eligible digest or reclaims an expired lease. A claim is only
