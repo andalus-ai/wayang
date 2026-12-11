@@ -70,7 +70,7 @@ class ModelCatalogLimits {
   factory ModelCatalogLimits.fromJson(Map<String, dynamic> json) =>
       ModelCatalogLimits(
         contextTokens: catalogRequiredInt(json, 'contextTokens'),
-        outputTokens: _requiredInt(json, 'outputTokens'),
+        outputTokens: catalogRequiredInt(json, 'outputTokens'),
       );
 }
 
@@ -93,7 +93,7 @@ class ModelCatalogProvenance {
     return ModelCatalogProvenance(
       source: source,
       observedAt: catalogOptionalDateTime(json['observedAt']),
-      expiresAt: _optionalDateTime(json['expiresAt']),
+      expiresAt: catalogOptionalDateTime(json['expiresAt']),
     );
   }
 }
@@ -138,6 +138,3 @@ DateTime? catalogOptionalDateTime(Object? value) {
       (throw const FormatException('Model catalog timestamp is invalid'));
 }
 
-int _requiredPageInt(Map<String, dynamic> json, String field) {
-  return _requiredInt(json, field);
-}
