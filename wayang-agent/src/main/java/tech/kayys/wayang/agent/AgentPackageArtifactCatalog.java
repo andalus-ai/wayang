@@ -44,6 +44,11 @@ public interface AgentPackageArtifactCatalog {
      * Atomically claims an eligible digest or reclaims an expired lease. A claim is only
      * returned after the catalog rechecks digest reachability under the lifecycle row lock.
      */
+    /**
+     * Claims one digest whose unreferenced timestamp is at or before the inclusive cutoff,
+     * or reclaims an expired lease. The cutoff must not be in the future; callers calculate it
+     * from the configured grace period. Implementations must recheck reachability atomically.
+     */
     default Optional<DigestClaim> claimDigest(String sha256, Instant eligibleBefore, Duration leaseDuration) {
         throw new UnsupportedOperationException("This Agent Package catalog does not support digest claims");
     }
