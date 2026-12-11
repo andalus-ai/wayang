@@ -81,6 +81,10 @@ class JdbcReleaseArchiveOwnerLifecycleStoreTest {
                 releaseId, retention, "archive-operator", "Retired release retention elapsed",
                 retiredAt.plus(Duration.ofDays(33)));
         assertEquals(JdbcReleaseArchiveOwnerLifecycleStore.Outcome.RELEASED, released.outcome());
+
+        var claim = new JdbcReleaseArchiveGcStore(ds).claim(archiveDigest,
+                retiredAt.plus(Duration.ofDays(34)), "gc-operator", retiredAt.plus(Duration.ofDays(34)));
+        assertTrue(claim.isPresent(), "released owner reference makes the archive claimable");
         assertEquals(JdbcReleaseArchiveOwnerLifecycleStore.Outcome.ALREADY_RELEASED,
                 lifecycle.releaseRetiredReleaseReference(record.tenantId(), record.projectId(), releaseId,
                         retention, "archive-operator", "idempotent replay",
