@@ -1,5 +1,7 @@
 import 'model_catalog_model.dart';
 
+export 'model_catalog_model.dart';
+
 class ModelCatalogPage {
   const ModelCatalogPage({
     required this.catalogGeneration,
@@ -30,8 +32,8 @@ class ModelCatalogPage {
       throw const FormatException('Model catalog response is missing models or discovery');
     }
     return ModelCatalogPage(
-      catalogGeneration: _requiredInt(json, 'catalogGeneration'),
-      capturedAt: _optionalDateTime(json['capturedAt']),
+      catalogGeneration: catalogRequiredInt(json, 'catalogGeneration'),
+      capturedAt: catalogOptionalDateTime(json['capturedAt']),
       totalCount: _requiredInt(json, 'totalCount'),
       offset: _requiredInt(json, 'offset'),
       limit: _requiredInt(json, 'limit'),
