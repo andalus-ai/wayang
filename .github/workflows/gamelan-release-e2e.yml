@@ -37,6 +37,8 @@ jobs:
       - name: Install the Wayang modules the release needs
         # -Dmaven.test.skip skips compiling tests too: this check must not depend on every module's tests compiling on main
         run: mvn -B -q install -Dmaven.test.skip=true -pl wayang-embed,wayang-connectors,wayang-knowledge,wayang-gamelan-worker,wayang-publish -am
+      - name: Worker tests (independent of the other modules)
+        run: mvn -B -pl wayang-gamelan-worker test
       - name: Generate and build the release
         run: |
           mvn -B -q -pl wayang-publish test -Dtest=ReleaseSmokeGenerator -Dsurefire.failIfNoSpecifiedTests=false \
