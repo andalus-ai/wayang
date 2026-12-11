@@ -81,6 +81,10 @@ public final class JdbcReleaseArchiveGovernanceStore implements ReleaseArchiveGo
         Objects.requireNonNull(at, "at");
         return tx(c -> {
             lockHold(c, holdId);
+            Hold original = readHold(c, holdId);
+            if (at.isBefore(original.createdAt())) {
+                throw new IllegalArgumentException("Hold release cannot predate the hold");
+            }
             try (PreparedStatement q = c.prepareStatement(
                     "SELECT released_by FROM wayang_release_archive_hold_release WHERE hold_id = ? FOR UPDATE")) {
                 q.setObject(1, holdId);
@@ -227,7 +231,10 @@ public final class JdbcReleaseArchiveGovernanceStore implements ReleaseArchiveGo
         Objects.requireNonNull(approvalId, "approvalId"); validateActor(actor); validateReason(reason);
         Objects.requireNonNull(at, "at");
         return tx(c -> {
-            readApproval(c, approvalId, true);
+            Approval original = readApproval(c, approvalId, true);
+            if (at.isBefore(original.approvedAt())) {
+                throw new IllegalArgumentException("Approval revocation cannot predate approval");
+            }
             try (PreparedStatement q = c.prepareStatement(
                     "SELECT approval_id FROM wayang_release_archive_approval_revocation WHERE approval_id = ? FOR UPDATE")) {
                 q.setObject(1, approvalId);
