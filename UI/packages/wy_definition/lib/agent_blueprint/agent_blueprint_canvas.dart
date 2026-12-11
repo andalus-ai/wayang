@@ -129,12 +129,21 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
             final compact = constraints.maxWidth < 760;
             final board = _buildBoard(context);
             if (compact) {
-              return Column(
-                children: [
-                  Expanded(child: SingleChildScrollView(scrollDirection: Axis.horizontal, child: board)),
-                  const SizedBox(height: 10),
-                  SizedBox(height: 150, child: AgentBlueprintInspector(node: _selected, onMove: _moveSelected)),
-                ],
+              return SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: board,
+                    ),
+                    const SizedBox(height: 10),
+                    AgentBlueprintInspector(
+                      node: _selected,
+                      onMove: _moveSelected,
+                    ),
+                  ],
+                ),
               );
             }
             return Row(
