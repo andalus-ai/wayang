@@ -37,6 +37,13 @@
             <version>${gamelan.version}</version>
         </dependency>
         <dependency>
+            <!-- Test only: GamelanClients.local builds the in-JVM client; an embedded release brings this jar itself. -->
+            <groupId>tech.kayys.gamelan</groupId>
+            <artifactId>gamelan-sdk-client-local</artifactId>
+            <version>${gamelan.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
             <groupId>io.smallrye.reactive</groupId>
             <artifactId>mutiny</artifactId>
         </dependency>

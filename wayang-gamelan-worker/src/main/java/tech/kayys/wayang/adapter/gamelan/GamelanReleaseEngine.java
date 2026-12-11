@@ -39,6 +39,24 @@ import tech.kayys.wayang.runtime.json.Json;
 public final class GamelanReleaseEngine implements ReleaseEngine {
 
     private static final Duration CALL_TIMEOUT = Duration.ofSeconds(30);
+    private static final System.Logger LOG = System.getLogger(GamelanReleaseEngine.class.getName());
+
+    /**
+     * The caller gets the fixed message (a Gamelan error can carry anything, so it is never passed on); the operator gets the cause in the log: the
+     * exception classes down the chain and the first line of each message, cut short. Never the run's inputs.
+     */
+    private static Unavailable unavailable(String message, RuntimeException e) {
+        StringBuilder why = new StringBuilder();
+        int depth = 0;
+        for (Throwable t = e; t != null && depth < 4; t = t.getCause(), depth++) {
+            String m = String.valueOf(t.getMessage());
+            int nl = m.indexOf('\n');
+            m = (nl >= 0 ? m.substring(0, nl) : m).strip();
+            why.append(depth == 0 ? "" : " <- ").append(t.getClass().getName()).append(": ").append(m.length() > 240 ? m.substring(0, 240) + "..." : m);
+        }
+        LOG.log(System.Logger.Level.WARNING, message + ": " + why);
+        return new Unavailable(message);
+    }
     private static final String PREFIX = TENANT + "~";
 
     private final ReleaseBundle bundle;
@@ -170,7 +188,7 @@ public final class GamelanReleaseEngine implements ReleaseEngine {
                     .label("wayang.process", processId).executeAndStart().await().atMost(CALL_TIMEOUT);
             return view(r, null);
         } catch (RuntimeException e) {
-            throw new Unavailable("Cannot start the run on Gamelan");
+            throw unavailable("Cannot start the run on Gamelan", e);
         }
     }
 
@@ -179,7 +197,7 @@ public final class GamelanReleaseEngine implements ReleaseEngine {
         try {
             return fetch(runId).map(s -> view(s.run, s.history));
         } catch (RuntimeException e) {
-            throw new Unavailable("Cannot read the run from Gamelan");
+            throw unavailable("Cannot read the run from Gamelan", e);
         }
     }
 
@@ -198,7 +216,7 @@ public final class GamelanReleaseEngine implements ReleaseEngine {
             }
             return out;
         } catch (RuntimeException e) {
-            throw new Unavailable("Cannot list runs on Gamelan");
+            throw unavailable("Cannot list runs on Gamelan", e);
         }
     }
 
@@ -217,7 +235,7 @@ public final class GamelanReleaseEngine implements ReleaseEngine {
         try {
             r = fetch(runId);
         } catch (RuntimeException e) {
-            throw new Unavailable("Cannot read the run from Gamelan");
+            throw unavailable("Cannot read the run from Gamelan", e);
         }
         if (r.isEmpty() || terminal(status(r.get().run.getStatus(), false))) {
             return false;
@@ -228,7 +246,7 @@ public final class GamelanReleaseEngine implements ReleaseEngine {
         try {
             gamelan.runs().cancel(runId, "Cancelled through the release API").await().atMost(CALL_TIMEOUT);
         } catch (RuntimeException e) {
-            throw new Unavailable("Cannot cancel the run on Gamelan");
+            throw unavailable("Cannot cancel the run on Gamelan", e);
         }
         return true;
     }

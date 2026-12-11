@@ -1,0 +1,54 @@
+# Exploratory, never required: a generated GAMELAN release started next to Gamelan's standalone runtime. This is the shape of the `standalone`
+# deployment profile (docs/architecture/DEPLOYMENT-MODES.md). Separate from ci.yml so it cannot turn main red.
+name: gamelan-release-e2e
+on:
+  workflow_dispatch:
+    inputs:
+      gamelan_ref:
+        description: Branch, tag or SHA of andalus-ai/gamelan (empty = its default branch)
+        required: false
+        default: ""
+  pull_request:
+    paths:
+      - ".github/workflows/gamelan-release-e2e.yml"
+      - ".github/scripts/e2e-gamelan-release.sh"
+      - ".github/scripts/e2e-gamelan-embedded.sh"
+      - "wayang-publish/src/main/resources/tech/kayys/wayang/publish/templates/gamelan-embedded/**"
+      - "wayang-publish/src/test/java/tech/kayys/wayang/publish/ReleaseSmokeGenerator.java"
+permissions:
+  contents: read
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25" # Gamelan compiles with release 25, so the standalone runtime and the generated release's SDK need it to run
+          cache: maven
+      - name: Gamelan
+        uses: actions/checkout@v4
+        with:
+          repository: andalus-ai/gamelan
+          ref: ${{ inputs.gamelan_ref }}
+          path: deps/gamelan
+      - name: Install Gamelan
+        run: mvn -B -q -f deps/gamelan/pom.xml install -DskipTests
+      - name: Install the Wayang modules the release needs
+        # -Dmaven.test.skip skips compiling tests too: this check must not depend on every module's tests compiling on main
+        run: mvn -B -q install -Dmaven.test.skip=true -pl wayang-embed,wayang-connectors,wayang-knowledge,wayang-gamelan-worker,wayang-publish -am
+      - name: Worker tests (independent of the other modules)
+        run: mvn -B -pl wayang-gamelan-worker test
+      - name: Generate and build the release
+        run: |
+          mvn -B -q -pl wayang-publish test -Dtest=ReleaseSmokeGenerator -Dsurefire.failIfNoSpecifiedTests=false \
+            -Dwayang.release.smoke.dir=${{ github.workspace }}/target/release-smoke
+          mvn -B -q -f target/release-smoke/gamelan-plain/pom.xml package
+          mvn -B -q -f target/release-smoke/gamelan-embedded/pom.xml package
+      - name: Embedded engine, one process, kill -9 and restart
+        run: .github/scripts/e2e-gamelan-embedded.sh target/release-smoke/gamelan-embedded
+      - name: "Remote release next to Gamelan standalone (known not to work, it has no gRPC server)"
+        if: always()
+        run: .github/scripts/e2e-gamelan-release.sh deps/gamelan/runtime/gamelan-runtime-standalone/target/quarkus-app target/release-smoke/gamelan-plain
