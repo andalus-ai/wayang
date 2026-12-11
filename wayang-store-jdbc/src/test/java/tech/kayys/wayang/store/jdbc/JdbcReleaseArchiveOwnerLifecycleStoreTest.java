@@ -56,10 +56,11 @@ class JdbcReleaseArchiveOwnerLifecycleStoreTest {
         assertTrue(retiredReference.ownerExists());
         assertTrue(retiredReference.ownerRetired());
 
-        var lifecycle = new JdbcReleaseArchiveOwnerLifecycleStore(ds);
         Duration retention = Duration.ofDays(30);
+        var lifecycle = new JdbcReleaseArchiveOwnerLifecycleStore(ds,
+                new JdbcReleaseArchiveOwnerLifecycleStore.Policy(retention));
         var early = lifecycle.releaseRetiredReleaseReference(record.tenantId(), record.projectId(),
-                releaseId, retention, "archive-operator", "retention check", retiredAt.plus(Duration.ofDays(29)));
+                releaseId, "archive-operator", "retention check", retiredAt.plus(Duration.ofDays(29)));
         assertEquals(JdbcReleaseArchiveOwnerLifecycleStore.Outcome.RETENTION_NOT_MET, early.outcome());
 
         String ownerScope = JdbcReleaseArchiveOwnerLifecycleStore.ownerScopeId(
@@ -72,13 +73,13 @@ class JdbcReleaseArchiveOwnerLifecycleStoreTest {
                 "legal-operator", "Preserve release evidence", retiredAt.plus(Duration.ofDays(29)));
 
         var held = lifecycle.releaseRetiredReleaseReference(record.tenantId(), record.projectId(),
-                releaseId, retention, "archive-operator", "retention check", retiredAt.plus(Duration.ofDays(31)));
+                releaseId, "archive-operator", "retention check", retiredAt.plus(Duration.ofDays(31)));
         assertEquals(JdbcReleaseArchiveOwnerLifecycleStore.Outcome.LEGAL_HOLD_ACTIVE, held.outcome());
 
         governance.releaseHold(holdId, "legal-operator", "Preservation matter closed",
                 retiredAt.plus(Duration.ofDays(32)));
         var released = lifecycle.releaseRetiredReleaseReference(record.tenantId(), record.projectId(),
-                releaseId, retention, "archive-operator", "Retired release retention elapsed",
+                releaseId, "archive-operator", "Retired release retention elapsed",
                 retiredAt.plus(Duration.ofDays(33)));
         assertEquals(JdbcReleaseArchiveOwnerLifecycleStore.Outcome.RELEASED, released.outcome());
 
@@ -87,7 +88,7 @@ class JdbcReleaseArchiveOwnerLifecycleStoreTest {
         assertTrue(claim.isPresent(), "released owner reference makes the archive claimable");
         assertEquals(JdbcReleaseArchiveOwnerLifecycleStore.Outcome.ALREADY_RELEASED,
                 lifecycle.releaseRetiredReleaseReference(record.tenantId(), record.projectId(), releaseId,
-                        retention, "archive-operator", "idempotent replay",
+                        "archive-operator", "idempotent replay",
                         retiredAt.plus(Duration.ofDays(34))).outcome());
 
         try (var c = ds.getConnection();
