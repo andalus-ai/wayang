@@ -44,6 +44,22 @@ class ReleaseArchiveQuarantineInventoryCoordinatorTest {
     }
 
     @Test
+    void treatsBytesForClaimedStateAsInterruptedRecoveryNotUnclaimedGarbage() {
+        String digest = "f".repeat(64);
+        var claim = new JdbcReleaseArchiveGcStore.Claim(digest, java.util.UUID.randomUUID(), "operator",
+                Instant.EPOCH, JdbcReleaseArchiveGcStore.State.CLAIMED, null);
+        var file = new FileSystemReleaseArchiveQuarantineInventory.Finding(
+                "ff/" + digest, FileSystemReleaseArchiveQuarantineInventory.Classification.VALID_OBJECT,
+                digest, digest, 10, "verified");
+        var report = ReleaseArchiveQuarantineInventoryCoordinator.reconcile(List.of(claim),
+                new FileSystemReleaseArchiveQuarantineInventory.Report(true, 1, 10, List.of(file)), true);
+        assertTrue(report.findings().stream().anyMatch(f -> f.classification()
+                == ReleaseArchiveQuarantineInventoryCoordinator.Classification.CLAIMED_WITH_QUARANTINE_BYTES));
+        assertFalse(report.findings().stream().anyMatch(f -> f.classification()
+                == ReleaseArchiveQuarantineInventoryCoordinator.Classification.UNCLAIMED_QUARANTINE_OBJECT_VALID));
+    }
+
+    @Test
     void reportsQuarantineFilesWithoutMatchingQuarantinedClaim() {
         String digest = "d".repeat(64);
         var file = new FileSystemReleaseArchiveQuarantineInventory.Finding(
