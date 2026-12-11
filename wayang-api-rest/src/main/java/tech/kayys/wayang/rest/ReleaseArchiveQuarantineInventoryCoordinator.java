@@ -16,6 +16,8 @@ public final class ReleaseArchiveQuarantineInventoryCoordinator {
         QUARANTINED_MISSING,
         QUARANTINED_CORRUPT,
         CLAIM_NOT_QUARANTINED,
+        CLAIMED_WITH_QUARANTINE_BYTES,
+        CLAIMED_WITH_CORRUPT_QUARANTINE_BYTES,
         UNCLAIMED_QUARANTINE_OBJECT_VALID,
         UNCLAIMED_QUARANTINE_OBJECT_CORRUPT,
         UNEXPECTED_QUARANTINE_ENTRY,
@@ -46,9 +48,11 @@ public final class ReleaseArchiveQuarantineInventoryCoordinator {
         for (var finding : filesystem.findings()) {
             if (finding.expectedSha256() != null) files.put(finding.expectedSha256(), finding);
         }
+        Set<String> knownClaims = new HashSet<>();
         Set<String> quarantinedClaims = new HashSet<>();
         List<Finding> findings = new ArrayList<>();
         for (var claim : claims) {
+            knownClaims.add(claim.archiveSha256());
             if (claim.state() != JdbcReleaseArchiveGcStore.State.QUARANTINED) {
                 findings.add(new Finding(Classification.CLAIM_NOT_QUARANTINED,
                         claim.archiveSha256(), null,
@@ -77,13 +81,21 @@ public final class ReleaseArchiveQuarantineInventoryCoordinator {
                     == FileSystemReleaseArchiveQuarantineInventory.Classification.UNEXPECTED_ENTRY) {
                 findings.add(new Finding(Classification.UNEXPECTED_QUARANTINE_ENTRY,
                         null, file.relativePath(), file.detail()));
+            } else if (file.expectedSha256() != null && knownClaims.contains(file.expectedSha256())
+                    && !quarantinedClaims.contains(file.expectedSha256())) {
+                findings.add(new Finding(file.classification()
+                        == FileSystemReleaseArchiveQuarantineInventory.Classification.VALID_OBJECT
+                                ? Classification.CLAIMED_WITH_QUARANTINE_BYTES
+                                : Classification.CLAIMED_WITH_CORRUPT_QUARANTINE_BYTES,
+                        file.expectedSha256(), file.relativePath(),
+                        "Quarantine bytes exist while the durable claim is still CLAIMED; recovery must reconcile the interrupted transition"));
             } else if (file.expectedSha256() != null && !quarantinedClaims.contains(file.expectedSha256())) {
                 findings.add(new Finding(file.classification()
                         == FileSystemReleaseArchiveQuarantineInventory.Classification.VALID_OBJECT
                                 ? Classification.UNCLAIMED_QUARANTINE_OBJECT_VALID
                                 : Classification.UNCLAIMED_QUARANTINE_OBJECT_CORRUPT,
                         file.expectedSha256(), file.relativePath(),
-                        "Quarantine bytes have no matching durable QUARANTINED claim"));
+                        "Quarantine bytes have no matching durable claim"));
             }
         }
         return new Report(claimSnapshotComplete && filesystem.complete(), claims.size(),
