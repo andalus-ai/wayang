@@ -43,7 +43,7 @@ public final class JdbcAgentPackageArtifactCatalog implements AgentPackageArtifa
                     statement.executeUpdate();
                 }
                 try (PreparedStatement statement = connection.prepareStatement("""
-                        SELECT artifact_sha256 FROM wayang_agent_package_artifact
+                        SELECT artifact_sha256, retired_ms FROM wayang_agent_package_artifact
                         WHERE package_id = ? AND package_version = ?
                         """)) {
                     statement.setString(1, artifact.packageId());
@@ -52,6 +52,9 @@ public final class JdbcAgentPackageArtifactCatalog implements AgentPackageArtifa
                         if (!rs.next()) throw new IllegalStateException(
                                 "Registered Agent Package coordinate disappeared");
                         String existing = rs.getString(1).trim();
+                        if (rs.getObject(2) != null) {
+                            throw new IllegalStateException("A retired Agent Package coordinate cannot be republished");
+                        }
                         if (!existing.equals(artifact.sha256())) {
                             throw new IllegalStateException(
                                     "Agent Package coordinate is immutable and already points to another digest");
@@ -77,7 +80,7 @@ public final class JdbcAgentPackageArtifactCatalog implements AgentPackageArtifa
                 PreparedStatement statement = connection.prepareStatement("""
                         SELECT package_id, package_version, artifact_sha256
                         FROM wayang_agent_package_artifact
-                        WHERE package_id = ? AND package_version = ?
+                        WHERE package_id = ? AND package_version = ? AND retired_ms IS NULL
                         """)) {
             statement.setString(1, packageId);
             statement.setString(2, version);
@@ -99,7 +102,7 @@ public final class JdbcAgentPackageArtifactCatalog implements AgentPackageArtifa
                 String digest;
                 try (PreparedStatement statement = connection.prepareStatement("""
                         SELECT artifact_sha256 FROM wayang_agent_package_artifact
-                        WHERE package_id = ? AND package_version = ?
+                        WHERE package_id = ? AND package_version = ? AND retired_ms IS NULL
                         """)) {
                     statement.setString(1, packageId);
                     statement.setString(2, version);
@@ -110,6 +113,17 @@ public final class JdbcAgentPackageArtifactCatalog implements AgentPackageArtifa
                     }
                 }
                 ensureAndLockDigest(connection, digest);
+                try (PreparedStatement active = connection.prepareStatement("""
+                        SELECT 1 FROM wayang_agent_package_artifact
+                        WHERE package_id = ? AND package_version = ? AND retired_ms IS NULL
+                        """)) {
+                    active.setString(1, packageId);
+                    active.setString(2, version);
+                    try (ResultSet rs = active.executeQuery()) {
+                        if (!rs.next()) throw new IllegalStateException(
+                                "Agent Package coordinate was retired before it could be retained");
+                    }
+                }
                 try (PreparedStatement statement = connection.prepareStatement("""
                         INSERT INTO wayang_agent_package_reference
                             (owner_type, owner_id, package_id, package_version, created_ms)
@@ -190,6 +204,71 @@ public final class JdbcAgentPackageArtifactCatalog implements AgentPackageArtifa
     }
 
     @Override
+    public boolean retireUnreferenced(String packageId, String version) {
+        if (packageId == null || packageId.isBlank() || packageId.length() > 256
+                || version == null || version.isBlank() || version.length() > 64) {
+            throw new IllegalArgumentException("A bounded Agent Package coordinate is required");
+        }
+        try (Connection connection = dataSource.getConnection()) {
+            connection.setAutoCommit(false);
+            try {
+                String digest;
+                try (PreparedStatement lookup = connection.prepareStatement("""
+                        SELECT artifact_sha256 FROM wayang_agent_package_artifact
+                        WHERE package_id = ? AND package_version = ?
+                        """)) {
+                    lookup.setString(1, packageId);
+                    lookup.setString(2, version);
+                    try (ResultSet rs = lookup.executeQuery()) {
+                        if (!rs.next()) throw new IllegalArgumentException("Unknown Agent Package coordinate");
+                        digest = rs.getString(1).trim();
+                    }
+                }
+                ensureAndLockDigest(connection, digest);
+                try (PreparedStatement retire = connection.prepareStatement("""
+                        UPDATE wayang_agent_package_artifact a
+                        SET retired_ms = (extract(epoch from clock_timestamp()) * 1000)::bigint
+                        WHERE a.package_id = ? AND a.package_version = ? AND a.retired_ms IS NULL
+                          AND NOT EXISTS (
+                              SELECT 1 FROM wayang_agent_package_reference r
+                              WHERE r.package_id = a.package_id AND r.package_version = a.package_version
+                          )
+                        """)) {
+                    retire.setString(1, packageId);
+                    retire.setString(2, version);
+                    int changed = retire.executeUpdate();
+                    if (changed == 0) {
+                        try (PreparedStatement check = connection.prepareStatement("""
+                                SELECT retired_ms FROM wayang_agent_package_artifact
+                                WHERE package_id = ? AND package_version = ?
+                                """)) {
+                            check.setString(1, packageId);
+                            check.setString(2, version);
+                            try (ResultSet rs = check.executeQuery()) {
+                                if (!rs.next()) throw new IllegalArgumentException("Unknown Agent Package coordinate");
+                                if (rs.getObject(1) != null) {
+                                    connection.commit();
+                                    return false;
+                                }
+                            }
+                        }
+                        throw new IllegalStateException("Cannot retire an Agent Package coordinate with live owners");
+                    }
+                }
+                refreshUnreferencedSince(connection, digest);
+                connection.commit();
+                return true;
+            } catch (RuntimeException | SQLException e) {
+                rollback(connection, e);
+                if (e instanceof RuntimeException runtime) throw runtime;
+                throw (SQLException) e;
+            }
+        } catch (SQLException e) {
+            throw failure("retire coordinate", e);
+        }
+    }
+
+    @Override
     public Optional<DigestLifecycle> findDigestLifecycle(String sha256) {
         if (sha256 == null || !sha256.matches("(?i)[0-9a-f]{64}")) {
             throw new IllegalArgumentException("A SHA-256 digest is required");
@@ -223,7 +302,8 @@ public final class JdbcAgentPackageArtifactCatalog implements AgentPackageArtifa
         String sql = """
                 SELECT a.package_id, a.package_version, a.artifact_sha256
                 FROM wayang_agent_package_artifact a
-                WHERE NOT EXISTS (
+                WHERE a.retired_ms IS NULL
+                  AND NOT EXISTS (
                     SELECT 1 FROM wayang_agent_package_reference r
                     WHERE r.package_id = a.package_id AND r.package_version = a.package_version
                 )
@@ -282,9 +362,8 @@ public final class JdbcAgentPackageArtifactCatalog implements AgentPackageArtifa
                         WHEN EXISTS (
                             SELECT 1
                             FROM wayang_agent_package_artifact a
-                            JOIN wayang_agent_package_reference r
-                              ON r.package_id = a.package_id AND r.package_version = a.package_version
                             WHERE a.artifact_sha256 = d.artifact_sha256
+                              AND a.retired_ms IS NULL
                         ) THEN NULL
                         ELSE COALESCE(d.unreferenced_since_ms,
                             (extract(epoch from clock_timestamp()) * 1000)::bigint)

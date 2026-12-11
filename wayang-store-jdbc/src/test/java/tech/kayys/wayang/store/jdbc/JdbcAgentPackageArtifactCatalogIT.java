@@ -30,6 +30,9 @@ class JdbcAgentPackageArtifactCatalogIT {
         assertEquals(artifact, catalog.register(artifact));
         assertEquals(artifact, catalog.register(artifact), "same immutable coordinate and digest is idempotent");
         assertEquals(artifact, catalog.find(packageId, "1.0.0").orElseThrow());
+        assertThrows(IllegalStateException.class,
+                () -> catalog.retireUnreferenced(packageId, "1.0.0"),
+                "a coordinate with live owners cannot be retired");
         assertThrows(IllegalStateException.class, () -> catalog.register(
                 new AgentPackageArtifactCatalog.ArtifactReference(packageId, "1.0.0", "b".repeat(64))));
         assertThrows(IllegalArgumentException.class,
@@ -129,7 +132,8 @@ class JdbcAgentPackageArtifactCatalogIT {
         catalog.register(first);
         var initial = catalog.findDigestLifecycle(digest).orElseThrow();
         assertEquals(AgentPackageArtifactCatalog.DigestState.AVAILABLE, initial.state());
-        assertNotNull(initial.unreferencedSince());
+        assertNull(initial.unreferencedSince(),
+                "a published coordinate keeps its digest reachable even without an installed owner");
 
         catalog.register(second);
         var shared = catalog.findDigestLifecycle(digest).orElseThrow();
@@ -144,8 +148,18 @@ class JdbcAgentPackageArtifactCatalogIT {
 
         catalog.releaseOwner("installed-agent", owner);
         var released = catalog.findDigestLifecycle(digest).orElseThrow();
-        assertNotNull(released.unreferencedSince(),
-                "releasing the final owner starts the digest-level grace clock");
+        assertNull(released.unreferencedSince(),
+                "active package coordinates remain reachable after owner release");
+        assertTrue(catalog.retireUnreferenced(first.packageId(), first.version()));
+        assertNull(catalog.findDigestLifecycle(digest).orElseThrow().unreferencedSince(),
+                "the second active coordinate still keeps shared bytes reachable");
+        assertTrue(catalog.retireUnreferenced(second.packageId(), second.version()));
+        assertNotNull(catalog.findDigestLifecycle(digest).orElseThrow().unreferencedSince(),
+                "retiring the final active coordinate starts the digest-level grace clock");
+        assertFalse(catalog.retireUnreferenced(second.packageId(), second.version()),
+                "retirement is idempotent");
+        assertTrue(catalog.find(first.packageId(), first.version()).isEmpty(),
+                "retired coordinates are no longer resolvable");
         assertEquals(AgentPackageArtifactCatalog.DigestState.AVAILABLE, released.state());
     }
 }
