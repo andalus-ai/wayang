@@ -30,7 +30,8 @@ class JdbcAgentPackageArtifactCatalogIT {
         assertEquals(artifact, catalog.register(artifact));
         assertEquals(artifact, catalog.register(artifact), "same immutable coordinate and digest is idempotent");
         assertEquals(artifact, catalog.find(packageId, "1.0.0").orElseThrow());
-        assertFalse(catalog.retireUnreferenced(packageId, "1.0.0"),
+        assertThrows(IllegalStateException.class,
+                () -> catalog.retireUnreferenced(packageId, "1.0.0"),
                 "a coordinate with live owners cannot be retired");
         assertThrows(IllegalStateException.class, () -> catalog.register(
                 new AgentPackageArtifactCatalog.ArtifactReference(packageId, "1.0.0", "b".repeat(64))));
