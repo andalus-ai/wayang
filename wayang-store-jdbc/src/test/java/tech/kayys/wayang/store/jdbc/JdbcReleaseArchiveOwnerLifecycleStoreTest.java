@@ -83,13 +83,13 @@ class JdbcReleaseArchiveOwnerLifecycleStoreTest {
                 retiredAt.plus(Duration.ofDays(33)));
         assertEquals(JdbcReleaseArchiveOwnerLifecycleStore.Outcome.RELEASED, released.outcome());
 
+        Instant claimAt = Instant.parse("2026-12-20T00:00:00Z");
         var claim = new JdbcReleaseArchiveGcStore(ds).claim(archiveDigest,
-                retiredAt.plus(Duration.ofDays(34)), "gc-operator", retiredAt.plus(Duration.ofDays(34)));
+                claimAt, "gc-operator", claimAt);
         assertTrue(claim.isPresent(), "released owner reference makes the archive claimable");
         assertEquals(JdbcReleaseArchiveOwnerLifecycleStore.Outcome.ALREADY_RELEASED,
                 lifecycle.releaseRetiredReleaseReference(record.tenantId(), record.projectId(), releaseId,
-                        "archive-operator", "idempotent replay",
-                        retiredAt.plus(Duration.ofDays(34))).outcome());
+                        "archive-operator", "idempotent replay", claimAt).outcome());
 
         try (var c = ds.getConnection();
                 var reference = c.prepareStatement("""
