@@ -130,7 +130,10 @@ class JdbcAgentPackageArtifactCatalogIT {
         var artifact = new AgentPackageArtifactCatalog.ArtifactReference("acme:claim-" + suffix, "1.0.0", digest);
         catalog.register(artifact);
 
-        Instant cutoff = Instant.now().plusSeconds(60);
+        Instant cutoff = Instant.now();
+        assertThrows(IllegalArgumentException.class,
+                () -> catalog.claimDigest(digest, Instant.now().plusSeconds(60), Duration.ofMinutes(2)),
+                "a caller cannot bypass the grace period with a future cutoff");
         try (Connection connection = dataSource.getConnection();
                 PreparedStatement statement = connection.prepareStatement("""
                         UPDATE wayang_agent_package_digest
