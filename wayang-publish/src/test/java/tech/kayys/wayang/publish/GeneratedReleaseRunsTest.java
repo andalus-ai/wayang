@@ -73,7 +73,7 @@ class GeneratedReleaseRunsTest {
 
     @Test
     void aGeneratedServiceReleaseStartsAndItsParentAgentCallsItsSubAgent() throws Exception {
-        var project = Publisher.generate(ReleaseTemplatesTest.variantBundle("sub"), ReleaseTemplatesTest.options(ReleaseOptions.Target.SERVICE, "sub"));
+        var project = Publisher.generate(PublishTest.runnable(ReleaseTemplatesTest.variantBundle("sub")), ReleaseTemplatesTest.options(ReleaseOptions.Target.SERVICE, "sub"));
         Path dir = Files.createTempDirectory("wayang-generated-release");
         List<String> errors = GeneratedSourcesCompileTest.compile(project.files(), dir);
         assertEquals(List.of(), errors);

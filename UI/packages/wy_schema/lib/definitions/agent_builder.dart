@@ -6,6 +6,7 @@ part 'agent_builder/agent_builder_skills.dart';
 part 'agent_builder/agent_builder_tools.dart';
 part 'agent_builder/agent_builder_mcp.dart';
 part 'agent_builder/agent_builder_presentation.dart';
+part 'agent_builder/agent_builder_readiness.dart';
 
 const _json = JsonEncoder.withIndent('  ');
 
@@ -63,6 +64,81 @@ class McpServerChoice {
   final String endpoint;
   final List<McpToolChoice> tools;
 }
+
+
+/// A safe starting point for a common agent task.
+///
+/// Applying a starter changes only persona and system instructions. It never
+/// replaces the agent id, name, model, tools, skills, memory or other options.
+class AgentStarterTemplate {
+  const AgentStarterTemplate({
+    required this.id,
+    required this.title,
+    required this.description,
+    required this.role,
+    required this.tone,
+    required this.language,
+    required this.boundaries,
+    required this.systemPrompt,
+  });
+
+  final String id;
+  final String title;
+  final String description;
+  final String role;
+  final String tone;
+  final String language;
+  final List<String> boundaries;
+  final String systemPrompt;
+}
+
+const agentStarterTemplates = <AgentStarterTemplate>[
+  AgentStarterTemplate(
+    id: 'customer-support',
+    title: 'Customer support',
+    description: 'Answer questions clearly and guide customers to next steps.',
+    role: 'Customer support assistant',
+    tone: 'Friendly, calm and professional',
+    language: "Match the user's language",
+    boundaries: [
+      'Do not invent policies, prices, order status or account details.',
+      'Ask for clarification when the request is ambiguous.',
+      'Do not claim an action was completed unless a connected tool confirms it.',
+    ],
+    systemPrompt:
+        'Help customers understand products and services, resolve common questions, and identify the next useful step. Use only information available in the conversation and connected sources. If you are unsure, say so and ask a focused question.',
+  ),
+  AgentStarterTemplate(
+    id: 'research-assistant',
+    title: 'Research assistant',
+    description: 'Organize evidence, compare sources and explain uncertainty.',
+    role: 'Research assistant',
+    tone: 'Analytical, neutral and precise',
+    language: "Match the user's language",
+    boundaries: [
+      'Distinguish verified facts from assumptions and interpretations.',
+      'Do not fabricate sources, quotations or data.',
+      'State when evidence is incomplete or conflicting.',
+    ],
+    systemPrompt:
+        'Help investigate questions by structuring the problem, comparing available evidence, and summarizing findings. Explain important uncertainty and separate evidence from interpretation. Never invent citations or claim to have checked a source you did not access.',
+  ),
+  AgentStarterTemplate(
+    id: 'knowledge-assistant',
+    title: 'Knowledge assistant',
+    description: 'Explain internal information and acknowledge missing context.',
+    role: 'Knowledge assistant',
+    tone: 'Clear, helpful and concise',
+    language: "Match the user's language",
+    boundaries: [
+      'Use only knowledge sources actually made available to you.',
+      'Do not present missing information as established fact.',
+      'Protect confidential information and follow access permissions.',
+    ],
+    systemPrompt:
+        'Help people find and understand information from the knowledge sources made available to you. Give direct answers, include relevant context, and identify gaps when the sources do not answer the question. Do not imply that a document or repository was searched unless it was actually available.',
+  ),
+];
 
 /// Form view of an agent definition. The JSON text stays the source of truth: every edit rewrites it (unknown keys are kept), and a change made
 /// elsewhere (opening another agent, the JSON view) is picked up. The server validates; the hints here only come earlier.
@@ -162,6 +238,85 @@ class _AgentBuilderState extends State<AgentBuilder> {
     }
   }
 
+
+  Widget _starterTemplatePicker(Map<String, dynamic> doc) {
+    return ExpansionTile(
+      key: const ValueKey('agent-starter-templates'),
+      initiallyExpanded: false,
+      tilePadding: EdgeInsets.zero,
+      childrenPadding: const EdgeInsets.only(bottom: 12),
+      leading: const Icon(Icons.auto_awesome_outlined),
+      title: const Text('Start with a template'),
+      subtitle: const Text(
+        'Choose a common goal to fill persona and instructions. '
+        'Existing persona and instructions will be replaced; other settings stay unchanged.',
+      ),
+      children: [
+        for (final template in agentStarterTemplates)
+          ListTile(
+            key: ValueKey('agent-starter-template-${template.id}'),
+            contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+            title: Text(template.title),
+            subtitle: Text(template.description),
+            trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: () async {
+              final current = _doc ?? doc;
+              final currentPersona = AgentPersonaForm.read(current);
+              final hasExistingInstructions =
+                  (current['systemPrompt'] is String &&
+                      (current['systemPrompt'] as String).trim().isNotEmpty) ||
+                  currentPersona.role.trim().isNotEmpty ||
+                  currentPersona.tone.trim().isNotEmpty ||
+                  currentPersona.language.trim().isNotEmpty ||
+                  currentPersona.boundaries.isNotEmpty;
+              if (hasExistingInstructions) {
+                final confirmed = await showDialog<bool>(
+                  context: context,
+                  builder: (dialogContext) => AlertDialog(
+                    title: const Text('Replace current instructions?'),
+                    content: const Text(
+                      'This replaces the current role, tone, language, '
+                      'boundaries and system prompt. Your name, model, tools, '
+                      'skills, memory and other settings are kept.',
+                    ),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.pop(dialogContext, false),
+                        child: const Text('Keep current'),
+                      ),
+                      FilledButton(
+                        key: const ValueKey('apply-agent-starter-template'),
+                        onPressed: () => Navigator.pop(dialogContext, true),
+                        child: const Text('Replace instructions'),
+                      ),
+                    ],
+                  ),
+                );
+                if (confirmed != true || !mounted) return;
+              }
+              final withPersonaFields = withPersona(
+                current,
+                _persona(
+                  role: template.role,
+                  tone: template.tone,
+                  language: template.language,
+                  boundaries: template.boundaries,
+                ),
+              );
+              _put(
+                withText(
+                  withPersonaFields,
+                  'systemPrompt',
+                  template.systemPrompt,
+                ),
+                rebuild: true,
+              );
+            },
+          ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final doc = _doc;
@@ -179,6 +334,7 @@ class _AgentBuilderState extends State<AgentBuilder> {
         doc['systemPrompt'] is String ? doc['systemPrompt'] as String : '';
 
     final behavior = <Widget>[
+      _starterTemplatePicker(doc),
       _section('Basics'),
       _field('model', doc['model'], 'Model (e.g. openai/gpt-4o)',
           (v) => _put(withText(_doc ?? doc, 'model', v))),
@@ -320,6 +476,8 @@ class _AgentBuilderState extends State<AgentBuilder> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        _setupOverview(doc),
+        const SizedBox(height: 8),
         Wrap(
           spacing: 8,
           runSpacing: 8,
