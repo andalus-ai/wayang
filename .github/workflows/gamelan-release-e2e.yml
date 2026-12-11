@@ -12,6 +12,8 @@ on:
     paths:
       - ".github/workflows/gamelan-release-e2e.yml"
       - ".github/scripts/e2e-gamelan-release.sh"
+      - ".github/scripts/e2e-gamelan-embedded.sh"
+      - "wayang-publish/src/main/resources/tech/kayys/wayang/publish/templates/gamelan-embedded/**"
       - "wayang-publish/src/test/java/tech/kayys/wayang/publish/ReleaseSmokeGenerator.java"
 permissions:
   contents: read
@@ -44,5 +46,9 @@ jobs:
           mvn -B -q -pl wayang-publish test -Dtest=ReleaseSmokeGenerator -Dsurefire.failIfNoSpecifiedTests=false \
             -Dwayang.release.smoke.dir=${{ github.workspace }}/target/release-smoke
           mvn -B -q -f target/release-smoke/gamelan-plain/pom.xml package
-      - name: Run it next to Gamelan
+          mvn -B -q -f target/release-smoke/gamelan-embedded/pom.xml package
+      - name: Embedded engine, one process, kill -9 and restart
+        run: .github/scripts/e2e-gamelan-embedded.sh target/release-smoke/gamelan-embedded
+      - name: "Remote release next to Gamelan standalone (known not to work, it has no gRPC server)"
+        if: always()
         run: .github/scripts/e2e-gamelan-release.sh deps/gamelan/runtime/gamelan-runtime-standalone/target/quarkus-app target/release-smoke/gamelan-plain
