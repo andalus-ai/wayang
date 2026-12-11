@@ -47,15 +47,17 @@ A failed registration may leave an unreferenced object. That is safe: it is an o
 
 ### Claim
 
-A collector may claim a digest only after the grace period and one database transaction has:
+The JDBC catalog exposes a single-digest `claimDigest` operation. A collector may claim a digest only after the grace period and one database transaction has:
 
 1. Locked the digest lifecycle row.
 2. Rechecked that no retained owner references any coordinate for this digest.
 3. Rechecked that no non-retired coordinate maps to this digest.
 4. Changed state from `AVAILABLE` to `GC_CLAIMED`.
-5. Written a fresh claim token, lease expiry and durable attempt record.
+5. Written a fresh server-generated UUID claim token, lease expiry and incremented attempt count.
 
-Claim is compare-and-set/fenced. A stale worker cannot complete using an expired token. New retain/publication cannot pass the same digest row lock while a valid claim is active.
+An expired `GC_CLAIMED` or `DELETING` lease can be reclaimed under the same row lock. Reclaim rotates the token and increments the attempt count; a recovered `DELETING` item must repeat deletion idempotently. Lease durations are bounded to 1 second–1 hour. The JDBC methods `renewDigestClaim`, `beginDigestDeletion` and `releaseDigestClaim` all compare the digest and current token; expired or superseded tokens are rejected. The deletion transition rechecks reachability while holding the digest row lock.
+
+Claim is compare-and-set/fenced. A stale worker cannot renew, enter deletion or release a claim after its token has been superseded. New retain/publication cannot pass the same digest row lock while a claim is active. These methods only manage catalog state; no storage deletion capability or collector is enabled.
 
 ### Delete and finalize
 
@@ -139,4 +141,4 @@ M1.13.1 adds one durable lifecycle row per digest and serializes registration, r
 
 A digest remains reachable while any non-retired coordinate maps to it, regardless of whether that coordinate currently has an owner reference. Published package coordinates remain available to package consumers until explicitly retired. Only retiring the final active coordinate starts the digest-level grace clock.
 
-The schema migration reconciles existing lifecycle rows with active coordinates, clearing any previously inferred unreferenced timestamp. Candidate queries remain advisory. The catalog still has no digest claim, lease renewal, fencing token or deletion state transition API. Filesystem and S3 store contracts expose put/get/find only. No automatic deletion is safe today; implement the fenced claim protocol and separate privileged deletion capability before any collector mutates storage.
+The schema migration reconciles existing lifecycle rows with active coordinates, clearing any previously inferred unreferenced timestamp. Candidate queries remain advisory. M1.13.3 adds atomic single-digest claim, bounded lease renewal, deletion-phase transition, failure release, expired-lease recovery and token fencing. Integration coverage exercises active-coordinate exclusion, shared lifecycle state, claim exclusivity, lease renewal, stale-token rejection and recovery from an expired `DELETING` claim. The catalog still has no storage deletion capability or collector. Filesystem and S3 store contracts expose put/get/find only. No automatic deletion is safe today; implement the separate privileged deletion capability and crash-safe collector before any worker mutates storage.
