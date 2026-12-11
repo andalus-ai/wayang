@@ -14,6 +14,7 @@ import '../../../studio/lib/features/mapper/pipeline_builder.dart';
 import '../../wy_schema/lib/definitions/agent_builder.dart';
 import 'definition_test_dialog.dart';
 import 'agent_workspace_mode_selector.dart';
+import 'agent_blueprint/agent_blueprint_canvas.dart';
 
 class DefinitionsScreen extends ConsumerStatefulWidget {
   const DefinitionsScreen({super.key, required this.kind});
@@ -511,6 +512,9 @@ class _DefinitionsScreenState extends ConsumerState<DefinitionsScreen> {
                     return result;
                   },
                 )
+              : widget.kind == DefinitionKind.agent &&
+                    _agentWorkspaceMode == AgentWorkspaceMode.visual
+              ? AgentBlueprintCanvas(controller: _text)
               : widget.kind == DefinitionKind.pipeline && _visualBuilder
               ? PipelineBuilder(controller: _text)
               : TextField(
@@ -553,7 +557,7 @@ class _DefinitionsScreenState extends ConsumerState<DefinitionsScreen> {
               description: widget.kind == DefinitionKind.pipeline
                   ? 'Compose integration steps visually or edit the underlying JSON. Server validation remains authoritative.'
                   : widget.kind == DefinitionKind.agent
-                  ? 'Create an agent in Basic mode or edit its canonical JSON in Pro. Agent Blueprint (Visual) is being introduced separately.'
+                  ? 'Create and arrange agent capabilities in Agent Blueprint, use the guided Basic editor, or edit the canonical definition in Pro.'
                   : widget.kind == DefinitionKind.skill
                   ? 'A skill is reusable know-how: instructions (required) and optional tools. Agents list skills by id; publish a skill before an agent uses it.'
                   : 'JSON editor — the document is validated by the server before it can be published.',
