@@ -113,6 +113,17 @@ public final class JdbcAgentPackageArtifactCatalog implements AgentPackageArtifa
                     }
                 }
                 ensureAndLockDigest(connection, digest);
+                try (PreparedStatement active = connection.prepareStatement("""
+                        SELECT 1 FROM wayang_agent_package_artifact
+                        WHERE package_id = ? AND package_version = ? AND retired_ms IS NULL
+                        """)) {
+                    active.setString(1, packageId);
+                    active.setString(2, version);
+                    try (ResultSet rs = active.executeQuery()) {
+                        if (!rs.next()) throw new IllegalStateException(
+                                "Agent Package coordinate was retired before it could be retained");
+                    }
+                }
                 try (PreparedStatement statement = connection.prepareStatement("""
                         INSERT INTO wayang_agent_package_reference
                             (owner_type, owner_id, package_id, package_version, created_ms)
@@ -351,8 +362,6 @@ public final class JdbcAgentPackageArtifactCatalog implements AgentPackageArtifa
                         WHEN EXISTS (
                             SELECT 1
                             FROM wayang_agent_package_artifact a
-                            JOIN wayang_agent_package_reference r
-                              ON r.package_id = a.package_id AND r.package_version = a.package_version
                             WHERE a.artifact_sha256 = d.artifact_sha256
                               AND a.retired_ms IS NULL
                         ) THEN NULL
