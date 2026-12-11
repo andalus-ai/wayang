@@ -471,3 +471,23 @@ overview does not replace server validation, test runs or runtime diagnostics.
 The overview is derived from the canonical JSON document and does not write
 defaults, alter fields or add a second source of truth. Missing capabilities
 are marked optional because agents may legitimately be conversational-only.
+
+
+## 18. AB1.4.3 model selection integration gate
+
+A model picker must consume the Andalus application-facing federated model
+catalog, not a hard-coded list or an AQLI-only local inventory. The Framework
+already defines exact composite `(providerId, modelId)` descriptors and
+immutable catalog snapshots, but Wayang does not yet have a verified runtime
+catalog API or persisted agent-selection contract to consume.
+
+Until those contracts are available, the existing `model` string remains
+unchanged. Do not infer a provider from a model name, concatenate provider and
+model IDs into an ambiguous string, or persist a speculative selection object.
+The full integration gate and cross-repository sequence are documented in
+[Agent Model Selection Integration](../../../docs/architecture/AGENT-MODEL-SELECTION-INTEGRATION.md).
+
+This is a dependency and UX contract, not an implemented model picker. The next
+implementation dependency is the authenticated catalog and agent-selection
+API in Andalus; Wayang can then add a typed client, Basic picker and Pro
+round-trip support against that released contract.

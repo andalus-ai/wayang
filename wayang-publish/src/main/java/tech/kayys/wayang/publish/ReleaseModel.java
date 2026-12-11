@@ -52,6 +52,8 @@ final class ReleaseModel {
         m.put("packagePath", o.packageName().replace('.', '/'));
         boolean gamelan = o.target() == ReleaseOptions.Target.GAMELAN;
         m.put("gamelan", gamelan);
+        m.put("embedded", gamelan && o.engine() == ReleaseOptions.Engine.EMBEDDED); // the Gamelan engine runs inside this release's JVM
+        m.put("engine", o.engine().name());
         m.put("service", o.target() == ReleaseOptions.Target.SERVICE);
         m.put("standalone", o.target() == ReleaseOptions.Target.STANDALONE);
         m.put("http", o.target() != ReleaseOptions.Target.STANDALONE); // serves the HTTP API

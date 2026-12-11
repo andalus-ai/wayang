@@ -4,10 +4,12 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 import javax.sql.DataSource;
 
@@ -43,7 +45,7 @@ public final class JdbcAgentPackageArtifactCatalog implements AgentPackageArtifa
                     statement.executeUpdate();
                 }
                 try (PreparedStatement statement = connection.prepareStatement("""
-                        SELECT artifact_sha256 FROM wayang_agent_package_artifact
+                        SELECT artifact_sha256, retired_ms FROM wayang_agent_package_artifact
                         WHERE package_id = ? AND package_version = ?
                         """)) {
                     statement.setString(1, artifact.packageId());
@@ -52,6 +54,9 @@ public final class JdbcAgentPackageArtifactCatalog implements AgentPackageArtifa
                         if (!rs.next()) throw new IllegalStateException(
                                 "Registered Agent Package coordinate disappeared");
                         String existing = rs.getString(1).trim();
+                        if (rs.getObject(2) != null) {
+                            throw new IllegalStateException("A retired Agent Package coordinate cannot be republished");
+                        }
                         if (!existing.equals(artifact.sha256())) {
                             throw new IllegalStateException(
                                     "Agent Package coordinate is immutable and already points to another digest");
@@ -77,7 +82,7 @@ public final class JdbcAgentPackageArtifactCatalog implements AgentPackageArtifa
                 PreparedStatement statement = connection.prepareStatement("""
                         SELECT package_id, package_version, artifact_sha256
                         FROM wayang_agent_package_artifact
-                        WHERE package_id = ? AND package_version = ?
+                        WHERE package_id = ? AND package_version = ? AND retired_ms IS NULL
                         """)) {
             statement.setString(1, packageId);
             statement.setString(2, version);
@@ -99,7 +104,7 @@ public final class JdbcAgentPackageArtifactCatalog implements AgentPackageArtifa
                 String digest;
                 try (PreparedStatement statement = connection.prepareStatement("""
                         SELECT artifact_sha256 FROM wayang_agent_package_artifact
-                        WHERE package_id = ? AND package_version = ?
+                        WHERE package_id = ? AND package_version = ? AND retired_ms IS NULL
                         """)) {
                     statement.setString(1, packageId);
                     statement.setString(2, version);
@@ -110,6 +115,17 @@ public final class JdbcAgentPackageArtifactCatalog implements AgentPackageArtifa
                     }
                 }
                 ensureAndLockDigest(connection, digest);
+                try (PreparedStatement active = connection.prepareStatement("""
+                        SELECT 1 FROM wayang_agent_package_artifact
+                        WHERE package_id = ? AND package_version = ? AND retired_ms IS NULL
+                        """)) {
+                    active.setString(1, packageId);
+                    active.setString(2, version);
+                    try (ResultSet rs = active.executeQuery()) {
+                        if (!rs.next()) throw new IllegalStateException(
+                                "Agent Package coordinate was retired before it could be retained");
+                    }
+                }
                 try (PreparedStatement statement = connection.prepareStatement("""
                         INSERT INTO wayang_agent_package_reference
                             (owner_type, owner_id, package_id, package_version, created_ms)
@@ -190,6 +206,295 @@ public final class JdbcAgentPackageArtifactCatalog implements AgentPackageArtifa
     }
 
     @Override
+    public boolean retireUnreferenced(String packageId, String version) {
+        if (packageId == null || packageId.isBlank() || packageId.length() > 256
+                || version == null || version.isBlank() || version.length() > 64) {
+            throw new IllegalArgumentException("A bounded Agent Package coordinate is required");
+        }
+        try (Connection connection = dataSource.getConnection()) {
+            connection.setAutoCommit(false);
+            try {
+                String digest;
+                try (PreparedStatement lookup = connection.prepareStatement("""
+                        SELECT artifact_sha256 FROM wayang_agent_package_artifact
+                        WHERE package_id = ? AND package_version = ?
+                        """)) {
+                    lookup.setString(1, packageId);
+                    lookup.setString(2, version);
+                    try (ResultSet rs = lookup.executeQuery()) {
+                        if (!rs.next()) throw new IllegalArgumentException("Unknown Agent Package coordinate");
+                        digest = rs.getString(1).trim();
+                    }
+                }
+                ensureAndLockDigest(connection, digest);
+                try (PreparedStatement retire = connection.prepareStatement("""
+                        UPDATE wayang_agent_package_artifact a
+                        SET retired_ms = (extract(epoch from clock_timestamp()) * 1000)::bigint
+                        WHERE a.package_id = ? AND a.package_version = ? AND a.retired_ms IS NULL
+                          AND NOT EXISTS (
+                              SELECT 1 FROM wayang_agent_package_reference r
+                              WHERE r.package_id = a.package_id AND r.package_version = a.package_version
+                          )
+                        """)) {
+                    retire.setString(1, packageId);
+                    retire.setString(2, version);
+                    int changed = retire.executeUpdate();
+                    if (changed == 0) {
+                        try (PreparedStatement check = connection.prepareStatement("""
+                                SELECT retired_ms FROM wayang_agent_package_artifact
+                                WHERE package_id = ? AND package_version = ?
+                                """)) {
+                            check.setString(1, packageId);
+                            check.setString(2, version);
+                            try (ResultSet rs = check.executeQuery()) {
+                                if (!rs.next()) throw new IllegalArgumentException("Unknown Agent Package coordinate");
+                                if (rs.getObject(1) != null) {
+                                    connection.commit();
+                                    return false;
+                                }
+                            }
+                        }
+                        throw new IllegalStateException("Cannot retire an Agent Package coordinate with live owners");
+                    }
+                }
+                refreshUnreferencedSince(connection, digest);
+                connection.commit();
+                return true;
+            } catch (RuntimeException | SQLException e) {
+                rollback(connection, e);
+                if (e instanceof RuntimeException runtime) throw runtime;
+                throw (SQLException) e;
+            }
+        } catch (SQLException e) {
+            throw failure("retire coordinate", e);
+        }
+    }
+
+    @Override
+    public Optional<DigestClaim> claimDigest(String sha256, Instant eligibleBefore, Duration leaseDuration) {
+        requireDigest(sha256);
+        java.util.Objects.requireNonNull(eligibleBefore, "eligibleBefore");
+        long leaseMillis = requireLease(leaseDuration);
+        String digest = sha256.toLowerCase(java.util.Locale.ROOT);
+        String token = UUID.randomUUID().toString();
+        try (Connection connection = dataSource.getConnection()) {
+            connection.setAutoCommit(false);
+            try {
+                String state;
+                Long unreferencedSince;
+                Long leaseUntil;
+                long databaseNow;
+                try (PreparedStatement clock = connection.prepareStatement(
+                        "SELECT (extract(epoch from clock_timestamp()) * 1000)::bigint");
+                        ResultSet rs = clock.executeQuery()) {
+                    rs.next();
+                    databaseNow = rs.getLong(1);
+                }
+                if (eligibleBefore.toEpochMilli() > databaseNow) {
+                    throw new IllegalArgumentException("Digest eligibility cutoff cannot be in the future");
+                }
+                try (PreparedStatement lock = connection.prepareStatement("""
+                        SELECT state, unreferenced_since_ms, lease_until_ms
+                        FROM wayang_agent_package_digest
+                        WHERE artifact_sha256 = ? FOR UPDATE
+                        """)) {
+                    lock.setString(1, digest);
+                    try (ResultSet rs = lock.executeQuery()) {
+                        if (!rs.next()) {
+                            connection.commit();
+                            return Optional.empty();
+                        }
+                        state = rs.getString(1);
+                        long unreferenced = rs.getLong(2);
+                        unreferencedSince = rs.wasNull() ? null : unreferenced;
+                        long lease = rs.getLong(3);
+                        leaseUntil = rs.wasNull() ? null : lease;
+                    }
+                }
+                boolean firstClaimEligible = DigestState.AVAILABLE.name().equals(state)
+                        && unreferencedSince != null && unreferencedSince <= eligibleBefore.toEpochMilli();
+                boolean expiredClaim = (DigestState.GC_CLAIMED.name().equals(state)
+                        || DigestState.DELETING.name().equals(state))
+                        && leaseUntil != null && leaseUntil <= databaseNow;
+                if (!firstClaimEligible && !expiredClaim) {
+                    connection.commit();
+                    return Optional.empty();
+                }
+                if (hasReachableCoordinate(connection, digest)) {
+                    connection.commit();
+                    return Optional.empty();
+                }
+                try (PreparedStatement update = connection.prepareStatement("""
+                        UPDATE wayang_agent_package_digest
+                        SET state = 'GC_CLAIMED', claim_token = ?,
+                            lease_until_ms = (extract(epoch from clock_timestamp()) * 1000)::bigint + ?,
+                            attempt_count = attempt_count + 1, last_error = NULL,
+                            updated_ms = (extract(epoch from clock_timestamp()) * 1000)::bigint
+                        WHERE artifact_sha256 = ? AND attempt_count < 2147483647
+                        RETURNING lease_until_ms, attempt_count
+                        """)) {
+                    update.setString(1, token);
+                    update.setLong(2, leaseMillis);
+                    update.setString(3, digest);
+                    DigestClaim claim;
+                    try (ResultSet rs = update.executeQuery()) {
+                        if (!rs.next()) throw new IllegalStateException("Digest claim update did not return a row");
+                        claim = new DigestClaim(digest, token,
+                                Instant.ofEpochMilli(rs.getLong(1)), rs.getInt(2));
+                    }
+                    connection.commit();
+                    return Optional.of(claim);
+                }
+            } catch (RuntimeException | SQLException e) {
+                rollback(connection, e);
+                if (e instanceof RuntimeException runtime) throw runtime;
+                throw (SQLException) e;
+            }
+        } catch (SQLException e) {
+            throw failure("claim digest", e);
+        }
+    }
+
+    @Override
+    public boolean renewDigestClaim(String sha256, String claimToken, Duration leaseDuration) {
+        requireDigest(sha256);
+        requireClaimToken(claimToken);
+        long leaseMillis = requireLease(leaseDuration);
+        try (Connection connection = dataSource.getConnection();
+                PreparedStatement update = connection.prepareStatement("""
+                        UPDATE wayang_agent_package_digest
+                        SET lease_until_ms = (extract(epoch from clock_timestamp()) * 1000)::bigint + ?,
+                            updated_ms = (extract(epoch from clock_timestamp()) * 1000)::bigint
+                        WHERE artifact_sha256 = ? AND claim_token = ?
+                          AND state IN ('GC_CLAIMED', 'DELETING')
+                          AND lease_until_ms > (extract(epoch from clock_timestamp()) * 1000)::bigint
+                        """)) {
+            update.setLong(1, leaseMillis);
+            update.setString(2, sha256.toLowerCase(java.util.Locale.ROOT));
+            update.setString(3, claimToken);
+            return update.executeUpdate() == 1;
+        } catch (SQLException e) {
+            throw failure("renew digest claim", e);
+        }
+    }
+
+    @Override
+    public boolean beginDigestDeletion(String sha256, String claimToken) {
+        requireDigest(sha256);
+        requireClaimToken(claimToken);
+        try (Connection connection = dataSource.getConnection()) {
+            connection.setAutoCommit(false);
+            try {
+                lockDigest(connection, sha256.toLowerCase(java.util.Locale.ROOT));
+                if (hasReachableCoordinate(connection, sha256.toLowerCase(java.util.Locale.ROOT))) {
+                    connection.commit();
+                    return false;
+                }
+                try (PreparedStatement update = connection.prepareStatement("""
+                        UPDATE wayang_agent_package_digest
+                        SET state = 'DELETING',
+                            updated_ms = (extract(epoch from clock_timestamp()) * 1000)::bigint
+                        WHERE artifact_sha256 = ? AND claim_token = ? AND state = 'GC_CLAIMED'
+                          AND lease_until_ms > (extract(epoch from clock_timestamp()) * 1000)::bigint
+                        """)) {
+                    update.setString(1, sha256.toLowerCase(java.util.Locale.ROOT));
+                    update.setString(2, claimToken);
+                    boolean changed = update.executeUpdate() == 1;
+                    connection.commit();
+                    return changed;
+                }
+            } catch (RuntimeException | SQLException e) {
+                rollback(connection, e);
+                if (e instanceof RuntimeException runtime) throw runtime;
+                throw (SQLException) e;
+            }
+        } catch (SQLException e) {
+            throw failure("begin digest deletion", e);
+        }
+    }
+
+    @Override
+    public boolean releaseDigestClaim(String sha256, String claimToken, String diagnostic) {
+        requireDigest(sha256);
+        requireClaimToken(claimToken);
+        String safeDiagnostic = diagnostic == null ? null
+                : diagnostic.replaceAll("[\\r\\n\\p{Cntrl}]", " ").trim();
+        if (safeDiagnostic != null && safeDiagnostic.length() > 2048) {
+            safeDiagnostic = safeDiagnostic.substring(0, 2048);
+        }
+        try (Connection connection = dataSource.getConnection();
+                PreparedStatement update = connection.prepareStatement("""
+                        UPDATE wayang_agent_package_digest
+                        SET state = 'AVAILABLE', claim_token = NULL, lease_until_ms = NULL,
+                            last_error = ?, updated_ms = (extract(epoch from clock_timestamp()) * 1000)::bigint
+                        WHERE artifact_sha256 = ? AND claim_token = ?
+                          AND state IN ('GC_CLAIMED', 'DELETING')
+                          AND lease_until_ms > (extract(epoch from clock_timestamp()) * 1000)::bigint
+                        """)) {
+            update.setString(1, safeDiagnostic);
+            update.setString(2, sha256.toLowerCase(java.util.Locale.ROOT));
+            update.setString(3, claimToken);
+            return update.executeUpdate() == 1;
+        } catch (SQLException e) {
+            throw failure("release digest claim", e);
+        }
+    }
+
+    private static boolean hasReachableCoordinate(Connection connection, String digest) throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement("""
+                SELECT EXISTS (
+                    SELECT 1 FROM wayang_agent_package_artifact a
+                    WHERE a.artifact_sha256 = ? AND a.retired_ms IS NULL
+                ) OR EXISTS (
+                    SELECT 1
+                    FROM wayang_agent_package_reference r
+                    JOIN wayang_agent_package_artifact a
+                      ON a.package_id = r.package_id AND a.package_version = r.package_version
+                    WHERE a.artifact_sha256 = ?
+                )
+                """)) {
+            statement.setString(1, digest);
+            statement.setString(2, digest);
+            try (ResultSet rs = statement.executeQuery()) {
+                rs.next();
+                return rs.getBoolean(1);
+            }
+        }
+    }
+
+    private static void lockDigest(Connection connection, String digest) throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement("""
+                SELECT artifact_sha256 FROM wayang_agent_package_digest
+                WHERE artifact_sha256 = ? FOR UPDATE
+                """)) {
+            statement.setString(1, digest);
+            try (ResultSet rs = statement.executeQuery()) {
+                if (!rs.next()) throw new IllegalArgumentException("Unknown Agent Package digest");
+            }
+        }
+    }
+
+    private static void requireDigest(String sha256) {
+        if (sha256 == null || !sha256.matches("(?i)[0-9a-f]{64}")) {
+            throw new IllegalArgumentException("A SHA-256 digest is required");
+        }
+    }
+
+    private static void requireClaimToken(String claimToken) {
+        if (claimToken == null || claimToken.isBlank() || claimToken.length() > 128) {
+            throw new IllegalArgumentException("A bounded digest claim token is required");
+        }
+    }
+
+    private static long requireLease(Duration duration) {
+        if (duration == null || duration.compareTo(Duration.ofSeconds(1)) < 0
+                || duration.compareTo(Duration.ofHours(1)) > 0) {
+            throw new IllegalArgumentException("Digest claim lease must be between 1 second and 1 hour");
+        }
+        return duration.toMillis();
+    }
+
+    @Override
     public Optional<DigestLifecycle> findDigestLifecycle(String sha256) {
         if (sha256 == null || !sha256.matches("(?i)[0-9a-f]{64}")) {
             throw new IllegalArgumentException("A SHA-256 digest is required");
@@ -223,7 +528,8 @@ public final class JdbcAgentPackageArtifactCatalog implements AgentPackageArtifa
         String sql = """
                 SELECT a.package_id, a.package_version, a.artifact_sha256
                 FROM wayang_agent_package_artifact a
-                WHERE NOT EXISTS (
+                WHERE a.retired_ms IS NULL
+                  AND NOT EXISTS (
                     SELECT 1 FROM wayang_agent_package_reference r
                     WHERE r.package_id = a.package_id AND r.package_version = a.package_version
                 )
@@ -282,9 +588,8 @@ public final class JdbcAgentPackageArtifactCatalog implements AgentPackageArtifa
                         WHEN EXISTS (
                             SELECT 1
                             FROM wayang_agent_package_artifact a
-                            JOIN wayang_agent_package_reference r
-                              ON r.package_id = a.package_id AND r.package_version = a.package_version
                             WHERE a.artifact_sha256 = d.artifact_sha256
+                              AND a.retired_ms IS NULL
                         ) THEN NULL
                         ELSE COALESCE(d.unreferenced_since_ms,
                             (extract(epoch from clock_timestamp()) * 1000)::bigint)
