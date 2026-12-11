@@ -133,6 +133,10 @@ Audit/metrics: candidate/claimed/deleted counts, bytes reclaimed, retries, stale
 5. Enable deletion behind explicit administrative configuration, initially small batches and long grace period.
 6. Add dashboards and restore/incident procedures.
 
-## Current implementation gap
+## Current implementation status
 
-Current `findUnreferencedBefore` is advisory. The catalog has no digest claim, lease, fencing token or deletion state. Filesystem and S3 store contracts expose put/get/find only, appropriately. No automatic deletion is safe today. Implement the catalog protocol and separate privileged deletion capability before any collector mutates data.
+M1.13.1 adds one durable lifecycle row per digest and serializes registration, retain and owner release on that row. M1.13.2 adds a nullable `retired_ms` marker to package coordinates and a transactional `retireUnreferenced` operation. Retired coordinates are no longer resolvable or retainable, and cannot be republished under the same coordinate. Retirement does not delete bytes or remove catalog rows.
+
+A digest remains reachable while any non-retired coordinate maps to it, regardless of whether that coordinate currently has an owner reference. Published package coordinates remain available to package consumers until explicitly retired. Only retiring the final active coordinate starts the digest-level grace clock.
+
+The schema migration reconciles existing lifecycle rows with active coordinates, clearing any previously inferred unreferenced timestamp. Candidate queries remain advisory. The catalog still has no digest claim, lease renewal, fencing token or deletion state transition API. Filesystem and S3 store contracts expose put/get/find only. No automatic deletion is safe today; implement the fenced claim protocol and separate privileged deletion capability before any collector mutates storage.
