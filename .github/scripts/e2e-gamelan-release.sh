@@ -13,7 +13,10 @@ GPID=""; RPID=""
 trap '[ -n "$GPID" ] && kill -9 "$GPID" 2>/dev/null; [ -n "$RPID" ] && kill -9 "$RPID" 2>/dev/null; true' EXIT
 
 start_gamelan() {
+  # The standalone runtime ships with its gRPC server off (quarkus.grpc.server.enable=false) and the task stream off: it expects executors in its own
+  # JVM. A Wayang worker is a remote executor, so this check turns both on. Whether that is enough is part of what is being observed.
   ( cd "$WORK" && exec env GAMELAN_WORKFLOW_STORE_DIR="$STORE/workflow" GAMELAN_AGENT_CONTEXT_DIR="$STORE/agent-context" \
+    QUARKUS_GRPC_SERVER_ENABLE=${GRPC_ON:-true} GAMELAN_GRPC_TASK_STREAM_DEFAULT_ENABLED=${GRPC_ON:-true} \
     java -Dquarkus.http.host=127.0.0.1 -Dquarkus.http.port="$GPORT" -jar "$GAMELAN_APP/quarkus-run.jar" >>"$WORK/gamelan.log" 2>&1 ) &
   GPID=$!
   for _ in $(seq 1 120); do
@@ -53,7 +56,7 @@ R() { curl -s -w '\n%{http_code}' "$@"; }
 
 echo "== 1. Gamelan standalone, defaults, directory store: $STORE"
 start_gamelan || fail "Gamelan did not start"
-echo "  OBSERVED: gamelan up"
+echo "  OBSERVED: gamelan up; listening: $( (ss -ltnp 2>/dev/null || netstat -ltnp 2>/dev/null) | grep -E ':310[01]\b' | awk '{print $4}' | tr '\n' ' ')"
 echo "== 2. the generated release against it"
 start_release || fail "the release did not start"
 echo "  OBSERVED: release process up (healthz 200)"

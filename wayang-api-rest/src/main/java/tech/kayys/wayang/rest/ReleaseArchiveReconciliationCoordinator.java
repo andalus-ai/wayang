@@ -28,6 +28,8 @@ public final class ReleaseArchiveReconciliationCoordinator {
         UNTRACKED_FILESYSTEM_OBJECT_CORRUPT,
         UNEXPECTED_FILESYSTEM_ENTRY,
         ORPHANED_OWNER_REFERENCE,
+        RETIRED_RELEASE_REFERENCE_RETAINED,
+        UNKNOWN_OWNER_REFERENCE,
         INDETERMINATE_LEDGER_OBJECT
     }
 
@@ -82,11 +84,21 @@ public final class ReleaseArchiveReconciliationCoordinator {
             }
         }
 
+        boolean unknownOwnerTypes = false;
         for (var reference : ledger.references()) {
-            if (reference.ownerCheckSupported() && !reference.ownerExists()) {
+            if (!reference.ownerCheckSupported()) {
+                unknownOwnerTypes = true;
+                findings.add(new Finding(Classification.UNKNOWN_OWNER_REFERENCE, reference.archiveSha256(),
+                        reference.ownerType(), reference.ownerId(), null,
+                        "No authoritative lifecycle resolver is registered for this owner type; it remains retained"));
+            } else if (!reference.ownerExists()) {
                 findings.add(new Finding(Classification.ORPHANED_OWNER_REFERENCE, reference.archiveSha256(),
                         reference.ownerType(), reference.ownerId(), null,
                         "Release owner reference has no matching immutable release record"));
+            } else if (reference.ownerRetired()) {
+                findings.add(new Finding(Classification.RETIRED_RELEASE_REFERENCE_RETAINED, reference.archiveSha256(),
+                        reference.ownerType(), reference.ownerId(), null,
+                        "Release is retired but its archive reference remains until explicit retention-gated release"));
             }
         }
 
@@ -102,7 +114,7 @@ public final class ReleaseArchiveReconciliationCoordinator {
             }
         }
 
-        return new Report(filesystem.complete(), ledger.objects().size(), ledger.references().size(),
+        return new Report(filesystem.complete() && !unknownOwnerTypes, ledger.objects().size(), ledger.references().size(),
                 filesystem.entriesVisited(), filesystem.bytesRead(), findings);
     }
 }
