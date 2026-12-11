@@ -45,9 +45,17 @@ class GamelanReleaseEngineTest {
         final Map<String, List<NodeExecutionRecord>> nodes = new LinkedHashMap<>();
         final Map<String, String> tenants = new LinkedHashMap<>();
         RuntimeException failDeploy;
+        RuntimeException failList;
+        boolean hideNextList;
         RuntimeException failCreate;
         final List<CreateRunRequest> requests = new ArrayList<>();
         final List<String> deployed = new ArrayList<>();
+        /** Like a real Gamelan, which names a definition itself: the id is not the name, and a run can only be started on an id it handed out. */
+        final Map<String, WorkflowDefinition> defs = new LinkedHashMap<>();
+
+        String definitionId() {
+            return root().defs.keySet().iterator().next();
+        }
         final List<String> cancelled = new ArrayList<>();
         final String tenant;
         final Fake shared;
@@ -67,6 +75,9 @@ class GamelanReleaseEngineTest {
             Fake f = root();
             if (failCreate != null) {
                 return Uni.createFrom().failure(failCreate);
+            }
+            if (!f.defs.containsKey(r.getWorkflowId())) {
+                return Uni.createFrom().failure(new RuntimeException("Workflow definition not found: " + r.getWorkflowId()));
             }
             f.requests.add(r);
             String id = "run-" + (++f.seq);
@@ -141,8 +152,12 @@ class GamelanReleaseEngineTest {
             if (failDeploy != null) {
                 return Uni.createFrom().failure(failDeploy);
             }
-            root().deployed.add(d.id().value() + "@" + d.version());
-            return Uni.createFrom().item(d);
+            Fake f = root();
+            f.deployed.add(d.metadata().labels().get(GamelanReleaseEngine.LABEL) + "@" + d.version());
+            WorkflowDefinition stored = WorkflowDefinition.builder().id(tech.kayys.gamelan.engine.workflow.WorkflowDefinitionId.of("def-" + (f.defs.size() + 1)))
+                    .tenantId(d.tenantId()).name(d.name()).version(d.version()).mode(d.mode()).nodes(d.nodes()).metadata(d.metadata()).buildAndValidate();
+            f.defs.put(stored.id().value(), stored);
+            return Uni.createFrom().item(stored);
         }
 
         @Override
@@ -157,7 +172,14 @@ class GamelanReleaseEngineTest {
 
         @Override
         public Uni<List<WorkflowDefinition>> listWorkflows() {
-            throw new UnsupportedOperationException();
+            if (failList != null) {
+                return Uni.createFrom().failure(failList);
+            }
+            if (hideNextList) {
+                hideNextList = false;
+                return Uni.createFrom().item(new ArrayList<>());
+            }
+            return Uni.createFrom().item(new ArrayList<>(root().defs.values()));
         }
 
         @Override
@@ -280,8 +302,11 @@ class GamelanReleaseEngineTest {
         assertNotEquals(v1, v2);
         assertEquals(v1, engine(bundle("Approve")).gamelanVersion("loan"), "the same content gives the same version");
         gamelan.failDeploy = new RuntimeException("409 workflow already exists");
-        e.deploy(); // an older release already put this exact version there: fine
+        e.deploy(); // an older release already put this exact version there: found, nothing to create
+        assertEquals(1, gamelan.deployed.size());
+        gamelan.failDeploy = null;
         gamelan.failDeploy = new RuntimeException("connection refused to http://secret-host:1/");
+        gamelan.failList = gamelan.failDeploy;
         var down = assertThrows(ReleaseEngine.Unavailable.class, e::deploy);
         assertFalse(down.getMessage().contains("secret-host"), "no endpoint details in the message: " + down.getMessage());
     }
@@ -290,6 +315,7 @@ class GamelanReleaseEngineTest {
     void deployRetriesUntilGamelanIsUp() throws Exception {
         var e = engine(bundle("Approve"));
         gamelan.failDeploy = new RuntimeException("refused");
+        gamelan.failList = gamelan.failDeploy;
         var t = new Thread(() -> {
             try {
                 Thread.sleep(300);
@@ -297,6 +323,7 @@ class GamelanReleaseEngineTest {
                 return;
             }
             gamelan.failDeploy = null;
+            gamelan.failList = null;
         });
         t.start();
         var live = new GamelanReleaseEngine(bundle("Approve"), new ReleaseDefinitions(bundle("Approve")), gamelan.client(), runtime, null, Clock.systemUTC());
@@ -304,6 +331,7 @@ class GamelanReleaseEngineTest {
         assertEquals(1, gamelan.deployed.size());
         t.join();
         gamelan.failDeploy = new RuntimeException("refused");
+        gamelan.failList = gamelan.failDeploy;
         assertThrows(ReleaseEngine.Unavailable.class, () -> live.deployWithRetry(java.time.Duration.ofMillis(200), java.time.Duration.ofMillis(50)));
         assertNotNull(e);
     }
@@ -311,12 +339,15 @@ class GamelanReleaseEngineTest {
     @Test
     void aRunStartsWithTheTenantAndProcessSetByTheEngineNotTheCaller() throws Exception {
         var e = engine(bundle("Approve"));
+        assertThrows(ReleaseEngine.Unavailable.class, () -> e.start("loan", Map.of()), "not deployed yet: nothing to start a run on");
+        e.deploy();
         var r = e.start("loan", Map.of("amount", 5, "wayang.tenant", "evil"));
         assertEquals("loan", r.processId());
         assertEquals("RUNNING", r.status());
         assertEquals(1, gamelan.requests.size());
         var sent = gamelan.requests.get(0);
-        assertEquals("release~loan", sent.getWorkflowId());
+        assertEquals(gamelan.definitionId(), sent.getWorkflowId(), "started on the id Gamelan gave the definition, not on its name");
+        assertNotEquals("release~loan", sent.getWorkflowId());
         assertEquals(e.gamelanVersion("loan"), sent.getWorkflowVersion());
         assertEquals("release", sent.getInputs().get(tech.kayys.wayang.runtime.SecretResolver.TENANT_VARIABLE));
         assertEquals("loan", sent.getInputs().get(tech.kayys.wayang.runtime.SecretResolver.PROCESS_VARIABLE));
@@ -330,6 +361,7 @@ class GamelanReleaseEngineTest {
     @Test
     void aParkedWaitMakesTheRunWaitingAndCanBeCompletedHere() throws Exception {
         var e = engine(bundle("Approve"));
+        e.deploy();
         var r = e.start("loan", Map.of());
         gamelan.nodes.put(r.id(), List.of(node("rule", NodeExecutionStatus.COMPLETED, Map.of("level", "high")),
                 node("review", NodeExecutionStatus.EXECUTING, Map.of())));
@@ -347,13 +379,42 @@ class GamelanReleaseEngineTest {
     @Test
     void internalVariablesAreHiddenAndFailuresExplained() throws Exception {
         var e = engine(bundle("Approve"));
+        e.deploy();
         var r = e.start("loan", Map.of());
-        gamelan.runs.put(r.id(), new RunResponse(r.id(), "release~loan", "x", "FAILED", null, Instant.EPOCH, Instant.EPOCH, Instant.EPOCH, null, 0, 3, 1, 1,
+        gamelan.runs.put(r.id(), new RunResponse(r.id(), gamelan.definitionId(), "x", "FAILED", null, Instant.EPOCH, Instant.EPOCH, Instant.EPOCH, null, 0, 3, 1, 1,
                 null, Map.of("wayang.tenant", "release", "amount", 5)));
         var v = e.get(r.id()).orElseThrow();
         assertEquals("FAILED", v.status());
         assertEquals(Map.of("amount", 5), v.variables());
         assertEquals("Run failed", v.error());
+    }
+
+    @Test
+    void aDefinitionThatIsAlreadyThereIsReusedAndOlderVersionsStillMapToTheirProcess() throws Exception {
+        var first = engine(bundle("Approve"));
+        first.deploy();
+        String id = gamelan.definitionId();
+        // another run of the same release (same content) finds the definition instead of creating a second one
+        var again = engine(bundle("Approve"));
+        again.deploy();
+        assertEquals(1, gamelan.defs.size(), "deployed once");
+        again.start("loan", Map.of());
+        assertEquals(id, gamelan.requests.get(0).getWorkflowId());
+        // a Gamelan that rejects the create as a duplicate while its listing was stale: the definition is looked up again
+        gamelan.hideNextList = true;
+        gamelan.failDeploy = new RuntimeException("409 workflow already exists");
+        var racing = engine(bundle("Approve"));
+        racing.deploy();
+        assertEquals(1, gamelan.defs.size());
+        gamelan.failDeploy = null;
+        // a run of an older version of the same process (a different definition id) still belongs to the release; a foreign definition does not
+        var old = WorkflowDefinition.builder().id(tech.kayys.gamelan.engine.workflow.WorkflowDefinitionId.of("def-old")).tenantId(gamelan.defs.get(id).tenantId())
+                .name("Loan").version("2-old").mode(gamelan.defs.get(id).mode()).nodes(gamelan.defs.get(id).nodes()).metadata(gamelan.defs.get(id).metadata()).buildAndValidate();
+        gamelan.defs.put("def-old", old);
+        gamelan.runs.put("old-run", new RunResponse("old-run", "def-old", "2-old", "RUNNING", null, Instant.EPOCH, Instant.EPOCH, null, null, 0, 3, 1, 1, null, Map.of()));
+        assertEquals("loan", again.get("old-run").orElseThrow().processId());
+        gamelan.runs.put("foreign", new RunResponse("foreign", "def-elsewhere", "1", "RUNNING", null, Instant.EPOCH, Instant.EPOCH, null, null, 0, 3, 1, 1, null, Map.of()));
+        assertTrue(again.get("foreign").isEmpty());
     }
 
     @Test
@@ -370,6 +431,7 @@ class GamelanReleaseEngineTest {
     @Test
     void cancelStopsARunningRunOnceAndNotAFinishedOne() throws Exception {
         var e = engine(bundle("Approve"));
+        e.deploy();
         var r = e.start("loan", Map.of());
         registry.register(r.id(), new WaitTicket("tok2", "review", "human", Map.of(), null, null, null));
         assertTrue(e.cancel(r.id()));
@@ -423,7 +485,9 @@ class GamelanReleaseEngineTest {
         assertEquals(1, e.fireDueTimers());
         assertEquals(1, gamelan.requests.size());
         var sent = gamelan.requests.get(0);
-        assertEquals("release~loan", sent.getWorkflowId());
+        assertEquals("loan", e.get("run-1").orElseThrow().processId(), "a run is mapped back to its process through the definition's label");
+        assertTrue(gamelan.defs.get(sent.getWorkflowId()).name().length() > 0);
+        assertEquals("release~loan", gamelan.defs.get(sent.getWorkflowId()).metadata().labels().get(GamelanReleaseEngine.LABEL));
         var agg = (Map<?, ?>) sent.getInputs().get("aggregate");
         assertEquals(List.of("o-1", "o-2"), agg.get("bodies"));
         assertEquals(Boolean.TRUE, agg.get("incomplete"));

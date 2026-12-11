@@ -13,11 +13,13 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 import tech.kayys.gamelan.engine.execution.ExecutionHistory;
 import tech.kayys.gamelan.engine.node.NodeExecutionRecord;
 import tech.kayys.gamelan.engine.node.NodeExecutionStatus;
 import tech.kayys.gamelan.engine.run.RunResponse;
+import tech.kayys.gamelan.engine.workflow.WorkflowDefinition;
 import tech.kayys.gamelan.sdk.client.GamelanClient;
 import tech.kayys.wayang.bpmn.ExecutionPlan;
 import tech.kayys.wayang.embed.ReleaseBundle;
@@ -58,6 +60,8 @@ public final class GamelanReleaseEngine implements ReleaseEngine {
         return new Unavailable(message);
     }
     private static final String PREFIX = TENANT + "~";
+    /** The label every deployed definition carries: which of this release's processes it is. */
+    static final String LABEL = "wayang.definition";
 
     private final ReleaseBundle bundle;
     private final ReleaseDefinitions defs;
@@ -66,6 +70,11 @@ public final class GamelanReleaseEngine implements ReleaseEngine {
     private final SecretResolver secrets;
     private final Clock clock;
     private final Map<String, String> versions = new LinkedHashMap<>();
+    /** Gamelan names a definition itself (a random id), so runs are started by the id it returned: process id to the id of the deployed version. */
+    private final Map<String, String> ids = new ConcurrentHashMap<>();
+    /** Every Gamelan definition id of this release's processes, any version, to the process: how a run is mapped back to its process. */
+    private final Map<String, String> owners = new ConcurrentHashMap<>();
+    private volatile long ownersRefreshedNanos;
     private volatile boolean deployed;
     private volatile tech.kayys.wayang.eip.CollectSweeper sweeper;
 
@@ -114,14 +123,30 @@ public final class GamelanReleaseEngine implements ReleaseEngine {
      */
     public void deploy() {
         for (Map.Entry<String, ExecutionPlan> e : defs.plans().entrySet()) {
+            String processId = e.getKey();
             ExecutionPlan q = TenantQualifier.apply(e.getValue(), TENANT);
-            ExecutionPlan named = new ExecutionPlan(definitionId(e.getKey()), q.processName(), q.nodes());
+            ExecutionPlan named = new ExecutionPlan(definitionId(processId), q.processName(), q.nodes());
             try {
-                gamelan.workflows().create(GamelanPlanMapper.toDefinition(named, TENANT, versions.get(e.getKey()))).await().atMost(CALL_TIMEOUT);
-            } catch (RuntimeException ex) {
-                if (!looksLikeAlreadyExists(ex)) {
-                    throw new Unavailable("Cannot deploy process " + e.getKey() + " to Gamelan");
+                String id = findDeployed(processId);
+                if (id == null) {
+                    try {
+                        WorkflowDefinition created = gamelan.workflows().create(GamelanPlanMapper.toDefinition(named, TENANT, versions.get(processId)))
+                                .await().atMost(CALL_TIMEOUT);
+                        id = created == null || created.id() == null ? null : created.id().value();
+                    } catch (RuntimeException ex) {
+                        if (!looksLikeAlreadyExists(ex)) {
+                            throw ex;
+                        }
+                        id = findDeployed(processId);
+                    }
                 }
+                if (id == null || id.isBlank()) {
+                    throw new IllegalStateException("Gamelan gave no id for the definition");
+                }
+                ids.put(processId, id);
+                owners.put(id, processId);
+            } catch (RuntimeException ex) {
+                throw unavailable("Cannot deploy process " + processId + " to Gamelan", ex);
             }
         }
         deployed = true;
@@ -184,7 +209,11 @@ public final class GamelanReleaseEngine implements ReleaseEngine {
         input.put(SecretResolver.TENANT_VARIABLE, TENANT); // never caller-controlled
         input.put(SecretResolver.PROCESS_VARIABLE, processId);
         try {
-            RunResponse r = gamelan.runs().create(definitionId(processId)).version(versions.get(processId)).inputs(input)
+            String id = ids.get(processId);
+            if (id == null) {
+                throw new Unavailable("Process " + processId + " is not deployed to Gamelan yet");
+            }
+            RunResponse r = gamelan.runs().create(id).version(versions.get(processId)).inputs(input)
                     .label("wayang.process", processId).executeAndStart().await().atMost(CALL_TIMEOUT);
             return view(r, null);
         } catch (RuntimeException e) {
@@ -206,11 +235,15 @@ public final class GamelanReleaseEngine implements ReleaseEngine {
         try {
             var q = gamelan.runs().query().size(Math.max(1, limit));
             if (processId != null) {
-                q.workflowId(definitionId(processId));
+                String id = ids.get(processId);
+                if (id == null) {
+                    return List.of();
+                }
+                q.workflowId(id);
             }
             List<RunInfo> out = new ArrayList<>();
             for (RunResponse r : q.execute().await().atMost(CALL_TIMEOUT)) {
-                if (r.getWorkflowId() != null && r.getWorkflowId().startsWith(PREFIX)) {
+                if (ownerOf(r.getWorkflowId()) != null) {
                     out.add(view(r, null));
                 }
             }
@@ -267,7 +300,7 @@ public final class GamelanReleaseEngine implements ReleaseEngine {
     private Optional<Snap> fetch(String runId) {
         try {
             RunResponse r = gamelan.runs().get(runId).await().atMost(CALL_TIMEOUT);
-            if (r == null || r.getWorkflowId() == null || !r.getWorkflowId().startsWith(PREFIX)) {
+            if (r == null || ownerOf(r.getWorkflowId()) == null) {
                 return Optional.empty();
             }
             return Optional.of(new Snap(r, gamelan.runs().getHistory(runId).await().atMost(CALL_TIMEOUT)));
@@ -303,8 +336,10 @@ public final class GamelanReleaseEngine implements ReleaseEngine {
         if (terminal(status)) {
             waiting.clear(); // stale tickets of a finished run are not actionable
         }
-        String def = r.getWorkflowId();
-        String processId = def.startsWith(PREFIX) ? def.substring(PREFIX.length()) : def;
+        String processId = ownerOf(r.getWorkflowId());
+        if (processId == null) {
+            processId = r.getWorkflowId();
+        }
         Map<String, Object> vars = new LinkedHashMap<>();
         if (r.getOutputs() != null) {
             r.getOutputs().forEach((k, v) -> {
@@ -355,6 +390,46 @@ public final class GamelanReleaseEngine implements ReleaseEngine {
     private static boolean done(NodeExecutionStatus s) {
         return s == NodeExecutionStatus.COMPLETED || s == NodeExecutionStatus.SUCCESS || s == NodeExecutionStatus.FAILED
                 || s == NodeExecutionStatus.CANCELLED || s == NodeExecutionStatus.SKIPPED;
+    }
+
+    /** The id Gamelan gave the deployed version of the process, or null. Also learns the ids of its older versions. */
+    private String findDeployed(String processId) {
+        String found = null;
+        for (WorkflowDefinition d : gamelan.workflows().listAll().await().atMost(CALL_TIMEOUT)) {
+            if (d == null || d.id() == null || d.metadata() == null || !definitionId(processId).equals(d.metadata().labels().get(LABEL))) {
+                continue;
+            }
+            owners.put(d.id().value(), processId);
+            if (versions.get(processId).equals(d.version())) {
+                found = d.id().value();
+            }
+        }
+        return found;
+    }
+
+    /** The process a Gamelan definition id belongs to, or null when it is not one of this release's. */
+    private String ownerOf(String workflowId) {
+        if (workflowId == null) {
+            return null;
+        }
+        String p = owners.get(workflowId);
+        if (p != null) {
+            return p;
+        }
+        if (workflowId.startsWith(PREFIX)) {
+            return workflowId.substring(PREFIX.length()); // a Gamelan that kept the id this release asked for
+        }
+        long now = System.nanoTime();
+        if (now - ownersRefreshedNanos > 5_000_000_000L || ownersRefreshedNanos == 0) { // at most one listing per 5 s for ids that are not ours
+            ownersRefreshedNanos = now;
+            for (WorkflowDefinition d : gamelan.workflows().listAll().await().atMost(CALL_TIMEOUT)) {
+                String label = d == null || d.id() == null || d.metadata() == null ? null : d.metadata().labels().get(LABEL);
+                if (label != null && label.startsWith(PREFIX)) {
+                    owners.put(d.id().value(), label.substring(PREFIX.length()));
+                }
+            }
+        }
+        return owners.get(workflowId);
     }
 
     private static boolean looksLikeAlreadyExists(Throwable e) {
