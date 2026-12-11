@@ -47,6 +47,15 @@ class JdbcReleaseArchiveOwnerLifecycleStoreTest {
         assertTrue(releases.retire(record.tenantId(), record.projectId(), releaseId,
                 "release-operator", retiredAt).isPresent());
 
+        String canonicalOwnerId = record.tenantId() + "\\n" + record.projectId() + "\\n" + releaseId;
+        var retiredReference = new JdbcReleaseArchiveLedgerInventory(ds).scan(100_000, 500_000)
+                .references().stream()
+                .filter(reference -> reference.ownerType().equals("release")
+                        && reference.ownerId().equals(canonicalOwnerId))
+                .findFirst().orElseThrow();
+        assertTrue(retiredReference.ownerExists());
+        assertTrue(retiredReference.ownerRetired());
+
         var lifecycle = new JdbcReleaseArchiveOwnerLifecycleStore(ds);
         Duration retention = Duration.ofDays(30);
         var early = lifecycle.releaseRetiredReleaseReference(record.tenantId(), record.projectId(),
