@@ -95,17 +95,17 @@ void main() {
         client: MockClient((_) async => http.Response(jsonEncode(payload), 200)),
       ));
 
-      expect(client.list(), throwsFormatException);
+      await expectLater(client.list(), throwsFormatException);
     });
 
-    test('validates pagination before making a request', () {
+    test('validates pagination before making a request', () async {
       final client = ModelCatalogClient(ApiClient(
         const ApiConfig(baseUrl: 'https://andalus.example'),
         client: MockClient((_) async => fail('request should not be sent')),
       ));
 
-      expect(() => client.list(offset: -1), throwsArgumentError);
-      expect(() => client.list(limit: 201), throwsArgumentError);
+      await expectLater(client.list(offset: -1), throwsArgumentError);
+      await expectLater(client.list(limit: 201), throwsArgumentError);
     });
 
     test('maps server authorization errors through the shared API client', () async {
