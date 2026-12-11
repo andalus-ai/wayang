@@ -73,4 +73,15 @@ SELECT a.artifact_sha256,
        (extract(epoch from clock_timestamp()) * 1000)::bigint
 FROM wayang_agent_package_artifact a
 GROUP BY a.artifact_sha256
-ON CONFLICT (artifact_sha256) DO NOTHING;
+ON CONFLICT (artifact_sha256) DO UPDATE
+SET unreferenced_since_ms = CASE
+        WHEN EXISTS (
+            SELECT 1
+            FROM wayang_agent_package_artifact active_coordinate
+            WHERE active_coordinate.artifact_sha256 = wayang_agent_package_digest.artifact_sha256
+              AND active_coordinate.retired_ms IS NULL
+        ) THEN NULL
+        ELSE COALESCE(wayang_agent_package_digest.unreferenced_since_ms,
+                      EXCLUDED.unreferenced_since_ms)
+    END,
+    updated_ms = EXCLUDED.updated_ms;
