@@ -3,7 +3,6 @@ import 'dart:ui';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wy_bpmn_plugin/bpmn.dart';
 import 'package:wy_bpmn_plugin/provider/bpmn_controller.dart';
-import 'package:wy_bpmn_plugin/selection.dart';
 
 import 'support/fake_bpmn_repository.dart';
 
