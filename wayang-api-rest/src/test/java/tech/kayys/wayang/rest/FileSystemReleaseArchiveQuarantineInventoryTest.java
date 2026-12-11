@@ -48,6 +48,27 @@ class FileSystemReleaseArchiveQuarantineInventoryTest {
     }
 
     @Test
+    void reportsSymlinkedPrefixWithoutTraversingOutsideDirectory() throws Exception {
+        Path root = temporary.resolve("quarantine");
+        Files.createDirectories(root);
+        Path outside = Files.createDirectory(temporary.resolve("outside"));
+        String digest = "ab" + "c".repeat(62);
+        Files.writeString(outside.resolve(digest), "outside bytes");
+        try {
+            Files.createSymbolicLink(root.resolve("ab"), outside);
+        } catch (UnsupportedOperationException | java.nio.file.FileSystemException unavailable) {
+            return;
+        }
+
+        var report = scanner(root, 100, 1000, 10000).scan();
+        assertTrue(report.complete());
+        assertTrue(report.findings().stream().anyMatch(f -> f.classification()
+                == FileSystemReleaseArchiveQuarantineInventory.Classification.UNEXPECTED_ENTRY));
+        assertFalse(report.findings().stream().anyMatch(f -> digest.equals(f.expectedSha256())));
+        assertEquals("outside bytes", Files.readString(outside.resolve(digest)));
+    }
+
+    @Test
     void marksEntryAndByteLimitExhaustionIncomplete() throws Exception {
         Path root = temporary.resolve("quarantine");
         byte[] first = "first".getBytes(StandardCharsets.UTF_8);
