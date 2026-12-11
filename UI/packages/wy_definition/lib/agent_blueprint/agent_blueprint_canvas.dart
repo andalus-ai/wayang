@@ -294,7 +294,6 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
         AgentBlueprintNodeKind.model => Icons.psychology_outlined,
         AgentBlueprintNodeKind.tools => Icons.extension_outlined,
         AgentBlueprintNodeKind.skills => Icons.auto_awesome_outlined,
-        AgentBlueprintNodeKind.guardrails => Icons.shield_outlined,
         AgentBlueprintNodeKind.runtime => Icons.tune_rounded,
       };
 }
