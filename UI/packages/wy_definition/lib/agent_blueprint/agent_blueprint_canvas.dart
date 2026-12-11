@@ -80,7 +80,6 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
       'model': Offset(40, 180),
       'tools': Offset(680, 180),
       'skills': Offset(365, 390),
-      'guardrails': Offset(680, 390),
       'runtime': Offset(680, 390),
     };
     for (final node in _nodes) {
@@ -151,7 +150,10 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
               children: [
                 Expanded(child: SingleChildScrollView(child: board)),
                 const SizedBox(width: 12),
-                AgentBlueprintInspector(node: _selected),
+                AgentBlueprintInspector(
+                  node: _selected,
+                  onMove: _moveSelected,
+                ),
               ],
             );
           }),
@@ -205,7 +207,7 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
       AgentBlueprintZone.skills: const Rect.fromLTWH(330, 340, 260, 150),
       AgentBlueprintZone.trust: const Rect.fromLTWH(642, 340, 260, 170),
     };
-        final rect = rects[zone]!;
+    final rect = rects[zone]!;
     final color = Theme.of(context).colorScheme;
     return Positioned(
       left: rect.left,
@@ -300,6 +302,7 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
           ),
           ),
         ),
+      ),
       ),
     );
   }
