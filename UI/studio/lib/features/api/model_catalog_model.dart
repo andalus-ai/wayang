@@ -69,7 +69,7 @@ class ModelCatalogLimits {
 
   factory ModelCatalogLimits.fromJson(Map<String, dynamic> json) =>
       ModelCatalogLimits(
-        contextTokens: _requiredInt(json, 'contextTokens'),
+        contextTokens: catalogRequiredInt(json, 'contextTokens'),
         outputTokens: _requiredInt(json, 'outputTokens'),
       );
 }
@@ -92,7 +92,7 @@ class ModelCatalogProvenance {
     }
     return ModelCatalogProvenance(
       source: source,
-      observedAt: _optionalDateTime(json['observedAt']),
+      observedAt: catalogOptionalDateTime(json['observedAt']),
       expiresAt: _optionalDateTime(json['expiresAt']),
     );
   }
@@ -105,7 +105,7 @@ Map<String, dynamic> _asMap(Object value, String field) {
   return Map<String, dynamic>.from(value);
 }
 
-int _requiredInt(Map<String, dynamic> json, String field) {
+int catalogRequiredInt(Map<String, dynamic> json, String field) {
   final value = json[field];
   if (value is! num || value != value.toInt()) {
     throw FormatException('Model catalog $field must be an integer');
@@ -129,7 +129,7 @@ bool? _optionalBool(Object? value) {
   return value;
 }
 
-DateTime? _optionalDateTime(Object? value) {
+DateTime? catalogOptionalDateTime(Object? value) {
   if (value == null) return null;
   if (value is! String) {
     throw const FormatException('Optional model catalog timestamp must be a string');
