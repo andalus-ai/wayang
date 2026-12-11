@@ -491,3 +491,25 @@ This is a dependency and UX contract, not an implemented model picker. The next
 implementation dependency is the authenticated catalog and agent-selection
 API in Andalus; Wayang can then add a typed client, Basic picker and Pro
 round-trip support against that released contract.
+
+
+## 19. AB2.1 Agent Blueprint canvas foundation
+
+The Visual workspace now opens an initial Agent Blueprint canvas over the same
+`DefinitionDraftSession`-owned agent document. It projects only known,
+explicitly supported fields: agent identity, model identifier, tool references,
+skill references and root-level runtime limits. Unknown fields are ignored by
+the projection and remain untouched in the canonical JSON.
+
+Blocks can be selected and spatially rearranged. Positions are currently local
+presentation state and are not persisted. There are intentionally no connector
+wires: the current definition contract does not establish general semantic
+edges or execution ordering between these blocks. Knowledge, memory and policy
+blocks are not fabricated from arbitrary option JSON. Configuration remains
+editable through Basic and Pro.
+
+This is the first AB2 canvas foundation, not completion of the visual builder.
+Catalog-driven block insertion, typed inspectors, semantic relationships,
+undo/redo, persistent versioned layout metadata, keyboard move controls and
+cross-workspace editing parity remain subsequent increments. The canvas must
+not imply authorization, connection health or execution order.
