@@ -1,13 +1,16 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+
 import 'package:wayang_studio/features/api/api_client.dart';
 import 'package:wayang_studio/features/studio/studio_modes.dart';
+import 'package:wayang_studio/features/studio/studio_provider.dart';
 import 'package:wayang_studio/features/studio/wayang_repository.dart';
-import 'package:wayang_studio/features/release/services/release_service.dart';
 import 'package:wayang_studio/features/shell/mode_picker.dart';
+import 'package:wayang_studio/features/release/models/template_info.dart';
 import 'package:wayang_studio/features/release/widgets/template_gallery.dart';
-import 'package:wayang_studio/providers/app_providers.dart';
+import 'package:wayang_studio/providers/navigation_provider.dart';
+import 'package:wayang_studio/providers/repository_provider.dart';
 
 class _Repo extends WayangRepository {
   _Repo() : super(ApiClient(const ApiConfig(baseUrl: 'http://localhost:0')));
@@ -51,43 +54,53 @@ Future<ProviderContainer> _pump(WidgetTester tester, Widget child,
 }
 
 void main() {
-  testWidgets(
-      'the welcome offers every mode and choosing one filters and opens its first section',
+  testWidgets('the top-bar menu lists every mode and switches the workspace',
       (tester) async {
-    final c = await _pump(tester, const ModeWelcome());
-    for (final m in StudioMode.values) {
-      expect(find.byKey(ValueKey('mode-card-${m.name}')), findsOneWidget,
-          reason: m.name);
-    }
-    expect(c.read(studioModeProvider), isNull);
+    final container = await _pump(tester, const ModeMenuButton());
 
-    await tester.tap(find.byKey(const ValueKey('mode-card-agent')));
-    await tester.pump();
-    expect(c.read(studioModeProvider), StudioMode.agent);
-    expect(c.read(selectedNavKeyProvider), 'agents');
-  });
-
-  testWidgets('"Everything" is a choice too and stays on the overview',
-      (tester) async {
-    final c = await _pump(tester, const ModeWelcome());
-    await tester.tap(find.byKey(const ValueKey('mode-card-all')));
-    await tester.pump();
-    expect(c.read(studioModeProvider), StudioMode.all);
-    expect(c.read(selectedNavKeyProvider), 'dashboard');
-  });
-
-  testWidgets(
-      'the top-bar menu switches the mode without leaving the current section',
-      (tester) async {
-    final c = await _pump(tester, const ModeMenuButton());
     expect(find.text('Everything'), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('mode-menu')));
+    await tester.tap(find.byType(PopupMenuButton<StudioMode>));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('mode-process')));
+
+    for (final mode in StudioMode.values) {
+      expect(find.text(mode.label), findsOneWidget, reason: mode.name);
+    }
+
+    await tester.tap(find.text('Agent builder').last);
     await tester.pumpAndSettle();
-    expect(c.read(studioModeProvider), StudioMode.process);
-    expect(c.read(selectedNavKeyProvider), 'dashboard');
+    expect(container.read(studioModeProvider), StudioMode.agent);
+    expect(container.read(selectedNavKeyProvider), 'agents');
+  });
+
+  testWidgets('choosing a mode opens its configured starting section',
+      (tester) async {
+    final container = await _pump(tester, const ModeMenuButton());
+
+    await tester.tap(find.byType(PopupMenuButton<StudioMode>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Process & decisions').last);
+    await tester.pumpAndSettle();
+
+    expect(container.read(studioModeProvider), StudioMode.process);
+    expect(container.read(selectedNavKeyProvider), 'bpmn');
     expect(find.text('Process & decisions'), findsOneWidget);
+  });
+
+  testWidgets('Everything is selectable and leaves the current section intact',
+      (tester) async {
+    final container = await _pump(tester, const ModeMenuButton(),
+        overrides: [
+          studioModeProvider.overrideWith((ref) => StudioMode.agent),
+          selectedNavKeyProvider.overrideWith((ref) => 'skills'),
+        ]);
+
+    await tester.tap(find.byType(PopupMenuButton<StudioMode>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Everything').last);
+    await tester.pumpAndSettle();
+
+    expect(container.read(studioModeProvider), StudioMode.all);
+    expect(container.read(selectedNavKeyProvider), 'skills');
   });
 
   testWidgets('the gallery lists cards, searches, and narrows by category',
@@ -121,8 +134,7 @@ void main() {
     expect(find.text('No template matches'), findsOneWidget);
   });
 
-  testWidgets(
-      'in a mode the gallery hides the other modes\' templates and offers to show them',
+  testWidgets('the gallery filters by mode and can reveal every template',
       (tester) async {
     await _pump(tester, TemplateGallery(onCreated: () {}), overrides: [
       studioModeProvider.overrideWith((ref) => StudioMode.agent)
@@ -142,7 +154,8 @@ void main() {
     expect(find.text('Only templates for Agent builder'), findsOneWidget);
   });
 
-  testWidgets('choosing a card opens its form', (tester) async {
+  testWidgets('choosing a gallery card opens its parameter form',
+      (tester) async {
     await _pump(tester, TemplateGallery(onCreated: () {}));
     await tester.tap(find.byKey(const ValueKey('template-assistant-telegram')));
     await tester.pumpAndSettle();
