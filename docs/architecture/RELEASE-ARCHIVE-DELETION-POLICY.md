@@ -1,6 +1,6 @@
 # Release archive deletion policy gate (M1.10.9d)
 
-This document defines the fail-closed policy boundary for a future irreversible deletion workflow. The current implementation is deliberately limited to a pure policy evaluator. It does not delete, move, release claims, create approvals, persist legal holds or expose a deletion endpoint.
+This document defines the fail-closed policy boundary for a future irreversible deletion workflow. The implementation includes a pure policy evaluator and the durable governance-record persistence described in [Release Archive Governance Records](RELEASE-ARCHIVE-GOVERNANCE-RECORDS.md). It still does not delete bytes, expose a deletion endpoint, or run unattended work.
 
 ## Current ownership facts and gaps
 
@@ -28,7 +28,7 @@ The policy evaluator requires all of the following evidence:
 7. **Complete audit trail.** Claim, quarantine, hold decisions and approval lifecycle must be auditable; missing audit evidence blocks deletion.
 8. **Two-person approval.** At least two distinct authenticated approvers must approve after quarantine. The requester cannot approve their own request. Approvals must be valid at evaluation time.
 
-The pure Java `ReleaseArchiveDeletionPolicy` in `wayang-api-core` evaluates these facts and returns deterministic blockers. It performs no I/O and grants no storage capability. The caller must obtain facts from trusted adapters; request parameters or caller-supplied booleans are not evidence.
+The pure Java `ReleaseArchiveDeletionPolicy` in `wayang-api-core` evaluates these facts and returns deterministic blockers. It performs no I/O and grants no storage capability. The JDBC governance store now persists archive-wide/owner-scoped holds, explicit hold releases, approval requests, distinct-subject approvals, approval revocations and transactional governance events. The store is not an authorization service: actor subjects must come from a trusted authenticated principal. Callers must derive policy facts from complete trusted adapters; request parameters or caller-supplied booleans are not evidence.
 
 ## Decision flow
 
@@ -56,11 +56,11 @@ flowchart TD
 ## Required implementation sequence before deletion exists
 
 - **M1.10.9d.1 — Policy contract/evaluator:** implemented as a transport-neutral, side-effect-free evaluator with tests for every blocker and the two-person rule.
-- **M1.10.9d.2 — Durable hold and approval records:** define hold scope, legal authority, immutable approval identity/timestamps, revocation/expiry semantics, separation of duties, idempotency, audit events and platform-operator authorization. No free-form boolean API.
+- **M1.10.9d.2 — Durable hold and approval records:** implemented in this increment. Holds are archive-wide or owner-scoped and remain active until explicitly released; approval requests require durable quarantine; requester self-approval is rejected; one approval per subject/request is enforced; revocations are append-only; idempotency and transactional governance events are persisted. Automatic expiry, role-based separation beyond requester exclusion, REST authorization/orchestration and cancellation remain open.
 - **M1.10.9d.3 — Complete quarantine inventory and owner lifecycle:** inspect quarantine storage independently; implement explicit retention/release semantics for each owner type. In particular, decide and implement when retired release archive references may be removed. Unknown owner types remain deny-by-default.
 - **M1.10.9d.4 — Final delete coordinator:** only after the prior gates are verified. It must re-lock the archive object and recheck zero references, legal holds, approval validity, quarantine age and digest immediately before a conditional no-follow storage deletion. It must have durable intent/completion audit and crash recovery; ambiguous storage state must stop for operator recovery, never be guessed.
 - **M1.10.9d.5 — Backend conformance:** each storage backend must prove conditional, no-follow deletion semantics and crash behavior. Filesystem hard-link behavior does not define S3/object-store semantics.
 
 ## Operational prohibition
 
-Until all required steps are implemented and verified, there is no permanent deletion endpoint, scheduler, worker, CLI command or direct store method. Quarantined bytes remain retained. A green full CI baseline and PostgreSQL-backed concurrency/recovery tests are required before enabling any irreversible path.
+Although durable hold and approval records now exist, there is still no permanent deletion endpoint, scheduler, worker, CLI command or direct storage-delete method. Quarantined bytes remain retained. A green full CI baseline and PostgreSQL-backed concurrency/recovery tests are required before enabling any irreversible path.
