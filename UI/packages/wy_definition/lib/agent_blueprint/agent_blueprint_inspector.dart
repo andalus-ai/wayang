@@ -3,9 +3,14 @@ import 'package:material_ui/material_ui.dart';
 import 'agent_blueprint_model.dart';
 
 class AgentBlueprintInspector extends StatelessWidget {
-  const AgentBlueprintInspector({super.key, required this.node});
+  const AgentBlueprintInspector({
+    super.key,
+    required this.node,
+    required this.onMove,
+  });
 
   final AgentBlueprintNode? node;
+  final ValueChanged<Offset> onMove;
 
   @override
   Widget build(BuildContext context) {
@@ -41,6 +46,18 @@ class AgentBlueprintInspector extends StatelessWidget {
                 Text(selected.description),
                 const SizedBox(height: 16),
                 const Divider(),
+                const SizedBox(height: 8),
+                const Text('Move block', style: TextStyle(fontWeight: FontWeight.w600)),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 4,
+                  children: [
+                    IconButton(tooltip: 'Move left', onPressed: () => onMove(const Offset(-24, 0)), icon: const Icon(Icons.arrow_left)),
+                    IconButton(tooltip: 'Move right', onPressed: () => onMove(const Offset(24, 0)), icon: const Icon(Icons.arrow_right)),
+                    IconButton(tooltip: 'Move up', onPressed: () => onMove(const Offset(0, -24)), icon: const Icon(Icons.arrow_upward)),
+                    IconButton(tooltip: 'Move down', onPressed: () => onMove(const Offset(0, 24)), icon: const Icon(Icons.arrow_downward)),
+                  ],
+                ),
                 const SizedBox(height: 8),
                 Text(
                   'Configuration stays in the shared agent definition. Use Basic or Pro to edit fields; this first Blueprint view changes layout only.',
