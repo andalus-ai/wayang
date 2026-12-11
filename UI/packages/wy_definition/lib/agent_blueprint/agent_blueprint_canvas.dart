@@ -148,7 +148,14 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
             return Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Expanded(child: SingleChildScrollView(child: board)),
+                Expanded(
+                  child: SingleChildScrollView(
+                    child: SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: board,
+                    ),
+                  ),
+                ),
                 const SizedBox(width: 12),
                 AgentBlueprintInspector(
                   node: _selected,
