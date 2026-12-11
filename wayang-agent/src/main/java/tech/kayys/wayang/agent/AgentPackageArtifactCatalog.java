@@ -1,5 +1,6 @@
 package tech.kayys.wayang.agent;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -38,6 +39,21 @@ public interface AgentPackageArtifactCatalog {
     boolean retireUnreferenced(String packageId, String version);
 
     /**
+     * Atomically claims an eligible digest or reclaims an expired lease. A claim is only
+     * returned after the catalog rechecks digest reachability under the lifecycle row lock.
+     */
+    Optional<DigestClaim> claimDigest(String sha256, Instant eligibleBefore, Duration leaseDuration);
+
+    /** Extends a live claim lease. Stale, expired or superseded tokens are rejected. */
+    boolean renewDigestClaim(String sha256, String claimToken, Duration leaseDuration);
+
+    /** Fences the claim into the deletion phase after rechecking that no coordinate is reachable. */
+    boolean beginDigestDeletion(String sha256, String claimToken);
+
+    /** Releases a live claim after a recoverable failure, preserving the unreferenced timestamp. */
+    boolean releaseDigestClaim(String sha256, String claimToken, String diagnostic);
+
+    /**
      * Returns the durable lifecycle row for a content digest.
      * This is operational state, not authorization to delete the artifact.
      */
@@ -55,6 +71,16 @@ public interface AgentPackageArtifactCatalog {
             if (sha256 == null || !sha256.matches("[0-9a-f]{64}") || state == null
                     || createdAt == null || attemptCount < 0) {
                 throw new IllegalArgumentException("Invalid Agent Package digest lifecycle");
+            }
+        }
+    }
+
+    record DigestClaim(String sha256, String claimToken, Instant leaseUntil, int attemptCount) {
+        public DigestClaim {
+            if (sha256 == null || !sha256.matches("[0-9a-f]{64}")
+                    || claimToken == null || claimToken.isBlank() || claimToken.length() > 128
+                    || leaseUntil == null || attemptCount < 1) {
+                throw new IllegalArgumentException("Invalid Agent Package digest claim");
             }
         }
     }
