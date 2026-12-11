@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:wy_definition/agent_workspace_mode_selector.dart';
 
 void main() {
-  testWidgets('offers Basic and Pro while clearly gating Visual',
+  testWidgets('switches between Basic, Visual and Pro workspaces',
       (tester) async {
     AgentWorkspaceMode? selected;
 
@@ -21,7 +21,7 @@ void main() {
     expect(find.text('Basic'), findsOneWidget);
     expect(find.text('Visual'), findsOneWidget);
     expect(find.text('Pro'), findsOneWidget);
-    expect(find.textContaining('Agent Blueprint'), findsOneWidget);
+    expect(find.textContaining('Visual arranges configured capabilities'), findsOneWidget);
 
     await tester.tap(find.text('Pro'));
     await tester.pump();
@@ -30,6 +30,6 @@ void main() {
     selected = null;
     await tester.tap(find.text('Visual'));
     await tester.pump();
-    expect(selected, isNull);
+    expect(selected, AgentWorkspaceMode.visual);
   });
 }

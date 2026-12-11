@@ -5,9 +5,7 @@ enum AgentWorkspaceMode { basic, visual, pro }
 
 /// Selects the Agent Builder authoring experience.
 ///
-/// Visual remains discoverable but disabled until the Agent Blueprint canvas
-/// is implemented. It must not fall back to the Basic form while claiming to
-/// be a visual editor.
+/// Visual opens the Agent Blueprint projection over the shared agent draft.
 class AgentWorkspaceModeSelector extends StatelessWidget {
   const AgentWorkspaceModeSelector({
     super.key,
@@ -45,7 +43,6 @@ class AgentWorkspaceModeSelector extends StatelessWidget {
               value: AgentWorkspaceMode.visual,
               icon: Icon(Icons.account_tree_outlined, size: 16),
               label: Text('Visual'),
-              enabled: false,
             ),
             ButtonSegment(
               value: AgentWorkspaceMode.pro,
@@ -54,18 +51,12 @@ class AgentWorkspaceModeSelector extends StatelessWidget {
             ),
           ],
           selected: {mode},
-          onSelectionChanged: (selection) {
-            final selected = selection.first;
-            if (selected != AgentWorkspaceMode.visual) {
-              onChanged(selected);
-            }
-          },
+          onSelectionChanged: (selection) => onChanged(selection.first),
         ),
         const SizedBox(height: 6),
         Text(
-          'Basic guides you through the current editor. Pro exposes the '
-          'canonical JSON. Visual (Agent Blueprint) is coming in a later '
-          'milestone.',
+          'Basic guides you through forms. Visual arranges configured capabilities. '
+          'Pro exposes the canonical JSON.',
           style: Theme.of(context).textTheme.bodySmall,
         ),
       ],
