@@ -131,9 +131,6 @@ class JdbcAgentPackageArtifactCatalogIT {
         catalog.register(artifact);
 
         Instant cutoff = Instant.now().plusSeconds(60);
-        assertTrue(catalog.claimDigest(digest, cutoff, Duration.ofMinutes(2)).isEmpty(),
-                "an active coordinate must prevent a claim even if the grace cutoff is permissive");
-        assertTrue(catalog.retireUnreferenced(artifact.packageId(), artifact.version()));
         try (Connection connection = dataSource.getConnection();
                 PreparedStatement statement = connection.prepareStatement("""
                         UPDATE wayang_agent_package_digest
@@ -144,6 +141,9 @@ class JdbcAgentPackageArtifactCatalogIT {
             statement.setString(2, digest);
             assertEquals(1, statement.executeUpdate());
         }
+        assertTrue(catalog.claimDigest(digest, cutoff, Duration.ofMinutes(2)).isEmpty(),
+                "the claim transaction must recheck active coordinates even with a stale grace timestamp");
+        assertTrue(catalog.retireUnreferenced(artifact.packageId(), artifact.version()));
 
         var first = catalog.claimDigest(digest, Instant.now().minusSeconds(60), Duration.ofMinutes(2)).orElseThrow();
         assertEquals(1, first.attemptCount());
