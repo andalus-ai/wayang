@@ -205,3 +205,20 @@ memory-related JSON is preserved, but a typed editor must wait for authoritative
 runtime/schema contracts. Use Pro JSON for advanced fields until that editor is
 available. Do not infer that an existing RAG tool automatically configures
 memory.
+
+
+## Agent Blueprint visual projection
+
+The Visual agent workspace is an interactive spatial projection over the
+canonical agent JSON. Keep its projection model, canvas interaction and
+inspector in separate files under `lib/agent_blueprint/`; do not grow
+`definitions_screen.dart` or `agent_builder.dart` into a canvas
+controller or god file.
+
+Only project fields with an inspected, explicit contract. Unknown JSON must
+remain untouched; never infer knowledge, memory, policy, authorization or
+semantic relationship data from arbitrary keys. Layout-only interactions must
+not mutate runtime configuration. Do not draw execution edges unless a
+versioned contract defines their meaning. Every drag interaction needs a
+keyboard-accessible alternative before the Visual workspace is considered
+production-ready.
