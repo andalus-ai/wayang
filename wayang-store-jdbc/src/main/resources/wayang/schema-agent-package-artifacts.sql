@@ -5,10 +5,14 @@ CREATE TABLE IF NOT EXISTS wayang_agent_package_artifact (
     package_version varchar(64) NOT NULL,
     artifact_sha256 char(64) NOT NULL,
     created_ms bigint NOT NULL,
+    retired_ms bigint,
     PRIMARY KEY (package_id, package_version),
     CONSTRAINT chk_wayang_agent_package_artifact_sha256
         CHECK (artifact_sha256 ~ '^[0-9a-f]{64}$')
 );
+
+ALTER TABLE wayang_agent_package_artifact
+    ADD COLUMN IF NOT EXISTS retired_ms bigint;
 
 CREATE INDEX IF NOT EXISTS idx_wayang_agent_package_artifact_digest
     ON wayang_agent_package_artifact (artifact_sha256);
@@ -61,14 +65,23 @@ SELECT a.artifact_sha256,
        MIN(a.created_ms),
        CASE WHEN EXISTS (
            SELECT 1
-           FROM wayang_agent_package_artifact referenced_coordinate
-           JOIN wayang_agent_package_reference r
-             ON r.package_id = referenced_coordinate.package_id
-            AND r.package_version = referenced_coordinate.package_version
-           WHERE referenced_coordinate.artifact_sha256 = a.artifact_sha256
+           FROM wayang_agent_package_artifact active_coordinate
+           WHERE active_coordinate.artifact_sha256 = a.artifact_sha256
+             AND active_coordinate.retired_ms IS NULL
        ) THEN NULL ELSE (extract(epoch from clock_timestamp()) * 1000)::bigint END,
        0,
        (extract(epoch from clock_timestamp()) * 1000)::bigint
 FROM wayang_agent_package_artifact a
 GROUP BY a.artifact_sha256
-ON CONFLICT (artifact_sha256) DO NOTHING;
+ON CONFLICT (artifact_sha256) DO UPDATE
+SET unreferenced_since_ms = CASE
+        WHEN EXISTS (
+            SELECT 1
+            FROM wayang_agent_package_artifact active_coordinate
+            WHERE active_coordinate.artifact_sha256 = wayang_agent_package_digest.artifact_sha256
+              AND active_coordinate.retired_ms IS NULL
+        ) THEN NULL
+        ELSE COALESCE(wayang_agent_package_digest.unreferenced_since_ms,
+                      EXCLUDED.unreferenced_since_ms)
+    END,
+    updated_ms = EXCLUDED.updated_ms;
