@@ -10,7 +10,6 @@ quarkus.index-dependency.wayang-worker.artifact-id=wayang-gamelan-worker
 # Gamelan's own REST API is for this process only. The public API is the Wayang one (WAYANG_BIND/WAYANG_PORT, WAYANG_API_KEY).
 quarkus.http.host=127.0.0.1
 quarkus.http.port=${WAYANG_GAMELAN_INTERNAL_PORT:3100}
-quarkus.grpc.server.enable=false
 quarkus.devservices.enabled=false
 
 # Where the durable state lives: mount a volume on WAYANG_DATA_DIR and keep one replica
@@ -58,11 +57,10 @@ gamelan.grpc.task-stream.broker=memory
 quarkus.datasource.db-kind=h2
 quarkus.datasource.username=sa
 quarkus.datasource.password=
-quarkus.datasource.jdbc.enabled=true
+quarkus.datasource.jdbc.url=jdbc:h2:mem:gamelan;DB_CLOSE_DELAY=-1
 quarkus.hibernate-orm.schema-management.strategy=drop-and-create
 quarkus.hibernate-orm.sql-load-script=no-file
 quarkus.hibernate-orm.mapping.format.global=ignore
-quarkus.hibernate-reactive.enabled=false
 quarkus.flyway.migrate-at-start=false
 
 quarkus.log.level=INFO
