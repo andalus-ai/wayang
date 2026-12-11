@@ -308,3 +308,20 @@ Before adding numerical, statistical, scientific-computing, tensor, ML, NLP or m
 - Before adding a feature, inspect the target file's size and responsibilities and extend the appropriate extracted owner instead of appending another section to the entry-point file.
 - When decomposing an existing large file, preserve behavior and serialized contracts, add/retain focused widget/unit tests, and update imports and documentation. Do not combine a large refactor with unrelated UX or runtime changes.
 - In PR descriptions, state the resulting file/class sizes and responsibility split when a large UI file is decomposed.
+
+
+## Agent Builder visual authoring constraints
+
+- Keep Agent Blueprint projection, canvas interaction, catalog, and inspector
+  responsibilities in small reusable files/classes; do not expand the
+  definition screen or guided form into a god file.
+- The Basic, Visual, and Pro workspaces edit one canonical draft. A visual
+  projection must never become a parallel runtime definition.
+- Project only fields backed by inspected contracts. Preserve unknown JSON and
+  do not infer memory, knowledge, policy, credentials, authorization, or
+  semantic graph edges from arbitrary keys.
+- Canvas layout is presentation-only unless a versioned persistence contract
+  is explicitly approved. Repositioning blocks must not mutate agent runtime
+  configuration or imply execution order.
+- Provide keyboard-accessible alternatives for drag operations and keep
+  selection/status semantics available to assistive technology.
