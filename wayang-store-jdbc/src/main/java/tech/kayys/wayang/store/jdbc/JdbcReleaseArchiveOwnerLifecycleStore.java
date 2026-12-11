@@ -53,7 +53,7 @@ public final class JdbcReleaseArchiveOwnerLifecycleStore {
         requireIdentifier(releaseId, "releaseId", 128);
         Objects.requireNonNull(minimumRetention, "minimumRetention");
         if (minimumRetention.isNegative()) throw new IllegalArgumentException("minimumRetention must not be negative");
-        requireIdentifier(actorSubject, "actorSubject", 128);
+        requireActor(actorSubject);
         requireReason(reason);
         Objects.requireNonNull(at, "at");
 
@@ -220,6 +220,12 @@ public final class JdbcReleaseArchiveOwnerLifecycleStore {
         if (value == null || value.isBlank() || value.length() > max
                 || value.chars().anyMatch(Character::isISOControl)) {
             throw new IllegalArgumentException(name + " is required and must be bounded printable text");
+        }
+    }
+
+    private static void requireActor(String actor) {
+        if (actor == null || !actor.matches("[A-Za-z0-9_.@-]{1,128}")) {
+            throw new IllegalArgumentException("Invalid authenticated actor subject");
         }
     }
 
