@@ -51,6 +51,27 @@ class FilesystemReleaseArchiveQuarantineStoreTest {
     }
 
     @Test
+    void refusesSymlinkedQuarantinePrefixWithoutRemovingActiveObject() throws Exception {
+        Path active = Files.createDirectory(temporary.resolve("active"));
+        Path quarantine = Files.createDirectory(temporary.resolve("quarantine"));
+        Path outside = Files.createDirectory(temporary.resolve("outside"));
+        byte[] bytes = "still active".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        String digest = sha256(bytes);
+        Path source = active.resolve("archive.zip");
+        Files.write(source, bytes);
+        try {
+            Files.createSymbolicLink(quarantine.resolve(digest.substring(0, 2)), outside);
+        } catch (UnsupportedOperationException | java.nio.file.FileSystemException unavailable) {
+            return;
+        }
+        var store = new FilesystemReleaseArchiveQuarantineStore(active, quarantine);
+        assertThrows(java.io.IOException.class,
+                () -> store.quarantine(Path.of("archive.zip"), digest));
+        assertArrayEquals(bytes, Files.readAllBytes(source));
+        try (var entries = Files.list(outside)) { assertEquals(0, entries.count()); }
+    }
+
+    @Test
     void refusesSymlinksAndOverlappingRoots() throws Exception {
         Path active = Files.createDirectory(temporary.resolve("active"));
         Path quarantine = Files.createDirectory(temporary.resolve("quarantine"));

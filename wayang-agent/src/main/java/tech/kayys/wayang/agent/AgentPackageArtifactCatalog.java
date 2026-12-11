@@ -1,5 +1,6 @@
 package tech.kayys.wayang.agent;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -31,6 +32,43 @@ public interface AgentPackageArtifactCatalog {
     List<ArtifactReference> findUnreferencedBefore(Instant createdBefore, int limit);
 
     /**
+     * Retires an unreferenced package coordinate without deleting its bytes.
+     * Returns false when the coordinate is already retired; rejects coordinates with live owners.
+     * A digest remains reachable while any non-retired coordinate maps to it.
+     */
+    default boolean retireUnreferenced(String packageId, String version) {
+        throw new UnsupportedOperationException("This Agent Package catalog does not support coordinate retirement");
+    }
+
+    /**
+     * Atomically claims an eligible digest or reclaims an expired lease. A claim is only
+     * returned after the catalog rechecks digest reachability under the lifecycle row lock.
+     */
+    /**
+     * Claims one digest whose unreferenced timestamp is at or before the inclusive cutoff,
+     * or reclaims an expired lease. The cutoff must not be in the future; callers calculate it
+     * from the configured grace period. Implementations must recheck reachability atomically.
+     */
+    default Optional<DigestClaim> claimDigest(String sha256, Instant eligibleBefore, Duration leaseDuration) {
+        throw new UnsupportedOperationException("This Agent Package catalog does not support digest claims");
+    }
+
+    /** Extends a live claim lease. Stale, expired or superseded tokens are rejected. */
+    default boolean renewDigestClaim(String sha256, String claimToken, Duration leaseDuration) {
+        throw new UnsupportedOperationException("This Agent Package catalog does not support digest claim renewal");
+    }
+
+    /** Fences the claim into the deletion phase after rechecking that no coordinate is reachable. */
+    default boolean beginDigestDeletion(String sha256, String claimToken) {
+        throw new UnsupportedOperationException("This Agent Package catalog does not support digest deletion transitions");
+    }
+
+    /** Releases a live claim after a recoverable failure, preserving the unreferenced timestamp. */
+    default boolean releaseDigestClaim(String sha256, String claimToken, String diagnostic) {
+        throw new UnsupportedOperationException("This Agent Package catalog does not support digest claim release");
+    }
+
+    /**
      * Returns the durable lifecycle row for a content digest.
      * This is operational state, not authorization to delete the artifact.
      */
@@ -48,6 +86,16 @@ public interface AgentPackageArtifactCatalog {
             if (sha256 == null || !sha256.matches("[0-9a-f]{64}") || state == null
                     || createdAt == null || attemptCount < 0) {
                 throw new IllegalArgumentException("Invalid Agent Package digest lifecycle");
+            }
+        }
+    }
+
+    record DigestClaim(String sha256, String claimToken, Instant leaseUntil, int attemptCount) {
+        public DigestClaim {
+            if (sha256 == null || !sha256.matches("[0-9a-f]{64}")
+                    || claimToken == null || claimToken.isBlank() || claimToken.length() > 128
+                    || leaseUntil == null || attemptCount < 1) {
+                throw new IllegalArgumentException("Invalid Agent Package digest claim");
             }
         }
     }

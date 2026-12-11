@@ -4,3 +4,5 @@
 /// entrypoint limited to stable model contracts rather than exposing the
 /// implementation widgets.
 export 'bpmn.dart';
+
+export 'bpmn_repository.dart';

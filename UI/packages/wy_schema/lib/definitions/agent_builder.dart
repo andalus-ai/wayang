@@ -6,6 +6,7 @@ part 'agent_builder/agent_builder_skills.dart';
 part 'agent_builder/agent_builder_tools.dart';
 part 'agent_builder/agent_builder_mcp.dart';
 part 'agent_builder/agent_builder_presentation.dart';
+part 'agent_builder/agent_builder_readiness.dart';
 
 const _json = JsonEncoder.withIndent('  ');
 
@@ -475,6 +476,8 @@ class _AgentBuilderState extends State<AgentBuilder> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        _setupOverview(doc),
+        const SizedBox(height: 8),
         Wrap(
           spacing: 8,
           runSpacing: 8,
