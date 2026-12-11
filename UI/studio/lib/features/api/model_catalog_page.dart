@@ -34,9 +34,9 @@ class ModelCatalogPage {
     return ModelCatalogPage(
       catalogGeneration: catalogRequiredInt(json, 'catalogGeneration'),
       capturedAt: catalogOptionalDateTime(json['capturedAt']),
-      totalCount: _requiredInt(json, 'totalCount'),
-      offset: _requiredInt(json, 'offset'),
-      limit: _requiredInt(json, 'limit'),
+      totalCount: catalogRequiredInt(json, 'totalCount'),
+      offset: catalogRequiredInt(json, 'offset'),
+      limit: catalogRequiredInt(json, 'limit'),
       discovery: ModelCatalogDiscovery.fromJson(
         Map<String, dynamic>.from(rawDiscovery),
       ),
@@ -80,11 +80,11 @@ class ModelCatalogDiscovery {
     }
     return ModelCatalogDiscovery(
       status: status,
-      sourceCount: _requiredInt(json, 'sourceCount'),
-      healthySourceCount: _requiredInt(json, 'healthySourceCount'),
-      degradedSourceCount: _requiredInt(json, 'degradedSourceCount'),
-      failedSourceCount: _requiredInt(json, 'failedSourceCount'),
-      lastAttemptAt: _optionalDateTime(json['lastAttemptAt']),
+      sourceCount: catalogRequiredInt(json, 'sourceCount'),
+      healthySourceCount: catalogRequiredInt(json, 'healthySourceCount'),
+      degradedSourceCount: catalogRequiredInt(json, 'degradedSourceCount'),
+      failedSourceCount: catalogRequiredInt(json, 'failedSourceCount'),
+      lastAttemptAt: catalogOptionalDateTime(json['lastAttemptAt']),
     );
   }
 }
