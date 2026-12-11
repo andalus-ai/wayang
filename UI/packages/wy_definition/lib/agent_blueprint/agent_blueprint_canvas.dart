@@ -50,9 +50,13 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
   }
 
   List<AgentBlueprintNode> _readNodes() {
-    final decoded = jsonDecode(widget.controller.text);
-    if (decoded is! Map) return const [];
-    return agentBlueprintNodes(Map<String, dynamic>.from(decoded));
+    try {
+      final decoded = jsonDecode(widget.controller.text);
+      if (decoded is! Map) return const [];
+      return agentBlueprintNodes(Map<String, dynamic>.from(decoded));
+    } on FormatException {
+      return const [];
+    }
   }
 
   void _onDocumentChanged() {
@@ -218,14 +222,18 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
       top: position.dy,
       width: _nodeSize.width,
       height: _nodeSize.height,
-      child: GestureDetector(
+      child: Semantics(
+        button: true,
+        selected: selected,
+        label: '${node.title}. ${node.description}. Drag to rearrange.',
+        child: GestureDetector(
         onTap: () => setState(() => _selectedId = node.id),
         onPanUpdate: (details) {
           setState(() {
             final next = position + details.delta;
             _positions[node.id] = Offset(
-              next.dx.clamp(0, _canvasSize.width - _nodeSize.width),
-              next.dy.clamp(0, _canvasSize.height - _nodeSize.height),
+              next.dx.clamp(0, _canvasSize.width - _nodeSize.width).toDouble(),
+              next.dy.clamp(0, _canvasSize.height - _nodeSize.height).toDouble(),
             );
             _selectedId = node.id;
           });
@@ -264,6 +272,7 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
             ),
           ),
         ),
+      ),
       ),
     );
   }
