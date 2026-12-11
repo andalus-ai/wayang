@@ -23,7 +23,7 @@ enum AgentBlueprintZone {
   knowledge('Knowledge & memory'),
   actions('Actions'),
   skills('Skills'),
-  trust('Trust & governance');
+  trust('Trust & limits');
 
   const AgentBlueprintZone(this.label);
   final String label;
