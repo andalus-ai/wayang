@@ -283,7 +283,6 @@ public final class JdbcAgentPackageArtifactCatalog implements AgentPackageArtifa
                 String state;
                 Long unreferencedSince;
                 Long leaseUntil;
-                int attempts;
                 long databaseNow;
                 try (PreparedStatement clock = connection.prepareStatement(
                         "SELECT (extract(epoch from clock_timestamp()) * 1000)::bigint");
@@ -307,7 +306,7 @@ public final class JdbcAgentPackageArtifactCatalog implements AgentPackageArtifa
                         unreferencedSince = rs.wasNull() ? null : unreferenced;
                         long lease = rs.getLong(3);
                         leaseUntil = rs.wasNull() ? null : lease;
-                        attempts = rs.getInt(4);
+                        rs.getInt(4); // Read with the locked lifecycle snapshot; attempt count is incremented atomically below.
                     }
                 }
                 boolean firstClaimEligible = DigestState.AVAILABLE.name().equals(state)
@@ -329,19 +328,20 @@ public final class JdbcAgentPackageArtifactCatalog implements AgentPackageArtifa
                             lease_until_ms = (extract(epoch from clock_timestamp()) * 1000)::bigint + ?,
                             attempt_count = attempt_count + 1, last_error = NULL,
                             updated_ms = (extract(epoch from clock_timestamp()) * 1000)::bigint
-                        WHERE artifact_sha256 = ?
+                        WHERE artifact_sha256 = ? AND attempt_count < 2147483647
                         RETURNING lease_until_ms, attempt_count
                         """)) {
                     update.setString(1, token);
                     update.setLong(2, leaseMillis);
                     update.setString(3, digest);
+                    DigestClaim claim;
                     try (ResultSet rs = update.executeQuery()) {
                         if (!rs.next()) throw new IllegalStateException("Digest claim update did not return a row");
-                        DigestClaim claim = new DigestClaim(digest, token,
+                        claim = new DigestClaim(digest, token,
                                 Instant.ofEpochMilli(rs.getLong(1)), rs.getInt(2));
-                        connection.commit();
-                        return Optional.of(claim);
                     }
+                    connection.commit();
+                    return Optional.of(claim);
                 }
             } catch (RuntimeException | SQLException e) {
                 rollback(connection, e);
