@@ -8,7 +8,7 @@ The archive ledger currently has one owner type with an authoritative lifecycle 
 
 - Creating immutable release metadata creates a `release` archive reference in the same transaction.
 - Retiring a release releases its Agent Package references but intentionally keeps the generated ZIP archive reference. A retired release remains an archive owner.
-- A separate, explicit owner-reference release is permitted only after a configured minimum retention measured from the durable retirement timestamp.
+- A separate, explicit owner-reference release is permitted only after the immutable minimum-retention policy supplied when the JDBC store is constructed, measured from the durable retirement timestamp. The operation itself accepts no retention override.
 - The release-reference release locks the immutable release record and archive-object row. It refuses an active archive-wide hold, an active owner-scoped hold, an existing GC claim, a missing reference, or an unretired release.
 - The reference deletion and an append-only owner-release evidence row commit in one PostgreSQL transaction. The evidence retains owner type/identity, digest, retirement time, actor, reason and release time.
 - Repeated requests return `ALREADY_RELEASED` only when the append-only evidence row proves the earlier transition. Missing reference without evidence is an integrity finding, not success.
