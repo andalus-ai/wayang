@@ -13,7 +13,6 @@ import java.util.UUID;
 import javax.sql.DataSource;
 
 import tech.kayys.wayang.api.project.ReleaseArchiveGovernanceStore;
-import tech.kayys.wayang.api.project.ReleaseArchiveStore;
 
 /**
  * PostgreSQL append-only governance persistence. Mutations and their governance-event
@@ -37,7 +36,7 @@ public final class JdbcReleaseArchiveGovernanceStore implements ReleaseArchiveGo
         validateActor(actor);
         validateReason(reason);
         Objects.requireNonNull(at, "at");
-        String normalized = ReleaseArchiveStore.normalizeDigest(digest);
+        String normalized = normalizeDigest(digest);
         return tx(c -> {
             try (PreparedStatement lock = c.prepareStatement(
                     "SELECT archive_sha256 FROM wayang_release_archive_object WHERE archive_sha256 = ? FOR UPDATE")) {
@@ -390,6 +389,13 @@ public final class JdbcReleaseArchiveGovernanceStore implements ReleaseArchiveGo
         } catch (SQLException e) {
             throw new IllegalStateException("Archive governance persistence failed", e);
         }
+    }
+
+    private static String normalizeDigest(String digest) {
+        if (digest == null || !digest.matches("(?i)[0-9a-f]{64}")) {
+            throw new IllegalArgumentException("Release archive SHA-256 must contain 64 hexadecimal characters");
+        }
+        return digest.toLowerCase(java.util.Locale.ROOT);
     }
 
     private static void validateActor(String actor) {
