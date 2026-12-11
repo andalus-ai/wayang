@@ -41,10 +41,17 @@ public final class FilesystemReleaseArchiveQuarantineStore {
         if (!source.startsWith(activeRoot) || source.equals(activeRoot)) {
             throw new IllegalArgumentException("Archive path escapes the active root");
         }
-        rejectSymlinkPath(activeRoot, source);
+        rejectSymlinkAncestors(activeRoot);
+        rejectSymlinkAncestors(quarantineRoot);
+        if (!Files.isDirectory(activeRoot, LinkOption.NOFOLLOW_LINKS)) {
+            throw new IOException("Active archive root is not a non-symbolic directory");
+        }
         Path target = quarantineRoot.resolve(expected.substring(0, 2)).resolve(expected).normalize();
         if (!target.startsWith(quarantineRoot)) throw new IllegalArgumentException("Invalid quarantine path");
+        rejectSymlinkPath(quarantineRoot, target.getParent());
         Files.createDirectories(target.getParent());
+        rejectSymlinkAncestors(quarantineRoot);
+        rejectSymlinkPath(quarantineRoot, target);
 
         boolean sourceExists = Files.exists(source, LinkOption.NOFOLLOW_LINKS);
         boolean targetExists = Files.exists(target, LinkOption.NOFOLLOW_LINKS);
@@ -64,6 +71,16 @@ public final class FilesystemReleaseArchiveQuarantineStore {
             Files.delete(source);
         }
         return sourceExists ? Outcome.MOVED : Outcome.ALREADY_QUARANTINED;
+    }
+
+    private static void rejectSymlinkAncestors(Path path) throws IOException {
+        Path current = path.getRoot();
+        for (Path part : path) {
+            current = current.resolve(part);
+            if (Files.isSymbolicLink(current)) {
+                throw new IOException("Symbolic links are not allowed in archive roots");
+            }
+        }
     }
 
     private static void rejectSymlinkPath(Path root, Path file) throws IOException {
