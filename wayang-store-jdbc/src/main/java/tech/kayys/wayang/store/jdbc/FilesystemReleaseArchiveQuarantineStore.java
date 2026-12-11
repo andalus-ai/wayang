@@ -46,6 +46,7 @@ public final class FilesystemReleaseArchiveQuarantineStore {
         if (!Files.isDirectory(activeRoot, LinkOption.NOFOLLOW_LINKS)) {
             throw new IOException("Active archive root is not a non-symbolic directory");
         }
+        rejectSymlinkPath(activeRoot, source);
         Path target = quarantineRoot.resolve(expected.substring(0, 2)).resolve(expected).normalize();
         if (!target.startsWith(quarantineRoot)) throw new IllegalArgumentException("Invalid quarantine path");
         rejectSymlinkPath(quarantineRoot, target.getParent());
