@@ -2,6 +2,8 @@ import 'package:wayang_studio/features/api/api_client.dart';
 
 import 'model_catalog_page.dart';
 
+export 'model_catalog_page.dart';
+
 /// Typed, read-only client for the Andalus application model catalog.
 ///
 /// This client deliberately does not mutate agent definitions or infer a
