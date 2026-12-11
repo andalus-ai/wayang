@@ -13,6 +13,7 @@ import java.util.UUID;
 import javax.sql.DataSource;
 
 import tech.kayys.wayang.api.project.ReleaseArchiveGovernanceStore;
+import tech.kayys.wayang.api.project.ReleaseArchiveStore;
 
 /**
  * PostgreSQL append-only governance persistence. Mutations and their governance-event
