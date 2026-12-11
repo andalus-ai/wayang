@@ -39,6 +39,14 @@ class PublishTest {
     private static final ReleaseOptions OPTS = new ReleaseOptions(ReleaseOptions.Target.SERVICE, "com.acme", "my-release", "1.2.3", "com.acme.release", "0.0.1", 8080);
 
     /** start -> fetch (http connector, url from a setting, header from a secret) -> approve (user task) -> end; plus a connector-free process. */
+    /**
+     * The fixtures carry the placeholder digest "deadbeef", which the golden files and manifest assertions rely on. A release that is
+     * started verifies a 64-hex workspace digest (ReleaseIntegrity), so tests that start one pass their bundle through here first.
+     */
+    static String runnable(String bundleJson) {
+        return bundleJson.replace("\"deadbeef\"", "\"" + "ab".repeat(32) + "\"");
+    }
+
     static String bundle(boolean withConnector, boolean withAgent, String name) {
         ProcessModel.Builder b = ProcessModel.builder("report").name("Report").start("s");
         if (withConnector) {
@@ -430,7 +438,7 @@ class PublishTest {
         });
         upstream.start();
         try {
-            Path root = build(Publisher.generate(bundle(true, false, "Fetcher"), OPTS));
+            Path root = build(Publisher.generate(runnable(bundle(true, false, "Fetcher")), OPTS));
             Map<String, String> env = Map.of("WAYANG_CONFIG_API_URL", "http://127.0.0.1:" + upstream.getAddress().getPort() + "/data",
                     "WAYANG_CONNECTORS_ALLOW_PRIVATE", "true");
             Process missing = start(root, env, "check");
@@ -465,7 +473,7 @@ class PublishTest {
 
     @Test
     void theGeneratedServiceServesOverHttpWithItsApiKey() throws Exception {
-        Path root = build(Publisher.generate(bundle(false, false, "Svc"), OPTS));
+        Path root = build(Publisher.generate(runnable(bundle(false, false, "Svc")), OPTS));
         Process p = start(root, Map.of("WAYANG_API_KEY", "k-1", "WAYANG_BIND", "127.0.0.1", "WAYANG_PORT", "18931"), "serve");
         try {
             HttpClient c = HttpClient.newHttpClient();
@@ -688,7 +696,7 @@ class PublishTest {
         });
         feed.start();
         try {
-            String b = withTriggers(bundle(false, false, "Live"), List.of(
+            String b = withTriggers(runnable(bundle(false, false, "Live")), List.of(
                     trigger("feed", "POLL", Map.of("source", "rss", "url", "http://127.0.0.1:" + feed.getAddress().getPort() + "/feed.xml",
                             "emitExisting", true, "everySeconds", 5)),
                     trigger("plain", "WEBHOOK", Map.of())), List.of());

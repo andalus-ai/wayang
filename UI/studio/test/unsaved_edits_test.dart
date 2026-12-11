@@ -1,6 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:wayang_studio/core/unsaved_edits.dart';
+import 'package:wy_core/wy_core.dart';
 
 void main() {
   test('hasUnsaved is true only while some editor is dirty', () {

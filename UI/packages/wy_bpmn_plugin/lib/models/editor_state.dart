@@ -1,3 +1,7 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../bpmn.dart';
+
 @immutable
 class BpmnEditorState {
   const BpmnEditorState({

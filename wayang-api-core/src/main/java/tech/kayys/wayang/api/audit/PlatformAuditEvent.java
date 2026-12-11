@@ -32,7 +32,7 @@ public record PlatformAuditEvent(
     private static final Pattern CLASSIFICATION = Pattern.compile("[A-Z][A-Z0-9_]{0,63}");
     private static final Pattern FAILURE = Pattern.compile("[A-Z][A-Z0-9_]{0,63}");
 
-    public enum Operation { RELEASE_ARCHIVE_RECONCILIATION, RELEASE_ARCHIVE_GC_PREVIEW, RELEASE_ARCHIVE_GC_CLAIM, RELEASE_ARCHIVE_GC_RECOVERY }
+    public enum Operation { RELEASE_ARCHIVE_RECONCILIATION, RELEASE_ARCHIVE_GC_PREVIEW, RELEASE_ARCHIVE_GC_CLAIM, RELEASE_ARCHIVE_GC_RECOVERY, RELEASE_ARCHIVE_GC_QUARANTINE, RELEASE_ARCHIVE_GC_QUARANTINE_INVENTORY }
     public enum Phase { STARTED, COMPLETED }
     public enum Outcome { STARTED, SUCCEEDED, FAILED }
 

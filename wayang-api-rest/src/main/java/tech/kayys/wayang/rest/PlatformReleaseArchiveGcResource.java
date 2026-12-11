@@ -2,6 +2,7 @@ package tech.kayys.wayang.rest;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.util.UUID;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -36,11 +37,16 @@ public class PlatformReleaseArchiveGcResource {
     public record RecoverySnapshot(int claimCount, List<JdbcReleaseArchiveGcStore.Claim> claims) {
         public RecoverySnapshot { claims = List.copyOf(claims); }
     }
+    public record QuarantineInventorySnapshot(boolean complete, int claimCount,
+            int filesystemEntries, long filesystemBytesRead, Map<String, Long> classificationCounts) {
+        public QuarantineInventorySnapshot { classificationCounts = Map.copyOf(classificationCounts); }
+    }
 
     @Inject PlatformOperatorAuthorizer authorizer;
     @Inject Principals principals;
     @Inject WayangBeans beans;
     @Inject Clock clock;
+    @Inject ReleaseConfig releases;
 
     @POST
     @Path("/preview")
@@ -80,6 +86,33 @@ public class PlatformReleaseArchiveGcResource {
                 });
     }
 
+    @POST
+    @Path("/claims/{digest}/quarantine")
+    public QuarantineResult quarantine(@PathParam("digest") String digest, QuarantineRequest request) {
+        Principal principal = principals.current();
+        authorizer.require(principal);
+        String claimToken = request == null ? null : request.claimToken();
+        if (claimToken == null || claimToken.isBlank()) {
+            throw ApiException.badRequest("claimToken is required");
+        }
+        final UUID token;
+        try { token = UUID.fromString(claimToken); }
+        catch (IllegalArgumentException invalid) { throw ApiException.badRequest("claimToken must be a UUID"); }
+        if (!"jdbc".equals(beans.storeKind)) {
+            throw new ApiException(ApiException.Code.UNAVAILABLE,
+                    "Release archive GC requires wayang.store=jdbc");
+        }
+        var dataSource = beans.jdbc();
+        var service = new PlatformReleaseArchiveGcQuarantineService(dataSource,
+                new JdbcPlatformAuditStore(dataSource), java.nio.file.Path.of(releases.archiveDirectory),
+                java.nio.file.Path.of(releases.archiveQuarantineDirectory), clock);
+        var outcome = service.quarantine(principal.userId(), digest, token);
+        return new QuarantineResult(outcome.name(), outcome == tech.kayys.wayang.store.jdbc.JdbcReleaseArchiveQuarantineCoordinator.Outcome.QUARANTINED);
+    }
+
+    public record QuarantineRequest(String claimToken) { }
+    public record QuarantineResult(String outcome, boolean quarantined) { }
+
     @GET
     @Path("/claims")
     public RecoverySnapshot recovery(@QueryParam("limit") Integer requestedLimit) {
@@ -97,6 +130,47 @@ public class PlatformReleaseArchiveGcResource {
                             Map.of("CLAIMED_PENDING_RECOVERY", claimed, "QUARANTINED_PENDING_POLICY", quarantined), true);
                 });
         return new RecoverySnapshot(claims.size(), claims);
+    }
+
+    @GET
+    @Path("/quarantine-inventory")
+    public QuarantineInventorySnapshot quarantineInventory(
+            @QueryParam("limit") Integer requestedLimit,
+            @QueryParam("maxEntries") Integer requestedEntries,
+            @QueryParam("maxBytes") Long requestedBytes) {
+        Principal principal = principals.current();
+        authorizer.require(principal);
+        int limit = limit(requestedLimit);
+        int maxEntries = requestedEntries == null ? 100_000 : requestedEntries;
+        long maxBytes = requestedBytes == null ? Math.min(releases.archiveMaxBytes, 268_435_456L) : requestedBytes;
+        long maxObjectBytes = Math.min(releases.archiveMaxBytes, maxBytes);
+        final PlatformReleaseArchiveQuarantineInventoryService.Bounds bounds;
+        try {
+            bounds = new PlatformReleaseArchiveQuarantineInventoryService.Bounds(
+                    limit, maxEntries, maxObjectBytes, maxBytes);
+        } catch (IllegalArgumentException invalid) {
+            throw ApiException.badRequest(invalid.getMessage());
+        }
+        if (!"jdbc".equals(beans.storeKind)) {
+            throw new ApiException(ApiException.Code.UNAVAILABLE,
+                    "Quarantine inventory requires wayang.store=jdbc");
+        }
+        var dataSource = beans.jdbc();
+        var service = new PlatformReleaseArchiveQuarantineInventoryService(
+                new JdbcPlatformAuditStore(dataSource), clock);
+        var report = service.reconcile(principal.userId(), bounds, () -> {
+            JdbcReleaseArchiveGcStore gc = new JdbcReleaseArchiveGcStore(dataSource);
+            List<JdbcReleaseArchiveGcStore.Claim> claims = gc.listClaims(limit + 1);
+            boolean claimsComplete = claims.size() <= limit;
+            if (!claimsComplete) claims = List.copyOf(claims.subList(0, limit));
+            var filesystem = new FileSystemReleaseArchiveQuarantineInventory(
+                    java.nio.file.Path.of(releases.archiveQuarantineDirectory),
+                    new FileSystemReleaseArchiveQuarantineInventory.Limits(
+                            bounds.maxEntries(), bounds.maxObjectBytes(), bounds.maxTotalBytes())).scan();
+            return ReleaseArchiveQuarantineInventoryCoordinator.reconcile(claims, filesystem, claimsComplete);
+        });
+        return new QuarantineInventorySnapshot(report.complete(), report.claims(),
+                report.filesystemEntries(), report.filesystemBytesRead(), report.classificationCounts());
     }
 
     private JdbcReleaseArchiveGcStore store() {
