@@ -453,3 +453,41 @@ This first AB1.4 slice reduces the blank-page problem without inventing model
 catalog, knowledge-ingestion or connection semantics that are not yet exposed
 by authoritative contracts. Model selection, first-run connection guidance,
 and a test-before-publish guided journey remain follow-up increments.
+
+
+## 17. AB1.4.2 Basic workspace setup overview
+
+The Basic Agent Builder now shows a compact, read-only **Draft setup overview**
+above its section navigation. It summarizes whether the agent name, model
+identifier and behavior instructions are present, and counts configured tool
+and skill references.
+
+This is intentionally a completeness hint over the current draft, not a
+readiness verdict. A saved model identifier does not prove that a model is
+available; a tool or skill reference does not prove that a service is
+connected, credentials exist, or the agent is authorized to invoke it. The
+overview does not replace server validation, test runs or runtime diagnostics.
+
+The overview is derived from the canonical JSON document and does not write
+defaults, alter fields or add a second source of truth. Missing capabilities
+are marked optional because agents may legitimately be conversational-only.
+
+
+## 18. AB1.4.3 model selection integration gate
+
+A model picker must consume the Andalus application-facing federated model
+catalog, not a hard-coded list or an AQLI-only local inventory. The Framework
+already defines exact composite `(providerId, modelId)` descriptors and
+immutable catalog snapshots, but Wayang does not yet have a verified runtime
+catalog API or persisted agent-selection contract to consume.
+
+Until those contracts are available, the existing `model` string remains
+unchanged. Do not infer a provider from a model name, concatenate provider and
+model IDs into an ambiguous string, or persist a speculative selection object.
+The full integration gate and cross-repository sequence are documented in
+[Agent Model Selection Integration](../../../docs/architecture/AGENT-MODEL-SELECTION-INTEGRATION.md).
+
+This is a dependency and UX contract, not an implemented model picker. The next
+implementation dependency is the authenticated catalog and agent-selection
+API in Andalus; Wayang can then add a typed client, Basic picker and Pro
+round-trip support against that released contract.

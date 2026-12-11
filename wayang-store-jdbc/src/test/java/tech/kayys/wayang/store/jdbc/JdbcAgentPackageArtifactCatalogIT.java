@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -30,6 +31,9 @@ class JdbcAgentPackageArtifactCatalogIT {
         assertEquals(artifact, catalog.register(artifact));
         assertEquals(artifact, catalog.register(artifact), "same immutable coordinate and digest is idempotent");
         assertEquals(artifact, catalog.find(packageId, "1.0.0").orElseThrow());
+        assertThrows(IllegalStateException.class,
+                () -> catalog.retireUnreferenced(packageId, "1.0.0"),
+                "a coordinate with live owners cannot be retired");
         assertThrows(IllegalStateException.class, () -> catalog.register(
                 new AgentPackageArtifactCatalog.ArtifactReference(packageId, "1.0.0", "b".repeat(64))));
         assertThrows(IllegalArgumentException.class,
@@ -115,6 +119,115 @@ class JdbcAgentPackageArtifactCatalogIT {
     }
 
     @Test
+    void digestClaimsRequireRetiredCoordinatesAndFenceDeletionTransitions() throws Exception {
+        String url = System.getenv("WAYANG_TEST_JDBC_URL");
+        if (url == null || url.isBlank()) return;
+        var dataSource = new JdbcWaitRegistryIT.DriverManagerDataSource(url);
+        JdbcSchema.apply(dataSource);
+        AgentPackageArtifactCatalog catalog = new JdbcAgentPackageArtifactCatalog(dataSource);
+        String suffix = UUID.randomUUID().toString();
+        String digest = "9".repeat(64);
+        var artifact = new AgentPackageArtifactCatalog.ArtifactReference("acme:claim-" + suffix, "1.0.0", digest);
+        catalog.register(artifact);
+
+        Instant cutoff = Instant.now().minusSeconds(1);
+        assertThrows(IllegalArgumentException.class,
+                () -> catalog.claimDigest(digest, Instant.now().plusSeconds(60), Duration.ofMinutes(2)),
+                "a caller cannot bypass the grace period with a future cutoff");
+        try (Connection connection = dataSource.getConnection();
+                PreparedStatement statement = connection.prepareStatement("""
+                        UPDATE wayang_agent_package_digest
+                        SET unreferenced_since_ms = ?
+                        WHERE artifact_sha256 = ?
+                        """)) {
+            statement.setLong(1, Instant.now().minusSeconds(3600).toEpochMilli());
+            statement.setString(2, digest);
+            assertEquals(1, statement.executeUpdate());
+        }
+        assertTrue(catalog.claimDigest(digest, cutoff, Duration.ofMinutes(2)).isEmpty(),
+                "the claim transaction must recheck active coordinates even with a stale grace timestamp");
+        assertTrue(catalog.retireUnreferenced(artifact.packageId(), artifact.version()));
+
+        var first = catalog.claimDigest(digest, Instant.now().minusSeconds(60), Duration.ofMinutes(2)).orElseThrow();
+        assertEquals(1, first.attemptCount());
+        assertEquals(AgentPackageArtifactCatalog.DigestState.GC_CLAIMED,
+                catalog.findDigestLifecycle(digest).orElseThrow().state());
+        assertTrue(catalog.claimDigest(digest, Instant.now().minusSeconds(1), Duration.ofMinutes(2)).isEmpty(),
+                "an unexpired claim cannot be acquired by a second worker");
+        assertTrue(catalog.renewDigestClaim(digest, first.claimToken(), Duration.ofMinutes(3)));
+        assertTrue(catalog.beginDigestDeletion(digest, first.claimToken()));
+        assertEquals(AgentPackageArtifactCatalog.DigestState.DELETING,
+                catalog.findDigestLifecycle(digest).orElseThrow().state());
+        assertTrue(catalog.renewDigestClaim(digest, first.claimToken(), Duration.ofMinutes(3)),
+                "a live deletion lease can be renewed while the external delete is in progress");
+        assertTrue(catalog.releaseDigestClaim(digest, first.claimToken(), "temporary storage failure"));
+        assertEquals(AgentPackageArtifactCatalog.DigestState.AVAILABLE,
+                catalog.findDigestLifecycle(digest).orElseThrow().state());
+        assertNotNull(catalog.findDigestLifecycle(digest).orElseThrow().unreferencedSince(),
+                "releasing a failed claim preserves the original grace timestamp");
+    }
+
+    @Test
+    void expiredDigestClaimRotatesTokenAndRejectsStaleWorker() throws Exception {
+        String url = System.getenv("WAYANG_TEST_JDBC_URL");
+        if (url == null || url.isBlank()) return;
+        var dataSource = new JdbcWaitRegistryIT.DriverManagerDataSource(url);
+        JdbcSchema.apply(dataSource);
+        AgentPackageArtifactCatalog catalog = new JdbcAgentPackageArtifactCatalog(dataSource);
+        String suffix = UUID.randomUUID().toString();
+        String digest = "8".repeat(64);
+        var artifact = new AgentPackageArtifactCatalog.ArtifactReference("acme:reclaim-" + suffix, "1.0.0", digest);
+        catalog.register(artifact);
+        catalog.retireUnreferenced(artifact.packageId(), artifact.version());
+        try (Connection connection = dataSource.getConnection();
+                PreparedStatement statement = connection.prepareStatement("""
+                        UPDATE wayang_agent_package_digest
+                        SET unreferenced_since_ms = ?
+                        WHERE artifact_sha256 = ?
+                        """)) {
+            statement.setLong(1, Instant.now().minusSeconds(3600).toEpochMilli());
+            statement.setString(2, digest);
+            assertEquals(1, statement.executeUpdate());
+        }
+
+        var stale = catalog.claimDigest(digest, Instant.now(), Duration.ofMinutes(2)).orElseThrow();
+        assertTrue(catalog.beginDigestDeletion(digest, stale.claimToken()));
+        try (Connection connection = dataSource.getConnection();
+                PreparedStatement statement = connection.prepareStatement("""
+                        UPDATE wayang_agent_package_digest
+                        SET lease_until_ms = ?
+                        WHERE artifact_sha256 = ?
+                        """)) {
+            statement.setLong(1, Instant.now().minusSeconds(1).toEpochMilli());
+            statement.setString(2, digest);
+            assertEquals(1, statement.executeUpdate());
+        }
+
+        var current = catalog.claimDigest(digest, Instant.now(), Duration.ofMinutes(2)).orElseThrow();
+        assertNotEquals(stale.claimToken(), current.claimToken(), "expired recovery must rotate the fencing token");
+        assertEquals(2, current.attemptCount());
+        assertFalse(catalog.renewDigestClaim(digest, stale.claimToken(), Duration.ofMinutes(2)));
+        assertFalse(catalog.beginDigestDeletion(digest, stale.claimToken()));
+        assertFalse(catalog.releaseDigestClaim(digest, stale.claimToken(), "stale worker"));
+        assertTrue(catalog.beginDigestDeletion(digest, current.claimToken()));
+    }
+
+    @Test
+    void digestClaimRejectsInvalidLeaseAndDigest() {
+        String url = System.getenv("WAYANG_TEST_JDBC_URL");
+        if (url == null || url.isBlank()) return;
+        var dataSource = new JdbcWaitRegistryIT.DriverManagerDataSource(url);
+        JdbcSchema.apply(dataSource);
+        AgentPackageArtifactCatalog catalog = new JdbcAgentPackageArtifactCatalog(dataSource);
+        assertThrows(IllegalArgumentException.class,
+                () -> catalog.claimDigest("not-a-digest", Instant.now(), Duration.ofMinutes(1)));
+        assertThrows(IllegalArgumentException.class,
+                () -> catalog.claimDigest("a".repeat(64), Instant.now(), Duration.ofMillis(500)));
+        assertThrows(IllegalArgumentException.class,
+                () -> catalog.claimDigest("a".repeat(64), Instant.now(), Duration.ofHours(2)));
+    }
+
+    @Test
     void lifecycleIsSharedByCoordinatesAndTracksOwnerRetention() {
         String url = System.getenv("WAYANG_TEST_JDBC_URL");
         if (url == null || url.isBlank()) return;
@@ -129,7 +242,8 @@ class JdbcAgentPackageArtifactCatalogIT {
         catalog.register(first);
         var initial = catalog.findDigestLifecycle(digest).orElseThrow();
         assertEquals(AgentPackageArtifactCatalog.DigestState.AVAILABLE, initial.state());
-        assertNotNull(initial.unreferencedSince());
+        assertNull(initial.unreferencedSince(),
+                "a published coordinate keeps its digest reachable even without an installed owner");
 
         catalog.register(second);
         var shared = catalog.findDigestLifecycle(digest).orElseThrow();
@@ -144,8 +258,18 @@ class JdbcAgentPackageArtifactCatalogIT {
 
         catalog.releaseOwner("installed-agent", owner);
         var released = catalog.findDigestLifecycle(digest).orElseThrow();
-        assertNotNull(released.unreferencedSince(),
-                "releasing the final owner starts the digest-level grace clock");
+        assertNull(released.unreferencedSince(),
+                "active package coordinates remain reachable after owner release");
+        assertTrue(catalog.retireUnreferenced(first.packageId(), first.version()));
+        assertNull(catalog.findDigestLifecycle(digest).orElseThrow().unreferencedSince(),
+                "the second active coordinate still keeps shared bytes reachable");
+        assertTrue(catalog.retireUnreferenced(second.packageId(), second.version()));
+        assertNotNull(catalog.findDigestLifecycle(digest).orElseThrow().unreferencedSince(),
+                "retiring the final active coordinate starts the digest-level grace clock");
+        assertFalse(catalog.retireUnreferenced(second.packageId(), second.version()),
+                "retirement is idempotent");
+        assertTrue(catalog.find(first.packageId(), first.version()).isEmpty(),
+                "retired coordinates are no longer resolvable");
         assertEquals(AgentPackageArtifactCatalog.DigestState.AVAILABLE, released.state());
     }
 }

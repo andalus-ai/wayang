@@ -1,6 +1,6 @@
 # Release archive quarantine protocol (M1.10.9b)
 
-This increment adds a final-check coordinator and a filesystem quarantine primitive. It does not add a scheduler, operator endpoint, retention policy or irreversible deletion.
+This increment adds a final-check coordinator and a filesystem quarantine primitive. M1.10.9d.3 adds a separate bounded, read-only quarantine inventory and retention-gated release of retired release-owner references. It still does not add a scheduler or irreversible deletion.
 
 ## Ordering and concurrency
 
@@ -41,4 +41,6 @@ The source-relative path is supplied only by a trusted archive-store adapter. HT
 - Keep quarantine storage on the same filesystem as active storage.
 - Use the coordinator for the state transition; do not separately call `markQuarantined`.
 - Quarantined bytes remain intact. This is not deletion authorization.
+- The independent quarantine inventory verifies the digest-addressed quarantine layout, rejects symlink entries, and reports missing, corrupt, unexpected, unclaimed and interrupted-claim states. An incomplete scan never proves absence.
+- The quarantine storage adapter rejects symlinked active/quarantine roots and quarantine-prefix directories before creating the quarantine link.
 - Claims do not auto-expire. Recovery reuses the same claim token.
