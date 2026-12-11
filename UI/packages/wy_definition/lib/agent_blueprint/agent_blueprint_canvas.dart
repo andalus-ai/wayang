@@ -79,9 +79,9 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
       'agent': Offset(365, 32),
       'model': Offset(40, 180),
       'tools': Offset(680, 180),
-      'skills': Offset(40, 390),
+      'skills': Offset(365, 390),
       'guardrails': Offset(680, 390),
-      'runtime': Offset(365, 500),
+      'runtime': Offset(680, 390),
     };
     for (final node in _nodes) {
       _positions.putIfAbsent(node.id, () => defaults[node.id] ?? const Offset(365, 280));
@@ -168,6 +168,10 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
           for (final zone in AgentBlueprintZone.values)
             _zone(zone, context),
           for (final node in _nodes) _node(node, context),
+          if (_nodes.isEmpty)
+            const Positioned.fill(
+              child: Center(child: Text('The current draft is not a valid agent JSON object. Switch to Pro to inspect and repair it.')),
+            ),
           if (_nodes.length == 1)
             const Positioned(
               left: 24,
