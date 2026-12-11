@@ -21,8 +21,9 @@ public interface ReleaseArchiveGovernanceStore {
             if (kind == HoldScopeKind.ARCHIVE && (ownerType != null || ownerId != null)) {
                 throw new IllegalArgumentException("Archive-wide holds cannot name an owner");
             }
-            if (kind == HoldScopeKind.OWNER && (blank(ownerType) || blank(ownerId))) {
-                throw new IllegalArgumentException("Owner holds require ownerType and ownerId");
+            if (kind == HoldScopeKind.OWNER && (blank(ownerType) || blank(ownerId)
+                    || ownerType.length() > 128 || ownerId.length() > 256)) {
+                throw new IllegalArgumentException("Owner holds require bounded ownerType and ownerId");
             }
         }
     }
