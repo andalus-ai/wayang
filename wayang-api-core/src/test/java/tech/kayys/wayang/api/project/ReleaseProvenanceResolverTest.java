@@ -91,7 +91,7 @@ class ReleaseProvenanceResolverTest {
             }
         };
         var extractors = tech.kayys.wayang.api.definition.DefinitionRequirementExtractorRegistry.fromProviders(
-                List.of(tech.kayys.wayang.api.definition.DefinitionRequirementExtractorRegistry.builtins(), acmeExtractors));
+                List.of(acmeExtractors));
 
         ReleaseProvenanceResolver.resolve(bundle, api, packs, nodes, adapters, ComponentRegistry.standard(Profile.FULL), extractors);
 

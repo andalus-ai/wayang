@@ -141,6 +141,8 @@ Limits: poll cursors are per process (one replica only, or each replica polls th
 
 > **Quarkus versions.** The Wayang server itself (`wayang-api-rest`) runs on Quarkus 4.0.1. A generated GAMELAN release defaults to `quarkusVersion` 3.32.2 on purpose: it embeds the Gamelan 0.1.1 jars, which are built against Quarkus 3.32.2 and Jackson 2, and Quarkus 4 moved REST to Jackson 3 (`tools.jackson`) and no longer provides the Jackson 2 `ObjectMapper` bean they inject. The server carries a small bridge (`LegacyJacksonProducer`) for that; a generated release does not, so keep its default until Gamelan itself is upgraded, then change `DEFAULT_QUARKUS_VERSION`. Standalone and service releases are JDK-only and not affected.
 
+> **Protobuf.** The generated pom also manages `protobuf-java` at 4.35.1. The Gamelan SDK's gRPC classes are generated with that version and refuse to load against an older runtime, and the Quarkus 3.32.2 BOM manages 4.33.2, so without the override the release failed at start with `Detected incompatible Protobuf Gencode/Runtime versions` (found by `.github/scripts/e2e-gamelan-release.sh`).
+
 `target: GAMELAN` generates a **Quarkus** project instead of a plain jar. Its runs are Gamelan's, so they survive a restart of the
 service; everything else is the same API (`/v1/...`, `/hooks/<id>`, `/healthz`, `/readyz`) and the same triggers.
 
