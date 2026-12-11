@@ -177,6 +177,17 @@ class S3AgentPackageArtifactStoreHttpTest {
         assertThrows(IllegalStateException.class, () -> store.find("acme:broken", "1.0.0"));
     }
 
+    private void handle(HttpExchange exchange) throws IOException {
+        String key = exchange.getRequestURI().getRawPath();
+        String method = exchange.getRequestMethod();
+        byte[] value = objects.get(key);
+        if ("HEAD".equals(method)) {
+            if (value == null) {
+                exchange.sendResponseHeaders(404, -1);
+            } else {
+                // HEAD responses have no body; preserve the explicit S3 Content-Length header.
+                exchange.getResponseHeaders().set("Content-Length", Integer.toString(value.length));
+                exchange.sendResponseHeaders(200, -1);
     /**
      * A small HTTP/1.1 S3 fixture. The JDK HttpServer does not reliably preserve
      * an explicit object length on HEAD responses; write the wire response

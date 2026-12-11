@@ -10,10 +10,10 @@ The currently understood owner integration is:
 
 | Owner type | Current lifecycle | Deletion-policy consequence |
 |---|---|---|
-| `release` | Created atomically with immutable release metadata. Retirement intentionally preserves the archive reference; it does not mean the bytes can be removed. | A retired release remains an owner until a separately approved archive-retention lifecycle releases that reference. |
-| Any other owner type | The ledger can store it, but reconciliation does not yet know how to verify its owner record. | Treat it as unresolved. It still counts as a reference and blocks quarantine/deletion. No owner may be inferred absent. |
+| `release` | Created atomically with immutable release metadata. Retirement preserves the archive reference. A separate explicit lifecycle operation may release it only after configured post-retirement retention and when no matching archive-wide or release-owner hold is active. The transition is row-locked and append-only audited. | A retired reference remains counted until the retention-gated owner-reference release is explicitly recorded. |
+| Any other owner type | No authoritative lifecycle resolver is registered yet. The inventory labels it unknown and marks the ownership snapshot incomplete. | Treat it as unresolved. It still counts as a reference and blocks quarantine/deletion. No owner may be inferred absent. |
 
-The current release-record retirement path releases Agent Package references, not the generated ZIP archive reference. Therefore, there is not yet a complete release-owner expiry policy or automated owner-reference release mechanism. A policy evaluator must not reinterpret retirement as archive deletion permission.
+The release-record retirement path releases Agent Package references, not the generated ZIP archive reference. M1.10.9d.3 introduces an explicit JDBC owner-reference release transition after a constructor-bound minimum-retention policy measured from retirement. It checks active legal holds and an existing GC claim under the archive-object row lock, then deletes only the active reference row while appending a durable release-evidence row in the same transaction. It does not remove the release record or any archive bytes. The transition is not yet exposed over REST; authorization and paired platform audit orchestration remain required before operational use.
 
 ## Required deletion gates
 
@@ -24,7 +24,7 @@ The policy evaluator requires all of the following evidence:
 3. **Quarantine retention age.** The configured minimum age is measured from quarantine, not object creation, release retirement or claim creation.
 4. **Zero owner references.** Every owner class must have explicitly released its reference. Unknown owner types count as references.
 5. **No legal hold.** Holds must be checked against a durable, authoritative hold registry covering the archive and applicable owners/tenants.
-6. **Verified quarantine bytes.** The quarantine inventory must prove the expected content-addressed object exists as a regular file and its bytes match the digest. Missing, corrupt, ambiguous or uninspected state blocks deletion.
+6. **Verified quarantine bytes.** The independent quarantine inventory must prove the expected content-addressed object exists as a regular file and its bytes match the digest. It must reconcile durable QUARANTINED claims, identify files associated with interrupted CLAIMED transitions, and report unclaimed bytes. Missing, corrupt, ambiguous or uninspected state blocks deletion.
 7. **Complete audit trail.** Claim, quarantine, hold decisions and approval lifecycle must be auditable; missing audit evidence blocks deletion.
 8. **Two-person approval.** At least two distinct authenticated approvers must approve after quarantine. The requester cannot approve their own request. Approvals must be valid at evaluation time.
 
@@ -57,7 +57,7 @@ flowchart TD
 
 - **M1.10.9d.1 — Policy contract/evaluator:** implemented as a transport-neutral, side-effect-free evaluator with tests for every blocker and the two-person rule.
 - **M1.10.9d.2 — Durable hold and approval records:** implemented in this increment. Holds are archive-wide or owner-scoped and remain active until explicitly released; approval requests require durable quarantine; requester self-approval is rejected; one approval per subject/request is enforced; revocations are append-only; idempotency and transactional governance events are persisted. Automatic expiry, role-based separation beyond requester exclusion, REST authorization/orchestration and cancellation remain open.
-- **M1.10.9d.3 — Complete quarantine inventory and owner lifecycle:** inspect quarantine storage independently; implement explicit retention/release semantics for each owner type. In particular, decide and implement when retired release archive references may be removed. Unknown owner types remain deny-by-default.
+- **M1.10.9d.3 — Complete quarantine inventory and owner lifecycle:** implementation added in the owner-lifecycle increment. It independently hashes quarantine objects, reconciles bytes with durable claims (including interrupted CLAIMED transitions), distinguishes active/retired/orphaned release references, and keeps unknown owner types unresolved. A retired release reference can be released only through an explicit, minimum-retention-gated JDBC transition with no active matching hold or GC claim; the mutation writes append-only evidence. REST authorization/audit orchestration and PostgreSQL/full-CI verification remain outstanding.
 - **M1.10.9d.4 — Final delete coordinator:** only after the prior gates are verified. It must re-lock the archive object and recheck zero references, legal holds, approval validity, quarantine age and digest immediately before a conditional no-follow storage deletion. It must have durable intent/completion audit and crash recovery; ambiguous storage state must stop for operator recovery, never be guessed.
 - **M1.10.9d.5 — Backend conformance:** each storage backend must prove conditional, no-follow deletion semantics and crash behavior. Filesystem hard-link behavior does not define S3/object-store semantics.
 

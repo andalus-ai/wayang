@@ -105,7 +105,7 @@ public final class JdbcReleaseArchiveGovernanceStore implements ReleaseArchiveGo
 
     @Override
     public List<Hold> activeHolds(String digest) {
-        String normalized = ReleaseArchiveStore.normalizeDigest(digest);
+        String normalized = normalizeDigest(digest);
         return tx(c -> {
             List<Hold> result = new ArrayList<>();
             try (PreparedStatement q = c.prepareStatement("""
@@ -127,7 +127,7 @@ public final class JdbcReleaseArchiveGovernanceStore implements ReleaseArchiveGo
             String digest, String requester, Instant at) {
         Objects.requireNonNull(requestId, "requestId"); Objects.requireNonNull(idempotencyKey, "idempotencyKey");
         validateActor(requester); Objects.requireNonNull(at, "at");
-        String normalized = ReleaseArchiveStore.normalizeDigest(digest);
+        String normalized = normalizeDigest(digest);
         return tx(c -> {
             try (PreparedStatement q = c.prepareStatement("""
                     SELECT request_id, idempotency_key, archive_sha256, requester_subject, created_ms
