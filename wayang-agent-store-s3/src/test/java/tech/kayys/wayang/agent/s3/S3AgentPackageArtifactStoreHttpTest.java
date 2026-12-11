@@ -68,7 +68,8 @@ class S3AgentPackageArtifactStoreHttpTest {
                 .region(Region.US_EAST_1)
                 .credentialsProvider(StaticCredentialsProvider.create(
                         AwsBasicCredentials.create("test-access", "test-secret")))
-                .serviceConfiguration(S3Configuration.builder().pathStyleAccessEnabled(true).build())
+                .serviceConfiguration(S3Configuration.builder().pathStyleAccessEnabled(true)
+                        .chunkedEncodingEnabled(false).build())
                 .build();
         store = new S3AgentPackageArtifactStore(client, BUCKET, PREFIX);
     }
