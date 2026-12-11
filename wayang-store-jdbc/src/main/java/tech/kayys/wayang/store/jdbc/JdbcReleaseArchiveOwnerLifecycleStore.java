@@ -36,10 +36,21 @@ public final class JdbcReleaseArchiveOwnerLifecycleStore {
     public record Result(Outcome outcome, String archiveSha256,
             Instant retiredAt, Instant releasedAt) { }
 
-    private final DataSource dataSource;
+    public record Policy(Duration minimumRetention) {
+        public Policy {
+            Objects.requireNonNull(minimumRetention, "minimumRetention");
+            if (minimumRetention.isNegative()) {
+                throw new IllegalArgumentException("minimumRetention must not be negative");
+            }
+        }
+    }
 
-    public JdbcReleaseArchiveOwnerLifecycleStore(DataSource dataSource) {
+    private final DataSource dataSource;
+    private final Policy policy;
+
+    public JdbcReleaseArchiveOwnerLifecycleStore(DataSource dataSource, Policy policy) {
         this.dataSource = Objects.requireNonNull(dataSource, "dataSource");
+        this.policy = Objects.requireNonNull(policy, "policy");
     }
 
     /**
@@ -47,12 +58,10 @@ public final class JdbcReleaseArchiveOwnerLifecycleStore {
      * The owner scope used by legal holds is the SHA-256 of the canonical tenant/project/release tuple.
      */
     public Result releaseRetiredReleaseReference(String tenantId, String projectId, String releaseId,
-            Duration minimumRetention, String actorSubject, String reason, Instant at) {
+            String actorSubject, String reason, Instant at) {
         requireIdentifier(tenantId, "tenantId", 128);
         requireIdentifier(projectId, "projectId", 128);
         requireIdentifier(releaseId, "releaseId", 128);
-        Objects.requireNonNull(minimumRetention, "minimumRetention");
-        if (minimumRetention.isNegative()) throw new IllegalArgumentException("minimumRetention must not be negative");
         requireActor(actorSubject);
         requireReason(reason);
         Objects.requireNonNull(at, "at");
@@ -94,7 +103,7 @@ public final class JdbcReleaseArchiveOwnerLifecycleStore {
                 if (at.isBefore(retiredAt)) {
                     throw new IllegalArgumentException("Reference release cannot predate release retirement");
                 }
-                if (Duration.between(retiredAt, at).compareTo(minimumRetention) < 0) {
+                if (Duration.between(retiredAt, at).compareTo(policy.minimumRetention()) < 0) {
                     return finish(connection, new Result(Outcome.RETENTION_NOT_MET, digest, retiredAt, null));
                 }
 
