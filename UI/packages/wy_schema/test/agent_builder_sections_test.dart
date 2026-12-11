@@ -131,4 +131,45 @@ void main() {
     );
   });
 
+  testWidgets('setup overview reports draft completeness without mutating it',
+      (tester) async {
+    final controller = TextEditingController(
+      text: jsonEncode({
+        'id': 'draft-agent',
+        'name': 'Research helper',
+        'model': 'provider/model-id',
+        'systemPrompt': '',
+        'tools': <Object>[],
+        'options': <String, Object>{},
+      }),
+    );
+    addTearDown(controller.dispose);
+    final original = controller.text;
+
+    await tester.view.setPhysicalSize(const Size(1200, 1000));
+    await tester.view.setDevicePixelRatio(1);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            width: 1100,
+            height: 900,
+            child: AgentBuilder(controller: controller),
+          ),
+        ),
+      ),
+    );
+
+    expect(find.byKey(const ValueKey('agent-setup-overview')), findsOneWidget);
+    expect(find.text('2 of 3 core details set'), findsOneWidget);
+    expect(find.text('Model reference'), findsOneWidget);
+    expect(find.text('Capabilities'), findsOneWidget);
+    expect(find.text('Optional'), findsOneWidget);
+    expect(find.textContaining('does not verify model availability'), findsOneWidget);
+    expect(controller.text, original);
+  });
+
 }

@@ -1,6 +1,15 @@
-import 'package:flutter_riverpod/legacy.dart';
+import 'dart:async';
 
+import 'package:flutter_riverpod/legacy.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:wy_core/wy_core.dart';
+
+import '../auto_layout.dart';
+import '../bpmn.dart';
+import '../bpmn_repository.dart';
+import '../models/bpmn_clip.dart';
 import '../models/editor_state.dart';
+import '../selection.dart';
 
 class BpmnController extends StateNotifier<BpmnEditorState> {
   BpmnController(this._repo, this._diagramId)
@@ -8,7 +17,7 @@ class BpmnController extends StateNotifier<BpmnEditorState> {
     if (_diagramId.isNotEmpty) _load();
   }
 
-  final WayangRepository _repo;
+  final BpmnRepositoryPort _repo;
   final String _diagramId;
 
   final List<BpmnDiagram> _undoStack = [];
@@ -29,7 +38,7 @@ class BpmnController extends StateNotifier<BpmnEditorState> {
   }
 
   static String _message(Object e) =>
-      e is WayangApiException ? e.fullMessage : '$e';
+      e is BpmnRepositoryException ? e.message : '$e';
 
   void _checkpoint() {
     _undoStack.add(state.diagram);
@@ -534,14 +543,7 @@ class BpmnController extends StateNotifier<BpmnEditorState> {
       final report = await _repo.validateDiagram(state.diagram);
       state = state.copyWith(
         diagnostics: [
-          for (final i in report.items)
-            BpmnDiagnostic(
-              severity: i.isError
-                  ? DiagnosticLevel.error
-                  : DiagnosticLevel.warning,
-              message: i.message,
-              nodeId: i.elementId,
-            ),
+          ...report,
         ],
         validating: false,
       );
@@ -574,10 +576,10 @@ class BpmnController extends StateNotifier<BpmnEditorState> {
       return; // a second click while a save/publish is running does nothing
     state = state.copyWith(saving: true); // keeps Save and Publish disabled (and the spinner on) until the server answers
     try {
-      final v = await _repo.publish(DefinitionKind.process, state.diagram.id);
+      final version = await _repo.publishDiagram(state.diagram.id);
       state = state.copyWith(
         saving: false,
-        publishedVersion: v.version,
+        publishedVersion: version,
         clearError: true,
       );
     } catch (e) {

@@ -4,10 +4,13 @@ import 'package:flutter_riverpod/legacy.dart';
 import 'package:wy_feedback_plugin/feedback/feedback_host.dart';
 import 'package:wy_internal_plugin/channels/channels_host.dart';
 import 'package:wy_agent_plugin/mcp/mcp_host.dart';
+import 'package:wy_bpmn_plugin/provider/bpmn_repository_provider.dart';
 
 import 'features/channels/studio_channels_host.dart';
 import 'features/feedback/studio_feedback_host.dart';
 import 'features/mcp/studio_mcp_host.dart';
+import 'features/studio/studio_bpmn_repository_adapter.dart';
+import 'providers/repository_provider.dart';
 
 /// The complete set of feature host adapters supplied by the Studio app.
 ///
@@ -29,5 +32,10 @@ studioHostOverrides({
       ),
       mcpHostProvider.overrideWith(
         (providerRef) => StudioMcpHost(providerRef),
+      ),
+      bpmnRepositoryPortProvider.overrideWith(
+        (providerRef) => StudioBpmnRepositoryAdapter(
+          providerRef.watch(repositoryProvider),
+        ),
       ),
     ];
