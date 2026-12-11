@@ -510,6 +510,8 @@ editable through Basic and Pro.
 
 This is the first AB2 canvas foundation, not completion of the visual builder.
 Catalog-driven block insertion, typed inspectors, semantic relationships,
-undo/redo, persistent versioned layout metadata, keyboard move controls and
-cross-workspace editing parity remain subsequent increments. The canvas must
+undo/redo, persistent versioned layout metadata, keyboard shortcuts for
+canvas manipulation and cross-workspace editing parity remain subsequent
+increments. Blocks can be selected by keyboard and moved with the inspector's
+directional buttons; pointer dragging is not the only movement path. The canvas must
 not imply authorization, connection health or execution order.
