@@ -40,6 +40,33 @@ void main() {
     expect(reduced.rules.single.outputEntries, ['']);
   });
 
+
+  test('rule filtering matches conditions, results, notes and ids', () {
+    const table = DmnDecisionTable(
+      id: 't',
+      name: 'Risk',
+      inputs: [
+        DmnColumn(id: 'in1', label: 'Age', expression: 'age', type: DmnType.number),
+      ],
+      outputs: [DmnColumn(id: 'out1', label: 'Tier', type: DmnType.string)],
+      rules: [
+        DmnRule(id: 'r1', inputEntries: ['< 18'], outputEntries: ['"minor"'], annotation: 'children'),
+        DmnRule(id: 'r2', inputEntries: ['>= 18'], outputEntries: ['"Adult"']),
+        DmnRule(id: 'r3', inputEntries: ['>= 65'], outputEntries: ['"senior"'], annotation: 'adult discount'),
+      ],
+    );
+
+    expect(filterRuleIndexes(table, ''), [0, 1, 2]);
+    expect(filterRuleIndexes(table, '   '), [0, 1, 2]);
+    expect(filterRuleIndexes(table, 'adult'), [1, 2]);
+    expect(filterRuleIndexes(table, '>= 65'), [2]);
+    expect(filterRuleIndexes(table, 'R1'), [0]);
+    expect(filterRuleIndexes(table, 'CHILDREN'), [0]);
+    expect(filterRuleIndexes(table, 'adult discount'), [2]);
+    expect(filterRuleIndexes(table, 'adult minor'), isEmpty);
+    expect(filterRuleIndexes(table, 'zzz'), isEmpty);
+  });
+
   test('DMN XML escapes user-controlled text', () {
     const table = DmnDecisionTable(
       id: 'risk',
