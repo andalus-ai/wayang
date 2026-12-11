@@ -130,7 +130,7 @@ class JdbcAgentPackageArtifactCatalogIT {
         var artifact = new AgentPackageArtifactCatalog.ArtifactReference("acme:claim-" + suffix, "1.0.0", digest);
         catalog.register(artifact);
 
-        Instant cutoff = Instant.now();
+        Instant cutoff = Instant.now().minusSeconds(1);
         assertThrows(IllegalArgumentException.class,
                 () -> catalog.claimDigest(digest, Instant.now().plusSeconds(60), Duration.ofMinutes(2)),
                 "a caller cannot bypass the grace period with a future cutoff");
@@ -152,7 +152,7 @@ class JdbcAgentPackageArtifactCatalogIT {
         assertEquals(1, first.attemptCount());
         assertEquals(AgentPackageArtifactCatalog.DigestState.GC_CLAIMED,
                 catalog.findDigestLifecycle(digest).orElseThrow().state());
-        assertTrue(catalog.claimDigest(digest, Instant.now(), Duration.ofMinutes(2)).isEmpty(),
+        assertTrue(catalog.claimDigest(digest, Instant.now().minusSeconds(1), Duration.ofMinutes(2)).isEmpty(),
                 "an unexpired claim cannot be acquired by a second worker");
         assertTrue(catalog.renewDigestClaim(digest, first.claimToken(), Duration.ofMinutes(3)));
         assertTrue(catalog.beginDigestDeletion(digest, first.claimToken()));
