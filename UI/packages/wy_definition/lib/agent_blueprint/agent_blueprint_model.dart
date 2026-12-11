@@ -29,7 +29,7 @@ enum AgentBlueprintZone {
   final String label;
 }
 
-enum AgentBlueprintNodeKind { agent, model, tools, skills, guardrails, runtime }
+enum AgentBlueprintNodeKind { agent, model, tools, skills, runtime }
 
 List<AgentBlueprintNode> agentBlueprintNodes(Map<String, dynamic> document) {
   final nodes = <AgentBlueprintNode>[
@@ -72,18 +72,6 @@ List<AgentBlueprintNode> agentBlueprintNodes(Map<String, dynamic> document) {
       description: 'Published skill references',
       zone: AgentBlueprintZone.skills,
       kind: AgentBlueprintNodeKind.skills,
-    ));
-  }
-
-  final options = document['options'];
-  final guardrails = options is Map ? options['guardrails'] : null;
-  if (guardrails is Map && guardrails.isNotEmpty) {
-    nodes.add(const AgentBlueprintNode(
-      id: 'guardrails',
-      title: 'Output guardrails',
-      description: 'Configured output restrictions',
-      zone: AgentBlueprintZone.trust,
-      kind: AgentBlueprintNodeKind.guardrails,
     ));
   }
 
