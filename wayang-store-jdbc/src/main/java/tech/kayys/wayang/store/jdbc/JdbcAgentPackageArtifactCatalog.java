@@ -290,6 +290,9 @@ public final class JdbcAgentPackageArtifactCatalog implements AgentPackageArtifa
                     rs.next();
                     databaseNow = rs.getLong(1);
                 }
+                if (eligibleBefore.toEpochMilli() > databaseNow) {
+                    throw new IllegalArgumentException("Digest eligibility cutoff cannot be in the future");
+                }
                 try (PreparedStatement lock = connection.prepareStatement("""
                         SELECT state, unreferenced_since_ms, lease_until_ms
                         FROM wayang_agent_package_digest

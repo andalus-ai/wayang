@@ -44,16 +44,29 @@ public interface AgentPackageArtifactCatalog {
      * Atomically claims an eligible digest or reclaims an expired lease. A claim is only
      * returned after the catalog rechecks digest reachability under the lifecycle row lock.
      */
-    Optional<DigestClaim> claimDigest(String sha256, Instant eligibleBefore, Duration leaseDuration);
+    /**
+     * Claims one digest whose unreferenced timestamp is at or before the inclusive cutoff,
+     * or reclaims an expired lease. The cutoff must not be in the future; callers calculate it
+     * from the configured grace period. Implementations must recheck reachability atomically.
+     */
+    default Optional<DigestClaim> claimDigest(String sha256, Instant eligibleBefore, Duration leaseDuration) {
+        throw new UnsupportedOperationException("This Agent Package catalog does not support digest claims");
+    }
 
     /** Extends a live claim lease. Stale, expired or superseded tokens are rejected. */
-    boolean renewDigestClaim(String sha256, String claimToken, Duration leaseDuration);
+    default boolean renewDigestClaim(String sha256, String claimToken, Duration leaseDuration) {
+        throw new UnsupportedOperationException("This Agent Package catalog does not support digest claim renewal");
+    }
 
     /** Fences the claim into the deletion phase after rechecking that no coordinate is reachable. */
-    boolean beginDigestDeletion(String sha256, String claimToken);
+    default boolean beginDigestDeletion(String sha256, String claimToken) {
+        throw new UnsupportedOperationException("This Agent Package catalog does not support digest deletion transitions");
+    }
 
     /** Releases a live claim after a recoverable failure, preserving the unreferenced timestamp. */
-    boolean releaseDigestClaim(String sha256, String claimToken, String diagnostic);
+    default boolean releaseDigestClaim(String sha256, String claimToken, String diagnostic) {
+        throw new UnsupportedOperationException("This Agent Package catalog does not support digest claim release");
+    }
 
     /**
      * Returns the durable lifecycle row for a content digest.

@@ -19,7 +19,7 @@ class ReleaseArchiveReconciliationCoordinatorTest {
                 List.of(new JdbcReleaseArchiveLedgerInventory.ObjectEntry(referenced, 1, 1),
                         new JdbcReleaseArchiveLedgerInventory.ObjectEntry(unreferenced, 2, 0)),
                 List.of(new JdbcReleaseArchiveLedgerInventory.ReferenceEntry(
-                        "release", "tenant\nproject\nmissing", referenced, 1, true, false)));
+                        "release", "tenant\nproject\nmissing", referenced, 1, true, false, false)));
         var filesystem = new FileSystemReleaseArchiveInventory.Report(true, 8, 20,
                 List.of(new FileSystemReleaseArchiveInventory.Finding("aa/aa/" + referenced + ".zip",
                                 FileSystemReleaseArchiveInventory.Classification.VALID_OBJECT,
@@ -48,11 +48,27 @@ class ReleaseArchiveReconciliationCoordinatorTest {
         String digest = "a".repeat(64);
         var ledger = new JdbcReleaseArchiveLedgerInventory.Snapshot(List.of(),
                 List.of(new JdbcReleaseArchiveLedgerInventory.ReferenceEntry(
-                        "installed-agent", "tenant/project/installation", digest, 1, false, false)));
+                        "installed-agent", "tenant/project/installation", digest, 1, false, false, false)));
         var filesystem = new FileSystemReleaseArchiveInventory.Report(true, 0, 0, List.of());
 
         var report = ReleaseArchiveReconciliationCoordinator.reconcile(ledger, filesystem);
+        assertFalse(report.complete());
         assertFalse(has(report, ReleaseArchiveReconciliationCoordinator.Classification.ORPHANED_OWNER_REFERENCE));
+        assertTrue(has(report, ReleaseArchiveReconciliationCoordinator.Classification.UNKNOWN_OWNER_REFERENCE));
+    }
+
+    @Test
+    void retiredReleaseRemainsAReferenceUntilExplicitLifecycleRelease() {
+        String digest = "e".repeat(64);
+        var ledger = new JdbcReleaseArchiveLedgerInventory.Snapshot(
+                List.of(new JdbcReleaseArchiveLedgerInventory.ObjectEntry(digest, 1, 1)),
+                List.of(new JdbcReleaseArchiveLedgerInventory.ReferenceEntry(
+                        "release", "tenant\nproject\nretired", digest, 1, true, true, true)));
+        var filesystem = new FileSystemReleaseArchiveInventory.Report(true, 0, 0, List.of());
+
+        var report = ReleaseArchiveReconciliationCoordinator.reconcile(ledger, filesystem);
+        assertTrue(report.complete());
+        assertTrue(has(report, ReleaseArchiveReconciliationCoordinator.Classification.RETIRED_RELEASE_REFERENCE_RETAINED));
     }
 
     @Test

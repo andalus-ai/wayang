@@ -14,6 +14,7 @@ All routes are protected by the existing `PlatformOperatorAuthorizer` subject al
 | `POST /api/v1/platform/release-archives/gc/claims/{digest}?graceBeforeMs=...` | Attempts one durable UUID-fenced claim. No bytes are moved. |
 | `GET /api/v1/platform/release-archives/gc/claims?limit=...` | Bounded recovery inventory of CLAIMED and QUARANTINED claims. |
 | `POST /api/v1/platform/release-archives/gc/claims/{digest}/quarantine` (JSON body: `{"claimToken":"..."}`) | Explicit platform-operator quarantine action, fenced by the durable claim UUID. The filesystem path is derived server-side from the digest. |
+| `GET /api/v1/platform/release-archives/gc/quarantine-inventory?limit=...&maxEntries=...&maxBytes=...` | Bounded, read-only reconciliation of durable claims against independently hashed quarantine bytes. Returns aggregate classifications only; incomplete snapshots are not clean inventories. |
 
 The caller supplies an explicit epoch-millisecond grace cutoff. The preview query selects only archive objects older than or equal to that cutoff, with no row in the complete archive-reference table and no existing GC claim. It is an observation, not a reservation: the subsequent claim operation repeats the eligibility check under the archive-object row lock.
 
@@ -26,6 +27,7 @@ The append-only platform audit stream distinguishes:
 - `RELEASE_ARCHIVE_GC_CLAIM`
 - `RELEASE_ARCHIVE_GC_RECOVERY`
 - `RELEASE_ARCHIVE_GC_QUARANTINE`
+- `RELEASE_ARCHIVE_GC_QUARANTINE_INVENTORY`
 
 Each operation emits paired STARTED/COMPLETED facts sharing an operation ID. Completion records contain aggregate classifications only. Failure events use the fixed code `RELEASE_ARCHIVE_GC_FAILED`; exception text and request digests are not copied into the audit stream.
 
