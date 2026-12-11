@@ -31,6 +31,13 @@ public interface AgentPackageArtifactCatalog {
     List<ArtifactReference> findUnreferencedBefore(Instant createdBefore, int limit);
 
     /**
+     * Retires an unreferenced package coordinate without deleting its bytes.
+     * Returns false when the coordinate is already retired; rejects coordinates with live owners.
+     * A digest remains reachable while any non-retired coordinate maps to it.
+     */
+    boolean retireUnreferenced(String packageId, String version);
+
+    /**
      * Returns the durable lifecycle row for a content digest.
      * This is operational state, not authorization to delete the artifact.
      */
