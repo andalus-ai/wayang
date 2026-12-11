@@ -1,5 +1,6 @@
 package tech.kayys.wayang.agent;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -7,9 +8,8 @@ import java.util.Optional;
 /**
  * Durable immutable package-coordinate index and owner-based retention references.
  *
- * <p>Artifact bytes remain in {@link AgentPackageArtifactStore}; this catalog only maps
+ * <p>Artifact bytes remain in {@link AgentPackageArtifactStore}; this catalog maps
  * (package ID, version) to a content digest and tracks durable consumers of that coordinate.
- * It is not an authorization boundary or a publisher trust store.
  */
 public interface AgentPackageArtifactCatalog {
 
@@ -25,19 +25,80 @@ public interface AgentPackageArtifactCatalog {
     /** Removes all package references held by the specified owner. */
     int releaseOwner(String ownerType, String ownerId);
 
-    /**
-     * Lists bounded, currently unreferenced coordinates without an age/grace-period filter.
-     * This is for inspection only; it must not be used as a deletion authorization.
-     */
+    /** Lists bounded, currently unreferenced coordinates without an age/grace-period filter. */
     List<ArtifactReference> findUnreferenced(int limit);
 
-    /**
-     * Lists unreferenced coordinates registered at or before the supplied cutoff.
-     * Callers implement a grace period by passing {@code now - configuredGracePeriod}.
-     * Results remain advisory: a collector must atomically re-check references and coordinate
-     * with concurrent retains before deleting catalog rows or artifact bytes.
-     */
+    /** Lists advisory unreferenced coordinates registered at or before the supplied cutoff. */
     List<ArtifactReference> findUnreferencedBefore(Instant createdBefore, int limit);
+
+    /**
+     * Retires an unreferenced package coordinate without deleting its bytes.
+     * Returns false when the coordinate is already retired; rejects coordinates with live owners.
+     * A digest remains reachable while any non-retired coordinate maps to it.
+     */
+    default boolean retireUnreferenced(String packageId, String version) {
+        throw new UnsupportedOperationException("This Agent Package catalog does not support coordinate retirement");
+    }
+
+    /**
+     * Atomically claims an eligible digest or reclaims an expired lease. A claim is only
+     * returned after the catalog rechecks digest reachability under the lifecycle row lock.
+     */
+    /**
+     * Claims one digest whose unreferenced timestamp is at or before the inclusive cutoff,
+     * or reclaims an expired lease. The cutoff must not be in the future; callers calculate it
+     * from the configured grace period. Implementations must recheck reachability atomically.
+     */
+    default Optional<DigestClaim> claimDigest(String sha256, Instant eligibleBefore, Duration leaseDuration) {
+        throw new UnsupportedOperationException("This Agent Package catalog does not support digest claims");
+    }
+
+    /** Extends a live claim lease. Stale, expired or superseded tokens are rejected. */
+    default boolean renewDigestClaim(String sha256, String claimToken, Duration leaseDuration) {
+        throw new UnsupportedOperationException("This Agent Package catalog does not support digest claim renewal");
+    }
+
+    /** Fences the claim into the deletion phase after rechecking that no coordinate is reachable. */
+    default boolean beginDigestDeletion(String sha256, String claimToken) {
+        throw new UnsupportedOperationException("This Agent Package catalog does not support digest deletion transitions");
+    }
+
+    /** Releases a live claim after a recoverable failure, preserving the unreferenced timestamp. */
+    default boolean releaseDigestClaim(String sha256, String claimToken, String diagnostic) {
+        throw new UnsupportedOperationException("This Agent Package catalog does not support digest claim release");
+    }
+
+    /**
+     * Returns the durable lifecycle row for a content digest.
+     * This is operational state, not authorization to delete the artifact.
+     */
+    Optional<DigestLifecycle> findDigestLifecycle(String sha256);
+
+    enum DigestState {
+        AVAILABLE,
+        GC_CLAIMED,
+        DELETING
+    }
+
+    record DigestLifecycle(String sha256, DigestState state, Instant createdAt,
+            Instant unreferencedSince, Instant leaseUntil, int attemptCount) {
+        public DigestLifecycle {
+            if (sha256 == null || !sha256.matches("[0-9a-f]{64}") || state == null
+                    || createdAt == null || attemptCount < 0) {
+                throw new IllegalArgumentException("Invalid Agent Package digest lifecycle");
+            }
+        }
+    }
+
+    record DigestClaim(String sha256, String claimToken, Instant leaseUntil, int attemptCount) {
+        public DigestClaim {
+            if (sha256 == null || !sha256.matches("[0-9a-f]{64}")
+                    || claimToken == null || claimToken.isBlank() || claimToken.length() > 128
+                    || leaseUntil == null || attemptCount < 1) {
+                throw new IllegalArgumentException("Invalid Agent Package digest claim");
+            }
+        }
+    }
 
     record ArtifactReference(String packageId, String version, String sha256) {
         public ArtifactReference {

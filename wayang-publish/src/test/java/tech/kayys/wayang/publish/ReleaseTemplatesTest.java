@@ -102,6 +102,50 @@ class ReleaseTemplatesTest {
         }
     }
 
+    static final List<String> EMBEDDED_FILES = List.of("pom.xml", "Dockerfile", "deploy/kubernetes.yaml", "README.md", ".env.example",
+            "src/main/resources/application.properties", "src/main/java/com/acme/gold/ReleaseApp.java");
+
+    static ReleaseOptions embeddedOptions() {
+        return new ReleaseOptions(ReleaseOptions.Target.GAMELAN, "com.acme", "gold-release", "1.2.3", "com.acme.gold", "0.0.1", 9090,
+                ReleaseOptions.DEFAULT_GAMELAN_VERSION, ReleaseOptions.DEFAULT_EMBEDDED_QUARKUS_VERSION, "full", ReleaseOptions.Engine.EMBEDDED);
+    }
+
+    @Test
+    void anEmbeddedEngineReleaseMatchesItsGoldenFilesAndRunsGamelanInProcess() throws IOException {
+        var project = Publisher.generate(variantBundle("plain"), embeddedOptions());
+        for (String file : EMBEDDED_FILES) {
+            String expected = golden("GAMELAN-embedded", file);
+            assertNotNull(expected, "missing golden for " + file);
+            assertNotNull(project.files().get(file), "lacks " + file);
+            assertEquals(expected, new String(project.files().get(file), StandardCharsets.UTF_8), "GAMELAN-embedded/" + file);
+        }
+        String pom = new String(project.files().get("pom.xml"), StandardCharsets.UTF_8);
+        assertTrue(pom.contains("gamelan-sdk-executor-local") && pom.contains("gamelan-sdk-client-local") && pom.contains("<artifactId>gamelan-engine</artifactId>"));
+        assertFalse(pom.contains("gamelan-sdk-executor-remote") || pom.contains("gamelan-sdk-client-remote"), "no remote SDK in an embedded release");
+        assertTrue(pom.contains("<maven.compiler.release>25</maven.compiler.release>") && pom.contains("<quarkus.platform.version>4.0.1<"));
+        assertFalse(project.files().containsKey("src/main/java/com/acme/gold/WebClientProvider.java"), "the engine brings its own web client");
+        String props = new String(project.files().get("src/main/resources/application.properties"), StandardCharsets.UTF_8);
+        assertTrue(props.contains("gamelan.executor.transport=LOCAL") && props.contains("quarkus.http.host=127.0.0.1")
+                && props.contains("gamelan.workflow.persistence.store=file") && !props.contains("engine.grpc"), props);
+        String app = new String(project.files().get("src/main/java/com/acme/gold/ReleaseApp.java"), StandardCharsets.UTF_8);
+        assertTrue(app.contains("GamelanClients.local(runManager, definitions") && !app.contains("WAYANG_GAMELAN_ENDPOINT"), app);
+        assertTrue(new String(project.files().get("src/main/resources/wayang/release.json"), StandardCharsets.UTF_8).contains("\"engine\":\"EMBEDDED\""));
+    }
+
+    @Test
+    void theEngineOptionIsValidatedAndDefaultsToRemote() {
+        var remote = ReleaseOptions.of(Map.of("target", "GAMELAN"), "my-release", "0.0.1");
+        assertEquals(ReleaseOptions.Engine.REMOTE, remote.engine());
+        assertEquals(ReleaseOptions.DEFAULT_QUARKUS_VERSION, remote.quarkusVersion());
+        var embedded = ReleaseOptions.of(Map.of("target", "GAMELAN", "engine", "embedded"), "my-release", "0.0.1");
+        assertEquals(ReleaseOptions.Engine.EMBEDDED, embedded.engine());
+        assertEquals(ReleaseOptions.DEFAULT_EMBEDDED_QUARKUS_VERSION, embedded.quarkusVersion(), "Gamelan's runtime is built on Quarkus 4");
+        assertThrows(IllegalArgumentException.class, () -> ReleaseOptions.of(Map.of("target", "SERVICE", "engine", "EMBEDDED"), "r", "0.0.1"));
+        assertThrows(IllegalArgumentException.class, () -> ReleaseOptions.of(Map.of("target", "GAMELAN", "engine", "CLUSTER"), "r", "0.0.1"));
+        assertThrows(IllegalArgumentException.class, () -> ReleaseOptions.of(Map.of("target", "GAMELAN", "engine", "EMBEDDED", "quarkusVersion", "3.32.2"), "r", "0.0.1"));
+        assertEquals(ReleaseOptions.Engine.REMOTE, new ReleaseOptions(ReleaseOptions.Target.SERVICE, "com.acme", "r", "1", "com.acme.r", "0.0.1", 8080).engine());
+    }
+
     @Test
     void everyTemplatedFileIsByteForByteWhatTheJavaGeneratorsProduced() throws IOException {
         int compared = 0;

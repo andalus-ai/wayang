@@ -23,7 +23,7 @@ public final class JdbcReleaseArchiveLedgerInventory {
     }
 
     public record ReferenceEntry(String ownerType, String ownerId, String archiveSha256,
-            long createdAtMillis, boolean ownerCheckSupported, boolean ownerExists) {
+            long createdAtMillis, boolean ownerCheckSupported, boolean ownerExists, boolean ownerRetired) {
     }
 
     public record Snapshot(List<ObjectEntry> objects, List<ReferenceEntry> references) {
@@ -103,11 +103,16 @@ public final class JdbcReleaseArchiveLedgerInventory {
                 SELECT r.owner_type, r.owner_id, r.archive_sha256, r.created_ms,
                        (r.owner_type = 'release') AS owner_check_supported,
                        CASE WHEN r.owner_type = 'release' THEN rr.release_id IS NOT NULL
-                            ELSE false END AS owner_exists
+                            ELSE false END AS owner_exists,
+                       CASE WHEN r.owner_type = 'release' THEN retirement.release_id IS NOT NULL
+                            ELSE false END AS owner_retired
                 FROM wayang_release_archive_reference r
                 LEFT JOIN wayang_release_record rr
                   ON r.owner_type = 'release'
                  AND r.owner_id = rr.tenant_id || E'\\n' || rr.project_id || E'\\n' || rr.release_id
+                LEFT JOIN wayang_release_retirement retirement
+                  ON r.owner_type = 'release'
+                 AND r.owner_id = retirement.tenant_id || E'\\n' || retirement.project_id || E'\\n' || retirement.release_id
                 ORDER BY r.owner_type, r.owner_id, r.archive_sha256
                 LIMIT ?
                 """;
@@ -120,7 +125,7 @@ public final class JdbcReleaseArchiveLedgerInventory {
                         throw new IllegalStateException("Release archive reference inventory limit exceeded");
                     }
                     entries.add(new ReferenceEntry(rs.getString(1), rs.getString(2), trim(rs.getString(3)),
-                            rs.getLong(4), rs.getBoolean(5), rs.getBoolean(6)));
+                            rs.getLong(4), rs.getBoolean(5), rs.getBoolean(6), rs.getBoolean(7)));
                 }
                 return List.copyOf(entries);
             }
