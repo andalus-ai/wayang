@@ -9,20 +9,19 @@ void main() {
       'model': 'provider/model',
       'tools': [{'name': 'lookup'}],
       'skills': ['refund-policy', 'tone'],
-      'options': {'guardrails': {'maxOutputChars': 2000}},
       'maxSteps': 12,
       'unknownFutureField': {'keep': true},
     });
 
     expect(nodes.map((node) => node.id), [
-      'agent', 'model', 'tools', 'skills', 'guardrails', 'runtime',
+      'agent', 'model', 'tools', 'skills', 'runtime',
     ]);
     expect(nodes.first.title, 'Support assistant');
     expect(nodes.first.zone, AgentBlueprintZone.identity);
     expect(nodes.last.kind, AgentBlueprintNodeKind.runtime);
   });
 
-  test('does not invent knowledge or memory blocks from unknown JSON', () {
+  test('does not invent knowledge, memory or policy blocks from unknown JSON', () {
     final nodes = agentBlueprintNodes({
       'id': 'legacy',
       'options': {'memory': {'store': 'old-memory'}, 'custom': true},
