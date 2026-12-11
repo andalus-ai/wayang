@@ -15,6 +15,7 @@ on:
       - ".github/scripts/e2e-gamelan-embedded.sh"
       - "wayang-publish/src/main/resources/tech/kayys/wayang/publish/templates/gamelan-embedded/**"
       - "wayang-publish/src/test/java/tech/kayys/wayang/publish/ReleaseSmokeGenerator.java"
+      - "wayang-gamelan-worker/**"
 permissions:
   contents: read
 jobs:

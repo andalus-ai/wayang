@@ -65,6 +65,7 @@ public final class GamelanPlanMapper {
                 .tenantId(TenantId.of(tenantId))
                 .name(plan.processName())
                 .version(version)
+                .metadata(tech.kayys.gamelan.engine.workflow.WorkflowMetadata.system(java.util.Map.of(GamelanReleaseEngine.LABEL, plan.processId())))
                 .mode(WorkflowMode.DAG)
                 .nodes(nodes)
                 .buildAndValidate();
