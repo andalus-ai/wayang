@@ -108,6 +108,21 @@ public final class JdbcReleaseArchiveOwnerLifecycleStore {
                     }
                 }
 
+                try (PreparedStatement reference = connection.prepareStatement("""
+                        SELECT 1 FROM wayang_release_archive_reference
+                        WHERE owner_type = 'release' AND owner_id = ? AND archive_sha256 = ?
+                        """)) {
+                    reference.setString(1, ownerId);
+                    reference.setString(2, digest);
+                    try (ResultSet rs = reference.executeQuery()) {
+                        if (!rs.next()) {
+                            boolean released = released(connection, ownerId, digest);
+                            return finish(connection, new Result(released ? Outcome.ALREADY_RELEASED
+                                    : Outcome.REFERENCE_MISSING, digest, retiredAt, null));
+                        }
+                    }
+                }
+
                 try (PreparedStatement hold = connection.prepareStatement("""
                         SELECT 1 FROM wayang_release_archive_hold h
                         LEFT JOIN wayang_release_archive_hold_release r ON r.hold_id = h.hold_id
@@ -134,20 +149,7 @@ public final class JdbcReleaseArchiveOwnerLifecycleStore {
                     }
                 }
 
-                try (PreparedStatement reference = connection.prepareStatement("""
-                        SELECT 1 FROM wayang_release_archive_reference
-                        WHERE owner_type = 'release' AND owner_id = ? AND archive_sha256 = ?
-                        """)) {
-                    reference.setString(1, ownerId);
-                    reference.setString(2, digest);
-                    try (ResultSet rs = reference.executeQuery()) {
-                        if (!rs.next()) {
-                            boolean released = released(connection, ownerId, digest);
-                            return finish(connection, new Result(released ? Outcome.ALREADY_RELEASED
-                                    : Outcome.REFERENCE_MISSING, digest, retiredAt, null));
-                        }
-                    }
-                }
+
 
                 try (PreparedStatement delete = connection.prepareStatement("""
                         DELETE FROM wayang_release_archive_reference
