@@ -4,10 +4,12 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 import javax.sql.DataSource;
 
@@ -266,6 +268,228 @@ public final class JdbcAgentPackageArtifactCatalog implements AgentPackageArtifa
         } catch (SQLException e) {
             throw failure("retire coordinate", e);
         }
+    }
+
+    @Override
+    public Optional<DigestClaim> claimDigest(String sha256, Instant eligibleBefore, Duration leaseDuration) {
+        requireDigest(sha256);
+        java.util.Objects.requireNonNull(eligibleBefore, "eligibleBefore");
+        long leaseMillis = requireLease(leaseDuration);
+        String digest = sha256.toLowerCase(java.util.Locale.ROOT);
+        String token = UUID.randomUUID().toString();
+        try (Connection connection = dataSource.getConnection()) {
+            connection.setAutoCommit(false);
+            try {
+                String state;
+                Long unreferencedSince;
+                Long leaseUntil;
+                int attempts;
+                long databaseNow;
+                try (PreparedStatement clock = connection.prepareStatement(
+                        "SELECT (extract(epoch from clock_timestamp()) * 1000)::bigint");
+                        ResultSet rs = clock.executeQuery()) {
+                    rs.next();
+                    databaseNow = rs.getLong(1);
+                }
+                try (PreparedStatement lock = connection.prepareStatement("""
+                        SELECT state, unreferenced_since_ms, lease_until_ms, attempt_count
+                        FROM wayang_agent_package_digest
+                        WHERE artifact_sha256 = ? FOR UPDATE
+                        """)) {
+                    lock.setString(1, digest);
+                    try (ResultSet rs = lock.executeQuery()) {
+                        if (!rs.next()) {
+                            connection.commit();
+                            return Optional.empty();
+                        }
+                        state = rs.getString(1);
+                        long unreferenced = rs.getLong(2);
+                        unreferencedSince = rs.wasNull() ? null : unreferenced;
+                        long lease = rs.getLong(3);
+                        leaseUntil = rs.wasNull() ? null : lease;
+                        attempts = rs.getInt(4);
+                    }
+                }
+                boolean firstClaimEligible = DigestState.AVAILABLE.name().equals(state)
+                        && unreferencedSince != null && unreferencedSince <= eligibleBefore.toEpochMilli();
+                boolean expiredClaim = (DigestState.GC_CLAIMED.name().equals(state)
+                        || DigestState.DELETING.name().equals(state))
+                        && leaseUntil != null && leaseUntil <= databaseNow;
+                if (!firstClaimEligible && !expiredClaim) {
+                    connection.commit();
+                    return Optional.empty();
+                }
+                if (hasReachableCoordinate(connection, digest)) {
+                    connection.commit();
+                    return Optional.empty();
+                }
+                try (PreparedStatement update = connection.prepareStatement("""
+                        UPDATE wayang_agent_package_digest
+                        SET state = 'GC_CLAIMED', claim_token = ?,
+                            lease_until_ms = (extract(epoch from clock_timestamp()) * 1000)::bigint + ?,
+                            attempt_count = attempt_count + 1, last_error = NULL,
+                            updated_ms = (extract(epoch from clock_timestamp()) * 1000)::bigint
+                        WHERE artifact_sha256 = ?
+                        RETURNING lease_until_ms, attempt_count
+                        """)) {
+                    update.setString(1, token);
+                    update.setLong(2, leaseMillis);
+                    update.setString(3, digest);
+                    try (ResultSet rs = update.executeQuery()) {
+                        if (!rs.next()) throw new IllegalStateException("Digest claim update did not return a row");
+                        DigestClaim claim = new DigestClaim(digest, token,
+                                Instant.ofEpochMilli(rs.getLong(1)), rs.getInt(2));
+                        connection.commit();
+                        return Optional.of(claim);
+                    }
+                }
+            } catch (RuntimeException | SQLException e) {
+                rollback(connection, e);
+                if (e instanceof RuntimeException runtime) throw runtime;
+                throw (SQLException) e;
+            }
+        } catch (SQLException e) {
+            throw failure("claim digest", e);
+        }
+    }
+
+    @Override
+    public boolean renewDigestClaim(String sha256, String claimToken, Duration leaseDuration) {
+        requireDigest(sha256);
+        requireClaimToken(claimToken);
+        long leaseMillis = requireLease(leaseDuration);
+        try (Connection connection = dataSource.getConnection();
+                PreparedStatement update = connection.prepareStatement("""
+                        UPDATE wayang_agent_package_digest
+                        SET lease_until_ms = (extract(epoch from clock_timestamp()) * 1000)::bigint + ?,
+                            updated_ms = (extract(epoch from clock_timestamp()) * 1000)::bigint
+                        WHERE artifact_sha256 = ? AND claim_token = ?
+                          AND state IN ('GC_CLAIMED', 'DELETING')
+                          AND lease_until_ms > (extract(epoch from clock_timestamp()) * 1000)::bigint
+                        """)) {
+            update.setLong(1, leaseMillis);
+            update.setString(2, sha256.toLowerCase(java.util.Locale.ROOT));
+            update.setString(3, claimToken);
+            return update.executeUpdate() == 1;
+        } catch (SQLException e) {
+            throw failure("renew digest claim", e);
+        }
+    }
+
+    @Override
+    public boolean beginDigestDeletion(String sha256, String claimToken) {
+        requireDigest(sha256);
+        requireClaimToken(claimToken);
+        try (Connection connection = dataSource.getConnection()) {
+            connection.setAutoCommit(false);
+            try {
+                lockDigest(connection, sha256.toLowerCase(java.util.Locale.ROOT));
+                if (hasReachableCoordinate(connection, sha256.toLowerCase(java.util.Locale.ROOT))) {
+                    connection.commit();
+                    return false;
+                }
+                try (PreparedStatement update = connection.prepareStatement("""
+                        UPDATE wayang_agent_package_digest
+                        SET state = 'DELETING',
+                            updated_ms = (extract(epoch from clock_timestamp()) * 1000)::bigint
+                        WHERE artifact_sha256 = ? AND claim_token = ? AND state = 'GC_CLAIMED'
+                          AND lease_until_ms > (extract(epoch from clock_timestamp()) * 1000)::bigint
+                        """)) {
+                    update.setString(1, sha256.toLowerCase(java.util.Locale.ROOT));
+                    update.setString(2, claimToken);
+                    boolean changed = update.executeUpdate() == 1;
+                    connection.commit();
+                    return changed;
+                }
+            } catch (RuntimeException | SQLException e) {
+                rollback(connection, e);
+                if (e instanceof RuntimeException runtime) throw runtime;
+                throw (SQLException) e;
+            }
+        } catch (SQLException e) {
+            throw failure("begin digest deletion", e);
+        }
+    }
+
+    @Override
+    public boolean releaseDigestClaim(String sha256, String claimToken, String diagnostic) {
+        requireDigest(sha256);
+        requireClaimToken(claimToken);
+        String safeDiagnostic = diagnostic == null ? null
+                : diagnostic.replaceAll("[\\r\\n\\p{Cntrl}]", " ").trim();
+        if (safeDiagnostic != null && safeDiagnostic.length() > 2048) {
+            safeDiagnostic = safeDiagnostic.substring(0, 2048);
+        }
+        try (Connection connection = dataSource.getConnection();
+                PreparedStatement update = connection.prepareStatement("""
+                        UPDATE wayang_agent_package_digest
+                        SET state = 'AVAILABLE', claim_token = NULL, lease_until_ms = NULL,
+                            last_error = ?, updated_ms = (extract(epoch from clock_timestamp()) * 1000)::bigint
+                        WHERE artifact_sha256 = ? AND claim_token = ?
+                          AND state IN ('GC_CLAIMED', 'DELETING')
+                          AND lease_until_ms > (extract(epoch from clock_timestamp()) * 1000)::bigint
+                        """)) {
+            update.setString(1, safeDiagnostic);
+            update.setString(2, sha256.toLowerCase(java.util.Locale.ROOT));
+            update.setString(3, claimToken);
+            return update.executeUpdate() == 1;
+        } catch (SQLException e) {
+            throw failure("release digest claim", e);
+        }
+    }
+
+    private static boolean hasReachableCoordinate(Connection connection, String digest) throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement("""
+                SELECT EXISTS (
+                    SELECT 1 FROM wayang_agent_package_artifact a
+                    WHERE a.artifact_sha256 = ? AND a.retired_ms IS NULL
+                ) OR EXISTS (
+                    SELECT 1
+                    FROM wayang_agent_package_reference r
+                    JOIN wayang_agent_package_artifact a
+                      ON a.package_id = r.package_id AND a.package_version = r.package_version
+                    WHERE a.artifact_sha256 = ?
+                )
+                """)) {
+            statement.setString(1, digest);
+            statement.setString(2, digest);
+            try (ResultSet rs = statement.executeQuery()) {
+                rs.next();
+                return rs.getBoolean(1);
+            }
+        }
+    }
+
+    private static void lockDigest(Connection connection, String digest) throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement("""
+                SELECT artifact_sha256 FROM wayang_agent_package_digest
+                WHERE artifact_sha256 = ? FOR UPDATE
+                """)) {
+            statement.setString(1, digest);
+            try (ResultSet rs = statement.executeQuery()) {
+                if (!rs.next()) throw new IllegalArgumentException("Unknown Agent Package digest");
+            }
+        }
+    }
+
+    private static void requireDigest(String sha256) {
+        if (sha256 == null || !sha256.matches("(?i)[0-9a-f]{64}")) {
+            throw new IllegalArgumentException("A SHA-256 digest is required");
+        }
+    }
+
+    private static void requireClaimToken(String claimToken) {
+        if (claimToken == null || claimToken.isBlank() || claimToken.length() > 128) {
+            throw new IllegalArgumentException("A bounded digest claim token is required");
+        }
+    }
+
+    private static long requireLease(Duration duration) {
+        if (duration == null || duration.compareTo(Duration.ofSeconds(1)) < 0
+                || duration.compareTo(Duration.ofHours(1)) > 0) {
+            throw new IllegalArgumentException("Digest claim lease must be between 1 second and 1 hour");
+        }
+        return duration.toMillis();
     }
 
     @Override
