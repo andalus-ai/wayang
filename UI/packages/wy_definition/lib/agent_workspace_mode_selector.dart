@@ -51,12 +51,7 @@ class AgentWorkspaceModeSelector extends StatelessWidget {
             ),
           ],
           selected: {mode},
-          onSelectionChanged: (selection) {
-            final selected = selection.first;
-            if (selected != AgentWorkspaceMode.visual) {
-              onChanged(selected);
-            }
-          },
+          onSelectionChanged: (selection) => onChanged(selection.first),
         ),
         const SizedBox(height: 6),
         Text(
