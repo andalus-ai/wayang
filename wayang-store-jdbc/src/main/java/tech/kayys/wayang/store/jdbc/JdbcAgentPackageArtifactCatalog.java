@@ -291,7 +291,7 @@ public final class JdbcAgentPackageArtifactCatalog implements AgentPackageArtifa
                     databaseNow = rs.getLong(1);
                 }
                 try (PreparedStatement lock = connection.prepareStatement("""
-                        SELECT state, unreferenced_since_ms, lease_until_ms, attempt_count
+                        SELECT state, unreferenced_since_ms, lease_until_ms
                         FROM wayang_agent_package_digest
                         WHERE artifact_sha256 = ? FOR UPDATE
                         """)) {
@@ -306,7 +306,6 @@ public final class JdbcAgentPackageArtifactCatalog implements AgentPackageArtifa
                         unreferencedSince = rs.wasNull() ? null : unreferenced;
                         long lease = rs.getLong(3);
                         leaseUntil = rs.wasNull() ? null : lease;
-                        rs.getInt(4); // Read with the locked lifecycle snapshot; attempt count is incremented atomically below.
                     }
                 }
                 boolean firstClaimEligible = DigestState.AVAILABLE.name().equals(state)
