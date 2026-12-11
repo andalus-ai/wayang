@@ -221,4 +221,5 @@ semantic relationship data from arbitrary keys. Layout-only interactions must
 not mutate runtime configuration. Do not draw execution edges unless a
 versioned contract defines their meaning. Every drag interaction needs a
 keyboard-accessible alternative before the Visual workspace is considered
-production-ready.
+production-ready. The current inspector exposes directional move buttons and
+blocks are keyboard-focusable; dedicated keyboard shortcuts remain future work.
