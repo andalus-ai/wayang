@@ -133,7 +133,7 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
                 children: [
                   Expanded(child: SingleChildScrollView(scrollDirection: Axis.horizontal, child: board)),
                   const SizedBox(height: 10),
-                  SizedBox(height: 150, child: AgentBlueprintInspector(node: _selected)),
+                  SizedBox(height: 150, child: AgentBlueprintInspector(node: _selected, onMove: _moveSelected)),
                 ],
               );
             }
@@ -212,6 +212,18 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
         ),
       ),
     );
+  }
+
+  void _moveSelected(Offset delta) {
+    final id = _selectedId;
+    if (id == null) return;
+    final current = _positions[id] ?? const Offset(365, 32);
+    setState(() {
+      _positions[id] = Offset(
+        (current.dx + delta.dx).clamp(0, _canvasSize.width - _nodeSize.width).toDouble(),
+        (current.dy + delta.dy).clamp(0, _canvasSize.height - _nodeSize.height).toDouble(),
+      );
+    });
   }
 
   Widget _node(AgentBlueprintNode node, BuildContext context) {
