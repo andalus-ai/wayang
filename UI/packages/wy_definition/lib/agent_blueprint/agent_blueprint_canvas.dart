@@ -239,7 +239,6 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
         selected: selected,
         label: '${node.title}. ${node.description}. Drag to rearrange.',
         child: GestureDetector(
-        onTap: () => setState(() => _selectedId = node.id),
         onPanUpdate: (details) {
           setState(() {
             final next = position + details.delta;
@@ -250,7 +249,10 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
             _selectedId = node.id;
           });
         },
-        child: Card(
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: () => setState(() => _selectedId = node.id),
+          child: Card(
           margin: EdgeInsets.zero,
           elevation: selected ? 4 : 1,
           shape: RoundedRectangleBorder(
@@ -283,8 +285,8 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
               ],
             ),
           ),
+          ),
         ),
-      ),
       ),
     );
   }
