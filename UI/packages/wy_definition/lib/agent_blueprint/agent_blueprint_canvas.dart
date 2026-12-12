@@ -89,6 +89,7 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
   }
 
   void _onDocumentChanged() {
+    final selectedBefore = _selected;
     final next = _readNodes();
     final oldIds = _nodes.map((node) => node.id).join('|');
     final nextIds = next.map((node) => node.id).join('|');
@@ -99,7 +100,14 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
         _positions.clear();
         _seedPositions();
       }
-      if (!_nodes.any((node) => node.id == _selectedId)) _selectedId = null;
+      if (selectedBefore?.sourceIndex != null) {
+        final replacement = next.where((node) =>
+            node.kind == selectedBefore!.kind &&
+            node.sourceIndex == selectedBefore.sourceIndex);
+        _selectedId = replacement.isEmpty ? null : replacement.first.id;
+      } else if (!_nodes.any((node) => node.id == _selectedId)) {
+        _selectedId = null;
+      }
     });
   }
 
