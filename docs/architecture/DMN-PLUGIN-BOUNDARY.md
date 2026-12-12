@@ -44,3 +44,16 @@ must not need to know the host's `WayangApiException`.
 
 This staged approach keeps the editor persistence contract small and avoids
 turning the repository port into a generic Studio service locator.
+
+## Catalog boundary
+
+The DMN table picker has a separate `DmnCatalogPort` contract for listing
+decision-table summaries and deleting mutable drafts. Its host-neutral
+`DmnTableSummary` does not expose Studio's generic `DefinitionSummary` or
+`DefinitionKind`. Studio adapts its definition catalog in
+`StudioDmnCatalogAdapter` and registers it at the host composition root.
+The editor's `DmnRepositoryPort` remains focused on one table's load, save,
+validate, and publish lifecycle.
+
+The legacy screen has not yet been switched to these package providers; that
+integration remains a separate migration step.
