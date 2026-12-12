@@ -37,9 +37,9 @@ class JdbcAgentPackageArtifactGcCandidateSourceIT {
         Instant old = Instant.now().minus(Duration.ofDays(10));
         Instant cutoff = Instant.now().minus(Duration.ofDays(2));
 
-        registerAndRetire(catalog, "acme:gc-available-" + suffix, availableDigest, old);
-        registerAndRetire(catalog, "acme:gc-expired-" + suffix, expiredDigest, old);
-        registerAndRetire(catalog, "acme:gc-live-" + suffix, liveDigest, old);
+        registerAndRetire(catalog, "acme:gc-available-" + suffix, availableDigest, old, dataSource);
+        registerAndRetire(catalog, "acme:gc-expired-" + suffix, expiredDigest, old, dataSource);
+        registerAndRetire(catalog, "acme:gc-live-" + suffix, liveDigest, old, dataSource);
 
         // An active coordinate must never be returned, even if lifecycle timestamps are stale.
         var active = new AgentPackageArtifactCatalog.ArtifactReference(
@@ -81,8 +81,8 @@ class JdbcAgentPackageArtifactGcCandidateSourceIT {
         String secondDigest = "6".repeat(64);
         Instant old = Instant.now().minus(Duration.ofDays(10));
         Instant cutoff = Instant.now().minus(Duration.ofDays(2));
-        registerAndRetire(catalog, "acme:gc-limit-a-" + suffix, firstDigest, old);
-        registerAndRetire(catalog, "acme:gc-limit-b-" + suffix, secondDigest, old);
+        registerAndRetire(catalog, "acme:gc-limit-a-" + suffix, firstDigest, old, dataSource);
+        registerAndRetire(catalog, "acme:gc-limit-b-" + suffix, secondDigest, old, dataSource);
 
         var one = source.findCandidates(cutoff, 1);
         assertEquals(1, one.size());
@@ -98,19 +98,11 @@ class JdbcAgentPackageArtifactGcCandidateSourceIT {
     }
 
     private static void registerAndRetire(AgentPackageArtifactCatalog catalog,
-            String packageId, String digest, Instant old) throws Exception {
-        var artifact = new AgentPackageArtifactCatalog.ArtifactReference(packageId, "1.0.0", digest);
-        catalog.register(artifact);
-        assertTrue(catalog.retireUnreferenced(packageId, "1.0.0"));
-        // Move the grace timestamp back for deterministic eligibility without sleeping.
-        // The lifecycle row is digest-scoped and is updated independently of the coordinate.
-        // The DataSource is supplied by the caller through the helper overload below.
-    }
-
-    private static void registerAndRetire(AgentPackageArtifactCatalog catalog,
             String packageId, String digest, Instant old,
             javax.sql.DataSource dataSource) throws Exception {
-        registerAndRetire(catalog, packageId, digest, old);
+        catalog.register(new AgentPackageArtifactCatalog.ArtifactReference(packageId, "1.0.0", digest));
+        assertTrue(catalog.retireUnreferenced(packageId, "1.0.0"));
+        // Backdate the digest-level grace timestamp without sleeping.
         setUnreferencedSince(dataSource, digest, old);
     }
 
