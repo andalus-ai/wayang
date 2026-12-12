@@ -19,6 +19,8 @@ import 'agent_blueprint/agent_blueprint_catalog_model.dart';
 import 'agent_blueprint/agent_blueprint_tool_mutations.dart';
 import 'agent_blueprint/agent_blueprint_agent_mutations.dart';
 import 'agent_blueprint/agent_blueprint_rag_search_config.dart';
+import 'agent_blueprint/agent_blueprint_mcp_config.dart';
+import 'agent_blueprint/agent_blueprint_mcp_inspector.dart';
 
 class DefinitionsScreen extends ConsumerStatefulWidget {
   const DefinitionsScreen({super.key, required this.kind});
@@ -45,6 +47,7 @@ class _DefinitionsScreenState extends ConsumerState<DefinitionsScreen> {
   List<ValidationItem> _items = const [];
   Future<List<AgentBlueprintToolCatalogItem>>? _blueprintToolCatalog;
   Future<List<String>>? _blueprintSkillCatalog;
+  Future<List<AgentBlueprintMcpServer>>? _blueprintMcpServers;
 
   @override
   void initState() {
@@ -145,6 +148,32 @@ class _DefinitionsScreenState extends ConsumerState<DefinitionsScreen> {
       systemPrompt: systemPrompt,
       inputTemplate: inputTemplate,
     )) {
+  Future<List<AgentBlueprintMcpServer>> _loadBlueprintMcpServers() async {
+    final saved = await ref.read(repositoryProvider).listMcpServers();
+    return [
+      for (final server in saved)
+        AgentBlueprintMcpServer(
+          id: server.id,
+          title: server.title,
+          endpoint: server.endpoint,
+          tools: [
+            for (final tool in server.tools)
+              AgentBlueprintMcpTool(
+                name: tool.name,
+                description: tool.description,
+                inputSchema: tool.inputSchema,
+                readOnly: tool.readOnly,
+                destructive: tool.destructive,
+              ),
+          ],
+        ),
+    ];
+  }
+
+  void _updateBlueprintMcpConfig(int index, Map<String, dynamic> config) {
+    final document = tryParseJsonObject(_text.text);
+    if (document == null) return;
+    if (updateBlueprintMcpToolConfig(document, index, config)) {
       _writeBlueprintDocument(document);
     }
   }
@@ -644,6 +673,8 @@ class _DefinitionsScreenState extends ConsumerState<DefinitionsScreen> {
                   onUpdateTool: _updateBlueprintTool,
                   onUpdateToolConfig: _updateBlueprintToolConfig,
                   onUpdateAgent: _updateBlueprintAgentBehavior,
+                  mcpServers: _blueprintMcpServers ??= _loadBlueprintMcpServers(),
+                  onUpdateMcpConfig: _updateBlueprintMcpConfig,
                   onAddSkill: _addBlueprintSkill,
                   onRemoveSkill: _removeBlueprintSkill,
                 )

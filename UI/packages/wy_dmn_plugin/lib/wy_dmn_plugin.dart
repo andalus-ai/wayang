@@ -5,3 +5,4 @@
 /// registration stay behind their own implementation entrypoints.
 export 'dmn.dart';
 export 'dmn_repository.dart';
+export 'dmn_catalog.dart';

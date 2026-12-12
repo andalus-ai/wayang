@@ -4,6 +4,7 @@ import 'agent_blueprint_model.dart';
 import 'agent_blueprint_agent_inspector.dart';
 import 'agent_blueprint_tool_inspector.dart';
 import 'agent_blueprint_rag_search_inspector.dart';
+import 'agent_blueprint_mcp_inspector.dart';
 
 class AgentBlueprintInspector extends StatelessWidget {
   const AgentBlueprintInspector({
@@ -13,6 +14,8 @@ class AgentBlueprintInspector extends StatelessWidget {
     required this.onUpdateTool,
     required this.onUpdateToolConfig,
     required this.onUpdateAgent,
+    required this.mcpServers,
+    required this.onUpdateMcpConfig,
   });
 
   final AgentBlueprintNode? node;
@@ -20,6 +23,8 @@ class AgentBlueprintInspector extends StatelessWidget {
   final AgentBlueprintToolChanged onUpdateTool;
   final AgentBlueprintToolConfigChanged onUpdateToolConfig;
   final AgentBlueprintAgentChanged onUpdateAgent;
+  final Future<List<AgentBlueprintMcpServer>>? mcpServers;
+  final AgentBlueprintMcpConfigChanged onUpdateMcpConfig;
 
   @override
   Widget build(BuildContext context) {
@@ -65,6 +70,14 @@ class AgentBlueprintInspector extends StatelessWidget {
                         node: selected,
                         onChanged: onUpdateTool,
                       ),
+                      if (selected.toolType == 'mcp') ...[
+                        const Divider(height: 20),
+                        AgentBlueprintMcpInspector(
+                          node: selected,
+                          servers: mcpServers,
+                          onChanged: onUpdateMcpConfig,
+                        ),
+                      ],
                       if (selected.toolType == 'rag-search') ...[
                         const Divider(height: 20),
                         AgentBlueprintRagSearchInspector(
