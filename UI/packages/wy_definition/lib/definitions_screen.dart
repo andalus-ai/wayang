@@ -85,11 +85,12 @@ class _DefinitionsScreenState extends ConsumerState<DefinitionsScreen> {
   }
 
   Future<void> _addBlueprintTool(String type) async {
-    final document = tryParseJsonObject(_text.text);
-    if (document == null) return;
     try {
       final types = await ref.read(toolTypesProvider.future);
       final selected = types.firstWhere((entry) => entry.type == type);
+      // Re-read after the asynchronous catalog lookup so newer edits are never overwritten.
+      final document = tryParseJsonObject(_text.text);
+      if (document == null) return;
       final current = readTools(document);
       final added = uniqueTool(selected.toTool(), current);
       _writeBlueprintDocument(withTools(document, [...current, added]));
