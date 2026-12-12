@@ -16,7 +16,7 @@ import tech.kayys.gamelan.engine.workflow.WorkflowRunManager;
  * After a restart of an embedded engine (one process), every node attempt still {@code RUNNING} belongs to the process that died: its executor
  * call, and with it a parked wait for a person, a timer or a message, is gone, and nothing in Gamelan hands it out again. This reports each of
  * them to the engine as {@link WorkflowRun#EXECUTOR_INTERRUPTED}, which the engine retries at once whatever the node's retry policy says, so the
- * node runs again and recreates its wait (a person gets a new ticket with a new token).
+ * node runs again and asks for its wait again (with a durable wait registry it gets its old ticket and token back; with an in-memory one the person gets a new ticket).
  *
  * <p>
  * Only sound where this process is the only one working on the runs, i.e. the embedded profile and only before the release accepts new runs.
