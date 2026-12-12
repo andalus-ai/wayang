@@ -7,7 +7,7 @@ import tech.kayys.gamelan.sdk.executor.core.Executor;
 /** Gamelan executor `wayang-human`: Human tasks (forms, approvals). */
 @ApplicationScoped
 @LookupIfProperty(name = "wayang.worker.human.enabled", stringValue = "true", lookupIfMissing = true)
-@Executor(executorType = "wayang-human", supportedNodeTypes = { "TASK" }, maxConcurrentTasks = 50,
+@Executor(executorType = "wayang-human", maxConcurrentTasks = 50,
         description = "Human tasks (forms, approvals)")
 public class WayangHumanExecutor extends WayangNodeExecutor {
 }
