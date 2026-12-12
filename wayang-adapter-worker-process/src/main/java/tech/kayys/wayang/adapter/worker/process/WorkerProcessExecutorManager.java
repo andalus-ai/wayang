@@ -47,15 +47,16 @@ public final class WorkerProcessExecutorManager implements AutoCloseable {
             Collection<WorkerProcessExecutorDefinition> definitions)
             throws IOException, InterruptedException {
         Objects.requireNonNull(definitions, "definitions");
-        if (definitions.isEmpty()) {
+        List<WorkerProcessExecutorDefinition> requested = List.copyOf(definitions);
+        if (requested.isEmpty()) {
             return new WorkerProcessExecutorManager(List.of(), List.of());
         }
-        if (definitions.size() > MAX_WORKERS) {
+        if (requested.size() > MAX_WORKERS) {
             throw new IllegalArgumentException("Worker process count exceeds " + MAX_WORKERS);
         }
 
         Set<String> componentIds = new HashSet<>();
-        for (WorkerProcessExecutorDefinition definition : definitions) {
+        for (WorkerProcessExecutorDefinition definition : requested) {
             Objects.requireNonNull(definition, "definition");
             String componentId = definition.componentBinding().componentId();
             if (!componentIds.add(componentId)) {
