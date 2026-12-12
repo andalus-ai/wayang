@@ -128,3 +128,8 @@ The JDBC `InstalledAgentStore` now maintains artifact references in the same Pos
 - The in-memory store remains a lightweight implementation and does not participate in the JDBC artifact ledger.
 
 This integration does not install artifact bytes or implicitly trust package coordinates. The artifact must already have been verified and registered by the artifact repository workflow. It also does not yet wire release locks, catalog publication or deployment lifecycle references.
+
+
+## Publication and garbage-collection coordination
+
+The storage-first/catalog-second publication sequence has a race with digest garbage collection. The required catalog-first reservation protocol, fencing, lease recovery and test matrix are defined in [Agent Package Publication and Garbage-Collection Coordination](AGENT-PACKAGE-PUBLICATION-GC-COORDINATION.md). Automatic deletion must remain disabled until that protocol is implemented and validated.

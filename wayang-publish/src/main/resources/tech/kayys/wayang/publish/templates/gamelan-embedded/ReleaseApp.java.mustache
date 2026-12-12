@@ -10,11 +10,14 @@ import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+import tech.kayys.gamelan.engine.repository.WorkflowRunRepository;
 import tech.kayys.gamelan.engine.workflow.WorkflowDefinitionService;
 import tech.kayys.gamelan.engine.workflow.WorkflowRunManager;
 import tech.kayys.wayang.adapter.gamelan.ContextLoaderEngine;
 import tech.kayys.wayang.adapter.gamelan.GamelanClients;
 import tech.kayys.wayang.adapter.gamelan.GamelanReleaseEngine;
+import tech.kayys.wayang.adapter.gamelan.InterruptedRuns;
+import tech.kayys.wayang.adapter.gamelan.WaitDurability;
 import tech.kayys.wayang.adapter.gamelan.WayangRuntime;
 import tech.kayys.wayang.embed.Cli;
 import tech.kayys.wayang.embed.HttpService;
@@ -42,6 +45,9 @@ public class ReleaseApp {
     WorkflowRunManager runManager;
 
     @Inject
+    WorkflowRunRepository runRepository;
+
+    @Inject
     WorkflowDefinitionService definitions;
 
     private GamelanClients clients;
@@ -55,6 +61,10 @@ public class ReleaseApp {
         clients = GamelanClients.local(runManager, definitions, Duration.ofSeconds(30));
         var engine = new GamelanReleaseEngine(wiring.bundle(), wiring.definitions(), clients.apply(ReleaseEngine.TENANT), runtime,
                 wiring.secrets(), Clock.systemUTC()).withCollectSweeping(wiring.aggregationStore());
+        if (WaitDurability.parse(env.apply(WaitDurability.ENV)) == WaitDurability.REDISPATCH) {
+            // a restart left node attempts RUNNING that nobody works on (a parked wait lived in the old process): hand them back before the first run
+            engine.beforeReady(() -> InterruptedRuns.handBack(runRepository, runManager, Duration.ofSeconds(30)));
+        }
         // The HTTP service and the triggers call the engine from threads Quarkus did not create; the embedded Gamelan reads its configuration through
         // the context class loader, so every call carries the loader this application was started with
         ReleaseEngine pinned = ContextLoaderEngine.pin(engine, Thread.currentThread().getContextClassLoader());
