@@ -1,23 +1,23 @@
+import 'dart:convert';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../wds_bpmn/core/theme.dart';
-import '../../wds_bpmn/data/api_client.dart' show errText;
-import '../../wds_bpmn/data/test_run.dart';
-import '../../wds_bpmn/providers/app_providers.dart';
-import 'widgets/debug_panel.dart';
+import 'bpmn_debug.dart';
+import 'provider/bpmn_debug_provider.dart';
+import 'provider/debug_provider.dart';
 
-/// Asks for the input and mocks of a test run, runs it on the server and opens the result in the debug dock. Returns whether a run
-/// was shown.
+/// Opens the BPMN draft simulation dialog. The host supplies execution through
+/// [BpmnDebugPort]; the plugin never calls a host repository or API client.
 Future<bool> showTestRunDialog(
   BuildContext context, {
   required String processId,
 }) async {
-  final ok = await showDialog<bool>(
-    context: context,
-    builder: (_) => _TestRunDialog(processId: processId),
-  );
-  return ok == true;
+  return await showDialog<bool>(
+        context: context,
+        builder: (_) => _TestRunDialog(processId: processId),
+      ) ==
+      true;
 }
 
 class _TestRunDialog extends ConsumerStatefulWidget {
@@ -43,38 +43,52 @@ class _TestRunDialogState extends ConsumerState<_TestRunDialog> {
     super.dispose();
   }
 
+  Map<String, dynamic>? _parseObject(String source, {bool optional = false}) {
+    if (source.trim().isEmpty && optional) return <String, dynamic>{};
+    try {
+      final decoded = jsonDecode(source);
+      if (decoded is Map) return Map<String, dynamic>.from(decoded);
+      return null;
+    } on FormatException {
+      return null;
+    } on TypeError {
+      return null;
+    }
+  }
+
   Future<void> _run() async {
-    final input = parseJsonObject(_input.text);
-    final connectors = parseJsonObject(_connectors.text);
-    final waits = parseJsonObject(_waits.text);
+    final input = _parseObject(_input.text);
+    final connectors = _parseObject(_connectors.text, optional: true);
+    final waits = _parseObject(_waits.text, optional: true);
     setState(() {
-      _inputError = input.error;
-      _connectorsError = connectors.error;
-      _waitsError = waits.error;
+      _inputError = input == null ? 'Not valid JSON object' : null;
+      _connectorsError =
+          connectors == null ? 'Not valid JSON object' : null;
+      _waitsError = waits == null ? 'Not valid JSON object' : null;
       _failure = null;
     });
-    if (input.error != null || connectors.error != null || waits.error != null)
-      return;
+    if (input == null || connectors == null || waits == null) return;
+
     setState(() => _busy = true);
     try {
-      final result = await ref
-          .read(repositoryProvider)
-          .testRun(
-            testRunBody(
+      final result = await ref.read(bpmnDebugPortProvider).testRun(
+            BpmnTestRunRequest(
               processId: widget.processId,
-              input: input.value!,
-              connectors: connectors.value!,
-              waits: waits.value!,
+              input: input,
+              connectors: connectors,
+              waits: waits,
             ),
           );
       ref.read(bpmnTestRunProvider.notifier).state = result;
       ref.read(bpmnDebugOpenProvider.notifier).state = true;
       if (mounted) Navigator.of(context).pop(true);
-    } catch (e) {
+    } catch (error) {
       if (mounted) {
         setState(() {
           _busy = false;
-          _failure = errText(e);
+          _failure = error is BpmnDebugException
+              ? error.message
+              : error.toString();
         });
       }
     }
@@ -84,25 +98,26 @@ class _TestRunDialogState extends ConsumerState<_TestRunDialog> {
     String key,
     String label,
     String hint,
-    TextEditingController c,
+    TextEditingController controller,
     String? error, {
     int lines = 3,
-  }) => Padding(
-    padding: const EdgeInsets.only(top: 12),
-    child: TextField(
-      key: ValueKey(key),
-      controller: c,
-      minLines: lines,
-      maxLines: 8,
-      style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
-      decoration: InputDecoration(
-        labelText: label,
-        hintText: hint,
-        errorText: error,
-        border: const OutlineInputBorder(),
-      ),
-    ),
-  );
+  }) =>
+      Padding(
+        padding: const EdgeInsets.only(top: 12),
+        child: TextField(
+          key: ValueKey(key),
+          controller: controller,
+          minLines: lines,
+          maxLines: 8,
+          style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+          decoration: InputDecoration(
+            labelText: label,
+            hintText: hint,
+            errorText: error,
+            border: const OutlineInputBorder(),
+          ),
+        ),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -116,40 +131,25 @@ class _TestRunDialogState extends ConsumerState<_TestRunDialog> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const Text(
-                'Runs the saved draft with every connector and agent replaced by a mock: nothing is sent, stored or charged, and no secret is '
-                'read. Unsaved changes are saved first. It checks routing, conditions and mappings, not that a real connector or credential works.',
+                'Runs the saved draft with every connector and agent replaced by a mock: nothing is sent, stored or charged, and no secret is read. Unsaved changes are saved first. It checks routing, conditions and mappings, not that a real connector or credential works.',
                 style: TextStyle(fontSize: 12.5),
               ),
-              _field(
-                'test-run-input',
-                'Input (JSON object)',
-                '{"amount": 1200}',
-                _input,
-                _inputError,
-              ),
-              _field(
-                'test-run-connectors',
-                'Connector responses (optional)',
-                '{"slack": {"ok": true}}',
-                _connectors,
-                _connectorsError,
-                lines: 2,
-              ),
-              _field(
-                'test-run-waits',
-                'Outputs for human tasks and waits, by node id (optional)',
-                '{"approve": {"approved": true}}',
-                _waits,
-                _waitsError,
-                lines: 2,
-              ),
+              _field('test-run-input', 'Input (JSON object)',
+                  '{"amount": 1200}', _input, _inputError),
+              _field('test-run-connectors', 'Connector responses (optional)',
+                  '{"slack": {"ok": true}}', _connectors, _connectorsError,
+                  lines: 2),
+              _field('test-run-waits',
+                  'Outputs for human tasks and waits, by node id (optional)',
+                  '{"approve": {"approved": true}}', _waits, _waitsError,
+                  lines: 2),
               if (_failure != null)
                 Padding(
                   padding: const EdgeInsets.only(top: 10),
                   child: Text(
                     _failure!,
                     style: const TextStyle(
-                      color: AppColors.danger,
+                      color: Color(0xFFB42318),
                       fontSize: 12.5,
                     ),
                   ),
