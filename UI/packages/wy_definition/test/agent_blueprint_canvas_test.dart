@@ -11,7 +11,15 @@ void main() {
         'id': 'support',
         'name': 'Support agent',
         'model': 'provider/model',
-        'tools': [{'name': 'lookup'}],
+        'tools': [
+          {
+            'name': 'lookup',
+            'type': 'http',
+            'description': 'Find an order',
+            'needsApproval': true,
+            'config': {'apiKey': 'must-not-be-rendered'},
+          },
+        ],
         'skills': ['refund-policy'],
       }),
     );
@@ -36,7 +44,13 @@ void main() {
     expect(find.text('Agent Blueprint'), findsOneWidget);
     expect(find.text('Support agent'), findsOneWidget);
     expect(find.text('provider/model'), findsOneWidget);
-    expect(find.text('1 tool reference'), findsOneWidget);
+    expect(find.text('lookup'), findsOneWidget);
+    expect(find.text('refund-policy'), findsOneWidget);
+    expect(find.textContaining('must-not-be-rendered'), findsNothing);
+
+    await tester.tap(find.text('lookup'));
+    await tester.pumpAndSettle();
+    expect(find.text('http · Find an order · Human approval required'), findsOneWidget);
 
     await tester.tap(find.text('provider/model'));
     await tester.pumpAndSettle();

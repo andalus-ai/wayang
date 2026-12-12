@@ -19,8 +19,17 @@ class AgentBlueprintCanvas extends StatefulWidget {
 }
 
 class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
-  static const _canvasSize = Size(920, 620);
+  static const _canvasWidth = 920.0;
   static const _nodeSize = Size(190, 92);
+
+  double get _canvasHeight {
+    final tools = _nodes.where((node) => node.kind == AgentBlueprintNodeKind.tool).length;
+    final skills = _nodes.where((node) => node.kind == AgentBlueprintNodeKind.skill).length;
+    final runtimeTop = 390 + (tools > skills ? tools : skills) * 108.0;
+    return runtimeTop + 150 > 620 ? runtimeTop + 150 : 620;
+  }
+
+  Size get _canvasSize => Size(_canvasWidth, _canvasHeight);
   late List<AgentBlueprintNode> _nodes;
   final Map<String, Offset> _positions = {};
   String? _selectedId;
@@ -75,15 +84,21 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
   }
 
   void _seedPositions() {
-    const defaults = <String, Offset>{
-      'agent': Offset(365, 32),
-      'model': Offset(40, 180),
-      'tools': Offset(680, 180),
-      'skills': Offset(365, 390),
-      'runtime': Offset(680, 390),
-    };
+    var toolIndex = 0;
+    var skillIndex = 0;
+    final toolCount = _nodes.where((node) => node.kind == AgentBlueprintNodeKind.tool).length;
+    final skillCount = _nodes.where((node) => node.kind == AgentBlueprintNodeKind.skill).length;
+    final trustTop = 390 + (toolCount > skillCount ? toolCount : skillCount) * 108.0;
+
     for (final node in _nodes) {
-      _positions.putIfAbsent(node.id, () => defaults[node.id] ?? const Offset(365, 280));
+      final position = switch (node.kind) {
+        AgentBlueprintNodeKind.agent => const Offset(365, 32),
+        AgentBlueprintNodeKind.model => const Offset(40, 180),
+        AgentBlueprintNodeKind.tool => Offset(680, 170 + toolIndex++ * 108.0),
+        AgentBlueprintNodeKind.skill => Offset(365, 360 + skillIndex++ * 108.0),
+        AgentBlueprintNodeKind.runtime => Offset(680, trustTop + 8),
+      };
+      _positions.putIfAbsent(node.id, () => position);
     }
   }
 
@@ -206,13 +221,17 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
   }
 
   Widget _zone(AgentBlueprintZone zone, BuildContext context) {
+    final toolCount = _nodes.where((node) => node.kind == AgentBlueprintNodeKind.tool).length;
+    final skillCount = _nodes.where((node) => node.kind == AgentBlueprintNodeKind.skill).length;
+    final capabilityRows = toolCount > skillCount ? toolCount : skillCount;
+    final trustTop = 390 + capabilityRows * 108.0;
     final rects = <AgentBlueprintZone, Rect>{
       AgentBlueprintZone.identity: const Rect.fromLTWH(330, 12, 260, 132),
       AgentBlueprintZone.reasoning: const Rect.fromLTWH(18, 150, 260, 150),
       AgentBlueprintZone.knowledge: const Rect.fromLTWH(18, 340, 260, 150),
-      AgentBlueprintZone.actions: const Rect.fromLTWH(642, 150, 260, 150),
-      AgentBlueprintZone.skills: const Rect.fromLTWH(330, 340, 260, 150),
-      AgentBlueprintZone.trust: const Rect.fromLTWH(642, 340, 260, 170),
+      AgentBlueprintZone.actions: Rect.fromLTWH(642, 150, 260, toolCount == 0 ? 150 : toolCount * 108.0 + 24),
+      AgentBlueprintZone.skills: Rect.fromLTWH(330, 340, 260, skillCount == 0 ? 150 : skillCount * 108.0 + 24),
+      AgentBlueprintZone.trust: Rect.fromLTWH(642, trustTop, 260, 150),
     };
     final rect = rects[zone]!;
     final color = Theme.of(context).colorScheme;
@@ -317,8 +336,8 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
   IconData _iconFor(AgentBlueprintNodeKind kind) => switch (kind) {
         AgentBlueprintNodeKind.agent => Icons.hub_outlined,
         AgentBlueprintNodeKind.model => Icons.psychology_outlined,
-        AgentBlueprintNodeKind.tools => Icons.extension_outlined,
-        AgentBlueprintNodeKind.skills => Icons.auto_awesome_outlined,
+        AgentBlueprintNodeKind.tool => Icons.extension_outlined,
+        AgentBlueprintNodeKind.skill => Icons.auto_awesome_outlined,
         AgentBlueprintNodeKind.runtime => Icons.tune_rounded,
       };
 }

@@ -515,3 +515,20 @@ canvas manipulation and cross-workspace editing parity remain subsequent
 increments. Blocks can be selected by keyboard and moved with the inspector's
 directional buttons; pointer dragging is not the only movement path. The canvas must
 not imply authorization, connection health or execution order.
+
+
+## AB2.2 Individual capability blocks
+
+Agent Blueprint now projects each configured tool reference and each published
+skill reference as its own block rather than collapsing them into aggregate
+counts. Tool blocks show only the configured name, connector type, description
+and whether human approval is required. Arbitrary tool config is deliberately
+not copied into the canvas or inspector, since it may contain sensitive values
+or secret references.
+
+The projection is still read-only and schema-conservative. It does not add,
+remove, authorize or connect capabilities. The existing Basic editor remains
+the supported authoring path for adding tools from the connector-type catalog
+and attaching published skills. Visual catalog insertion is a separate follow-up
+that must reuse the existing catalog/provider contracts and preserve the
+canonical agent definition.
