@@ -28,6 +28,9 @@ void main() {
     expect(nodes[5].sourceIndex, 1);
     expect(nodes[2].title, 'lookup');
     expect(nodes[2].description, 'http · Find an order · Human approval required');
+    expect(nodes[2].toolType, 'http');
+    expect(nodes[2].toolDescription, 'Find an order');
+    expect(nodes[2].needsApproval, isTrue);
     expect(nodes[3].title, 'notify');
     expect(nodes[4].kind, AgentBlueprintNodeKind.skill);
     expect(nodes.last.kind, AgentBlueprintNodeKind.runtime);
