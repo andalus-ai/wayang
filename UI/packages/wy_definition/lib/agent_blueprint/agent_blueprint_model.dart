@@ -60,7 +60,7 @@ List<AgentBlueprintNode> agentBlueprintNodes(Map<String, dynamic> document) {
     var toolIndex = 0;
     for (final raw in tools) {
       if (raw is! Map) continue;
-      final name = _text(raw['name']) ?? 'Tool ${index + 1}';
+      final name = _text(raw['name']) ?? 'Tool ${toolIndex + 1}';
       final type = _text(raw['type']);
       final description = _text(raw['description']);
       final approval = raw['needsApproval'] == true;
