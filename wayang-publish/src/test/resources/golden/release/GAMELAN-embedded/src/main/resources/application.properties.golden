@@ -39,6 +39,10 @@ gamelan.recovery.distributed-lease.renew-interval=0s
 gamelan.scheduler.mode=local
 gamelan.event.publisher.family=local
 quarkus.arc.selected-alternatives=
+# Gamelan has two orchestrators that both react to a run update: the engine's (dispatches the node to the executors)
+# and the portable core one behind this consumer. The core one cannot dispatch here ("ExecutorDispatcher is not
+# available"), so whichever got there first failed the node. Leave the engine orchestrator as the only driver.
+quarkus.arc.exclude-types=tech.kayys.gamelan.runtime.workflow.WorkflowRunUpdateEventConsumer
 gamelan.runtime.capabilities.contract=offline-agent
 gamelan.runtime.capabilities.cache-ttl=0s
 gamelan.runtime.capabilities.startup-validation.mode=fail
