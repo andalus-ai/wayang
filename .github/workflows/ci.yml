@@ -151,7 +151,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: andalus-ai/wayang-core
-          ref: feat/worker-process-cancellation
+          ref: 14763d004ce08fbc4a321d31ee50778e5b19a718
           path: deps/wayang-core
       - name: Install Wayang Core model and worker process transport
         run: mvn -B -q -f deps/wayang-core/pom.xml install -DskipTests -pl wayang-core-model,wayang-worker-process -am
