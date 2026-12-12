@@ -61,8 +61,8 @@ List<AgentBlueprintNode> agentBlueprintNodes(Map<String, dynamic> document) {
       agentPersona: document['options'] is Map && (document['options'] as Map)['persona'] is Map
           ? _copyJsonMap((document['options'] as Map)['persona'] as Map)
           : const {},
-      systemPrompt: _text(document['systemPrompt']) ?? '',
-      inputTemplate: _text(document['inputTemplate']) ?? '',
+      systemPrompt: document['systemPrompt'] is String ? document['systemPrompt'] as String : '',
+      inputTemplate: document['inputTemplate'] is String ? document['inputTemplate'] as String : '',
     ),
   ];
 
