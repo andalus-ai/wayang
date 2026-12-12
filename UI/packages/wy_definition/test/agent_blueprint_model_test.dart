@@ -7,17 +7,25 @@ void main() {
       'id': 'support',
       'name': 'Support assistant',
       'model': 'provider/model',
-      'tools': [{'name': 'lookup'}],
+      'tools': [
+        {'name': 'lookup', 'type': 'http', 'description': 'Find an order', 'needsApproval': true},
+        {'name': 'notify', 'type': 'mcp'},
+      ],
       'skills': ['refund-policy', 'tone'],
       'maxSteps': 12,
       'unknownFutureField': {'keep': true},
     });
 
     expect(nodes.map((node) => node.id), [
-      'agent', 'model', 'tools', 'skills', 'runtime',
+      'agent', 'model', 'tool:0:lookup', 'tool:1:notify',
+      'skill:0:refund-policy', 'skill:1:tone', 'runtime',
     ]);
     expect(nodes.first.title, 'Support assistant');
     expect(nodes.first.zone, AgentBlueprintZone.identity);
+    expect(nodes[2].title, 'lookup');
+    expect(nodes[2].description, 'http · Find an order · Human approval required');
+    expect(nodes[3].title, 'notify');
+    expect(nodes[4].kind, AgentBlueprintNodeKind.skill);
     expect(nodes.last.kind, AgentBlueprintNodeKind.runtime);
   });
 
