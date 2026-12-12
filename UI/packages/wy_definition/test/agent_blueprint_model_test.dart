@@ -7,7 +7,6 @@ void main() {
       'id': 'support',
       'name': 'Support assistant',
       'model': 'provider/model',
-      'name': 'Support assistant',
       'options': {
         'persona': {
           'role': 'Support agent',
