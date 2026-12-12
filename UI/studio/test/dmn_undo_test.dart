@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wayang_studio/features/api/api_client.dart';
 import 'package:wayang_studio/features/studio/wayang_repository.dart';
-import '../../packages/wds_dmn/lib/dmn.dart';
-import 'package:wayang_studio/providers/dmn_provider.dart';
+import 'package:wy_dmn_plugin/dmn.dart';
+import 'package:wy_dmn_plugin/provider/dmn_provider.dart';
 
 DmnDecisionTable _table() => const DmnDecisionTable(
       id: 't',

@@ -1,6 +1,7 @@
-/// Public model API for the Wayang DMN decision-table plugin.
+/// Public model and persistence contracts for the Wayang DMN plugin.
 ///
-/// These immutable contracts are shared by the Studio editor, import/export
-/// paths, and integration tests. UI screens and host plugin registration stay
-/// behind their own implementation entrypoints.
+/// These immutable contracts are shared by the Studio editor, host adapters,
+/// import/export paths, and integration tests. UI screens and host plugin
+/// registration stay behind their own implementation entrypoints.
 export 'dmn.dart';
+export 'dmn_repository.dart';

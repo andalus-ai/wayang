@@ -3,12 +3,10 @@ import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../wds_bpmn/core/theme.dart';
-import '../../wds_bpmn/design_system/wds.dart';
-import '../../wds_bpmn/data/api_client.dart';
-import '../../wds_bpmn/data/node_test_model.dart';
-import '../../wds_bpmn/providers/app_providers.dart';
-import '../../wds_bpmn/providers/node_test_provider.dart';
+import 'package:wy_core/theme/theme.dart';
+import 'package:wds/wds.dart' show WdsPanelSectionLabel;
+
+import 'bpmn_node_test.dart';
 
 const _mono = TextStyle(fontFamily: 'monospace', fontSize: 11.5);
 
@@ -74,27 +72,29 @@ class _NodeTestSectionState extends ConsumerState<NodeTestSection> {
     });
     try {
       final out = await ref
-          .read(repositoryProvider)
-          .testConnector(testRequest(widget.props, inputs, confirmed: true));
+          .read(bpmnNodeTestPortProvider)
+          .testNode(
+            bpmnNodeTestRequest(widget.props, inputs, confirmed: true),
+          );
       if (!mounted) return;
       ref.read(lastNodeTestOutputProvider(widget.nodeId).notifier).state =
-          out['output'];
+          out.output;
       setState(() {
         _busy = false;
-        _output = const JsonEncoder.withIndent('  ').convert(out['output']);
+        _output = const JsonEncoder.withIndent('  ').convert(out.output);
       });
     } catch (e) {
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _error = errText(e);
+        _error = e is BpmnNodeTestException ? e.message : '$e';
       });
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    if (!canTestNode(widget.props)) return const SizedBox.shrink();
+    if (!canTestBpmnNode(widget.props)) return const SizedBox.shrink();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
