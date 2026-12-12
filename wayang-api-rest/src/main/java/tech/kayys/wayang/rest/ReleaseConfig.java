@@ -36,6 +36,9 @@ public class ReleaseConfig {
     /** Separate quarantine directory; keep it on the same filesystem as archiveDirectory for hard-link moves. */
     @ConfigProperty(name = "wayang.release.archive-quarantine-directory", defaultValue = "./data/wayang/releases-quarantine")
     String archiveQuarantineDirectory;
+    /** Minimum post-retirement retention before an operator may release a release-owner archive reference. */
+    @ConfigProperty(name = "wayang.release.archive-owner-minimum-retention-days", defaultValue = "30")
+    long archiveOwnerMinimumRetentionDays;
 
     /** Ed25519 release signing: PKCS#8 private key and X.509 public key files (PEM or base64). Files only, never inline in configuration. */
     @ConfigProperty(name = "wayang.release.signing-private-key-file")
