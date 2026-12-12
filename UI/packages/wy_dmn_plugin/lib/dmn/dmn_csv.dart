@@ -1,4 +1,4 @@
-import '../../../wds_dmn/lib/dmn.dart';
+import '../dmn.dart';
 
 const int csvMaxRows = 500;
 const int csvMaxChars = 200000;
