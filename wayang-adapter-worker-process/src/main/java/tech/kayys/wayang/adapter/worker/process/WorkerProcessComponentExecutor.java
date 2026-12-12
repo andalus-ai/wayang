@@ -99,8 +99,13 @@ public final class WorkerProcessComponentExecutor implements ComponentExecutor, 
                     workerIdempotent, session.invocationTimeout());
             WorkerProcessInvocationResult result = invoker.invoke(session, binding.expectation(), requestJson);
             if (result.succeeded()) {
-                return new ComponentExecutionResult.Completed(
-                        WorkerProcessValueCodec.decodeOutputs(mapper, result.responseJson()));
+                try {
+                    return new ComponentExecutionResult.Completed(
+                            WorkerProcessValueCodec.decodeOutputs(mapper, result.responseJson()));
+                } catch (IOException unsupportedOutput) {
+                    return new ComponentExecutionResult.Failed(
+                            "Worker completed but its outputs could not be consumed by this adapter", false);
+                }
             }
             if (REQUEST_REJECTIONS.contains(result.errorCode())) {
                 return new ComponentExecutionResult.Rejected(result.errorCode(), result.errorMessage());
@@ -109,12 +114,13 @@ public final class WorkerProcessComponentExecutor implements ComponentExecutor, 
                     && request.metadata().idempotencyKey() != null
                     && !request.metadata().idempotencyKey().isBlank();
             return new ComponentExecutionResult.Failed(
-                    "[" + result.errorCode() + "] " + result.errorMessage(), retrySafe);
+                    "Worker reported terminal failure [" + result.errorCode() + "]", retrySafe);
         } catch (WorkerProcessInvocationException failure) {
             return new ComponentExecutionResult.Failed(
                     "Worker invocation outcome is unknown; automatic retry suppressed", false);
         } catch (WorkerProcessProtocolException | IllegalArgumentException failure) {
-            return new ComponentExecutionResult.Rejected("WORKER_REQUEST_REJECTED", safeMessage(failure));
+            return new ComponentExecutionResult.Rejected("WORKER_REQUEST_REJECTED",
+                    "Worker request did not satisfy the local protocol contract");
         } catch (IOException failure) {
             return new ComponentExecutionResult.Failed(
                     "Worker transport failed; automatic retry suppressed", false);
@@ -122,11 +128,6 @@ public final class WorkerProcessComponentExecutor implements ComponentExecutor, 
             return new ComponentExecutionResult.Failed(
                     "Worker result could not be mapped: " + failure.getClass().getSimpleName(), false);
         }
-    }
-
-    private static String safeMessage(Exception failure) {
-        String message = failure.getMessage();
-        return message == null || message.isBlank() ? "Worker request was rejected" : message;
     }
 
     /** Closes the worker process owned by this component executor. */
