@@ -114,6 +114,7 @@ class _DefinitionsScreenState extends ConsumerState<DefinitionsScreen> {
       _writeBlueprintDocument(document);
     }
   }
+
   void _removeBlueprintTool(int index) {
     final document = tryParseJsonObject(_text.text);
     if (document == null) return;
@@ -121,6 +122,7 @@ class _DefinitionsScreenState extends ConsumerState<DefinitionsScreen> {
       _writeBlueprintDocument(document);
     }
   }
+
   void _addBlueprintSkill(String id) {
     final document = tryParseJsonObject(_text.text);
     if (document == null) return;
