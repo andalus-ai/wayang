@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:wayang_studio/features/api/api_client.dart';
-import 'package:wayang_studio/features/studio/wayang_repository.dart';
 import 'package:wy_dmn_plugin/dmn.dart';
-import 'package:wy_dmn_plugin/provider/dmn_provider.dart';
+import 'package:wy_dmn_plugin/dmn_controller.dart';
+
+import 'support/fake_dmn_repository.dart';
 
 DmnDecisionTable _table() => const DmnDecisionTable(
       id: 't',
@@ -21,8 +21,7 @@ DmnDecisionTable _table() => const DmnDecisionTable(
 (DmnController, void Function(Duration)) _controller() {
   var t = DateTime(2026, 1, 1);
   final c = DmnController(
-      WayangRepository(
-          ApiClient(const ApiConfig(baseUrl: 'http://127.0.0.1:1'))),
+      FakeDmnRepository(),
       '',
       now: () => t);
   c.seed(_table());

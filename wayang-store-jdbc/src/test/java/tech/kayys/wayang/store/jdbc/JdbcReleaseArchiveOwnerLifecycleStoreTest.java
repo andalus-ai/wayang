@@ -9,6 +9,10 @@ import java.time.Instant;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
 import org.junit.jupiter.api.Test;
 
@@ -105,6 +109,60 @@ class JdbcReleaseArchiveOwnerLifecycleStoreTest {
             event.setString(1, ownerId); event.setString(2, archiveDigest);
             try (var rs = reference.executeQuery()) { assertTrue(rs.next()); assertEquals(0, rs.getInt(1)); }
             try (var rs = event.executeQuery()) { assertTrue(rs.next()); assertEquals(1, rs.getInt(1)); }
+        }
+    }
+
+    @Test
+    void ownerReferenceReleaseAndGcClaimSerializeOnTheArchiveObject() throws Exception {
+        var ds = dataSource();
+        if (ds == null) return;
+        JdbcSchema.apply(ds);
+
+        String suffix = UUID.randomUUID().toString();
+        String releaseId = "owner-gc-race-" + suffix;
+        String archiveDigest = digest(suffix);
+        var record = new ReleaseRecord("tenant-owner-race", "project-owner-race", releaseId,
+                "owner-gc-race", "1.0.0", "c".repeat(64), archiveDigest, null, "d".repeat(64),
+                null, null, null, "release-author", CREATED);
+        var releases = new JdbcReleaseRecordStore(ds);
+        releases.save(record, List.of());
+        Instant retiredAt = CREATED.plus(Duration.ofDays(1));
+        assertTrue(releases.retire(record.tenantId(), record.projectId(), releaseId,
+                "release-operator", retiredAt).isPresent());
+
+        var lifecycle = new JdbcReleaseArchiveOwnerLifecycleStore(ds,
+                new JdbcReleaseArchiveOwnerLifecycleStore.Policy(Duration.ofDays(30)));
+        var gc = new JdbcReleaseArchiveGcStore(ds);
+        Instant transitionAt = Instant.parse("2026-12-12T00:00:00Z");
+        Instant graceCutoff = Instant.parse("2026-12-01T00:00:00Z");
+        var start = new CountDownLatch(1);
+
+        try (ExecutorService executor = Executors.newFixedThreadPool(2)) {
+            Future<JdbcReleaseArchiveOwnerLifecycleStore.Result> release = executor.submit(() -> {
+                start.await();
+                return lifecycle.releaseRetiredReleaseReference(record.tenantId(), record.projectId(),
+                        releaseId, "archive-operator", "concurrent lifecycle test", transitionAt);
+            });
+            Future<java.util.Optional<JdbcReleaseArchiveGcStore.Claim>> claim = executor.submit(() -> {
+                start.await();
+                return gc.claim(archiveDigest, graceCutoff, "gc-race-operator", transitionAt);
+            });
+
+            start.countDown();
+            var releaseResult = release.get();
+            boolean referenceReleased = releaseResult.outcome()
+                    == JdbcReleaseArchiveOwnerLifecycleStore.Outcome.RELEASED;
+            boolean claimCreated = claim.get().isPresent();
+
+            assertNotEquals(referenceReleased, claimCreated,
+                    "exactly one transition must win: owner release or GC claim");
+            if (claimCreated) {
+                assertEquals(JdbcReleaseArchiveOwnerLifecycleStore.Outcome.CLAIM_ALREADY_EXISTS,
+                        releaseResult.outcome());
+            } else {
+                assertEquals(JdbcReleaseArchiveOwnerLifecycleStore.Outcome.RELEASED,
+                        releaseResult.outcome());
+            }
         }
     }
 

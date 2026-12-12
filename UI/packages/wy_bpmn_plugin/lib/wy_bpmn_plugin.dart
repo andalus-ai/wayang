@@ -7,3 +7,6 @@ export 'bpmn.dart';
 export 'bpmn_repository.dart';
 export 'bpmn_debug.dart';
 export 'bpmn_node_test.dart';
+
+export 'bpmn_openapi.dart';
+export 'bpmn_soap.dart';

@@ -1,11 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../wds_bpmn/core/theme.dart';
-import '../../wds_bpmn/design_system/wds.dart';
-import '../../wds_bpmn/data/api_client.dart';
-import '../../wds_bpmn/data/soap_model.dart';
-import '../../wds_bpmn/providers/app_providers.dart';
+import 'package:wy_core/theme/theme.dart';
+import 'package:wds/wds.dart' show WdsPanelSectionLabel;
+
+import 'bpmn_soap.dart';
 
 /// Under a `soap` service node: read the operations from the node's WSDL and pick one. Picking sets `operation` and adds it to
 /// `allowedOperations` (which the connector requires), so a node can be configured without typing operation names.
@@ -22,11 +21,11 @@ class SoapSection extends ConsumerStatefulWidget {
 class _SoapSectionState extends ConsumerState<SoapSection> {
   bool _busy = false;
   String? _error;
-  List<SoapOperation>? _ops;
+  List<BpmnSoapOperation>? _ops;
   String? _endpoint;
 
   Future<void> _load() async {
-    final request = describeRequest(widget.props);
+    final request = bpmnSoapDiscoveryRequest(widget.props);
     if (request == null) {
       setState(() => _error = 'Set the WSDL first (a URL, or the WSDL text).');
       return;
@@ -36,19 +35,19 @@ class _SoapSectionState extends ConsumerState<SoapSection> {
       _error = null;
     });
     try {
-      final out = await ref.read(repositoryProvider).describeConnector(request);
+      final result = await ref.read(bpmnSoapDiscoveryPortProvider).discover(request);
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _ops = parseOperations(out);
-        _endpoint = out['endpoint'] as String?;
+        _ops = result.operations;
+        _endpoint = result.endpoint;
       });
     } catch (e) {
       if (!mounted) return;
       setState(() {
         _busy = false;
         _ops = null;
-        _error = errText(e);
+        _error = e is BpmnSoapDiscoveryException ? e.message : '$e';
       });
     }
   }
@@ -114,7 +113,7 @@ class _SoapSectionState extends ConsumerState<SoapSection> {
                 overflow: TextOverflow.ellipsis,
               ),
               onTap: () =>
-                  widget.onChanged(withOperation(widget.props, op.name)),
+                  widget.onChanged(withBpmnSoapOperation(widget.props, op.name)),
             ),
       ],
     );
