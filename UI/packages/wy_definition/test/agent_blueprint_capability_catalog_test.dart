@@ -1,0 +1,112 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:wy_definition/agent_blueprint/agent_blueprint_capability_catalog.dart';
+import 'package:wy_definition/agent_blueprint/agent_blueprint_catalog_model.dart';
+import 'package:wy_definition/agent_blueprint/agent_blueprint_model.dart';
+
+void main() {
+  testWidgets('adds catalog entries and removes only the selected references', (tester) async {
+    final addedTools = <String>[];
+    final removedTools = <int>[];
+    final addedSkills = <String>[];
+    final removedSkills = <int>[];
+
+    final configuredTools = [
+      const AgentBlueprintNode(
+        id: 'tool:0:lookup',
+        title: 'lookup',
+        description: 'http · Find an order',
+        zone: AgentBlueprintZone.actions,
+        kind: AgentBlueprintNodeKind.tool,
+        sourceIndex: 0,
+      ),
+    ];
+    final configuredSkills = [
+      const AgentBlueprintNode(
+        id: 'skill:0:refund-policy',
+        title: 'refund-policy',
+        description: 'Published skill reference',
+        zone: AgentBlueprintZone.skills,
+        kind: AgentBlueprintNodeKind.skill,
+        sourceIndex: 0,
+      ),
+    ];
+
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: SingleChildScrollView(
+          child: AgentBlueprintCapabilityCatalog(
+            toolCatalog: Future.value(const [
+              AgentBlueprintToolCatalogItem(
+                type: 'http',
+                label: 'HTTP request',
+                description: 'Call an endpoint',
+                category: 'Network',
+                source: 'built-in',
+              ),
+            ]),
+            skillCatalog: Future.value(const ['refund-policy', 'research']),
+            configuredTools: configuredTools,
+            configuredSkills: configuredSkills,
+            onAddTool: addedTools.add,
+            onRemoveTool: removedTools.add,
+            onAddSkill: addedSkills.add,
+            onRemoveSkill: removedSkills.add,
+          ),
+        ),
+      ),
+    ));
+
+    await tester.tap(find.byKey(const ValueKey('blueprint-tool-catalog')));
+    await tester.pumpAndSettle();
+    expect(find.text('lookup'), findsOneWidget);
+    await tester.tap(find.byTooltip('Add HTTP request'));
+    expect(addedTools, ['http']);
+    await tester.tap(find.byTooltip('Remove lookup'));
+    expect(removedTools, [0]);
+
+    await tester.tap(find.byKey(const ValueKey('blueprint-skill-catalog')));
+    await tester.pumpAndSettle();
+    expect(find.text('refund-policy'), findsOneWidget);
+    await tester.tap(find.byTooltip('Attach research'));
+    expect(addedSkills, ['research']);
+    await tester.tap(find.byTooltip('Remove refund-policy'));
+    expect(removedSkills, [0]);
+  });
+
+  testWidgets('catalog load errors leave configured references available', (tester) async {
+    var removedIndex;
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: SingleChildScrollView(
+          child: AgentBlueprintCapabilityCatalog(
+            toolCatalog: Future.error(StateError('offline')),
+            skillCatalog: Future.error(StateError('offline')),
+            configuredTools: const [
+              AgentBlueprintNode(
+                id: 'tool:0:legacy',
+                title: 'legacy',
+                description: 'Existing tool',
+                zone: AgentBlueprintZone.actions,
+                kind: AgentBlueprintNodeKind.tool,
+                sourceIndex: 0,
+              ),
+            ],
+            configuredSkills: const [],
+            onAddTool: (_) {},
+            onRemoveTool: (index) => removedIndex = index,
+            onAddSkill: (_) {},
+            onRemoveSkill: (_) {},
+          ),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('blueprint-tool-catalog')));
+    await tester.pumpAndSettle();
+    expect(find.text('legacy'), findsOneWidget);
+    expect(find.textContaining('Connector catalog unavailable'), findsOneWidget);
+    await tester.tap(find.byTooltip('Remove legacy'));
+    expect(removedIndex, 0);
+  });
+}

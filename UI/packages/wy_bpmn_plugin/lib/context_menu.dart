@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../wds_bpmn/core/theme.dart';
+import 'package:wy_core/theme/theme.dart';
 
 /// One row of the canvas context menu. A null [onTap] is a section label; [divider] draws a line before the row.
 class BpmnMenuItem {

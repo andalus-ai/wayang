@@ -15,6 +15,7 @@ import '../../wy_schema/lib/definitions/agent_builder.dart';
 import 'definition_test_dialog.dart';
 import 'agent_workspace_mode_selector.dart';
 import 'agent_blueprint/agent_blueprint_canvas.dart';
+import 'agent_blueprint/agent_blueprint_catalog_model.dart';
 
 class DefinitionsScreen extends ConsumerStatefulWidget {
   const DefinitionsScreen({super.key, required this.kind});
@@ -39,6 +40,8 @@ class _DefinitionsScreenState extends ConsumerState<DefinitionsScreen> {
   String? _error;
   String? _info;
   List<ValidationItem> _items = const [];
+  Future<List<AgentBlueprintToolCatalogItem>>? _blueprintToolCatalog;
+  Future<List<String>>? _blueprintSkillCatalog;
 
   @override
   void initState() {
@@ -52,6 +55,75 @@ class _DefinitionsScreenState extends ConsumerState<DefinitionsScreen> {
   }
 
   bool get _dirty => _session.isDirty;
+
+  Future<List<AgentBlueprintToolCatalogItem>> _loadBlueprintToolCatalog() async {
+    final types = await ref.read(toolTypesProvider.future);
+    return [
+      for (final type in types)
+        AgentBlueprintToolCatalogItem(
+          type: type.type,
+          label: type.label,
+          description: type.description,
+          category: type.category,
+          source: type.source,
+        ),
+    ];
+  }
+
+  Future<List<String>> _loadBlueprintSkillCatalog() async {
+    final definitions = await ref.read(
+      definitionsProvider(DefinitionKind.skill).future,
+    );
+    return [
+      for (final definition in definitions)
+        if (definition.isPublished) definition.id,
+    ];
+  }
+
+  void _writeBlueprintDocument(Map<String, dynamic> document) {
+    _text.text = const JsonEncoder.withIndent('  ').convert(document);
+  }
+
+  Future<void> _addBlueprintTool(String type) async {
+    try {
+      final types = await ref.read(toolTypesProvider.future);
+      final selected = types.firstWhere((entry) => entry.type == type);
+      // Re-read after the asynchronous catalog lookup so newer edits are never overwritten.
+      final document = tryParseJsonObject(_text.text);
+      if (document == null) return;
+      final current = readTools(document);
+      final added = uniqueTool(selected.toTool(), current);
+      _writeBlueprintDocument(withTools(document, [...current, added]));
+    } catch (error) {
+      if (mounted) setState(() => _error = 'Could not add connector type: ${errText(error)}');
+    }
+  }
+
+  void _removeBlueprintTool(int index) {
+    final document = tryParseJsonObject(_text.text);
+    if (document == null) return;
+    final current = readTools(document);
+    if (index < 0 || index >= current.length) return;
+    current.removeAt(index);
+    _writeBlueprintDocument(withTools(document, current));
+  }
+
+  void _addBlueprintSkill(String id) {
+    final document = tryParseJsonObject(_text.text);
+    if (document == null) return;
+    final current = readSkills(document);
+    if (current.contains(id)) return;
+    _writeBlueprintDocument(withSkills(document, [...current, id]));
+  }
+
+  void _removeBlueprintSkill(int index) {
+    final document = tryParseJsonObject(_text.text);
+    if (document == null) return;
+    final current = readSkills(document);
+    if (index < 0 || index >= current.length) return;
+    current.removeAt(index);
+    _writeBlueprintDocument(withSkills(document, current));
+  }
 
   @override
   void dispose() {
@@ -514,7 +586,15 @@ class _DefinitionsScreenState extends ConsumerState<DefinitionsScreen> {
                 )
               : widget.kind == DefinitionKind.agent &&
                     _agentWorkspaceMode == AgentWorkspaceMode.visual
-              ? AgentBlueprintCanvas(controller: _text)
+              ? AgentBlueprintCanvas(
+                  controller: _text,
+                  toolCatalog: _blueprintToolCatalog ??= _loadBlueprintToolCatalog(),
+                  skillCatalog: _blueprintSkillCatalog ??= _loadBlueprintSkillCatalog(),
+                  onAddTool: _addBlueprintTool,
+                  onRemoveTool: _removeBlueprintTool,
+                  onAddSkill: _addBlueprintSkill,
+                  onRemoveSkill: _removeBlueprintSkill,
+                )
               : widget.kind == DefinitionKind.pipeline && _visualBuilder
               ? PipelineBuilder(controller: _text)
               : TextField(

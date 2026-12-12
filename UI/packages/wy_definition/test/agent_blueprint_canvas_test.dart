@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/material.dart';
 import 'package:wy_definition/agent_blueprint/agent_blueprint_canvas.dart';
+import 'package:wy_definition/agent_blueprint/agent_blueprint_catalog_model.dart';
 
 void main() {
   testWidgets('selects and repositions configured blocks without changing JSON', (tester) async {
@@ -36,7 +37,15 @@ void main() {
         body: SizedBox(
           width: 1300,
           height: 900,
-          child: AgentBlueprintCanvas(controller: controller),
+          child: AgentBlueprintCanvas(
+            controller: controller,
+            toolCatalog: Future.value(const [AgentBlueprintToolCatalogItem(type: 'http', label: 'HTTP request', description: 'Call an HTTP endpoint', category: 'Network', source: 'built-in')]),
+            skillCatalog: Future.value(const ['refund-policy', 'research']),
+            onAddTool: (_) {},
+            onRemoveTool: (_) {},
+            onAddSkill: (_) {},
+            onRemoveSkill: (_) {},
+          ),
         ),
       ),
     ));

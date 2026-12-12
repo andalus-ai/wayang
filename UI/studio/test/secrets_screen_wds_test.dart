@@ -1,7 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:wayang_studio/design_system/wds.dart';
+import 'package:wds/wds.dart';
+import 'package:wayang_studio/features/secrets/provider/secret_provider.dart';
 import 'package:wayang_studio/features/secrets/secrets_screen.dart';
 
 void main() {

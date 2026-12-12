@@ -5,9 +5,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wayang_studio/features/api/api_client.dart';
 import 'package:wayang_studio/features/studio/wayang_repository.dart';
+import 'package:wayang_studio/features/secrets/models/secret_meta.dart';
+import 'package:wayang_studio/features/secrets/provider/secret_provider.dart';
 import 'package:wayang_studio/features/secrets/secrets_screen.dart';
-import 'package:wayang_studio/models/wayang.dart';
-import 'package:wayang_studio/providers/app_providers.dart';
+import 'package:wayang_studio/providers/repository_provider.dart';
 
 class _FakeRepo extends WayangRepository {
   _FakeRepo()
@@ -87,7 +88,6 @@ void main() {
     await tester.tap(find.text('Save'));
     await tester.pump();
     await tester.pump();
-    // The request is in flight: Save is disabled, so a second press cannot send it twice.
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
     await tester.tap(find.byType(ElevatedButton), warnIfMissed: false);
     await tester.pump();

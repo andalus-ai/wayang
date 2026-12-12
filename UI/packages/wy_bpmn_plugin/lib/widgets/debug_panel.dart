@@ -6,16 +6,19 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:wds/components/badge.dart';
 import 'package:wy_core/theme/theme.dart';
 
+import '../bpmn_debug.dart';
 import '../debug_steps.dart';
+import '../provider/bpmn_provider.dart';
+import '../provider/debug_provider.dart';
 
 /// Maps persisted run lifecycle states to presentation-only WDS badge tones.
 /// Keep this mapping in the BPMN feature: WDS does not own runtime semantics.
-WdsBadgeTone bpmnRunStatusTone(RunStatus status) => switch (status) {
-  RunStatus.running => WdsBadgeTone.info,
-  RunStatus.waiting => WdsBadgeTone.warning,
-  RunStatus.completed => WdsBadgeTone.success,
-  RunStatus.failed => WdsBadgeTone.danger,
-  RunStatus.cancelled => WdsBadgeTone.neutral,
+WdsBadgeTone bpmnRunStatusTone(BpmnRunStatus status) => switch (status) {
+  BpmnRunStatus.running => WdsBadgeTone.info,
+  BpmnRunStatus.waiting => WdsBadgeTone.warning,
+  BpmnRunStatus.completed => WdsBadgeTone.success,
+  BpmnRunStatus.failed => WdsBadgeTone.danger,
+  BpmnRunStatus.cancelled => WdsBadgeTone.neutral,
 };
 
 /// Maps draft test-run wire statuses to presentation-only WDS badge tones.
@@ -40,8 +43,6 @@ class BpmnDebugPanel extends ConsumerStatefulWidget {
 
 class _BpmnDebugPanelState extends ConsumerState<BpmnDebugPanel> {
   DebugSteps _steps = const DebugSteps([]);
-  final List<RunEventView> _events = [];
-  String? _eventsFor;
 
   /// Playback: a timer that moves to the next executed node while [_playing]. Anything the person does by hand pauses it.
   Timer? _timer;
@@ -143,7 +144,7 @@ class _BpmnDebugPanelState extends ConsumerState<BpmnDebugPanel> {
                     child: CircularProgressIndicator(strokeWidth: 2),
                   ),
                   error: (e, _) => Text(
-                    errText(e),
+                    e.toString(),
                     style: const TextStyle(
                       color: AppColors.danger,
                       fontSize: 12,
@@ -178,8 +179,6 @@ class _BpmnDebugPanelState extends ConsumerState<BpmnDebugPanel> {
                           onChanged: (v) {
                             _pause();
                             setState(() {
-                              _events.clear();
-                              _eventsFor = null;
                             });
                             ref.read(bpmnDebugRunIdProvider.notifier).state = v;
                             _apply(const DebugSteps([]));
@@ -225,56 +224,56 @@ class _BpmnDebugPanelState extends ConsumerState<BpmnDebugPanel> {
 
   Widget _body(String runId) {
     final run = ref.watch(runDetailProvider(runId));
-    if (_eventsFor != runId) {
-      _eventsFor = runId;
-      _events.clear();
-    }
-    ref.listen<AsyncValue<RunEventView>>(runEventsProvider(runId), (_, next) {
-      final e = next.valueOrNull;
-      if (e == null) return;
-      setState(() {
-        _events.add(e);
-        if (_events.length > 200) _events.removeRange(0, _events.length - 200);
-      });
-    });
+    final events = ref.watch(runEventsProvider(runId));
     return run.when(
-      loading: () => const LoadingView(),
-      error: (e, _) =>
-          ErrorView(message: errText(e), needsSettings: needsSettings(e)),
-      data: (r) {
-        _syncExecuted(r.executedNodes);
+      loading: () => const Center(
+        child: CircularProgressIndicator(strokeWidth: 2),
+      ),
+      error: (error, _) => Center(
+        child: Text('Unable to load run: $error'),
+      ),
+      data: (snapshot) {
+        _syncExecuted(snapshot.executedNodes);
+        final liveEvents = events.valueOrNull ?? const <BpmnRunEvent>[];
         return _layout(
           statusBadge: WdsBadge(
-            label: r.status.name,
-            tone: bpmnRunStatusTone(r.status),
+            label: snapshot.status.name,
+            tone: bpmnRunStatusTone(snapshot.status),
             dense: true,
           ),
-          title: '${r.processId} v${r.version}',
-          error: r.error,
+          title: '${snapshot.processId} v${snapshot.version}',
+          error: snapshot.error,
           waiting: [
-            for (final t in r.waiting)
-              '${t.kind}: ${t.title ?? t.messageName ?? t.nodeId}',
+            for (final task in snapshot.waiting)
+              '${task.kind}: ${task.title ?? task.messageName ?? task.nodeId}',
           ],
           outputsOf: (node) =>
-              nodeOutputs(r.variables, node, nodeIds: _steps.executed),
-          variables: r.variables,
+              nodeOutputs(snapshot.variables, node, nodeIds: _steps.executed),
+          variables: snapshot.variables,
           right: [
             const WdsPanelSectionLabel(
               'Live events (click a node to select it)',
             ),
-            if (_events.isEmpty)
-              const Text('Waiting for events…', style: TextStyle(fontSize: 12)),
-            for (final e in _events.reversed.take(60))
+            if (events.isLoading && liveEvents.isEmpty)
+              const Text('Connecting to run events…',
+                  style: TextStyle(fontSize: 12)),
+            if (events.hasError)
+              Text('Event stream unavailable: ${events.error}',
+                  style: const TextStyle(fontSize: 12)),
+            if (liveEvents.isEmpty && !events.isLoading && !events.hasError)
+              const Text('Waiting for events…',
+                  style: TextStyle(fontSize: 12)),
+            for (final event in liveEvents.reversed.take(60))
               InkWell(
-                onTap: e.nodeId == null
+                onTap: event.nodeId == null
                     ? null
                     : () => ref
-                          .read(bpmnControllerProvider.notifier)
-                          .selectNode(e.nodeId!),
+                        .read(bpmnControllerProvider.notifier)
+                        .selectNode(event.nodeId!),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: 1),
                   child: Text(
-                    '${e.time == null ? '' : formatDateShort(e.time!)}  ${e.type}${e.nodeId == null ? '' : '  ${e.nodeId}'}',
+                    '${event.time == null ? '' : event.time!.toLocal().toString()}  ${event.type}${event.nodeId == null ? '' : '  ${event.nodeId}'}',
                     style: const TextStyle(
                       fontFamily: 'monospace',
                       fontSize: 11,
@@ -289,7 +288,7 @@ class _BpmnDebugPanelState extends ConsumerState<BpmnDebugPanel> {
   }
 
   /// The test run in the dock: the same step controls and per-node output as a real run, with what the mocks answered instead of live events.
-  Widget _testBody(TestRunResult t) {
+  Widget _testBody(BpmnTestRunResult t) {
     _syncExecuted(t.executed);
     return _layout(
       statusBadge: WdsBadge(
@@ -301,9 +300,9 @@ class _BpmnDebugPanelState extends ConsumerState<BpmnDebugPanel> {
       error: t.error,
       waiting: [
         for (final w in t.waiting)
-          '${w['kind']}: ${w['title'] ?? w['message'] ?? w['nodeId']} (parked: give it outputs to carry on)',
+          '${w.kind}: ${w.title ?? w.messageName ?? w.nodeId} (parked: give it outputs to carry on)',
       ],
-      outputsOf: t.outputsOf,
+      outputsOf: (node) => t.outputsOf(node),
       variables: t.variables,
       right: [
         const WdsPanelSectionLabel('Answered by mocks'),

@@ -603,3 +603,31 @@ This section is an implementation contract, not a claim that catalog insertion
 or typed inspectors are already implemented. The first code PR should deliver
 the catalog surface and callback seam; typed inspector editing should remain a
 separate reviewable increment.
+
+
+## 20. AB2.3 Visual capability catalog first implementation
+
+The Visual workspace now has a dedicated capability catalog panel backed by
+existing Wayang sources:
+
+- Connector suggestions are loaded from the existing `toolTypesProvider`
+  and projected into a small display-only catalog DTO.
+- Published skill suggestions are loaded from
+  `definitionsProvider(DefinitionKind.skill)`; unpublished drafts are not
+  offered for attachment.
+- Add/remove actions are callbacks owned by `DefinitionsScreen` and write
+  through its existing `DefinitionDraftSession` controller.
+- Tool additions use `ToolTypeInfo.toTool()`, `uniqueTool`, and
+  `withTools`; skill additions use `readSkills` and `withSkills`.
+- The panel shows existing references even when catalog loading fails and
+  allows explicit removal. It does not display arbitrary connector config.
+- Tool/skill block projections now carry parsed-list source indexes so removal
+  targets the selected reference rather than matching only by display name.
+- Catalog UI is decomposed into its own display model and panel; the canvas
+  delegates rendering and mutation requests instead of owning providers.
+
+This first implementation provides catalog-driven reference insertion and
+removal. It does not yet provide typed connector inspectors, plugin installation,
+connection selection, credentials, permission grants, or runtime reachability.
+Those remain separate workflows and contracts. Server validation remains the
+authority for whether the resulting agent definition is valid.
