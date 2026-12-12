@@ -10,6 +10,7 @@ import 'package:wy_bpmn_plugin/bpmn_node_test.dart';
 import 'package:wy_bpmn_plugin/bpmn_openapi.dart';
 import 'package:wy_bpmn_plugin/bpmn_soap.dart';
 import 'package:wy_dmn_plugin/provider/dmn_repository_provider.dart';
+import 'package:wy_dmn_plugin/provider/dmn_catalog_provider.dart';
 
 import 'features/channels/studio_channels_host.dart';
 import 'features/feedback/studio_feedback_host.dart';
@@ -19,6 +20,7 @@ import 'features/studio/studio_bpmn_debug_adapter.dart';
 import 'features/studio/studio_bpmn_node_test_adapter.dart';
 import 'features/studio/studio_bpmn_discovery_adapters.dart';
 import 'features/studio/studio_dmn_repository_adapter.dart';
+import 'features/studio/studio_dmn_catalog_adapter.dart';
 import 'providers/api_config_provider.dart';
 import 'providers/repository_provider.dart';
 
@@ -66,6 +68,11 @@ studioHostOverrides({
       ),
       bpmnSoapDiscoveryPortProvider.overrideWith(
         (providerRef) => StudioBpmnSoapDiscoveryAdapter(
+          providerRef.watch(repositoryProvider),
+        ),
+      ),
+      dmnCatalogPortProvider.overrideWith(
+        (providerRef) => StudioDmnCatalogAdapter(
           providerRef.watch(repositoryProvider),
         ),
       ),
