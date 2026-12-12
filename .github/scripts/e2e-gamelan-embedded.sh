@@ -58,12 +58,23 @@ echo "  OBSERVED: files under the data directory: $(find "$DATA" -type f | wc -l
 start_release || fail "the release did not restart"
 ready 90 && echo "  OBSERVED: ready again" || fail "not ready again after the restart"
 st=$(curl -s "http://127.0.0.1:$RPORT/v1/runs/$RUN"); echo "  OBSERVED: run after restart: $(echo "$st" | head -c 600)"
-echo "== 4. complete the waiting task"
-TOKEN=$(echo "$st" | python3 -c 'import sys,json
+# The parked wait lived in the old process, so the task has to be handed out again by the engine's recovery. Give it time, and say how long it took.
+echo "== 4. complete the waiting task (waiting up to ${RECOVERY_WAIT:-150}s for the engine to hand it out again)"
+TOKEN=""; T0=$SECONDS
+while [ $((SECONDS - T0)) -lt "${RECOVERY_WAIT:-150}" ]; do
+  st=$(curl -s "http://127.0.0.1:$RPORT/v1/runs/$RUN")
+  TOKEN=$(echo "$st" | python3 -c 'import sys,json
 d=json.load(sys.stdin); w=d.get("waiting") or []
 print(w[0].get("token","") if w and isinstance(w[0],dict) else "")' 2>/dev/null)
-echo "  task token: ${TOKEN:+present}"
-[ -n "$TOKEN" ] || fail "no waiting task after restart: the run was lost or never reached the user task"
+  [ -n "$TOKEN" ] && break
+  sleep 3
+done
+echo "  OBSERVED: waiting task back after $((SECONDS - T0))s: ${TOKEN:+yes}${TOKEN:-no}; run: $(echo "$st" | head -c 400)"
+if [ -z "$TOKEN" ]; then
+  echo "--- release log after the restart: recovery, redelivery, retries"
+  grep -i "recover\|redeliver\|re-dispatch\|redispatch\|lease\|stale\|orphan\|retry" "$WORK/release.log" | grep -v "distributed-lease\|Unrecognized configuration" | tail -15 | cut -c1-300
+  fail "no waiting task after restart: the run was lost, or the engine did not hand its task out again"
+fi
 out=$(R -X POST "http://127.0.0.1:$RPORT/v1/tasks/$TOKEN/complete" -H 'content-type: application/json' -d '{}'); code=${out##*$'\n'}
 echo "  complete: HTTP $code $(echo "${out%$'\n'*}" | head -c 300)"
 for _ in $(seq 1 30); do s=$(curl -s "http://127.0.0.1:$RPORT/v1/runs/$RUN" | jget status); case "$s" in COMPLETED|completed|DONE) break;; esac; sleep 1; done
