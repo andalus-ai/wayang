@@ -30,6 +30,7 @@ class WorkerProcessComponentExecutorTest {
             assertEquals(true, completed.outputs().get("noConfiguration"));
             assertEquals(true, completed.outputs().get("tenantPresent"));
             assertEquals(true, completed.outputs().get("traceparentPresent"));
+            assertEquals(true, completed.outputs().get("privateAttributeAbsent"));
         }
     }
 
@@ -51,6 +52,16 @@ class WorkerProcessComponentExecutorTest {
             ComponentExecutionResult.Failed failed = assertInstanceOf(
                     ComponentExecutionResult.Failed.class, result);
             assertTrue(failed.retryable());
+        }
+    }
+
+    @Test
+    void workerRetryAdviceIsSuppressedWhenImplementationIsNotIdempotent() throws Exception {
+        try (WorkerProcessComponentExecutor executor = start("non-idempotent-failure")) {
+            ComponentExecutionResult result = executor.execute(request("idem-5"));
+            ComponentExecutionResult.Failed failed = assertInstanceOf(
+                    ComponentExecutionResult.Failed.class, result);
+            assertFalse(failed.retryable());
         }
     }
 
