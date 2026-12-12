@@ -44,6 +44,7 @@ void main() {
             onAddTool: (_) {},
             onRemoveTool: (_) {},
             onUpdateTool: (_, __, ___, ____) {},
+            onUpdateToolConfig: (_, __) {},
             onAddSkill: (_) {},
             onRemoveSkill: (_) {},
           ),
