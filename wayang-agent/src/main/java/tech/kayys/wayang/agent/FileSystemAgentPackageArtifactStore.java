@@ -3,6 +3,7 @@ package tech.kayys.wayang.agent;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
+import java.nio.channels.FileLock;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.FileAlreadyExistsException;
@@ -10,6 +11,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
+import java.nio.file.LinkOption;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
@@ -19,7 +21,7 @@ import java.util.Optional;
  * Local content-addressed repository. The configured root must be writable only by the Wayang service account.
  * Coordinate index paths are hashes, never caller-provided path segments.
  */
-public final class FileSystemAgentPackageArtifactStore implements AgentPackageArtifactStore {
+public final class FileSystemAgentPackageArtifactStore implements AgentPackageArtifactStore, CollectableAgentPackageArtifactStore {
     public static final long MAX_ARCHIVE_BYTES = 64L * 1024 * 1024;
 
     private final Path objects;
@@ -87,8 +89,12 @@ public final class FileSystemAgentPackageArtifactStore implements AgentPackageAr
                     verifyObject(object, digest);
                     return reference;
                 }
-                if (!Files.exists(object)) writeAtomically(object, archive);
-                else verifyObject(object, digest);
+                withDigestLock(digest, () -> {
+                    ensureSafeObjectParent(object);
+                    if (!Files.exists(object, LinkOption.NOFOLLOW_LINKS)) writeAtomically(object, archive);
+                    else verifyObject(object, digest);
+                    return null;
+                });
                 writeAtomically(coordinate, (digest + "\n").getBytes(StandardCharsets.US_ASCII));
                 return reference;
             } catch (FileAlreadyExistsException busy) {
@@ -131,6 +137,75 @@ public final class FileSystemAgentPackageArtifactStore implements AgentPackageAr
         }
     }
 
+
+    /**
+     * Deletes one claimed content object. Publication and deletion share the digest lock,
+     * so a concurrent publisher cannot recreate/replace bytes between verification and unlink.
+     * A stale or forged permit is not independently authorized here; the GC coordinator must
+     * transition its catalog claim to DELETING immediately before this call.
+     */
+    @Override
+    public DeletionOutcome delete(ArtifactDeletionPermit permit) {
+        if (permit == null) throw new IllegalArgumentException("Artifact deletion permit is required");
+        String digest = permit.sha256();
+        Path object = objectPath(digest);
+        try {
+            return withDigestLock(digest, () -> {
+                ensureSafeObjectParent(object);
+                if (!Files.exists(object, LinkOption.NOFOLLOW_LINKS)) {
+                    return DeletionOutcome.ALREADY_ABSENT;
+                }
+                if (Files.isSymbolicLink(object) || !Files.isRegularFile(object, LinkOption.NOFOLLOW_LINKS)) {
+                    throw new IllegalStateException("Refusing to delete a non-regular or symbolic-link artifact");
+                }
+                long size = Files.size(object);
+                if (size <= 0 || size > MAX_ARCHIVE_BYTES) {
+                    throw new IllegalStateException("Stored artifact has an invalid size");
+                }
+                byte[] bytes = Files.readAllBytes(object);
+                if (!sha256(bytes).equals(digest)) {
+                    throw new IllegalStateException("Stored artifact failed its SHA-256 integrity check; refusing deletion");
+                }
+                Files.delete(object);
+                return DeletionOutcome.DELETED;
+            });
+        } catch (IOException e) {
+            throw new IllegalStateException("Agent Package artifact could not be deleted", e);
+        }
+    }
+
+    private void ensureSafeObjectParent(Path object) throws IOException {
+        Path shard = object.getParent();
+        Files.createDirectories(shard);
+        if (Files.isSymbolicLink(objects) || Files.isSymbolicLink(shard)
+                || !shard.toAbsolutePath().normalize().startsWith(objects.toAbsolutePath().normalize())
+                || !Files.isDirectory(shard, LinkOption.NOFOLLOW_LINKS)) {
+            throw new IllegalStateException("Artifact repository contains an unsafe symbolic-link or directory path");
+        }
+        if (Files.exists(object, LinkOption.NOFOLLOW_LINKS) && Files.isSymbolicLink(object)) {
+            throw new IllegalStateException("Artifact object must not be a symbolic link");
+        }
+    }
+
+    @FunctionalInterface
+    private interface IoSupplier<T> {
+        T get() throws IOException;
+    }
+
+    private <T> T withDigestLock(String digest, IoSupplier<T> action) throws IOException {
+        Path lock = locks.resolve(digest + ".digest.lock");
+        Files.createDirectories(locks);
+        if (Files.isSymbolicLink(locks) || !Files.isDirectory(locks, LinkOption.NOFOLLOW_LINKS)
+                || !lock.toAbsolutePath().normalize().startsWith(locks.toAbsolutePath().normalize())) {
+            throw new IllegalStateException("Artifact repository lock directory is unsafe");
+        }
+        try (FileChannel channel = FileChannel.open(lock,
+                StandardOpenOption.CREATE, StandardOpenOption.WRITE);
+                FileLock ignored = channel.lock()) {
+            return action.get();
+        }
+    }
+
     private Path objectPath(String digest) {
         if (!validDigest(digest)) throw new IllegalArgumentException("Invalid SHA-256 digest");
         return objects.resolve(digest.substring(0, 2)).resolve(digest + ".zip");
@@ -148,7 +223,7 @@ public final class FileSystemAgentPackageArtifactStore implements AgentPackageAr
         return new IllegalStateException("Agent Package coordinates are immutable and already reference different bytes");
     }
     private static void verifyObject(Path object, String digest) throws IOException {
-        if (!Files.isRegularFile(object) || !sha256(Files.readAllBytes(object)).equals(digest)) {
+        if (Files.isSymbolicLink(object) || !Files.isRegularFile(object, LinkOption.NOFOLLOW_LINKS) || !sha256(Files.readAllBytes(object)).equals(digest)) {
             throw new IllegalStateException("Existing content-addressed artifact is missing or corrupt");
         }
     }
