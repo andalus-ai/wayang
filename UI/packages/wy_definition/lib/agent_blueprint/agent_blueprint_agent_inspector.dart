@@ -64,7 +64,7 @@ class _AgentBlueprintAgentInspectorState
     super.didUpdateWidget(oldWidget);
     if (oldWidget.node.id != widget.node.id ||
         oldWidget.node.agentName != widget.node.agentName ||
-        oldWidget.node.agentPersona != widget.node.agentPersona ||
+        _personaChanged(oldWidget.node.agentPersona, widget.node.agentPersona) ||
         oldWidget.node.systemPrompt != widget.node.systemPrompt ||
         oldWidget.node.inputTemplate != widget.node.inputTemplate) {
       _name.text = widget.node.agentName;
@@ -75,6 +75,23 @@ class _AgentBlueprintAgentInspectorState
       _systemPrompt.text = widget.node.systemPrompt;
       _inputTemplate.text = widget.node.inputTemplate;
     }
+  }
+
+  bool _personaChanged(Map<String, dynamic> before, Map<String, dynamic> after) {
+    for (final key in ['role', 'tone', 'language']) {
+      if (before[key] != after[key]) return true;
+    }
+    final oldBoundaries = before['boundaries'];
+    final newBoundaries = after['boundaries'];
+    if (oldBoundaries is List && newBoundaries is List) {
+      if (oldBoundaries.length != newBoundaries.length) return true;
+      for (var i = 0; i < oldBoundaries.length; i++) {
+        if (oldBoundaries[i] != newBoundaries[i]) return true;
+      }
+    } else if (oldBoundaries != newBoundaries) {
+      return true;
+    }
+    return false;
   }
 
   @override
