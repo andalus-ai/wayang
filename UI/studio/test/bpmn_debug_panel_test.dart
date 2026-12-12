@@ -10,7 +10,19 @@ import 'package:wy_bpmn_plugin/provider/debug_provider.dart';
 import 'package:wy_bpmn_plugin/widgets/debug_panel.dart';
 
 import 'package:wy_bpmn_plugin/provider/bpmn_controller.dart';
-import 'package:wy_bpmn_plugin/test/support/fake_bpmn_repository.dart';
+
+class _FakeRepository implements BpmnRepositoryPort {
+  @override
+  Future<BpmnDiagram> loadDiagram(String id) async => BpmnDiagram(id: id);
+  @override
+  Future<BpmnDiagram> saveDiagram(BpmnDiagram diagram) async => diagram;
+  @override
+  Future<List<BpmnDiagnostic>> validateDiagram(BpmnDiagram diagram) async => const [];
+  @override
+  Future<int> publishDiagram(String id) async => 1;
+  @override
+  Future<String> exportBpmn(String id) async => '<definitions />';
+}
 
 class _DebugPort implements BpmnDebugPort {
   _DebugPort({this.testResult});
@@ -87,7 +99,7 @@ void main() {
     );
     await tester.pumpWidget(ProviderScope(
       overrides: [
-        bpmnRepositoryPortProvider.overrideWithValue(FakeBpmnRepository()),
+        bpmnRepositoryPortProvider.overrideWithValue(_FakeRepository()),
         bpmnDebugPortProvider.overrideWithValue(debugPort),
         bpmnControllerProvider.overrideWith(
           (ref) => BpmnController(ref.watch(bpmnRepositoryPortProvider), ''),
