@@ -25,7 +25,14 @@ public final class WorkerProcessAdapterChild {
             System.out.flush();
 
             String invoke = reader.readLine();
-            if (invoke == null || !invoke.contains("\"INVOKE\"")) return;
+            if (invoke == null) return;
+            JsonNode firstFrame = mapper.readTree(invoke);
+            if ("DRAIN".equals(firstFrame.path("type").asText())) {
+                System.out.println("{\"type\":\"DRAINED\"}");
+                System.out.flush();
+                return;
+            }
+            if (!"INVOKE".equals(firstFrame.path("type").asText())) return;
             if ("unknown".equals(mode)) {
                 Thread.sleep(10_000);
                 return;
