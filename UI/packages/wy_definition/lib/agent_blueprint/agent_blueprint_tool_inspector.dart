@@ -82,7 +82,6 @@ class _AgentBlueprintToolInspectorState
           controller: _name,
           decoration: const InputDecoration(labelText: 'Tool name', isDense: true),
           onFieldSubmitted: (_) => _save(),
-          onEditingComplete: _save,
         ),
         const SizedBox(height: 8),
         TextFormField(
@@ -96,7 +95,6 @@ class _AgentBlueprintToolInspectorState
             border: OutlineInputBorder(),
           ),
           onFieldSubmitted: (_) => _save(),
-          onEditingComplete: _save,
         ),
         SwitchListTile(
           key: ValueKey('blueprint-tool-approval-${widget.node.id}'),
