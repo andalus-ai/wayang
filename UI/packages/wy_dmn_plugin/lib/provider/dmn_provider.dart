@@ -395,12 +395,6 @@ class DmnController extends StateNotifier<DmnEditorState> {
 
 final dmnControllerProvider = StateNotifierProvider.autoDispose
     .family<DmnController, DmnEditorState, String>((ref, tableId) {
-      final repo = ref.watch(repositoryProvider);
-      return DmnController(repo, tableId);
-    });
-
-final dmnControllerProvider = StateNotifierProvider.autoDispose
-    .family<DmnController, DmnEditorState, String>((ref, tableId) {
       final repository = ref.watch(dmnRepositoryPortProvider);
       return DmnController(repository, tableId);
     });
