@@ -1,6 +1,8 @@
 package tech.kayys.wayang.adapter.worker.process;
 
 import java.util.List;
+import java.util.Collections;
+import java.util.TreeSet;
 import java.util.Objects;
 import java.util.Set;
 
@@ -32,9 +34,10 @@ public record WorkerProcessComponentBinding(
         implementationId = requireText(implementationId, "implementationId");
         requiredFeatures = List.copyOf(Objects.requireNonNull(requiredFeatures, "requiredFeatures"));
         requiredFeatures.forEach(value -> requireText(value, "requiredFeature"));
-        allowedInputNames = Set.copyOf(Objects.requireNonNull(allowedInputNames, "allowedInputNames"));
-        allowedContextAttributes = Set.copyOf(
-                Objects.requireNonNull(allowedContextAttributes, "allowedContextAttributes"));
+        allowedInputNames = Collections.unmodifiableSet(
+                new TreeSet<>(Objects.requireNonNull(allowedInputNames, "allowedInputNames")));
+        allowedContextAttributes = Collections.unmodifiableSet(
+                new TreeSet<>(Objects.requireNonNull(allowedContextAttributes, "allowedContextAttributes")));
         allowedInputNames.forEach(value -> requireText(value, "allowedInputName"));
         allowedContextAttributes.forEach(value -> requireText(value, "allowedContextAttribute"));
         if (allowedInputNames.size() > 128 || allowedContextAttributes.size() > 32) {
