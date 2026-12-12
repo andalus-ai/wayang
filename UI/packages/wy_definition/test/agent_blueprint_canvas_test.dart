@@ -45,6 +45,7 @@ void main() {
             onRemoveTool: (_) {},
             onUpdateTool: (_, __, ___, ____) {},
             onUpdateToolConfig: (_, __) {},
+            onUpdateAgent: ({required name, required role, required tone, required language, required boundaries, required systemPrompt, required inputTemplate}) {},
             onAddSkill: (_) {},
             onRemoveSkill: (_) {},
           ),
