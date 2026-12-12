@@ -16,7 +16,6 @@ import 'definition_test_dialog.dart';
 import 'agent_workspace_mode_selector.dart';
 import 'agent_blueprint/agent_blueprint_canvas.dart';
 import 'agent_blueprint/agent_blueprint_catalog_model.dart';
-import 'agent_blueprint/agent_blueprint_tool_inspector.dart';
 import 'agent_blueprint/agent_blueprint_tool_mutations.dart';
 
 class DefinitionsScreen extends ConsumerStatefulWidget {
