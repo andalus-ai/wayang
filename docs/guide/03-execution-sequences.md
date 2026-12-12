@@ -188,3 +188,37 @@ Pollers are stateless (the caller owns the cursor), webhooks verify provider sig
 ## Tenancy, identity and RBAC
 
 Every API call carries a tenant from the authenticated principal (JWT claim `tenant_id` by default, or Numu). Definitions, runs, secrets, knowledge bases and files are keyed by tenant. Roles: VIEWER < OPERATOR < DESIGNER < ADMIN ([API.md](../API.md), [IDENTITY.md](../IDENTITY.md)). A generated release has one tenant (`release`) and an API key.
+
+
+## Sequence: runtime-owned local worker lifecycle
+
+The hosting runtime, not the component executor catalog, owns the process lifecycle. Worker startup and exact handshake validation complete before the runtime advertises readiness. The manager is retained until shutdown and closes workers in reverse startup order.
+
+```mermaid
+sequenceDiagram
+  participant B as Runtime bootstrap
+  participant M as WorkerProcessExecutorManager
+  participant P as Local worker processes
+  participant C as ComponentExecutorCatalog
+  participant R as Runtime readiness
+  B->>M: start(operator definitions)
+  loop each configured worker
+    M->>P: launch executable + argv
+    M->>P: HELLO(expected exact binding)
+    P-->>M: READY(description)
+    M->>M: validate worker identity, capability and implementation
+  end
+  M-->>B: complete executor bindings
+  B->>C: resolve profile component closure + bindings
+  C-->>B: validated executor catalog
+  B->>R: publish READY
+  Note over B,R: On any startup failure, manager closes started workers in reverse order
+  R->>B: shutdown requested
+  B->>M: close()
+  loop reverse startup order
+    M->>P: DRAIN / bounded shutdown
+    P-->>M: DRAINED or process exit
+  end
+```
+
+The manager is an explicit lifecycle resource, not an implicit side effect of `ServiceLoader` discovery. A generated-runtime bootstrap or CDI host must retain and close it. Worker startup failure prevents readiness; shutdown attempts every worker even when an earlier close fails.
