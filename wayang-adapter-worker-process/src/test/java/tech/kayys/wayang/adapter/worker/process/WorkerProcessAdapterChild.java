@@ -53,8 +53,14 @@ public final class WorkerProcessAdapterChild {
             }
             System.out.println("{\"type\":\"RESULT\",\"response\":" + response + "}");
             System.out.flush();
-            while (reader.readLine() != null) {
-                // Wait for host shutdown.
+            String control;
+            while ((control = reader.readLine()) != null) {
+                JsonNode controlFrame = mapper.readTree(control);
+                if ("DRAIN".equals(controlFrame.path("type").asText())) {
+                    System.out.println("{\"type\":\"DRAINED\"}");
+                    System.out.flush();
+                    return;
+                }
             }
         }
     }
