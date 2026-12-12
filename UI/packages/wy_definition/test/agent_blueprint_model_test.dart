@@ -61,4 +61,20 @@ void main() {
     expect(tools.map((node) => node.sourceIndex), [0, 1]);
     expect(skills.map((node) => node.sourceIndex), [0, 1]);
   });
+  
+  test('connector config projection is detached from the source document', () {
+    final config = <String, dynamic>{
+      'retrieval': <String, dynamic>{'method': 'hybrid'},
+    };
+    final nodes = agentBlueprintNodes({
+      'tools': [
+        {'name': 'search', 'type': 'rag-search', 'config': config},
+      ],
+    });
+    (config['retrieval'] as Map)['method'] = 'bm25';
+    expect(
+      (nodes[1].toolConfig['retrieval'] as Map)['method'],
+      'hybrid',
+    );
+  });
 }
