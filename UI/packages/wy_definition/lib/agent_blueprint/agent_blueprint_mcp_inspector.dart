@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:flutter/material.dart';
 
 import 'agent_blueprint_model.dart';
@@ -136,7 +134,7 @@ class AgentBlueprintMcpInspector extends StatelessWidget {
         const SizedBox(height: 8),
         DropdownButtonFormField<String>(
           key: ValueKey('blueprint-mcp-operation-${node.id}-${operation}'),
-          value: operation == 'callTool' || operation == 'listTools' ? operation : operation,
+          value: operation,
           isExpanded: true,
           decoration: const InputDecoration(
             labelText: 'Operation',
