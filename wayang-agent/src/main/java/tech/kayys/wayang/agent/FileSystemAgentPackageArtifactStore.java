@@ -16,6 +16,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 import java.util.Optional;
+import java.util.concurrent.locks.ReentrantLock;
 
 /**
  * Local content-addressed repository. The configured root must be writable only by the Wayang service account.
@@ -23,6 +24,7 @@ import java.util.Optional;
  */
 public final class FileSystemAgentPackageArtifactStore implements AgentPackageArtifactStore, CollectableAgentPackageArtifactStore {
     public static final long MAX_ARCHIVE_BYTES = 64L * 1024 * 1024;
+    private static final ReentrantLock[] JVM_DIGEST_LOCKS = createDigestLocks();
 
     private final Path objects;
     private final Path coordinates;
@@ -208,11 +210,23 @@ public final class FileSystemAgentPackageArtifactStore implements AgentPackageAr
                 || !lock.toAbsolutePath().normalize().startsWith(locks.toAbsolutePath().normalize())) {
             throw new IllegalStateException("Artifact repository lock directory is unsafe");
         }
+        // FileLock coordinates separate processes. Striped JVM locks prevent
+        // OverlappingFileLockException between store instances in this process.
+        ReentrantLock local = JVM_DIGEST_LOCKS[Math.floorMod(digest.hashCode(), JVM_DIGEST_LOCKS.length)];
+        local.lock();
         try (FileChannel channel = FileChannel.open(lock,
                 StandardOpenOption.CREATE, StandardOpenOption.WRITE);
                 FileLock ignored = channel.lock()) {
             return action.get();
+        } finally {
+            local.unlock();
         }
+    }
+
+    private static ReentrantLock[] createDigestLocks() {
+        ReentrantLock[] locks = new ReentrantLock[256];
+        for (int i = 0; i < locks.length; i++) locks[i] = new ReentrantLock();
+        return locks;
     }
 
     private Path objectPath(String digest) {
