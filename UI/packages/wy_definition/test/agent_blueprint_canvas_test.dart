@@ -45,6 +45,8 @@ void main() {
             onRemoveTool: (_) {},
             onUpdateTool: (_, __, ___, ____) {},
             onUpdateToolConfig: (_, __) {},
+            onUpdateAgent: ({required name, required role, required tone, required language, required boundaries, required systemPrompt, required inputTemplate}) {},
+
             mcpServers: null,
             onUpdateMcpConfig: (_, __) {},
             onAddSkill: (_) {},

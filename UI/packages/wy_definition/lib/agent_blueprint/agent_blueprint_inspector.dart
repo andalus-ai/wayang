@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'agent_blueprint_model.dart';
+import 'agent_blueprint_agent_inspector.dart';
 import 'agent_blueprint_tool_inspector.dart';
 import 'agent_blueprint_rag_search_inspector.dart';
 import 'agent_blueprint_mcp_inspector.dart';
@@ -12,6 +13,7 @@ class AgentBlueprintInspector extends StatelessWidget {
     required this.onMove,
     required this.onUpdateTool,
     required this.onUpdateToolConfig,
+    required this.onUpdateAgent,
     required this.mcpServers,
     required this.onUpdateMcpConfig,
   });
@@ -20,6 +22,7 @@ class AgentBlueprintInspector extends StatelessWidget {
   final ValueChanged<Offset> onMove;
   final AgentBlueprintToolChanged onUpdateTool;
   final AgentBlueprintToolConfigChanged onUpdateToolConfig;
+  final AgentBlueprintAgentChanged onUpdateAgent;
   final Future<List<AgentBlueprintMcpServer>>? mcpServers;
   final AgentBlueprintMcpConfigChanged onUpdateMcpConfig;
 
@@ -54,7 +57,12 @@ class AgentBlueprintInspector extends StatelessWidget {
                 Text(selected.title,
                     style: Theme.of(context).textTheme.titleMedium),
                 const SizedBox(height: 8),
-                if (selected.kind == AgentBlueprintNodeKind.tool)
+                if (selected.kind == AgentBlueprintNodeKind.agent)
+                  AgentBlueprintAgentInspector(
+                    node: selected,
+                    onChanged: onUpdateAgent,
+                  )
+                else if (selected.kind == AgentBlueprintNodeKind.tool)
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
