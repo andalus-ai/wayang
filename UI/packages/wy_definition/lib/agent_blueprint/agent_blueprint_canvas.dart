@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 
+import 'agent_blueprint_catalog_model.dart';
+import 'agent_blueprint_capability_catalog.dart';
 import 'agent_blueprint_inspector.dart';
 import 'agent_blueprint_model.dart';
 
@@ -10,9 +12,24 @@ import 'agent_blueprint_model.dart';
 /// Dragging changes only local presentation positions. It never writes JSON,
 /// creates credentials, grants permissions or implies execution order.
 class AgentBlueprintCanvas extends StatefulWidget {
-  const AgentBlueprintCanvas({super.key, required this.controller});
+  const AgentBlueprintCanvas({
+    super.key,
+    required this.controller,
+    required this.toolCatalog,
+    required this.skillCatalog,
+    required this.onAddTool,
+    required this.onRemoveTool,
+    required this.onAddSkill,
+    required this.onRemoveSkill,
+  });
 
   final TextEditingController controller;
+  final Future<List<AgentBlueprintToolCatalogItem>> toolCatalog;
+  final Future<List<String>> skillCatalog;
+  final ValueChanged<String> onAddTool;
+  final ValueChanged<int> onRemoveTool;
+  final ValueChanged<String> onAddSkill;
+  final ValueChanged<int> onRemoveSkill;
 
   @override
   State<AgentBlueprintCanvas> createState() => _AgentBlueprintCanvasState();
@@ -139,46 +156,69 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
         ),
         const SizedBox(height: 12),
         Expanded(
-          child: LayoutBuilder(builder: (context, constraints) {
-            final compact = constraints.maxWidth < 760;
-            final board = _buildBoard(context);
-            if (compact) {
-              return SingleChildScrollView(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: board,
-                    ),
-                    const SizedBox(height: 10),
-                    AgentBlueprintInspector(
-                      node: _selected,
-                      onMove: _moveSelected,
-                    ),
-                  ],
-                ),
-              );
-            }
-            return Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(
-                  child: SingleChildScrollView(
-                    child: SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: board,
-                    ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: LayoutBuilder(builder: (context, constraints) {
+                  final compact = constraints.maxWidth < 760;
+                  final board = _buildBoard(context);
+                  if (compact) {
+                    return SingleChildScrollView(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            child: board,
+                          ),
+                          const SizedBox(height: 10),
+                          AgentBlueprintInspector(
+                            node: _selected,
+                            onMove: _moveSelected,
+                          ),
+                        ],
+                      ),
+                    );
+                  }
+                  return Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(
+                        child: SingleChildScrollView(
+                          child: SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            child: board,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      AgentBlueprintInspector(
+                        node: _selected,
+                        onMove: _moveSelected,
+                      ),
+                    ],
+                  );
+                }),
+              ),
+              const SizedBox(height: 10),
+              SizedBox(
+                height: 220,
+                child: SingleChildScrollView(
+                  child: AgentBlueprintCapabilityCatalog(
+                    toolCatalog: widget.toolCatalog,
+                    skillCatalog: widget.skillCatalog,
+                    configuredTools: _nodes.where((node) => node.kind == AgentBlueprintNodeKind.tool).toList(),
+                    configuredSkills: _nodes.where((node) => node.kind == AgentBlueprintNodeKind.skill).toList(),
+                    onAddTool: widget.onAddTool,
+                    onRemoveTool: widget.onRemoveTool,
+                    onAddSkill: widget.onAddSkill,
+                    onRemoveSkill: widget.onRemoveSkill,
                   ),
                 ),
-                const SizedBox(width: 12),
-                AgentBlueprintInspector(
-                  node: _selected,
-                  onMove: _moveSelected,
-                ),
-              ],
-            );
-          }),
+              ),
+            ],
+          ),
         ),
       ],
     );
