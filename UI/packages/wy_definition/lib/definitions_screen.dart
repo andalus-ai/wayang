@@ -46,6 +46,7 @@ class _DefinitionsScreenState extends ConsumerState<DefinitionsScreen> {
   List<ValidationItem> _items = const [];
   Future<List<AgentBlueprintToolCatalogItem>>? _blueprintToolCatalog;
   Future<List<String>>? _blueprintSkillCatalog;
+  Future<List<AgentBlueprintMcpServer>>? _blueprintMcpServers;
 
   @override
   void initState() {
