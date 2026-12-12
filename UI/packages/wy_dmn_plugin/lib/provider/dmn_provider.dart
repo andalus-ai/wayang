@@ -1,26 +1,22 @@
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
+import 'package:wy_schema/wy_schema.dart';
 
-/// Summaries of the decision definitions (id + name); a table is loaded in full when opened.
-final decisionTablesProvider =
-    FutureProvider.autoDispose<List<DefinitionSummary>>((ref) {
-      return ref.watch(definitionsProvider(DefinitionKind.decision).future);
-    });
+import '../dmn.dart';
+import '../dmn_repository.dart';
+import 'dmn_repository_provider.dart';
 
-final activeDecisionTableIdProvider = StateProvider<String?>((ref) => null);
-
-/// Heuristic pairwise overlap warnings for the currently-open table —
-/// recomputed client-side (cheap, pure function) rather than round-tripping
-/// to the repository on every keystroke.
+/// Heuristic pairwise overlap warnings for the currently-open table.
 final decisionTableOverlapsProvider =
     Provider.family<List<DmnOverlapWarning>, DmnDecisionTable?>((ref, table) {
-      if (table == null || table.hitPolicy != DmnHitPolicy.unique)
+      if (table == null || table.hitPolicy != DmnHitPolicy.unique) {
         return const [];
+      }
       return detectRuleOverlaps(table);
     });
 
-/// The text typed in the rule filter box of a table; kept per table while the editor is open.
+/// The text typed in the rule filter box of a table.
 final dmnRuleFilterProvider = StateProvider.autoDispose.family<String, String>(
   (ref, tableId) => '',
 );
@@ -90,13 +86,13 @@ class DmnEditorState {
 /// Owns the currently-open decision table's edit buffer (so cell edits feel
 /// instant) and flushes to the repository on save.
 class DmnController extends StateNotifier<DmnEditorState> {
-  DmnController(this._repo, String tableId, {DateTime Function()? now})
+  DmnController(this._repository, String tableId, {DateTime Function()? now})
     : _now = now ?? DateTime.now,
       super(const DmnEditorState()) {
     if (tableId.isNotEmpty) _load(tableId);
   }
 
-  final WayangRepository _repo;
+  final DmnRepositoryPort _repository;
   final DateTime Function() _now;
 
   static const _maxHistory = 100;
@@ -114,7 +110,7 @@ class DmnController extends StateNotifier<DmnEditorState> {
   Future<void> _load(String tableId) async {
     state = state.copyWith(loading: true, clearError: true);
     try {
-      final table = await _repo.loadTable(tableId);
+      final table = await _repository.loadTable(tableId);
       _undo.clear();
       _redo.clear();
       state = state.copyWith(
@@ -347,13 +343,13 @@ class DmnController extends StateNotifier<DmnEditorState> {
     if (t == null) return false;
     state = state.copyWith(saving: true, clearError: true);
     try {
-      final saved = await _repo.saveTable(t);
+      final saved = await _repository.saveTable(t);
       state = state.copyWith(saving: false, dirty: false, table: saved);
       return true;
     } catch (e) {
       state = state.copyWith(
         saving: false,
-        error: e is WayangApiException ? e.fullMessage : '$e',
+        error: e is DmnRepositoryException ? e.message : '$e',
       );
       return false;
     }
@@ -364,12 +360,12 @@ class DmnController extends StateNotifier<DmnEditorState> {
     if (t == null) return;
     try {
       state = state.copyWith(
-        report: await _repo.validateTable(t),
+        report: await _repository.validateTable(t),
         clearError: true,
       );
     } catch (e) {
       state = state.copyWith(
-        error: e is WayangApiException ? e.fullMessage : '$e',
+        error: e is DmnRepositoryException ? e.message : '$e',
       );
     }
   }
@@ -382,16 +378,16 @@ class DmnController extends StateNotifier<DmnEditorState> {
       saving: true,
     ); // keeps Save and Publish disabled (spinner on) until the server answers
     try {
-      final v = await _repo.publish(DefinitionKind.decision, state.table!.id);
+      final version = await _repository.publishTable(state.table!.id);
       state = state.copyWith(
         saving: false,
-        publishedVersion: v.version,
+        publishedVersion: version,
         clearError: true,
       );
     } catch (e) {
       state = state.copyWith(
         saving: false,
-        error: e is WayangApiException ? e.fullMessage : '$e',
+        error: e is DmnRepositoryException ? e.message : '$e',
       );
     }
   }
@@ -403,72 +399,8 @@ final dmnControllerProvider = StateNotifierProvider.autoDispose
       return DmnController(repo, tableId);
     });
 
-/// New/duplicate/rename/delete for the table picker — mirrors
-/// [BpmnDiagramActions]; a list-level concern separate from [DmnController]
-/// which only edits one table.
-class DmnTableActions {
-  DmnTableActions(this.ref);
-  final Ref ref;
-
-  Future<void> createNew(String name) async {
-    final repo = ref.read(repositoryProvider);
-    final id = IdGen.next('decision');
-    final table = DmnDecisionTable(
-      id: id,
-      name: name,
-      projectId: ref.read(activeProjectIdProvider),
-      inputs: const [
-        DmnColumn(
-          id: 'in1',
-          label: 'Input',
-          expression: 'input',
-          type: DmnType.string,
-        ),
-      ],
-      outputs: const [
-        DmnColumn(id: 'out1', label: 'Result', type: DmnType.string),
-      ],
-      rules: const [
-        DmnRule(id: 'r1', inputEntries: ['-'], outputEntries: ['""']),
-      ],
-    );
-    await repo.saveTable(table);
-    ref.invalidate(decisionTablesProvider);
-    ref.read(activeDecisionTableIdProvider.notifier).state = id;
-  }
-
-  Future<void> duplicate(DmnDecisionTable source) async {
-    final repo = ref.read(repositoryProvider);
-    final id = IdGen.next('decision');
-    final copy = DmnDecisionTable(
-      id: id,
-      name: '${source.name} (copy)',
-      hitPolicy: source.hitPolicy,
-      collectAggregator: source.collectAggregator,
-      inputs: source.inputs,
-      outputs: source.outputs,
-      rules: source.rules,
-      projectId: source.projectId,
-    );
-    await repo.saveTable(copy);
-    ref.invalidate(decisionTablesProvider);
-    ref.read(activeDecisionTableIdProvider.notifier).state = id;
-  }
-
-  Future<void> rename(DmnDecisionTable table, String newName) async {
-    await ref.read(repositoryProvider).saveTable(table.copyWith(name: newName));
-    ref.invalidate(decisionTablesProvider);
-  }
-
-  /// Deletes the *draft*. Published versions are immutable and stay (a process may reference them).
-  Future<void> deleteDraft(String id, List<DefinitionSummary> remaining) async {
-    await ref.read(repositoryProvider).deleteDraft(DefinitionKind.decision, id);
-    ref.invalidate(decisionTablesProvider);
-    final others = remaining.where((t) => t.id != id).toList();
-    ref.read(activeDecisionTableIdProvider.notifier).state = others.isNotEmpty
-        ? others.first.id
-        : null;
-  }
-}
-
-final dmnTableActionsProvider = Provider((ref) => DmnTableActions(ref));
+final dmnControllerProvider = StateNotifierProvider.autoDispose
+    .family<DmnController, DmnEditorState, String>((ref, tableId) {
+      final repository = ref.watch(dmnRepositoryPortProvider);
+      return DmnController(repository, tableId);
+    });
