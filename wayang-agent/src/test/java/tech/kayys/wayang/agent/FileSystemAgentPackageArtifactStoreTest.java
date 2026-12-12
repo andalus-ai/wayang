@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -185,10 +186,13 @@ class FileSystemAgentPackageArtifactStoreTest {
             ready.await();
             start.countDown();
 
-            var outcomes = java.util.Set.of(left.get(), right.get());
-            assertEquals(2, outcomes.size());
-            assertTrue(outcomes.contains(CollectableAgentPackageArtifactStore.DeletionOutcome.DELETED));
-            assertTrue(outcomes.contains(CollectableAgentPackageArtifactStore.DeletionOutcome.ALREADY_ABSENT));
+            var leftOutcome = left.get();
+            var rightOutcome = right.get();
+            assertNotEquals(leftOutcome, rightOutcome);
+            assertTrue(leftOutcome == CollectableAgentPackageArtifactStore.DeletionOutcome.DELETED
+                    || leftOutcome == CollectableAgentPackageArtifactStore.DeletionOutcome.ALREADY_ABSENT);
+            assertTrue(rightOutcome == CollectableAgentPackageArtifactStore.DeletionOutcome.DELETED
+                    || rightOutcome == CollectableAgentPackageArtifactStore.DeletionOutcome.ALREADY_ABSENT);
         }
 
         assertTrue(first.get(digest).isEmpty());
