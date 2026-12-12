@@ -19,6 +19,7 @@ class AgentBlueprintCanvas extends StatefulWidget {
     required this.skillCatalog,
     required this.onAddTool,
     required this.onRemoveTool,
+    required this.onUpdateTool,
     required this.onAddSkill,
     required this.onRemoveSkill,
   });
@@ -28,6 +29,7 @@ class AgentBlueprintCanvas extends StatefulWidget {
   final Future<List<String>> skillCatalog;
   final ValueChanged<String> onAddTool;
   final ValueChanged<int> onRemoveTool;
+  final AgentBlueprintToolChanged onUpdateTool;
   final ValueChanged<String> onAddSkill;
   final ValueChanged<int> onRemoveSkill;
 
@@ -176,6 +178,7 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
                           AgentBlueprintInspector(
                             node: _selected,
                             onMove: _moveSelected,
+                            onUpdateTool: widget.onUpdateTool,
                           ),
                         ],
                       ),
@@ -196,6 +199,7 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
                       AgentBlueprintInspector(
                         node: _selected,
                         onMove: _moveSelected,
+                        onUpdateTool: widget.onUpdateTool,
                       ),
                     ],
                   );
