@@ -8,6 +8,7 @@ import 'package:wy_bpmn_plugin/bpmn_repository.dart';
 import 'package:wy_bpmn_plugin/provider/bpmn_controller.dart';
 import 'package:wy_bpmn_plugin/provider/bpmn_debug_provider.dart';
 import 'package:wy_bpmn_plugin/provider/bpmn_provider.dart';
+import 'package:wy_bpmn_plugin/provider/bpmn_repository_provider.dart';
 import 'package:wy_bpmn_plugin/provider/debug_provider.dart';
 import 'package:wy_bpmn_plugin/widgets/debug_panel.dart';
 
