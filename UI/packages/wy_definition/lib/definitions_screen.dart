@@ -102,27 +102,42 @@ class _DefinitionsScreenState extends ConsumerState<DefinitionsScreen> {
 
   void _updateBlueprintTool(int index, String name, String description, bool needsApproval) {
     final document = tryParseJsonObject(_text.text);
-    if (document == null) return;
-    final tools = readTools(document);
-    if (index < 0 || index >= tools.length) return;
-    final current = tools[index];
-    tools[index] = AgentToolForm(
-      name: name,
-      type: current.type,
-      description: description,
-      config: current.config,
-      needsApproval: needsApproval,
-    );
-    _writeBlueprintDocument(withTools(document, tools));
+    if (document == null || index < 0) return;
+    final rawTools = document['tools'];
+    if (rawTools is! List) return;
+
+    var parsedIndex = 0;
+    for (var rawIndex = 0; rawIndex < rawTools.length; rawIndex++) {
+      final raw = rawTools[rawIndex];
+      if (raw is! Map) continue;
+      if (parsedIndex++ != index) continue;
+
+      // Patch only supported metadata keys on the original map. Connector config,
+      // extension-specific fields and unknown future keys remain byte-for-byte values.
+      final updated = Map<String, dynamic>.from(raw);
+      updated['name'] = name;
+      updated['description'] = description;
+      updated['needsApproval'] = needsApproval;
+      rawTools[rawIndex] = updated;
+      _writeBlueprintDocument(document);
+      return;
+    }
   }
 
   void _removeBlueprintTool(int index) {
     final document = tryParseJsonObject(_text.text);
-    if (document == null) return;
-    final current = readTools(document);
-    if (index < 0 || index >= current.length) return;
-    current.removeAt(index);
-    _writeBlueprintDocument(withTools(document, current));
+    if (document == null || index < 0) return;
+    final rawTools = document['tools'];
+    if (rawTools is! List) return;
+
+    var parsedIndex = 0;
+    for (var rawIndex = 0; rawIndex < rawTools.length; rawIndex++) {
+      if (rawTools[rawIndex] is! Map) continue;
+      if (parsedIndex++ != index) continue;
+      rawTools.removeAt(rawIndex);
+      _writeBlueprintDocument(document);
+      return;
+    }
   }
 
   void _addBlueprintSkill(String id) {
