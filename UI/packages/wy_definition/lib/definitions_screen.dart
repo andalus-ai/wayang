@@ -17,6 +17,7 @@ import 'agent_workspace_mode_selector.dart';
 import 'agent_blueprint/agent_blueprint_canvas.dart';
 import 'agent_blueprint/agent_blueprint_catalog_model.dart';
 import 'agent_blueprint/agent_blueprint_tool_inspector.dart';
+import 'agent_blueprint/agent_blueprint_tool_mutations.dart';
 
 class DefinitionsScreen extends ConsumerStatefulWidget {
   const DefinitionsScreen({super.key, required this.kind});
@@ -102,44 +103,24 @@ class _DefinitionsScreenState extends ConsumerState<DefinitionsScreen> {
 
   void _updateBlueprintTool(int index, String name, String description, bool needsApproval) {
     final document = tryParseJsonObject(_text.text);
-    if (document == null || index < 0) return;
-    final rawTools = document['tools'];
-    if (rawTools is! List) return;
-
-    var parsedIndex = 0;
-    for (var rawIndex = 0; rawIndex < rawTools.length; rawIndex++) {
-      final raw = rawTools[rawIndex];
-      if (raw is! Map) continue;
-      if (parsedIndex++ != index) continue;
-
-      // Patch only supported metadata keys on the original map. Connector config,
-      // extension-specific fields and unknown future keys remain byte-for-byte values.
-      final updated = Map<String, dynamic>.from(raw);
-      updated['name'] = name;
-      updated['description'] = description;
-      updated['needsApproval'] = needsApproval;
-      rawTools[rawIndex] = updated;
+    if (document == null) return;
+    if (updateBlueprintToolMetadata(
+      document,
+      index: index,
+      name: name,
+      description: description,
+      needsApproval: needsApproval,
+    )) {
       _writeBlueprintDocument(document);
-      return;
     }
   }
-
   void _removeBlueprintTool(int index) {
     final document = tryParseJsonObject(_text.text);
-    if (document == null || index < 0) return;
-    final rawTools = document['tools'];
-    if (rawTools is! List) return;
-
-    var parsedIndex = 0;
-    for (var rawIndex = 0; rawIndex < rawTools.length; rawIndex++) {
-      if (rawTools[rawIndex] is! Map) continue;
-      if (parsedIndex++ != index) continue;
-      rawTools.removeAt(rawIndex);
+    if (document == null) return;
+    if (removeBlueprintToolReference(document, index)) {
       _writeBlueprintDocument(document);
-      return;
     }
   }
-
   void _addBlueprintSkill(String id) {
     final document = tryParseJsonObject(_text.text);
     if (document == null) return;
