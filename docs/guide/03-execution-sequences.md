@@ -216,8 +216,9 @@ sequenceDiagram
   R->>B: shutdown requested
   B->>M: close()
   loop reverse startup order
-    M->>P: DRAIN / bounded shutdown
-    P-->>M: DRAINED or process exit
+    M->>P: DRAIN
+    P-->>M: DRAINED
+    Note over M,P: Missing acknowledgement triggers bounded process termination
   end
 ```
 
