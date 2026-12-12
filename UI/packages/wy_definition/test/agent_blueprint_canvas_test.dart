@@ -45,6 +45,8 @@ void main() {
             onRemoveTool: (_) {},
             onUpdateTool: (_, __, ___, ____) {},
             onUpdateToolConfig: (_, __) {},
+            mcpServers: null,
+            onUpdateMcpConfig: (_, __) {},
             onAddSkill: (_) {},
             onRemoveSkill: (_) {},
           ),
