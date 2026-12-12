@@ -1,12 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../wds_bpmn/core/theme.dart';
-import '../../wds_bpmn/design_system/wds.dart';
-import '../../wds_bpmn/data/api_client.dart';
-import '../../wds_bpmn/data/openapi_model.dart';
-import '../../wds_bpmn/providers/app_providers.dart';
-import '../../wds_bpmn/providers/openapi_operations_provider.dart';
+import 'package:wy_core/theme/theme.dart';
+import 'package:wds/wds.dart' show WdsPanelSectionLabel;
+
+import 'bpmn_openapi.dart';
 
 /// Under an `openapi` service node: read the operations from the node's spec (a link or the text) and pick one. Only the spec and
 /// the filters are sent to the server; headers and credentials never are. Picking a mutating operation also allows its method.
@@ -29,12 +27,12 @@ class OpenApiSection extends ConsumerStatefulWidget {
 class _OpenApiSectionState extends ConsumerState<OpenApiSection> {
   bool _busy = false;
   String? _error;
-  List<OpenApiOperation>? _ops;
+  List<BpmnOpenApiOperation>? _ops;
   String? _title;
   List<String> _warnings = const [];
 
   Future<void> _load() async {
-    final request = openApiDescribeRequest(widget.props);
+    final request = bpmnOpenApiDiscoveryRequest(widget.props);
     if (request == null) {
       setState(
         () => _error =
@@ -47,16 +45,16 @@ class _OpenApiSectionState extends ConsumerState<OpenApiSection> {
       _error = null;
     });
     try {
-      final out = await ref.read(repositoryProvider).describeConnector(request);
+      final result = await ref.read(bpmnOpenApiDiscoveryPortProvider).discover(request);
       if (!mounted) return;
-      final ops = parseOpenApiOperations(out);
-      ref.read(openApiOperationsProvider(widget.nodeId).notifier).state = ops;
+      final ops = result.operations;
+      ref.read(bpmnOpenApiOperationsProvider(widget.nodeId).notifier).state = ops;
       setState(() {
         _busy = false;
         _ops = ops;
-        _title = out['title'] as String?;
+        _title = result.title;
         _warnings = [
-          for (final w in (out['warnings'] as List? ?? const [])) '$w',
+          ...result.warnings,
         ];
       });
     } catch (e) {
@@ -64,7 +62,7 @@ class _OpenApiSectionState extends ConsumerState<OpenApiSection> {
       setState(() {
         _busy = false;
         _ops = null;
-        _error = errText(e);
+        _error = e is BpmnOpenApiDiscoveryException ? e.message : '$e';
       });
     }
   }
@@ -145,7 +143,7 @@ class _OpenApiSectionState extends ConsumerState<OpenApiSection> {
                 overflow: TextOverflow.ellipsis,
               ),
               onTap: () =>
-                  widget.onChanged(withOpenApiOperation(widget.props, op)),
+                  widget.onChanged(withBpmnOpenApiOperation(widget.props, op)),
             ),
       ],
     );
