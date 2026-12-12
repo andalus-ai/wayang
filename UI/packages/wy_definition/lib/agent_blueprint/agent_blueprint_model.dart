@@ -13,6 +13,10 @@ class AgentBlueprintNode {
     this.toolDescription,
     this.needsApproval = false,
     this.toolConfig = const {},
+    this.agentName = '',
+    this.agentPersona = const {},
+    this.systemPrompt = '',
+    this.inputTemplate = '',
   });
 
   final String id;
@@ -25,6 +29,10 @@ class AgentBlueprintNode {
   final String? toolDescription;
   final bool needsApproval;
   final Map<String, dynamic> toolConfig;
+  final String agentName;
+  final Map<String, dynamic> agentPersona;
+  final String systemPrompt;
+  final String inputTemplate;
 }
 
 enum AgentBlueprintZone {
@@ -49,6 +57,12 @@ List<AgentBlueprintNode> agentBlueprintNodes(Map<String, dynamic> document) {
       description: 'Agent identity and behavior',
       zone: AgentBlueprintZone.identity,
       kind: AgentBlueprintNodeKind.agent,
+      agentName: _text(document['name']) ?? '',
+      agentPersona: document['options'] is Map && (document['options'] as Map)['persona'] is Map
+          ? _copyJsonMap((document['options'] as Map)['persona'] as Map)
+          : const {},
+      systemPrompt: document['systemPrompt'] is String ? document['systemPrompt'] as String : '',
+      inputTemplate: document['inputTemplate'] is String ? document['inputTemplate'] as String : '',
     ),
   ];
 

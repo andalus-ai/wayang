@@ -17,6 +17,7 @@ import 'agent_workspace_mode_selector.dart';
 import 'agent_blueprint/agent_blueprint_canvas.dart';
 import 'agent_blueprint/agent_blueprint_catalog_model.dart';
 import 'agent_blueprint/agent_blueprint_tool_mutations.dart';
+import 'agent_blueprint/agent_blueprint_agent_mutations.dart';
 import 'agent_blueprint/agent_blueprint_rag_search_config.dart';
 
 class DefinitionsScreen extends ConsumerStatefulWidget {
@@ -119,6 +120,31 @@ class _DefinitionsScreenState extends ConsumerState<DefinitionsScreen> {
     final document = tryParseJsonObject(_text.text);
     if (document == null) return;
     if (updateBlueprintToolConfig(document, index, config)) {
+      _writeBlueprintDocument(document);
+    }
+  }
+
+  void _updateBlueprintAgentBehavior({
+    required String name,
+    required String role,
+    required String tone,
+    required String language,
+    required List<String> boundaries,
+    required String systemPrompt,
+    required String inputTemplate,
+  }) {
+    final document = tryParseJsonObject(_text.text);
+    if (document == null) return;
+    if (updateBlueprintAgentBehavior(
+      document,
+      name: name,
+      role: role,
+      tone: tone,
+      language: language,
+      boundaries: boundaries,
+      systemPrompt: systemPrompt,
+      inputTemplate: inputTemplate,
+    )) {
       _writeBlueprintDocument(document);
     }
   }
@@ -617,6 +643,7 @@ class _DefinitionsScreenState extends ConsumerState<DefinitionsScreen> {
                   onRemoveTool: _removeBlueprintTool,
                   onUpdateTool: _updateBlueprintTool,
                   onUpdateToolConfig: _updateBlueprintToolConfig,
+                  onUpdateAgent: _updateBlueprintAgentBehavior,
                   onAddSkill: _addBlueprintSkill,
                   onRemoveSkill: _removeBlueprintSkill,
                 )

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'agent_blueprint_catalog_model.dart';
 import 'agent_blueprint_capability_catalog.dart';
 import 'agent_blueprint_inspector.dart';
+import 'agent_blueprint_agent_inspector.dart';
 import 'agent_blueprint_tool_inspector.dart';
 import 'agent_blueprint_rag_search_inspector.dart';
 import 'agent_blueprint_model.dart';
@@ -23,6 +24,7 @@ class AgentBlueprintCanvas extends StatefulWidget {
     required this.onRemoveTool,
     required this.onUpdateTool,
     required this.onUpdateToolConfig,
+    required this.onUpdateAgent,
     required this.onAddSkill,
     required this.onRemoveSkill,
   });
@@ -34,6 +36,7 @@ class AgentBlueprintCanvas extends StatefulWidget {
   final ValueChanged<int> onRemoveTool;
   final AgentBlueprintToolChanged onUpdateTool;
   final AgentBlueprintToolConfigChanged onUpdateToolConfig;
+  final AgentBlueprintAgentChanged onUpdateAgent;
   final ValueChanged<String> onAddSkill;
   final ValueChanged<int> onRemoveSkill;
 
@@ -193,6 +196,7 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
                             onMove: _moveSelected,
                             onUpdateTool: widget.onUpdateTool,
                             onUpdateToolConfig: widget.onUpdateToolConfig,
+                            onUpdateAgent: widget.onUpdateAgent,
                           ),
                         ],
                       ),
@@ -215,6 +219,7 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
                         onMove: _moveSelected,
                         onUpdateTool: widget.onUpdateTool,
                         onUpdateToolConfig: widget.onUpdateToolConfig,
+                        onUpdateAgent: widget.onUpdateAgent,
                       ),
                     ],
                   );
