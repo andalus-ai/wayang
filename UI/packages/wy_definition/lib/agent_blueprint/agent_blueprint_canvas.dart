@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'agent_blueprint_catalog_model.dart';
 import 'agent_blueprint_capability_catalog.dart';
 import 'agent_blueprint_inspector.dart';
+import 'agent_blueprint_tool_inspector.dart';
 import 'agent_blueprint_model.dart';
 
 /// Spatial, non-semantic overview of the currently configured agent.
