@@ -37,7 +37,7 @@ class AgentBlueprintRagSearchInspector extends StatelessWidget {
         ? retrieval['method'] as String
         : 'bm25';
     final methods = const ['bm25', 'vector', 'hybrid'];
-    final selectedMethod = methods.contains(rawMethod) ? rawMethod : rawMethod;
+    final selectedMethod = rawMethod;
     final rawTopK = retrieval['topK'];
     final topKText = rawTopK?.toString() ?? '5';
     final knowledge = node.toolConfig['knowledge'] is String
