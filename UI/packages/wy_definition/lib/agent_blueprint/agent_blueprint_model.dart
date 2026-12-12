@@ -12,6 +12,7 @@ class AgentBlueprintNode {
     this.toolType,
     this.toolDescription,
     this.needsApproval = false,
+    this.toolConfig = const {},
   });
 
   final String id;
@@ -23,6 +24,7 @@ class AgentBlueprintNode {
   final String? toolType;
   final String? toolDescription;
   final bool needsApproval;
+  final Map<String, dynamic> toolConfig;
 }
 
 enum AgentBlueprintZone {
@@ -85,6 +87,9 @@ List<AgentBlueprintNode> agentBlueprintNodes(Map<String, dynamic> document) {
         toolType: type,
         toolDescription: description,
         needsApproval: approval,
+        toolConfig: raw['config'] is Map
+            ? _copyJsonMap(raw['config'] as Map)
+            : const {},
       ));
     }
   }
@@ -121,4 +126,15 @@ List<AgentBlueprintNode> agentBlueprintNodes(Map<String, dynamic> document) {
 String? _text(Object? value) {
   if (value is! String || value.trim().isEmpty) return null;
   return value.trim();
+}
+
+Map<String, dynamic> _copyJsonMap(Map value) => {
+  for (final entry in value.entries)
+    entry.key.toString(): _copyJsonValue(entry.value),
+};
+
+Object? _copyJsonValue(Object? value) {
+  if (value is Map) return _copyJsonMap(value);
+  if (value is List) return value.map(_copyJsonValue).toList();
+  return value;
 }

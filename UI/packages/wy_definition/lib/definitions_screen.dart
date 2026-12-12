@@ -17,6 +17,7 @@ import 'agent_workspace_mode_selector.dart';
 import 'agent_blueprint/agent_blueprint_canvas.dart';
 import 'agent_blueprint/agent_blueprint_catalog_model.dart';
 import 'agent_blueprint/agent_blueprint_tool_mutations.dart';
+import 'agent_blueprint/agent_blueprint_rag_search_config.dart';
 
 class DefinitionsScreen extends ConsumerStatefulWidget {
   const DefinitionsScreen({super.key, required this.kind});
@@ -110,6 +111,14 @@ class _DefinitionsScreenState extends ConsumerState<DefinitionsScreen> {
       description: description,
       needsApproval: needsApproval,
     )) {
+      _writeBlueprintDocument(document);
+    }
+  }
+
+  void _updateBlueprintToolConfig(int index, Map<String, dynamic> config) {
+    final document = tryParseJsonObject(_text.text);
+    if (document == null) return;
+    if (updateBlueprintToolConfig(document, index, config)) {
       _writeBlueprintDocument(document);
     }
   }
@@ -607,6 +616,7 @@ class _DefinitionsScreenState extends ConsumerState<DefinitionsScreen> {
                   onAddTool: _addBlueprintTool,
                   onRemoveTool: _removeBlueprintTool,
                   onUpdateTool: _updateBlueprintTool,
+                  onUpdateToolConfig: _updateBlueprintToolConfig,
                   onAddSkill: _addBlueprintSkill,
                   onRemoveSkill: _removeBlueprintSkill,
                 )

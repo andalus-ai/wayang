@@ -6,6 +6,7 @@ import 'agent_blueprint_catalog_model.dart';
 import 'agent_blueprint_capability_catalog.dart';
 import 'agent_blueprint_inspector.dart';
 import 'agent_blueprint_tool_inspector.dart';
+import 'agent_blueprint_rag_search_inspector.dart';
 import 'agent_blueprint_model.dart';
 
 /// Spatial, non-semantic overview of the currently configured agent.
@@ -21,6 +22,7 @@ class AgentBlueprintCanvas extends StatefulWidget {
     required this.onAddTool,
     required this.onRemoveTool,
     required this.onUpdateTool,
+    required this.onUpdateToolConfig,
     required this.onAddSkill,
     required this.onRemoveSkill,
   });
@@ -31,6 +33,7 @@ class AgentBlueprintCanvas extends StatefulWidget {
   final ValueChanged<String> onAddTool;
   final ValueChanged<int> onRemoveTool;
   final AgentBlueprintToolChanged onUpdateTool;
+  final AgentBlueprintToolConfigChanged onUpdateToolConfig;
   final ValueChanged<String> onAddSkill;
   final ValueChanged<int> onRemoveSkill;
 
@@ -189,6 +192,7 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
                             node: _selected,
                             onMove: _moveSelected,
                             onUpdateTool: widget.onUpdateTool,
+                            onUpdateToolConfig: widget.onUpdateToolConfig,
                           ),
                         ],
                       ),
@@ -210,6 +214,7 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
                         node: _selected,
                         onMove: _moveSelected,
                         onUpdateTool: widget.onUpdateTool,
+                        onUpdateToolConfig: widget.onUpdateToolConfig,
                       ),
                     ],
                   );

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'agent_blueprint_model.dart';
 import 'agent_blueprint_tool_inspector.dart';
+import 'agent_blueprint_rag_search_inspector.dart';
 
 class AgentBlueprintInspector extends StatelessWidget {
   const AgentBlueprintInspector({
@@ -9,11 +10,13 @@ class AgentBlueprintInspector extends StatelessWidget {
     required this.node,
     required this.onMove,
     required this.onUpdateTool,
+    required this.onUpdateToolConfig,
   });
 
   final AgentBlueprintNode? node;
   final ValueChanged<Offset> onMove;
   final AgentBlueprintToolChanged onUpdateTool;
+  final AgentBlueprintToolConfigChanged onUpdateToolConfig;
 
   @override
   Widget build(BuildContext context) {
@@ -47,9 +50,21 @@ class AgentBlueprintInspector extends StatelessWidget {
                     style: Theme.of(context).textTheme.titleMedium),
                 const SizedBox(height: 8),
                 if (selected.kind == AgentBlueprintNodeKind.tool)
-                  AgentBlueprintToolInspector(
-                    node: selected,
-                    onChanged: onUpdateTool,
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      AgentBlueprintToolInspector(
+                        node: selected,
+                        onChanged: onUpdateTool,
+                      ),
+                      if (selected.toolType == 'rag-search') ...[
+                        const Divider(height: 20),
+                        AgentBlueprintRagSearchInspector(
+                          node: selected,
+                          onChanged: onUpdateToolConfig,
+                        ),
+                      ],
+                    ],
                   )
                 else ...[
                   Text(selected.description),
