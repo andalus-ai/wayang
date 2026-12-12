@@ -532,3 +532,74 @@ the supported authoring path for adding tools from the connector-type catalog
 and attaching published skills. Visual catalog insertion is a separate follow-up
 that must reuse the existing catalog/provider contracts and preserve the
 canonical agent definition.
+
+
+## AB2.3 Visual capability catalog integration contract
+
+The next Visual increment may add and remove tool and published-skill
+references, but it must reuse the same authoring sources already used by Basic.
+It must not create a second catalog API or introduce a second persisted
+representation.
+
+### Authoritative sources
+
+- Connector/tool suggestions come from the existing `toolTypesProvider`
+  and `ToolTypeInfo` contract. A selected type is converted through the
+  existing `ToolTypeInfo.toTool()` path and the existing tool normalization
+  and serialization helpers.
+- Skill suggestions come from the existing published-skill inventory exposed
+  through `definitionsProvider(DefinitionKind.skill)`. Only published
+  versions are offered for new attachment. Existing references remain visible
+  if the catalog cannot be loaded or a skill is no longer published.
+- The Visual canvas receives catalog data and mutation callbacks from the
+  definition editor. It must not own repository access, Riverpod providers,
+  API clients or a second draft controller.
+
+### Mutation invariants
+
+- All edits write through the existing definition editor's
+  `DefinitionDraftSession`-owned controller.
+- Tool addition uses the canonical `AgentToolForm`, uniqueness helper and
+  `withTools` serializer. Tool removal identifies the exact configured entry;
+  it must not remove another entry merely because names or types match.
+- Skill addition/removal uses the canonical `readSkills` and `withSkills`
+  helpers, avoids duplicate references, and preserves unavailable legacy
+  references unless the user explicitly removes one.
+- Every mutation starts from the latest parsed controller contents, not a
+  stale widget snapshot. Unknown top-level fields, options, other tools,
+  nested config, and unrelated settings must survive.
+- Catalog failures are non-destructive. A failed or empty catalog never clears
+  configured capabilities and never silently substitutes another connector.
+- Adding a catalog entry only creates an authoring reference. It does not
+  install a plugin, create a connection, provision credentials, grant
+  permissions, or prove runtime reachability.
+
+### Visual interaction and decomposition
+
+- Provide separate, reusable catalog surfaces for tools and skills; do not
+  expand `agent_blueprint_canvas.dart` into a god file.
+- Keep catalog search/list state, add/remove commands, block projection and
+  typed inspector sections in focused files with small responsibilities.
+- The inspector may edit only fields supported by the canonical schema
+  serializers. Arbitrary connector config remains in the existing advanced
+  editor until a connector-specific schema-backed editor exists.
+- Tool details must never expose secret values, secret references or arbitrary
+  config in block labels, accessibility descriptions, logs or inspector
+  summaries.
+- Preserve keyboard-accessible add/remove and selection behavior. Canvas
+  placement remains presentation-only; no wires or implied execution order.
+- Basic, Visual and Pro must round-trip the same canonical document without
+  losing fields.
+
+### Required verification
+
+Tests must cover tool and skill insertion/removal, duplicate handling,
+same-name tools of different types, unavailable existing skills, catalog
+load failures, unknown-key preservation, nested-config preservation, and
+non-disclosure of sensitive configuration. Add parity tests proving that
+Visual mutations remain readable in Basic and Pro without schema drift.
+
+This section is an implementation contract, not a claim that catalog insertion
+or typed inspectors are already implemented. The first code PR should deliver
+the catalog surface and callback seam; typed inspector editing should remain a
+separate reviewable increment.

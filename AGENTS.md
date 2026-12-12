@@ -339,3 +339,27 @@ Before adding numerical, statistical, scientific-computing, tensor, ML, NLP or m
 - Do not add or remove agent tool/skill references from the canvas until the
   action reuses the existing schema serializers, catalog loaders, draft
   lifecycle and server validation contracts.
+
+
+## Agent Blueprint implementation boundaries
+
+- Keep the Agent Blueprint canvas as a composition surface, not a second
+  definition editor or execution DAG.
+- Inject catalog data and mutation callbacks from the owning definition
+  editor. Canvas widgets must not create their own API clients, repository
+  access, provider subscriptions or draft controllers.
+- Reuse the existing Agent Builder tool/skill serializers and published
+  catalogs. Do not invent parallel JSON keys or catalog endpoints.
+- Decompose catalog panels, capability projections, inspectors and mutation
+  commands into focused reusable files. Do not grow
+  `agent_blueprint_canvas.dart` into a god file or add giant widget/state
+  classes.
+- Apply mutations to the latest draft snapshot and preserve unknown fields,
+  nested connector config, unrelated tools and legacy skill references.
+- A catalog suggestion is not an installed plugin, connection, credential,
+  permission or runtime authorization. Never imply otherwise in UI or tests.
+- Never display arbitrary connector config or secret/credential references in
+  canvas blocks, inspector summaries, accessibility labels or logs.
+- Add/removal controls must be keyboard accessible and have tests for duplicate
+  handling, exact-entry removal, catalog failures and Basic/Visual/Pro
+  round-trip preservation.
