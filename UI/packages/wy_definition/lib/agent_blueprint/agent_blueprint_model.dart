@@ -10,6 +10,7 @@ class AgentBlueprintNode {
     required this.kind,
     this.sourceIndex,
     this.toolType,
+    this.toolDescription,
     this.needsApproval = false,
   });
 
@@ -20,6 +21,7 @@ class AgentBlueprintNode {
   final AgentBlueprintNodeKind kind;
   final int? sourceIndex;
   final String? toolType;
+  final String? toolDescription;
   final bool needsApproval;
 }
 
@@ -81,6 +83,7 @@ List<AgentBlueprintNode> agentBlueprintNodes(Map<String, dynamic> document) {
         kind: AgentBlueprintNodeKind.tool,
         sourceIndex: toolIndex++,
         toolType: type,
+        toolDescription: description,
       ));
     }
   }
