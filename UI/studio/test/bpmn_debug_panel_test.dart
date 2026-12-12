@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:wy_bpmn_plugin/bpmn.dart';
 import 'package:wy_bpmn_plugin/bpmn_debug.dart';
 import 'package:wy_bpmn_plugin/bpmn_repository.dart';
 import 'package:wy_bpmn_plugin/provider/bpmn_debug_provider.dart';
