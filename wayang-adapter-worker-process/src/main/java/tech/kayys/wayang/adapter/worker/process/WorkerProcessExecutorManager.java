@@ -67,7 +67,7 @@ public final class WorkerProcessExecutorManager implements AutoCloseable {
         List<WorkerProcessComponentExecutor> started = new ArrayList<>();
         List<ComponentExecutorCatalog.ComponentExecutorBinding> bindings = new ArrayList<>();
         try {
-            for (WorkerProcessExecutorDefinition definition : definitions) {
+            for (WorkerProcessExecutorDefinition definition : requested) {
                 WorkerProcessComponentBinding binding = definition.componentBinding();
                 WorkerProcessComponentExecutor executor = WorkerProcessComponentExecutor.start(
                         definition.processConfiguration(), binding);
@@ -107,20 +107,43 @@ public final class WorkerProcessExecutorManager implements AutoCloseable {
             return;
         }
         IOException aggregate = null;
+        boolean interrupted = Thread.interrupted();
         for (int index = executors.size() - 1; index >= 0; index--) {
+            WorkerProcessComponentExecutor executor = executors.get(index);
             try {
-                executors.get(index).close();
-            } catch (IOException failure) {
+                var result = executor.drain();
+                if (!result.drained()) {
+                    if (aggregate == null) {
+                        aggregate = new IOException("One or more worker processes did not acknowledge graceful drain");
+                    }
+                    aggregate.addSuppressed(new IOException(result.detail()));
+                }
+            } catch (InterruptedException failure) {
+                interrupted = true;
+                Thread.interrupted(); // Continue bounded cleanup for the remaining workers.
                 if (aggregate == null) {
-                    aggregate = new IOException("One or more worker processes failed to close");
+                    aggregate = new IOException("Interrupted while draining worker processes");
                 }
                 aggregate.addSuppressed(failure);
-            } catch (RuntimeException failure) {
+                try {
+                    executor.close();
+                } catch (IOException cleanupFailure) {
+                    aggregate.addSuppressed(cleanupFailure);
+                }
+            } catch (IOException | RuntimeException failure) {
                 if (aggregate == null) {
-                    aggregate = new IOException("One or more worker processes failed to close");
+                    aggregate = new IOException("One or more worker processes failed to drain");
                 }
                 aggregate.addSuppressed(failure);
+                try {
+                    executor.close();
+                } catch (IOException cleanupFailure) {
+                    aggregate.addSuppressed(cleanupFailure);
+                }
             }
+        }
+        if (interrupted) {
+            Thread.currentThread().interrupt();
         }
         if (aggregate != null) {
             throw aggregate;
