@@ -12,13 +12,16 @@ bool updateBlueprintAgentBehavior(
   required String systemPrompt,
   required String inputTemplate,
 }) {
-  _writeBlueprintAgentText(document, 'name', name);
-
   final rawOptions = document['options'];
+  if (rawOptions != null && rawOptions is! Map) return false;
+  final existingOptions = rawOptions is Map ? rawOptions : const <Object?, Object?>{};
+  final rawPersona = existingOptions['persona'];
+  if (rawPersona != null && rawPersona is! Map) return false;
+
+  _writeBlueprintAgentText(document, 'name', name);
   final options = rawOptions is Map
       ? Map<String, dynamic>.from(rawOptions)
       : <String, dynamic>{};
-  final rawPersona = options['persona'];
   final persona = rawPersona is Map
       ? Map<String, dynamic>.from(rawPersona)
       : <String, dynamic>{};
