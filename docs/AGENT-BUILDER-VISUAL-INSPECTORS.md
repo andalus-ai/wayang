@@ -22,9 +22,9 @@ Vector and hybrid retrieval require an embedder configured when documents are in
 
 Edits copy the existing config and nested retrieval map, then update only the selected field. Unknown top-level config and retrieval keys must survive. The UI does not upload or ingest documents.
 
-## Deferred connector types
+## Other connector types still deferred
 
-- **MCP:** Basic mode has a richer guided editor for endpoint URL, operation, remote tool selection, parameters and error behavior. Visual mode does not expose it yet. It needs a dedicated design for secret references, imported input schemas and saved-server metadata before it is safe to reuse.
+- **MCP:** Visual mode now reuses the Basic editor's documented fields: endpoint URL, saved Wayang server shortcut, operation, imported remote tool selection, optional imported input schema (`config.parameters`), and `failOnToolError`. The saved-server and imported-tool data are metadata for authoring only; they do not establish connectivity, authorization or runtime readiness. Manual endpoint and tool-name entry remain available when metadata is absent. Credentials remain opaque `${secret:NAME}` references and are never loaded into the inspector.
 - **Other connector types:** remain metadata-only in Visual mode until a typed schema/editor contract exists.
 - **Advanced JSON:** remains available in Basic/Pro. Do not add a generic JSON editor to the Visual inspector as a substitute for schema-backed controls.
 
@@ -32,11 +32,11 @@ Edits copy the existing config and nested retrieval map, then update only the se
 
 A future typed inspector should:
 
-1. Be based on a versioned connector configuration schema or an existing authoritative typed editor contract.
+1. Be based on a versioned connector configuration schema or an existing authoritative typed editor contract. MCP specifically reuses the Basic editor's `McpServerChoice` / `McpToolChoice` metadata contract.
 2. Be a focused component in its own file; do not grow the canvas, screen or shared inspector into a god file.
 3. Update only fields it owns and preserve unknown top-level and nested config keys.
 4. Validate locally for usability while leaving server validation authoritative.
-5. Treat secret references as references; never reveal or copy resolved credentials.
+5. Treat secret references as references; never reveal or copy resolved credentials. The MCP inspector may copy imported JSON Schema metadata into `config.parameters`, but must not copy credentials or imply that MCP annotations enforce authorization.
 6. Avoid implying connectivity, authorization, installation or runtime readiness.
 7. Include tests for defaults, invalid values, unknown-field preservation, malformed entries and schema evolution.
 8. Keep Basic, Visual and Pro editing the same canonical agent definition; no mode-specific serialized format.
