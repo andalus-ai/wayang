@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-
-import 'package:wayang_studio/design_system/navigation.dart';
+import 'package:wds/wds.dart';
 
 void main() {
   testWidgets('expanded navigation displays grouped section headings',
@@ -14,20 +13,23 @@ void main() {
             child: WdsNavigationRail(
               items: const [
                 WdsNavigationItem(
-                    key: 'overview',
-                    label: 'Overview',
-                    icon: Icons.home_outlined,
-                    group: 'Workspace'),
+                  key: 'overview',
+                  label: 'Overview',
+                  icon: Icons.home_outlined,
+                  group: 'Workspace',
+                ),
                 WdsNavigationItem(
-                    key: 'agents',
-                    label: 'Agents',
-                    icon: Icons.smart_toy_outlined,
-                    group: 'Build'),
+                  key: 'agents',
+                  label: 'Agents',
+                  icon: Icons.smart_toy_outlined,
+                  group: 'Build',
+                ),
                 WdsNavigationItem(
-                    key: 'mcp',
-                    label: 'MCP servers',
-                    icon: Icons.hub_outlined,
-                    group: 'Connect'),
+                  key: 'mcp',
+                  label: 'MCP servers',
+                  icon: Icons.hub_outlined,
+                  group: 'Connect',
+                ),
               ],
               selectedKey: 'overview',
               onSelected: (_) {},
@@ -57,10 +59,11 @@ void main() {
               extended: false,
               items: const [
                 WdsNavigationItem(
-                    key: 'agents',
-                    label: 'Agents',
-                    icon: Icons.smart_toy_outlined,
-                    group: 'Build'),
+                  key: 'agents',
+                  label: 'Agents',
+                  icon: Icons.smart_toy_outlined,
+                  group: 'Build',
+                ),
               ],
               selectedKey: 'agents',
               onSelected: (_) {},
