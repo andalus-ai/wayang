@@ -32,7 +32,7 @@ void main() {
     ));
 
     await tester.enterText(find.byKey(const ValueKey('blueprint-tool-name-tool:0:lookup')), 'find-order');
-    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.tap(find.byKey(const ValueKey('blueprint-apply-tool-changes')));
     await tester.pump();
     expect(changes, hasLength(1));
     expect(changes.single, [0, 'find-order', 'Find an order', false]);
