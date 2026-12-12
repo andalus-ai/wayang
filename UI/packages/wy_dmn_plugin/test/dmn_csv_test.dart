@@ -57,12 +57,12 @@ void main() {
   test(
       'the parser handles CRLF, a quoted line break, doubled quotes and a missing final newline',
       () {
-    expect(parseCsv('a,b\\r\\n"x\\ny","he said ""hi"""\\r\\nlast,row'), [
+    expect(parseCsv('a,b\r\n"x\ny","he said ""hi"""\r\nlast,row'), [
       ['a', 'b'],
-      ['x\\ny', 'he said "hi"'],
+      ['x\ny', 'he said "hi"'],
       ['last', 'row'],
     ]);
-    expect(parseCsv('a,b\\n\\n\\nc,d'), [
+    expect(parseCsv('a,b\n\n\nc,d'), [
       ['a', 'b'],
       ['c', 'd'],
     ]);
@@ -71,14 +71,14 @@ void main() {
   test('an unclosed quote or an oversized text is refused, not guessed at', () {
     expect(parseCsv('a,"b'), isNull);
     expect(parseCsv('x' * (csvMaxChars + 1)), isNull);
-    expect(rulesFromCsv(_table(), 'Age\\n"unclosed', _id).error, isNotNull);
+    expect(rulesFromCsv(_table(), 'Age\n"unclosed', _id).error, isNotNull);
   });
 
   test(
       'headers match by label in any order and case; unknown headers are reported; missing columns get defaults',
       () {
     final r = rulesFromCsv(
-        _table(), 'tier , AGE , Extra\\n"""gold""",> 30,whatever', _id);
+        _table(), 'tier , AGE , Extra\n"""gold""",> 30,whatever', _id);
     expect(r.error, isNull);
     expect(r.rules.single.inputEntries, ['> 30', '-']);
     expect(r.rules.single.outputEntries, ['"gold"']);
@@ -86,13 +86,13 @@ void main() {
   });
 
   test('nothing importable: no header match, or no data rows', () {
-    expect(rulesFromCsv(_table(), 'Foo,Bar\\n1,2', _id).error, isNotNull);
+    expect(rulesFromCsv(_table(), 'Foo,Bar\n1,2', _id).error, isNotNull);
     expect(rulesFromCsv(_table(), 'Age,Tier', _id).error, isNotNull);
   });
 
   test('at most the row cap is read', () {
     final csv =
-        'Age,Tier\\n${List.generate(csvMaxRows + 50, (i) => '$i,"t"').join('\\n')}';
+        'Age,Tier\n${List.generate(csvMaxRows + 50, (i) => '$i,"t"').join('\n')}';
     expect(rulesFromCsv(_table(), csv, _id).rules.length, csvMaxRows);
   });
 }
