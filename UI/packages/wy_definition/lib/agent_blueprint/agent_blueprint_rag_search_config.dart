@@ -55,6 +55,7 @@ bool updateBlueprintToolConfig(
     final raw = rawTools[rawIndex];
     if (raw is! Map) continue;
     if (parsedIndex++ != index) continue;
+    if (raw['type'] != 'rag-search') return false;
 
     final updated = Map<String, dynamic>.from(raw);
     updated['config'] = Map<String, dynamic>.from(config);
