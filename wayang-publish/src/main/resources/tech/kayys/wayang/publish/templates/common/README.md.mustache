@@ -12,7 +12,7 @@ Resolved internal Maven artifacts: {{#artifacts}}`{{coordinate}}`{{sep}}{{/artif
 {{#embedded}}
 ## Build and run
 
-The Gamelan engine runs inside this process: one JVM, no broker, no database server, no Redis. Runs are durable: their state is files under `WAYANG_DATA_DIR` (default `./data`), so a restart or crash resumes waiting runs. It needs a JDK 25.
+The Gamelan engine runs inside this process: one JVM, no broker, no database server, no Redis. Runs are durable: their state is files under `WAYANG_DATA_DIR` (default `./data`). After a restart or crash a run that was waiting for a person, a timer or a message is picked up again: the node runs again and recreates its wait, so **a person gets a new ticket with a new token** (`WAYANG_WAIT_DURABILITY`, see `.env.example`). It needs a JDK 25.
 
 ```
 mvn -q package

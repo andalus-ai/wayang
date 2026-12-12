@@ -7,6 +7,18 @@ void main() {
       'id': 'support',
       'name': 'Support assistant',
       'model': 'provider/model',
+      'options': {
+        'persona': {
+          'role': 'Support agent',
+          'tone': 'Calm',
+          'language': 'English',
+          'boundaries': ['Do not guess'],
+          'customPersonaKey': true,
+        },
+        'customOption': 'preserve',
+      },
+      'systemPrompt': '  Use verified evidence.  ',
+      'inputTemplate': '{{ input }}',
       'tools': [
         {'name': 'lookup', 'type': 'http', 'description': 'Find an order', 'needsApproval': true, 'config': {'knowledge': 'support', 'retrieval': {'method': 'hybrid', 'topK': 8}}},
         {'name': 'notify', 'type': 'mcp'},
@@ -22,6 +34,16 @@ void main() {
     ]);
     expect(nodes.first.title, 'Support assistant');
     expect(nodes.first.zone, AgentBlueprintZone.identity);
+    expect(nodes.first.agentName, 'Support assistant');
+    expect(nodes.first.agentPersona, {
+      'role': 'Support agent',
+      'tone': 'Calm',
+      'language': 'English',
+      'boundaries': ['Do not guess'],
+      'customPersonaKey': true,
+    });
+    expect(nodes.first.systemPrompt, '  Use verified evidence.  ');
+    expect(nodes.first.inputTemplate, '{{ input }}');
     expect(nodes[2].sourceIndex, 0);
     expect(nodes[3].sourceIndex, 1);
     expect(nodes[4].sourceIndex, 0);
@@ -35,6 +57,21 @@ void main() {
     expect(nodes[3].title, 'notify');
     expect(nodes[4].kind, AgentBlueprintNodeKind.skill);
     expect(nodes.last.kind, AgentBlueprintNodeKind.runtime);
+    expect(nodes.first.agentPersona['role'], 'Support agent');
+  });
+
+  test('agent persona projection is detached from the source document', () {
+    final persona = <String, dynamic>{
+      'role': 'Research assistant',
+      'boundaries': <String>['Do not invent sources'],
+    };
+    final nodes = agentBlueprintNodes({
+      'options': {'persona': persona},
+    });
+    persona['role'] = 'Changed';
+    (persona['boundaries'] as List<String>).add('New boundary');
+    expect(nodes.first.agentPersona['role'], 'Research assistant');
+    expect(nodes.first.agentPersona['boundaries'], ['Do not invent sources']);
   });
 
   test('does not invent knowledge, memory or policy blocks from unknown JSON', () {
