@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import '../../packages/wy_dmn_plugin/lib/dmn/dmn_csv.dart';
-import '../../packages/wds_dmn/lib/dmn.dart';
+import 'package:wy_dmn_plugin/dmn.dart';
+import 'package:wy_dmn_plugin/dmn/dmn_csv.dart';
 
 DmnDecisionTable _table() => const DmnDecisionTable(
       id: 't',
