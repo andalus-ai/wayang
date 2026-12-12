@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
+import 'package:wy_schema/wy_schema.dart';
 
 export '../dmn_controller.dart' show DmnController, DmnEditorState, dmnControllerProvider;
 
@@ -12,17 +13,16 @@ final decisionTablesProvider =
 
 final activeDecisionTableIdProvider = StateProvider<String?>((ref) => null);
 
-/// Heuristic pairwise overlap warnings for the currently-open table —
-/// recomputed client-side (cheap, pure function) rather than round-tripping
-/// to the repository on every keystroke.
+/// Heuristic pairwise overlap warnings for the currently-open table.
 final decisionTableOverlapsProvider =
     Provider.family<List<DmnOverlapWarning>, DmnDecisionTable?>((ref, table) {
-      if (table == null || table.hitPolicy != DmnHitPolicy.unique)
+      if (table == null || table.hitPolicy != DmnHitPolicy.unique) {
         return const [];
+      }
       return detectRuleOverlaps(table);
     });
 
-/// The text typed in the rule filter box of a table; kept per table while the editor is open.
+/// The text typed in the rule filter box of a table.
 final dmnRuleFilterProvider = StateProvider.autoDispose.family<String, String>(
   (ref, tableId) => '',
 );
