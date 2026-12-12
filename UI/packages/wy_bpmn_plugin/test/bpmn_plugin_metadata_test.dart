@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wy_bpmn_plugin/bpmn_plugin.dart';
+import 'package:wy_plugin_core/plugins/capability_manifest.dart';
 
 void main() {
   const plugin = BpmnPlugin();
