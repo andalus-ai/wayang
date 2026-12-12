@@ -59,5 +59,11 @@ void main() {
     expect(tool['futureToolField'], 'preserve');
     expect(document['futureDocumentField'], 7);
     expect(updateBlueprintToolConfig(document, 1, {}), isFalse);
+
+    final wrongType = <String, dynamic>{
+      'tools': [{'name': 'request', 'type': 'http', 'config': {'url': 'https://example.invalid'}}],
+    };
+    expect(updateBlueprintToolConfig(wrongType, 0, {'knowledge': 'wrong'}), isFalse);
+    expect((wrongType['tools'] as List).single['config'], {'url': 'https://example.invalid'});
   });
 }
