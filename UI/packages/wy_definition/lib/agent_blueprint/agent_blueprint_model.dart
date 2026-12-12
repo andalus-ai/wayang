@@ -70,7 +70,7 @@ List<AgentBlueprintNode> agentBlueprintNodes(Map<String, dynamic> document) {
         if (approval) 'Human approval required',
       ];
       nodes.add(AgentBlueprintNode(
-        id: 'tool:$index:${_text(raw['name']) ?? 'unnamed'}',
+        id: 'tool:$toolIndex:${_text(raw['name']) ?? 'unnamed'}',
         title: name,
         description: details.isEmpty ? 'Configured tool reference' : details.join(' · '),
         zone: AgentBlueprintZone.actions,
