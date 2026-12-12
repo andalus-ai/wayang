@@ -22,7 +22,7 @@ Vector and hybrid retrieval require an embedder configured when documents are in
 
 Edits copy the existing config and nested retrieval map, then update only the selected field. Unknown top-level config and retrieval keys must survive. The UI does not upload or ingest documents.
 
-## Deferred connector types
+## Other connector types still deferred
 
 - **MCP:** Visual mode now reuses the Basic editor's documented fields: endpoint URL, saved Wayang server shortcut, operation, imported remote tool selection, optional imported input schema (`config.parameters`), and `failOnToolError`. The saved-server and imported-tool data are metadata for authoring only; they do not establish connectivity, authorization or runtime readiness. Manual endpoint and tool-name entry remain available when metadata is absent. Credentials remain opaque `${secret:NAME}` references and are never loaded into the inspector.
 - **Other connector types:** remain metadata-only in Visual mode until a typed schema/editor contract exists.
