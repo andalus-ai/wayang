@@ -42,7 +42,7 @@ public final class WorkerProcessAdapterChild {
 
             String invocationId = request.path("invocationId").asText();
             String response;
-            if ("failure".equals(mode)) {
+            if (mode.endsWith("failure")) {
                 response = """
                         {"protocolVersion":"1.0","invocationId":"%s","status":"FAILED","error":{"code":"IMPLEMENTATION_FAILED","message":"deliberate test failure","retryable":true}}
                         """.formatted(invocationId).strip();
