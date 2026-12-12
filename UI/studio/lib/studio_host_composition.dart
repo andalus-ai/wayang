@@ -56,6 +56,19 @@ studioHostOverrides({
       ),
       bpmnNodeTestPortProvider.overrideWith(
         (providerRef) => StudioBpmnNodeTestAdapter(
+          providerRef.watch(repositoryProvider),
+        ),
+      ),
+      bpmnOpenApiDiscoveryPortProvider.overrideWith(
+        (providerRef) => StudioBpmnOpenApiDiscoveryAdapter(
+          providerRef.watch(repositoryProvider),
+        ),
+      ),
+      bpmnSoapDiscoveryPortProvider.overrideWith(
+        (providerRef) => StudioBpmnSoapDiscoveryAdapter(
+          providerRef.watch(repositoryProvider),
+        ),
+      ),
       dmnRepositoryPortProvider.overrideWith(
         (providerRef) => StudioDmnRepositoryAdapter(
           providerRef.watch(repositoryProvider),
