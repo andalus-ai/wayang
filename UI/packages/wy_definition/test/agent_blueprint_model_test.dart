@@ -46,8 +46,6 @@ void main() {
     final nodes = agentBlueprintNodes({'id': 'chat-only'});
     expect(nodes.map((node) => node.id), ['agent']);
   });
-}
-
 
   test('capability source indexes address parsed entries, not malformed raw values', () {
     final nodes = agentBlueprintNodes({
@@ -59,3 +57,4 @@ void main() {
     expect(tools.map((node) => node.sourceIndex), [0, 1]);
     expect(skills.map((node) => node.sourceIndex), [0, 1]);
   });
+}
