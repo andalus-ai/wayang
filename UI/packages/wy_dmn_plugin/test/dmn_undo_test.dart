@@ -1,6 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wy_dmn_plugin/dmn_repository.dart';
-import 'package:wy_dmn_plugin/provider/dmn_repository_provider.dart';
 import 'package:wy_schema/wy_schema.dart';
 import 'package:wy_dmn_plugin/dmn.dart';
 import 'package:wy_dmn_plugin/provider/dmn_provider.dart';
