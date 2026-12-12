@@ -88,7 +88,7 @@ List<AgentBlueprintNode> agentBlueprintNodes(Map<String, dynamic> document) {
         toolDescription: description,
         needsApproval: approval,
         toolConfig: raw['config'] is Map
-            ? Map<String, dynamic>.from(raw['config'] as Map)
+            ? _copyJsonMap(raw['config'] as Map)
             : const {},
       ));
     }
@@ -126,4 +126,15 @@ List<AgentBlueprintNode> agentBlueprintNodes(Map<String, dynamic> document) {
 String? _text(Object? value) {
   if (value is! String || value.trim().isEmpty) return null;
   return value.trim();
+}
+
+Map<String, dynamic> _copyJsonMap(Map value) => {
+  for (final entry in value.entries)
+    entry.key.toString(): _copyJsonValue(entry.value),
+};
+
+Object? _copyJsonValue(Object? value) {
+  if (value is Map) return _copyJsonMap(value);
+  if (value is List) return value.map(_copyJsonValue).toList();
+  return value;
 }
