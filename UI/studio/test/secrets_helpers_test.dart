@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:wayang_studio/features/secrets/models/secret_meta.dart';
 import 'package:wayang_studio/features/secrets/secrets_screen.dart';
-import 'package:wayang_studio/models/wayang.dart';
 
 SecretMeta m(String n) => SecretMeta(name: n, version: 1, keyId: 'k1');
 
