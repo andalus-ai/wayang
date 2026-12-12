@@ -11,6 +11,7 @@
 | Plugin, contribution and package composition | [Extension Platform and Marketplace](EXTENSION-PLATFORM-AND-MARKETPLACE.md) | Plugin identity, discovery, trust, activation, marketplace and lifecycle |
 | Atomic/composite composition and production release topology | [Composable Plugins and Production Release Architecture](COMPOSABLE-PLUGINS-AND-RELEASE-TOPOLOGIES.md) | Atomic and composite plugins, contribution/artifact shapes, dependency closure, monolith/services/workers and future cloud-native deployment |
 | Flutter Studio contribution model | [Studio Capability Manifest](STUDIO-CAPABILITY-MANIFEST.md) | Studio realms, palettes, editors, inspectors, declarative and compiled UI contributions |
+| DMN editor host boundary | [DMN Plugin Repository Boundary](DMN-PLUGIN-BOUNDARY.md) | Plugin-owned DMN persistence contract and Studio host adapter migration |
 | Current release behavior and user-facing release contract | [From Design to Release](../RELEASE.md) | Implemented release targets, API, generated artifacts, commands, secrets and verification caveats |
 | Current extension-to-release implementation gaps | [Extension and Release Contract Audit](EXTENSION-RELEASE-CONTRACT-AUDIT.md) | Source-backed inventory of existing registries, locks, publisher integration gaps and migration constraints |
 | Current artifact resolver implementation | [Release Artifact Resolution](release-artifact-resolution.md) | Existing component-to-artifact mapping, artifact lock and generated POM/SBOM verification |
@@ -26,6 +27,7 @@
 - **Source projects, publish/compile, release artifacts or deployment targets:** read Studio Authoring to Generated Applications and From Design to Release. For dependency changes, also read Extension and Release Contract Audit and Release Artifact Resolution.
 - **Plugins, connectors, atomic/composite reuse, package dependencies or marketplace:** read Extension Platform and Marketplace, Composable Plugins and Production Release Architecture, and the implementation audit.
 - **Flutter contribution loading:** read Studio Capability Manifest and Composable Plugins and Production Release Architecture.
+- **DMN editor persistence or host integration:** read DMN Plugin Repository Boundary and Business Automation Mode Architecture.
 - **Agent tools, skills or Andalus integration:** read Agent Tools, Skills and Release plus the ownership guidance in Multi-Mode Platform Architecture.
 - **Runtime registration or Console integration:** read the runtime-management contracts and the Studio-to-generated-application lifecycle.
 - **Cross-layer contribution mapping or end-to-end release changes:** read Studio-to-Release Implementation Audit and Release Provenance Resolution before changing any registry, provider SPI, node catalog or publisher dependency selection.
