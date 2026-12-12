@@ -113,6 +113,58 @@ public class PlatformReleaseArchiveGcResource {
     public record QuarantineRequest(String claimToken) { }
     public record QuarantineResult(String outcome, boolean quarantined) { }
 
+
+    /** Explicitly releases a retired release owner's archive reference; archive bytes are untouched. */
+    @POST
+    @Path("/owner-references/release")
+    public OwnerReferenceReleaseResult releaseOwnerReference(OwnerReferenceReleaseRequest request) {
+        Principal principal = principals.current();
+        authorizer.require(principal);
+        if (request == null) throw ApiException.badRequest("request body is required");
+        requireOwnerReleaseText(request.tenantId(), "tenantId", 128);
+        requireOwnerReleaseText(request.projectId(), "projectId", 128);
+        requireOwnerReleaseText(request.releaseId(), "releaseId", 128);
+        if (request.reason() == null || request.reason().isBlank() || request.reason().length() > 512
+                || request.reason().chars().anyMatch(Character::isISOControl)) {
+            throw ApiException.badRequest("reason must contain 1-512 printable characters");
+        }
+        if (!"jdbc".equals(beans.storeKind)) {
+            throw new ApiException(ApiException.Code.UNAVAILABLE,
+                    "Release archive owner lifecycle requires wayang.store=jdbc");
+        }
+        final java.time.Duration minimumRetention;
+        try {
+            if (releases.archiveOwnerMinimumRetentionDays < 0
+                    || releases.archiveOwnerMinimumRetentionDays > 36_500) {
+                throw new IllegalArgumentException("configured retention is outside supported bounds");
+            }
+            minimumRetention = java.time.Duration.ofDays(releases.archiveOwnerMinimumRetentionDays);
+        } catch (RuntimeException invalid) {
+            throw new ApiException(ApiException.Code.UNAVAILABLE,
+                    "Release archive owner retention policy is invalid");
+        }
+        var dataSource = beans.jdbc();
+        var lifecycle = new tech.kayys.wayang.store.jdbc.JdbcReleaseArchiveOwnerLifecycleStore(
+                dataSource, new tech.kayys.wayang.store.jdbc.JdbcReleaseArchiveOwnerLifecycleStore.Policy(
+                        minimumRetention));
+        var outcome = new PlatformReleaseArchiveGcAuditService(new JdbcPlatformAuditStore(dataSource), clock)
+                .execute(principal.userId(), PlatformAuditEvent.Operation.RELEASE_ARCHIVE_OWNER_REFERENCE_RELEASE,
+                        new PlatformReleaseArchiveGcAuditService.Bounds(1), () -> {
+                            var result = lifecycle.releaseRetiredReleaseReference(request.tenantId(),
+                                    request.projectId(), request.releaseId(), principal.userId(),
+                                    request.reason(), clock.instant());
+                            return new PlatformReleaseArchiveGcAuditService.Result<>(
+                                    new OwnerReferenceReleaseResult(result.outcome().name(),
+                                            result.retiredAt(), result.releasedAt()),
+                                    Map.of(result.outcome().name(), 1L), true);
+                        });
+        return outcome;
+    }
+
+    public record OwnerReferenceReleaseRequest(String tenantId, String projectId,
+            String releaseId, String reason) { }
+    public record OwnerReferenceReleaseResult(String outcome, Instant retiredAt, Instant releasedAt) { }
+
     @GET
     @Path("/claims")
     public RecoverySnapshot recovery(@QueryParam("limit") Integer requestedLimit) {
@@ -171,6 +223,14 @@ public class PlatformReleaseArchiveGcResource {
         });
         return new QuarantineInventorySnapshot(report.complete(), report.claims(),
                 report.filesystemEntries(), report.filesystemBytesRead(), report.classificationCounts());
+    }
+
+
+    private static void requireOwnerReleaseText(String value, String name, int maxLength) {
+        if (value == null || value.isBlank() || value.length() > maxLength
+                || value.chars().anyMatch(Character::isISOControl)) {
+            throw ApiException.badRequest(name + " is required and must be bounded printable text");
+        }
     }
 
     private JdbcReleaseArchiveGcStore store() {

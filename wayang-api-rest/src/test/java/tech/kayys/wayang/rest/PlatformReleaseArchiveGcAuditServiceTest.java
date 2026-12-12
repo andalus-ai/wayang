@@ -53,6 +53,24 @@ class PlatformReleaseArchiveGcAuditServiceTest {
     }
 
     @Test
+    void ownerReferenceReleaseHasItsOwnAuditedOperationClassification() {
+        var store = new PlatformAuditStore.InMemory();
+        var service = new PlatformReleaseArchiveGcAuditService(store, Clock.fixed(NOW, ZoneOffset.UTC));
+        var response = service.execute("operator@example",
+                PlatformAuditEvent.Operation.RELEASE_ARCHIVE_OWNER_REFERENCE_RELEASE,
+                new PlatformReleaseArchiveGcAuditService.Bounds(1),
+                () -> new PlatformReleaseArchiveGcAuditService.Result<>("RELEASED",
+                        Map.of("RELEASED", 1L), true));
+
+        assertEquals("RELEASED", response);
+        assertEquals(2, store.events().size());
+        assertEquals(PlatformAuditEvent.Operation.RELEASE_ARCHIVE_OWNER_REFERENCE_RELEASE,
+                store.events().get(0).operation());
+        assertEquals(store.events().get(0).operationId(), store.events().get(1).operationId());
+        assertEquals(Map.of("RELEASED", 1L), store.events().get(1).classificationCounts());
+    }
+
+    @Test
     void boundsAreStrictlyLimited() {
         assertThrows(IllegalArgumentException.class, () -> new PlatformReleaseArchiveGcAuditService.Bounds(0));
         assertThrows(IllegalArgumentException.class, () -> new PlatformReleaseArchiveGcAuditService.Bounds(1_001));
