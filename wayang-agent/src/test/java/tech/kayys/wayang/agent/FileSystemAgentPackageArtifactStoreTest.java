@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -11,6 +12,7 @@ import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.util.HexFormat;
 import java.util.Optional;
+import java.time.Instant;
 
 import org.junit.jupiter.api.Test;
 
@@ -82,6 +84,73 @@ class FileSystemAgentPackageArtifactStoreTest {
         byte[] exposed = stored.archive();
         exposed[0] = 0;
         assertArrayEquals(bytes, stored.archive());
+    }
+
+
+    @Test
+    void deletesOnlyDigestVerifiedObjectsAndIsIdempotent() throws Exception {
+        Path root = Files.createTempDirectory("agent-artifacts");
+        FileSystemAgentPackageArtifactStore store = new FileSystemAgentPackageArtifactStore(root);
+        byte[] bytes = "collectable package".getBytes(StandardCharsets.UTF_8);
+        String digest = digest(bytes);
+        store.putVerified("acme:collectable", "1.0.0", digest, bytes);
+        var permit = ArtifactDeletionPermit.fromClaim(new AgentPackageArtifactCatalog.DigestClaim(
+                digest, "gc-claim-token", Instant.now().plusSeconds(30), 1));
+
+        assertEquals(CollectableAgentPackageArtifactStore.DeletionOutcome.DELETED, store.delete(permit));
+        assertEquals(CollectableAgentPackageArtifactStore.DeletionOutcome.ALREADY_ABSENT, store.delete(permit));
+        assertTrue(store.get(digest).isEmpty());
+        // Coordinate metadata is not implicitly deleted by the byte-store capability.
+        assertEquals(digest, store.find("acme:collectable", "1.0.0").orElseThrow().sha256());
+    }
+
+    @Test
+    void refusesToDeleteCorruptObject() throws Exception {
+        Path root = Files.createTempDirectory("agent-artifacts");
+        FileSystemAgentPackageArtifactStore store = new FileSystemAgentPackageArtifactStore(root);
+        byte[] bytes = "original package".getBytes(StandardCharsets.UTF_8);
+        String digest = digest(bytes);
+        store.putVerified("acme:corrupt", "1.0.0", digest, bytes);
+        Path object = root.resolve("objects").resolve(digest.substring(0, 2)).resolve(digest + ".zip");
+        Files.writeString(object, "tampered", StandardCharsets.UTF_8);
+        var permit = ArtifactDeletionPermit.fromClaim(new AgentPackageArtifactCatalog.DigestClaim(
+                digest, "gc-claim-token", Instant.now().plusSeconds(30), 1));
+
+        assertThrows(IllegalStateException.class, () -> store.delete(permit));
+        assertTrue(Files.exists(object));
+    }
+
+    @Test
+    void refusesSymbolicLinkObjectWithoutTouchingItsTarget() throws Exception {
+        Path root = Files.createTempDirectory("agent-artifacts");
+        Path outside = Files.createTempFile("outside-agent-artifact", ".zip");
+        Files.writeString(outside, "outside");
+        FileSystemAgentPackageArtifactStore store = new FileSystemAgentPackageArtifactStore(root);
+        byte[] bytes = "symlink target".getBytes(StandardCharsets.UTF_8);
+        String digest = digest(bytes);
+        Path object = root.resolve("objects").resolve(digest.substring(0, 2)).resolve(digest + ".zip");
+        Files.createDirectories(object.getParent());
+        Files.createSymbolicLink(object, outside);
+        var permit = ArtifactDeletionPermit.fromClaim(new AgentPackageArtifactCatalog.DigestClaim(
+                digest, "gc-claim-token", Instant.now().plusSeconds(30), 1));
+
+        assertThrows(IllegalStateException.class, () -> store.delete(permit));
+        assertTrue(Files.exists(outside));
+        assertTrue(Files.isSymbolicLink(object));
+    }
+
+    @Test
+    void ordinaryReadsStillSeeMissingBytesAfterDeletion() throws Exception {
+        Path root = Files.createTempDirectory("agent-artifacts");
+        FileSystemAgentPackageArtifactStore store = new FileSystemAgentPackageArtifactStore(root);
+        byte[] bytes = "missing after delete".getBytes(StandardCharsets.UTF_8);
+        String digest = digest(bytes);
+        store.putVerified("acme:missing", "1.0.0", digest, bytes);
+        var permit = ArtifactDeletionPermit.fromClaim(new AgentPackageArtifactCatalog.DigestClaim(
+                digest, "gc-claim-token", Instant.now().plusSeconds(30), 1));
+        store.delete(permit);
+
+        assertFalse(store.get(digest).isPresent());
     }
 
     private static String digest(byte[] bytes) throws Exception {
