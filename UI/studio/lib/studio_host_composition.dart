@@ -24,7 +24,7 @@ import 'providers/repository_provider.dart';
 /// Keep this list as the single composition point for capability-owned host
 /// contracts. Plugins define interfaces and DTOs; Studio owns these adapters
 /// and supplies them in the ProviderScope that contains the application UI.
-studioHostOverrides({
+List<Override> studioHostOverrides({
   void Function()? onCapturedErrorReported,
 }) =>
     [
@@ -53,6 +53,9 @@ studioHostOverrides({
       ),
       bpmnNodeTestPortProvider.overrideWith(
         (providerRef) => StudioBpmnNodeTestAdapter(
+          providerRef.watch(repositoryProvider),
+        ),
+      ),
       dmnRepositoryPortProvider.overrideWith(
         (providerRef) => StudioDmnRepositoryAdapter(
           providerRef.watch(repositoryProvider),
