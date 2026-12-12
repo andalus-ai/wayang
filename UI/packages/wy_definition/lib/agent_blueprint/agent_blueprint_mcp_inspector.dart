@@ -79,7 +79,7 @@ class AgentBlueprintMcpInspector extends StatelessWidget {
         ),
         const SizedBox(height: 10),
         TextFormField(
-          key: ValueKey('blueprint-mcp-url-${node.id}'),
+          key: ValueKey('blueprint-mcp-url-${node.id}-$url'),
           initialValue: url,
           decoration: const InputDecoration(
             labelText: 'MCP endpoint URL',
@@ -107,7 +107,7 @@ class AgentBlueprintMcpInspector extends StatelessWidget {
               }
               final selected = entries.any((entry) => entry.endpoint == url) ? url : null;
               return DropdownButtonFormField<String>(
-                key: ValueKey('blueprint-mcp-server-${node.id}'),
+                key: ValueKey('blueprint-mcp-server-${node.id}-$url'),
                 value: selected,
                 isExpanded: true,
                 decoration: const InputDecoration(
@@ -207,7 +207,7 @@ class AgentBlueprintMcpInspector extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             DropdownButtonFormField<String>(
-              key: ValueKey('blueprint-mcp-tool-${node.id}'),
+              key: ValueKey('blueprint-mcp-tool-${node.id}-$toolName'),
               value: selected,
               isExpanded: true,
               decoration: const InputDecoration(
