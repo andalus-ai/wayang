@@ -53,3 +53,7 @@ Owner-reference release and legal-hold placement serialize on the same archive-o
 - release retirement and owner-reference release serialize on the immutable release record.
 
 No storage bytes are removed by this lifecycle transition. No scheduler, worker, CLI command, HTTP owner-release endpoint or permanent-delete method is introduced. Unknown owner types remain retained. Quarantined bytes remain retained pending later governance and backend-conformance phases.
+
+## Inventory snapshot consistency
+
+The JDBC ledger inventory runs its object-count and owner-reference queries in one read-only PostgreSQL `REPEATABLE READ` transaction. This prevents concurrent owner-reference changes from appearing in only one half of the inventory report. The scan remains bounded and read-only; it does not repair ledger rows or infer ownership for unknown owner types.
