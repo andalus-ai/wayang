@@ -1,0 +1,45 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:wy_definition/agent_blueprint/agent_blueprint_model.dart';
+import 'package:wy_definition/agent_blueprint/agent_blueprint_tool_inspector.dart';
+
+void main() {
+  testWidgets('edits supported tool metadata without exposing connector config', (tester) async {
+    final changes = <List<Object>>[];
+    const node = AgentBlueprintNode(
+      id: 'tool:0:lookup',
+      title: 'lookup',
+      description: 'http · Find an order',
+      zone: AgentBlueprintZone.actions,
+      kind: AgentBlueprintNodeKind.tool,
+      sourceIndex: 0,
+      toolType: 'http',
+      toolDescription: 'Find an order',
+      needsApproval: false,
+    );
+
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: SingleChildScrollView(
+          child: AgentBlueprintToolInspector(
+            node: node,
+            onChanged: (index, name, description, approval) {
+              changes.add([index, name, description, approval]);
+            },
+          ),
+        ),
+      ),
+    ));
+
+    await tester.enterText(find.byKey(const ValueKey('blueprint-tool-name-tool:0:lookup')), 'find-order');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump();
+    expect(changes, hasLength(1));
+    expect(changes.single, [0, 'find-order', 'Find an order', false]);
+
+    await tester.tap(find.byKey(const ValueKey('blueprint-tool-approval-tool:0:lookup')));
+    await tester.pump();
+    expect(changes.last, [0, 'find-order', 'Find an order', true]);
+    expect(find.textContaining('Connector settings'), findsNothing);
+  });
+}
