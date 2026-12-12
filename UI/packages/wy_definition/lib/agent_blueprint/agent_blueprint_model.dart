@@ -29,7 +29,7 @@ enum AgentBlueprintZone {
   final String label;
 }
 
-enum AgentBlueprintNodeKind { agent, model, tools, skills, runtime }
+enum AgentBlueprintNodeKind { agent, model, tool, skill, runtime }
 
 List<AgentBlueprintNode> agentBlueprintNodes(Map<String, dynamic> document) {
   final nodes = <AgentBlueprintNode>[
@@ -54,25 +54,42 @@ List<AgentBlueprintNode> agentBlueprintNodes(Map<String, dynamic> document) {
   }
 
   final tools = document['tools'];
-  if (tools is List && tools.isNotEmpty) {
-    nodes.add(AgentBlueprintNode(
-      id: 'tools',
-      title: '${tools.length} tool reference${tools.length == 1 ? '' : 's'}',
-      description: 'Configured agent tool references',
-      zone: AgentBlueprintZone.actions,
-      kind: AgentBlueprintNodeKind.tools,
-    ));
+  if (tools is List) {
+    for (var index = 0; index < tools.length; index++) {
+      final raw = tools[index];
+      if (raw is! Map) continue;
+      final name = _text(raw['name']) ?? 'Tool ${index + 1}';
+      final type = _text(raw['type']);
+      final description = _text(raw['description']);
+      final approval = raw['needsApproval'] == true;
+      final details = <String>[
+        if (type != null) type,
+        if (description != null) description,
+        if (approval) 'Human approval required',
+      ];
+      nodes.add(AgentBlueprintNode(
+        id: 'tool:$index:${_text(raw['name']) ?? 'unnamed'}',
+        title: name,
+        description: details.isEmpty ? 'Configured tool reference' : details.join(' · '),
+        zone: AgentBlueprintZone.actions,
+        kind: AgentBlueprintNodeKind.tool,
+      ));
+    }
   }
 
   final skills = document['skills'];
-  if (skills is List && skills.isNotEmpty) {
-    nodes.add(AgentBlueprintNode(
-      id: 'skills',
-      title: '${skills.length} skill reference${skills.length == 1 ? '' : 's'}',
-      description: 'Published skill references',
-      zone: AgentBlueprintZone.skills,
-      kind: AgentBlueprintNodeKind.skills,
-    ));
+  if (skills is List) {
+    for (var index = 0; index < skills.length; index++) {
+      final skill = _text(skills[index]);
+      if (skill == null) continue;
+      nodes.add(AgentBlueprintNode(
+        id: 'skill:$index:$skill',
+        title: skill,
+        description: 'Published skill reference',
+        zone: AgentBlueprintZone.skills,
+        kind: AgentBlueprintNodeKind.skill,
+      ));
+    }
   }
 
   if (document['maxSteps'] != null || document['timeoutSeconds'] != null) {
