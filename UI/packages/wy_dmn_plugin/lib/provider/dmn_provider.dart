@@ -2,6 +2,9 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 
+export '../dmn_controller.dart' show DmnController, DmnEditorState, dmnControllerProvider;
+
+
 /// Summaries of the decision definitions (id + name); a table is loaded in full when opened.
 final decisionTablesProvider =
     FutureProvider.autoDispose<List<DefinitionSummary>>((ref) {
@@ -24,8 +27,6 @@ final decisionTableOverlapsProvider =
 final dmnRuleFilterProvider = StateProvider.autoDispose.family<String, String>(
   (ref, tableId) => '',
 );
-
-export '../dmn_controller.dart' show DmnController, DmnEditorState, dmnControllerProvider;
 
 
 /// New/duplicate/rename/delete for the table picker — mirrors
