@@ -43,12 +43,30 @@ final class WorkerProcessValueCodec {
             if ("payload-ref".equals(envelope.path("type").asText())) {
                 throw new IOException("Worker returned a payload reference but no payload broker is configured");
             }
-            if (!envelope.has("value")) {
-                throw new IOException("Worker output '" + entry.getKey() + "' has no typed value");
+            if (!"1.0".equals(envelope.path("schemaVersion").asText())) {
+                throw new IOException("Worker output '" + entry.getKey() + "' uses an unsupported value schema version");
             }
-            decoded.put(entry.getKey(), mapper.convertValue(envelope.get("value"), Object.class));
+            JsonNode value = envelope.get("value");
+            String type = envelope.path("type").asText();
+            if (value == null || !matches(type, value)) {
+                throw new IOException("Worker output '" + entry.getKey() + "' has a mismatched typed value");
+            }
+            decoded.put(entry.getKey(), mapper.convertValue(value, Object.class));
         }
         return Collections.unmodifiableMap(decoded);
+    }
+
+    private static boolean matches(String type, JsonNode value) {
+        return switch (type) {
+            case "null" -> value.isNull();
+            case "boolean" -> value.isBoolean();
+            case "integer" -> value.isIntegralNumber();
+            case "number" -> value.isNumber();
+            case "string" -> value.isTextual();
+            case "array" -> value.isArray();
+            case "object" -> value.isObject();
+            default -> false;
+        };
     }
 
     private static String typeOf(Object value) {
