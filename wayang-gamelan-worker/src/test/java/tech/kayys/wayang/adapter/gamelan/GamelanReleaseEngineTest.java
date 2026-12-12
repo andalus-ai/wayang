@@ -460,6 +460,16 @@ class GamelanReleaseEngineTest {
     }
 
     @Test
+    void componentsKeepTheirTicketsInTheGivenRegistryAndDefaultToMemory() {
+        var b = bundle("Approve");
+        var given = new tech.kayys.wayang.runtime.WaitRegistry.InMemory();
+        var withIt = new ReleaseComponents(new ReleaseDefinitions(b), Map.of(), null, null, null, null, given);
+        assertSame(given, withIt.waitRegistry());
+        var plain = new ReleaseComponents(new ReleaseDefinitions(b), Map.of(), null, null, null);
+        assertTrue(plain.waitRegistry() instanceof tech.kayys.wayang.runtime.WaitRegistry.InMemory);
+    }
+
+    @Test
     void aCollectGroupPastItsDeadlineStartsTheLateProcessOnGamelan() throws Exception {
         Map<String, Object> collect = Map.of("type", "collect", "key", "'all'", "size", 3, "timeoutSeconds", 60, "sweepTo", "loan");
         Map<String, Object> orders = Map.of("id", "orders", "name", "Orders", "elements", List.of(Map.of("id", "s", "type", "START_EVENT"),

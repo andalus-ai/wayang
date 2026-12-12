@@ -8,7 +8,7 @@ import java.util.Locale;
  *
  * <ul>
  * <li>{@link #REDISPATCH} (default): the engine hands the node out again at start, the node runs again and recreates its wait. Simple and needs no
- * extra state; a person gets a <em>new ticket with a new token</em> and anything the node did before it parked runs again (at-least-once).</li>
+ * extra state; with a durable wait registry (<code>WAYANG_STATE_DIR</code>) the person keeps the <em>same ticket and token</em>, otherwise gets a new one; anything the node did before it parked runs again (at-least-once).</li>
  * <li>{@link #NONE}: nothing is done. A run that was waiting stays {@code RUNNING} without a ticket after a restart until someone cancels it.
  * For releases whose processes never wait, or that handle it themselves.</li>
  * </ul>

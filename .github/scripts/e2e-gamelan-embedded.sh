@@ -52,6 +52,11 @@ for _ in $(seq 1 30); do
 done
 echo "  OBSERVED: run after start: $(echo "$st" | head -c 600)"
 case "$s" in WAITING|waiting) ;; *) fail "the run did not reach its user task (status: $s)";; esac
+# the person's ticket token before the crash: with WAYANG_STATE_DIR set it must be the same one afterwards
+TOKEN0=$(echo "$st" | python3 -c 'import sys,json
+d=json.load(sys.stdin); w=d.get("waiting") or []
+print(w[0].get("token","") if w and isinstance(w[0],dict) else "")' 2>/dev/null)
+echo "  OBSERVED: ticket before the crash: ${TOKEN0:+present}${TOKEN0:-none}"
 echo "== 3. kill -9, start again on the same data directory"
 kill -9 "$RPID" 2>/dev/null; wait "$RPID" 2>/dev/null; RPID=""
 echo "  OBSERVED: files under the data directory: $(find "$DATA" -type f | wc -l)"
@@ -75,6 +80,10 @@ if [ -z "$TOKEN" ]; then
   grep -i "recover\|redeliver\|re-dispatch\|redispatch\|lease\|stale\|orphan\|retry" "$WORK/release.log" | grep -v "distributed-lease\|Unrecognized configuration" | tail -15 | cut -c1-300
   fail "no waiting task after restart: the run was lost, or the engine did not hand its task out again"
 fi
+if [ -n "$TOKEN0" ] && [ "$TOKEN" != "$TOKEN0" ]; then
+  fail "the ticket came back with a different token (tickets are kept in WAYANG_STATE_DIR, so the same ticket should return)"
+fi
+echo "  OBSERVED: same ticket and token as before the crash: ${TOKEN0:+yes}${TOKEN0:-n/a}"
 out=$(R -X POST "http://127.0.0.1:$RPORT/v1/tasks/$TOKEN/complete" -H 'content-type: application/json' -d '{}'); code=${out##*$'\n'}
 echo "  complete: HTTP $code $(echo "${out%$'\n'*}" | head -c 300)"
 for _ in $(seq 1 30); do s=$(curl -s "http://127.0.0.1:$RPORT/v1/runs/$RUN" | jget status); case "$s" in COMPLETED|completed|DONE) break;; esac; sleep 1; done
