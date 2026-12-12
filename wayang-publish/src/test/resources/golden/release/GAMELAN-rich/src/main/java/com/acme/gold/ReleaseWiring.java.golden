@@ -53,7 +53,8 @@ public class ReleaseWiring implements WayangComponents {
         var connectors = Wiring.connectors(env);
         var config = ReleaseSecrets.config(bundle.config(), env);
         delegate = new ReleaseComponents(definitions, connectors, Agents.invoker(env, secrets, config, connectors), secrets, config,
-                tech.kayys.wayang.embed.FileConversationMemory.forDir(env.apply("WAYANG_STATE_DIR")));
+                tech.kayys.wayang.embed.FileConversationMemory.forDir(env.apply("WAYANG_STATE_DIR")),
+                tech.kayys.wayang.runtime.FileWaitRegistry.forDir(env.apply("WAYANG_STATE_DIR")));
     }
 
     public ReleaseBundle bundle() {
@@ -71,6 +72,11 @@ public class ReleaseWiring implements WayangComponents {
     @Override
     public tech.kayys.wayang.agent.ConversationMemory conversationMemory() {
         return delegate.conversationMemory();
+    }
+
+    @Override
+    public tech.kayys.wayang.runtime.WaitRegistry waitRegistry() {
+        return delegate.waitRegistry();
     }
 
     /** The one store of collect groups: the runtime fills it, the engine sweeps it. */
