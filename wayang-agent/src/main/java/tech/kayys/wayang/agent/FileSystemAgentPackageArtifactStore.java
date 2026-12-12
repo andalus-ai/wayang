@@ -176,10 +176,16 @@ public final class FileSystemAgentPackageArtifactStore implements AgentPackageAr
 
     private void ensureSafeObjectParent(Path object) throws IOException {
         Path shard = object.getParent();
+        if (Files.isSymbolicLink(objects)) {
+            throw new IllegalStateException("Artifact object directory must not be a symbolic link");
+        }
+        Files.createDirectories(objects);
+        if (Files.isSymbolicLink(objects) || !Files.isDirectory(objects, LinkOption.NOFOLLOW_LINKS)
+                || !shard.toAbsolutePath().normalize().startsWith(objects.toAbsolutePath().normalize())) {
+            throw new IllegalStateException("Artifact repository object directory is unsafe");
+        }
         Files.createDirectories(shard);
-        if (Files.isSymbolicLink(objects) || Files.isSymbolicLink(shard)
-                || !shard.toAbsolutePath().normalize().startsWith(objects.toAbsolutePath().normalize())
-                || !Files.isDirectory(shard, LinkOption.NOFOLLOW_LINKS)) {
+        if (Files.isSymbolicLink(shard) || !Files.isDirectory(shard, LinkOption.NOFOLLOW_LINKS)) {
             throw new IllegalStateException("Artifact repository contains an unsafe symbolic-link or directory path");
         }
         if (Files.exists(object, LinkOption.NOFOLLOW_LINKS) && Files.isSymbolicLink(object)) {
@@ -194,6 +200,9 @@ public final class FileSystemAgentPackageArtifactStore implements AgentPackageAr
 
     private <T> T withDigestLock(String digest, IoSupplier<T> action) throws IOException {
         Path lock = locks.resolve(digest + ".digest.lock");
+        if (Files.isSymbolicLink(locks)) {
+            throw new IllegalStateException("Artifact repository lock directory must not be a symbolic link");
+        }
         Files.createDirectories(locks);
         if (Files.isSymbolicLink(locks) || !Files.isDirectory(locks, LinkOption.NOFOLLOW_LINKS)
                 || !lock.toAbsolutePath().normalize().startsWith(locks.toAbsolutePath().normalize())) {
