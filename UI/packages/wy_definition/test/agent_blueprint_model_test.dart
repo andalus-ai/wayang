@@ -8,7 +8,7 @@ void main() {
       'name': 'Support assistant',
       'model': 'provider/model',
       'tools': [
-        {'name': 'lookup', 'type': 'http', 'description': 'Find an order', 'needsApproval': true},
+        {'name': 'lookup', 'type': 'http', 'description': 'Find an order', 'needsApproval': true, 'config': {'knowledge': 'support', 'retrieval': {'method': 'hybrid', 'topK': 8}}},
         {'name': 'notify', 'type': 'mcp'},
       ],
       'skills': ['refund-policy', 'tone'],
@@ -31,6 +31,7 @@ void main() {
     expect(nodes[2].toolType, 'http');
     expect(nodes[2].toolDescription, 'Find an order');
     expect(nodes[2].needsApproval, isTrue);
+    expect(nodes[2].toolConfig, {'knowledge': 'support', 'retrieval': {'method': 'hybrid', 'topK': 8}});
     expect(nodes[3].title, 'notify');
     expect(nodes[4].kind, AgentBlueprintNodeKind.skill);
     expect(nodes.last.kind, AgentBlueprintNodeKind.runtime);
