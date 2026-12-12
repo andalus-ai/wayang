@@ -43,3 +43,16 @@ mvn -B -Pwayang-core -pl wayang-adapter-worker-process -am verify
 ```
 
 The temporary CI branch pin must be moved to the merged Core branch/release when the worker-process PR stack is merged and versioned.
+
+## Runtime lifecycle ownership
+
+Use `WorkerProcessExecutorManager` as the runtime-instance owner for configured local workers:
+
+1. Build operator-controlled `WorkerProcessExecutorDefinition` values. Each definition contains an explicit process configuration and exact component binding.
+2. Call `WorkerProcessExecutorManager.start(definitions)` during runtime assembly, before publishing readiness. Every worker must complete its exact HELLO/READY handshake.
+3. Pass `manager.componentExecutorBindings()` to the existing `ComponentExecutorCatalog.resolve(...)` path together with the profile's other bindings. The manager does not create a parallel catalog or perform component selection.
+4. Retain the manager for the lifetime of that runtime instance and call `close()` during shutdown.
+
+Startup is all-or-nothing: duplicate component bindings are rejected before any process starts; if a later worker fails its handshake, previously started workers are closed in reverse order and no partial binding list is returned. Shutdown closes in reverse startup order, attempts every close even after a failure, and is idempotent.
+
+The manager is deliberately transport-adapter scoped and has no Quarkus dependency. A hosting runtime (for example, a generated runtime bootstrap or CDI lifecycle bean) must own it and tie successful startup to readiness and shutdown to the host lifecycle. Merely loading `WayangExtension` with `ServiceLoader` does not start worker processes. This keeps process creation explicit and prevents an extension-discovery side effect from launching operator-configured executables.
