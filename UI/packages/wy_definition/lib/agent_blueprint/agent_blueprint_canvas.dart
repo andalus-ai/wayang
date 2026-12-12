@@ -251,7 +251,7 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
               right: 24,
               bottom: 18,
               child: Text(
-                'Add tools and skills in Basic mode. Their references will appear here automatically.',
+                'Use the capability catalog below to add tools and published skills.',
                 textAlign: TextAlign.center,
               ),
             ),
