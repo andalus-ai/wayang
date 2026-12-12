@@ -42,6 +42,7 @@ class WorkerProcessComponentExecutorTest {
                     ComponentExecutionResult.Failed.class, result);
             assertFalse(failed.retryable());
             assertTrue(failed.error().contains("IMPLEMENTATION_FAILED"));
+            assertFalse(failed.error().contains("deliberate test failure"));
         }
     }
 
@@ -73,6 +74,19 @@ class WorkerProcessComponentExecutorTest {
                     ComponentExecutionResult.Failed.class, result);
             assertFalse(failed.retryable());
             assertTrue(failed.error().contains("outcome is unknown"));
+        }
+    }
+
+    @Test
+    void requiresTenantContextBeforeDispatch() throws Exception {
+        try (WorkerProcessComponentExecutor executor = start("success")) {
+            ExecutionRequest missingTenant = new ExecutionRequest("run-1", "math.component.solve", "1.0.0",
+                    "execute", Map.of("safe", "value"), Map.of(),
+                    new ExecutionMetadata(null, null, null, null, Map.of()));
+            ComponentExecutionResult result = executor.execute(missingTenant);
+            ComponentExecutionResult.Rejected rejected = assertInstanceOf(
+                    ComponentExecutionResult.Rejected.class, result);
+            assertEquals("WORKER_REQUEST_REJECTED", rejected.code());
         }
     }
 
