@@ -1,16 +1,16 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wy_bpmn_plugin/bpmn.dart';
 import 'package:wy_bpmn_plugin/bpmn_debug.dart';
 import 'package:wy_bpmn_plugin/bpmn_repository.dart';
+import 'package:wy_bpmn_plugin/provider/bpmn_controller.dart';
 import 'package:wy_bpmn_plugin/provider/bpmn_debug_provider.dart';
 import 'package:wy_bpmn_plugin/provider/bpmn_provider.dart';
 import 'package:wy_bpmn_plugin/provider/bpmn_repository_provider.dart';
 import 'package:wy_bpmn_plugin/provider/debug_provider.dart';
 import 'package:wy_bpmn_plugin/widgets/debug_panel.dart';
-
-import 'package:wy_bpmn_plugin/provider/bpmn_controller.dart';
 
 class _FakeRepository implements BpmnRepositoryPort {
   @override
@@ -25,18 +25,11 @@ class _FakeRepository implements BpmnRepositoryPort {
   Future<String> exportBpmn(String id) async => '<definitions />';
 }
 
-class _DebugPort implements BpmnDebugPort {
-  _DebugPort({this.testResult});
+class _FakeDebugPort implements BpmnDebugPort {
+  _FakeDebugPort({this.testResult});
   final BpmnTestRunResult? testResult;
 
-  static const _run = BpmnRunSummary(
-    id: 'r1',
-    processId: 'p',
-    version: 1,
-    status: BpmnRunStatus.completed,
-  );
-
-  static const _snapshot = BpmnRunSnapshot(
+  static const _run = BpmnRunSnapshot(
     id: 'r1',
     processId: 'p',
     version: 1,
@@ -46,68 +39,31 @@ class _DebugPort implements BpmnDebugPort {
   );
 
   @override
-  Future<List<BpmnRunSummary>> listRuns(String processId, {int limit = 20}) async => const [_run];
-
+  Future<List<BpmnRunSummary>> listRuns(String processId, {int limit = 20}) async => const [
+    BpmnRunSummary(id: 'r1', processId: 'p', version: 1, status: BpmnRunStatus.completed),
+  ];
   @override
-  Future<BpmnRunSnapshot> getRun(String runId) async => _snapshot;
-
+  Future<BpmnRunSnapshot> getRun(String runId) async => _run;
   @override
   Stream<BpmnRunEvent> watchRunEvents(String runId) => const Stream.empty();
-
   @override
   Future<BpmnTestRunResult> testRun(BpmnTestRunRequest request) async =>
-      testResult ?? BpmnTestRunResult(
-        processId: request.processId,
-        status: 'COMPLETED',
-        steps: const [
-          BpmnTestStep(nodeId: 'start', outcome: 'COMPLETED'),
-          BpmnTestStep(nodeId: 'review', outcome: 'COMPLETED',
-              outputs: {'verdict': 'mocked-ok'}),
-        ],
-        variables: const {'amount': 5},
-        calls: const [
-          BpmnMockCall(kind: 'connector', name: 'slack',
-              config: {'botToken': '<secret:SLACK>'}, inputs: {'text': 'hi'}),
-        ],
-        notes: const ['Ran the drafts of this project.'],
-      );
+      testResult ?? const BpmnTestRunResult(processId: 'p', status: 'COMPLETED');
 }
 
 void main() {
-  Future<ProviderContainer> open(WidgetTester tester, {bool test = false}) async {
+  Future<ProviderContainer> open(WidgetTester tester, {BpmnTestRunResult? test}) async {
     tester.view.physicalSize = const Size(1600, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    final debugPort = _DebugPort(
-      testResult: test
-          ? const BpmnTestRunResult(
-              processId: 'p',
-              status: 'COMPLETED',
-              steps: [
-                BpmnTestStep(nodeId: 'start', outcome: 'COMPLETED'),
-                BpmnTestStep(nodeId: 'review', outcome: 'COMPLETED',
-                    outputs: {'verdict': 'mocked-ok'}),
-              ],
-              variables: {'amount': 5},
-              calls: [
-                BpmnMockCall(kind: 'connector', name: 'slack',
-                    config: {'botToken': '<secret:SLACK>'}, inputs: {'text': 'hi'}),
-              ],
-              notes: ['Ran the drafts of this project.'],
-            )
-          : null,
-    );
     await tester.pumpWidget(ProviderScope(
       overrides: [
-        bpmnRepositoryPortProvider.overrideWithValue(_FakeRepository()),
-        bpmnDebugPortProvider.overrideWithValue(debugPort),
-        bpmnControllerProvider.overrideWith(
-          (ref) => BpmnController(ref.watch(bpmnRepositoryPortProvider), ''),
-        ),
+        bpmnRepositoryPortProvider.overrideWith((ref) => _FakeRepository()),
+        bpmnDebugPortProvider.overrideWith((ref) => _FakeDebugPort(testResult: test)),
+        bpmnControllerProvider.overrideWith((ref) => BpmnController(_FakeRepository(), '')),
         bpmnDebugRunIdProvider.overrideWith((ref) => 'r1'),
-        if (test)
-          bpmnTestRunProvider.overrideWith((ref) => debugPort.testResult),
+        if (test != null) bpmnTestRunProvider.overrideWith((ref) => test),
       ],
       child: const MaterialApp(
         home: Scaffold(
@@ -123,8 +79,7 @@ void main() {
     return ProviderScope.containerOf(tester.element(find.byType(BpmnDebugPanel)));
   }
 
-  testWidgets('play walks the canvas highlight through the run one node at a time and stops at the end',
-      (tester) async {
+  testWidgets('play walks the canvas highlight through the run one node at a time and stops at the end', (tester) async {
     final c = await open(tester);
     expect(c.read(bpmnControllerProvider).highlight, {'start', 'review', 'end'});
     await tester.tap(find.byKey(const ValueKey('debug-play')));
@@ -170,46 +125,64 @@ void main() {
     expect(c.read(bpmnControllerProvider).highlight, {'start', 'review', 'end'});
   });
 
-  testWidgets('debug dock sections show events and variables', (tester) async {
+  testWidgets('debug dock sections use the shared WDS panel label', (tester) async {
     await open(tester);
     expect(find.text('LIVE EVENTS (CLICK A NODE TO SELECT IT)'), findsOneWidget);
     expect(find.text('ALL VARIABLES'), findsOneWidget);
+    await tester.tap(find.byTooltip('Next step'));
+    await tester.pump();
+    expect(find.text('OUTPUT OF START'), findsOneWidget);
   });
 
-  testWidgets('current step shows what the node stored', (tester) async {
+  testWidgets('the current step shows what that node stored, and says so when it stored nothing', (tester) async {
     await open(tester);
+    expect(find.byKey(const ValueKey('debug-node-output')), findsNothing);
     await tester.tap(find.byTooltip('Next step'));
     await tester.pump();
     expect(find.byKey(const ValueKey('debug-node-no-output')), findsOneWidget);
     await tester.tap(find.byTooltip('Next step'));
     await tester.pump();
     expect(find.text('OUTPUT OF REVIEW'), findsOneWidget);
-    expect(
-      tester.widget<SelectableText>(find.byKey(const ValueKey('debug-node-output'))).data,
-      contains('"verdict": "ok"'),
-    );
+    expect(tester.widget<SelectableText>(find.byKey(const ValueKey('debug-node-output'))).data, contains('"verdict": "ok"'));
   });
 
-  testWidgets('test run is marked as ephemeral and shows mock responses', (tester) async {
-    final c = await open(tester, test: true);
+  const testRun = BpmnTestRunResult(
+    processId: 'p',
+    status: 'COMPLETED',
+    steps: [
+      BpmnTestStep(nodeId: 'start', outcome: 'COMPLETED'),
+      BpmnTestStep(nodeId: 'review', outcome: 'COMPLETED', outputs: {'verdict': 'mocked-ok'}),
+    ],
+    variables: {'amount': 5},
+    calls: [
+      BpmnMockCall(
+        kind: 'connector',
+        name: 'slack',
+        config: {'botToken': '<secret:SLACK>'},
+        inputs: {'text': 'hi'},
+      ),
+    ],
+    notes: ['Ran the drafts of this project.'],
+  );
+
+  testWidgets('a test run opens in the dock labelled as not stored, with the same stepping and what the mocks answered', (tester) async {
+    final c = await open(tester, test: testRun);
     expect(find.text('Test run · not stored'), findsOneWidget);
     expect(find.text('ANSWERED BY MOCKS'), findsOneWidget);
     expect(find.text('Back to runs'), findsOneWidget);
     expect(find.byTooltip('Refresh runs'), findsNothing);
-    expect(find.textContaining('<secret:SLACK>'), findsOneWidget);
+    expect(find.byWidgetPredicate((w) => w is SelectableText && (w.data ?? '').contains('connector slack')), findsOneWidget);
+    expect(find.byWidgetPredicate((w) => w is SelectableText && (w.data ?? '').contains('<secret:SLACK>')), findsOneWidget);
     await tester.tap(find.byTooltip('Next step'));
     await tester.pump();
     await tester.tap(find.byTooltip('Next step'));
     await tester.pump();
     expect(c.read(bpmnControllerProvider).highlight, contains('review'));
-    expect(
-      tester.widget<SelectableText>(find.byKey(const ValueKey('debug-node-output'))).data,
-      contains('mocked-ok'),
-    );
+    expect(tester.widget<SelectableText>(find.byKey(const ValueKey('debug-node-output'))).data, contains('mocked-ok'));
   });
 
   testWidgets('Back to runs leaves the test run and returns to the run picker', (tester) async {
-    final c = await open(tester, test: true);
+    final c = await open(tester, test: testRun);
     await tester.tap(find.byKey(const ValueKey('debug-back-to-runs')));
     await tester.pump();
     expect(c.read(bpmnTestRunProvider), isNull);
