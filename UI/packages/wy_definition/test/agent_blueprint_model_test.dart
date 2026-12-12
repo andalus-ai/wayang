@@ -60,6 +60,20 @@ void main() {
     expect(nodes.first.agentPersona['role'], 'Support agent');
   });
 
+  test('agent persona projection is detached from the source document', () {
+    final persona = <String, dynamic>{
+      'role': 'Research assistant',
+      'boundaries': <String>['Do not invent sources'],
+    };
+    final nodes = agentBlueprintNodes({
+      'options': {'persona': persona},
+    });
+    persona['role'] = 'Changed';
+    (persona['boundaries'] as List<String>).add('New boundary');
+    expect(nodes.first.agentPersona['role'], 'Research assistant');
+    expect(nodes.first.agentPersona['boundaries'], ['Do not invent sources']);
+  });
+
   test('does not invent knowledge, memory or policy blocks from unknown JSON', () {
     final nodes = agentBlueprintNodes({
       'id': 'legacy',
