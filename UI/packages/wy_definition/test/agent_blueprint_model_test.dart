@@ -22,6 +22,10 @@ void main() {
     ]);
     expect(nodes.first.title, 'Support assistant');
     expect(nodes.first.zone, AgentBlueprintZone.identity);
+    expect(nodes[2].sourceIndex, 0);
+    expect(nodes[3].sourceIndex, 1);
+    expect(nodes[4].sourceIndex, 0);
+    expect(nodes[5].sourceIndex, 1);
     expect(nodes[2].title, 'lookup');
     expect(nodes[2].description, 'http · Find an order · Human approval required');
     expect(nodes[3].title, 'notify');
@@ -43,3 +47,15 @@ void main() {
     expect(nodes.map((node) => node.id), ['agent']);
   });
 }
+
+
+  test('capability source indexes address parsed entries, not malformed raw values', () {
+    final nodes = agentBlueprintNodes({
+      'tools': [null, {'name': 'first', 'type': 'http'}, 'ignored', {'name': 'second', 'type': 'mcp'}],
+      'skills': [null, 'published-a', 42, 'published-b'],
+    });
+    final tools = nodes.where((node) => node.kind == AgentBlueprintNodeKind.tool).toList();
+    final skills = nodes.where((node) => node.kind == AgentBlueprintNodeKind.skill).toList();
+    expect(tools.map((node) => node.sourceIndex), [0, 1]);
+    expect(skills.map((node) => node.sourceIndex), [0, 1]);
+  });
