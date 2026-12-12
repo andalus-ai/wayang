@@ -108,6 +108,15 @@ class _AgentBlueprintToolInspectorState
             widget.onChanged(index, _name.text.trim(), _description.text.trim(), value);
           },
         ),
+        Align(
+          alignment: Alignment.centerRight,
+          child: TextButton.icon(
+            key: const ValueKey('blueprint-apply-tool-changes'),
+            onPressed: _save,
+            icon: const Icon(Icons.check, size: 16),
+            label: const Text('Apply changes'),
+          ),
+        ),
         Text(
           'Type: ${widget.node.toolType ?? 'unspecified'}. Connector settings and parameters are not exposed in this inspector.',
           style: Theme.of(context).textTheme.bodySmall,
