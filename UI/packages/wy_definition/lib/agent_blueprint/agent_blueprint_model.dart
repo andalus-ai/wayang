@@ -8,6 +8,7 @@ class AgentBlueprintNode {
     required this.description,
     required this.zone,
     required this.kind,
+    this.sourceIndex,
   });
 
   final String id;
@@ -15,6 +16,7 @@ class AgentBlueprintNode {
   final String description;
   final AgentBlueprintZone zone;
   final AgentBlueprintNodeKind kind;
+  final int? sourceIndex;
 }
 
 enum AgentBlueprintZone {
@@ -55,8 +57,8 @@ List<AgentBlueprintNode> agentBlueprintNodes(Map<String, dynamic> document) {
 
   final tools = document['tools'];
   if (tools is List) {
-    for (var index = 0; index < tools.length; index++) {
-      final raw = tools[index];
+    var toolIndex = 0;
+    for (final raw in tools) {
       if (raw is! Map) continue;
       final name = _text(raw['name']) ?? 'Tool ${index + 1}';
       final type = _text(raw['type']);
@@ -73,14 +75,16 @@ List<AgentBlueprintNode> agentBlueprintNodes(Map<String, dynamic> document) {
         description: details.isEmpty ? 'Configured tool reference' : details.join(' · '),
         zone: AgentBlueprintZone.actions,
         kind: AgentBlueprintNodeKind.tool,
+        sourceIndex: toolIndex++,
       ));
     }
   }
 
   final skills = document['skills'];
   if (skills is List) {
-    for (var index = 0; index < skills.length; index++) {
-      final skill = _text(skills[index]);
+    var skillIndex = 0;
+    for (final raw in skills) {
+      final skill = _text(raw);
       if (skill == null) continue;
       nodes.add(AgentBlueprintNode(
         id: 'skill:$index:$skill',
@@ -88,6 +92,7 @@ List<AgentBlueprintNode> agentBlueprintNodes(Map<String, dynamic> document) {
         description: 'Published skill reference',
         zone: AgentBlueprintZone.skills,
         kind: AgentBlueprintNodeKind.skill,
+        sourceIndex: skillIndex++,
       ));
     }
   }
