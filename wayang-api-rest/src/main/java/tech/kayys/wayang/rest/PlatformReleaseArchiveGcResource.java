@@ -121,6 +121,13 @@ public class PlatformReleaseArchiveGcResource {
         Principal principal = principals.current();
         authorizer.require(principal);
         if (request == null) throw ApiException.badRequest("request body is required");
+        requireOwnerReleaseText(request.tenantId(), "tenantId", 128);
+        requireOwnerReleaseText(request.projectId(), "projectId", 128);
+        requireOwnerReleaseText(request.releaseId(), "releaseId", 128);
+        if (request.reason() == null || request.reason().isBlank() || request.reason().length() > 512
+                || request.reason().chars().anyMatch(Character::isISOControl)) {
+            throw ApiException.badRequest("reason must contain 1-512 printable characters");
+        }
         if (!"jdbc".equals(beans.storeKind)) {
             throw new ApiException(ApiException.Code.UNAVAILABLE,
                     "Release archive owner lifecycle requires wayang.store=jdbc");
@@ -216,6 +223,14 @@ public class PlatformReleaseArchiveGcResource {
         });
         return new QuarantineInventorySnapshot(report.complete(), report.claims(),
                 report.filesystemEntries(), report.filesystemBytesRead(), report.classificationCounts());
+    }
+
+
+    private static void requireOwnerReleaseText(String value, String name, int maxLength) {
+        if (value == null || value.isBlank() || value.length() > maxLength
+                || value.chars().anyMatch(Character::isISOControl)) {
+            throw ApiException.badRequest(name + " is required and must be bounded printable text");
+        }
     }
 
     private JdbcReleaseArchiveGcStore store() {
