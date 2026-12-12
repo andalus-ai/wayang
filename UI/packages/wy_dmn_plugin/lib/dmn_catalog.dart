@@ -25,3 +25,13 @@ abstract interface class DmnCatalogPort {
   /// Deletes only the mutable draft; published versions remain immutable.
   Future<void> deleteDraft(String id);
 }
+
+/// Host failures translated into a stable, user-presentable catalog error.
+class DmnCatalogException implements Exception {
+  const DmnCatalogException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => message;
+}
