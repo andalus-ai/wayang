@@ -87,7 +87,7 @@ List<AgentBlueprintNode> agentBlueprintNodes(Map<String, dynamic> document) {
       final skill = _text(raw);
       if (skill == null) continue;
       nodes.add(AgentBlueprintNode(
-        id: 'skill:$index:$skill',
+        id: 'skill:$skillIndex:$skill',
         title: skill,
         description: 'Published skill reference',
         zone: AgentBlueprintZone.skills,
