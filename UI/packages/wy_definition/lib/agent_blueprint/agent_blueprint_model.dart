@@ -84,6 +84,7 @@ List<AgentBlueprintNode> agentBlueprintNodes(Map<String, dynamic> document) {
         sourceIndex: toolIndex++,
         toolType: type,
         toolDescription: description,
+        needsApproval: approval,
       ));
     }
   }
