@@ -51,6 +51,8 @@ public final class JdbcReleaseArchiveLedgerInventory {
         }
         try (Connection connection = dataSource.getConnection()) {
             connection.setReadOnly(true);
+            // Object counts and owner references must come from one database snapshot.
+            connection.setTransactionIsolation(Connection.TRANSACTION_REPEATABLE_READ);
             connection.setAutoCommit(false);
             try {
                 List<ObjectEntry> objects = readObjects(connection, maxObjects);

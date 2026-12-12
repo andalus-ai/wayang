@@ -7,8 +7,20 @@ void main() {
       'id': 'support',
       'name': 'Support assistant',
       'model': 'provider/model',
+      'options': {
+        'persona': {
+          'role': 'Support agent',
+          'tone': 'Calm',
+          'language': 'English',
+          'boundaries': ['Do not guess'],
+          'customPersonaKey': true,
+        },
+        'customOption': 'preserve',
+      },
+      'systemPrompt': '  Use verified evidence.  ',
+      'inputTemplate': '{{ input }}',
       'tools': [
-        {'name': 'lookup', 'type': 'http', 'description': 'Find an order', 'needsApproval': true},
+        {'name': 'lookup', 'type': 'http', 'description': 'Find an order', 'needsApproval': true, 'config': {'knowledge': 'support', 'retrieval': {'method': 'hybrid', 'topK': 8}}},
         {'name': 'notify', 'type': 'mcp'},
       ],
       'skills': ['refund-policy', 'tone'],
@@ -22,6 +34,16 @@ void main() {
     ]);
     expect(nodes.first.title, 'Support assistant');
     expect(nodes.first.zone, AgentBlueprintZone.identity);
+    expect(nodes.first.agentName, 'Support assistant');
+    expect(nodes.first.agentPersona, {
+      'role': 'Support agent',
+      'tone': 'Calm',
+      'language': 'English',
+      'boundaries': ['Do not guess'],
+      'customPersonaKey': true,
+    });
+    expect(nodes.first.systemPrompt, '  Use verified evidence.  ');
+    expect(nodes.first.inputTemplate, '{{ input }}');
     expect(nodes[2].sourceIndex, 0);
     expect(nodes[3].sourceIndex, 1);
     expect(nodes[4].sourceIndex, 0);
@@ -31,9 +53,25 @@ void main() {
     expect(nodes[2].toolType, 'http');
     expect(nodes[2].toolDescription, 'Find an order');
     expect(nodes[2].needsApproval, isTrue);
+    expect(nodes[2].toolConfig, {'knowledge': 'support', 'retrieval': {'method': 'hybrid', 'topK': 8}});
     expect(nodes[3].title, 'notify');
     expect(nodes[4].kind, AgentBlueprintNodeKind.skill);
     expect(nodes.last.kind, AgentBlueprintNodeKind.runtime);
+    expect(nodes.first.agentPersona['role'], 'Support agent');
+  });
+
+  test('agent persona projection is detached from the source document', () {
+    final persona = <String, dynamic>{
+      'role': 'Research assistant',
+      'boundaries': <String>['Do not invent sources'],
+    };
+    final nodes = agentBlueprintNodes({
+      'options': {'persona': persona},
+    });
+    persona['role'] = 'Changed';
+    (persona['boundaries'] as List<String>).add('New boundary');
+    expect(nodes.first.agentPersona['role'], 'Research assistant');
+    expect(nodes.first.agentPersona['boundaries'], ['Do not invent sources']);
   });
 
   test('does not invent knowledge, memory or policy blocks from unknown JSON', () {
@@ -59,5 +97,21 @@ void main() {
     final skills = nodes.where((node) => node.kind == AgentBlueprintNodeKind.skill).toList();
     expect(tools.map((node) => node.sourceIndex), [0, 1]);
     expect(skills.map((node) => node.sourceIndex), [0, 1]);
+  });
+  
+  test('connector config projection is detached from the source document', () {
+    final config = <String, dynamic>{
+      'retrieval': <String, dynamic>{'method': 'hybrid'},
+    };
+    final nodes = agentBlueprintNodes({
+      'tools': [
+        {'name': 'search', 'type': 'rag-search', 'config': config},
+      ],
+    });
+    (config['retrieval'] as Map)['method'] = 'bm25';
+    expect(
+      (nodes[1].toolConfig['retrieval'] as Map)['method'],
+      'hybrid',
+    );
   });
 }

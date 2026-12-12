@@ -151,11 +151,12 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: andalus-ai/wayang-core
+          ref: 14763d004ce08fbc4a321d31ee50778e5b19a718
           path: deps/wayang-core
-      - name: Install Wayang Core model
-        run: mvn -B -q -f deps/wayang-core/pom.xml install -DskipTests -pl wayang-core-model -am
-      - name: Build and test the Wayang Core adapter
-        run: mvn -B -Pwayang-core -pl wayang-adapter-core -am verify
+      - name: Install Wayang Core model and worker process transport
+        run: mvn -B -q -f deps/wayang-core/pom.xml install -DskipTests -pl wayang-core-model,wayang-worker-process -am
+      - name: Build and test the Wayang Core adapters
+        run: mvn -B -Pwayang-core -pl wayang-adapter-core,wayang-adapter-worker-process -am verify
 
   andalus:
     # The adapter compiles against andalus-framework (engine + plugin SPI). Kept separate so a framework problem is visible on its own.

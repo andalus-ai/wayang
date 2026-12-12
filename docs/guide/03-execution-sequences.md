@@ -79,6 +79,33 @@ A missing **mandatory** input never stops a run: the connector gets no value, th
 
 `retries` (0..10) are extra attempts with `retryDelay`, `retryMaxDelay`, `retryBackoff`; `timeout` is per attempt; `onError: continue` makes the last failure a completed node with `failed=true` and `error=<message>` so a gateway can route on `<node>.failed`. Gamelan retries every failure, so make connector calls idempotent before enabling retries. Routing errors (no matching flow) always fail the run. Details and engine facts: [ARCHITECTURE.md](../ARCHITECTURE.md).
 
+## Sequence: an isolated local component worker
+
+The opt-in `wayang-adapter-worker-process` module implements the existing `ComponentExecutor` SPI using the shared Core process transport. Component resolution and exact implementation selection happen before this adapter is invoked; the adapter never installs packages or selects a fallback implementation.
+
+```mermaid
+sequenceDiagram
+  participant N as NodeRunner
+  participant C as ComponentExecutorCatalog
+  participant A as WorkerProcessComponentExecutor
+  participant H as WorkerProcessHandshake
+  participant W as Local worker process
+  N->>C: execute(ExecutionRequest)
+  C->>A: selected component executor
+  Note over A: exact operator binding + input/context allowlists
+  A->>H: HELLO(expected worker + implementation)
+  H->>W: HELLO
+  W-->>H: READY(description)
+  H-->>A: validated exact implementation
+  A->>A: project allowlisted inputs; omit configuration
+  A->>W: INVOKE(typed values, tenant, deadline, idempotency)
+  W-->>A: RESULT(success or structured failure)
+  A-->>C: Completed / Rejected / Failed
+  C-->>N: NodeOutcome
+```
+
+The adapter sends no plan-node configuration, arbitrary workflow variables, or raw secret values. Empty input allowlists are deny-all. Worker retry advice is retained only when the selected implementation declares idempotency and the request carries an idempotency key; the adapter never retries. A lost response after dispatch is an unknown outcome and is returned as non-retryable. Payload references are not dereferenced until a payload broker exists. The current synchronous `ComponentExecutor` contract does not yet propagate the Core cancellation handle.
+
 ## Sequence: human task, timer and message waits
 
 ```mermaid

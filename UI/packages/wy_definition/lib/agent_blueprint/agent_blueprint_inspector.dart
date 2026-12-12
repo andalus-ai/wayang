@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 
 import 'agent_blueprint_model.dart';
+import 'agent_blueprint_agent_inspector.dart';
 import 'agent_blueprint_tool_inspector.dart';
+import 'agent_blueprint_rag_search_inspector.dart';
+import 'agent_blueprint_mcp_inspector.dart';
 
 class AgentBlueprintInspector extends StatelessWidget {
   const AgentBlueprintInspector({
@@ -9,11 +12,19 @@ class AgentBlueprintInspector extends StatelessWidget {
     required this.node,
     required this.onMove,
     required this.onUpdateTool,
+    required this.onUpdateToolConfig,
+    required this.onUpdateAgent,
+    required this.mcpServers,
+    required this.onUpdateMcpConfig,
   });
 
   final AgentBlueprintNode? node;
   final ValueChanged<Offset> onMove;
   final AgentBlueprintToolChanged onUpdateTool;
+  final AgentBlueprintToolConfigChanged onUpdateToolConfig;
+  final AgentBlueprintAgentChanged onUpdateAgent;
+  final Future<List<AgentBlueprintMcpServer>>? mcpServers;
+  final AgentBlueprintMcpConfigChanged onUpdateMcpConfig;
 
   @override
   Widget build(BuildContext context) {
@@ -46,10 +57,35 @@ class AgentBlueprintInspector extends StatelessWidget {
                 Text(selected.title,
                     style: Theme.of(context).textTheme.titleMedium),
                 const SizedBox(height: 8),
-                if (selected.kind == AgentBlueprintNodeKind.tool)
-                  AgentBlueprintToolInspector(
+                if (selected.kind == AgentBlueprintNodeKind.agent)
+                  AgentBlueprintAgentInspector(
                     node: selected,
-                    onChanged: onUpdateTool,
+                    onChanged: onUpdateAgent,
+                  )
+                else if (selected.kind == AgentBlueprintNodeKind.tool)
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      AgentBlueprintToolInspector(
+                        node: selected,
+                        onChanged: onUpdateTool,
+                      ),
+                      if (selected.toolType == 'mcp') ...[
+                        const Divider(height: 20),
+                        AgentBlueprintMcpInspector(
+                          node: selected,
+                          servers: mcpServers,
+                          onChanged: onUpdateMcpConfig,
+                        ),
+                      ],
+                      if (selected.toolType == 'rag-search') ...[
+                        const Divider(height: 20),
+                        AgentBlueprintRagSearchInspector(
+                          node: selected,
+                          onChanged: onUpdateToolConfig,
+                        ),
+                      ],
+                    ],
                   )
                 else ...[
                   Text(selected.description),
