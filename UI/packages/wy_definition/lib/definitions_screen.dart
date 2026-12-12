@@ -16,6 +16,7 @@ import 'definition_test_dialog.dart';
 import 'agent_workspace_mode_selector.dart';
 import 'agent_blueprint/agent_blueprint_canvas.dart';
 import 'agent_blueprint/agent_blueprint_catalog_model.dart';
+import 'agent_blueprint/agent_blueprint_tool_inspector.dart';
 
 class DefinitionsScreen extends ConsumerStatefulWidget {
   const DefinitionsScreen({super.key, required this.kind});
@@ -97,6 +98,22 @@ class _DefinitionsScreenState extends ConsumerState<DefinitionsScreen> {
     } catch (error) {
       if (mounted) setState(() => _error = 'Could not add connector type: ${errText(error)}');
     }
+  }
+
+  void _updateBlueprintTool(int index, String name, String description, bool needsApproval) {
+    final document = tryParseJsonObject(_text.text);
+    if (document == null) return;
+    final tools = readTools(document);
+    if (index < 0 || index >= tools.length) return;
+    final current = tools[index];
+    tools[index] = AgentToolForm(
+      name: name,
+      type: current.type,
+      description: description,
+      config: current.config,
+      needsApproval: needsApproval,
+    );
+    _writeBlueprintDocument(withTools(document, tools));
   }
 
   void _removeBlueprintTool(int index) {
@@ -592,6 +609,7 @@ class _DefinitionsScreenState extends ConsumerState<DefinitionsScreen> {
                   skillCatalog: _blueprintSkillCatalog ??= _loadBlueprintSkillCatalog(),
                   onAddTool: _addBlueprintTool,
                   onRemoveTool: _removeBlueprintTool,
+                  onUpdateTool: _updateBlueprintTool,
                   onAddSkill: _addBlueprintSkill,
                   onRemoveSkill: _removeBlueprintSkill,
                 )
