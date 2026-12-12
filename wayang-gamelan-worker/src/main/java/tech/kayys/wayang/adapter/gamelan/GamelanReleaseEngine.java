@@ -76,6 +76,7 @@ public final class GamelanReleaseEngine implements ReleaseEngine {
     private final Map<String, String> owners = new ConcurrentHashMap<>();
     private volatile long ownersRefreshedNanos;
     private volatile boolean deployed;
+    private volatile Runnable beforeReady;
     private volatile tech.kayys.wayang.eip.CollectSweeper sweeper;
 
     public GamelanReleaseEngine(ReleaseBundle bundle, ReleaseDefinitions defs, GamelanClient gamelan, WayangRuntime runtime, SecretResolver secrets,
@@ -149,7 +150,21 @@ public final class GamelanReleaseEngine implements ReleaseEngine {
                 throw unavailable("Cannot deploy process " + processId + " to Gamelan", ex);
             }
         }
+        Runnable hook = beforeReady;
+        if (hook != null && !deployed) {
+            try {
+                hook.run(); // once, after the definitions are there and before the first run can be started
+            } catch (RuntimeException ex) {
+                throw unavailable("Cannot prepare the engine for the first run", ex);
+            }
+        }
         deployed = true;
+    }
+
+    /** Runs once after the definitions are deployed and before this engine reports ready (the embedded release hands interrupted runs back here). */
+    public GamelanReleaseEngine beforeReady(Runnable hook) {
+        this.beforeReady = hook;
+        return this;
     }
 
     /** Ready once every definition is on Gamelan: until then a start would fail. */
