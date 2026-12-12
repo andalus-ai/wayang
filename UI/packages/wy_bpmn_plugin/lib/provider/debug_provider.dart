@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/legacy.dart';
 
 import '../bpmn_debug.dart';
+import 'bpmn_debug_provider.dart';
 
 /// Whether the debug dock under the BPMN canvas is open.
 final bpmnDebugOpenProvider = StateProvider<bool>((ref) => false);
@@ -13,8 +14,8 @@ final bpmnTestRunProvider = StateProvider<BpmnTestRunResult?>((ref) => null);
 
 /// Recent runs of the open process.
 final processRunsProvider = FutureProvider.autoDispose
-    .family<List<RunView>, String>((ref, processId) {
+    .family<List<BpmnRunSummary>, String>((ref, processId) {
       return ref
-          .watch(repositoryProvider)
-          .listRuns(processId: processId, limit: 20);
+          .watch(bpmnDebugPortProvider)
+          .listRuns(processId, limit: 20);
     });
