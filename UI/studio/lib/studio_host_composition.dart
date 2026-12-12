@@ -7,6 +7,7 @@ import 'package:wy_agent_plugin/mcp/mcp_host.dart';
 import 'package:wy_bpmn_plugin/provider/bpmn_repository_provider.dart';
 import 'package:wy_bpmn_plugin/provider/bpmn_debug_provider.dart';
 import 'package:wy_bpmn_plugin/bpmn_node_test.dart';
+import 'package:wy_dmn_plugin/provider/dmn_repository_provider.dart';
 
 import 'features/channels/studio_channels_host.dart';
 import 'features/feedback/studio_feedback_host.dart';
@@ -14,6 +15,7 @@ import 'features/mcp/studio_mcp_host.dart';
 import 'features/studio/studio_bpmn_repository_adapter.dart';
 import 'features/studio/studio_bpmn_debug_adapter.dart';
 import 'features/studio/studio_bpmn_node_test_adapter.dart';
+import 'features/studio/studio_dmn_repository_adapter.dart';
 import 'providers/api_config_provider.dart';
 import 'providers/repository_provider.dart';
 
@@ -51,6 +53,8 @@ studioHostOverrides({
       ),
       bpmnNodeTestPortProvider.overrideWith(
         (providerRef) => StudioBpmnNodeTestAdapter(
+      dmnRepositoryPortProvider.overrideWith(
+        (providerRef) => StudioDmnRepositoryAdapter(
           providerRef.watch(repositoryProvider),
         ),
       ),

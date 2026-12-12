@@ -6,10 +6,10 @@ import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/services.dart' hide DiagnosticLevel;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../wds_bpmn/core/theme.dart';
-import '../../wds_bpmn/core/widgets.dart' show showToast;
-import '../../wds_bpmn/models/bpmn.dart';
-import '../../wds_bpmn/providers/bpmn_provider.dart';
+import 'package:wy_core/theme/theme.dart';
+import 'package:wds/wds.dart' show showToast;
+import 'bpmn.dart';
+import 'provider/bpmn_provider.dart';
 import 'context_menu.dart';
 import 'diagram_svg.dart';
 import 'guides.dart';
