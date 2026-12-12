@@ -325,3 +325,17 @@ Before adding numerical, statistical, scientific-computing, tensor, ML, NLP or m
   configuration or imply execution order.
 - Provide keyboard-accessible alternatives for drag operations and keep
   selection/status semantics available to assistive technology.
+
+
+## Agent Blueprint capability projection
+
+- Project configured tool and skill references as separate blocks only from
+  their inspected canonical definition fields.
+- Never render arbitrary tool config or credential/secret values in canvas
+  blocks, inspector summaries, logs, or accessibility labels.
+- Keep capability catalog metadata distinct from connection instances,
+  credentials, permissions, and runtime authorization. A catalog entry is an
+  authoring suggestion, not evidence of installation, connectivity or access.
+- Do not add or remove agent tool/skill references from the canvas until the
+  action reuses the existing schema serializers, catalog loaders, draft
+  lifecycle and server validation contracts.
