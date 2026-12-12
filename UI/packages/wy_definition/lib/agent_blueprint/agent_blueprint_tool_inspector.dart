@@ -1,0 +1,127 @@
+import 'package:flutter/material.dart';
+
+import 'agent_blueprint_model.dart';
+
+typedef AgentBlueprintToolChanged = void Function(
+  int sourceIndex,
+  String name,
+  String description,
+  bool needsApproval,
+);
+
+/// Edits only the canonical, top-level tool metadata fields.
+/// Connector-specific config remains owned by Basic/Pro and is never rendered here.
+class AgentBlueprintToolInspector extends StatefulWidget {
+  const AgentBlueprintToolInspector({
+    super.key,
+    required this.node,
+    required this.onChanged,
+  });
+
+  final AgentBlueprintNode node;
+  final AgentBlueprintToolChanged onChanged;
+
+  @override
+  State<AgentBlueprintToolInspector> createState() =>
+      _AgentBlueprintToolInspectorState();
+}
+
+class _AgentBlueprintToolInspectorState
+    extends State<AgentBlueprintToolInspector> {
+  late final TextEditingController _name;
+  late final TextEditingController _description;
+
+  @override
+  void initState() {
+    super.initState();
+    _name = TextEditingController(text: widget.node.title);
+    _description = TextEditingController(
+      text: _descriptionFromNode(widget.node),
+    );
+  }
+
+  @override
+  void didUpdateWidget(covariant AgentBlueprintToolInspector oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.node.id != widget.node.id) {
+      _name.text = widget.node.title;
+      _description.text = _descriptionFromNode(widget.node);
+    }
+  }
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _description.dispose();
+    super.dispose();
+  }
+
+  String _descriptionFromNode(AgentBlueprintNode node) {
+    // The projection stores the human-facing description separately from type/approval.
+    return node.toolDescription ?? '';
+  }
+
+  void _save() {
+    final index = widget.node.sourceIndex;
+    if (index == null) return;
+    widget.onChanged(
+      index,
+      _name.text.trim(),
+      _description.text.trim(),
+      widget.node.needsApproval,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TextFormField(
+          key: ValueKey('blueprint-tool-name-${widget.node.id}'),
+          controller: _name,
+          decoration: const InputDecoration(labelText: 'Tool name', isDense: true),
+          onFieldSubmitted: (_) => _save(),
+        ),
+        const SizedBox(height: 8),
+        TextFormField(
+          key: ValueKey('blueprint-tool-description-${widget.node.id}'),
+          controller: _description,
+          minLines: 2,
+          maxLines: 4,
+          decoration: const InputDecoration(
+            labelText: 'Description the model sees',
+            isDense: true,
+            border: OutlineInputBorder(),
+          ),
+          onFieldSubmitted: (_) => _save(),
+        ),
+        SwitchListTile(
+          key: ValueKey('blueprint-tool-approval-${widget.node.id}'),
+          contentPadding: EdgeInsets.zero,
+          dense: true,
+          title: const Text('Require human approval', style: TextStyle(fontSize: 12)),
+          value: widget.node.needsApproval,
+          onChanged: (value) {
+            final index = widget.node.sourceIndex;
+            if (index == null) return;
+            widget.onChanged(index, _name.text.trim(), _description.text.trim(), value);
+          },
+        ),
+        Align(
+          alignment: Alignment.centerRight,
+          child: TextButton.icon(
+            key: const ValueKey('blueprint-apply-tool-changes'),
+            onPressed: _save,
+            icon: const Icon(Icons.check, size: 16),
+            label: const Text('Apply changes'),
+          ),
+        ),
+        Text(
+          'Type: ${widget.node.toolType ?? 'unspecified'}. Connector settings and parameters are not exposed in this inspector.',
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+      ],
+    );
+  }
+}

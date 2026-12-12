@@ -9,6 +9,9 @@ class AgentBlueprintNode {
     required this.zone,
     required this.kind,
     this.sourceIndex,
+    this.toolType,
+    this.toolDescription,
+    this.needsApproval = false,
   });
 
   final String id;
@@ -17,6 +20,9 @@ class AgentBlueprintNode {
   final AgentBlueprintZone zone;
   final AgentBlueprintNodeKind kind;
   final int? sourceIndex;
+  final String? toolType;
+  final String? toolDescription;
+  final bool needsApproval;
 }
 
 enum AgentBlueprintZone {
@@ -76,6 +82,9 @@ List<AgentBlueprintNode> agentBlueprintNodes(Map<String, dynamic> document) {
         zone: AgentBlueprintZone.actions,
         kind: AgentBlueprintNodeKind.tool,
         sourceIndex: toolIndex++,
+        toolType: type,
+        toolDescription: description,
+        needsApproval: approval,
       ));
     }
   }

@@ -16,6 +16,7 @@ import 'definition_test_dialog.dart';
 import 'agent_workspace_mode_selector.dart';
 import 'agent_blueprint/agent_blueprint_canvas.dart';
 import 'agent_blueprint/agent_blueprint_catalog_model.dart';
+import 'agent_blueprint/agent_blueprint_tool_mutations.dart';
 
 class DefinitionsScreen extends ConsumerStatefulWidget {
   const DefinitionsScreen({super.key, required this.kind});
@@ -99,13 +100,26 @@ class _DefinitionsScreenState extends ConsumerState<DefinitionsScreen> {
     }
   }
 
+  void _updateBlueprintTool(int index, String name, String description, bool needsApproval) {
+    final document = tryParseJsonObject(_text.text);
+    if (document == null) return;
+    if (updateBlueprintToolMetadata(
+      document,
+      index: index,
+      name: name,
+      description: description,
+      needsApproval: needsApproval,
+    )) {
+      _writeBlueprintDocument(document);
+    }
+  }
+
   void _removeBlueprintTool(int index) {
     final document = tryParseJsonObject(_text.text);
     if (document == null) return;
-    final current = readTools(document);
-    if (index < 0 || index >= current.length) return;
-    current.removeAt(index);
-    _writeBlueprintDocument(withTools(document, current));
+    if (removeBlueprintToolReference(document, index)) {
+      _writeBlueprintDocument(document);
+    }
   }
 
   void _addBlueprintSkill(String id) {
@@ -592,6 +606,7 @@ class _DefinitionsScreenState extends ConsumerState<DefinitionsScreen> {
                   skillCatalog: _blueprintSkillCatalog ??= _loadBlueprintSkillCatalog(),
                   onAddTool: _addBlueprintTool,
                   onRemoveTool: _removeBlueprintTool,
+                  onUpdateTool: _updateBlueprintTool,
                   onAddSkill: _addBlueprintSkill,
                   onRemoveSkill: _removeBlueprintSkill,
                 )

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'agent_blueprint_catalog_model.dart';
 import 'agent_blueprint_capability_catalog.dart';
 import 'agent_blueprint_inspector.dart';
+import 'agent_blueprint_tool_inspector.dart';
 import 'agent_blueprint_model.dart';
 
 /// Spatial, non-semantic overview of the currently configured agent.
@@ -19,6 +20,7 @@ class AgentBlueprintCanvas extends StatefulWidget {
     required this.skillCatalog,
     required this.onAddTool,
     required this.onRemoveTool,
+    required this.onUpdateTool,
     required this.onAddSkill,
     required this.onRemoveSkill,
   });
@@ -28,6 +30,7 @@ class AgentBlueprintCanvas extends StatefulWidget {
   final Future<List<String>> skillCatalog;
   final ValueChanged<String> onAddTool;
   final ValueChanged<int> onRemoveTool;
+  final AgentBlueprintToolChanged onUpdateTool;
   final ValueChanged<String> onAddSkill;
   final ValueChanged<int> onRemoveSkill;
 
@@ -86,6 +89,9 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
   }
 
   void _onDocumentChanged() {
+    final selectedBefore = _selected;
+    final selectedIndex = selectedBefore?.sourceIndex;
+    final selectedKind = selectedBefore?.kind;
     final next = _readNodes();
     final oldIds = _nodes.map((node) => node.id).join('|');
     final nextIds = next.map((node) => node.id).join('|');
@@ -96,7 +102,13 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
         _positions.clear();
         _seedPositions();
       }
-      if (!_nodes.any((node) => node.id == _selectedId)) _selectedId = null;
+      if (selectedIndex != null && selectedKind != null) {
+        final replacement = next.where((node) =>
+            node.kind == selectedKind && node.sourceIndex == selectedIndex);
+        _selectedId = replacement.isEmpty ? null : replacement.first.id;
+      } else if (!_nodes.any((node) => node.id == _selectedId)) {
+        _selectedId = null;
+      }
     });
   }
 
@@ -176,6 +188,7 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
                           AgentBlueprintInspector(
                             node: _selected,
                             onMove: _moveSelected,
+                            onUpdateTool: widget.onUpdateTool,
                           ),
                         ],
                       ),
@@ -196,6 +209,7 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
                       AgentBlueprintInspector(
                         node: _selected,
                         onMove: _moveSelected,
+                        onUpdateTool: widget.onUpdateTool,
                       ),
                     ],
                   );

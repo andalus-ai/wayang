@@ -43,6 +43,7 @@ void main() {
             skillCatalog: Future.value(const ['refund-policy', 'research']),
             onAddTool: (_) {},
             onRemoveTool: (_) {},
+            onUpdateTool: (_, __, ___, ____) {},
             onAddSkill: (_) {},
             onRemoveSkill: (_) {},
           ),

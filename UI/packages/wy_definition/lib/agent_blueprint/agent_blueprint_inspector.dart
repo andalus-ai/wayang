@@ -1,22 +1,25 @@
 import 'package:flutter/material.dart';
 
 import 'agent_blueprint_model.dart';
+import 'agent_blueprint_tool_inspector.dart';
 
 class AgentBlueprintInspector extends StatelessWidget {
   const AgentBlueprintInspector({
     super.key,
     required this.node,
     required this.onMove,
+    required this.onUpdateTool,
   });
 
   final AgentBlueprintNode? node;
   final ValueChanged<Offset> onMove;
+  final AgentBlueprintToolChanged onUpdateTool;
 
   @override
   Widget build(BuildContext context) {
     final selected = node;
     return Container(
-      width: 248,
+      width: 272,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.surface,
@@ -43,7 +46,21 @@ class AgentBlueprintInspector extends StatelessWidget {
                 Text(selected.title,
                     style: Theme.of(context).textTheme.titleMedium),
                 const SizedBox(height: 8),
-                Text(selected.description),
+                if (selected.kind == AgentBlueprintNodeKind.tool)
+                  AgentBlueprintToolInspector(
+                    node: selected,
+                    onChanged: onUpdateTool,
+                  )
+                else ...[
+                  Text(selected.description),
+                  const SizedBox(height: 8),
+                  Text(
+                    selected.kind == AgentBlueprintNodeKind.skill
+                        ? 'This is a reference to a published skill. Edit its content in the Skills workspace.'
+                        : 'This block is currently informational. Use Basic or Pro to edit its configuration.',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ],
                 const SizedBox(height: 16),
                 const Divider(),
                 const SizedBox(height: 8),
@@ -57,11 +74,6 @@ class AgentBlueprintInspector extends StatelessWidget {
                     IconButton(tooltip: 'Move up', onPressed: () => onMove(const Offset(0, -24)), icon: const Icon(Icons.arrow_upward)),
                     IconButton(tooltip: 'Move down', onPressed: () => onMove(const Offset(0, 24)), icon: const Icon(Icons.arrow_downward)),
                   ],
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'Configuration stays in the shared agent definition. Use Basic or Pro to edit fields; this first Blueprint view changes layout only.',
-                  style: Theme.of(context).textTheme.bodySmall,
                 ),
               ],
             ),
