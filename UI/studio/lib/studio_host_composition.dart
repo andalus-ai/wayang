@@ -53,6 +53,9 @@ studioHostOverrides({
       ),
       bpmnNodeTestPortProvider.overrideWith(
         (providerRef) => StudioBpmnNodeTestAdapter(
+          providerRef.watch(repositoryProvider),
+        ),
+      ),
       dmnRepositoryPortProvider.overrideWith(
         (providerRef) => StudioDmnRepositoryAdapter(
           providerRef.watch(repositoryProvider),
