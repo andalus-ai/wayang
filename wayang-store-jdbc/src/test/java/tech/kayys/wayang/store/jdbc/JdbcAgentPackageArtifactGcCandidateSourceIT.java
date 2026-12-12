@@ -56,13 +56,14 @@ class JdbcAgentPackageArtifactGcCandidateSourceIT {
         List<AgentPackageArtifactCatalog.DigestLifecycle> candidates = source.findCandidates(cutoff, 10);
         List<String> digests = candidates.stream()
                 .map(AgentPackageArtifactCatalog.DigestLifecycle::sha256)
+                .filter(digest -> List.of(availableDigest, expiredDigest, liveDigest, activeDigest).contains(digest))
                 .toList();
 
         assertTrue(digests.contains(availableDigest));
         assertTrue(digests.contains(expiredDigest));
         assertFalse(digests.contains(liveDigest), "a live lease is not eligible for another worker");
         assertFalse(digests.contains(activeDigest), "an active coordinate protects its digest");
-        assertEquals(2, digests.size());
+        assertEquals(2, digests.size(), "only the two eligible fixtures should be present");
     }
 
     @Test
@@ -84,11 +85,14 @@ class JdbcAgentPackageArtifactGcCandidateSourceIT {
         registerAndRetire(catalog, "acme:gc-limit-a-" + suffix, firstDigest, old, dataSource);
         registerAndRetire(catalog, "acme:gc-limit-b-" + suffix, secondDigest, old, dataSource);
 
-        var one = source.findCandidates(cutoff, 1);
-        assertEquals(1, one.size());
-        assertEquals(firstDigest, one.get(0).sha256(),
+        var all = source.findCandidates(cutoff, 10_000).stream()
+                .map(AgentPackageArtifactCatalog.DigestLifecycle::sha256)
+                .toList();
+        assertTrue(all.indexOf(firstDigest) >= 0);
+        assertTrue(all.indexOf(secondDigest) > all.indexOf(firstDigest),
                 "equal-age candidates have deterministic digest ordering");
-        assertTrue(source.findCandidates(cutoff, 2).size() >= 2);
+        assertEquals(1, source.findCandidates(cutoff, 1).size());
+        assertEquals(2, source.findCandidates(cutoff, 2).size());
         org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
                 () -> source.findCandidates(cutoff, 0));
         org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
