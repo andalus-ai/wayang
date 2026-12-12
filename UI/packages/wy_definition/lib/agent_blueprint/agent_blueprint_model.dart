@@ -12,6 +12,7 @@ class AgentBlueprintNode {
     this.toolType,
     this.toolDescription,
     this.needsApproval = false,
+    this.toolConfig = const {},
   });
 
   final String id;
@@ -23,6 +24,7 @@ class AgentBlueprintNode {
   final String? toolType;
   final String? toolDescription;
   final bool needsApproval;
+  final Map<String, dynamic> toolConfig;
 }
 
 enum AgentBlueprintZone {
@@ -85,6 +87,9 @@ List<AgentBlueprintNode> agentBlueprintNodes(Map<String, dynamic> document) {
         toolType: type,
         toolDescription: description,
         needsApproval: approval,
+        toolConfig: raw['config'] is Map
+            ? Map<String, dynamic>.from(raw['config'] as Map)
+            : const {},
       ));
     }
   }
