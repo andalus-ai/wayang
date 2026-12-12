@@ -6,7 +6,23 @@ The Visual Agent Blueprint may expose connector settings only when Wayang alread
 
 The inspector must not infer fields from connector names, expose credentials as ordinary text, or imply that configuration establishes a connection, grants permissions, or proves runtime readiness.
 
-## Current supported Visual inspector
+## Current supported Visual inspectors
+
+### Agent identity and behavior
+
+The selected central Agent block edits the same canonical fields as Basic mode:
+
+| Field | Definition path | Behavior |
+| --- | --- | --- |
+| Agent name | `name` | Optional string |
+| Role, tone, reply language | `options.persona.role`, `.tone`, `.language` | Optional strings |
+| Boundaries | `options.persona.boundaries` | Optional list of non-empty strings, edited one per line |
+| System prompt | `systemPrompt` | Optional string; template placeholders remain literal |
+| Input template | `inputTemplate` | Optional string; runtime default applies when empty |
+
+The inspector patches only these fields and preserves unknown document, `options`, and `persona` keys. Model selection, guardrails, tools, skills, and runtime settings remain separate concerns.
+
+## Current supported connector inspectors
 
 ### `rag-search`
 
