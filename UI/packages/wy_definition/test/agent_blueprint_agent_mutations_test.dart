@@ -79,4 +79,22 @@ void main() {
       'memory': {'store': 'external'},
     });
   });
+
+  test('leaves malformed options and persona containers untouched', () {
+    final malformedOptions = {'name': 'Keep', 'options': 'legacy'};
+    expect(updateBlueprintAgentBehavior(
+      malformedOptions,
+      name: 'Changed', role: 'Role', tone: '', language: '',
+      boundaries: const [], systemPrompt: '', inputTemplate: '',
+    ), isFalse);
+    expect(malformedOptions, {'name': 'Keep', 'options': 'legacy'});
+
+    final malformedPersona = {'name': 'Keep', 'options': {'persona': 'legacy'}};
+    expect(updateBlueprintAgentBehavior(
+      malformedPersona,
+      name: 'Changed', role: 'Role', tone: '', language: '',
+      boundaries: const [], systemPrompt: '', inputTemplate: '',
+    ), isFalse);
+    expect(malformedPersona, {'name': 'Keep', 'options': {'persona': 'legacy'}});
+  });
 }
