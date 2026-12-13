@@ -44,6 +44,7 @@ void main() {
     });
     expect(nodes.first.systemPrompt, '  Use verified evidence.  ');
     expect(nodes.first.inputTemplate, '{{ input }}');
+    expect(nodes[1].modelIdentifier, 'provider/model');
     expect(nodes[2].sourceIndex, 0);
     expect(nodes[3].sourceIndex, 1);
     expect(nodes[4].sourceIndex, 0);
@@ -80,12 +81,12 @@ void main() {
       'options': {'memory': {'store': 'old-memory'}, 'custom': true},
     });
 
-    expect(nodes.map((node) => node.id), ['agent']);
+    expect(nodes.map((node) => node.id), ['agent', 'model']);
   });
 
   test('omits absent optional capability blocks', () {
     final nodes = agentBlueprintNodes({'id': 'chat-only'});
-    expect(nodes.map((node) => node.id), ['agent']);
+    expect(nodes.map((node) => node.id), ['agent', 'model']);
   });
 
   test('capability source indexes address parsed entries, not malformed raw values', () {
