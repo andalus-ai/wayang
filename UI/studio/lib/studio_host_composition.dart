@@ -21,6 +21,7 @@ import 'features/studio/studio_bpmn_node_test_adapter.dart';
 import 'features/studio/studio_bpmn_discovery_adapters.dart';
 import 'features/studio/studio_dmn_repository_adapter.dart';
 import 'features/studio/studio_dmn_catalog_adapter.dart';
+import 'features/projects/provider/project_provider.dart';
 import 'providers/api_config_provider.dart';
 import 'providers/repository_provider.dart';
 
@@ -74,6 +75,7 @@ studioHostOverrides({
       dmnCatalogPortProvider.overrideWith(
         (providerRef) => StudioDmnCatalogAdapter(
           providerRef.watch(repositoryProvider),
+          projectId: providerRef.watch(activeProjectIdProvider),
         ),
       ),
       dmnRepositoryPortProvider.overrideWith(
