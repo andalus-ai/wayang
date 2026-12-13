@@ -46,6 +46,7 @@ void main() {
             onUpdateTool: (_, __, ___, ____) {},
             onUpdateToolConfig: (_, __) {},
             onUpdateAgent: ({required name, required role, required tone, required language, required boundaries, required systemPrompt, required inputTemplate}) {},
+            onUpdateModel: (_) {},
 
             mcpServers: null,
             onUpdateMcpConfig: (_, __) {},
