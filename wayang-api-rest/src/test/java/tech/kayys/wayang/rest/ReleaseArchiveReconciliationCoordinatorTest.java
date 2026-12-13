@@ -44,6 +44,21 @@ class ReleaseArchiveReconciliationCoordinatorTest {
     }
 
     @Test
+    void ownerReferenceWithoutLedgerObjectIsReportedAsIntegrityFinding() {
+        String digest = "f".repeat(64);
+        var ledger = new JdbcReleaseArchiveLedgerInventory.Snapshot(List.of(),
+                List.of(new JdbcReleaseArchiveLedgerInventory.ReferenceEntry(
+                        "release", "tenant\\nproject\\nrelease-1", digest, 1, true, true, false)));
+        var filesystem = new FileSystemReleaseArchiveInventory.Report(true, 0, 0, List.of());
+
+        var report = ReleaseArchiveReconciliationCoordinator.reconcile(ledger, filesystem);
+        assertTrue(report.complete());
+        assertTrue(has(report,
+                ReleaseArchiveReconciliationCoordinator.Classification.OWNER_REFERENCE_WITHOUT_LEDGER_OBJECT));
+        assertFalse(has(report, ReleaseArchiveReconciliationCoordinator.Classification.ORPHANED_OWNER_REFERENCE));
+    }
+
+    @Test
     void unsupportedOwnerTypesAreNotDeclaredOrphaned() {
         String digest = "a".repeat(64);
         var ledger = new JdbcReleaseArchiveLedgerInventory.Snapshot(List.of(),
