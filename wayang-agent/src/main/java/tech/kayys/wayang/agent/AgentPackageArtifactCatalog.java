@@ -13,6 +13,33 @@ import java.util.Optional;
  */
 public interface AgentPackageArtifactCatalog {
 
+    /**
+     * Reserves a package coordinate and digest before object bytes are written.
+     * The returned fencing token must be used to commit or release the reservation.
+     */
+    default PublicationReservation reservePublication(ArtifactReference artifact, Duration leaseDuration) {
+        throw new UnsupportedOperationException("This Agent Package catalog does not support publication reservations");
+    }
+
+    /** Makes a previously reserved coordinate visible after storage has verified the bytes. */
+    default ArtifactReference commitPublication(PublicationReservation reservation) {
+        throw new UnsupportedOperationException("This Agent Package catalog does not support publication commits");
+    }
+
+    /** Releases a live publication reservation after a failed storage operation. */
+    default boolean releasePublication(PublicationReservation reservation, String diagnostic) {
+        throw new UnsupportedOperationException("This Agent Package catalog does not support publication release");
+    }
+
+    record PublicationReservation(ArtifactReference artifact, String reservationToken, Instant leaseUntil) {
+        public PublicationReservation {
+            if (artifact == null || reservationToken == null || reservationToken.isBlank()
+                    || reservationToken.length() > 128 || leaseUntil == null) {
+                throw new IllegalArgumentException("Invalid Agent Package publication reservation");
+            }
+        }
+    }
+
     /** Registers a coordinate after its verified bytes have been durably stored. */
     ArtifactReference register(ArtifactReference artifact);
 
