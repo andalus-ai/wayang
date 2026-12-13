@@ -272,4 +272,119 @@ class JdbcAgentPackageArtifactCatalogIT {
                 "retired coordinates are no longer resolvable");
         assertEquals(AgentPackageArtifactCatalog.DigestState.AVAILABLE, released.state());
     }
+
+    @Test
+    void publicationReservationBlocksGcUntilCatalogCommit() throws Exception {
+        String url = System.getenv("WAYANG_TEST_JDBC_URL");
+        if (url == null || url.isBlank()) return;
+        var dataSource = new JdbcWaitRegistryIT.DriverManagerDataSource(url);
+        JdbcSchema.apply(dataSource);
+        AgentPackageArtifactCatalog catalog = new JdbcAgentPackageArtifactCatalog(dataSource);
+        String suffix = UUID.randomUUID().toString();
+        String digest = "1".repeat(64);
+        var artifact = new AgentPackageArtifactCatalog.ArtifactReference(
+                "acme:publishing-" + suffix, "1.0.0", digest);
+
+        var reservation = catalog.reservePublication(artifact, Duration.ofMinutes(2));
+        try (Connection connection = dataSource.getConnection();
+                PreparedStatement statement = connection.prepareStatement("""
+                        UPDATE wayang_agent_package_digest
+                        SET unreferenced_since_ms = ?
+                        WHERE artifact_sha256 = ?
+                        """)) {
+            statement.setLong(1, Instant.now().minusSeconds(3600).toEpochMilli());
+            statement.setString(2, digest);
+            assertEquals(1, statement.executeUpdate());
+        }
+
+        assertTrue(catalog.claimDigest(digest, Instant.now().minusSeconds(60), Duration.ofMinutes(2)).isEmpty(),
+                "a live publication reservation fences GC even when the grace timestamp is old");
+        assertEquals(artifact, catalog.commitPublication(reservation));
+        assertEquals(artifact, catalog.find(artifact.packageId(), artifact.version()).orElseThrow());
+        assertTrue(catalog.claimDigest(digest, Instant.now().minusSeconds(60), Duration.ofMinutes(2)).isEmpty(),
+                "the committed coordinate protects the digest after the reservation is cleared");
+    }
+
+    @Test
+    void gcClaimWinningFirstRejectsPublicationReservation() throws Exception {
+        String url = System.getenv("WAYANG_TEST_JDBC_URL");
+        if (url == null || url.isBlank()) return;
+        var dataSource = new JdbcWaitRegistryIT.DriverManagerDataSource(url);
+        JdbcSchema.apply(dataSource);
+        AgentPackageArtifactCatalog catalog = new JdbcAgentPackageArtifactCatalog(dataSource);
+        String suffix = UUID.randomUUID().toString();
+        String digest = "2".repeat(64);
+        var artifact = new AgentPackageArtifactCatalog.ArtifactReference(
+                "acme:gc-won-" + suffix, "1.0.0", digest);
+        catalog.register(artifact);
+        assertTrue(catalog.retireUnreferenced(artifact.packageId(), artifact.version()));
+        try (Connection connection = dataSource.getConnection();
+                PreparedStatement statement = connection.prepareStatement("""
+                        UPDATE wayang_agent_package_digest
+                        SET unreferenced_since_ms = ?
+                        WHERE artifact_sha256 = ?
+                        """)) {
+            statement.setLong(1, Instant.now().minusSeconds(3600).toEpochMilli());
+            statement.setString(2, digest);
+            assertEquals(1, statement.executeUpdate());
+        }
+
+        var claim = catalog.claimDigest(digest, Instant.now().minusSeconds(60), Duration.ofMinutes(2)).orElseThrow();
+        assertThrows(IllegalStateException.class,
+                () -> catalog.reservePublication(artifact, Duration.ofMinutes(2)),
+                "publication must fail before storage when GC already owns the digest");
+        assertTrue(catalog.releaseDigestClaim(digest, claim.claimToken(), "test cleanup"));
+    }
+
+    @Test
+    void expiredPublicationReservationCannotCommitAfterGcReclaimsDigest() throws Exception {
+        String url = System.getenv("WAYANG_TEST_JDBC_URL");
+        if (url == null || url.isBlank()) return;
+        var dataSource = new JdbcWaitRegistryIT.DriverManagerDataSource(url);
+        JdbcSchema.apply(dataSource);
+        AgentPackageArtifactCatalog catalog = new JdbcAgentPackageArtifactCatalog(dataSource);
+        String suffix = UUID.randomUUID().toString();
+        String digest = "3".repeat(64);
+        var artifact = new AgentPackageArtifactCatalog.ArtifactReference(
+                "acme:stale-publisher-" + suffix, "1.0.0", digest);
+        var stale = catalog.reservePublication(artifact, Duration.ofMinutes(2));
+        try (Connection connection = dataSource.getConnection();
+                PreparedStatement statement = connection.prepareStatement("""
+                        UPDATE wayang_agent_package_digest
+                        SET unreferenced_since_ms = ?, publication_lease_until_ms = ?
+                        WHERE artifact_sha256 = ?
+                        """)) {
+            statement.setLong(1, Instant.now().minusSeconds(3600).toEpochMilli());
+            statement.setLong(2, Instant.now().minusSeconds(1).toEpochMilli());
+            statement.setString(3, digest);
+            assertEquals(1, statement.executeUpdate());
+        }
+
+        var gc = catalog.claimDigest(digest, Instant.now().minusSeconds(60), Duration.ofMinutes(2)).orElseThrow();
+        assertThrows(IllegalStateException.class, () -> catalog.commitPublication(stale),
+                "an expired publisher cannot revive a digest after GC has claimed it");
+        assertNotEquals(stale.reservationToken(), gc.claimToken());
+        assertTrue(catalog.releaseDigestClaim(digest, gc.claimToken(), "test cleanup"));
+    }
+
+    @Test
+    void publicationReservationCanBeReleasedAfterStorageFailure() throws Exception {
+        String url = System.getenv("WAYANG_TEST_JDBC_URL");
+        if (url == null || url.isBlank()) return;
+        var dataSource = new JdbcWaitRegistryIT.DriverManagerDataSource(url);
+        JdbcSchema.apply(dataSource);
+        AgentPackageArtifactCatalog catalog = new JdbcAgentPackageArtifactCatalog(dataSource);
+        String suffix = UUID.randomUUID().toString();
+        String digest = "4".repeat(64);
+        var artifact = new AgentPackageArtifactCatalog.ArtifactReference(
+                "acme:aborted-publish-" + suffix, "1.0.0", digest);
+        var reservation = catalog.reservePublication(artifact, Duration.ofMinutes(2));
+
+        assertTrue(catalog.releasePublication(reservation, "simulated storage failure"));
+        assertFalse(catalog.releasePublication(reservation, "duplicate release"),
+                "a reservation token is single-use");
+        assertTrue(catalog.find(artifact.packageId(), artifact.version()).isEmpty(),
+                "aborting publication must not expose a coordinate");
+        assertThrows(IllegalStateException.class, () -> catalog.commitPublication(reservation));
+    }
 }
