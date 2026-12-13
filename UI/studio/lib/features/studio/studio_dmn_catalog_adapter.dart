@@ -57,7 +57,7 @@ class StudioDmnCatalogAdapter implements DmnCatalogPort {
         DmnColumn(id: 'out1', label: 'Result', type: DmnType.string),
       ],
       rules: const [
-        DmnRule(id: 'r1', inputEntries: ['-'], outputEntries: ['"""']),
+        DmnRule(id: 'r1', inputEntries: ['-'], outputEntries: ['""']),
       ],
     );
     try {
