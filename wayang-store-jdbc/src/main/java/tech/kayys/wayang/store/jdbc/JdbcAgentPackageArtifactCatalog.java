@@ -27,6 +27,178 @@ public final class JdbcAgentPackageArtifactCatalog implements AgentPackageArtifa
     }
 
     @Override
+    public PublicationReservation reservePublication(ArtifactReference artifact, Duration leaseDuration) {
+        java.util.Objects.requireNonNull(artifact, "artifact");
+        long leaseMillis = requireLease(leaseDuration);
+        String token = UUID.randomUUID().toString();
+        try (Connection connection = dataSource.getConnection()) {
+            connection.setAutoCommit(false);
+            try {
+                ensureAndLockDigest(connection, artifact.sha256());
+                try (PreparedStatement coordinate = connection.prepareStatement("""
+                        SELECT artifact_sha256, retired_ms FROM wayang_agent_package_artifact
+                        WHERE package_id = ? AND package_version = ?
+                        """)) {
+                    coordinate.setString(1, artifact.packageId());
+                    coordinate.setString(2, artifact.version());
+                    try (ResultSet rs = coordinate.executeQuery()) {
+                        if (rs.next()) {
+                            String existing = rs.getString(1).trim();
+                            if (rs.getObject(2) != null) {
+                                throw new IllegalStateException("A retired Agent Package coordinate cannot be republished");
+                            }
+                            if (!existing.equals(artifact.sha256())) {
+                                throw new IllegalStateException(
+                                        "Agent Package coordinate is immutable and already points to another digest");
+                            }
+                        }
+                    }
+                }
+                try (PreparedStatement reserve = connection.prepareStatement("""
+                        UPDATE wayang_agent_package_digest
+                        SET publication_token = ?,
+                            publication_lease_until_ms =
+                                (extract(epoch from clock_timestamp()) * 1000)::bigint + ?,
+                            updated_ms = (extract(epoch from clock_timestamp()) * 1000)::bigint
+                        WHERE artifact_sha256 = ? AND state = 'AVAILABLE'
+                          AND (publication_token IS NULL OR publication_lease_until_ms
+                               <= (extract(epoch from clock_timestamp()) * 1000)::bigint)
+                        RETURNING publication_lease_until_ms
+                        """)) {
+                    reserve.setString(1, token);
+                    reserve.setLong(2, leaseMillis);
+                    reserve.setString(3, artifact.sha256());
+                    try (ResultSet rs = reserve.executeQuery()) {
+                        if (!rs.next()) {
+                            throw new IllegalStateException(
+                                    "Agent Package digest is claimed for GC or has an active publication reservation");
+                        }
+                        PublicationReservation result = new PublicationReservation(
+                                artifact, token, Instant.ofEpochMilli(rs.getLong(1)));
+                        connection.commit();
+                        return result;
+                    }
+                }
+            } catch (RuntimeException | SQLException e) {
+                rollback(connection, e);
+                if (e instanceof RuntimeException runtime) throw runtime;
+                throw (SQLException) e;
+            }
+        } catch (SQLException e) {
+            throw failure("reserve publication", e);
+        }
+    }
+
+    @Override
+    public ArtifactReference commitPublication(PublicationReservation reservation) {
+        java.util.Objects.requireNonNull(reservation, "reservation");
+        ArtifactReference artifact = reservation.artifact();
+        requireClaimToken(reservation.reservationToken());
+        try (Connection connection = dataSource.getConnection()) {
+            connection.setAutoCommit(false);
+            try {
+                lockDigest(connection, artifact.sha256());
+                try (PreparedStatement insert = connection.prepareStatement("""
+                        INSERT INTO wayang_agent_package_artifact
+                            (package_id, package_version, artifact_sha256, created_ms)
+                        SELECT ?, ?, ?, (extract(epoch from clock_timestamp()) * 1000)::bigint
+                        FROM wayang_agent_package_digest
+                        WHERE artifact_sha256 = ? AND state = 'AVAILABLE'
+                          AND publication_token = ?
+                          AND publication_lease_until_ms >
+                              (extract(epoch from clock_timestamp()) * 1000)::bigint
+                        ON CONFLICT (package_id, package_version) DO NOTHING
+                        """)) {
+                    insert.setString(1, artifact.packageId());
+                    insert.setString(2, artifact.version());
+                    insert.setString(3, artifact.sha256());
+                    insert.setString(4, artifact.sha256());
+                    insert.setString(5, reservation.reservationToken());
+                    if (insert.executeUpdate() != 1) {
+                        throw new IllegalStateException("Publication reservation is stale, expired or superseded");
+                    }
+                }
+                try (PreparedStatement verify = connection.prepareStatement("""
+                        SELECT artifact_sha256, retired_ms FROM wayang_agent_package_artifact
+                        WHERE package_id = ? AND package_version = ?
+                        """)) {
+                    verify.setString(1, artifact.packageId());
+                    verify.setString(2, artifact.version());
+                    try (ResultSet rs = verify.executeQuery()) {
+                        if (!rs.next() || rs.getObject(2) != null
+                                || !artifact.sha256().equals(rs.getString(1).trim())) {
+                            throw new IllegalStateException("Published Agent Package coordinate conflicts with existing catalog data");
+                        }
+                    }
+                }
+                try (PreparedStatement clear = connection.prepareStatement("""
+                        UPDATE wayang_agent_package_digest
+                        SET publication_token = NULL, publication_lease_until_ms = NULL,
+                            updated_ms = (extract(epoch from clock_timestamp()) * 1000)::bigint
+                        WHERE artifact_sha256 = ? AND state = 'AVAILABLE'
+                          AND publication_token = ?
+                          AND publication_lease_until_ms >
+                              (extract(epoch from clock_timestamp()) * 1000)::bigint
+                        """)) {
+                    clear.setString(1, artifact.sha256());
+                    clear.setString(2, reservation.reservationToken());
+                    if (clear.executeUpdate() != 1) {
+                        throw new IllegalStateException("Publication reservation expired before commit");
+                    }
+                }
+                refreshUnreferencedSince(connection, artifact.sha256());
+                connection.commit();
+                return artifact;
+            } catch (RuntimeException | SQLException e) {
+                rollback(connection, e);
+                if (e instanceof RuntimeException runtime) throw runtime;
+                throw (SQLException) e;
+            }
+        } catch (SQLException e) {
+            throw failure("commit publication", e);
+        }
+    }
+
+    @Override
+    public boolean releasePublication(PublicationReservation reservation, String diagnostic) {
+        java.util.Objects.requireNonNull(reservation, "reservation");
+        String safeDiagnostic = diagnostic == null ? null
+                : diagnostic.replaceAll("[\\r\\n\\p{Cntrl}]", " ").trim();
+        if (safeDiagnostic != null && safeDiagnostic.length() > 2048) {
+            safeDiagnostic = safeDiagnostic.substring(0, 2048);
+        }
+        try (Connection connection = dataSource.getConnection()) {
+            connection.setAutoCommit(false);
+            try {
+                lockDigest(connection, reservation.artifact().sha256());
+                try (PreparedStatement update = connection.prepareStatement("""
+                        UPDATE wayang_agent_package_digest
+                        SET publication_token = NULL, publication_lease_until_ms = NULL,
+                            last_error = ?, updated_ms = (extract(epoch from clock_timestamp()) * 1000)::bigint
+                        WHERE artifact_sha256 = ? AND state = 'AVAILABLE'
+                          AND publication_token = ?
+                          AND publication_lease_until_ms >
+                              (extract(epoch from clock_timestamp()) * 1000)::bigint
+                        """)) {
+                    update.setString(1, safeDiagnostic);
+                    update.setString(2, reservation.artifact().sha256());
+                    update.setString(3, reservation.reservationToken());
+                    boolean released = update.executeUpdate() == 1;
+                    if (released) refreshUnreferencedSince(connection, reservation.artifact().sha256());
+                    connection.commit();
+                    return released;
+                }
+            } catch (RuntimeException | SQLException e) {
+                rollback(connection, e);
+                if (e instanceof RuntimeException runtime) throw runtime;
+                throw (SQLException) e;
+            }
+        } catch (SQLException e) {
+            throw failure("release publication", e);
+        }
+    }
+
+    @Override
     public ArtifactReference register(ArtifactReference artifact) {
         java.util.Objects.requireNonNull(artifact, "artifact");
         try (Connection connection = dataSource.getConnection()) {
@@ -283,6 +455,8 @@ public final class JdbcAgentPackageArtifactCatalog implements AgentPackageArtifa
                 String state;
                 Long unreferencedSince;
                 Long leaseUntil;
+                String publicationToken;
+                Long publicationLeaseUntil;
                 long databaseNow;
                 try (PreparedStatement clock = connection.prepareStatement(
                         "SELECT (extract(epoch from clock_timestamp()) * 1000)::bigint");
@@ -294,7 +468,7 @@ public final class JdbcAgentPackageArtifactCatalog implements AgentPackageArtifa
                     throw new IllegalArgumentException("Digest eligibility cutoff cannot be in the future");
                 }
                 try (PreparedStatement lock = connection.prepareStatement("""
-                        SELECT state, unreferenced_since_ms, lease_until_ms
+                        SELECT state, unreferenced_since_ms, lease_until_ms, publication_token, publication_lease_until_ms
                         FROM wayang_agent_package_digest
                         WHERE artifact_sha256 = ? FOR UPDATE
                         """)) {
@@ -309,10 +483,16 @@ public final class JdbcAgentPackageArtifactCatalog implements AgentPackageArtifa
                         unreferencedSince = rs.wasNull() ? null : unreferenced;
                         long lease = rs.getLong(3);
                         leaseUntil = rs.wasNull() ? null : lease;
+                        publicationToken = rs.getString(4);
+                        long publicationLease = rs.getLong(5);
+                        publicationLeaseUntil = rs.wasNull() ? null : publicationLease;
                     }
                 }
+                boolean publicationActive = publicationToken != null && publicationLeaseUntil != null
+                        && publicationLeaseUntil > databaseNow;
                 boolean firstClaimEligible = DigestState.AVAILABLE.name().equals(state)
-                        && unreferencedSince != null && unreferencedSince <= eligibleBefore.toEpochMilli();
+                        && unreferencedSince != null && unreferencedSince <= eligibleBefore.toEpochMilli()
+                        && !publicationActive;
                 boolean expiredClaim = (DigestState.GC_CLAIMED.name().equals(state)
                         || DigestState.DELETING.name().equals(state))
                         && leaseUntil != null && leaseUntil <= databaseNow;
@@ -328,6 +508,7 @@ public final class JdbcAgentPackageArtifactCatalog implements AgentPackageArtifa
                         UPDATE wayang_agent_package_digest
                         SET state = 'GC_CLAIMED', claim_token = ?,
                             lease_until_ms = (extract(epoch from clock_timestamp()) * 1000)::bigint + ?,
+                            publication_token = NULL, publication_lease_until_ms = NULL,
                             attempt_count = attempt_count + 1, last_error = NULL,
                             updated_ms = (extract(epoch from clock_timestamp()) * 1000)::bigint
                         WHERE artifact_sha256 = ? AND attempt_count < 2147483647
