@@ -111,7 +111,7 @@ void main() {
     });
     (config['retrieval'] as Map)['method'] = 'bm25';
     expect(
-      (nodes[1].toolConfig['retrieval'] as Map)['method'],
+      (nodes[2].toolConfig['retrieval'] as Map)['method'],
       'hybrid',
     );
   });
