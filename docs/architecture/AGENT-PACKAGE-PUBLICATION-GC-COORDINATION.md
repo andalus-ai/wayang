@@ -80,3 +80,18 @@ Do not overload GC_CLAIMED or DELETING for publication. Do not make publication 
 ## Operational guardrail
 
 The existing garbage collector remains explicit/manual and must not be registered with startup, a scheduler, or a background worker until the publication reservation protocol, crash recovery, and adapter-specific deletion tests are implemented and passing. Dry-run remains read-only.
+
+
+## M1.13.12 — catalog reservation foundation
+
+The JDBC catalog now exposes a bounded publication reservation API:
+
+- `reservePublication(reference, lease)` locks/creates the digest lifecycle row, rejects GC-owned digests and conflicting/retired coordinates, then stores a UUID fencing token and database-time lease before storage I/O.
+- `commitPublication(reservation)` locks the same digest row, inserts/verifies the immutable coordinate only while the reservation token is live, and clears the reservation in the same transaction.
+- `releasePublication(reservation, diagnostic)` releases only the matching live token and leaves no visible coordinate.
+- A newer reservation may replace an expired reservation token. An expired publisher cannot commit after GC has claimed the digest.
+- GC candidate scans omit live publication reservations; the authoritative `claimDigest` transaction rechecks the lease under the digest row lock and clears expired reservation metadata when GC wins.
+
+The schema stores publication token/lease fields on the digest lifecycle row. The database clock is authoritative for lease creation and validation.
+
+This increment adds the catalog-side coordination primitive and PostgreSQL integration tests. It does **not** yet change the storage publication service/call sites to use the reservation protocol, does not verify object existence during catalog commit, and does not implement expired-reservation recovery for objects written before a process crash. The legacy `register` API remains for existing catalog workflows. Therefore the publication/GC race is not fully closed for existing storage-first callers, and automatic GC remains disabled.
