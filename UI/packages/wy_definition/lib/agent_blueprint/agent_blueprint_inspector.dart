@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import 'agent_blueprint_model.dart';
 import 'agent_blueprint_model_inspector.dart';
-import 'agent_blueprint_model_mutations.dart';
 import 'agent_blueprint_agent_inspector.dart';
 import 'agent_blueprint_tool_inspector.dart';
 import 'agent_blueprint_rag_search_inspector.dart';
