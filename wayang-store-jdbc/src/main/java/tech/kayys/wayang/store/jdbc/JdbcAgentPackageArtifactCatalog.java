@@ -114,9 +114,7 @@ public final class JdbcAgentPackageArtifactCatalog implements AgentPackageArtifa
                     insert.setString(3, artifact.sha256());
                     insert.setString(4, artifact.sha256());
                     insert.setString(5, reservation.reservationToken());
-                    if (insert.executeUpdate() != 1) {
-                        throw new IllegalStateException("Publication reservation is stale, expired or superseded");
-                    }
+                    insert.executeUpdate();
                 }
                 try (PreparedStatement verify = connection.prepareStatement("""
                         SELECT artifact_sha256, retired_ms FROM wayang_agent_package_artifact
