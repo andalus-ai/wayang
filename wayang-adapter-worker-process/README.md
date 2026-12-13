@@ -34,6 +34,29 @@ Inputs and outputs use the worker protocol's typed-value envelopes (`type`, `sch
 
 This first adapter uses synchronous `ComponentExecutor.execute`. The Core cancellation handle is not wired into the synchronous SPI; cancellation propagation requires a separate runtime execution-lifecycle contract.
 
+## Runtime bootstrap and ownership
+
+Use `WorkerProcessRuntimeBootstrap.activate(...)` when a generated runtime enables the `wayang-core` profile. It performs these steps in order:
+
+1. Load or accept the already profile-filtered `Extensions` set.
+2. Start each operator-configured worker and validate its exact HELLO/READY identity and implementation binding.
+3. Merge the resulting worker executor bindings with extension-provided bindings.
+4. Resolve the requested component dependency closure and validate the complete `ComponentExecutorCatalog`.
+5. Return `ComponentRuntimeAssembly.RuntimeComponents` only after catalog validation succeeds.
+
+The returned runtime owns the worker manager as a lifecycle resource. The host must retain the runtime object and call `close()` during shutdown. If worker startup or catalog validation fails, already-started workers are closed and no ready runtime is returned. Shutdown drains workers in reverse startup order and falls back to bounded process termination when DRAINED is not acknowledged.
+
+The generic `wayang-runtime` module has no dependency on the worker-process transport. Its assembly API accepts additional executor bindings and explicit `AutoCloseable` resources; the opt-in adapter supplies those resources. ServiceLoader discovery remains side-effect free and never launches a process.
+
+Example:
+
+```java
+try (var runtime = WorkerProcessRuntimeBootstrap.activate(
+        profile, classLoader, requestedComponentIds, workerDefinitions)) {
+    // Publish readiness and serve requests using runtime.executors().
+}
+```
+
 ## Build
 
 The adapter requires the `wayang-worker-process` artifact from `andalus-ai/wayang-core`. The CI workflow checks out the current worker transport branch and installs its modules before building this opt-in profile:
