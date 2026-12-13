@@ -188,3 +188,36 @@ Pollers are stateless (the caller owns the cursor), webhooks verify provider sig
 ## Tenancy, identity and RBAC
 
 Every API call carries a tenant from the authenticated principal (JWT claim `tenant_id` by default, or Numu). Definitions, runs, secrets, knowledge bases and files are keyed by tenant. Roles: VIEWER < OPERATOR < DESIGNER < ADMIN ([API.md](../API.md), [IDENTITY.md](../IDENTITY.md)). A generated release has one tenant (`release`) and an API key.
+
+
+## Sequence: worker-aware runtime bootstrap and shutdown
+
+The opt-in worker adapter starts configured processes before the standard component catalog is published. The returned runtime owns the manager; the default runtime module remains transport-agnostic.
+
+```mermaid
+sequenceDiagram
+  participant H as Generated runtime host
+  participant B as WorkerProcessRuntimeBootstrap
+  participant M as WorkerProcessExecutorManager
+  participant W as Local worker process
+  participant A as ComponentRuntimeAssembly
+  participant C as ComponentExecutorCatalog
+  H->>B: activate(profile, roots, worker definitions)
+  B->>M: start(definitions)
+  loop configured workers
+    M->>W: launch + HELLO
+    W-->>M: READY(exact binding)
+  end
+  M-->>B: executor bindings + lifecycle owner
+  B->>A: activate(profile, extensions, roots, bindings, resources)
+  A->>C: resolve component closure and validate all executors
+  C-->>A: validated catalog
+  A-->>H: RuntimeComponents (ready)
+  Note over H,A: Failure closes lifecycle resources; readiness is never published
+  H->>A: RuntimeComponents.close()
+  A->>M: close()
+  M->>W: DRAIN / validate DRAINED
+  M->>W: bounded termination if acknowledgement is absent
+```
+
+The host must publish readiness only after `activate` returns and retain the returned `RuntimeComponents` until shutdown. The generic assembly owns only explicitly supplied lifecycle resources; the worker adapter is responsible for process-specific startup and drain behavior.
