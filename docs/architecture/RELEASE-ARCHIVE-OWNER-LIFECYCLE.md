@@ -22,7 +22,8 @@ Unknown owner types are never assumed orphaned or retired. They remain in the co
 For the currently supported `release` type, inventory distinguishes:
 - active reference to an existing release;
 - retired reference still intentionally retained;
-- orphaned reference whose immutable release record is absent.
+- orphaned reference whose immutable release record is absent;
+- owner reference whose archive digest has no corresponding ledger-object row (an integrity finding, distinct from an orphaned owner).
 
 Retirement is an observation, not an automatic reference-release command.
 
@@ -42,7 +43,7 @@ The reconciliation coordinator joins this filesystem report with durable GC clai
 - bytes found for a still-`CLAIMED` row are classified as an interrupted quarantine transition requiring recovery, not as unclaimed garbage;
 - quarantine files without a durable claim are surfaced as unclaimed findings and are never adopted automatically.
 
-A complete scan means the inventory was fully observed; it does not mean every finding is healthy. Any corrupt, missing, unknown, orphaned or interrupted state remains a blocker for future deletion policy.
+A reference without a ledger-object row is reported independently of owner lifecycle classification; a valid owner record must not conceal a broken archive-ledger relationship. A complete scan means the inventory was fully observed; it does not mean every finding is healthy. Any corrupt, missing, unknown, orphaned or interrupted state remains a blocker for future deletion policy.
 
 ## Concurrency and safety
 
