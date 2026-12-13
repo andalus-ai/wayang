@@ -12,6 +12,8 @@ import tech.kayys.wayang.runtime.ComponentExecutor;
 import tech.kayys.wayang.runtime.ExecutionRequest;
 import tech.kayys.wayang.worker.process.launch.WorkerProcessConfiguration;
 import tech.kayys.wayang.worker.process.protocol.WorkerProcessHandshake;
+import tech.kayys.wayang.worker.process.protocol.WorkerProcessDrainCoordinator;
+import tech.kayys.wayang.worker.process.protocol.WorkerProcessDrainResult;
 import tech.kayys.wayang.worker.process.protocol.WorkerProcessInvocationException;
 import tech.kayys.wayang.worker.process.protocol.WorkerProcessInvocationResult;
 import tech.kayys.wayang.worker.process.protocol.WorkerProcessInvoker;
@@ -130,7 +132,12 @@ public final class WorkerProcessComponentExecutor implements ComponentExecutor, 
         }
     }
 
-    /** Closes the worker process owned by this component executor. */
+    /** Performs protocol-level DRAIN/DRAINED before bounded process cleanup. */
+    public WorkerProcessDrainResult drain() throws IOException, InterruptedException {
+        return new WorkerProcessDrainCoordinator().drain(session, session.drainTimeout());
+    }
+
+    /** Closes the worker process without a protocol drain request. */
     @Override
     public void close() throws IOException {
         session.close();
