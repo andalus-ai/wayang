@@ -6,6 +6,7 @@ import 'agent_blueprint_catalog_model.dart';
 import 'agent_blueprint_capability_catalog.dart';
 import 'agent_blueprint_inspector.dart';
 import 'agent_blueprint_agent_inspector.dart';
+import 'agent_blueprint_model_inspector.dart';
 import 'agent_blueprint_tool_inspector.dart';
 import 'agent_blueprint_rag_search_inspector.dart';
 import 'agent_blueprint_mcp_inspector.dart';
@@ -26,6 +27,7 @@ class AgentBlueprintCanvas extends StatefulWidget {
     required this.onUpdateTool,
     required this.onUpdateToolConfig,
     required this.onUpdateAgent,
+    required this.onUpdateModel,
     required this.mcpServers,
     required this.onUpdateMcpConfig,
     required this.onAddSkill,
@@ -40,6 +42,7 @@ class AgentBlueprintCanvas extends StatefulWidget {
   final AgentBlueprintToolChanged onUpdateTool;
   final AgentBlueprintToolConfigChanged onUpdateToolConfig;
   final AgentBlueprintAgentChanged onUpdateAgent;
+  final AgentBlueprintModelChanged onUpdateModel;
   final Future<List<AgentBlueprintMcpServer>>? mcpServers;
   final AgentBlueprintMcpConfigChanged onUpdateMcpConfig;
   final ValueChanged<String> onAddSkill;
@@ -202,6 +205,8 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
                             onUpdateTool: widget.onUpdateTool,
                             onUpdateToolConfig: widget.onUpdateToolConfig,
                             onUpdateAgent: widget.onUpdateAgent,
+                        onUpdateModel: widget.onUpdateModel,
+                            onUpdateModel: widget.onUpdateModel,
                             mcpServers: widget.mcpServers,
                             onUpdateMcpConfig: widget.onUpdateMcpConfig,
                           ),
