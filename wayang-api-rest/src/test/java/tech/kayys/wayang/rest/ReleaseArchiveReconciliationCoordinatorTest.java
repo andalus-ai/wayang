@@ -48,7 +48,7 @@ class ReleaseArchiveReconciliationCoordinatorTest {
         String digest = "f".repeat(64);
         var ledger = new JdbcReleaseArchiveLedgerInventory.Snapshot(List.of(),
                 List.of(new JdbcReleaseArchiveLedgerInventory.ReferenceEntry(
-                        "release", "tenant\\nproject\\nrelease-1", digest, 1, true, true, false)));
+                        "release", "tenant\nproject\nrelease-1", digest, 1, true, true, false)));
         var filesystem = new FileSystemReleaseArchiveInventory.Report(true, 0, 0, List.of());
 
         var report = ReleaseArchiveReconciliationCoordinator.reconcile(ledger, filesystem);
