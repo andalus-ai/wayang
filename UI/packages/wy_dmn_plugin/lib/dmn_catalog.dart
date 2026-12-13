@@ -1,3 +1,5 @@
+import 'dmn.dart';
+
 /// A host-neutral summary used by the DMN table picker.
 class DmnTableSummary {
   const DmnTableSummary({
