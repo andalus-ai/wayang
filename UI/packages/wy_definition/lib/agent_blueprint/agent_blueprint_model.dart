@@ -17,6 +17,7 @@ class AgentBlueprintNode {
     this.agentPersona = const {},
     this.systemPrompt = '',
     this.inputTemplate = '',
+    this.modelIdentifier = '',
   });
 
   final String id;
@@ -33,6 +34,7 @@ class AgentBlueprintNode {
   final Map<String, dynamic> agentPersona;
   final String systemPrompt;
   final String inputTemplate;
+  final String modelIdentifier;
 }
 
 enum AgentBlueprintZone {
@@ -66,16 +68,17 @@ List<AgentBlueprintNode> agentBlueprintNodes(Map<String, dynamic> document) {
     ),
   ];
 
-  final model = _text(document['model']);
-  if (model != null) {
-    nodes.add(AgentBlueprintNode(
-      id: 'model',
-      title: model,
-      description: 'Configured model identifier',
-      zone: AgentBlueprintZone.reasoning,
-      kind: AgentBlueprintNodeKind.model,
-    ));
-  }
+  final model = document['model'] is String ? document['model'] as String : '';
+  nodes.add(AgentBlueprintNode(
+    id: 'model',
+    title: model.trim().isEmpty ? 'Choose a model' : model.trim(),
+    description: model.trim().isEmpty
+        ? 'No legacy model identifier is configured'
+        : 'Legacy model identifier · provider is not inferred',
+    zone: AgentBlueprintZone.reasoning,
+    kind: AgentBlueprintNodeKind.model,
+    modelIdentifier: model,
+  ));
 
   final tools = document['tools'];
   if (tools is List) {
