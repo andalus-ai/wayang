@@ -45,6 +45,7 @@ public final class WorkerProcessComponentExecutor implements ComponentExecutor, 
     private final WorkerProcessInvocationRequestFactory requestFactory;
     private final WorkerRuntimeEventPublisher events;
     private final AtomicBoolean unhealthyEventPublished = new AtomicBoolean();
+    private final AtomicBoolean closedEventPublished = new AtomicBoolean();
 
     private WorkerProcessComponentExecutor(WorkerProcessComponentBinding binding,
             WorkerProcessSession session, WorkerProcessInvoker invoker, ObjectMapper mapper,
@@ -184,7 +185,11 @@ public final class WorkerProcessComponentExecutor implements ComponentExecutor, 
     public WorkerProcessDrainResult drain() throws IOException, InterruptedException {
         events.publish(RuntimeLifecycleEvent.Type.COMPONENT_DRAINING, binding.componentId(),
                 session.state().name(), null);
-        return new WorkerProcessDrainCoordinator().drain(session, session.drainTimeout());
+        WorkerProcessDrainResult result = new WorkerProcessDrainCoordinator().drain(session, session.drainTimeout());
+        if (result.drained()) {
+            publishClosed();
+        }
+        return result;
     }
 
     /** Closes the worker process without a protocol drain request. */
@@ -193,6 +198,12 @@ public final class WorkerProcessComponentExecutor implements ComponentExecutor, 
         try {
             session.close();
         } finally {
+            publishClosed();
+        }
+    }
+
+    private void publishClosed() {
+        if (closedEventPublished.compareAndSet(false, true)) {
             events.publish(RuntimeLifecycleEvent.Type.COMPONENT_CLOSED, binding.componentId(),
                     session.state().name(), null);
         }
