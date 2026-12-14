@@ -13,7 +13,10 @@ import tech.kayys.wayang.runtime.ComponentExecutorCatalog;
 import tech.kayys.wayang.worker.process.protocol.WorkerProcessDrainResult;
 import tech.kayys.wayang.worker.process.launch.WorkerProcessConfiguration;
 
-/** Owns local worker processes for one runtime instance. */
+/**
+ * Owns the worker processes selected for one Wayang runtime instance.
+ * Startup is all-or-nothing; shutdown drains in reverse startup order.
+ */
 public final class WorkerProcessExecutorManager implements AutoCloseable {
     private static final int MAX_WORKERS = 128;
 
