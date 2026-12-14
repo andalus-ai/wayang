@@ -6,16 +6,17 @@ import 'wayang_repository.dart';
 
 /// Maps Studio's generic definition catalog to the BPMN-owned catalog API.
 class StudioBpmnCatalogAdapter implements BpmnCatalogPort {
-  const StudioBpmnCatalogAdapter(this._repository);
+  const StudioBpmnCatalogAdapter(this._repository, {this.projectId});
 
   final WayangRepository _repository;
+  final String? projectId;
 
   @override
   Future<List<BpmnProcessSummary>> listProcesses({String? projectId}) async {
     try {
       final summaries = await _repository.listDefinitions(
         DefinitionKind.process,
-        projectId: projectId,
+        projectId: projectId ?? this.projectId,
       );
       return [
         for (final summary in summaries)
