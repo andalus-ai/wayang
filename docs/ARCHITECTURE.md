@@ -22,6 +22,25 @@
         +--> wayang-adapter-andalus: AgentInvoker + node catalog       (agent execution)
 ```
 
+## Runtime lifecycle observability
+
+The runtime-neutral `RuntimeEventListener` and bounded `RuntimeLifecycleEvent`
+contract allow optional hosts and adapters to observe component lifecycle changes
+without coupling runtime execution to a telemetry vendor. The optional
+`wayang-observability` module provides `RuntimeLifecycleMetrics`, an in-memory,
+thread-safe cumulative counter implementation.
+
+The collector aggregates by event type only. It intentionally does not label
+metrics with component, worker, tenant, workflow, invocation, or error-code
+values, which avoids high-cardinality metrics and reduces accidental disclosure.
+Snapshots are weakly consistent under concurrent delivery. The module has no
+Micrometer, OpenTelemetry, Quarkus, Gamelan, or exporter dependency; host-specific
+exporters can consume snapshots or adapt the listener separately.
+
+These counters are process-local diagnostics, not durable audit records, workflow
+history, traces, or a substitute for worker health. Delivery remains best-effort
+and no retry/restart behavior is implied.
+
 ## Deployment modes
 
 The layers above are assembled in two ways (`docs/EDITIONS.md`): all-in-one for Community and development (Studio, design server and execution in one runtime), or separated for Pro and Enterprise (a design-time Studio, generated standalone runtimes for agents and workflows, and the separate Wayang Console for fleet management). Only the assembly differs; plans, handlers and the release pipeline are shared. `WAYANG_MODE=design` makes the design server refuse to execute; the all-in-one distribution is proposed, not built.
