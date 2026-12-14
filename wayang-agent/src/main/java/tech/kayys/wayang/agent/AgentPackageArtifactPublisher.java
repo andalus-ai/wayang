@@ -76,9 +76,11 @@ public final class AgentPackageArtifactPublisher {
         AgentPackageArtifactCatalog.PublicationReservation reservation =
                 catalog.reservePublication(coordinate, reservationLease);
 
-        PublicationLeaseHeartbeat heartbeat = heartbeatScheduler == null ? null
-                : new PublicationLeaseHeartbeat(catalog, reservation, reservationLease, heartbeatScheduler);
+        PublicationLeaseHeartbeat heartbeat = null;
         try {
+            if (heartbeatScheduler != null) {
+                heartbeat = new PublicationLeaseHeartbeat(catalog, reservation, reservationLease, heartbeatScheduler);
+            }
             AgentPackageArtifactStore.ArtifactReference stored = store.put(verified, snapshot);
             if (heartbeat != null) heartbeat.assertActive();
             if (!coordinate.packageId().equals(stored.packageId())
