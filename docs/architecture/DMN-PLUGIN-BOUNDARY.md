@@ -73,10 +73,10 @@ within one Dart library and avoids widening the public package API prematurely.
 
 ## Evaluation boundary
 
-The server-side decision test panel now calls `DmnEvaluationPort` through
+The server-side decision test panel calls `DmnEvaluationPort` through
 `dmnEvaluationPortProvider`. The plugin owns the contract and stable
 `DmnEvaluationException`; Studio owns `StudioDmnEvaluationAdapter`, which
 maps the operation to `WayangRepository.testTable` and translates transport
-errors. The evaluation API remains separate from catalog and persistence
-contracts, so the DMN package does not need to know the Studio repository or
-HTTP exception type.
+errors. Evaluation remains separate from catalog and persistence contracts,
+so the DMN package does not need to know the Studio repository or HTTP error
+class.

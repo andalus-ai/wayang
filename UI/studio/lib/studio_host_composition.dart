@@ -53,6 +53,7 @@ studioHostOverrides({
       bpmnCatalogPortProvider.overrideWith(
         (providerRef) => StudioBpmnCatalogAdapter(
           providerRef.watch(repositoryProvider),
+          projectId: providerRef.watch(activeProjectIdProvider),
         ),
       ),
       bpmnRepositoryPortProvider.overrideWith(

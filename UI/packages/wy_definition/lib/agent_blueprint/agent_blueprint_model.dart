@@ -18,6 +18,11 @@ class AgentBlueprintNode {
     this.systemPrompt = '',
     this.inputTemplate = '',
     this.modelIdentifier = '',
+    this.runtimeMaxSteps,
+    this.runtimeTimeoutSeconds,
+    this.guardrailMaxOutputChars,
+    this.guardrailRedact = const [],
+    this.guardrailBlockedTerms = const [],
   });
 
   final String id;
@@ -35,6 +40,11 @@ class AgentBlueprintNode {
   final String systemPrompt;
   final String inputTemplate;
   final String modelIdentifier;
+  final Object? runtimeMaxSteps;
+  final Object? runtimeTimeoutSeconds;
+  final Object? guardrailMaxOutputChars;
+  final List<String> guardrailRedact;
+  final List<String> guardrailBlockedTerms;
 }
 
 enum AgentBlueprintZone {
@@ -49,7 +59,7 @@ enum AgentBlueprintZone {
   final String label;
 }
 
-enum AgentBlueprintNodeKind { agent, model, tool, skill, runtime }
+enum AgentBlueprintNodeKind { agent, model, tool, skill, runtime, guardrails }
 
 List<AgentBlueprintNode> agentBlueprintNodes(Map<String, dynamic> document) {
   final nodes = <AgentBlueprintNode>[
@@ -128,15 +138,45 @@ List<AgentBlueprintNode> agentBlueprintNodes(Map<String, dynamic> document) {
     }
   }
 
-  if (document['maxSteps'] != null || document['timeoutSeconds'] != null) {
-    nodes.add(const AgentBlueprintNode(
-      id: 'runtime',
-      title: 'Execution limits',
-      description: 'Optional runtime limits',
-      zone: AgentBlueprintZone.trust,
-      kind: AgentBlueprintNodeKind.runtime,
-    ));
-  }
+  final options = document['options'] is Map
+      ? document['options'] as Map
+      : const <Object?, Object?>{};
+  final rawGuardrails = options['guardrails'];
+  final guardrails = rawGuardrails is Map ? rawGuardrails : const <Object?, Object?>{};
+  final redact = guardrails['redact'];
+  final blockedTerms = guardrails['blockedTerms'];
+  final maxOutputChars = guardrails['maxOutputChars'];
+  final configuredGuardrails = maxOutputChars != null ||
+      (redact is List && redact.isNotEmpty) ||
+      (blockedTerms is List && blockedTerms.isNotEmpty);
+  nodes.add(AgentBlueprintNode(
+    id: 'guardrails',
+    title: 'Guardrails',
+    description: configuredGuardrails
+        ? 'Output protections configured'
+        : 'No output protections configured',
+    zone: AgentBlueprintZone.trust,
+    kind: AgentBlueprintNodeKind.guardrails,
+    guardrailMaxOutputChars: maxOutputChars,
+    guardrailRedact: redact is List
+        ? [for (final value in redact) if (value is String) value]
+        : const [],
+    guardrailBlockedTerms: blockedTerms is List
+        ? [for (final value in blockedTerms) if (value is String) value]
+        : const [],
+  ));
+
+  nodes.add(AgentBlueprintNode(
+    id: 'runtime',
+    title: 'Execution limits',
+    description: document['maxSteps'] == null && document['timeoutSeconds'] == null
+        ? 'Runtime defaults · no explicit limits'
+        : 'Explicit execution limits configured',
+    zone: AgentBlueprintZone.trust,
+    kind: AgentBlueprintNodeKind.runtime,
+    runtimeMaxSteps: document['maxSteps'],
+    runtimeTimeoutSeconds: document['timeoutSeconds'],
+  ));
   return List.unmodifiable(nodes);
 }
 

@@ -23,6 +23,7 @@ public final class WorkerProcessAdapterChild {
                     {"type":"READY","description":{"protocolVersions":["1.0"],"workerId":"adapter-worker","capabilities":[{"capabilityId":"math.solve","versions":["1.0.0"],"implementationId":"impl.adapter","inputSchemaRef":"https://example.test/input.json","outputSchemaRef":"https://example.test/output.json","idempotent":%s,"cancellationSupported":false}],"features":[],"limits":{"maxRequestBytes":8192,"maxResponseBytes":8192,"maxConcurrency":1}}}
                     """.formatted(!"non-idempotent-failure".equals(mode)).strip());
             System.out.flush();
+            if ("exit-after-ready".equals(mode)) { Thread.sleep(250); return; }
 
             String invoke = reader.readLine();
             if (invoke == null) return;

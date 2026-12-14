@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # End to end: a generated GAMELAN release with the EMBEDDED engine, ONE process (docs/architecture/DEPLOYMENT-MODES.md, the `standalone` profile).
 # Does it come up, does a run reach its user task, and does that run survive kill -9 and a restart on the same data directory?
-# usage: e2e-gamelan-embedded.sh <generated release project dir (built)>
+# usage: [WAIT_MODE=redispatch|native] e2e-gamelan-embedded.sh <generated release project dir (built)>
 set -uo pipefail
 REL_APP="$(cd "${1:?release project}" && pwd)/target/quarkus-app"
 RPORT=8085; GPORT=3100
@@ -11,7 +11,7 @@ trap '[ -n "$RPID" ] && kill -9 "$RPID" 2>/dev/null; true' EXIT
 
 start_release() {
   ( cd "$WORK" && exec env WAYANG_BIND=127.0.0.1 WAYANG_PORT="$RPORT" WAYANG_DATA_DIR="$DATA" WAYANG_STATE_DIR="$DATA/state" \
-    WAYANG_GAMELAN_INTERNAL_PORT="$GPORT" java -jar "$REL_APP/quarkus-run.jar" >>"$WORK/release.log" 2>&1 ) &
+    WAYANG_GAMELAN_INTERNAL_PORT="$GPORT" WAYANG_WAIT_DURABILITY="${WAIT_MODE:-redispatch}" java -jar "$REL_APP/quarkus-run.jar" >>"$WORK/release.log" 2>&1 ) &
   RPID=$!
   for _ in $(seq 1 120); do
     [ "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$RPORT/healthz")" = 200 ] && return 0
@@ -34,7 +34,7 @@ for k in sys.argv[1:]:
 print("" if d is None else d)' "$@"; }
 R() { curl -s -w '\n%{http_code}' "$@"; }
 
-echo "== 1. the one process, data directory $DATA"
+echo "== 1. the one process, data directory $DATA, wait mode ${WAIT_MODE:-redispatch}"
 start_release || fail "the release did not start"
 echo "  OBSERVED: up (healthz 200); processes: $(pgrep -fc quarkus-run.jar)"
 echo "  OBSERVED: listening: $( (ss -ltnp 2>/dev/null || netstat -ltnp 2>/dev/null) | grep -E ":($RPORT|$GPORT)\b" | awk '{print $4}' | tr '\n' ' ')"
@@ -64,6 +64,11 @@ start_release || fail "the release did not restart"
 ready 90 && echo "  OBSERVED: ready again" || fail "not ready again after the restart"
 st=$(curl -s "http://127.0.0.1:$RPORT/v1/runs/$RUN"); echo "  OBSERVED: run after restart: $(echo "$st" | head -c 600)"
 # The parked wait lived in the old process, so the task has to be handed out again by the engine's recovery. Give it time, and say how long it took.
+if [ "${WAIT_MODE:-redispatch}" = native ]; then
+  # native: the engine kept the wait and the files kept the ticket, so the node must NOT have run again after the restart
+  echo "  OBSERVED: wait files: $(ls "$DATA/state" 2>/dev/null | tr '\n' ' ')"
+  echo "  OBSERVED: recovery lines in the log after the restart:"; grep -i "hand.back\|interrupted\|EXECUTOR_INTERRUPTED" "$WORK/release.log" | tail -5 | cut -c1-240
+fi
 echo "== 4. complete the waiting task (waiting up to ${RECOVERY_WAIT:-150}s for the engine to hand it out again)"
 TOKEN=""; T0=$SECONDS
 while [ $((SECONDS - T0)) -lt "${RECOVERY_WAIT:-150}" ]; do
@@ -84,8 +89,17 @@ if [ -n "$TOKEN0" ] && [ "$TOKEN" != "$TOKEN0" ]; then
   fail "the ticket came back with a different token (tickets are kept in WAYANG_STATE_DIR, so the same ticket should return)"
 fi
 echo "  OBSERVED: same ticket and token as before the crash: ${TOKEN0:+yes}${TOKEN0:-n/a}"
-out=$(R -X POST "http://127.0.0.1:$RPORT/v1/tasks/$TOKEN/complete" -H 'content-type: application/json' -d '{}'); code=${out##*$'\n'}
-echo "  complete: HTTP $code $(echo "${out%$'\n'*}" | head -c 300)"
+# With a durable registry the ticket is listed as soon as the release is up, but with redispatch the node has to run again before the task can be
+# completed, so an early completion is answered 404 for a while. Retry until it is accepted and say how long that took.
+T1=$SECONDS; tries=0; codes=""
+while :; do
+  out=$(R -X POST "http://127.0.0.1:$RPORT/v1/tasks/$TOKEN/complete" -H 'content-type: application/json' -d '{}'); code=${out##*$'\n'}; tries=$((tries+1))
+  case " $codes " in *" $code "*) ;; *) codes="$codes $code";; esac
+  case "$code" in 2*) break;; esac
+  [ $((SECONDS - T1)) -ge "${RECOVERY_WAIT:-150}" ] && break
+  sleep 2
+done
+echo "  complete: HTTP $code after $((SECONDS - T1))s and $tries attempt(s) (codes seen:$codes) $(echo "${out%$'\n'*}" | head -c 300)"
 for _ in $(seq 1 30); do s=$(curl -s "http://127.0.0.1:$RPORT/v1/runs/$RUN" | jget status); case "$s" in COMPLETED|completed|DONE) break;; esac; sleep 1; done
 echo "  OBSERVED: final status: $s"
 case "$s" in COMPLETED|completed|DONE) echo "RESULT: one process; the run survived kill -9 and completed";; *) fail "run did not complete (status: $s)";; esac

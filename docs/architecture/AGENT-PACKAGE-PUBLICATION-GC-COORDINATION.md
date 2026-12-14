@@ -95,3 +95,21 @@ The JDBC catalog now exposes a bounded publication reservation API:
 The schema stores publication token/lease fields on the digest lifecycle row. The database clock is authoritative for lease creation and validation.
 
 This increment adds the catalog-side coordination primitive and PostgreSQL integration tests. It does **not** yet change the storage publication service/call sites to use the reservation protocol, does not verify object existence during catalog commit, and does not implement expired-reservation recovery for objects written before a process crash. The legacy `register` API remains for existing catalog workflows. Therefore the publication/GC race is not fully closed for existing storage-first callers, and automatic GC remains disabled.
+
+
+## M1.13.13 — catalog-coordinated publisher entry point
+
+`AgentPackageArtifactPublisher` is the supported orchestration entry point for publishing an already verifier-produced artifact. It performs:
+
+1. Snapshot the caller's archive and compare its SHA-256 with the opaque `VerifiedArtifact` digest before acquiring a reservation.
+2. Reserve the immutable package coordinate and digest in the catalog.
+3. Store the verified archive through `AgentPackageArtifactStore`.
+4. Read the object back and independently compare its digest and exact bytes with the publication snapshot.
+5. Commit the catalog reservation, making the coordinate visible to catalog consumers.
+6. On any runtime failure after reservation, attempt a token-fenced release. A release failure is attached as a suppressed exception without masking the original failure.
+
+The publisher defaults to a five-minute reservation lease, configurable up to one hour. The catalog's database clock remains authoritative; the publisher does not assume its local clock can validate a reservation.
+
+The filesystem store may still write its local coordinate index during step 3. That index is not authoritative for catalog visibility or retention. Consumers must resolve published coordinates through the catalog.
+
+This increment adds the orchestration primitive, not automatic migration of every potential caller. Callers that currently invoke `store.put(...)` followed by `catalog.register(...)` must be moved to this publisher before automatic GC can be enabled. The service does not yet renew a reservation during long uploads or recover an expired reservation after process crash. A failed or expired publication may leave an unreferenced object and local coordinate index; those remain inert until a separately fenced recovery/cleanup flow is implemented. Automatic GC remains disabled.

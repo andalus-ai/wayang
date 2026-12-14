@@ -6,6 +6,8 @@ import 'agent_blueprint_agent_inspector.dart';
 import 'agent_blueprint_tool_inspector.dart';
 import 'agent_blueprint_rag_search_inspector.dart';
 import 'agent_blueprint_mcp_inspector.dart';
+import 'agent_blueprint_runtime_inspector.dart';
+import 'agent_blueprint_guardrails_inspector.dart';
 
 class AgentBlueprintInspector extends StatelessWidget {
   const AgentBlueprintInspector({
@@ -16,6 +18,8 @@ class AgentBlueprintInspector extends StatelessWidget {
     required this.onUpdateToolConfig,
     required this.onUpdateAgent,
     required this.onUpdateModel,
+    required this.onUpdateRuntime,
+    required this.onUpdateGuardrails,
     required this.mcpServers,
     required this.onUpdateMcpConfig,
   });
@@ -26,6 +30,8 @@ class AgentBlueprintInspector extends StatelessWidget {
   final AgentBlueprintToolConfigChanged onUpdateToolConfig;
   final AgentBlueprintAgentChanged onUpdateAgent;
   final AgentBlueprintModelChanged onUpdateModel;
+  final AgentBlueprintRuntimeChanged onUpdateRuntime;
+  final AgentBlueprintGuardrailsChanged onUpdateGuardrails;
   final Future<List<AgentBlueprintMcpServer>>? mcpServers;
   final AgentBlueprintMcpConfigChanged onUpdateMcpConfig;
 
@@ -64,6 +70,16 @@ class AgentBlueprintInspector extends StatelessWidget {
                   AgentBlueprintModelInspector(
                     node: selected,
                     onChanged: onUpdateModel,
+                  )
+                else if (selected.kind == AgentBlueprintNodeKind.guardrails)
+                  AgentBlueprintGuardrailsInspector(
+                    node: selected,
+                    onChanged: onUpdateGuardrails,
+                  )
+                else if (selected.kind == AgentBlueprintNodeKind.runtime)
+                  AgentBlueprintRuntimeInspector(
+                    node: selected,
+                    onChanged: onUpdateRuntime,
                   )
                 else if (selected.kind == AgentBlueprintNodeKind.agent)
                   AgentBlueprintAgentInspector(

@@ -26,7 +26,32 @@ The selected central Agent block edits the same canonical fields as Basic mode:
 | System prompt | `systemPrompt` | Optional string; template placeholders remain literal |
 | Input template | `inputTemplate` | Optional string; runtime default applies when empty |
 
-The inspector patches only these fields and preserves unknown document, `options`, and `persona` keys. Catalog-backed provider/model selection, guardrails, tools, skills, and runtime settings remain separate concerns.
+The inspector patches only these fields and preserves unknown document, `options`, and `persona` keys. Catalog-backed provider/model selection, output guardrails, tools, and skills remain separate concerns.
+
+### Output guardrails
+
+The Guardrails block edits the existing options.guardrails contract:
+
+| Field | Definition path | Accepted values |
+| --- | --- | --- |
+| Maximum output characters | options.guardrails.maxOutputChars | Optional integer from 1 through 100000 |
+| Redaction | options.guardrails.redact | Any subset of email, phone, card |
+| Blocked terms | options.guardrails.blockedTerms | Up to 50 non-empty terms, each at most 100 characters |
+
+An empty value removes the corresponding supported field; when all three controls are empty, the guardrails object is removed if no other extension fields remain. Unrecognized fields are preserved rather than silently discarded. The inspector preserves unrelated document and options fields and rejects malformed containers rather than replacing them.
+
+These controls apply to text returned by the agent, not prompts or tool calls. A matching blocked term withholds the returned text value; redaction is pattern-based and best effort, not a privacy guarantee. Tool approval and access control remain separate controls.
+
+### Runtime limits
+
+The Execution limits block edits the existing optional top-level fields:
+
+| Field | Definition path | Accepted values |
+| --- | --- | --- |
+| Maximum steps | `maxSteps` | Integer from 1 through 50 |
+| Timeout | `timeoutSeconds` | Integer from 1 through 3600 |
+
+Both fields are optional. An empty value removes that field so the runtime default applies. The inspector validates the same bounds as Basic mode and preserves unrelated definition keys. The block remains visible when both values are absent, making the defaults and edit affordance discoverable. These are agent execution limits, not workflow-engine scheduling or timeout controls.
 
 ## Current supported connector inspectors
 

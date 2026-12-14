@@ -59,6 +59,21 @@ class ReleaseArchiveReconciliationCoordinatorTest {
     }
 
     @Test
+    void ledgerReferenceCountMismatchIsReportedEvenWhenAllRowsArePresent() {
+        String digest = "9".repeat(64);
+        var ledger = new JdbcReleaseArchiveLedgerInventory.Snapshot(
+                List.of(new JdbcReleaseArchiveLedgerInventory.ObjectEntry(digest, 1, 2)),
+                List.of(new JdbcReleaseArchiveLedgerInventory.ReferenceEntry(
+                        "release", "tenant\\nproject\\nrelease-1", digest, 1, true, true, false)));
+        var filesystem = new FileSystemReleaseArchiveInventory.Report(true, 0, 0, List.of());
+
+        var report = ReleaseArchiveReconciliationCoordinator.reconcile(ledger, filesystem);
+        assertTrue(report.complete());
+        assertTrue(has(report,
+                ReleaseArchiveReconciliationCoordinator.Classification.LEDGER_REFERENCE_COUNT_MISMATCH));
+    }
+
+    @Test
     void unsupportedOwnerTypesAreNotDeclaredOrphaned() {
         String digest = "a".repeat(64);
         var ledger = new JdbcReleaseArchiveLedgerInventory.Snapshot(List.of(),

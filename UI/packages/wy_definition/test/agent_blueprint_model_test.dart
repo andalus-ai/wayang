@@ -25,12 +25,13 @@ void main() {
       ],
       'skills': ['refund-policy', 'tone'],
       'maxSteps': 12,
+      'timeoutSeconds': 180,
       'unknownFutureField': {'keep': true},
     });
 
     expect(nodes.map((node) => node.id), [
       'agent', 'model', 'tool:0:lookup', 'tool:1:notify',
-      'skill:0:refund-policy', 'skill:1:tone', 'runtime',
+      'skill:0:refund-policy', 'skill:1:tone', 'guardrails', 'runtime',
     ]);
     expect(nodes.first.title, 'Support assistant');
     expect(nodes.first.zone, AgentBlueprintZone.identity);
@@ -45,6 +46,10 @@ void main() {
     expect(nodes.first.systemPrompt, '  Use verified evidence.  ');
     expect(nodes.first.inputTemplate, '{{ input }}');
     expect(nodes[1].modelIdentifier, 'provider/model');
+    expect(nodes[6].guardrailRedact, isEmpty);
+    expect(nodes[6].guardrailBlockedTerms, isEmpty);
+    expect(nodes.last.runtimeMaxSteps, 12);
+    expect(nodes.last.runtimeTimeoutSeconds, 180);
     expect(nodes[2].sourceIndex, 0);
     expect(nodes[3].sourceIndex, 1);
     expect(nodes[4].sourceIndex, 0);
@@ -59,6 +64,28 @@ void main() {
     expect(nodes[4].kind, AgentBlueprintNodeKind.skill);
     expect(nodes.last.kind, AgentBlueprintNodeKind.runtime);
     expect(nodes.first.agentPersona['role'], 'Support agent');
+  });
+
+  test('projects canonical guardrail fields without sharing mutable lists', () {
+    final redact = <String>['email', 'phone'];
+    final blockedTerms = <String>['internal only'];
+    final nodes = agentBlueprintNodes({
+      'options': {
+        'guardrails': {
+          'maxOutputChars': 2500,
+          'redact': redact,
+          'blockedTerms': blockedTerms,
+        },
+      },
+    });
+    final guardrails = nodes.firstWhere(
+      (node) => node.kind == AgentBlueprintNodeKind.guardrails,
+    );
+    redact.add('card');
+    blockedTerms.add('changed');
+    expect(guardrails.guardrailMaxOutputChars, 2500);
+    expect(guardrails.guardrailRedact, ['email', 'phone']);
+    expect(guardrails.guardrailBlockedTerms, ['internal only']);
   });
 
   test('agent persona projection is detached from the source document', () {
@@ -81,12 +108,14 @@ void main() {
       'options': {'memory': {'store': 'old-memory'}, 'custom': true},
     });
 
-    expect(nodes.map((node) => node.id), ['agent', 'model']);
+    expect(nodes.map((node) => node.id), ['agent', 'model', 'guardrails', 'runtime']);
+    expect(nodes.last.runtimeMaxSteps, isNull);
+    expect(nodes.last.runtimeTimeoutSeconds, isNull);
   });
 
   test('omits absent optional capability blocks', () {
     final nodes = agentBlueprintNodes({'id': 'chat-only'});
-    expect(nodes.map((node) => node.id), ['agent', 'model']);
+    expect(nodes.map((node) => node.id), ['agent', 'model', 'runtime']);
   });
 
   test('capability source indexes address parsed entries, not malformed raw values', () {
