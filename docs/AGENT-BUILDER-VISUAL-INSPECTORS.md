@@ -26,7 +26,18 @@ The selected central Agent block edits the same canonical fields as Basic mode:
 | System prompt | `systemPrompt` | Optional string; template placeholders remain literal |
 | Input template | `inputTemplate` | Optional string; runtime default applies when empty |
 
-The inspector patches only these fields and preserves unknown document, `options`, and `persona` keys. Catalog-backed provider/model selection, guardrails, tools, skills, and runtime settings remain separate concerns.
+The inspector patches only these fields and preserves unknown document, `options`, and `persona` keys. Catalog-backed provider/model selection, guardrails, tools, and skills remain separate concerns.
+
+### Runtime limits
+
+The Execution limits block edits the existing optional top-level fields:
+
+| Field | Definition path | Accepted values |
+| --- | --- | --- |
+| Maximum steps | `maxSteps` | Integer from 1 through 50 |
+| Timeout | `timeoutSeconds` | Integer from 1 through 3600 |
+
+Both fields are optional. An empty value removes that field so the runtime default applies. The inspector validates the same bounds as Basic mode and preserves unrelated definition keys. The block remains visible when both values are absent, making the defaults and edit affordance discoverable. These are agent execution limits, not workflow-engine scheduling or timeout controls.
 
 ## Current supported connector inspectors
 
