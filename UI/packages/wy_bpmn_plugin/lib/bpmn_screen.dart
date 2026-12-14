@@ -11,6 +11,7 @@ import '../../wds_bpmn/models/wayang.dart';
 import '../../wds_bpmn/providers/app_providers.dart'
     show executesProvider, selectedNavKeyProvider, startRunRequestProvider;
 import '../../wds_bpmn/providers/bpmn_provider.dart';
+import 'bpmn_catalog.dart';
 import 'provider/bpmn_catalog_provider.dart';
 import 'bpmn_canvas.dart';
 import 'bpmn_panels.dart';
