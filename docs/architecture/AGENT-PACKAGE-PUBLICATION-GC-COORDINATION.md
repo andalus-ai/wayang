@@ -120,3 +120,12 @@ This increment adds the orchestration primitive, not automatic migration of ever
 The catalog now exposes `renewPublication(reservation, leaseDuration)`. A successful renewal returns a refreshed reservation with the same fencing token and a later lease deadline. The JDBC implementation locks the digest lifecycle row and uses the database clock to extend only a still-live reservation in `AVAILABLE` state. Expired, superseded, committed, or GC-owned reservations return an empty result; renewal never revives an expired token.
 
 This is a catalog primitive only. The synchronous publisher does not yet run a heartbeat while a potentially long storage operation is in progress. A caller may explicitly renew between bounded stages, but must stop publication when renewal returns empty. Background heartbeat integration requires a separately managed lifecycle/executor and cancellation semantics; it is intentionally not hidden inside the catalog. Expired-reservation recovery remains a separate increment and must reconcile object existence/digest before making any coordinate visible or allowing cleanup. Automatic GC remains disabled.
+
+
+## M1.13.15 — managed publisher lease heartbeat
+
+AgentPackageArtifactPublisher now has an overload that accepts a runtime-managed ScheduledExecutorService. When supplied, a small PublicationLeaseHeartbeat renews the reservation at one-third of the configured lease duration while the synchronous store write/read-back work is in progress. The refreshed reservation retains the same fencing token and is used for commit. If renewal is rejected or fails, the publisher refuses to commit after storage returns and attempts a token-fenced release.
+
+The publisher cancels only its own scheduled task. It never creates or shuts down an executor, and it does not attempt to interrupt a storage adapter's synchronous I/O. Consequently, a failed renewal can leave an unreferenced object after the in-flight write completes; it cannot make that object catalog-visible. The runtime remains responsible for supplying a managed scheduler with sufficient capacity.
+
+The existing constructors remain source-compatible and do not enable heartbeat renewal. Deployments that need protection for long-running uploads must use the scheduler-taking constructor. Wiring a shared managed scheduler into the production publication service, plus interruption/cancellation support for storage operations, remains follow-up work. Automatic GC remains disabled.
