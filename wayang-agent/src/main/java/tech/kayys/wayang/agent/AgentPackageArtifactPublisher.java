@@ -106,7 +106,7 @@ public final class AgentPackageArtifactPublisher {
         } catch (RuntimeException failure) {
             try {
                 AgentPackageArtifactCatalog.PublicationReservation releaseReservation = heartbeat == null
-                        ? reservation : heartbeat.currentReservation();
+                        ? reservation : heartbeat.reservationForRelease();
                 catalog.releasePublication(releaseReservation, failure.getMessage());
             } catch (RuntimeException releaseFailure) {
                 failure.addSuppressed(releaseFailure);
