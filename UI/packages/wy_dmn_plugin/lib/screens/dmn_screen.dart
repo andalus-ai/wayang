@@ -12,6 +12,11 @@ import 'package:wy_schema/wy_schema.dart';
 import '../provider/dmn_provider.dart';
 import '../provider/dmn_evaluation_provider.dart';
 
+part 'dmn_screen/editor.dart';
+part 'dmn_screen/decision_grid.dart';
+part 'dmn_screen/test_panel.dart';
+
+
 class DmnScreen extends ConsumerWidget {
   const DmnScreen({super.key});
 
@@ -297,11 +302,3 @@ class DmnScreen extends ConsumerWidget {
   }
 }
 
-class _DecisionTableEditor extends ConsumerWidget {
-  const _DecisionTableEditor({required this.tableId, required this.allTables});
-  final String tableId;
-  final List<DmnTableSummary> allTables;
-
-part 'dmn_screen/editor.dart';
-part 'dmn_screen/decision_grid.dart';
-part 'dmn_screen/test_panel.dart';
