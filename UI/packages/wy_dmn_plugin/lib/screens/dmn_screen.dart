@@ -150,7 +150,6 @@ class DmnScreen extends ConsumerWidget {
                 }
                 return _DecisionTableEditor(
                   tableId: resolvedId,
-                  allTables: tables,
                 );
               },
             ),
