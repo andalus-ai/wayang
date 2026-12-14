@@ -8,6 +8,7 @@ import 'agent_blueprint_inspector.dart';
 import 'agent_blueprint_agent_inspector.dart';
 import 'agent_blueprint_model_inspector.dart';
 import 'agent_blueprint_runtime_inspector.dart';
+import 'agent_blueprint_guardrails_inspector.dart';
 import 'agent_blueprint_tool_inspector.dart';
 import 'agent_blueprint_rag_search_inspector.dart';
 import 'agent_blueprint_mcp_inspector.dart';
@@ -30,6 +31,7 @@ class AgentBlueprintCanvas extends StatefulWidget {
     required this.onUpdateAgent,
     required this.onUpdateModel,
     required this.onUpdateRuntime,
+    required this.onUpdateGuardrails,
     required this.mcpServers,
     required this.onUpdateMcpConfig,
     required this.onAddSkill,
@@ -46,6 +48,7 @@ class AgentBlueprintCanvas extends StatefulWidget {
   final AgentBlueprintAgentChanged onUpdateAgent;
   final AgentBlueprintModelChanged onUpdateModel;
   final AgentBlueprintRuntimeChanged onUpdateRuntime;
+  final AgentBlueprintGuardrailsChanged onUpdateGuardrails;
   final Future<List<AgentBlueprintMcpServer>>? mcpServers;
   final AgentBlueprintMcpConfigChanged onUpdateMcpConfig;
   final ValueChanged<String> onAddSkill;
@@ -63,7 +66,7 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
     final tools = _nodes.where((node) => node.kind == AgentBlueprintNodeKind.tool).length;
     final skills = _nodes.where((node) => node.kind == AgentBlueprintNodeKind.skill).length;
     final runtimeTop = 390 + (tools > skills ? tools : skills) * 108.0;
-    return runtimeTop + 150 > 620 ? runtimeTop + 150 : 620;
+    return runtimeTop + 260 > 620 ? runtimeTop + 260 : 620;
   }
 
   Size get _canvasSize => Size(_canvasWidth, _canvasHeight);
@@ -142,7 +145,8 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
         AgentBlueprintNodeKind.model => const Offset(40, 180),
         AgentBlueprintNodeKind.tool => Offset(680, 170 + toolIndex++ * 108.0),
         AgentBlueprintNodeKind.skill => Offset(365, 360 + skillIndex++ * 108.0),
-        AgentBlueprintNodeKind.runtime => Offset(680, trustTop + 8),
+        AgentBlueprintNodeKind.guardrails => Offset(680, trustTop + 8),
+        AgentBlueprintNodeKind.runtime => Offset(680, trustTop + 116),
       };
       _positions.putIfAbsent(node.id, () => position);
     }
@@ -210,6 +214,7 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
                             onUpdateAgent: widget.onUpdateAgent,
                             onUpdateModel: widget.onUpdateModel,
                             onUpdateRuntime: widget.onUpdateRuntime,
+                            onUpdateGuardrails: widget.onUpdateGuardrails,
                             mcpServers: widget.mcpServers,
                             onUpdateMcpConfig: widget.onUpdateMcpConfig,
                           ),
@@ -314,7 +319,7 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
       AgentBlueprintZone.knowledge: const Rect.fromLTWH(18, 340, 260, 150),
       AgentBlueprintZone.actions: Rect.fromLTWH(642, 150, 260, toolCount == 0 ? 150 : toolCount * 108.0 + 24),
       AgentBlueprintZone.skills: Rect.fromLTWH(330, 340, 260, skillCount == 0 ? 150 : skillCount * 108.0 + 24),
-      AgentBlueprintZone.trust: Rect.fromLTWH(642, trustTop, 260, 150),
+      AgentBlueprintZone.trust: Rect.fromLTWH(642, trustTop, 260, 260),
     };
     final rect = rects[zone]!;
     final color = Theme.of(context).colorScheme;
@@ -422,6 +427,7 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
         AgentBlueprintNodeKind.tool => Icons.extension_outlined,
         AgentBlueprintNodeKind.skill => Icons.auto_awesome_outlined,
         AgentBlueprintNodeKind.runtime => Icons.tune_rounded,
+        AgentBlueprintNodeKind.guardrails => Icons.shield_outlined,
       };
 }
 
