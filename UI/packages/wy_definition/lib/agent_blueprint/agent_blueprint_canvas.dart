@@ -214,7 +214,6 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
                             onUpdateAgent: widget.onUpdateAgent,
                             onUpdateModel: widget.onUpdateModel,
                             onUpdateRuntime: widget.onUpdateRuntime,
-                        onUpdateGuardrails: widget.onUpdateGuardrails,
                             onUpdateGuardrails: widget.onUpdateGuardrails,
                             mcpServers: widget.mcpServers,
                             onUpdateMcpConfig: widget.onUpdateMcpConfig,
