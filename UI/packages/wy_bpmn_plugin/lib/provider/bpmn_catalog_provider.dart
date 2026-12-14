@@ -2,6 +2,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../bpmn_catalog.dart';
 
+/// Project-scoped process list consumed by the BPMN process picker.
+final bpmnProcessCatalogProvider =
+    FutureProvider.family<List<BpmnProcessSummary>, String?>((ref, projectId) {
+  return ref.watch(bpmnCatalogPortProvider).listProcesses(projectId: projectId);
+});
+
 /// The host supplies the process catalog capability.
 final bpmnCatalogPortProvider = Provider<BpmnCatalogPort>(
   (ref) => throw StateError(
