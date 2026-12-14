@@ -31,7 +31,7 @@ public final class AgentPackageArtifactPublisher {
         this.store = Objects.requireNonNull(store, "store");
         this.catalog = Objects.requireNonNull(catalog, "catalog");
         this.reservationLease = Objects.requireNonNull(reservationLease, "reservationLease");
-        if (reservationLease.isNegative() || reservationLease.isZero()
+        if (reservationLease.isNegative() || reservationLease.isZero() || reservationLease.toMillis() < 1
                 || reservationLease.compareTo(Duration.ofHours(1)) > 0) {
             throw new IllegalArgumentException("Publication reservation lease must be between 1 ms and 1 hour");
         }
@@ -80,7 +80,11 @@ public final class AgentPackageArtifactPublisher {
                 throw new IllegalStateException("Stored Agent Package bytes failed publication read-back verification");
             }
 
-            return catalog.commitPublication(reservation);
+            AgentPackageArtifactCatalog.ArtifactReference committed = catalog.commitPublication(reservation);
+            if (!coordinate.equals(committed)) {
+                throw new IllegalStateException("Artifact catalog committed a different package coordinate or digest");
+            }
+            return committed;
         } catch (RuntimeException failure) {
             try {
                 catalog.releasePublication(reservation, failure.getMessage());
