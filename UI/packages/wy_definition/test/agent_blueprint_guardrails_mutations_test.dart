@@ -55,7 +55,7 @@ void main() {
     for (final invalid in [
       {'maxOutputChars': '100001', 'redact': ['phone'], 'blockedTerms': 'ok'},
       {'maxOutputChars': '10', 'redact': ['address'], 'blockedTerms': 'ok'},
-      {'maxOutputChars': '10', 'redact': ['phone'], 'blockedTerms': 'x' * 101},
+      {'maxOutputChars': '10', 'redact': ['phone'], 'blockedTerms': List.filled(101, 'x').join()},
       {'maxOutputChars': '10', 'redact': ['phone'], 'blockedTerms': List.filled(51, 'x').join('\n')},
     ]) {
       final document = <String, dynamic>{
