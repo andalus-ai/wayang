@@ -19,12 +19,12 @@ public final class WorkerProcessExecutorManager implements AutoCloseable {
 
     private final List<WorkerProcessComponentExecutor> executors;
     private final List<ComponentExecutorCatalog.ComponentExecutorBinding> bindings;
-    private final AtomicBoolean closed = new AtomicBoolean();
+    private final AtomicBoolean closed = new AtomicBoolean();\n    private final WorkerProcessHealthMonitor healthMonitor;
 
     private WorkerProcessExecutorManager(List<WorkerProcessComponentExecutor> executors,
             List<ComponentExecutorCatalog.ComponentExecutorBinding> bindings) {
         this.executors = List.copyOf(executors);
-        this.bindings = List.copyOf(bindings);
+        this.bindings = List.copyOf(bindings);\n        this.healthMonitor = new WorkerProcessHealthMonitor(this.executors);
     }
 
     /** Starts and handshakes all configured workers before exposing bindings. */
@@ -80,7 +80,7 @@ public final class WorkerProcessExecutorManager implements AutoCloseable {
         return executors.size();
     }
 
-    public boolean isClosed() {
+    /** Returns a bounded runtime health view; startup readiness is not changed by later failures. */\n    public WorkerProcessHealthSnapshot healthSnapshot() {\n        return healthMonitor.snapshot();\n    }\n\n    public boolean isClosed() {
         return closed.get();
     }
 
