@@ -67,7 +67,7 @@ guarantee that those processes remain alive afterwards.
 The managed worker runtime exposes an on-demand health snapshot:
 
 ```java
-WorkerProcessHealthSnapshot health = manager.healthSnapshot();
+WorkerProcessHealthSnapshot health = WorkerProcessRuntimeBootstrap.healthSnapshot(runtime);
 if (!health.healthy()) {
     // Mark the runtime degraded and stop routing to unhealthy worker bindings.
 }
