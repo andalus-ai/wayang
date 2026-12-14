@@ -100,7 +100,11 @@ class _AgentBlueprintToolInspectorState
           key: ValueKey('blueprint-tool-approval-${widget.node.id}'),
           contentPadding: EdgeInsets.zero,
           dense: true,
-          title: const Text('Require human approval', style: TextStyle(fontSize: 12)),
+          title: const Text('Require approval before each call', style: TextStyle(fontSize: 12)),
+          subtitle: const Text(
+            'Current runtime behavior: the call is refused; it does not pause for a human decision.',
+            style: TextStyle(fontSize: 11),
+          ),
           value: widget.node.needsApproval,
           onChanged: (value) {
             final index = widget.node.sourceIndex;

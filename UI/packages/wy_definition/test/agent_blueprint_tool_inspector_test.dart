@@ -41,5 +41,9 @@ void main() {
     await tester.pump();
     expect(changes.last, [0, 'find-order', 'Find an order', true]);
     expect(find.textContaining('Connector settings'), findsNothing);
+    expect(
+      find.textContaining('does not pause for a human decision'),
+      findsOneWidget,
+    );
   });
 }

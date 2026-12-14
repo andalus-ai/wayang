@@ -88,6 +88,27 @@ void main() {
     expect(guardrails.guardrailBlockedTerms, ['internal only']);
   });
 
+  test('projects approval from canonical requireApproval tool names', () {
+    final nodes = agentBlueprintNodes({
+      'tools': [
+        {'name': 'lookup', 'type': 'http', 'needsApproval': false},
+        {'name': 'send', 'type': 'http', 'needsApproval': false},
+      ],
+      'requireApproval': ['send'],
+    });
+    final tools = nodes.where((node) => node.kind == AgentBlueprintNodeKind.tool).toList();
+    expect(tools.map((node) => node.needsApproval), [false, true]);
+  });
+
+  test('recognizes legacy per-tool approval during migration', () {
+    final nodes = agentBlueprintNodes({
+      'tools': [
+        {'name': 'send', 'type': 'http', 'needsApproval': true},
+      ],
+    });
+    expect(nodes.firstWhere((node) => node.kind == AgentBlueprintNodeKind.tool).needsApproval, isTrue);
+  });
+
   test('agent persona projection is detached from the source document', () {
     final persona = <String, dynamic>{
       'role': 'Research assistant',

@@ -46,6 +46,70 @@ void main() {
     expect(document['futureDocumentField'], {'preserve': true});
   });
 
+  test('writes approval to the canonical requireApproval list and migrates legacy fields', () {
+    final document = <String, dynamic>{
+      'tools': [
+        {
+          'name': 'send',
+          'type': 'http',
+          'needsApproval': true,
+          'config': {'endpoint': 'https://example.invalid'},
+          'future': 'preserve',
+        },
+        {'name': 'lookup', 'type': 'http'},
+      ],
+      'requireApproval': ['send', 'legacy-name'],
+    };
+
+    expect(updateBlueprintToolMetadata(
+      document,
+      index: 0,
+      name: 'send-message',
+      description: 'Send a message',
+      needsApproval: true,
+    ), isTrue);
+
+    final tools = document['tools'] as List;
+    final updated = tools.first as Map;
+    expect(updated.containsKey('needsApproval'), isFalse);
+    expect(updated['config'], {'endpoint': 'https://example.invalid'});
+    expect(updated['future'], 'preserve');
+    expect(document['requireApproval'], ['legacy-name', 'send-message']);
+
+    expect(updateBlueprintToolMetadata(
+      document,
+      index: 0,
+      name: 'send-message',
+      description: 'Send a message',
+      needsApproval: false,
+    ), isTrue);
+    expect(document['requireApproval'], ['legacy-name']);
+  });
+
+  test('removing a tool also removes its approval reference', () {
+    final document = <String, dynamic>{
+      'tools': [{'name': 'send'}, {'name': 'lookup'}],
+      'requireApproval': ['send', 'lookup'],
+    };
+    expect(removeBlueprintToolReference(document, 0), isTrue);
+    expect(document['requireApproval'], ['lookup']);
+  });
+
+  test('malformed approval list prevents partial tool mutation', () {
+    final document = <String, dynamic>{
+      'tools': [{'name': 'send', 'needsApproval': true}],
+      'requireApproval': 'send',
+    };
+    expect(updateBlueprintToolMetadata(
+      document,
+      index: 0,
+      name: 'send',
+      description: 'Send',
+      needsApproval: false,
+    ), isFalse);
+    expect((document['tools'] as List).first, {'name': 'send', 'needsApproval': true});
+  });
+
   test('removal targets the parsed entry and retains malformed entries', () {
     final document = <String, dynamic>{
       'tools': [null, {'name': 'first'}, 'ignored', {'name': 'second'}],

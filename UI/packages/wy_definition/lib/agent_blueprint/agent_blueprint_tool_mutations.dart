@@ -1,4 +1,9 @@
 /// Patches supported tool metadata without reserializing the tool or its config.
+/// Patches tool metadata and the canonical agent-level requireApproval list.
+///
+/// The runtime contract is a list of tool names at the agent root, not a
+/// needsApproval boolean on each tool. Legacy per-tool booleans are consumed
+/// for migration and removed on the next edit.
 bool updateBlueprintToolMetadata(
   Map<String, dynamic> document, {
   required int index,
@@ -9,6 +14,8 @@ bool updateBlueprintToolMetadata(
   if (index < 0) return false;
   final rawTools = document['tools'];
   if (rawTools is! List) return false;
+  final rawApprovals = document['requireApproval'];
+  if (rawApprovals != null && rawApprovals is! List) return false;
 
   var parsedIndex = 0;
   for (var rawIndex = 0; rawIndex < rawTools.length; rawIndex++) {
@@ -17,10 +24,31 @@ bool updateBlueprintToolMetadata(
     if (parsedIndex++ != index) continue;
 
     final updated = Map<String, dynamic>.from(raw);
-    updated['name'] = name;
+    final previousName = updated['name'] is String
+        ? (updated['name'] as String).trim()
+        : '';
+    final nextName = name.trim();
+    updated['name'] = nextName;
     updated['description'] = description;
-    updated['needsApproval'] = needsApproval;
+    updated.remove('needsApproval');
     rawTools[rawIndex] = updated;
+
+    final approvals = rawApprovals == null
+        ? <dynamic>[]
+        : List<dynamic>.from(rawApprovals as List);
+    final migrated = <dynamic>[];
+    for (final entry in approvals) {
+      if (entry == previousName || entry == nextName) continue;
+      migrated.add(entry);
+    }
+    if (needsApproval && nextName.isNotEmpty) {
+      migrated.add(nextName);
+    }
+    if (migrated.isEmpty) {
+      document.remove('requireApproval');
+    } else {
+      document['requireApproval'] = migrated;
+    }
     return true;
   }
   return false;
@@ -36,6 +64,18 @@ bool removeBlueprintToolReference(Map<String, dynamic> document, int index) {
   for (var rawIndex = 0; rawIndex < rawTools.length; rawIndex++) {
     if (rawTools[rawIndex] is! Map) continue;
     if (parsedIndex++ != index) continue;
+    final tool = rawTools[rawIndex] as Map;
+    final name = tool['name'];
+    final rawApprovals = document['requireApproval'];
+    if (rawApprovals != null && rawApprovals is! List) return false;
+    if (rawApprovals is List && name is String) {
+      final remaining = rawApprovals.where((entry) => entry != name).toList();
+      if (remaining.isEmpty) {
+        document.remove('requireApproval');
+      } else {
+        document['requireApproval'] = remaining;
+      }
+    }
     rawTools.removeAt(rawIndex);
     return true;
   }
