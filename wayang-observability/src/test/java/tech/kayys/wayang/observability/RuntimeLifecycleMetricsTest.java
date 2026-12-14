@@ -3,6 +3,7 @@ package tech.kayys.wayang.observability;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Instant;
 import java.util.ArrayList;
@@ -54,7 +55,7 @@ class RuntimeLifecycleMetricsTest {
                     return null;
                 }));
             }
-            ready.await(5, TimeUnit.SECONDS);
+            assertTrue(ready.await(5, TimeUnit.SECONDS), "workers did not become ready");
             start.countDown();
             for (var future : futures) future.get(10, TimeUnit.SECONDS);
         } finally {
