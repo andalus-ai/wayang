@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:excel/excel.dart';
 import 'package:wy_dmn_plugin/dmn.dart';
 import 'package:wy_dmn_plugin/dmn/dmn_excel.dart';
 
