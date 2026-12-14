@@ -8,6 +8,7 @@ import '../../../wds_dmn/core/unsaved_edits.dart';
 import '../../../wds_dmn/core/widgets.dart';
 import '../../../wds_dmn/design_system/wds.dart';
 import '../dmn.dart';
+import '../dmn_evaluation.dart';
 import 'package:wy_schema/wy_schema.dart';
 import '../provider/dmn_provider.dart';
 import '../provider/dmn_evaluation_provider.dart';
