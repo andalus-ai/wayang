@@ -3,7 +3,7 @@ part of '../dmn_screen.dart';
 class _DecisionTableEditor extends ConsumerWidget {
   const _DecisionTableEditor({required this.tableId, required this.allTables});
   final String tableId;
-  final List<DefinitionSummary> allTables;
+  final List<DmnTableSummary> allTables;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
