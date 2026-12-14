@@ -26,7 +26,21 @@ The selected central Agent block edits the same canonical fields as Basic mode:
 | System prompt | `systemPrompt` | Optional string; template placeholders remain literal |
 | Input template | `inputTemplate` | Optional string; runtime default applies when empty |
 
-The inspector patches only these fields and preserves unknown document, `options`, and `persona` keys. Catalog-backed provider/model selection, guardrails, tools, and skills remain separate concerns.
+The inspector patches only these fields and preserves unknown document, `options`, and `persona` keys. Catalog-backed provider/model selection, output guardrails, tools, and skills remain separate concerns.
+
+### Output guardrails
+
+The Guardrails block edits the existing options.guardrails contract:
+
+| Field | Definition path | Accepted values |
+| --- | --- | --- |
+| Maximum output characters | options.guardrails.maxOutputChars | Optional integer from 1 through 100000 |
+| Redaction | options.guardrails.redact | Any subset of email, phone, card |
+| Blocked terms | options.guardrails.blockedTerms | Up to 50 non-empty terms, each at most 100 characters |
+
+An empty value removes the corresponding field; when all three controls are empty, the guardrails object is removed so the runtime sees no guardrail configuration. The inspector preserves unrelated document and options fields and rejects malformed containers rather than replacing them.
+
+These controls apply to text returned by the agent, not prompts or tool calls. A matching blocked term withholds the returned text value; redaction is pattern-based and best effort, not a privacy guarantee. Tool approval and access control remain separate controls.
 
 ### Runtime limits
 
