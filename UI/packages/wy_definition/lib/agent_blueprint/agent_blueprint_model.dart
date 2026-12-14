@@ -20,6 +20,9 @@ class AgentBlueprintNode {
     this.modelIdentifier = '',
     this.runtimeMaxSteps,
     this.runtimeTimeoutSeconds,
+    this.guardrailMaxOutputChars,
+    this.guardrailRedact = const [],
+    this.guardrailBlockedTerms = const [],
   });
 
   final String id;
@@ -39,6 +42,9 @@ class AgentBlueprintNode {
   final String modelIdentifier;
   final Object? runtimeMaxSteps;
   final Object? runtimeTimeoutSeconds;
+  final Object? guardrailMaxOutputChars;
+  final List<String> guardrailRedact;
+  final List<String> guardrailBlockedTerms;
 }
 
 enum AgentBlueprintZone {
@@ -53,7 +59,7 @@ enum AgentBlueprintZone {
   final String label;
 }
 
-enum AgentBlueprintNodeKind { agent, model, tool, skill, runtime }
+enum AgentBlueprintNodeKind { agent, model, tool, skill, runtime, guardrails }
 
 List<AgentBlueprintNode> agentBlueprintNodes(Map<String, dynamic> document) {
   final nodes = <AgentBlueprintNode>[
@@ -131,6 +137,34 @@ List<AgentBlueprintNode> agentBlueprintNodes(Map<String, dynamic> document) {
       ));
     }
   }
+
+  final options = document['options'] is Map
+      ? document['options'] as Map
+      : const <Object?, Object?>{};
+  final rawGuardrails = options['guardrails'];
+  final guardrails = rawGuardrails is Map ? rawGuardrails : const <Object?, Object?>{};
+  final redact = guardrails['redact'];
+  final blockedTerms = guardrails['blockedTerms'];
+  final maxOutputChars = guardrails['maxOutputChars'];
+  final configuredGuardrails = maxOutputChars != null ||
+      (redact is List && redact.isNotEmpty) ||
+      (blockedTerms is List && blockedTerms.isNotEmpty);
+  nodes.add(AgentBlueprintNode(
+    id: 'guardrails',
+    title: 'Guardrails',
+    description: configuredGuardrails
+        ? 'Output protections configured'
+        : 'No output protections configured',
+    zone: AgentBlueprintZone.trust,
+    kind: AgentBlueprintNodeKind.guardrails,
+    guardrailMaxOutputChars: maxOutputChars,
+    guardrailRedact: redact is List
+        ? [for (final value in redact) if (value is String) value]
+        : const [],
+    guardrailBlockedTerms: blockedTerms is List
+        ? [for (final value in blockedTerms) if (value is String) value]
+        : const [],
+  ));
 
   nodes.add(AgentBlueprintNode(
     id: 'runtime',
