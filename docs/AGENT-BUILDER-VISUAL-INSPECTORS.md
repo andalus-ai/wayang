@@ -38,7 +38,7 @@ The Guardrails block edits the existing options.guardrails contract:
 | Redaction | options.guardrails.redact | Any subset of email, phone, card |
 | Blocked terms | options.guardrails.blockedTerms | Up to 50 non-empty terms, each at most 100 characters |
 
-An empty value removes the corresponding field; when all three controls are empty, the guardrails object is removed so the runtime sees no guardrail configuration. The inspector preserves unrelated document and options fields and rejects malformed containers rather than replacing them.
+An empty value removes the corresponding supported field; when all three controls are empty, the guardrails object is removed if no other extension fields remain. Unrecognized fields are preserved rather than silently discarded. The inspector preserves unrelated document and options fields and rejects malformed containers rather than replacing them.
 
 These controls apply to text returned by the agent, not prompts or tool calls. A matching blocked term withholds the returned text value; redaction is pattern-based and best effort, not a privacy guarantee. Tool approval and access control remain separate controls.
 
