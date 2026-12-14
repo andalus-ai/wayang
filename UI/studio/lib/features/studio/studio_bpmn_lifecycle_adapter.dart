@@ -1,6 +1,7 @@
 import 'package:wy_bpmn_plugin/bpmn.dart';
 import 'package:wy_bpmn_plugin/bpmn_lifecycle.dart';
-import 'package:wy_core/wy_core.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:wy_bpmn_plugin/bpmn_mapper.dart' show bpmnFromDocument;
 
 import '../api/api_client.dart';
 import 'wayang_repository.dart';
