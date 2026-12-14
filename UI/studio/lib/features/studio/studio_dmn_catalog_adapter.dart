@@ -1,4 +1,4 @@
-import 'package:wy_core/utils/utils.dart';
+import 'package:wy_core/core/utils.dart';
 import 'package:wy_dmn_plugin/dmn.dart';
 import 'package:wy_dmn_plugin/dmn_catalog.dart';
 import 'package:wy_schema/wy_schema.dart';
