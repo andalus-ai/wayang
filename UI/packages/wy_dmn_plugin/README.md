@@ -1,39 +1,34 @@
-<!--
-This README describes the package. If you publish this package to pub.dev,
-this README's contents appear on the landing page for your package.
+# Wayang DMN plugin
 
-For information about how to write a good package README, see the guide for
-[writing package pages](https://dart.dev/tools/pub/writing-package-pages).
+The DMN plugin owns decision-table authoring semantics, editor state, and the
+host-facing contracts required by its table picker and editor.
 
-For general information about developing packages, see the Dart guide for
-[creating packages](https://dart.dev/guides/libraries/create-packages)
-and the Flutter guide for
-[developing packages and plugins](https://flutter.dev/to/develop-packages).
--->
+## Ownership boundaries
 
-TODO: Put a short description of the package here that helps potential users
-know whether this package might be useful for them.
+- `DmnDecisionTable`, rules, columns, hit policies, CSV helpers, and DMN XML
+  serialization are plugin-owned domain behavior.
+- `DmnController` edits one table through `DmnRepositoryPort`; it does not
+  depend on Studio repositories, API clients, or definition-kind enums.
+- The table picker uses `DmnCatalogPort` and `DmnTableSummary` for listing,
+  creation, duplication, rename, and draft deletion.
+- The host implements both ports and supplies them through
+  `dmnRepositoryPortProvider` and `dmnCatalogPortProvider`.
+- Studio owns project selection, API transport, definition catalog mapping,
+  ID generation, and error translation in its adapter/composition layer.
 
-## Features
+## Host integration
 
-TODO: List what your package can do. Maybe include images, gifs, or videos.
+A host must provide the repository and catalog ports in the same provider
+scope as the plugin UI. Missing overrides fail fast with a descriptive
+`StateError`; the plugin does not silently fall back to Studio or a global
+repository.
 
-## Getting started
+The catalog contract deliberately exposes DMN summaries rather than
+`DefinitionSummary` or `DefinitionKind`. This keeps Studio's generic
+definition model and project-selection implementation outside the plugin.
 
-TODO: List prerequisites and provide or point to information on how to
-start using the package.
+## Tests
 
-## Usage
-
-TODO: Include short and useful examples for package users. Add longer examples
-to `/example` folder.
-
-```dart
-const like = 'sample';
-```
-
-## Additional information
-
-TODO: Tell users more about the package: where to find more information, how to
-contribute to the package, how to file issues, what response they can expect
-from the package authors, and more.
+The package tests cover editor/controller behavior and catalog-action
+delegation through fake host ports. Host adapters should additionally be
+tested against their owning repository mapping and error translation.

@@ -42,6 +42,8 @@ CREATE TABLE IF NOT EXISTS wayang_agent_package_digest (
     unreferenced_since_ms bigint,
     claim_token varchar(128),
     lease_until_ms bigint,
+    publication_token varchar(128),
+    publication_lease_until_ms bigint,
     attempt_count integer NOT NULL DEFAULT 0,
     last_error varchar(2048),
     updated_ms bigint NOT NULL,
@@ -52,6 +54,14 @@ CREATE TABLE IF NOT EXISTS wayang_agent_package_digest (
     CONSTRAINT chk_wayang_agent_package_digest_attempts
         CHECK (attempt_count >= 0)
 );
+
+ALTER TABLE wayang_agent_package_digest
+    ADD COLUMN IF NOT EXISTS publication_token varchar(128),
+    ADD COLUMN IF NOT EXISTS publication_lease_until_ms bigint;
+
+CREATE INDEX IF NOT EXISTS idx_wayang_agent_package_digest_publication
+    ON wayang_agent_package_digest (publication_lease_until_ms)
+    WHERE publication_token IS NOT NULL;
 
 CREATE INDEX IF NOT EXISTS idx_wayang_agent_package_digest_gc
     ON wayang_agent_package_digest (state, unreferenced_since_ms, lease_until_ms);

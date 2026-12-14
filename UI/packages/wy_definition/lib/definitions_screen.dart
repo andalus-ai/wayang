@@ -18,6 +18,7 @@ import 'agent_blueprint/agent_blueprint_canvas.dart';
 import 'agent_blueprint/agent_blueprint_catalog_model.dart';
 import 'agent_blueprint/agent_blueprint_tool_mutations.dart';
 import 'agent_blueprint/agent_blueprint_agent_mutations.dart';
+import 'agent_blueprint/agent_blueprint_model_mutations.dart';
 import 'agent_blueprint/agent_blueprint_rag_search_config.dart';
 import 'agent_blueprint/agent_blueprint_mcp_config.dart';
 import 'agent_blueprint/agent_blueprint_mcp_inspector.dart';
@@ -148,6 +149,18 @@ class _DefinitionsScreenState extends ConsumerState<DefinitionsScreen> {
       systemPrompt: systemPrompt,
       inputTemplate: inputTemplate,
     )) {
+      _writeBlueprintDocument(document);
+    }
+  }
+
+  void _updateBlueprintLegacyModel(String model) {
+    final document = tryParseJsonObject(_text.text);
+    if (document == null) return;
+    if (updateBlueprintLegacyModel(document, model)) {
+      _writeBlueprintDocument(document);
+    }
+  }
+
   Future<List<AgentBlueprintMcpServer>> _loadBlueprintMcpServers() async {
     final saved = await ref.read(repositoryProvider).listMcpServers();
     return [
@@ -673,6 +686,7 @@ class _DefinitionsScreenState extends ConsumerState<DefinitionsScreen> {
                   onUpdateTool: _updateBlueprintTool,
                   onUpdateToolConfig: _updateBlueprintToolConfig,
                   onUpdateAgent: _updateBlueprintAgentBehavior,
+                  onUpdateModel: _updateBlueprintLegacyModel,
                   mcpServers: _blueprintMcpServers ??= _loadBlueprintMcpServers(),
                   onUpdateMcpConfig: _updateBlueprintMcpConfig,
                   onAddSkill: _addBlueprintSkill,

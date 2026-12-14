@@ -8,6 +8,12 @@ The inspector must not infer fields from connector names, expose credentials as 
 
 ## Current supported Visual inspectors
 
+### Legacy model identifier
+
+The Model block exposes the existing top-level `model` string as an opaque legacy identifier. Visual mode can edit or clear that exact field; it does not infer a provider, split composite identity, or write a speculative `modelSelection` object.
+
+The Andalus model catalog client exists in Studio, and the authenticated `GET /api/v1/models` endpoint is available only when explicitly enabled with deployment visibility. That endpoint is deployment-scoped rather than tenant-scoped and must not be enabled where it could expose private provider metadata across tenants. The separate persisted agent-selection/invocation contract is still required before a catalog picker can safely commit a provider/model pair. Catalog metadata, registration, reachability, runtime readiness, and runnability remain distinct.
+
 ### Agent identity and behavior
 
 The selected central Agent block edits the same canonical fields as Basic mode:
@@ -20,7 +26,7 @@ The selected central Agent block edits the same canonical fields as Basic mode:
 | System prompt | `systemPrompt` | Optional string; template placeholders remain literal |
 | Input template | `inputTemplate` | Optional string; runtime default applies when empty |
 
-The inspector patches only these fields and preserves unknown document, `options`, and `persona` keys. Model selection, guardrails, tools, skills, and runtime settings remain separate concerns.
+The inspector patches only these fields and preserves unknown document, `options`, and `persona` keys. Catalog-backed provider/model selection, guardrails, tools, skills, and runtime settings remain separate concerns.
 
 ## Current supported connector inspectors
 

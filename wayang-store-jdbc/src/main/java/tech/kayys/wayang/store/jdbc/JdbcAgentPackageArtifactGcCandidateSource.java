@@ -35,6 +35,9 @@ public final class JdbcAgentPackageArtifactGcCandidateSource implements AgentPac
                     OR (d.state IN ('GC_CLAIMED', 'DELETING')
                         AND d.lease_until_ms <= (extract(epoch from clock_timestamp()) * 1000)::bigint)
                   )
+                  AND NOT (d.publication_token IS NOT NULL
+                      AND d.publication_lease_until_ms >
+                          (extract(epoch from clock_timestamp()) * 1000)::bigint)
                   AND NOT EXISTS (
                     SELECT 1 FROM wayang_agent_package_artifact a
                     WHERE a.artifact_sha256 = d.artifact_sha256 AND a.retired_ms IS NULL

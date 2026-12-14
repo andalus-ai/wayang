@@ -34,6 +34,7 @@ class JdbcAgentPackageArtifactGcCandidateSourceIT {
         String expiredDigest = "2".repeat(64);
         String liveDigest = "3".repeat(64);
         String activeDigest = "4".repeat(64);
+        String publishingDigest = "7".repeat(64);
         Instant old = Instant.now().minus(Duration.ofDays(10));
         Instant cutoff = Instant.now().minus(Duration.ofDays(2));
 
@@ -47,6 +48,12 @@ class JdbcAgentPackageArtifactGcCandidateSourceIT {
         catalog.register(active);
         setUnreferencedSince(dataSource, activeDigest, old);
 
+        // A live publication reservation must be filtered before the authoritative claim attempt.
+        var publishing = new AgentPackageArtifactCatalog.ArtifactReference(
+                "acme:gc-publishing-" + suffix, "1.0.0", publishingDigest);
+        catalog.reservePublication(publishing, Duration.ofMinutes(2));
+        setUnreferencedSince(dataSource, publishingDigest, old);
+
         // Create two claimed rows, then make one lease expired and leave the other live.
         assertTrue(catalog.claimDigest(expiredDigest, cutoff, Duration.ofMinutes(2)).isPresent());
         assertTrue(catalog.claimDigest(liveDigest, cutoff, Duration.ofMinutes(2)).isPresent());
@@ -56,13 +63,14 @@ class JdbcAgentPackageArtifactGcCandidateSourceIT {
         List<AgentPackageArtifactCatalog.DigestLifecycle> candidates = source.findCandidates(cutoff, 10);
         List<String> digests = candidates.stream()
                 .map(AgentPackageArtifactCatalog.DigestLifecycle::sha256)
-                .filter(digest -> List.of(availableDigest, expiredDigest, liveDigest, activeDigest).contains(digest))
+                .filter(digest -> List.of(availableDigest, expiredDigest, liveDigest, activeDigest, publishingDigest).contains(digest))
                 .toList();
 
         assertTrue(digests.contains(availableDigest));
         assertTrue(digests.contains(expiredDigest));
         assertFalse(digests.contains(liveDigest), "a live lease is not eligible for another worker");
         assertFalse(digests.contains(activeDigest), "an active coordinate protects its digest");
+        assertFalse(digests.contains(publishingDigest), "a live publication reservation is not a GC candidate");
         assertEquals(2, digests.size(), "only the two eligible fixtures should be present");
     }
 

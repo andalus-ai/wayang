@@ -1,3 +1,5 @@
+import 'dmn.dart';
+
 /// A host-neutral summary used by the DMN table picker.
 class DmnTableSummary {
   const DmnTableSummary({
@@ -20,7 +22,13 @@ class DmnTableSummary {
 /// Catalog operations are deliberately separate from the single-table editor
 /// persistence contract. Hosts adapt their definition catalog to this API.
 abstract interface class DmnCatalogPort {
-  Future<List<DmnTableSummary>> listTables({String? projectId});
+  Future<List<DmnTableSummary>> listTables();
+
+  Future<DmnTableSummary> createTable(String name);
+
+  Future<DmnTableSummary> duplicateTable(DmnDecisionTable source);
+
+  Future<void> renameTable(DmnDecisionTable table, String newName);
 
   /// Deletes only the mutable draft; published versions remain immutable.
   Future<void> deleteDraft(String id);
