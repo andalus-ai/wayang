@@ -48,6 +48,7 @@ void main() {
             onUpdateAgent: ({required name, required role, required tone, required language, required boundaries, required systemPrompt, required inputTemplate}) {},
             onUpdateModel: (_) {},
             onUpdateRuntime: ({required maxSteps, required timeoutSeconds}) {},
+            onUpdateGuardrails: ({required maxOutputChars, required redact, required blockedTerms}) {},
 
             mcpServers: null,
             onUpdateMcpConfig: (_, __) {},
