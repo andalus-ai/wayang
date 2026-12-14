@@ -41,8 +41,8 @@ class WorkerProcessComponentExecutorTest {
             ComponentExecutionResult.Failed failed = assertInstanceOf(
                     ComponentExecutionResult.Failed.class, result);
             assertFalse(failed.retryable());
-            assertTrue(failed.error().contains("IMPLEMENTATION_FAILED"));
-            assertFalse(failed.error().contains("deliberate test failure"));
+            assertTrue(failed.message().contains("IMPLEMENTATION_FAILED"));
+            assertFalse(failed.message().contains("deliberate test failure"));
         }
     }
 
@@ -73,7 +73,7 @@ class WorkerProcessComponentExecutorTest {
             ComponentExecutionResult.Failed failed = assertInstanceOf(
                     ComponentExecutionResult.Failed.class, result);
             assertFalse(failed.retryable());
-            assertTrue(failed.error().contains("outcome is unknown"));
+            assertTrue(failed.message().contains("outcome is unknown"));
         }
     }
 
