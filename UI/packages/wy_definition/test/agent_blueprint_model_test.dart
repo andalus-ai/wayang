@@ -25,6 +25,7 @@ void main() {
       ],
       'skills': ['refund-policy', 'tone'],
       'maxSteps': 12,
+      'timeoutSeconds': 180,
       'unknownFutureField': {'keep': true},
     });
 
@@ -46,6 +47,7 @@ void main() {
     expect(nodes.first.inputTemplate, '{{ input }}');
     expect(nodes[1].modelIdentifier, 'provider/model');
     expect(nodes.last.runtimeMaxSteps, 12);
+    expect(nodes.last.runtimeTimeoutSeconds, 180);
     expect(nodes[2].sourceIndex, 0);
     expect(nodes[3].sourceIndex, 1);
     expect(nodes[4].sourceIndex, 0);
@@ -89,7 +91,7 @@ void main() {
 
   test('omits absent optional capability blocks', () {
     final nodes = agentBlueprintNodes({'id': 'chat-only'});
-    expect(nodes.map((node) => node.id), ['agent', 'model']);
+    expect(nodes.map((node) => node.id), ['agent', 'model', 'runtime']);
   });
 
   test('capability source indexes address parsed entries, not malformed raw values', () {
