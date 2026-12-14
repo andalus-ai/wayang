@@ -113,3 +113,10 @@ The publisher defaults to a five-minute reservation lease, configurable up to on
 The filesystem store may still write its local coordinate index during step 3. That index is not authoritative for catalog visibility or retention. Consumers must resolve published coordinates through the catalog.
 
 This increment adds the orchestration primitive, not automatic migration of every potential caller. Callers that currently invoke `store.put(...)` followed by `catalog.register(...)` must be moved to this publisher before automatic GC can be enabled. The service does not yet renew a reservation during long uploads or recover an expired reservation after process crash. A failed or expired publication may leave an unreferenced object and local coordinate index; those remain inert until a separately fenced recovery/cleanup flow is implemented. Automatic GC remains disabled.
+
+
+## M1.13.14 — fenced publication reservation renewal
+
+The catalog now exposes `renewPublication(reservation, leaseDuration)`. A successful renewal returns a refreshed reservation with the same fencing token and a later lease deadline. The JDBC implementation locks the digest lifecycle row and uses the database clock to extend only a still-live reservation in `AVAILABLE` state. Expired, superseded, committed, or GC-owned reservations return an empty result; renewal never revives an expired token.
+
+This is a catalog primitive only. The synchronous publisher does not yet run a heartbeat while a potentially long storage operation is in progress. A caller may explicitly renew between bounded stages, but must stop publication when renewal returns empty. Background heartbeat integration requires a separately managed lifecycle/executor and cancellation semantics; it is intentionally not hidden inside the catalog. Expired-reservation recovery remains a separate increment and must reconcile object existence/digest before making any coordinate visible or allowing cleanup. Automatic GC remains disabled.

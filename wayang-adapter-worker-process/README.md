@@ -101,3 +101,25 @@ mvn -B -Pwayang-core -pl wayang-adapter-worker-process -am verify
 ```
 
 The temporary CI branch pin must be moved to the merged Core branch/release when the worker-process PR stack is merged and versioned.
+
+
+## Lifecycle events
+
+Hosts may pass a `RuntimeEventListener` to either
+`WorkerProcessRuntimeBootstrap.activate(..., listener)` overload or to
+`WorkerProcessExecutorManager.start(definitions, listener)`. Existing overloads
+remain source-compatible and use a no-op listener.
+
+The runtime emits bounded `RuntimeLifecycleEvent` values for component readiness,
+startup failure, unexpected process exit, invocation admission rejection,
+draining and closure. Each event contains only an event type, component ID,
+timestamp, bounded state and a stable code. It never contains process IDs,
+commands, paths, environment values, stderr, exception messages, invocation IDs,
+or workflow inputs/outputs.
+
+Listeners run synchronously on the emitting thread and must return quickly.
+They should hand expensive export or network work to their own bounded queue.
+A listener's `RuntimeException` is isolated and cannot fail execution, health
+monitoring or shutdown. This observer is deliberately not a durable event bus:
+delivery is best-effort, events are not replayed, and no retry/restart policy is
+introduced.

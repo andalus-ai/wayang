@@ -21,6 +21,15 @@ public interface AgentPackageArtifactCatalog {
         throw new UnsupportedOperationException("This Agent Package catalog does not support publication reservations");
     }
 
+    /**
+     * Extends a live publication reservation without changing its fencing token.
+     * Returns the refreshed reservation, or empty when the token is stale, expired, or superseded.
+     */
+    default Optional<PublicationReservation> renewPublication(
+            PublicationReservation reservation, Duration leaseDuration) {
+        throw new UnsupportedOperationException("This Agent Package catalog does not support publication renewal");
+    }
+
     /** Makes a previously reserved coordinate visible after storage has verified the bytes. */
     default ArtifactReference commitPublication(PublicationReservation reservation) {
         throw new UnsupportedOperationException("This Agent Package catalog does not support publication commits");

@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -14,6 +15,7 @@ import org.junit.jupiter.api.Test;
 import tech.kayys.wayang.runtime.ComponentDescriptor;
 import tech.kayys.wayang.runtime.Extensions;
 import tech.kayys.wayang.runtime.Profile;
+import tech.kayys.wayang.runtime.RuntimeLifecycleEvent;
 import tech.kayys.wayang.runtime.WayangExtension;
 import tech.kayys.wayang.worker.process.launch.WorkerProcessConfiguration;
 
@@ -97,6 +99,26 @@ class WorkerProcessRuntimeBootstrapTest {
                 // The test intentionally terminated the worker outside the drain protocol.
             }
         }
+    }
+
+    @Test
+    void publishesReadyDrainingAndClosedLifecycleEvents() throws Exception {
+        var definition = new WorkerProcessExecutorDefinition(configuration(),
+                new WorkerProcessComponentBinding(COMPONENT, "1.0.0",
+                        "wayang-host", "adapter-worker", "math.solve", "1.0.0",
+                        "impl.adapter", List.of(), Set.of("safe"), Set.of()));
+        List<RuntimeLifecycleEvent> events = new ArrayList<>();
+        WorkerProcessExecutorManager manager = WorkerProcessExecutorManager.start(
+                List.of(definition), events::add);
+
+        manager.close();
+
+        assertEquals(List.of(
+                RuntimeLifecycleEvent.Type.COMPONENT_READY,
+                RuntimeLifecycleEvent.Type.COMPONENT_DRAINING,
+                RuntimeLifecycleEvent.Type.COMPONENT_CLOSED),
+                events.stream().map(RuntimeLifecycleEvent::type).toList());
+        assertTrue(events.stream().allMatch(event -> COMPONENT.equals(event.componentId())));
     }
 
     private static WorkerProcessConfiguration configuration() {

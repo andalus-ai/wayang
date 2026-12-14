@@ -59,6 +59,50 @@ class ReleaseArchiveQuarantineInventoryCoordinatorTest {
                 == ReleaseArchiveQuarantineInventoryCoordinator.Classification.UNCLAIMED_QUARANTINE_OBJECT_VALID));
     }
 
+
+    @Test
+    void classifiesCorruptBytesForClaimedAndQuarantinedStatesWithoutAdoptingThem() {
+        String claimedDigest = "b".repeat(64);
+        String quarantinedDigest = "e".repeat(64);
+        var claimed = new JdbcReleaseArchiveGcStore.Claim(claimedDigest, java.util.UUID.randomUUID(),
+                "operator", Instant.EPOCH, JdbcReleaseArchiveGcStore.State.CLAIMED, null);
+        var quarantined = new JdbcReleaseArchiveGcStore.Claim(quarantinedDigest, java.util.UUID.randomUUID(),
+                "operator", Instant.EPOCH, JdbcReleaseArchiveGcStore.State.QUARANTINED, Instant.EPOCH);
+        var claimedBytes = new FileSystemReleaseArchiveQuarantineInventory.Finding(
+                "bb/" + claimedDigest, FileSystemReleaseArchiveQuarantineInventory.Classification.CORRUPT_OBJECT,
+                claimedDigest, "c".repeat(64), 10, "digest mismatch");
+        var quarantinedBytes = new FileSystemReleaseArchiveQuarantineInventory.Finding(
+                "ee/" + quarantinedDigest, FileSystemReleaseArchiveQuarantineInventory.Classification.CORRUPT_OBJECT,
+                quarantinedDigest, "f".repeat(64), 10, "digest mismatch");
+
+        var report = ReleaseArchiveQuarantineInventoryCoordinator.reconcile(List.of(claimed, quarantined),
+                new FileSystemReleaseArchiveQuarantineInventory.Report(true, 2, 20,
+                        List.of(claimedBytes, quarantinedBytes)), true);
+
+        assertTrue(report.complete());
+        assertTrue(report.findings().stream().anyMatch(f -> f.classification()
+                == ReleaseArchiveQuarantineInventoryCoordinator.Classification.CLAIMED_WITH_CORRUPT_QUARANTINE_BYTES));
+        assertTrue(report.findings().stream().anyMatch(f -> f.classification()
+                == ReleaseArchiveQuarantineInventoryCoordinator.Classification.QUARANTINED_CORRUPT));
+        assertFalse(report.findings().stream().anyMatch(f -> f.classification()
+                == ReleaseArchiveQuarantineInventoryCoordinator.Classification.UNCLAIMED_QUARANTINE_OBJECT_CORRUPT));
+    }
+
+    @Test
+    void classifiesCorruptQuarantineBytesWithoutAnyClaimAsUnclaimed() {
+        String digest = "d".repeat(64);
+        var file = new FileSystemReleaseArchiveQuarantineInventory.Finding(
+                "dd/" + digest, FileSystemReleaseArchiveQuarantineInventory.Classification.CORRUPT_OBJECT,
+                digest, "a".repeat(64), 10, "digest mismatch");
+
+        var report = ReleaseArchiveQuarantineInventoryCoordinator.reconcile(List.of(),
+                new FileSystemReleaseArchiveQuarantineInventory.Report(true, 1, 10, List.of(file)), true);
+
+        assertTrue(report.complete());
+        assertEquals(ReleaseArchiveQuarantineInventoryCoordinator.Classification.UNCLAIMED_QUARANTINE_OBJECT_CORRUPT,
+                report.findings().get(0).classification());
+    }
+
     @Test
     void reportsQuarantineFilesWithoutMatchingQuarantinedClaim() {
         String digest = "d".repeat(64);
