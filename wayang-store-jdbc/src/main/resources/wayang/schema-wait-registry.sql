@@ -22,3 +22,17 @@ CREATE TABLE IF NOT EXISTS wayang_buffered_message (
     created_ms      BIGINT       NOT NULL
 );
 CREATE INDEX IF NOT EXISTS wayang_buffered_key ON wayang_buffered_message (message_name, correlation_key, created_ms);
+
+-- Continuation state for parked Wayang nodes. Keep this table in the same
+-- database as wayang_wait so deployments can coordinate both stores.
+CREATE TABLE IF NOT EXISTS wayang_wait_context_guard (
+    guard_id INTEGER PRIMARY KEY
+);
+INSERT INTO wayang_wait_context_guard (guard_id) VALUES (1)
+    ON CONFLICT (guard_id) DO NOTHING;
+
+CREATE TABLE IF NOT EXISTS wayang_wait_context (
+    token        VARCHAR(64) PRIMARY KEY,
+    context_json TEXT NOT NULL,
+    updated_ms   BIGINT NOT NULL
+);

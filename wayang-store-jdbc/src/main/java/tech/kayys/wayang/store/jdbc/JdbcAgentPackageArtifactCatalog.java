@@ -90,6 +90,48 @@ public final class JdbcAgentPackageArtifactCatalog implements AgentPackageArtifa
     }
 
     @Override
+    public Optional<PublicationReservation> renewPublication(
+            PublicationReservation reservation, Duration leaseDuration) {
+        java.util.Objects.requireNonNull(reservation, "reservation");
+        long leaseMillis = requireLease(leaseDuration);
+        try (Connection connection = dataSource.getConnection()) {
+            connection.setAutoCommit(false);
+            try {
+                lockDigest(connection, reservation.artifact().sha256());
+                try (PreparedStatement update = connection.prepareStatement("""
+                        UPDATE wayang_agent_package_digest
+                        SET publication_lease_until_ms =
+                                (extract(epoch from clock_timestamp()) * 1000)::bigint + ?,
+                            updated_ms = (extract(epoch from clock_timestamp()) * 1000)::bigint
+                        WHERE artifact_sha256 = ? AND state = 'AVAILABLE'
+                          AND publication_token = ?
+                          AND publication_lease_until_ms >
+                              (extract(epoch from clock_timestamp()) * 1000)::bigint
+                        RETURNING publication_lease_until_ms
+                        """)) {
+                    update.setLong(1, leaseMillis);
+                    update.setString(2, reservation.artifact().sha256());
+                    update.setString(3, reservation.reservationToken());
+                    try (ResultSet rs = update.executeQuery()) {
+                        Optional<PublicationReservation> renewed = rs.next()
+                                ? Optional.of(new PublicationReservation(reservation.artifact(),
+                                        reservation.reservationToken(), Instant.ofEpochMilli(rs.getLong(1))))
+                                : Optional.empty();
+                        connection.commit();
+                        return renewed;
+                    }
+                }
+            } catch (RuntimeException | SQLException e) {
+                rollback(connection, e);
+                if (e instanceof RuntimeException runtime) throw runtime;
+                throw (SQLException) e;
+            }
+        } catch (SQLException e) {
+            throw failure("renew publication", e);
+        }
+    }
+
+    @Override
     public ArtifactReference commitPublication(PublicationReservation reservation) {
         java.util.Objects.requireNonNull(reservation, "reservation");
         ArtifactReference artifact = reservation.artifact();

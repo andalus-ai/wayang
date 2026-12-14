@@ -8,3 +8,5 @@ export 'dmn_repository.dart';
 export 'dmn_catalog.dart';
 export 'dmn_evaluation.dart';
 export 'dmn/dmn_excel.dart';
+export 'dmn_excel_file.dart';
+export 'provider/dmn_excel_file_provider.dart';

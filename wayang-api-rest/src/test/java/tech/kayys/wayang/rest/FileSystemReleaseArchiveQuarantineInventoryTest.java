@@ -39,10 +39,11 @@ class FileSystemReleaseArchiveQuarantineInventoryTest {
         assertFalse(missing.complete());
 
         Path root = temporary.resolve("quarantine");
-        Files.createDirectories(root.resolve("not-a-prefix"));
-        Files.writeString(root.resolve("not-a-prefix/object"), "unexpected");
+        Path unexpected = Files.createDirectories(root.resolve("not-a-prefix/nested"));
+        Files.writeString(unexpected.resolve("object"), "unexpected");
         var report = scanner(root, 100, 1000, 10000).scan();
-        assertTrue(report.complete());
+        // The scanner reports the unexpected directory but deliberately skips its subtree.
+        assertFalse(report.complete());
         assertTrue(report.findings().stream().anyMatch(f -> f.classification()
                 == FileSystemReleaseArchiveQuarantineInventory.Classification.UNEXPECTED_ENTRY));
     }
