@@ -31,7 +31,7 @@ void main() {
 
     expect(nodes.map((node) => node.id), [
       'agent', 'model', 'tool:0:lookup', 'tool:1:notify',
-      'skill:0:refund-policy', 'skill:1:tone', 'runtime',
+      'skill:0:refund-policy', 'skill:1:tone', 'guardrails', 'runtime',
     ]);
     expect(nodes.first.title, 'Support assistant');
     expect(nodes.first.zone, AgentBlueprintZone.identity);
@@ -46,6 +46,8 @@ void main() {
     expect(nodes.first.systemPrompt, '  Use verified evidence.  ');
     expect(nodes.first.inputTemplate, '{{ input }}');
     expect(nodes[1].modelIdentifier, 'provider/model');
+    expect(nodes[6].guardrailRedact, isEmpty);
+    expect(nodes[6].guardrailBlockedTerms, isEmpty);
     expect(nodes.last.runtimeMaxSteps, 12);
     expect(nodes.last.runtimeTimeoutSeconds, 180);
     expect(nodes[2].sourceIndex, 0);
@@ -84,7 +86,7 @@ void main() {
       'options': {'memory': {'store': 'old-memory'}, 'custom': true},
     });
 
-    expect(nodes.map((node) => node.id), ['agent', 'model', 'runtime']);
+    expect(nodes.map((node) => node.id), ['agent', 'model', 'guardrails', 'runtime']);
     expect(nodes.last.runtimeMaxSteps, isNull);
     expect(nodes.last.runtimeTimeoutSeconds, isNull);
   });
