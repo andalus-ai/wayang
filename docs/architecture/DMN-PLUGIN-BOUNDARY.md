@@ -80,3 +80,14 @@ maps the operation to `WayangRepository.testTable` and translates transport
 errors. Evaluation remains separate from catalog and persistence contracts,
 so the DMN package does not need to know the Studio repository or HTTP error
 class.
+
+
+## Excel file-transfer boundary
+
+The plugin owns XLSX serialization, parsing, and import validation. It does
+not own platform file APIs. DmnExcelFilePort provides two host capabilities:
+select one workbook (with cancellation represented by null) and save
+workbook bytes with a suggested filename. The host registers the implementation
+through dmnExcelFilePortProvider. This keeps browser, desktop, and mobile
+file handling outside the DMN package and makes import/export behavior
+testable with a fake port.
