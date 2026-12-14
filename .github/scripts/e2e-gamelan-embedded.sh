@@ -34,7 +34,12 @@ for k in sys.argv[1:]:
 print("" if d is None else d)' "$@"; }
 R() { curl -s -w '\n%{http_code}' "$@"; }
 # the engine's own record of the run (its REST API listens on loopback only): which node attempts it has seen
-gam() { echo "  ENGINE ($1): $(curl -s "http://127.0.0.1:$GPORT/api/v1/workflow-runs/$RUN" | head -c ${2:-1800})"; }
+gam() {
+  for ep in "workflow-runs/$RUN" "workflow-runs/$RUN/history" "workflow-runs/$RUN/snapshot"; do
+    out=$(curl -s -w '\n%{http_code}' "http://127.0.0.1:$GPORT/api/v1/$ep"); code=${out##*$'\n'}
+    echo "  ENGINE ($1) ${ep##*/}: HTTP $code $(echo "${out%$'\n'*}" | head -c ${2:-1500})"
+  done
+}
 
 echo "== 1. the one process, data directory $DATA, wait mode ${WAIT_MODE:-redispatch}"
 start_release || fail "the release did not start"
