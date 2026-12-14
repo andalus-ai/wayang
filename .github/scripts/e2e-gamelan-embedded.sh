@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # End to end: a generated GAMELAN release with the EMBEDDED engine, ONE process (docs/architecture/DEPLOYMENT-MODES.md, the `standalone` profile).
 # Does it come up, does a run reach its user task, and does that run survive kill -9 and a restart on the same data directory?
-# usage: e2e-gamelan-embedded.sh <generated release project dir (built)>
+# usage: [WAIT_MODE=redispatch|native] e2e-gamelan-embedded.sh <generated release project dir (built)>
 set -uo pipefail
 REL_APP="$(cd "${1:?release project}" && pwd)/target/quarkus-app"
 RPORT=8085; GPORT=3100
@@ -11,7 +11,7 @@ trap '[ -n "$RPID" ] && kill -9 "$RPID" 2>/dev/null; true' EXIT
 
 start_release() {
   ( cd "$WORK" && exec env WAYANG_BIND=127.0.0.1 WAYANG_PORT="$RPORT" WAYANG_DATA_DIR="$DATA" WAYANG_STATE_DIR="$DATA/state" \
-    WAYANG_GAMELAN_INTERNAL_PORT="$GPORT" java -jar "$REL_APP/quarkus-run.jar" >>"$WORK/release.log" 2>&1 ) &
+    WAYANG_GAMELAN_INTERNAL_PORT="$GPORT" WAYANG_WAIT_DURABILITY="${WAIT_MODE:-redispatch}" java -jar "$REL_APP/quarkus-run.jar" >>"$WORK/release.log" 2>&1 ) &
   RPID=$!
   for _ in $(seq 1 120); do
     [ "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$RPORT/healthz")" = 200 ] && return 0
@@ -34,7 +34,7 @@ for k in sys.argv[1:]:
 print("" if d is None else d)' "$@"; }
 R() { curl -s -w '\n%{http_code}' "$@"; }
 
-echo "== 1. the one process, data directory $DATA"
+echo "== 1. the one process, data directory $DATA, wait mode ${WAIT_MODE:-redispatch}"
 start_release || fail "the release did not start"
 echo "  OBSERVED: up (healthz 200); processes: $(pgrep -fc quarkus-run.jar)"
 echo "  OBSERVED: listening: $( (ss -ltnp 2>/dev/null || netstat -ltnp 2>/dev/null) | grep -E ":($RPORT|$GPORT)\b" | awk '{print $4}' | tr '\n' ' ')"
@@ -64,6 +64,11 @@ start_release || fail "the release did not restart"
 ready 90 && echo "  OBSERVED: ready again" || fail "not ready again after the restart"
 st=$(curl -s "http://127.0.0.1:$RPORT/v1/runs/$RUN"); echo "  OBSERVED: run after restart: $(echo "$st" | head -c 600)"
 # The parked wait lived in the old process, so the task has to be handed out again by the engine's recovery. Give it time, and say how long it took.
+if [ "${WAIT_MODE:-redispatch}" = native ]; then
+  # native: the engine kept the wait and the files kept the ticket, so the node must NOT have run again after the restart
+  echo "  OBSERVED: wait files: $(ls "$DATA/state" 2>/dev/null | tr '\n' ' ')"
+  echo "  OBSERVED: recovery lines in the log after the restart:"; grep -i "hand.back\|interrupted\|EXECUTOR_INTERRUPTED" "$WORK/release.log" | tail -5 | cut -c1-240
+fi
 echo "== 4. complete the waiting task (waiting up to ${RECOVERY_WAIT:-150}s for the engine to hand it out again)"
 TOKEN=""; T0=$SECONDS
 while [ $((SECONDS - T0)) -lt "${RECOVERY_WAIT:-150}" ]; do
