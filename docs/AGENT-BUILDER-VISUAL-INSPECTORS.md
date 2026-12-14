@@ -46,7 +46,7 @@ These controls apply to text returned by the agent, not prompts or tool calls. A
 
 Approval is represented by the agent-level `requireApproval` list of tool names, not by a `needsApproval` property on each tool object. The Visual Blueprint reads and writes that canonical list. A legacy per-tool `needsApproval: true` value is recognized for migration and removed when the tool is next edited.
 
-The current Wayang embedded LLM runtime refuses an approval-gated tool call and tells the model it cannot run it. It does **not** suspend the run, create a pending approval request, or resume after a human decision. Therefore this switch is an execution gate, not a complete human-in-the-loop approval workflow. A resumable approval experience needs a separate durable request/decision lifecycle and must be designed with the runtime/workflow boundary.
+The Basic Agent Builder already reads and writes this same root-level list. The Visual inspector also migrates a legacy per-tool `needsApproval: true` flag when that tool is next edited. The current Wayang embedded LLM runtime refuses an approval-gated tool call and tells the model it cannot run it. It does **not** suspend the run, create a pending approval request, or resume after a human decision. The Andalus adapter carries `requireApproval` as agent-definition constraint data, but Andalus does not currently enforce that constraint. Therefore this switch is an execution gate only in the Wayang embedded runtime, not a complete human-in-the-loop approval workflow or a portable enforcement guarantee. A resumable approval experience needs a separate durable request/decision lifecycle and must be designed with the runtime/workflow boundary.
 
 ### Runtime limits
 
