@@ -6,6 +6,7 @@ import java.time.Duration;
 import java.util.HexFormat;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.concurrent.ScheduledExecutorService;
 
 /**
  * Coordinates verified Agent Package publication across the durable catalog and byte store.
@@ -20,17 +21,29 @@ public final class AgentPackageArtifactPublisher {
     private final AgentPackageArtifactStore store;
     private final AgentPackageArtifactCatalog catalog;
     private final Duration reservationLease;
+    private final ScheduledExecutorService heartbeatScheduler;
 
     public AgentPackageArtifactPublisher(AgentPackageArtifactStore store,
             AgentPackageArtifactCatalog catalog) {
-        this(store, catalog, DEFAULT_RESERVATION_LEASE);
+        this(store, catalog, DEFAULT_RESERVATION_LEASE, null);
     }
 
     public AgentPackageArtifactPublisher(AgentPackageArtifactStore store,
             AgentPackageArtifactCatalog catalog, Duration reservationLease) {
+        this(store, catalog, reservationLease, null);
+    }
+
+    /**
+     * Creates a publisher using a runtime-managed scheduler for reservation heartbeats.
+     * The publisher cancels its own heartbeat task but never shuts down the supplied scheduler.
+     */
+    public AgentPackageArtifactPublisher(AgentPackageArtifactStore store,
+            AgentPackageArtifactCatalog catalog, Duration reservationLease,
+            ScheduledExecutorService heartbeatScheduler) {
         this.store = Objects.requireNonNull(store, "store");
         this.catalog = Objects.requireNonNull(catalog, "catalog");
         this.reservationLease = Objects.requireNonNull(reservationLease, "reservationLease");
+        this.heartbeatScheduler = heartbeatScheduler;
         if (reservationLease.isNegative() || reservationLease.isZero() || reservationLease.toMillis() < 1
                 || reservationLease.compareTo(Duration.ofHours(1)) > 0) {
             throw new IllegalArgumentException("Publication reservation lease must be between 1 ms and 1 hour");
@@ -63,8 +76,11 @@ public final class AgentPackageArtifactPublisher {
         AgentPackageArtifactCatalog.PublicationReservation reservation =
                 catalog.reservePublication(coordinate, reservationLease);
 
+        PublicationLeaseHeartbeat heartbeat = heartbeatScheduler == null ? null
+                : new PublicationLeaseHeartbeat(catalog, reservation, reservationLease, heartbeatScheduler);
         try {
             AgentPackageArtifactStore.ArtifactReference stored = store.put(verified, snapshot);
+            if (heartbeat != null) heartbeat.assertActive();
             if (!coordinate.packageId().equals(stored.packageId())
                     || !coordinate.version().equals(stored.version())
                     || !coordinate.sha256().equals(stored.sha256())) {
@@ -80,18 +96,24 @@ public final class AgentPackageArtifactPublisher {
                 throw new IllegalStateException("Stored Agent Package bytes failed publication read-back verification");
             }
 
-            AgentPackageArtifactCatalog.ArtifactReference committed = catalog.commitPublication(reservation);
+            AgentPackageArtifactCatalog.PublicationReservation commitReservation = heartbeat == null
+                    ? reservation : heartbeat.currentReservation();
+            AgentPackageArtifactCatalog.ArtifactReference committed = catalog.commitPublication(commitReservation);
             if (!coordinate.equals(committed)) {
                 throw new IllegalStateException("Artifact catalog committed a different package coordinate or digest");
             }
             return committed;
         } catch (RuntimeException failure) {
             try {
-                catalog.releasePublication(reservation, failure.getMessage());
+                AgentPackageArtifactCatalog.PublicationReservation releaseReservation = heartbeat == null
+                        ? reservation : heartbeat.currentReservation();
+                catalog.releasePublication(releaseReservation, failure.getMessage());
             } catch (RuntimeException releaseFailure) {
                 failure.addSuppressed(releaseFailure);
             }
             throw failure;
+        } finally {
+            if (heartbeat != null) heartbeat.close();
         }
     }
 
