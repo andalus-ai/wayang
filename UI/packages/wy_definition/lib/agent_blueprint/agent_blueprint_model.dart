@@ -98,7 +98,10 @@ List<AgentBlueprintNode> agentBlueprintNodes(Map<String, dynamic> document) {
       final name = _text(raw['name']) ?? 'Tool ${toolIndex + 1}';
       final type = _text(raw['type']);
       final description = _text(raw['description']);
-      final approval = raw['needsApproval'] == true;
+      final approvalNames = document['requireApproval'];
+      final approval = (approvalNames is List &&
+              approvalNames.whereType<String>().contains(name)) ||
+          raw['needsApproval'] == true;
       final details = <String>[
         if (type != null) type,
         if (description != null) description,
