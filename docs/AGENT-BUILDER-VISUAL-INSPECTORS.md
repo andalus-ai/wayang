@@ -95,3 +95,5 @@ A future typed inspector should:
 8. Keep Basic, Visual and Pro editing the same canonical agent definition; no mode-specific serialized format.
 
 The Blueprint remains a spatial authoring view, not an execution DAG. Durable sequencing remains a workflow-engine responsibility.
+
+The durable approval architecture and current cross-repository implementation findings are documented in [Agent Builder: durable human-in-the-loop contract](AGENT-BUILDER-DURABLE-HITL.md). Until that lifecycle is integrated, do not label `requireApproval` as a human-review workflow or imply that a tool call can resume after a reviewer decision.
