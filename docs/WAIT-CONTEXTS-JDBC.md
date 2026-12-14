@@ -1,6 +1,6 @@
 # JDBC wait contexts
 
-`JdbcWaitContexts` implements the runtime `WaitContexts` contract with shared relational storage. Use it with `JdbcWaitRegistry` and the native wait adapter when multiple Wayang instances may park and complete workflow nodes.
+`JdbcWaitContexts` implements the runtime `WaitContexts` contract with shared relational storage. Use it with `JdbcWaitRegistry` and the native wait adapter to make continuation data visible across instances. **This alone does not make completion safe under concurrent workers**: ticket/context lifecycle operations are currently separate and there is no durable completion claim. See [Wait lifecycle consistency](WAIT-LIFECYCLE-CONSISTENCY.md) before enabling multi-instance completion.
 
 ## Schema
 
@@ -34,5 +34,7 @@ A context contains node configuration and workflow variables. Treat the table, d
 ## Recovery and cleanup
 
 A context must be retained while its corresponding wait ticket is pending. Completion/cancellation code must remove both records only after the engine has accepted the completion/failure signal. Reconciliation should detect orphaned ticket/context rows after interrupted cleanup; do not add a blind TTL that could delete a still-pending continuation.
+
+The current implementation does not provide an atomic ticket-plus-context claim/acknowledgement lifecycle, durable completion lease, or cross-instance signal deduplication. Do not interpret shared visibility as multi-instance completion safety. File-backed wait contexts remain single-host oriented.
 
 `JdbcWaitContextsIT` runs against the PostgreSQL schema when `WAYANG_TEST_JDBC_URL` is configured. It covers store recreation, cross-instance visibility, replacement, removal, capacity, and oversized payload rejection.
