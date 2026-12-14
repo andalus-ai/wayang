@@ -89,8 +89,17 @@ if [ -n "$TOKEN0" ] && [ "$TOKEN" != "$TOKEN0" ]; then
   fail "the ticket came back with a different token (tickets are kept in WAYANG_STATE_DIR, so the same ticket should return)"
 fi
 echo "  OBSERVED: same ticket and token as before the crash: ${TOKEN0:+yes}${TOKEN0:-n/a}"
-out=$(R -X POST "http://127.0.0.1:$RPORT/v1/tasks/$TOKEN/complete" -H 'content-type: application/json' -d '{}'); code=${out##*$'\n'}
-echo "  complete: HTTP $code $(echo "${out%$'\n'*}" | head -c 300)"
+# With a durable registry the ticket is listed as soon as the release is up, but with redispatch the node has to run again before the task can be
+# completed, so an early completion is answered 404 for a while. Retry until it is accepted and say how long that took.
+T1=$SECONDS; tries=0; codes=""
+while :; do
+  out=$(R -X POST "http://127.0.0.1:$RPORT/v1/tasks/$TOKEN/complete" -H 'content-type: application/json' -d '{}'); code=${out##*$'\n'}; tries=$((tries+1))
+  case " $codes " in *" $code "*) ;; *) codes="$codes $code";; esac
+  case "$code" in 2*) break;; esac
+  [ $((SECONDS - T1)) -ge "${RECOVERY_WAIT:-150}" ] && break
+  sleep 2
+done
+echo "  complete: HTTP $code after $((SECONDS - T1))s and $tries attempt(s) (codes seen:$codes) $(echo "${out%$'\n'*}" | head -c 300)"
 for _ in $(seq 1 30); do s=$(curl -s "http://127.0.0.1:$RPORT/v1/runs/$RUN" | jget status); case "$s" in COMPLETED|completed|DONE) break;; esac; sleep 1; done
 echo "  OBSERVED: final status: $s"
 case "$s" in COMPLETED|completed|DONE) echo "RESULT: one process; the run survived kill -9 and completed";; *) fail "run did not complete (status: $s)";; esac
