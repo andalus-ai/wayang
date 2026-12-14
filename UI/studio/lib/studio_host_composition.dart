@@ -6,6 +6,7 @@ import 'package:wy_internal_plugin/channels/channels_host.dart';
 import 'package:wy_agent_plugin/mcp/mcp_host.dart';
 import 'package:wy_bpmn_plugin/provider/bpmn_repository_provider.dart';
 import 'package:wy_bpmn_plugin/provider/bpmn_catalog_provider.dart';
+import 'package:wy_bpmn_plugin/provider/bpmn_lifecycle_provider.dart';
 import 'package:wy_bpmn_plugin/provider/bpmn_debug_provider.dart';
 import 'package:wy_bpmn_plugin/bpmn_node_test.dart';
 import 'package:wy_bpmn_plugin/bpmn_openapi.dart';
@@ -19,6 +20,7 @@ import 'features/feedback/studio_feedback_host.dart';
 import 'features/mcp/studio_mcp_host.dart';
 import 'features/studio/studio_bpmn_repository_adapter.dart';
 import 'features/studio/studio_bpmn_catalog_adapter.dart';
+import 'features/studio/studio_bpmn_lifecycle_adapter.dart';
 import 'features/studio/studio_bpmn_debug_adapter.dart';
 import 'features/studio/studio_bpmn_node_test_adapter.dart';
 import 'features/studio/studio_bpmn_discovery_adapters.dart';
@@ -54,6 +56,11 @@ studioHostOverrides({
         (providerRef) => StudioBpmnCatalogAdapter(
           providerRef.watch(repositoryProvider),
           projectId: providerRef.watch(activeProjectIdProvider),
+        ),
+      ),
+      bpmnLifecyclePortProvider.overrideWith(
+        (providerRef) => StudioBpmnLifecycleAdapter(
+          providerRef.watch(repositoryProvider),
         ),
       ),
       bpmnRepositoryPortProvider.overrideWith(
