@@ -161,6 +161,15 @@ public final class GamelanReleaseEngine implements ReleaseEngine {
         deployed = true;
     }
 
+    /**
+     * Lets the engine hold waiting nodes: a human task, timer or message-catch node is reported as waiting and nothing is parked in this process.
+     * Needs durable tickets ({@link ReleaseComponents} with a file registry), or a restart loses them.
+     */
+    public GamelanReleaseEngine nativeWaits(tech.kayys.wayang.runtime.WaitContexts contexts, WaitSignaller signaller) {
+        runtime.useNativeWaits(contexts, signaller);
+        return this;
+    }
+
     /** Runs once after the definitions are deployed and before this engine reports ready (the embedded release hands interrupted runs back here). */
     public GamelanReleaseEngine beforeReady(Runnable hook) {
         this.beforeReady = hook;
@@ -289,7 +298,7 @@ public final class GamelanReleaseEngine implements ReleaseEngine {
             return false;
         }
         for (WaitRegistry.Registered w : runtime.registry().listByRun(runId)) {
-            runtime.cancelWait(w.ticket().token(), "Run cancelled");
+            runtime.abandonWait(w.ticket().token(), "Run cancelled");
         }
         try {
             gamelan.runs().cancel(runId, "Cancelled through the release API").await().atMost(CALL_TIMEOUT);
