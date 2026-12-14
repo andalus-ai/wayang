@@ -1,3 +1,4 @@
+import '../dmn_catalog.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -156,7 +157,7 @@ class DmnScreen extends ConsumerWidget {
     BuildContext context,
     WidgetRef ref,
     String action,
-    List<DefinitionSummary> tables,
+    List<DmnTableSummary> tables,
     String? activeId,
   ) async {
     final actions = ref.read(dmnTableActionsProvider);
@@ -275,7 +276,7 @@ class DmnScreen extends ConsumerWidget {
 class _DecisionTableEditor extends ConsumerWidget {
   const _DecisionTableEditor({required this.tableId, required this.allTables});
   final String tableId;
-  final List<DefinitionSummary> allTables;
+  final List<DmnTableSummary> allTables;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
