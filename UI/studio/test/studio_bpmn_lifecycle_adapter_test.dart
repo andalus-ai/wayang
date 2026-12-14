@@ -90,6 +90,7 @@ void main() {
 
     expect(copy.id, isNot('orders'));
     expect(copy.name, 'Copy of Orders');
+    expect(copy.projectId, 'project-a');
     expect(copy.nodes, hasLength(1));
     expect(copy.revision, 1);
   });
