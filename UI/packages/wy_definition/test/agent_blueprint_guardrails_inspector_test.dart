@@ -6,8 +6,8 @@ import 'package:wy_definition/agent_blueprint/agent_blueprint_model.dart';
 void main() {
   testWidgets('applies output limits, redaction and blocked terms explicitly', (tester) async {
     String? appliedMaxOutputChars;
-    List<String>? redact;
-    String? blockedTerms;
+    List<String>? appliedRedact;
+    String? appliedBlockedTerms;
     const node = AgentBlueprintNode(
       id: 'guardrails',
       title: 'Guardrails',
@@ -29,8 +29,8 @@ void main() {
             required blockedTerms,
           }) {
             appliedMaxOutputChars = maxOutputChars;
-            redact = redact;
-            blockedTerms = blockedTerms;
+            appliedRedact = redact;
+            appliedBlockedTerms = blockedTerms;
           },
         ),
       ),
