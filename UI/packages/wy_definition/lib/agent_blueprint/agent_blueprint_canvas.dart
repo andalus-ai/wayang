@@ -319,7 +319,7 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
       AgentBlueprintZone.knowledge: const Rect.fromLTWH(18, 340, 260, 150),
       AgentBlueprintZone.actions: Rect.fromLTWH(642, 150, 260, toolCount == 0 ? 150 : toolCount * 108.0 + 24),
       AgentBlueprintZone.skills: Rect.fromLTWH(330, 340, 260, skillCount == 0 ? 150 : skillCount * 108.0 + 24),
-      AgentBlueprintZone.trust: Rect.fromLTWH(642, trustTop, 260, 150),
+      AgentBlueprintZone.trust: Rect.fromLTWH(642, trustTop, 260, 260),
     };
     final rect = rects[zone]!;
     final color = Theme.of(context).colorScheme;
