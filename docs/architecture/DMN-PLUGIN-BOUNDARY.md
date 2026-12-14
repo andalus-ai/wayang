@@ -54,3 +54,18 @@ validate, and publish lifecycle.
 
 The legacy screen has not yet been switched to these package providers; that
 integration remains a separate migration step.
+
+
+## Screen decomposition
+
+The legacy DMN screen has been decomposed into focused library parts:
+
+- `screens/dmn_screen.dart` owns the page shell, table selection, and top-level actions.
+- `screens/dmn_screen/editor.dart` owns the editor layout and responsive composition.
+- `screens/dmn_screen/decision_grid.dart` owns the decision grid and its cell/header widgets.
+- `screens/dmn_screen/test_panel.dart` owns the table evaluation panel.
+
+This is a structural extraction only. The screen still imports the legacy WDS DMN models,
+providers, and UI helpers; it does not yet consume the new plugin-owned catalog and
+repository providers. The extraction intentionally preserves private widget visibility
+within one Dart library and avoids widening the public package API prematurely.
