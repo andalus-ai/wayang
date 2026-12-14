@@ -161,6 +161,21 @@ class _DefinitionsScreenState extends ConsumerState<DefinitionsScreen> {
     }
   }
 
+  void _updateBlueprintRuntimeLimits({
+    required String maxSteps,
+    required String timeoutSeconds,
+  }) {
+    final document = tryParseJsonObject(_text.text);
+    if (document == null) return;
+    if (updateBlueprintRuntimeLimits(
+      document,
+      maxSteps: maxSteps,
+      timeoutSeconds: timeoutSeconds,
+    )) {
+      _writeBlueprintDocument(document);
+    }
+  }
+
   Future<List<AgentBlueprintMcpServer>> _loadBlueprintMcpServers() async {
     final saved = await ref.read(repositoryProvider).listMcpServers();
     return [
@@ -687,6 +702,7 @@ class _DefinitionsScreenState extends ConsumerState<DefinitionsScreen> {
                   onUpdateToolConfig: _updateBlueprintToolConfig,
                   onUpdateAgent: _updateBlueprintAgentBehavior,
                   onUpdateModel: _updateBlueprintLegacyModel,
+                  onUpdateRuntime: _updateBlueprintRuntimeLimits,
                   mcpServers: _blueprintMcpServers ??= _loadBlueprintMcpServers(),
                   onUpdateMcpConfig: _updateBlueprintMcpConfig,
                   onAddSkill: _addBlueprintSkill,
