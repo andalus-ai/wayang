@@ -49,7 +49,7 @@ void main() {
     await tester.pump();
 
     expect(appliedMaxOutputChars, '2400');
-    expect(redact, ['email', 'phone']);
+    expect(appliedRedact, ['email', 'phone']);
     expect(blockedTerms, 'internal only\nprivate');
   });
 
