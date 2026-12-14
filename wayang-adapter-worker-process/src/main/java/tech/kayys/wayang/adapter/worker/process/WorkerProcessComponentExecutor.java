@@ -10,6 +10,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import tech.kayys.wayang.runtime.ComponentExecutionResult;
 import tech.kayys.wayang.runtime.ComponentExecutor;
 import tech.kayys.wayang.runtime.ExecutionRequest;
+import tech.kayys.wayang.runtime.RuntimeEventListener;
+import tech.kayys.wayang.runtime.RuntimeLifecycleEvent;
+import java.util.concurrent.atomic.AtomicBoolean;
 import tech.kayys.wayang.worker.process.launch.WorkerProcessConfiguration;
 import tech.kayys.wayang.worker.process.protocol.WorkerProcessHandshake;
 import tech.kayys.wayang.worker.process.protocol.WorkerProcessDrainCoordinator;
@@ -39,15 +42,15 @@ public final class WorkerProcessComponentExecutor implements ComponentExecutor, 
     private final WorkerProcessSession session;
     private final WorkerProcessInvoker invoker;
     private final ObjectMapper mapper;
-    private final WorkerProcessInvocationRequestFactory requestFactory;
+    private final WorkerProcessInvocationRequestFactory requestFactory;\n    private final WorkerRuntimeEventPublisher events;\n    private final AtomicBoolean unhealthyEventPublished = new AtomicBoolean();
 
     private WorkerProcessComponentExecutor(WorkerProcessComponentBinding binding,
-            WorkerProcessSession session, WorkerProcessInvoker invoker, ObjectMapper mapper) {
+            WorkerProcessSession session, WorkerProcessInvoker invoker, ObjectMapper mapper,\n            WorkerRuntimeEventPublisher events) {
         this.binding = Objects.requireNonNull(binding, "binding");
         this.session = Objects.requireNonNull(session, "session");
         this.invoker = Objects.requireNonNull(invoker, "invoker");
         this.mapper = Objects.requireNonNull(mapper, "mapper");
-        this.requestFactory = new WorkerProcessInvocationRequestFactory(mapper);
+        this.requestFactory = new WorkerProcessInvocationRequestFactory(mapper);\n        this.events = Objects.requireNonNull(events, "events");
     }
 
     /** Starts and handshakes the operator-configured executable before exposing the executor. */
@@ -59,7 +62,7 @@ public final class WorkerProcessComponentExecutor implements ComponentExecutor, 
         try {
             new WorkerProcessHandshake().perform(session, binding.expectation());
             return new WorkerProcessComponentExecutor(binding, session,
-                    new WorkerProcessInvoker(), new ObjectMapper());
+                    new WorkerProcessInvoker(), new ObjectMapper(), events);
         } catch (IOException | InterruptedException | RuntimeException failure) {
             try {
                 session.close();
