@@ -7,6 +7,7 @@ import java.util.Objects;
 import tech.kayys.wayang.runtime.ComponentRuntimeAssembly;
 import tech.kayys.wayang.runtime.Extensions;
 import tech.kayys.wayang.runtime.Profile;
+import tech.kayys.wayang.runtime.RuntimeEventListener;
 
 /**
  * Opt-in runtime bootstrap that connects configured worker processes to the
@@ -36,9 +37,21 @@ public final class WorkerProcessRuntimeBootstrap {
             Collection<String> requestedComponentIds,
             Collection<WorkerProcessExecutorDefinition> workerDefinitions)
             throws IOException, InterruptedException {
+        return activate(profile, classLoader, requestedComponentIds, workerDefinitions,
+                RuntimeEventListener.NOOP);
+    }
+
+    /** Activates with an optional, payload-free runtime lifecycle observer. */
+    public static ComponentRuntimeAssembly.RuntimeComponents activate(
+            Profile profile,
+            ClassLoader classLoader,
+            Collection<String> requestedComponentIds,
+            Collection<WorkerProcessExecutorDefinition> workerDefinitions,
+            RuntimeEventListener listener)
+            throws IOException, InterruptedException {
         Objects.requireNonNull(classLoader, "classLoader");
         return activate(profile, Extensions.load(classLoader, profile),
-                requestedComponentIds, workerDefinitions);
+                requestedComponentIds, workerDefinitions, listener);
     }
 
     /**
@@ -54,12 +67,25 @@ public final class WorkerProcessRuntimeBootstrap {
             Collection<String> requestedComponentIds,
             Collection<WorkerProcessExecutorDefinition> workerDefinitions)
             throws IOException, InterruptedException {
+        return activate(profile, extensions, requestedComponentIds, workerDefinitions,
+                RuntimeEventListener.NOOP);
+    }
+
+    /** Activates from an already loaded extension set and observes worker lifecycle events. */
+    public static ComponentRuntimeAssembly.RuntimeComponents activate(
+            Profile profile,
+            Extensions extensions,
+            Collection<String> requestedComponentIds,
+            Collection<WorkerProcessExecutorDefinition> workerDefinitions,
+            RuntimeEventListener listener)
+            throws IOException, InterruptedException {
         Objects.requireNonNull(profile, "profile");
         Objects.requireNonNull(extensions, "extensions");
         Objects.requireNonNull(requestedComponentIds, "requestedComponentIds");
         Objects.requireNonNull(workerDefinitions, "workerDefinitions");
+        Objects.requireNonNull(listener, "listener");
 
-        WorkerProcessExecutorManager manager = WorkerProcessExecutorManager.start(workerDefinitions);
+        WorkerProcessExecutorManager manager = WorkerProcessExecutorManager.start(workerDefinitions, listener);
         return ComponentRuntimeAssembly.activate(profile, extensions, requestedComponentIds,
                 manager.componentExecutorBindings(), java.util.List.of(manager));
     }
