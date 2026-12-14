@@ -79,8 +79,6 @@ public final class WorkerProcessComponentExecutor implements ComponentExecutor, 
             events.publish(RuntimeLifecycleEvent.Type.COMPONENT_READY, binding.componentId(), "READY", null);
             return executor;
         } catch (IOException | InterruptedException | RuntimeException failure) {
-            events.publish(RuntimeLifecycleEvent.Type.COMPONENT_START_FAILED, binding.componentId(),
-                    "START_FAILED", "WORKER_START_FAILED");
             try {
                 session.close();
             } catch (IOException cleanupFailure) {
