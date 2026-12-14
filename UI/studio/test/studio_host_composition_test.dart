@@ -5,11 +5,13 @@ import 'package:wy_internal_plugin/channels/channels_host.dart';
 import 'package:wy_agent_plugin/mcp/mcp_host.dart';
 import 'package:wy_bpmn_plugin/bpmn_repository.dart';
 import 'package:wy_bpmn_plugin/provider/bpmn_repository_provider.dart';
+import 'package:wy_dmn_plugin/provider/dmn_evaluation_provider.dart';
 
 import 'package:wayang_studio/features/channels/studio_channels_host.dart';
 import 'package:wayang_studio/features/feedback/studio_feedback_host.dart';
 import 'package:wayang_studio/features/mcp/studio_mcp_host.dart';
 import 'package:wayang_studio/features/studio/studio_bpmn_repository_adapter.dart';
+import 'package:wayang_studio/features/studio/studio_dmn_evaluation_adapter.dart';
 import 'package:wayang_studio/studio_host_composition.dart';
 
 void main() {
@@ -24,6 +26,8 @@ void main() {
       expect(container.read(mcpHostProvider), isA<StudioMcpHost>());
       expect(container.read(bpmnRepositoryPortProvider),
           isA<StudioBpmnRepositoryAdapter>());
+      expect(container.read(dmnEvaluationPortProvider),
+          isA<StudioDmnEvaluationAdapter>());
     });
 
     test('forwards the captured-error callback to the feedback adapter', () {
@@ -53,6 +57,8 @@ void main() {
       expect(mcp, isA<StudioMcpHost>());
       expect(container.read(bpmnRepositoryPortProvider),
           isA<BpmnRepositoryPort>());
+      expect(container.read(dmnEvaluationPortProvider),
+          isA<StudioDmnEvaluationAdapter>());
     });
   });
 }
