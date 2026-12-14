@@ -8,3 +8,8 @@ final bpmnCatalogPortProvider = Provider<BpmnCatalogPort>(
     'BpmnCatalogPort must be supplied by the host application.',
   ),
 );
+
+/// The process summaries displayed by the BPMN editor's process picker.
+final bpmnProcessesProvider = FutureProvider<List<BpmnProcessSummary>>(
+  (ref) => ref.watch(bpmnCatalogPortProvider).listProcesses(),
+);
