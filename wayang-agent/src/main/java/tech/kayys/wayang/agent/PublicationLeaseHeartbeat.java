@@ -58,18 +58,16 @@ final class PublicationLeaseHeartbeat implements AutoCloseable {
             if (renewed.isEmpty()) {
                 failure.compareAndSet(null,
                         new IllegalStateException("Catalog rejected publication reservation renewal"));
-                taskCancel();
                 return;
             }
             reservation.set(renewed.get());
         } catch (RuntimeException e) {
             failure.compareAndSet(null, e);
-            taskCancel();
         }
     }
 
-    private void taskCancel() {
-        task.cancel(false);
+    AgentPackageArtifactCatalog.PublicationReservation reservationForRelease() {
+        return reservation.get();
     }
 
     @Override
