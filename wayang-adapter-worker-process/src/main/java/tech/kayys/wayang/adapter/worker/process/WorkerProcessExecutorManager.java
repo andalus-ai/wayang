@@ -11,6 +11,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 import tech.kayys.wayang.runtime.ComponentExecutorCatalog;
 import tech.kayys.wayang.runtime.RuntimeEventListener;
+import tech.kayys.wayang.runtime.RuntimeLifecycleEvent;
 import tech.kayys.wayang.worker.process.protocol.WorkerProcessDrainResult;
 import tech.kayys.wayang.worker.process.launch.WorkerProcessConfiguration;
 
@@ -70,8 +71,8 @@ public final class WorkerProcessExecutorManager implements AutoCloseable {
                 WorkerProcessComponentExecutor executor;
                 try {
                     executor = WorkerProcessComponentExecutor.start(configuration, binding, events);
-                } catch (IOException | InterruptedException | RuntimeException failure) {
-                    events.publish(tech.kayys.wayang.runtime.RuntimeLifecycleEvent.Type.COMPONENT_START_FAILED,
+                } catch (IOException | InterruptedException | RuntimeException | Error failure) {
+                    events.publish(RuntimeLifecycleEvent.Type.COMPONENT_START_FAILED,
                             binding.componentId(), "START_FAILED", "WORKER_START_FAILED");
                     throw failure;
                 }
