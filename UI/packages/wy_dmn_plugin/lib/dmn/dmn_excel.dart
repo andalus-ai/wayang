@@ -161,6 +161,8 @@ DmnExcelImport rulesFromExcel(
       ignoredColumns: ignored,
       sheetName: selectedName,
     );
+  } on FormatException catch (error) {
+    return DmnExcelImport(error: error.message);
   } catch (_) {
     return const DmnExcelImport(
       error: 'The workbook could not be read. Use a valid .xlsx file.',
@@ -169,9 +171,28 @@ DmnExcelImport rulesFromExcel(
 }
 
 String _cellText(Data? cell) {
-  final value = cell?.value;
-  if (value == null) return '';
-  return value.toString();
+  switch (cell?.value) {
+    case null:
+      return '';
+    case TextCellValue value:
+      return value.value.toString();
+    case IntCellValue value:
+      return value.value.toString();
+    case DoubleCellValue value:
+      return value.value.toString();
+    case BoolCellValue value:
+      return value.value.toString();
+    case DateCellValue value:
+      return value.asDateTimeLocal().toIso8601String().split('T').first;
+    case DateTimeCellValue value:
+      return value.asDateTimeLocal().toIso8601String();
+    case TimeCellValue value:
+      return value.asDuration().toString();
+    case FormulaCellValue():
+      throw const FormatException(
+        'Formula cells are not imported. Convert them to values or plain text first.',
+      );
+  }
 }
 
 String _defaultInput(String value) => value.trim().isEmpty ? '-' : value;
