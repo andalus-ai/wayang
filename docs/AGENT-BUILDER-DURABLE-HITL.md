@@ -23,7 +23,7 @@ The existing agent-level `requireApproval: string[]` field is a legacy execution
 - `HumanHandler` creates a `WaitTicket` of kind `human` and returns `NodeOutcome.Waiting`.
 - `WaitRegistry` defines idempotent registration by `(runId, nodeId)`, lookup, and atomic take semantics.
 - `FileWaitRegistry` and `JdbcWaitRegistry` provide durable wait-ticket options; the in-memory implementation is for tests/single-node demos.
-- `WaitContexts` stores the node configuration and variables needed to finish a wait after restart. `FileWaitContexts` is the file-backed implementation.
+- `WaitContexts` stores the node configuration and variables needed to finish a wait after restart. The inspected implementations are in-memory and `FileWaitContexts`; the file implementation is documented for one process/one machine. A shared JDBC/Redis `WaitContexts` implementation was not found in the current tree.
 - The Gamelan adapter's `WayangNodeExecutor` reports a waiting node to the engine and returns rather than retaining a parked JVM call.
 - `NativeWaits` restores the node from its saved context and signals completion/failure through `WaitSignaller`; `ManagerWaitSignaller` adapts that to Gamelan's workflow manager.
 - `WayangRuntime.completeWait` and `cancelWait` are the engine-facing completion hooks.
@@ -80,7 +80,7 @@ Required invariants:
 - **Gamelan** owns durable workflow suspension, recovery, and resumption for workflow-backed runs. It should receive a typed resume/fail signal, not a UI callback.
 - **Connector/tool execution** remains server-side. A human decision never carries credentials or executes a connector directly.
 
-For non-workflow standalone runs, the Wayang durable wait implementation is the corresponding orchestration owner. The selected persistence profile must be explicit; in-memory waits are not production-durable.
+For non-workflow standalone runs, the Wayang durable wait implementation is the corresponding orchestration owner. The selected persistence profile must be explicit; in-memory waits are not production-durable. The current file-backed wait context is single-host oriented, so clustered deployments need a shared, transactional `WaitContexts` implementation (and coordinated ticket/context cleanup) before claiming cross-node recovery. A JDBC wait-ticket registry alone is insufficient because the continuation context must be available on the node that completes the wait.
 
 ## 6. Agent Builder UX rules until the lifecycle is integrated
 
@@ -96,8 +96,9 @@ For non-workflow standalone runs, the Wayang durable wait implementation is the 
 1. Define a versioned, typed approval-required outcome at the runtime/tool-policy boundary, including tenant, run/execution, tool-call attempt, and safe review summary.
 2. Define the durable approval request/decision store and transactional outbox contract. Reuse Andalus HITL domain only after its completion bridge is durable and tenant-safe.
 3. Add a Gamelan adapter port that maps a committed decision to idempotent resume/fail signaling; avoid coupling Andalus domain code directly to Gamelan implementation classes.
-4. Add restart, duplicate-decision, cross-tenant, stale-attempt, expiry, and signal-retry tests.
-5. Only then expose reviewer routing and lifecycle controls in Basic, Visual, and Pro Agent Builder modes.
+4. Add a shared durable `WaitContexts` implementation for clustered deployments, with atomic/consistent ticket-context lifecycle and bounded, tenant-safe payload storage.
+5. Add restart, duplicate-decision, cross-tenant, stale-attempt, expiry, and signal-retry tests.
+6. Only then expose reviewer routing and lifecycle controls in Basic, Visual, and Pro Agent Builder modes.
 
 ## 8. Explicitly out of scope for the first integration
 
