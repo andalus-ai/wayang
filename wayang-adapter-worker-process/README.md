@@ -57,6 +57,35 @@ try (var runtime = WorkerProcessRuntimeBootstrap.activate(
 }
 ```
 
+## Runtime health
+
+Startup readiness and ongoing health are separate signals. A successful
+`WorkerProcessRuntimeBootstrap.activate(...)` means every configured worker
+completed its handshake and the component catalog was validated. It does not
+guarantee that those processes remain alive afterwards.
+
+The managed worker runtime exposes an on-demand health snapshot:
+
+```java
+WorkerProcessHealthSnapshot health = manager.healthSnapshot();
+if (!health.healthy()) {
+    // Mark the runtime degraded and stop routing to unhealthy worker bindings.
+}
+```
+
+The manager also runs one daemon monitor thread for the runtime. It checks
+worker liveness at a bounded one-second interval and marks a READY session
+UNHEALTHY when its process exits unexpectedly. The snapshot contains only
+component IDs, lifecycle state, liveness and aggregate counts. It deliberately
+omits PIDs, executable paths, arguments, environment values, stderr and
+protocol payloads.
+
+This health view is diagnostic, not a restart or retry policy. The adapter does
+not restart a worker automatically, replay an invocation, or change the
+component catalog after startup. Hosts should treat an unhealthy worker as a
+degraded runtime and apply their explicit operator policy. The monitor is
+stopped before graceful worker draining begins.
+
 ## Build
 
 The adapter requires the `wayang-worker-process` artifact from `andalus-ai/wayang-core`. The CI workflow checks out the current worker transport branch and installs its modules before building this opt-in profile:
