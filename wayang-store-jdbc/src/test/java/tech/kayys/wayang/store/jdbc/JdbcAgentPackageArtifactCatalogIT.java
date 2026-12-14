@@ -368,6 +368,58 @@ class JdbcAgentPackageArtifactCatalogIT {
     }
 
     @Test
+    void livePublicationReservationCanBeRenewedWithoutChangingItsFence() throws Exception {
+        String url = System.getenv("WAYANG_TEST_JDBC_URL");
+        if (url == null || url.isBlank()) return;
+        var dataSource = new JdbcWaitRegistryIT.DriverManagerDataSource(url);
+        JdbcSchema.apply(dataSource);
+        AgentPackageArtifactCatalog catalog = new JdbcAgentPackageArtifactCatalog(dataSource);
+        String suffix = UUID.randomUUID().toString();
+        String digest = "5".repeat(64);
+        var artifact = new AgentPackageArtifactCatalog.ArtifactReference(
+                "acme:renew-publish-" + suffix, "1.0.0", digest);
+
+        var original = catalog.reservePublication(artifact, Duration.ofMinutes(1));
+        var renewed = catalog.renewPublication(original, Duration.ofMinutes(4)).orElseThrow();
+        assertEquals(original.reservationToken(), renewed.reservationToken(),
+                "renewal extends the lease but does not rotate the publisher's fencing token");
+        assertTrue(renewed.leaseUntil().isAfter(original.leaseUntil()));
+        assertEquals(artifact, catalog.commitPublication(renewed));
+        assertTrue(catalog.renewPublication(renewed, Duration.ofMinutes(2)).isEmpty(),
+                "a committed reservation cannot be renewed");
+    }
+
+    @Test
+    void expiredPublicationReservationCannotBeRenewed() throws Exception {
+        String url = System.getenv("WAYANG_TEST_JDBC_URL");
+        if (url == null || url.isBlank()) return;
+        var dataSource = new JdbcWaitRegistryIT.DriverManagerDataSource(url);
+        JdbcSchema.apply(dataSource);
+        AgentPackageArtifactCatalog catalog = new JdbcAgentPackageArtifactCatalog(dataSource);
+        String suffix = UUID.randomUUID().toString();
+        String digest = "6".repeat(64);
+        var artifact = new AgentPackageArtifactCatalog.ArtifactReference(
+                "acme:expired-renew-" + suffix, "1.0.0", digest);
+        var reservation = catalog.reservePublication(artifact, Duration.ofMinutes(2));
+
+        try (Connection connection = dataSource.getConnection();
+                PreparedStatement statement = connection.prepareStatement("""
+                        UPDATE wayang_agent_package_digest
+                        SET publication_lease_until_ms = ?
+                        WHERE artifact_sha256 = ?
+                        """)) {
+            statement.setLong(1, Instant.now().minusSeconds(1).toEpochMilli());
+            statement.setString(2, digest);
+            assertEquals(1, statement.executeUpdate());
+        }
+
+        assertTrue(catalog.renewPublication(reservation, Duration.ofMinutes(2)).isEmpty(),
+                "an expired reservation cannot be revived by its former owner");
+        assertFalse(catalog.releasePublication(reservation, "expired"),
+                "an expired token cannot release a newer reservation");
+    }
+
+    @Test
     void publicationReservationCanBeReleasedAfterStorageFailure() throws Exception {
         String url = System.getenv("WAYANG_TEST_JDBC_URL");
         if (url == null || url.isBlank()) return;
