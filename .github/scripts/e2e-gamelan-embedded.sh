@@ -11,7 +11,7 @@ trap '[ -n "$RPID" ] && kill -9 "$RPID" 2>/dev/null; true' EXIT
 
 start_release() {
   ( cd "$WORK" && exec env WAYANG_BIND=127.0.0.1 WAYANG_PORT="$RPORT" WAYANG_DATA_DIR="$DATA" WAYANG_STATE_DIR="$DATA/state" \
-    WAYANG_GAMELAN_INTERNAL_PORT="$GPORT" WAYANG_WAIT_DURABILITY="${WAIT_MODE:-redispatch}" java -jar "$REL_APP/quarkus-run.jar" >>"$WORK/release.log" 2>&1 ) &
+    WAYANG_GAMELAN_INTERNAL_PORT="$GPORT" WAYANG_WAIT_DURABILITY="${WAIT_MODE:-redispatch}" GAMELAN_TENANT_DEFAULT_ID=release java -jar "$REL_APP/quarkus-run.jar" >>"$WORK/release.log" 2>&1 ) &
   RPID=$!
   for _ in $(seq 1 120); do
     [ "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$RPORT/healthz")" = 200 ] && return 0
@@ -33,6 +33,13 @@ for k in sys.argv[1:]:
     d=d.get(k) if isinstance(d,dict) else None
 print("" if d is None else d)' "$@"; }
 R() { curl -s -w '\n%{http_code}' "$@"; }
+# the engine's own record of the run (its REST API listens on loopback only and answers for its default tenant, so that is set to the release's tenant): which node attempts it has seen
+gam() {
+  for ep in "workflow-runs/$RUN" "workflow-runs/$RUN/history" "workflow-runs/$RUN/snapshot"; do
+    out=$(curl -s -w '\n%{http_code}' "http://127.0.0.1:$GPORT/api/v1/$ep"); code=${out##*$'\n'}
+    echo "  ENGINE ($1) ${ep##*/}: HTTP $code $(echo "${out%$'\n'*}" | head -c ${2:-1500})"
+  done
+}
 
 echo "== 1. the one process, data directory $DATA, wait mode ${WAIT_MODE:-redispatch}"
 start_release || fail "the release did not start"
@@ -57,11 +64,13 @@ TOKEN0=$(echo "$st" | python3 -c 'import sys,json
 d=json.load(sys.stdin); w=d.get("waiting") or []
 print(w[0].get("token","") if w and isinstance(w[0],dict) else "")' 2>/dev/null)
 echo "  OBSERVED: ticket before the crash: ${TOKEN0:+present}${TOKEN0:-none}"
+gam "before the crash"
 echo "== 3. kill -9, start again on the same data directory"
 kill -9 "$RPID" 2>/dev/null; wait "$RPID" 2>/dev/null; RPID=""
 echo "  OBSERVED: files under the data directory: $(find "$DATA" -type f | wc -l)"
 start_release || fail "the release did not restart"
 ready 90 && echo "  OBSERVED: ready again" || fail "not ready again after the restart"
+gam "right after the restart"
 st=$(curl -s "http://127.0.0.1:$RPORT/v1/runs/$RUN"); echo "  OBSERVED: run after restart: $(echo "$st" | head -c 600)"
 # The parked wait lived in the old process, so the task has to be handed out again by the engine's recovery. Give it time, and say how long it took.
 if [ "${WAIT_MODE:-redispatch}" = native ]; then
@@ -102,4 +111,5 @@ done
 echo "  complete: HTTP $code after $((SECONDS - T1))s and $tries attempt(s) (codes seen:$codes) $(echo "${out%$'\n'*}" | head -c 300)"
 for _ in $(seq 1 30); do s=$(curl -s "http://127.0.0.1:$RPORT/v1/runs/$RUN" | jget status); case "$s" in COMPLETED|completed|DONE) break;; esac; sleep 1; done
 echo "  OBSERVED: final status: $s"
+gam "at the end"
 case "$s" in COMPLETED|completed|DONE) echo "RESULT: one process; the run survived kill -9 and completed";; *) fail "run did not complete (status: $s)";; esac
