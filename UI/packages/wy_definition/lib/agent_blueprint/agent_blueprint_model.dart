@@ -18,6 +18,8 @@ class AgentBlueprintNode {
     this.systemPrompt = '',
     this.inputTemplate = '',
     this.modelIdentifier = '',
+    this.runtimeMaxSteps,
+    this.runtimeTimeoutSeconds,
   });
 
   final String id;
@@ -35,6 +37,8 @@ class AgentBlueprintNode {
   final String systemPrompt;
   final String inputTemplate;
   final String modelIdentifier;
+  final Object? runtimeMaxSteps;
+  final Object? runtimeTimeoutSeconds;
 }
 
 enum AgentBlueprintZone {
@@ -128,15 +132,17 @@ List<AgentBlueprintNode> agentBlueprintNodes(Map<String, dynamic> document) {
     }
   }
 
-  if (document['maxSteps'] != null || document['timeoutSeconds'] != null) {
-    nodes.add(const AgentBlueprintNode(
-      id: 'runtime',
-      title: 'Execution limits',
-      description: 'Optional runtime limits',
-      zone: AgentBlueprintZone.trust,
-      kind: AgentBlueprintNodeKind.runtime,
-    ));
-  }
+  nodes.add(AgentBlueprintNode(
+    id: 'runtime',
+    title: 'Execution limits',
+    description: document['maxSteps'] == null && document['timeoutSeconds'] == null
+        ? 'Runtime defaults · no explicit limits'
+        : 'Explicit execution limits configured',
+    zone: AgentBlueprintZone.trust,
+    kind: AgentBlueprintNodeKind.runtime,
+    runtimeMaxSteps: document['maxSteps'],
+    runtimeTimeoutSeconds: document['timeoutSeconds'],
+  ));
   return List.unmodifiable(nodes);
 }
 
