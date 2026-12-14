@@ -67,8 +67,14 @@ public final class WorkerProcessExecutorManager implements AutoCloseable {
             for (WorkerProcessExecutorDefinition definition : requested) {
                 WorkerProcessComponentBinding binding = definition.componentBinding();
                 WorkerProcessConfiguration configuration = definition.processConfiguration();
-                WorkerProcessComponentExecutor executor =
-                        WorkerProcessComponentExecutor.start(configuration, binding, events);
+                WorkerProcessComponentExecutor executor;
+                try {
+                    executor = WorkerProcessComponentExecutor.start(configuration, binding, events);
+                } catch (IOException | InterruptedException | RuntimeException failure) {
+                    events.publish(tech.kayys.wayang.runtime.RuntimeLifecycleEvent.Type.COMPONENT_START_FAILED,
+                            binding.componentId(), "START_FAILED", "WORKER_START_FAILED");
+                    throw failure;
+                }
                 started.add(executor);
                 bindings.add(new ComponentExecutorCatalog.ComponentExecutorBinding(
                         binding.componentId(), binding.componentVersion(), executor));
