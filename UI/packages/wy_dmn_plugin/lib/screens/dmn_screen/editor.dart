@@ -1,9 +1,8 @@
 part of '../dmn_screen.dart';
 
 class _DecisionTableEditor extends ConsumerWidget {
-  const _DecisionTableEditor({required this.tableId, required this.allTables});
+  const _DecisionTableEditor({required this.tableId});
   final String tableId;
-  final List<DefinitionSummary> allTables;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -12,8 +11,10 @@ class _DecisionTableEditor extends ConsumerWidget {
 
     if (editorState.loading) return const LoadingView();
     if (editorState.table == null) {
-      return ErrorView(
-        message: editorState.error ?? 'This decision cannot be shown.',
+      return WdsEmptyState(
+        icon: Icons.error_outline_rounded,
+        title: 'Decision table unavailable',
+        description: editorState.error ?? 'This decision cannot be shown.',
       );
     }
     final table = editorState.table!;
