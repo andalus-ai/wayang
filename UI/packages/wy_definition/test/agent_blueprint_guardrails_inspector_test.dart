@@ -50,7 +50,7 @@ void main() {
 
     expect(appliedMaxOutputChars, '2400');
     expect(appliedRedact, ['email', 'phone']);
-    expect(blockedTerms, 'internal only\nprivate');
+    expect(appliedBlockedTerms, 'internal only\nprivate');
   });
 
   testWidgets('does not apply invalid output limits', (tester) async {
