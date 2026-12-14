@@ -19,6 +19,7 @@ import tech.kayys.wayang.worker.process.protocol.WorkerProcessInvocationResult;
 import tech.kayys.wayang.worker.process.protocol.WorkerProcessInvoker;
 import tech.kayys.wayang.worker.process.protocol.WorkerProcessProtocolException;
 import tech.kayys.wayang.worker.process.session.WorkerProcessSession;
+import tech.kayys.wayang.worker.process.session.WorkerProcessSessionState;
 
 /**
  * ComponentExecutor adapter for one operator-selected local worker implementation.
@@ -132,7 +133,7 @@ public final class WorkerProcessComponentExecutor implements ComponentExecutor, 
         }
     }
 
-    /** Performs protocol-level DRAIN/DRAINED before bounded process cleanup. */
+    String componentId() {\n        return binding.componentId();\n    }\n\n    Health health() {\n        boolean alive = session.isAlive();\n        WorkerProcessSessionState state = session.state();\n        if (!alive && (state == WorkerProcessSessionState.READY\n                || state == WorkerProcessSessionState.STARTING)) {\n            session.markUnhealthy();\n            state = session.state();\n        }\n        return new Health(state.name(), alive, alive && state == WorkerProcessSessionState.READY);\n    }\n\n    record Health(String state, boolean processAlive, boolean healthy) {\n    }\n\n    /** Performs protocol-level DRAIN/DRAINED before bounded process cleanup. */
     public WorkerProcessDrainResult drain() throws IOException, InterruptedException {
         return new WorkerProcessDrainCoordinator().drain(session, session.drainTimeout());
     }
