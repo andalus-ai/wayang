@@ -96,6 +96,7 @@ public final class WorkerProcessExecutorManager implements AutoCloseable {
         if (!closed.compareAndSet(false, true)) {
             return;
         }
+        healthMonitor.close();
         IOException aggregate = null;
         boolean interrupted = Thread.interrupted();
         for (int index = executors.size() - 1; index >= 0; index--) {
