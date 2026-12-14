@@ -20,7 +20,7 @@ class StudioBpmnLifecycleAdapter implements BpmnLifecyclePort {
     final diagram = BpmnDiagram(
       id: IdGen.next('process'),
       name: name,
-      projectId: projectId,
+      projectId: projectId ?? source.projectId,
     );
     return _save(diagram);
   }
