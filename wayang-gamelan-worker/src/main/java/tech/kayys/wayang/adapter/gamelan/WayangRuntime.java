@@ -26,6 +26,7 @@ public class WayangRuntime {
     private volatile NodeRunner runner;
     private volatile WaitRegistry registry;
     private final PendingWaits waits = new PendingWaits();
+    private volatile NativeWaits nativeWaits; // set when the engine holds the waits (WAYANG_WAIT_DURABILITY=native)
 
     public NodeRunner runner() {
         NodeRunner r = runner;
@@ -51,6 +52,19 @@ public class WayangRuntime {
     }
 
     /**
+     * Switches to waits held by the engine: the executors report a waiting node and return, and a finished wait is a signal through
+     * {@code signaller}. Call once, before the first run.
+     */
+    public void useNativeWaits(tech.kayys.wayang.runtime.WaitContexts contexts, WaitSignaller signaller) {
+        this.nativeWaits = new NativeWaits(registry(), contexts, signaller, this::runner);
+    }
+
+    /** Null unless the engine holds the waits. */
+    NativeWaits nativeWaits() {
+        return nativeWaits;
+    }
+
+    /**
      * Completes a parked human task / timer / message-catch node.
      *
      * @return false when the token is unknown to this JVM
@@ -60,7 +74,8 @@ public class WayangRuntime {
         // Complete first, forget second: if this JVM lost the parked call (restart), the ticket
         // stays registered so the re-dispatched node re-attaches to it and can be completed again.
         if (!waits.complete(token, outputs == null ? Map.of() : outputs)) {
-            return false;
+            NativeWaits nw = nativeWaits;
+            return nw != null && nw.complete(token, outputs == null ? Map.of() : outputs);
         }
         registry.take(token);
         return true;
@@ -70,10 +85,24 @@ public class WayangRuntime {
     public boolean cancelWait(String token, String reason) {
         runner();
         if (!waits.cancel(token, new IllegalStateException(reason))) {
-            return false;
+            NativeWaits nw = nativeWaits;
+            return nw != null && nw.cancel(token, reason);
         }
         registry.take(token);
         return true;
+    }
+
+    /**
+     * The run behind this wait is being cancelled. A parked wait is failed, as {@link #cancelWait} does; a wait the engine holds is only
+     * forgotten, because the engine cancels the run itself and failing the node first would end the run as failed instead.
+     */
+    public boolean abandonWait(String token, String reason) {
+        runner();
+        NativeWaits nw = nativeWaits;
+        if (nw != null && nw.discard(token)) {
+            return true;
+        }
+        return cancelWait(token, reason);
     }
 
     /** Fires due timers; call from a scheduler (e.g. every few seconds). @return timers fired */

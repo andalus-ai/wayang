@@ -51,6 +51,18 @@ public abstract class WayangNodeExecutor extends AbstractWorkflowExecutor {
             return Uni.createFrom().item(failure(task, f.retryable() ? "WAYANG_RETRYABLE" : "WAYANG_FAILED", f.error()));
         }
         NodeOutcome.Waiting w = (NodeOutcome.Waiting) outcome;
+        NativeWaits nativeWaits = runtime.nativeWaits();
+        if (nativeWaits != null) {
+            // the engine holds this wait: keep what is needed to finish it later, report the node as waiting, and return
+            try {
+                nativeWaits.park(w.ticket().token(), new tech.kayys.wayang.runtime.WaitContexts.Context(task.nodeId().value(),
+                        task.attempt(), task.nodeConfiguration(), vars));
+            } catch (RuntimeException e) {
+                // a wait that nothing could finish after a restart must not start: say why, without the variables
+                return Uni.createFrom().item(failure(task, "WAYANG_FAILED", e.getMessage()));
+            }
+            return Uni.createFrom().item(SimpleNodeExecutionResult.waiting(task.runId(), task.nodeId(), task.attempt(), task.token()));
+        }
         return Uni.createFrom().emitter(emitter -> runtime.waits().park(w.ticket().token(),
                 new PendingWaits.Pending(node, vars, emitter, outputs -> {
                     NodeOutcome resumed = runtime.runner().resume(node, vars, outputs);

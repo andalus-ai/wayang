@@ -9,16 +9,19 @@ import java.util.Locale;
  * <ul>
  * <li>{@link #REDISPATCH} (default): the engine hands the node out again at start, the node runs again and recreates its wait. Simple and needs no
  * extra state; with a durable wait registry (<code>WAYANG_STATE_DIR</code>) the person keeps the <em>same ticket and token</em>, otherwise gets a new one; anything the node did before it parked runs again (at-least-once).</li>
+ * <li>{@link #NATIVE}: the executor reports the node as waiting and returns at once; the engine keeps the node as waiting, the ticket and what is
+ * needed to finish the node are kept in <code>WAYANG_STATE_DIR</code>, and finishing the wait is a signal to the engine. After a restart the person keeps the same
+ * ticket and token <em>and the node does not run again</em>, so nothing it did before waiting repeats. Needs <code>WAYANG_STATE_DIR</code>; embedded releases only.</li>
  * <li>{@link #NONE}: nothing is done. A run that was waiting stays {@code RUNNING} without a ticket after a restart until someone cancels it.
  * For releases whose processes never wait, or that handle it themselves.</li>
  * </ul>
  *
- * Not built yet, deliberately refused instead of silently ignored: {@code tickets} (Wayang persists each ticket and completes the original task, the
- * token survives a restart) and {@code native} (the executor returns a WAITING result and a ticket completes as a signal on the run, so Gamelan owns
- * the wait). See docs/architecture/DEPLOYMENT-MODES.md.
+ * Not built yet, deliberately refused instead of silently ignored: {@code tickets} (the same as {@code native} on an engine that has no node-level
+ * wait). See docs/architecture/DEPLOYMENT-MODES.md.
  */
 public enum WaitDurability {
     REDISPATCH,
+    NATIVE,
     NONE;
 
     public static final String ENV = "WAYANG_WAIT_DURABILITY";
@@ -34,11 +37,12 @@ public enum WaitDurability {
                 return REDISPATCH;
             case "none":
                 return NONE;
-            case "tickets":
             case "native":
-                throw new IllegalStateException(ENV + " mode '" + v + "' is planned but not implemented yet; use redispatch or none");
+                return NATIVE;
+            case "tickets":
+                throw new IllegalStateException(ENV + " mode 'tickets' is planned but not implemented yet; use redispatch, native or none");
             default:
-                throw new IllegalStateException(ENV + " must be redispatch or none");
+                throw new IllegalStateException(ENV + " must be redispatch, native or none");
         }
     }
 }

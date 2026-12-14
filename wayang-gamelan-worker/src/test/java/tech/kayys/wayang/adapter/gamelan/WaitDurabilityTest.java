@@ -22,11 +22,15 @@ class WaitDurabilityTest {
     }
 
     @Test
-    void plannedModesAreRefusedNotIgnored() {
-        for (String planned : new String[] { "tickets", "native" }) {
-            IllegalStateException e = assertThrows(IllegalStateException.class, () -> WaitDurability.parse(planned));
-            assertTrue(e.getMessage().contains(WaitDurability.ENV) && e.getMessage().contains("not implemented"));
-        }
+    void nativeIsAChoice() {
+        assertEquals(WaitDurability.NATIVE, WaitDurability.parse("native"));
+        assertEquals(WaitDurability.NATIVE, WaitDurability.parse(" Native "));
+    }
+
+    @Test
+    void aPlannedModeIsRefusedNotIgnored() {
+        IllegalStateException e = assertThrows(IllegalStateException.class, () -> WaitDurability.parse("tickets"));
+        assertTrue(e.getMessage().contains(WaitDurability.ENV) && e.getMessage().contains("not implemented"));
     }
 
     @Test

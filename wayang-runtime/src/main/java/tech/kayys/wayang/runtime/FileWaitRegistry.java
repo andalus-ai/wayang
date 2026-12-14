@@ -1,13 +1,8 @@
 package tech.kayys.wayang.runtime;
 
 import java.io.IOException;
-import java.nio.channels.FileChannel;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
-import java.nio.file.StandardOpenOption;
-import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -17,7 +12,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 
-import tech.kayys.wayang.runtime.json.Json;
 
 /**
  * A {@link WaitRegistry} that keeps its tickets in one file, so a restarted process finds the same tickets, with the same tokens, and a
@@ -237,25 +231,8 @@ public final class FileWaitRegistry implements WaitRegistry {
         }
         doc.put("buffered", msgs);
 
-        Path tmp = file.resolveSibling(FILE + ".tmp");
         try {
-            byte[] bytes = Json.write(doc).getBytes(StandardCharsets.UTF_8);
-            try {
-                Files.deleteIfExists(tmp);
-                try {
-                    Files.createFile(tmp, java.nio.file.attribute.PosixFilePermissions
-                            .asFileAttribute(PosixFilePermissions.fromString("rw-------")));
-                } catch (UnsupportedOperationException notPosix) {
-                    Files.createFile(tmp);
-                }
-                try (FileChannel ch = FileChannel.open(tmp, StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING)) {
-                    ch.write(java.nio.ByteBuffer.wrap(bytes));
-                    ch.force(true);
-                }
-                Files.move(tmp, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-            } finally {
-                Files.deleteIfExists(tmp);
-            }
+            AtomicJsonFile.write(file, doc);
         } catch (IOException e) {
             // the message names the file, never its content
             throw new IllegalStateException("Cannot save the wait registry " + file, e);
@@ -264,12 +241,12 @@ public final class FileWaitRegistry implements WaitRegistry {
 
     @SuppressWarnings("unchecked")
     private void load() {
-        if (!Files.exists(file)) {
-            return;
-        }
         String problem = "Cannot read the wait registry " + file + ": move it away to start with no pending waits, or restore it";
         try {
-            Object parsed = Json.read(Files.readString(file, StandardCharsets.UTF_8));
+            Object parsed = AtomicJsonFile.read(file);
+            if (parsed == null) {
+                return; // no file yet: nothing is waiting
+            }
             if (!(parsed instanceof Map<?, ?> doc)) {
                 throw new IllegalStateException(problem);
             }
