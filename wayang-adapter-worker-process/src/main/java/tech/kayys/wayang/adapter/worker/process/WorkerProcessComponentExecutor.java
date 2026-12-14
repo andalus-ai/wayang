@@ -133,7 +133,25 @@ public final class WorkerProcessComponentExecutor implements ComponentExecutor, 
         }
     }
 
-    String componentId() {\n        return binding.componentId();\n    }\n\n    Health health() {\n        boolean alive = session.isAlive();\n        WorkerProcessSessionState state = session.state();\n        if (!alive && (state == WorkerProcessSessionState.READY\n                || state == WorkerProcessSessionState.STARTING)) {\n            session.markUnhealthy();\n            state = session.state();\n        }\n        return new Health(state.name(), alive, alive && state == WorkerProcessSessionState.READY);\n    }\n\n    record Health(String state, boolean processAlive, boolean healthy) {\n    }\n\n    /** Performs protocol-level DRAIN/DRAINED before bounded process cleanup. */
+    String componentId() {
+        return binding.componentId();
+    }
+
+    Health health() {
+        boolean alive = session.isAlive();
+        WorkerProcessSessionState state = session.state();
+        if (!alive && (state == WorkerProcessSessionState.READY
+                || state == WorkerProcessSessionState.STARTING)) {
+            session.markUnhealthy();
+            state = session.state();
+        }
+        return new Health(state.name(), alive, alive && state == WorkerProcessSessionState.READY);
+    }
+
+    record Health(String state, boolean processAlive, boolean healthy) {
+    }
+
+    /** Performs protocol-level DRAIN/DRAINED before bounded process cleanup. */
     public WorkerProcessDrainResult drain() throws IOException, InterruptedException {
         return new WorkerProcessDrainCoordinator().drain(session, session.drainTimeout());
     }
