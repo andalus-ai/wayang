@@ -86,6 +86,10 @@ public final class WorkerProcessComponentExecutor implements ComponentExecutor, 
             return new ComponentExecutionResult.Rejected("COMPONENT_VERSION_MISMATCH",
                     "Worker executor version does not match the resolved component version");
         }
+        if (!health().healthy()) {
+            return new ComponentExecutionResult.Failed(
+                    "Worker process is unavailable; new invocation was not dispatched", false);
+        }
 
         Map<String, Object> projected = new LinkedHashMap<>();
         for (String name : binding.allowedInputNames()) {
