@@ -10,6 +10,7 @@ import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import tech.kayys.wayang.runtime.ComponentExecutorCatalog;
+import tech.kayys.wayang.runtime.RuntimeEventListener;
 import tech.kayys.wayang.worker.process.protocol.WorkerProcessDrainResult;
 import tech.kayys.wayang.worker.process.launch.WorkerProcessConfiguration;
 
@@ -32,11 +33,20 @@ public final class WorkerProcessExecutorManager implements AutoCloseable {
         this.healthMonitor = new WorkerProcessHealthMonitor(this.executors);
     }
 
-    /** Starts and handshakes all configured workers before exposing bindings. */
+    /** Starts workers with no lifecycle observer. */
     public static WorkerProcessExecutorManager start(
             Collection<WorkerProcessExecutorDefinition> definitions)
             throws IOException, InterruptedException {
+        return start(definitions, RuntimeEventListener.NOOP);
+    }
+
+    /** Starts and handshakes all configured workers before exposing bindings. */
+    public static WorkerProcessExecutorManager start(
+            Collection<WorkerProcessExecutorDefinition> definitions,
+            RuntimeEventListener listener)
+            throws IOException, InterruptedException {
         Objects.requireNonNull(definitions, "definitions");
+        WorkerRuntimeEventPublisher events = new WorkerRuntimeEventPublisher(listener);
         List<WorkerProcessExecutorDefinition> requested = List.copyOf(definitions);
         if (requested.size() > MAX_WORKERS) {
             throw new IllegalArgumentException("Worker process count exceeds " + MAX_WORKERS);
@@ -58,7 +68,7 @@ public final class WorkerProcessExecutorManager implements AutoCloseable {
                 WorkerProcessComponentBinding binding = definition.componentBinding();
                 WorkerProcessConfiguration configuration = definition.processConfiguration();
                 WorkerProcessComponentExecutor executor =
-                        WorkerProcessComponentExecutor.start(configuration, binding);
+                        WorkerProcessComponentExecutor.start(configuration, binding, events);
                 started.add(executor);
                 bindings.add(new ComponentExecutorCatalog.ComponentExecutorBinding(
                         binding.componentId(), binding.componentVersion(), executor));
