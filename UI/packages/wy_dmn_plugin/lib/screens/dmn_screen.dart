@@ -7,12 +7,11 @@ import '../../../wds_dmn/core/theme.dart';
 import '../../../wds_dmn/core/unsaved_edits.dart';
 import '../../../wds_dmn/core/widgets.dart';
 import '../../../wds_dmn/design_system/wds.dart';
-import '../../../wds_dmn/data/api_client.dart';
-import '../../../wds_dmn/data/dmn_csv.dart';
-import '../../../wds_dmn/models/dmn.dart';
-import '../../../wds_dmn/models/wayang.dart';
-import '../../../wds_dmn/providers/app_providers.dart';
-import '../../../wds_dmn/providers/dmn_provider.dart';
+import '../dmn.dart';
+import '../dmn_evaluation.dart';
+import 'package:wy_schema/wy_schema.dart';
+import '../provider/dmn_provider.dart';
+import '../provider/dmn_evaluation_provider.dart';
 
 class DmnScreen extends ConsumerWidget {
   const DmnScreen({super.key});
