@@ -69,3 +69,14 @@ This is a structural extraction only. The screen still imports the legacy WDS DM
 providers, and UI helpers; it does not yet consume the new plugin-owned catalog and
 repository providers. The extraction intentionally preserves private widget visibility
 within one Dart library and avoids widening the public package API prematurely.
+
+
+## Evaluation boundary
+
+The server-side decision test panel now calls `DmnEvaluationPort` through
+`dmnEvaluationPortProvider`. The plugin owns the contract and stable
+`DmnEvaluationException`; Studio owns `StudioDmnEvaluationAdapter`, which
+maps the operation to `WayangRepository.testTable` and translates transport
+errors. The evaluation API remains separate from catalog and persistence
+contracts, so the DMN package does not need to know the Studio repository or
+HTTP exception type.
