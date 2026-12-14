@@ -80,6 +80,12 @@ component IDs, lifecycle state, liveness and aggregate counts. It deliberately
 omits PIDs, executable paths, arguments, environment values, stderr and
 protocol payloads.
 
+Before constructing and dispatching an invocation, the adapter checks
+that the worker session is still READY and its process is alive. If not, the
+executor returns a non-retryable failed result and does not send the request
+to the worker. A process can still exit in the small interval after admission;
+that outcome remains an unknown transport result and is never replayed here.
+
 This health view is diagnostic, not a restart or retry policy. The adapter does
 not restart a worker automatically, replay an invocation, or change the
 component catalog after startup. Hosts should treat an unhealthy worker as a
