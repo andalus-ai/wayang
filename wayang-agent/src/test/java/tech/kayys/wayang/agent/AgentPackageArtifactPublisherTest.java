@@ -15,6 +15,9 @@ import java.util.Base64;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
@@ -72,6 +75,52 @@ class AgentPackageArtifactPublisherTest {
         assertTrue(catalog.events.isEmpty());
     }
 
+
+    @Test
+    void renewsReservationDuringSlowStorageUsingCallerManagedScheduler() throws Exception {
+        Fixture fixture = fixture();
+        FakeCatalog catalog = new FakeCatalog();
+        FakeStore store = new FakeStore(catalog.events);
+        store.awaitRenewal = catalog.renewalObserved;
+        var scheduler = Executors.newSingleThreadScheduledExecutor();
+        try {
+            AgentPackageArtifactPublisher publisher = new AgentPackageArtifactPublisher(
+                    store, catalog, Duration.ofMillis(300), scheduler);
+
+            var result = publisher.publish(fixture.verified(), fixture.archive());
+
+            assertEquals(fixture.verified().archiveSha256(), result.sha256());
+            assertTrue(catalog.events.contains("renew"));
+            assertTrue(catalog.visible);
+            assertFalse(scheduler.isShutdown(), "publisher must not shut down the runtime-owned scheduler");
+        } finally {
+            scheduler.shutdownNow();
+        }
+    }
+
+    @Test
+    void doesNotCommitWhenReservationRenewalIsRejectedDuringStorage() throws Exception {
+        Fixture fixture = fixture();
+        FakeCatalog catalog = new FakeCatalog();
+        catalog.rejectRenewal = true;
+        FakeStore store = new FakeStore(catalog.events);
+        store.awaitRenewal = catalog.renewalObserved;
+        var scheduler = Executors.newSingleThreadScheduledExecutor();
+        try {
+            AgentPackageArtifactPublisher publisher = new AgentPackageArtifactPublisher(
+                    store, catalog, Duration.ofMillis(300), scheduler);
+
+            assertThrows(IllegalStateException.class,
+                    () -> publisher.publish(fixture.verified(), fixture.archive()));
+
+            assertTrue(catalog.events.contains("renew"));
+            assertFalse(catalog.events.contains("commit"));
+            assertFalse(catalog.visible);
+        } finally {
+            scheduler.shutdownNow();
+        }
+    }
+
     private static Fixture fixture() throws Exception {
         KeyPair pair = KeyPairGenerator.getInstance("Ed25519").generateKeyPair();
         byte[] archive = archive(MANIFEST.getBytes(StandardCharsets.UTF_8));
@@ -113,6 +162,8 @@ class AgentPackageArtifactPublisherTest {
         private final java.util.ArrayList<String> events = new java.util.ArrayList<>();
         private boolean visible;
         private PublicationReservation reservation;
+        private final CountDownLatch renewalObserved = new CountDownLatch(1);
+        private boolean rejectRenewal;
 
         @Override public PublicationReservation reservePublication(ArtifactReference artifact, Duration lease) {
             events.add("reserve");
@@ -120,13 +171,13 @@ class AgentPackageArtifactPublisherTest {
             return reservation;
         }
         @Override public ArtifactReference commitPublication(PublicationReservation value) {
-            assertSame(reservation, value);
+            assertEquals(reservation.reservationToken(), value.reservationToken());
             events.add("commit");
             visible = true;
             return value.artifact();
         }
         @Override public boolean releasePublication(PublicationReservation value, String diagnostic) {
-            assertSame(reservation, value);
+            assertEquals(reservation.reservationToken(), value.reservationToken());
             events.add("release");
             return true;
         }
@@ -144,9 +195,20 @@ class AgentPackageArtifactPublisherTest {
         private byte[] bytes;
         private String digest;
         private boolean omitReadBack;
+        private CountDownLatch awaitRenewal;
         private FakeStore(List<String> events) { this.events = events; }
         @Override public ArtifactReference put(AgentPackageArtifactVerifier.VerifiedArtifact verified, byte[] archive) {
             events.add("put");
+            if (awaitRenewal != null) {
+                try {
+                    if (!awaitRenewal.await(5, TimeUnit.SECONDS)) {
+                        throw new IllegalStateException("Timed out waiting for publication lease renewal");
+                    }
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    throw new IllegalStateException("Interrupted while waiting for publication renewal", e);
+                }
+            }
             bytes = archive.clone();
             digest = verified.archiveSha256();
             return new ArtifactReference(verified.agentPackage().metadata().id(),
