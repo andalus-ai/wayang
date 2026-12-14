@@ -5,20 +5,27 @@ import 'package:wy_feedback_plugin/feedback/feedback_host.dart';
 import 'package:wy_internal_plugin/channels/channels_host.dart';
 import 'package:wy_agent_plugin/mcp/mcp_host.dart';
 import 'package:wy_bpmn_plugin/provider/bpmn_repository_provider.dart';
+import 'package:wy_bpmn_plugin/provider/bpmn_catalog_provider.dart';
 import 'package:wy_bpmn_plugin/provider/bpmn_debug_provider.dart';
 import 'package:wy_bpmn_plugin/bpmn_node_test.dart';
 import 'package:wy_bpmn_plugin/bpmn_openapi.dart';
 import 'package:wy_bpmn_plugin/bpmn_soap.dart';
 import 'package:wy_dmn_plugin/provider/dmn_repository_provider.dart';
+import 'package:wy_dmn_plugin/provider/dmn_catalog_provider.dart';
+import 'package:wy_dmn_plugin/provider/dmn_evaluation_provider.dart';
 
 import 'features/channels/studio_channels_host.dart';
 import 'features/feedback/studio_feedback_host.dart';
 import 'features/mcp/studio_mcp_host.dart';
 import 'features/studio/studio_bpmn_repository_adapter.dart';
+import 'features/studio/studio_bpmn_catalog_adapter.dart';
 import 'features/studio/studio_bpmn_debug_adapter.dart';
 import 'features/studio/studio_bpmn_node_test_adapter.dart';
 import 'features/studio/studio_bpmn_discovery_adapters.dart';
 import 'features/studio/studio_dmn_repository_adapter.dart';
+import 'features/studio/studio_dmn_catalog_adapter.dart';
+import 'features/studio/studio_dmn_evaluation_adapter.dart';
+import 'features/projects/provider/project_provider.dart';
 import 'providers/api_config_provider.dart';
 import 'providers/repository_provider.dart';
 
@@ -43,6 +50,12 @@ studioHostOverrides({
       mcpHostProvider.overrideWith(
         (providerRef) => StudioMcpHost(providerRef),
       ),
+      bpmnCatalogPortProvider.overrideWith(
+        (providerRef) => StudioBpmnCatalogAdapter(
+          providerRef.watch(repositoryProvider),
+          projectId: providerRef.watch(activeProjectIdProvider),
+        ),
+      ),
       bpmnRepositoryPortProvider.overrideWith(
         (providerRef) => StudioBpmnRepositoryAdapter(
           providerRef.watch(repositoryProvider),
@@ -66,6 +79,17 @@ studioHostOverrides({
       ),
       bpmnSoapDiscoveryPortProvider.overrideWith(
         (providerRef) => StudioBpmnSoapDiscoveryAdapter(
+          providerRef.watch(repositoryProvider),
+        ),
+      ),
+      dmnCatalogPortProvider.overrideWith(
+        (providerRef) => StudioDmnCatalogAdapter(
+          providerRef.watch(repositoryProvider),
+          projectId: providerRef.watch(activeProjectIdProvider),
+        ),
+      ),
+      dmnEvaluationPortProvider.overrideWith(
+        (providerRef) => StudioDmnEvaluationAdapter(
           providerRef.watch(repositoryProvider),
         ),
       ),

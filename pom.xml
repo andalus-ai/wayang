@@ -52,7 +52,10 @@
         </profile>
         <profile>
             <id>wayang-core</id>
-            <modules><module>wayang-adapter-core</module></modules>
+            <modules>
+                <module>wayang-adapter-core</module>
+                <module>wayang-adapter-worker-process</module>
+            </modules>
         </profile>
     </profiles>
     <properties>

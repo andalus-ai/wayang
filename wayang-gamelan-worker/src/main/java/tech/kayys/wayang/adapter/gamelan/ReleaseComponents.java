@@ -25,6 +25,7 @@ public final class ReleaseComponents implements WayangComponents {
     private final SecretResolver secrets;
     private final ConfigResolver config;
     private final tech.kayys.wayang.agent.ConversationMemory memory;
+    private final tech.kayys.wayang.runtime.WaitRegistry waits;
     private final tech.kayys.wayang.eip.AggregationStore aggregation = new tech.kayys.wayang.eip.AggregationStore.InMemory(10_000);
 
     /** @param invoker null when the release has no agent tasks (agent nodes then fail with a clear error) */
@@ -36,6 +37,18 @@ public final class ReleaseComponents implements WayangComponents {
     /** @param memory what agents remember between runs (for example a file memory in {@code WAYANG_STATE_DIR}); null: in memory */
     public ReleaseComponents(ReleaseDefinitions defs, Map<String, ServiceHandler.Connector> connectors, AgentInvoker invoker,
             SecretResolver secrets, ConfigResolver config, tech.kayys.wayang.agent.ConversationMemory memory) {
+        this(defs, connectors, invoker, secrets, config, memory, null);
+    }
+
+    /**
+     * @param memory what agents remember between runs (for example a file memory in {@code WAYANG_STATE_DIR}); null: in memory
+     * @param waits  where the tickets of waiting nodes (people, timers, messages) are kept: a durable registry lets a restarted release
+     *               hand a person the same ticket and token again; null: in memory, lost with the process
+     */
+    public ReleaseComponents(ReleaseDefinitions defs, Map<String, ServiceHandler.Connector> connectors, AgentInvoker invoker,
+            SecretResolver secrets, ConfigResolver config, tech.kayys.wayang.agent.ConversationMemory memory,
+            tech.kayys.wayang.runtime.WaitRegistry waits) {
+        this.waits = waits != null ? waits : new tech.kayys.wayang.runtime.WaitRegistry.InMemory();
         this.memory = memory != null ? memory : new tech.kayys.wayang.agent.ConversationMemory.InMemory(10_000);
         this.defs = defs;
         Map<String, ServiceHandler.Connector> withExtensions = tech.kayys.wayang.runtime.Extensions.load(tech.kayys.wayang.runtime.Profile.fromEnvironment())
@@ -66,6 +79,11 @@ public final class ReleaseComponents implements WayangComponents {
     @Override
     public tech.kayys.wayang.agent.ConversationMemory conversationMemory() {
         return memory;
+    }
+
+    @Override
+    public tech.kayys.wayang.runtime.WaitRegistry waitRegistry() {
+        return waits;
     }
 
     /** One store for the whole release, so the engine can sweep the groups the runtime fills. */

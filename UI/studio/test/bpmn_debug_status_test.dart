@@ -1,16 +1,16 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wds/wds.dart';
+import 'package:wy_bpmn_plugin/bpmn_debug.dart';
 import 'package:wy_bpmn_plugin/widgets/debug_panel.dart';
-import 'package:wayang_studio/features/runs/core/run_view.dart' show RunStatus;
 
 void main() {
   group('BPMN debug run status tones', () {
-    test('maps every persisted run state explicitly', () {
-      expect(bpmnRunStatusTone(RunStatus.running), WdsBadgeTone.info);
-      expect(bpmnRunStatusTone(RunStatus.waiting), WdsBadgeTone.warning);
-      expect(bpmnRunStatusTone(RunStatus.completed), WdsBadgeTone.success);
-      expect(bpmnRunStatusTone(RunStatus.failed), WdsBadgeTone.danger);
-      expect(bpmnRunStatusTone(RunStatus.cancelled), WdsBadgeTone.neutral);
+    test('maps every plugin-owned run state explicitly', () {
+      expect(bpmnRunStatusTone(BpmnRunStatus.running), WdsBadgeTone.info);
+      expect(bpmnRunStatusTone(BpmnRunStatus.waiting), WdsBadgeTone.warning);
+      expect(bpmnRunStatusTone(BpmnRunStatus.completed), WdsBadgeTone.success);
+      expect(bpmnRunStatusTone(BpmnRunStatus.failed), WdsBadgeTone.danger);
+      expect(bpmnRunStatusTone(BpmnRunStatus.cancelled), WdsBadgeTone.neutral);
     });
   });
 

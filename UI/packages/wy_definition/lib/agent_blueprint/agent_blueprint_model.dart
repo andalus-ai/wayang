@@ -13,6 +13,13 @@ class AgentBlueprintNode {
     this.toolDescription,
     this.needsApproval = false,
     this.toolConfig = const {},
+    this.agentName = '',
+    this.agentPersona = const {},
+    this.systemPrompt = '',
+    this.inputTemplate = '',
+    this.modelIdentifier = '',
+    this.runtimeMaxSteps,
+    this.runtimeTimeoutSeconds,
   });
 
   final String id;
@@ -25,6 +32,13 @@ class AgentBlueprintNode {
   final String? toolDescription;
   final bool needsApproval;
   final Map<String, dynamic> toolConfig;
+  final String agentName;
+  final Map<String, dynamic> agentPersona;
+  final String systemPrompt;
+  final String inputTemplate;
+  final String modelIdentifier;
+  final Object? runtimeMaxSteps;
+  final Object? runtimeTimeoutSeconds;
 }
 
 enum AgentBlueprintZone {
@@ -49,19 +63,26 @@ List<AgentBlueprintNode> agentBlueprintNodes(Map<String, dynamic> document) {
       description: 'Agent identity and behavior',
       zone: AgentBlueprintZone.identity,
       kind: AgentBlueprintNodeKind.agent,
+      agentName: _text(document['name']) ?? '',
+      agentPersona: document['options'] is Map && (document['options'] as Map)['persona'] is Map
+          ? _copyJsonMap((document['options'] as Map)['persona'] as Map)
+          : const {},
+      systemPrompt: document['systemPrompt'] is String ? document['systemPrompt'] as String : '',
+      inputTemplate: document['inputTemplate'] is String ? document['inputTemplate'] as String : '',
     ),
   ];
 
-  final model = _text(document['model']);
-  if (model != null) {
-    nodes.add(AgentBlueprintNode(
-      id: 'model',
-      title: model,
-      description: 'Configured model identifier',
-      zone: AgentBlueprintZone.reasoning,
-      kind: AgentBlueprintNodeKind.model,
-    ));
-  }
+  final model = document['model'] is String ? document['model'] as String : '';
+  nodes.add(AgentBlueprintNode(
+    id: 'model',
+    title: model.trim().isEmpty ? 'Choose a model' : model.trim(),
+    description: model.trim().isEmpty
+        ? 'No legacy model identifier is configured'
+        : 'Legacy model identifier · provider is not inferred',
+    zone: AgentBlueprintZone.reasoning,
+    kind: AgentBlueprintNodeKind.model,
+    modelIdentifier: model,
+  ));
 
   final tools = document['tools'];
   if (tools is List) {
@@ -111,15 +132,17 @@ List<AgentBlueprintNode> agentBlueprintNodes(Map<String, dynamic> document) {
     }
   }
 
-  if (document['maxSteps'] != null || document['timeoutSeconds'] != null) {
-    nodes.add(const AgentBlueprintNode(
-      id: 'runtime',
-      title: 'Execution limits',
-      description: 'Optional runtime limits',
-      zone: AgentBlueprintZone.trust,
-      kind: AgentBlueprintNodeKind.runtime,
-    ));
-  }
+  nodes.add(AgentBlueprintNode(
+    id: 'runtime',
+    title: 'Execution limits',
+    description: document['maxSteps'] == null && document['timeoutSeconds'] == null
+        ? 'Runtime defaults · no explicit limits'
+        : 'Explicit execution limits configured',
+    zone: AgentBlueprintZone.trust,
+    kind: AgentBlueprintNodeKind.runtime,
+    runtimeMaxSteps: document['maxSteps'],
+    runtimeTimeoutSeconds: document['timeoutSeconds'],
+  ));
   return List.unmodifiable(nodes);
 }
 

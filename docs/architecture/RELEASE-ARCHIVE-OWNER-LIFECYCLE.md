@@ -22,7 +22,9 @@ Unknown owner types are never assumed orphaned or retired. They remain in the co
 For the currently supported `release` type, inventory distinguishes:
 - active reference to an existing release;
 - retired reference still intentionally retained;
-- orphaned reference whose immutable release record is absent.
+- orphaned reference whose immutable release record is absent;
+- owner reference whose archive digest has no corresponding ledger-object row (an integrity finding, distinct from an orphaned owner);
+- archive-object row whose stored reference count differs from the independently observed owner-reference rows.
 
 Retirement is an observation, not an automatic reference-release command.
 
@@ -42,7 +44,7 @@ The reconciliation coordinator joins this filesystem report with durable GC clai
 - bytes found for a still-`CLAIMED` row are classified as an interrupted quarantine transition requiring recovery, not as unclaimed garbage;
 - quarantine files without a durable claim are surfaced as unclaimed findings and are never adopted automatically.
 
-A complete scan means the inventory was fully observed; it does not mean every finding is healthy. Any corrupt, missing, unknown, orphaned or interrupted state remains a blocker for future deletion policy.
+References without a ledger-object row and archive-object reference-count drift are reported independently of owner lifecycle classification; a valid owner record must not conceal a broken archive-ledger relationship. A complete scan means the inventory was fully observed; it does not mean every finding is healthy. Any corrupt, missing, unknown, orphaned or interrupted state remains a blocker for future deletion policy.
 
 ## Concurrency and safety
 
@@ -53,3 +55,7 @@ Owner-reference release and legal-hold placement serialize on the same archive-o
 - release retirement and owner-reference release serialize on the immutable release record.
 
 No storage bytes are removed by this lifecycle transition. No scheduler, worker, CLI command, HTTP owner-release endpoint or permanent-delete method is introduced. Unknown owner types remain retained. Quarantined bytes remain retained pending later governance and backend-conformance phases.
+
+## Inventory snapshot consistency
+
+The JDBC ledger inventory runs its object-count and owner-reference queries in one read-only PostgreSQL `REPEATABLE READ` transaction. This prevents concurrent owner-reference changes from appearing in only one half of the inventory report. The scan remains bounded and read-only; it does not repair ledger rows or infer ownership for unknown owner types.

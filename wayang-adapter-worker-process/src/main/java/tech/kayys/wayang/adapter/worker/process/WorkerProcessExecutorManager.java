@@ -23,14 +23,16 @@ public final class WorkerProcessExecutorManager implements AutoCloseable {
     private final List<WorkerProcessComponentExecutor> executors;
     private final List<ComponentExecutorCatalog.ComponentExecutorBinding> bindings;
     private final AtomicBoolean closed = new AtomicBoolean();
+    private final WorkerProcessHealthMonitor healthMonitor;
 
     private WorkerProcessExecutorManager(List<WorkerProcessComponentExecutor> executors,
             List<ComponentExecutorCatalog.ComponentExecutorBinding> bindings) {
         this.executors = List.copyOf(executors);
         this.bindings = List.copyOf(bindings);
+        this.healthMonitor = new WorkerProcessHealthMonitor(this.executors);
     }
 
-    /** Starts and handshakes all configured workers before exposing any bindings. */
+    /** Starts and handshakes all configured workers before exposing bindings. */
     public static WorkerProcessExecutorManager start(
             Collection<WorkerProcessExecutorDefinition> definitions)
             throws IOException, InterruptedException {
@@ -83,6 +85,11 @@ public final class WorkerProcessExecutorManager implements AutoCloseable {
         return executors.size();
     }
 
+    /** Returns a bounded runtime health view; startup readiness is not changed by later failures. */
+    public WorkerProcessHealthSnapshot healthSnapshot() {
+        return healthMonitor.snapshot();
+    }
+
     public boolean isClosed() {
         return closed.get();
     }
@@ -92,6 +99,7 @@ public final class WorkerProcessExecutorManager implements AutoCloseable {
         if (!closed.compareAndSet(false, true)) {
             return;
         }
+        healthMonitor.close();
         IOException aggregate = null;
         boolean interrupted = Thread.interrupted();
         for (int index = executors.size() - 1; index >= 0; index--) {

@@ -1,0 +1,86 @@
+part of '../dmn_screen.dart';
+
+class _DecisionTableEditor extends ConsumerWidget {
+  const _DecisionTableEditor({required this.tableId, required this.allTables});
+  final String tableId;
+  final List<DefinitionSummary> allTables;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final editorState = ref.watch(dmnControllerProvider(tableId));
+    final controller = ref.read(dmnControllerProvider(tableId).notifier);
+
+    if (editorState.loading) return const LoadingView();
+    if (editorState.table == null) {
+      return ErrorView(
+        message: editorState.error ?? 'This decision cannot be shown.',
+      );
+    }
+    final table = editorState.table!;
+    final overlaps = ref.watch(decisionTableOverlapsProvider(table));
+    final filter = ref.watch(dmnRuleFilterProvider(tableId));
+
+    reportUnsaved(ref, 'dmn:$tableId', editorState.dirty);
+
+    void saveDraft() {
+      if (editorState.dirty && !editorState.saving) controller.save();
+    }
+
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.keyS, control: true):
+            saveDraft,
+        const SingleActivator(LogicalKeyboardKey.keyS, meta: true): saveDraft,
+        const SingleActivator(LogicalKeyboardKey.keyZ, control: true):
+            controller.undo,
+        const SingleActivator(LogicalKeyboardKey.keyZ, meta: true):
+            controller.undo,
+        const SingleActivator(LogicalKeyboardKey.keyY, control: true):
+            controller.redo,
+        const SingleActivator(
+          LogicalKeyboardKey.keyZ,
+          control: true,
+          shift: true,
+        ): controller.redo,
+        const SingleActivator(LogicalKeyboardKey.keyZ, meta: true, shift: true):
+            controller.redo,
+      },
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final narrow = constraints.maxWidth < 980;
+          final grid = _DecisionGrid(
+            table: table,
+            controller: controller,
+            dirty: editorState.dirty,
+            saving: editorState.saving,
+            canUndo: editorState.canUndo,
+            canRedo: editorState.canRedo,
+            epoch: editorState.epoch,
+            filter: filter,
+            onFilter: (v) =>
+                ref.read(dmnRuleFilterProvider(tableId).notifier).state = v,
+            overlaps: overlaps,
+            report: editorState.report,
+            publishedVersion: editorState.publishedVersion,
+            error: editorState.error,
+          );
+          final test = _TestPanel(table: table);
+          if (narrow) {
+            return SingleChildScrollView(
+              child: Column(children: [grid, const SizedBox(height: 16), test]),
+            );
+          }
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(flex: 3, child: grid),
+              const SizedBox(width: 16),
+              SizedBox(width: 340, child: test),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+

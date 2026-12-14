@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -13,6 +14,10 @@ import java.security.MessageDigest;
 import java.util.HexFormat;
 import java.util.Optional;
 import java.time.Instant;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
 import org.junit.jupiter.api.Test;
 
@@ -151,6 +156,46 @@ class FileSystemAgentPackageArtifactStoreTest {
         store.delete(permit);
 
         assertFalse(store.get(digest).isPresent());
+    }
+
+
+    @Test
+    void concurrentDeletesAcrossStoreInstancesSerializeOnDigestLock() throws Exception {
+        Path root = Files.createTempDirectory("agent-artifacts");
+        FileSystemAgentPackageArtifactStore first = new FileSystemAgentPackageArtifactStore(root);
+        FileSystemAgentPackageArtifactStore second = new FileSystemAgentPackageArtifactStore(root);
+        byte[] bytes = "concurrent deletion".getBytes(StandardCharsets.UTF_8);
+        String digest = digest(bytes);
+        first.putVerified("acme:concurrent-delete", "1.0.0", digest, bytes);
+        var permit = ArtifactDeletionPermit.fromClaim(new AgentPackageArtifactCatalog.DigestClaim(
+                digest, "concurrent-gc-token", Instant.now().plusSeconds(30), 1));
+        CountDownLatch ready = new CountDownLatch(2);
+        CountDownLatch start = new CountDownLatch(1);
+
+        try (ExecutorService executor = Executors.newFixedThreadPool(2)) {
+            Future<CollectableAgentPackageArtifactStore.DeletionOutcome> left = executor.submit(() -> {
+                ready.countDown();
+                start.await();
+                return first.delete(permit);
+            });
+            Future<CollectableAgentPackageArtifactStore.DeletionOutcome> right = executor.submit(() -> {
+                ready.countDown();
+                start.await();
+                return second.delete(permit);
+            });
+            ready.await();
+            start.countDown();
+
+            var leftOutcome = left.get();
+            var rightOutcome = right.get();
+            assertNotEquals(leftOutcome, rightOutcome);
+            assertTrue(leftOutcome == CollectableAgentPackageArtifactStore.DeletionOutcome.DELETED
+                    || leftOutcome == CollectableAgentPackageArtifactStore.DeletionOutcome.ALREADY_ABSENT);
+            assertTrue(rightOutcome == CollectableAgentPackageArtifactStore.DeletionOutcome.DELETED
+                    || rightOutcome == CollectableAgentPackageArtifactStore.DeletionOutcome.ALREADY_ABSENT);
+        }
+
+        assertTrue(first.get(digest).isEmpty());
     }
 
     private static String digest(byte[] bytes) throws Exception {

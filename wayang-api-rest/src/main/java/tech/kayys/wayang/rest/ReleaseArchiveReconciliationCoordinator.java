@@ -28,6 +28,8 @@ public final class ReleaseArchiveReconciliationCoordinator {
         UNTRACKED_FILESYSTEM_OBJECT_CORRUPT,
         UNEXPECTED_FILESYSTEM_ENTRY,
         ORPHANED_OWNER_REFERENCE,
+        OWNER_REFERENCE_WITHOUT_LEDGER_OBJECT,
+        LEDGER_REFERENCE_COUNT_MISMATCH,
         RETIRED_RELEASE_REFERENCE_RETAINED,
         UNKNOWN_OWNER_REFERENCE,
         INDETERMINATE_LEDGER_OBJECT
@@ -84,8 +86,27 @@ public final class ReleaseArchiveReconciliationCoordinator {
             }
         }
 
+        Map<String, Integer> observedReferenceCounts = new HashMap<>();
+        for (var reference : ledger.references()) {
+            observedReferenceCounts.merge(reference.archiveSha256(), 1, Integer::sum);
+        }
+        for (var object : ledger.objects()) {
+            int observed = observedReferenceCounts.getOrDefault(object.sha256(), 0);
+            if (observed != object.referenceCount()) {
+                findings.add(new Finding(Classification.LEDGER_REFERENCE_COUNT_MISMATCH,
+                        object.sha256(), null, null, null,
+                        "Archive-object reference count is " + object.referenceCount()
+                                + " but the owner-reference snapshot contains " + observed));
+            }
+        }
+
         boolean unknownOwnerTypes = false;
         for (var reference : ledger.references()) {
+            if (!ledgerDigests.contains(reference.archiveSha256())) {
+                findings.add(new Finding(Classification.OWNER_REFERENCE_WITHOUT_LEDGER_OBJECT,
+                        reference.archiveSha256(), reference.ownerType(), reference.ownerId(), null,
+                        "Owner reference points to an archive digest with no ledger-object row"));
+            }
             if (!reference.ownerCheckSupported()) {
                 unknownOwnerTypes = true;
                 findings.add(new Finding(Classification.UNKNOWN_OWNER_REFERENCE, reference.archiveSha256(),
