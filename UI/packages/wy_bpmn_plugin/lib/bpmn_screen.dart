@@ -2,6 +2,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'bpmn_catalog.dart';
+import 'provider/bpmn_catalog_provider.dart';
+
 import '../../wds_bpmn/core/theme.dart';
 import '../../wds_bpmn/core/unsaved_edits.dart';
 import '../../wds_bpmn/core/widgets.dart';
@@ -24,11 +27,11 @@ class BpmnScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final activeId = ref.watch(activeBpmnDiagramIdProvider);
-    final list = ref.watch(bpmnDiagramListProvider);
+    final list = ref.watch(bpmnProcessesProvider);
     final state = ref.watch(bpmnControllerProvider);
 
     // Open the first process when none is picked yet.
-    ref.listen<AsyncValue<List<DefinitionSummary>>>(bpmnDiagramListProvider, (
+    ref.listen<AsyncValue<List<BpmnProcessSummary>>>(bpmnProcessesProvider, (
       _,
       next,
     ) {
@@ -102,7 +105,7 @@ class BpmnScreen extends ConsumerWidget {
                         const LoadingView(label: 'Loading processes…'),
                     error: (e, _) => ErrorView(
                       message: _msg(e),
-                      onRetry: () => ref.invalidate(bpmnDiagramListProvider),
+                      onRetry: () => ref.invalidate(bpmnProcessesProvider),
                     ),
                     data: (_) {
                       if (activeId == null) {
@@ -226,7 +229,7 @@ class _BpmnToolbar extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(bpmnControllerProvider);
     final controller = ref.read(bpmnControllerProvider.notifier);
-    final listAsync = ref.watch(bpmnDiagramListProvider);
+    final listAsync = ref.watch(bpmnProcessesProvider);
     final activeId = ref.watch(activeBpmnDiagramIdProvider);
     final hasOpen = activeId != null && !state.loading;
 
@@ -509,7 +512,7 @@ class _BpmnToolbar extends ConsumerWidget {
     BuildContext context,
     WidgetRef ref,
     String action,
-    List<DefinitionSummary> items,
+    List<BpmnProcessSummary> items,
   ) async {
     final actions = ref.read(bpmnDiagramActionsProvider);
     final current = ref.read(bpmnControllerProvider).diagram;
@@ -553,7 +556,11 @@ class _BpmnToolbar extends ConsumerWidget {
             confirmLabel: 'Delete draft',
             destructive: true,
           );
-          if (confirmed) await actions.deleteDraft(current.id, items);
+          if (confirmed) {
+            await ref.read(bpmnCatalogPortProvider).deleteDraft(current.id);
+            ref.invalidate(bpmnProcessesProvider);
+            ref.read(activeBpmnDiagramIdProvider.notifier).state = null;
+          }
           break;
         case 'export':
           final xml = await ref
