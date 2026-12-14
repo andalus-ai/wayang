@@ -99,4 +99,47 @@ class ComponentRuntimeAssemblyTest {
         assertThrows(IllegalArgumentException.class,
                 () -> ComponentRuntimeAssembly.activate(Profile.FULL, extensions, List.of(COMPONENT)));
     }
+
+    @Test
+    void retainsLifecycleResourcesAndClosesThemInReverseOrder() throws Exception {
+        Extensions extensions = Extensions.of(List.of(extension(true)), Profile.FULL);
+        List<String> closed = new java.util.ArrayList<>();
+        AutoCloseable first = () -> closed.add("first");
+        AutoCloseable second = () -> closed.add("second");
+
+        var runtime = ComponentRuntimeAssembly.activate(Profile.FULL, extensions, List.of(COMPONENT),
+                List.of(), List.of(first, second));
+
+        assertTrue(closed.isEmpty());
+        runtime.close();
+        assertEquals(List.of("second", "first"), closed);
+    }
+
+    @Test
+    void closesLifecycleResourcesWhenCatalogActivationFails() {
+        Extensions extensions = Extensions.of(List.of(extension(true)), Profile.FULL);
+        java.util.concurrent.atomic.AtomicBoolean closed = new java.util.concurrent.atomic.AtomicBoolean();
+
+        assertThrows(RuntimeException.class, () -> ComponentRuntimeAssembly.activate(
+                Profile.FULL, extensions, List.of("missing.component"),
+                List.of(), List.of(() -> closed.set(true))));
+
+        assertTrue(closed.get());
+    }
+
+    @Test
+    void continuesClosingResourcesAfterOneCloseFailure() {
+        List<String> closed = new java.util.ArrayList<>();
+        AutoCloseable first = () -> closed.add("first");
+        AutoCloseable failing = () -> { throw new IllegalStateException("close failed"); };
+        AutoCloseable last = () -> closed.add("last");
+        var runtime = ComponentRuntimeAssembly.activate(Profile.FULL,
+                Extensions.of(List.of(extension(true)), Profile.FULL), List.of(COMPONENT),
+                List.of(), List.of(first, failing, last));
+
+        Exception failure = assertThrows(Exception.class, runtime::close);
+
+        assertEquals(List.of("last", "first"), closed);
+        assertEquals(1, failure.getSuppressed().length);
+    }
 }
