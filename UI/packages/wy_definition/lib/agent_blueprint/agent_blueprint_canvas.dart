@@ -66,7 +66,7 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
     final tools = _nodes.where((node) => node.kind == AgentBlueprintNodeKind.tool).length;
     final skills = _nodes.where((node) => node.kind == AgentBlueprintNodeKind.skill).length;
     final runtimeTop = 390 + (tools > skills ? tools : skills) * 108.0;
-    return runtimeTop + 150 > 620 ? runtimeTop + 150 : 620;
+    return runtimeTop + 260 > 620 ? runtimeTop + 260 : 620;
   }
 
   Size get _canvasSize => Size(_canvasWidth, _canvasHeight);
@@ -145,8 +145,8 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
         AgentBlueprintNodeKind.model => const Offset(40, 180),
         AgentBlueprintNodeKind.tool => Offset(680, 170 + toolIndex++ * 108.0),
         AgentBlueprintNodeKind.skill => Offset(365, 360 + skillIndex++ * 108.0),
-        AgentBlueprintNodeKind.runtime => Offset(680, trustTop + 8),
-        AgentBlueprintNodeKind.guardrails => Offset(365, trustTop + 8),
+        AgentBlueprintNodeKind.guardrails => Offset(680, trustTop + 8),
+        AgentBlueprintNodeKind.runtime => Offset(680, trustTop + 116),
       };
       _positions.putIfAbsent(node.id, () => position);
     }
