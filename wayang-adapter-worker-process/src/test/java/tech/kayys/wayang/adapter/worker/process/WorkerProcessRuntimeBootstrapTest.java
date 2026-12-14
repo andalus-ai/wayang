@@ -4,8 +4,8 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import java.nio.file.Path;
 import java.time.Duration;
-import java.util.List;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
@@ -100,7 +100,6 @@ class WorkerProcessRuntimeBootstrapTest {
             }
         }
     }
-
 
     @Test
     void publishesReadyDrainingAndClosedLifecycleEvents() throws Exception {
