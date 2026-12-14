@@ -8,6 +8,7 @@ import 'agent_blueprint_inspector.dart';
 import 'agent_blueprint_agent_inspector.dart';
 import 'agent_blueprint_model_inspector.dart';
 import 'agent_blueprint_runtime_inspector.dart';
+import 'agent_blueprint_guardrails_inspector.dart';
 import 'agent_blueprint_tool_inspector.dart';
 import 'agent_blueprint_rag_search_inspector.dart';
 import 'agent_blueprint_mcp_inspector.dart';
@@ -30,6 +31,7 @@ class AgentBlueprintCanvas extends StatefulWidget {
     required this.onUpdateAgent,
     required this.onUpdateModel,
     required this.onUpdateRuntime,
+    required this.onUpdateGuardrails,
     required this.mcpServers,
     required this.onUpdateMcpConfig,
     required this.onAddSkill,
@@ -46,6 +48,7 @@ class AgentBlueprintCanvas extends StatefulWidget {
   final AgentBlueprintAgentChanged onUpdateAgent;
   final AgentBlueprintModelChanged onUpdateModel;
   final AgentBlueprintRuntimeChanged onUpdateRuntime;
+  final AgentBlueprintGuardrailsChanged onUpdateGuardrails;
   final Future<List<AgentBlueprintMcpServer>>? mcpServers;
   final AgentBlueprintMcpConfigChanged onUpdateMcpConfig;
   final ValueChanged<String> onAddSkill;
@@ -143,6 +146,7 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
         AgentBlueprintNodeKind.tool => Offset(680, 170 + toolIndex++ * 108.0),
         AgentBlueprintNodeKind.skill => Offset(365, 360 + skillIndex++ * 108.0),
         AgentBlueprintNodeKind.runtime => Offset(680, trustTop + 8),
+        AgentBlueprintNodeKind.guardrails => Offset(365, trustTop + 8),
       };
       _positions.putIfAbsent(node.id, () => position);
     }
@@ -210,6 +214,8 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
                             onUpdateAgent: widget.onUpdateAgent,
                             onUpdateModel: widget.onUpdateModel,
                             onUpdateRuntime: widget.onUpdateRuntime,
+                        onUpdateGuardrails: widget.onUpdateGuardrails,
+                            onUpdateGuardrails: widget.onUpdateGuardrails,
                             mcpServers: widget.mcpServers,
                             onUpdateMcpConfig: widget.onUpdateMcpConfig,
                           ),
@@ -422,6 +428,7 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
         AgentBlueprintNodeKind.tool => Icons.extension_outlined,
         AgentBlueprintNodeKind.skill => Icons.auto_awesome_outlined,
         AgentBlueprintNodeKind.runtime => Icons.tune_rounded,
+        AgentBlueprintNodeKind.guardrails => Icons.shield_outlined,
       };
 }
 
