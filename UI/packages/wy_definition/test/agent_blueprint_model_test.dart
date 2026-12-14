@@ -45,6 +45,7 @@ void main() {
     expect(nodes.first.systemPrompt, '  Use verified evidence.  ');
     expect(nodes.first.inputTemplate, '{{ input }}');
     expect(nodes[1].modelIdentifier, 'provider/model');
+    expect(nodes.last.runtimeMaxSteps, 12);
     expect(nodes[2].sourceIndex, 0);
     expect(nodes[3].sourceIndex, 1);
     expect(nodes[4].sourceIndex, 0);
@@ -81,7 +82,9 @@ void main() {
       'options': {'memory': {'store': 'old-memory'}, 'custom': true},
     });
 
-    expect(nodes.map((node) => node.id), ['agent', 'model']);
+    expect(nodes.map((node) => node.id), ['agent', 'model', 'runtime']);
+    expect(nodes.last.runtimeMaxSteps, isNull);
+    expect(nodes.last.runtimeTimeoutSeconds, isNull);
   });
 
   test('omits absent optional capability blocks', () {
