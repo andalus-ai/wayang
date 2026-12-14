@@ -42,6 +42,12 @@ An empty value removes the corresponding supported field; when all three control
 
 These controls apply to text returned by the agent, not prompts or tool calls. A matching blocked term withholds the returned text value; redaction is pattern-based and best effort, not a privacy guarantee. Tool approval and access control remain separate controls.
 
+### Tool approval gates
+
+Approval is represented by the agent-level `requireApproval` list of tool names, not by a `needsApproval` property on each tool object. The Visual Blueprint reads and writes that canonical list. A legacy per-tool `needsApproval: true` value is recognized for migration and removed when the tool is next edited.
+
+The current Wayang embedded LLM runtime refuses an approval-gated tool call and tells the model it cannot run it. It does **not** suspend the run, create a pending approval request, or resume after a human decision. Therefore this switch is an execution gate, not a complete human-in-the-loop approval workflow. A resumable approval experience needs a separate durable request/decision lifecycle and must be designed with the runtime/workflow boundary.
+
 ### Runtime limits
 
 The Execution limits block edits the existing optional top-level fields:
