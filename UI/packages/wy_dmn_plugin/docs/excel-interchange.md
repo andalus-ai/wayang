@@ -27,5 +27,18 @@ Call `rulesToExcel(table)` to produce XLSX bytes. Cells are emitted as explicit
 text values so FEEL expressions and formula-looking strings are preserved as
 data rather than evaluated as spreadsheet formulas.
 
-The codec is deliberately separate from Studio file picking, downloads,
-repository persistence, and editor state. Hosts own those integration details.
+## File exchange boundary
+
+The plugin owns `DmnFileExchangePort` and its provider. The host implements
+`pickXlsx` and `saveXlsx` using its platform's picker/download facilities.
+A selected `DmnXlsxFile` contains copied bytes rather than a platform file
+handle, so parsing stays deterministic and testable in the plugin.
+
+Use `dmnXlsxFileName(table.name)` when suggesting an export filename. The
+helper strips path/control characters and supplies a fallback for blank names.
+Cancellation is represented by a null picker result and should not be shown as
+an error. File operations remain separate from editor mutation and repository
+persistence.
+
+The host should preview and validate imported rules before calling the
+controller's `appendRules`, which records the entire import as one undo step.
