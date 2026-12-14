@@ -3,10 +3,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../wds_dmn/core/theme.dart';
-import '../../../wds_dmn/core/unsaved_edits.dart';
-import '../../../wds_dmn/core/widgets.dart';
-import '../../../wds_dmn/design_system/wds.dart';
+import 'package:wy_core/core/unsaved_edits.dart';
+import 'package:wy_core/theme/theme.dart';
+import 'package:wds/wds.dart';
 import '../dmn.dart';
 import '../dmn_evaluation.dart';
 import 'package:wy_schema/wy_schema.dart';
@@ -123,7 +122,11 @@ class DmnScreen extends ConsumerWidget {
           Expanded(
             child: tablesAsync.when(
               loading: () => const LoadingView(),
-              error: (e, _) => ErrorView(message: '$e'),
+              error: (e, _) => WdsEmptyState(
+                icon: Icons.error_outline_rounded,
+                title: 'Unable to load decision tables',
+                description: '$e',
+              ),
               data: (tables) {
                 if (tables.isEmpty) {
                   return const WdsEmptyState(
@@ -189,13 +192,7 @@ class DmnScreen extends ConsumerWidget {
           await actions.rename(current, name.trim());
         break;
       case 'delete':
-        final confirmed = await showConfirmDialog(
-          context,
-          title: 'Delete the draft of "${currentSummary.name}"?',
-          message: 'Published versions are immutable and stay available to the processes that use them.',
-          confirmLabel: 'Delete draft',
-          destructive: true,
-        );
+        final confirmed = await _confirmDeleteDraft(context, currentSummary.name);
         if (confirmed) await actions.deleteDraft(currentSummary.id, tables);
         break;
       case 'export':
@@ -203,6 +200,34 @@ class DmnScreen extends ConsumerWidget {
           _showXmlExportDialog(context, current.toDmnXml());
         break;
     }
+  }
+
+
+  Future<bool> _confirmDeleteDraft(BuildContext context, String name) async {
+    return await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            backgroundColor: AppColors.darkSurfaceRaised,
+            title: Text('Delete the draft of "$name"?'),
+            content: const Text(
+              'Published versions are immutable and stay available to the processes that use them.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('Cancel'),
+              ),
+              ElevatedButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.danger,
+                ),
+                child: const Text('Delete draft'),
+              ),
+            ],
+          ),
+        ) ??
+        false;
   }
 
   Future<String?> _promptText(
