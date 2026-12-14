@@ -6,3 +6,4 @@
 export 'dmn.dart';
 export 'dmn_repository.dart';
 export 'dmn_catalog.dart';
+export 'dmn/dmn_excel.dart';

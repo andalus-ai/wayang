@@ -16,6 +16,19 @@ public final class WorkerProcessRuntimeBootstrap {
     private WorkerProcessRuntimeBootstrap() {
     }
 
+    /** Returns the health view for a runtime activated by this bootstrap. */
+    public static WorkerProcessHealthSnapshot healthSnapshot(
+            ComponentRuntimeAssembly.RuntimeComponents runtime) {
+        Objects.requireNonNull(runtime, "runtime");
+        return runtime.lifecycleResources().stream()
+                .filter(WorkerProcessExecutorManager.class::isInstance)
+                .map(WorkerProcessExecutorManager.class::cast)
+                .findFirst()
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "Runtime was not activated with the worker-process bootstrap"))
+                .healthSnapshot();
+    }
+
     /** Loads profile-enabled extensions, starts workers, validates the catalog, then returns the ready runtime. */
     public static ComponentRuntimeAssembly.RuntimeComponents activate(
             Profile profile,

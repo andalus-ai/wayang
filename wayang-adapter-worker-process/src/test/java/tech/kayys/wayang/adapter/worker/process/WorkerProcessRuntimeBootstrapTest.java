@@ -7,6 +7,7 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.Test;
 
@@ -67,13 +68,48 @@ class WorkerProcessRuntimeBootstrapTest {
                 List.of(COMPONENT), List.of(definition)));
     }
 
+    @Test
+    void reportsUnexpectedExitWithoutExposingProcessDiagnostics() throws Exception {
+        var definition = new WorkerProcessExecutorDefinition(configuration("exit-after-ready"),
+                new WorkerProcessComponentBinding(COMPONENT, "1.0.0",
+                        "wayang-host", "adapter-worker", "math.solve", "1.0.0",
+                        "impl.adapter", List.of(), Set.of("safe"), Set.of()));
+        var manager = WorkerProcessExecutorManager.start(List.of(definition));
+        try {
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+            WorkerProcessHealthSnapshot snapshot;
+            do {
+                snapshot = manager.healthSnapshot();
+                if (snapshot.unhealthyWorkers() == 1) break;
+                Thread.sleep(25);
+            } while (System.nanoTime() < deadline);
+
+            assertEquals(1, snapshot.workerCount());
+            assertEquals(0, snapshot.healthyWorkers());
+            assertEquals(1, snapshot.unhealthyWorkers());
+            assertFalse(snapshot.healthy());
+            assertEquals("UNHEALTHY", snapshot.workers().get(0).state());
+            assertFalse(snapshot.workers().get(0).processAlive());
+            assertFalse(snapshot.toString().contains("java.home"));
+            assertFalse(snapshot.toString().contains("diagnostic"));
+        } finally {
+            try { manager.close(); } catch (java.io.IOException expectedAfterUnexpectedExit) {
+                // The test intentionally terminated the worker outside the drain protocol.
+            }
+        }
+    }
+
     private static WorkerProcessConfiguration configuration() {
+        return configuration("success");
+    }
+
+    private static WorkerProcessConfiguration configuration(String mode) {
         boolean windows = System.getProperty("os.name").toLowerCase().contains("win");
         Path java = Path.of(System.getProperty("java.home"), "bin", windows ? "java.exe" : "java")
                 .toAbsolutePath();
         return new WorkerProcessConfiguration(java,
                 List.of("-cp", System.getProperty("java.class.path"),
-                        WorkerProcessAdapterChild.class.getName(), "success"),
+                        WorkerProcessAdapterChild.class.getName(), mode),
                 null, Map.of("LANG", "C"), Duration.ofSeconds(3), Duration.ofMillis(300),
                 Duration.ofMillis(100), Duration.ofMillis(100), Duration.ofMillis(300), 8192, 1024);
     }

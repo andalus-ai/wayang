@@ -2,6 +2,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'bpmn_catalog.dart';
+import 'provider/bpmn_catalog_provider.dart';
+
 import '../../wds_bpmn/core/theme.dart';
 import '../../wds_bpmn/core/unsaved_edits.dart';
 import '../../wds_bpmn/core/widgets.dart';
@@ -555,7 +558,11 @@ class _BpmnToolbar extends ConsumerWidget {
             confirmLabel: 'Delete draft',
             destructive: true,
           );
-          if (confirmed) await actions.deleteDraft(current.id, items);
+          if (confirmed) {
+            await ref.read(bpmnCatalogPortProvider).deleteDraft(current.id);
+            ref.invalidate(bpmnProcessesProvider);
+            ref.read(activeBpmnDiagramIdProvider.notifier).state = null;
+          }
           break;
         case 'export':
           final xml = await ref
