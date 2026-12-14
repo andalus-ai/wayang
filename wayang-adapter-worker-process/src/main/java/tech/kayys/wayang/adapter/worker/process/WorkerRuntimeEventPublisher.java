@@ -11,7 +11,7 @@ final class WorkerRuntimeEventPublisher {
     private final RuntimeEventListener listener;
 
     WorkerRuntimeEventPublisher(RuntimeEventListener listener) {
-        this.listener = Objects.requireNonNullElse(listener, RuntimeEventListener.NOOP);
+        this.listener = Objects.requireNonNull(listener, "listener");
     }
 
     void publish(RuntimeLifecycleEvent.Type type, String componentId, String state, String code) {
