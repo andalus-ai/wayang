@@ -44,8 +44,8 @@ class _TestPanelState extends ConsumerState<_TestPanel> {
     });
     try {
       final result = await ref
-          .read(repositoryProvider)
-          .testTable(widget.table, _nested());
+          .read(dmnEvaluationPortProvider)
+          .evaluate(widget.table, _nested());
       if (!mounted) return;
       setState(() {
         _result = result;
@@ -55,7 +55,7 @@ class _TestPanelState extends ConsumerState<_TestPanel> {
       if (!mounted) return;
       setState(() {
         _result = null;
-        _error = e is WayangApiException ? e.fullMessage : '$e';
+        _error = e is DmnEvaluationException ? e.message : '$e';
         _evaluating = false;
       });
     }
