@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -12,7 +13,6 @@ import tech.kayys.wayang.runtime.ComponentExecutor;
 import tech.kayys.wayang.runtime.ExecutionRequest;
 import tech.kayys.wayang.runtime.RuntimeEventListener;
 import tech.kayys.wayang.runtime.RuntimeLifecycleEvent;
-import java.util.concurrent.atomic.AtomicBoolean;
 import tech.kayys.wayang.worker.process.launch.WorkerProcessConfiguration;
 import tech.kayys.wayang.worker.process.protocol.WorkerProcessHandshake;
 import tech.kayys.wayang.worker.process.protocol.WorkerProcessDrainCoordinator;
@@ -42,28 +42,44 @@ public final class WorkerProcessComponentExecutor implements ComponentExecutor, 
     private final WorkerProcessSession session;
     private final WorkerProcessInvoker invoker;
     private final ObjectMapper mapper;
-    private final WorkerProcessInvocationRequestFactory requestFactory;\n    private final WorkerRuntimeEventPublisher events;\n    private final AtomicBoolean unhealthyEventPublished = new AtomicBoolean();
+    private final WorkerProcessInvocationRequestFactory requestFactory;
+    private final WorkerRuntimeEventPublisher events;
+    private final AtomicBoolean unhealthyEventPublished = new AtomicBoolean();
 
     private WorkerProcessComponentExecutor(WorkerProcessComponentBinding binding,
-            WorkerProcessSession session, WorkerProcessInvoker invoker, ObjectMapper mapper,\n            WorkerRuntimeEventPublisher events) {
+            WorkerProcessSession session, WorkerProcessInvoker invoker, ObjectMapper mapper,
+            WorkerRuntimeEventPublisher events) {
         this.binding = Objects.requireNonNull(binding, "binding");
         this.session = Objects.requireNonNull(session, "session");
         this.invoker = Objects.requireNonNull(invoker, "invoker");
         this.mapper = Objects.requireNonNull(mapper, "mapper");
-        this.requestFactory = new WorkerProcessInvocationRequestFactory(mapper);\n        this.events = Objects.requireNonNull(events, "events");
+        this.requestFactory = new WorkerProcessInvocationRequestFactory(mapper);
+        this.events = Objects.requireNonNull(events, "events");
     }
 
     /** Starts and handshakes the operator-configured executable before exposing the executor. */
     public static WorkerProcessComponentExecutor start(WorkerProcessConfiguration configuration,
             WorkerProcessComponentBinding binding) throws IOException, InterruptedException {
+        return start(configuration, binding,
+                new WorkerRuntimeEventPublisher(RuntimeEventListener.NOOP));
+    }
+
+    static WorkerProcessComponentExecutor start(WorkerProcessConfiguration configuration,
+            WorkerProcessComponentBinding binding, WorkerRuntimeEventPublisher events)
+            throws IOException, InterruptedException {
         Objects.requireNonNull(configuration, "configuration");
         Objects.requireNonNull(binding, "binding");
+        Objects.requireNonNull(events, "events");
         WorkerProcessSession session = WorkerProcessSession.start(configuration);
         try {
             new WorkerProcessHandshake().perform(session, binding.expectation());
-            return new WorkerProcessComponentExecutor(binding, session,
+            WorkerProcessComponentExecutor executor = new WorkerProcessComponentExecutor(binding, session,
                     new WorkerProcessInvoker(), new ObjectMapper(), events);
+            events.publish(RuntimeLifecycleEvent.Type.COMPONENT_READY, binding.componentId(), "READY", null);
+            return executor;
         } catch (IOException | InterruptedException | RuntimeException failure) {
+            events.publish(RuntimeLifecycleEvent.Type.COMPONENT_START_FAILED, binding.componentId(),
+                    "START_FAILED", "WORKER_START_FAILED");
             try {
                 session.close();
             } catch (IOException cleanupFailure) {
@@ -90,6 +106,8 @@ public final class WorkerProcessComponentExecutor implements ComponentExecutor, 
                     "Worker executor version does not match the resolved component version");
         }
         if (!health().healthy()) {
+            events.publish(RuntimeLifecycleEvent.Type.INVOCATION_REJECTED, binding.componentId(),
+                    "UNHEALTHY", "WORKER_UNAVAILABLE");
             return new ComponentExecutionResult.Failed(
                     "Worker process is unavailable; new invocation was not dispatched", false);
         }
@@ -151,6 +169,10 @@ public final class WorkerProcessComponentExecutor implements ComponentExecutor, 
                 || state == WorkerProcessSessionState.STARTING)) {
             session.markUnhealthy();
             state = session.state();
+            if (unhealthyEventPublished.compareAndSet(false, true)) {
+                events.publish(RuntimeLifecycleEvent.Type.COMPONENT_UNHEALTHY, binding.componentId(),
+                        state.name(), "PROCESS_EXITED");
+            }
         }
         return new Health(state.name(), alive, alive && state == WorkerProcessSessionState.READY);
     }
@@ -160,12 +182,19 @@ public final class WorkerProcessComponentExecutor implements ComponentExecutor, 
 
     /** Performs protocol-level DRAIN/DRAINED before bounded process cleanup. */
     public WorkerProcessDrainResult drain() throws IOException, InterruptedException {
+        events.publish(RuntimeLifecycleEvent.Type.COMPONENT_DRAINING, binding.componentId(),
+                session.state().name(), null);
         return new WorkerProcessDrainCoordinator().drain(session, session.drainTimeout());
     }
 
     /** Closes the worker process without a protocol drain request. */
     @Override
     public void close() throws IOException {
-        session.close();
+        try {
+            session.close();
+        } finally {
+            events.publish(RuntimeLifecycleEvent.Type.COMPONENT_CLOSED, binding.componentId(),
+                    session.state().name(), null);
+        }
     }
 }
