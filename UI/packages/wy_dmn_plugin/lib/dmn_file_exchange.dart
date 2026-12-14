@@ -5,7 +5,7 @@ import 'dart:typed_data';
 /// The byte buffer is copied on input and output so callers cannot mutate the
 /// stored selection while a preview is being parsed.
 class DmnXlsxFile {
-  DmnXlsxFile({required this.name, required Uint8List bytes})
+  DmnXlsxFile({required String name, required Uint8List bytes})
       : name = name.trim(),
         _bytes = Uint8List.fromList(bytes);
 
