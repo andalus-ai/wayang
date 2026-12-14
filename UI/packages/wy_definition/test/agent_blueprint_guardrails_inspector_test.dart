@@ -1,0 +1,87 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:wy_definition/agent_blueprint/agent_blueprint_guardrails_inspector.dart';
+import 'package:wy_definition/agent_blueprint/agent_blueprint_model.dart';
+
+void main() {
+  testWidgets('applies output limits, redaction and blocked terms explicitly', (tester) async {
+    String? maxOutputChars;
+    List<String>? redact;
+    String? blockedTerms;
+    const node = AgentBlueprintNode(
+      id: 'guardrails',
+      title: 'Guardrails',
+      description: 'Output protections configured',
+      zone: AgentBlueprintZone.trust,
+      kind: AgentBlueprintNodeKind.guardrails,
+      guardrailMaxOutputChars: 1200,
+      guardrailRedact: ['email'],
+      guardrailBlockedTerms: ['internal only'],
+    );
+
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: AgentBlueprintGuardrailsInspector(
+          node: node,
+          onChanged: ({
+            required maxOutputChars: max,
+            required redact: kinds,
+            required blockedTerms: terms,
+          }) {
+            maxOutputChars = max;
+            redact = kinds;
+            blockedTerms = terms;
+          },
+        ),
+      ),
+    ));
+
+    await tester.enterText(
+      find.byKey(const ValueKey('blueprint-guardrails-max-output')),
+      '2400',
+    );
+    await tester.tap(find.byKey(const ValueKey('blueprint-redact-phone')));
+    await tester.enterText(
+      find.byKey(const ValueKey('blueprint-guardrails-blocked-terms')),
+      'internal only\nprivate',
+    );
+    await tester.tap(find.byKey(const ValueKey('blueprint-apply-guardrails')));
+    await tester.pump();
+
+    expect(maxOutputChars, '2400');
+    expect(redact, ['email', 'phone']);
+    expect(blockedTerms, 'internal only\nprivate');
+  });
+
+  testWidgets('does not apply invalid output limits', (tester) async {
+    var applied = false;
+    const node = AgentBlueprintNode(
+      id: 'guardrails',
+      title: 'Guardrails',
+      description: 'No output protections',
+      zone: AgentBlueprintZone.trust,
+      kind: AgentBlueprintNodeKind.guardrails,
+    );
+
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: AgentBlueprintGuardrailsInspector(
+          node: node,
+          onChanged: ({required maxOutputChars, required redact, required blockedTerms}) {
+            applied = true;
+          },
+        ),
+      ),
+    ));
+
+    await tester.enterText(
+      find.byKey(const ValueKey('blueprint-guardrails-max-output')),
+      '100001',
+    );
+    await tester.tap(find.byKey(const ValueKey('blueprint-apply-guardrails')));
+    await tester.pump();
+
+    expect(applied, isFalse);
+    expect(find.textContaining('1 to 100000'), findsOneWidget);
+  });
+}
