@@ -5,7 +5,7 @@ import 'package:wy_definition/agent_blueprint/agent_blueprint_model.dart';
 
 void main() {
   testWidgets('applies output limits, redaction and blocked terms explicitly', (tester) async {
-    String? maxOutputChars;
+    String? appliedMaxOutputChars;
     List<String>? redact;
     String? blockedTerms;
     const node = AgentBlueprintNode(
@@ -24,13 +24,13 @@ void main() {
         body: AgentBlueprintGuardrailsInspector(
           node: node,
           onChanged: ({
-            required maxOutputChars: max,
-            required redact: kinds,
-            required blockedTerms: terms,
+            required maxOutputChars,
+            required redact,
+            required blockedTerms,
           }) {
-            maxOutputChars = max;
-            redact = kinds;
-            blockedTerms = terms;
+            appliedMaxOutputChars = maxOutputChars;
+            redact = redact;
+            blockedTerms = blockedTerms;
           },
         ),
       ),
@@ -48,7 +48,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('blueprint-apply-guardrails')));
     await tester.pump();
 
-    expect(maxOutputChars, '2400');
+    expect(appliedMaxOutputChars, '2400');
     expect(redact, ['email', 'phone']);
     expect(blockedTerms, 'internal only\nprivate');
   });
