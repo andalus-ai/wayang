@@ -3,10 +3,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../wds_dmn/core/theme.dart';
-import '../../../wds_dmn/core/unsaved_edits.dart';
-import '../../../wds_dmn/core/widgets.dart';
-import '../../../wds_dmn/design_system/wds.dart';
+import 'package:wds/wds.dart';
+import 'package:wy_core/core/unsaved_edits.dart';
+import 'package:wy_core/theme/theme.dart';
 import '../dmn.dart';
 import '../dmn_evaluation.dart';
 import 'package:wy_schema/wy_schema.dart';
@@ -61,7 +60,7 @@ class DmnScreen extends ConsumerWidget {
                                   .table
                                   ?.name ??
                               'this table';
-                          if (!await confirmDiscardEdits(
+                          if (!await _confirmDiscardEdits(
                             context,
                             what: 'decision table "$name"',
                             save: () => ref
@@ -140,10 +139,7 @@ class DmnScreen extends ConsumerWidget {
                             resolvedId,
                   );
                 }
-                return _DecisionTableEditor(
-                  tableId: resolvedId,
-                  allTables: tables,
-                );
+                return _DecisionTableEditor(tableId: resolvedId);
               },
             ),
           ),
@@ -189,12 +185,10 @@ class DmnScreen extends ConsumerWidget {
           await actions.rename(current, name.trim());
         break;
       case 'delete':
-        final confirmed = await showConfirmDialog(
+        final confirmed = await _confirmDeleteDraft(
           context,
           title: 'Delete the draft of "${currentSummary.name}"?',
           message: 'Published versions are immutable and stay available to the processes that use them.',
-          confirmLabel: 'Delete draft',
-          destructive: true,
         );
         if (confirmed) await actions.deleteDraft(currentSummary.id, tables);
         break;
@@ -272,10 +266,67 @@ class DmnScreen extends ConsumerWidget {
   }
 }
 
-class _DecisionTableEditor extends ConsumerWidget {
-  const _DecisionTableEditor({required this.tableId, required this.allTables});
-  final String tableId;
-  final List<DmnTableSummary> allTables;
+
+Future<bool> _confirmDiscardEdits(
+  BuildContext context, {
+  required String what,
+  required Future<void> Function() save,
+}) async {
+  final choice = await showDialog<String>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: const Text('Unsaved changes'),
+      content: Text('Save changes to $what before switching?'),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(dialogContext, 'cancel'),
+          child: const Text('Cancel'),
+        ),
+        TextButton(
+          onPressed: () => Navigator.pop(dialogContext, 'discard'),
+          child: const Text('Discard'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(dialogContext, 'save'),
+          child: const Text('Save'),
+        ),
+      ],
+    ),
+  );
+  if (choice == 'save') {
+    await save();
+    return true;
+  }
+  return choice == 'discard';
+}
+
+Future<bool> _confirmDeleteDraft(
+  BuildContext context, {
+  required String title,
+  required String message,
+}) async {
+  return await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(title),
+          content: Text(message),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.danger,
+              ),
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Delete draft'),
+            ),
+          ],
+        ),
+      ) ??
+      false;
+}
 
 part 'dmn_screen/editor.dart';
 part 'dmn_screen/decision_grid.dart';
