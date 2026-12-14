@@ -69,6 +69,8 @@ public final class FileSystemReleaseArchiveQuarantineInventory {
                     if (!attributes.isDirectory() || attributes.isSymbolicLink()
                             || relative.getNameCount() != 1
                             || !relative.getName(0).toString().matches("[0-9a-f]{2}")) {
+                        // The subtree is intentionally not traversed, so the inventory is not exhaustive.
+                        state.complete = false;
                         unexpected(directory, "Directory does not match the quarantine digest-prefix layout");
                         return FileVisitResult.SKIP_SUBTREE;
                     }
