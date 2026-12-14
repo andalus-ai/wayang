@@ -7,6 +7,7 @@ import 'agent_blueprint_capability_catalog.dart';
 import 'agent_blueprint_inspector.dart';
 import 'agent_blueprint_agent_inspector.dart';
 import 'agent_blueprint_model_inspector.dart';
+import 'agent_blueprint_runtime_inspector.dart';
 import 'agent_blueprint_tool_inspector.dart';
 import 'agent_blueprint_rag_search_inspector.dart';
 import 'agent_blueprint_mcp_inspector.dart';
@@ -28,6 +29,7 @@ class AgentBlueprintCanvas extends StatefulWidget {
     required this.onUpdateToolConfig,
     required this.onUpdateAgent,
     required this.onUpdateModel,
+    required this.onUpdateRuntime,
     required this.mcpServers,
     required this.onUpdateMcpConfig,
     required this.onAddSkill,
@@ -43,6 +45,7 @@ class AgentBlueprintCanvas extends StatefulWidget {
   final AgentBlueprintToolConfigChanged onUpdateToolConfig;
   final AgentBlueprintAgentChanged onUpdateAgent;
   final AgentBlueprintModelChanged onUpdateModel;
+  final AgentBlueprintRuntimeChanged onUpdateRuntime;
   final Future<List<AgentBlueprintMcpServer>>? mcpServers;
   final AgentBlueprintMcpConfigChanged onUpdateMcpConfig;
   final ValueChanged<String> onAddSkill;
@@ -206,6 +209,7 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
                             onUpdateToolConfig: widget.onUpdateToolConfig,
                             onUpdateAgent: widget.onUpdateAgent,
                             onUpdateModel: widget.onUpdateModel,
+                            onUpdateRuntime: widget.onUpdateRuntime,
                             mcpServers: widget.mcpServers,
                             onUpdateMcpConfig: widget.onUpdateMcpConfig,
                           ),
@@ -232,6 +236,7 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
                         onUpdateToolConfig: widget.onUpdateToolConfig,
                         onUpdateAgent: widget.onUpdateAgent,
                         onUpdateModel: widget.onUpdateModel,
+                        onUpdateRuntime: widget.onUpdateRuntime,
                         mcpServers: widget.mcpServers,
                         onUpdateMcpConfig: widget.onUpdateMcpConfig,
                       ),
