@@ -66,6 +66,28 @@ void main() {
     expect(nodes.first.agentPersona['role'], 'Support agent');
   });
 
+  test('projects canonical guardrail fields without sharing mutable lists', () {
+    final redact = <String>['email', 'phone'];
+    final blockedTerms = <String>['internal only'];
+    final nodes = agentBlueprintNodes({
+      'options': {
+        'guardrails': {
+          'maxOutputChars': 2500,
+          'redact': redact,
+          'blockedTerms': blockedTerms,
+        },
+      },
+    });
+    final guardrails = nodes.firstWhere(
+      (node) => node.kind == AgentBlueprintNodeKind.guardrails,
+    );
+    redact.add('card');
+    blockedTerms.add('changed');
+    expect(guardrails.guardrailMaxOutputChars, 2500);
+    expect(guardrails.guardrailRedact, ['email', 'phone']);
+    expect(guardrails.guardrailBlockedTerms, ['internal only']);
+  });
+
   test('agent persona projection is detached from the source document', () {
     final persona = <String, dynamic>{
       'role': 'Research assistant',
