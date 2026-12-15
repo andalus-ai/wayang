@@ -176,6 +176,15 @@ class AgentPackageArtifactPublisherTest {
             visible = true;
             return value.artifact();
         }
+        @Override public Optional<PublicationReservation> renewPublication(
+                PublicationReservation value, Duration lease) {
+            assertEquals(reservation.reservationToken(), value.reservationToken());
+            events.add("renew");
+            renewalObserved.countDown();
+            if (rejectRenewal) return Optional.empty();
+            reservation = new PublicationReservation(value.artifact(), value.reservationToken(), NOW.plus(lease));
+            return Optional.of(reservation);
+        }
         @Override public boolean releasePublication(PublicationReservation value, String diagnostic) {
             assertEquals(reservation.reservationToken(), value.reservationToken());
             events.add("release");
