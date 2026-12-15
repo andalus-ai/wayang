@@ -370,3 +370,17 @@ Before adding numerical, statistical, scientific-computing, tensor, ML, NLP or m
 - Add/removal controls must be keyboard accessible and have tests for duplicate
   handling, exact-entry removal, catalog failures and Basic/Visual/Pro
   round-trip preservation.
+
+
+## Custom modes and cross-mode composition
+
+Before changing Studio mode composition, cross-mode capability reuse, or mode-contribution discovery, read `docs/architecture/CUSTOM-MODES-AND-CROSS-MODE-COMPOSITION.md` together with `docs/MULTI-MODE-ARCHITECTURE.md` and `docs/architecture/EXTENSION-PLATFORM-AND-MARKETPLACE.md`.
+
+- Preserve the distinction between a Studio mode, a capability pack/contribution, and a deployment profile.
+- Support independent modes, selected capability reuse inside another mode, and custom composed modes as separate composition levels.
+- A custom mode is a declarative Studio experience composition, not a new workflow engine, universal graph language, or deployment topology.
+- Do not require the full source mode merely to consume one of its components/connectors/editors. Resolve only selected contributions and the runtime dependencies actually used by the published solution.
+- Preserve native domain documents and semantics. Embedded editors remain owned by their domain contribution; never flatten BPMN, DMN, EIP, agent or BI documents into one lossy model.
+- Cross-mode calls/events/data exchange must use explicit typed/versioned contracts with tenant/principal propagation, correlation, deadlines, cancellation, idempotency, retry ownership, typed errors, security and observability.
+- Intelligent Business Automation is a first-party curated composition and must use the same underlying composition contracts as custom modes.
+- Mark custom-mode assembly and cross-engine behavior as proposed until compatibility, conformance and minimal-release tests demonstrate the behavior.
