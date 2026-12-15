@@ -33,13 +33,13 @@ for k in sys.argv[1:]:
     d=d.get(k) if isinstance(d,dict) else None
 print("" if d is None else d)' "$@"; }
 R() { curl -s -w '\n%{http_code}' "$@"; }
-# the engine's own record of the run (its REST API listens on loopback only and answers for its default tenant, so that is set to the release's tenant): which node attempts it has seen
-gam() {
-  for ep in "workflow-runs/$RUN" "workflow-runs/$RUN/history" "workflow-runs/$RUN/snapshot"; do
-    out=$(curl -s -w '\n%{http_code}' "http://127.0.0.1:$GPORT/api/v1/$ep"); code=${out##*$'\n'}
-    echo "  ENGINE ($1) ${ep##*/}: HTTP $code $(echo "${out%$'\n'*}" | head -c ${2:-1500})"
-  done
+# The engine's own record of the run (its REST API listens on loopback only and answers for its default tenant, so that is set to the
+# release's tenant). It lists a NodeScheduled event for every attempt of a node, so it shows whether the waiting node ran again.
+node_events() {
+  curl -s "http://127.0.0.1:$GPORT/api/v1/workflow-runs/$RUN/history" \
+    | jq -c '[.events[]? | select(.metadata.nodeId=="approve") | (.metadata.domainEventType + "#" + ((.metadata.attempt // 0)|tostring))]' 2>/dev/null
 }
+gam() { echo "  ENGINE ($1): events of the waiting node 'approve': $(node_events)"; }
 
 echo "== 1. the one process, data directory $DATA, wait mode ${WAIT_MODE:-redispatch}"
 start_release || fail "the release did not start"
@@ -112,4 +112,10 @@ echo "  complete: HTTP $code after $((SECONDS - T1))s and $tries attempt(s) (cod
 for _ in $(seq 1 30); do s=$(curl -s "http://127.0.0.1:$RPORT/v1/runs/$RUN" | jget status); case "$s" in COMPLETED|completed|DONE) break;; esac; sleep 1; done
 echo "  OBSERVED: final status: $s"
 gam "at the end"
+SCHEDULED=$(curl -s "http://127.0.0.1:$GPORT/api/v1/workflow-runs/$RUN/history" | jq '[.events[]? | select(.metadata.nodeId=="approve" and .metadata.domainEventType=="NodeScheduled")] | length' 2>/dev/null)
+echo "  OBSERVED: the waiting node was scheduled $SCHEDULED time(s) in total"
+if [ "${WAIT_MODE:-redispatch}" = native ]; then
+  [ "$SCHEDULED" = 1 ] || fail "native: the waiting node was scheduled $SCHEDULED times; it must not run again after the restart"
+  echo "  OK: native did not run the waiting node again"
+fi
 case "$s" in COMPLETED|completed|DONE) echo "RESULT: one process; the run survived kill -9 and completed";; *) fail "run did not complete (status: $s)";; esac
