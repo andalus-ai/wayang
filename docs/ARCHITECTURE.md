@@ -30,6 +30,8 @@ without coupling runtime execution to a telemetry vendor. The optional
 `wayang-observability` module provides `RuntimeLifecycleMetrics`, an in-memory,
 thread-safe cumulative counter implementation.
 
+Hosts can combine multiple listeners with `CompositeRuntimeEventListener`, which invokes each observer in registration order and isolates an observer's `RuntimeException` so later observers still receive the event. Callbacks remain synchronous and must not block.
+
 The collector aggregates by event type only. It intentionally does not label
 metrics with component, worker, tenant, workflow, invocation, or error-code
 values, which avoids high-cardinality metrics and reduces accidental disclosure.
