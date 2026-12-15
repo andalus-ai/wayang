@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:wy_dmn_plugin/dmn_excel_file.dart';
 import 'package:wayang_studio/features/studio/studio_dmn_excel_file_adapter.dart';
 
 void main() {
@@ -37,7 +38,7 @@ void main() {
           readAsBytes: () async => Uint8List.fromList([1]),
         ),
       );
-      await expectLater(wrongType.pickWorkbook(), throwsA(isA<Exception>()));
+      await expectLater(wrongType.pickWorkbook(), throwsA(isA<DmnExcelFileException>()));
 
       final oversized = StudioDmnExcelFileAdapter(
         pickFile: () async => StudioPickedWorkbook(
@@ -46,7 +47,7 @@ void main() {
           readAsBytes: () async => Uint8List.fromList([1]),
         ),
       );
-      await expectLater(oversized.pickWorkbook(), throwsA(isA<Exception>()));
+      await expectLater(oversized.pickWorkbook(), throwsA(isA<DmnExcelFileException>()));
     });
 
     test('saves a sanitized XLSX filename and copied bytes', () async {
