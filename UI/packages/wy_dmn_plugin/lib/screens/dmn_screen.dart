@@ -7,14 +7,14 @@ import 'package:wds/wds.dart';
 import 'package:wy_core/core/unsaved_edits.dart';
 import 'package:wy_core/theme/theme.dart';
 import '../dmn.dart';
-import '../dmn_evaluation.dart';
+import '../dmn_evaluation.dart';\nimport '../dmn/dmn_excel.dart';\nimport '../dmn_file_exchange.dart';
 import 'package:wy_schema/wy_schema.dart';
 import '../provider/dmn_provider.dart';
-import '../provider/dmn_evaluation_provider.dart';
+import '../provider/dmn_evaluation_provider.dart';\nimport '../provider/dmn_file_exchange_provider.dart';
 
 part 'dmn_screen/editor.dart';
 part 'dmn_screen/decision_grid.dart';
-part 'dmn_screen/test_panel.dart';
+part 'dmn_screen/test_panel.dart';\npart 'dmn_screen/excel_exchange.dart';
 
 
 class DmnScreen extends ConsumerWidget {
