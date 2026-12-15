@@ -23,6 +23,48 @@ class _DecisionTableEditor extends ConsumerWidget {
 
     reportUnsaved(ref, 'dmn:$tableId', editorState.dirty);
 
+
+    Future<void> importExcel() async {
+      try {
+        final bytes = await ref.read(dmnExcelFilePortProvider).pickWorkbook();
+        if (bytes == null || !context.mounted) return;
+        final imported = rulesFromExcel(bytes, table, controller.newRuleId);
+        final apply = await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => _DmnExcelImportPreview(
+            result: imported,
+            existingRuleCount: table.rules.length,
+          ),
+        );
+        if (apply == true && context.mounted) {
+          controller.appendRules(imported.rules);
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('\${imported.rules.length} rules imported.')),
+          );
+        }
+      } catch (error) {
+        if (!context.mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Excel import failed: $error')),
+        );
+      }
+    }
+
+    Future<void> exportExcel() async {
+      try {
+        final bytes = rulesToExcel(table);
+        await ref.read(dmnExcelFilePortProvider).saveWorkbook(
+          bytes,
+          suggestedFileName: '\${table.name}.xlsx',
+        );
+      } catch (error) {
+        if (!context.mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Excel export failed: $error')),
+        );
+      }
+    }
+
     void saveDraft() {
       if (editorState.dirty && !editorState.saving) controller.save();
     }
@@ -64,6 +106,8 @@ class _DecisionTableEditor extends ConsumerWidget {
             report: editorState.report,
             publishedVersion: editorState.publishedVersion,
             error: editorState.error,
+            onImportExcel: importExcel,
+            onExportExcel: exportExcel,
           );
           final test = _TestPanel(table: table);
           if (narrow) {
