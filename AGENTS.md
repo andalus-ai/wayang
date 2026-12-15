@@ -370,3 +370,12 @@ Before adding numerical, statistical, scientific-computing, tensor, ML, NLP or m
 - Add/removal controls must be keyboard accessible and have tests for duplicate
   handling, exact-entry removal, catalog failures and Basic/Visual/Pro
   round-trip preservation.
+
+
+## Agent Package publication boundary
+
+- New Agent Package publication flows must enter through `AgentPackagePublicationService`, which verifies the detached signature and package contents before calling the coordinated publisher.
+- Do not add upload paths that call `AgentPackageArtifactStore.put(...)` followed by `AgentPackageArtifactCatalog.register(...)`; this bypasses the catalog-first reservation, lease heartbeat, read-back verification and fenced commit protocol.
+- HTTP/API adapters must obtain trust from operator-managed configuration, enforce tenant and publisher authorization before reading/persisting uploads, bound request/archive sizes, and supply a lifecycle-managed heartbeat scheduler. Never accept trust keys or permissions from the uploaded package itself.
+- Keep publication transport, trust administration, storage selection and scheduler lifecycle in the host/API layer; keep the portable verification/publication use case independent of Quarkus and HTTP.
+- Automatic artifact garbage collection remains disabled until production publication wiring, crash recovery and the full publication/GC concurrency contract are verified.
