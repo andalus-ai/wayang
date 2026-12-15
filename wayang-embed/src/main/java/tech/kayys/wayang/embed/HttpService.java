@@ -552,6 +552,10 @@ public final class HttpService implements AutoCloseable {
             @SuppressWarnings("unchecked")
             Map<String, Object> outputs = out == null ? Map.of() : (Map<String, Object>) out;
             if (!rt.completeWait(p[1], outputs)) {
+                if (rt.isRestoring(p[1])) {
+                    ex.getResponseHeaders().set("Retry-After", "2");
+                    throw new Http(409, "The task is being restored after a restart; try again in a moment");
+                }
                 throw new Http(404, "No run is waiting on that task");
             }
             audit(ex, "task.complete", Map.of());

@@ -58,7 +58,7 @@ final class OpenApi {
                 List.of(pathParam("id", "Run id", null)), null, responses(r("200", "The cancelled run", run()), err("401"), err("404"), err("409"))));
         put(paths, "/v1/tasks/{token}/complete", "post", op("Complete a waiting task", "The token comes from the run's `waiting` list.", true,
                 List.of(pathParam("token", "Task token", null)), jsonBody(obj("outputs", Map.of("type", "object")), List.of()),
-                responses(r("200", "Completed", obj("completed", bool())), err("400"), err("401"), err("404"))));
+                responses(r("200", "Completed", obj("completed", bool())), err("400"), err("401"), err("404"), err("409"))));
 
         if (files) {
             put(paths, "/v1/files", "get", op("List files", "Files stored by this release.", true, null, null,
