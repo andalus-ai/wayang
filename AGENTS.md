@@ -374,6 +374,10 @@ Before adding numerical, statistical, scientific-computing, tensor, ML, NLP or m
 
 ## Custom modes and cross-mode composition
 
+Read `docs/architecture/MODE-AND-CAPABILITY-COMPOSITION-AUDIT.md` for the current source-level baseline before changing these contracts. Reuse the existing package, runtime extension, capability-pack, document-type and component registries; do not create parallel registries. Keep `Profile` as a runtime feature filter, not a Studio mode selector. Preserve UI-only contributions without inventing runtime components, and do not claim minimal generated runtimes until the Maven artifact graph and absence-of-unrelated-engine tests prove it.
+
+## Custom modes and cross-mode composition
+
 Before changing Studio mode composition, cross-mode capability reuse, or mode-contribution discovery, read `docs/architecture/CUSTOM-MODES-AND-CROSS-MODE-COMPOSITION.md` together with `docs/MULTI-MODE-ARCHITECTURE.md` and `docs/architecture/EXTENSION-PLATFORM-AND-MARKETPLACE.md`.
 
 - Preserve the distinction between a Studio mode, a capability pack/contribution, and a deployment profile.
