@@ -138,3 +138,12 @@ A repository-wide source inventory found no production call site that publishes 
 `JdbcAgentPackageArtifactPublisherTest` now exercises the real `AgentPackageArtifactPublisher` with `JdbcAgentPackageArtifactCatalog` and `FileSystemAgentPackageArtifactStore`: a cryptographically verified archive is reserved, persisted, read back, and made visible through the JDBC catalog. The object bytes use a JUnit temporary directory; the PostgreSQL-backed portion uses `WAYANG_TEST_JDBC_URL` and the normal JDBC schema setup.
 
 This closes an important integration-test gap but does not claim production publication wiring. The next application-level increment should introduce an explicit Agent Package publication use case/API, inject operator-managed trust configuration and persistent storage, and supply the heartbeat scheduler through the application lifecycle. Until then, direct storage-first registration must not be used for new publication flows and automatic GC remains disabled.
+
+
+## M1.13.17 — verified publication application use case
+
+The neutral `wayang-agent` module now exposes `AgentPackagePublicationService`, the supported application-use-case boundary for accepting a detached signature envelope and archive bytes. It verifies the Ed25519 signature, operator-provided publisher trust, manifest identity, bounded ZIP contents and declared resource digests before invoking `AgentPackageArtifactPublisher`. Only after verification does the existing reserve → store → read-back → catalog-commit protocol begin.
+
+The service deliberately does not own HTTP transport, trust-store construction, storage selection, scheduler lifecycle, authentication or tenant authorization. Those are host responsibilities and remain separate from the portable agent-package contract. New upload adapters should call this service rather than call the artifact store or catalog directly.
+
+Unit coverage proves a valid signed package reaches the publisher and an invalid signature is rejected before a catalog reservation is acquired. This is an application boundary, not yet production HTTP publication: no upload endpoint or operator trust-key configuration is added in this increment. The JDBC/filesystem integration test remains the real persistence contract. Automatic GC remains disabled.
