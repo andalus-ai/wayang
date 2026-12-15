@@ -122,7 +122,7 @@ void main() {
     expect(steps, 100);
   });
 
-  test('appended rules are one undo step and get distinct ids', () {
+  test('candidate validation does not mutate the editor buffer', () async {\n    DmnDecisionTable? validated;\n    final repository = FakeDmnRepository(\n      onValidate: (table) async {\n        validated = table;\n        return const ValidationReport(valid: true, items: []);\n      },\n    );\n    final controller = DmnController(repository, '');\n    controller.seed(_table());\n    final imported = DmnRule(\n      id: 'imported',\n      inputEntries: const ['>= 65'],\n      outputEntries: const ['\\"senior\\"'],\n    );\n\n    final report = await controller.validateCandidate(\n      controller.state.table!.copyWith(\n        rules: [...controller.state.table!.rules, imported],\n      ),\n    );\n\n    expect(report.valid, isTrue);\n    expect(validated!.rules, hasLength(3));\n    expect(controller.state.table!.rules, hasLength(2));\n    expect(controller.state.dirty, isFalse);\n  });\n\n  test('appended rules are one undo step and get distinct ids', () {
     final (c, _) = _controller();
     final rules = [
       DmnRule(
