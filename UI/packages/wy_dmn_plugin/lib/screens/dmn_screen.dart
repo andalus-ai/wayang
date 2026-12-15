@@ -220,7 +220,7 @@ class DmnScreen extends ConsumerWidget {
         await _importRulesFromXlsx(context, ref, currentSummary.id);
         break;
       case 'export-xlsx':
-        if (current != null) await _exportRulesToXlsx(ref, current);
+        if (current != null) await _exportRulesToXlsx(context, ref, current);
         break;
       case 'export':
         if (current != null && context.mounted)
