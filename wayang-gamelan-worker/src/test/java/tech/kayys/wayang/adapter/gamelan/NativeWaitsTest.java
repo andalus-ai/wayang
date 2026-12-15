@@ -44,12 +44,12 @@ class NativeWaitsTest {
 
         @Override
         public void complete(String runId, String nodeId, String idempotencyKey, Map<String, Object> payload) {
+            idempotencyKeys.add(idempotencyKey);
             if (failWith != null) {
                 throw failWith;
             }
             calls.add("complete " + runId + " " + nodeId);
             payloads.add(payload);
-            idempotencyKeys.add(idempotencyKey);
         }
 
         @Override
@@ -184,7 +184,7 @@ class NativeWaitsTest {
 
         signals.failWith = null;
         assertTrue(waits.complete(token, Map.of("decision", "approve")));
-        assertEquals(List.of("complete run-4 review", "complete run-4 review"), signals.calls);
+        assertEquals(List.of("complete run-4 review"), signals.calls);
         assertEquals(List.of("wayang-wait:" + token + ":complete", "wayang-wait:" + token + ":complete"), signals.idempotencyKeys);
     }
 }
