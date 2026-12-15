@@ -1,6 +1,5 @@
 import 'dart:typed_data';
 
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wayang_studio/features/studio/studio_dmn_excel_file_adapter.dart';
 
@@ -17,10 +16,10 @@ void main() {
     test('reads XLSX bytes and returns an isolated buffer', () async {
       final source = Uint8List.fromList([1, 2, 3]);
       final adapter = StudioDmnExcelFileAdapter(
-        pickFile: () async => PlatformFile(
+        pickFile: () async => StudioPickedWorkbook(
           name: 'rules.xlsx',
-          size: source.length,
-          bytes: source,
+          length: () async => source.length,
+          readAsBytes: () async => source,
         ),
       );
 
@@ -32,19 +31,19 @@ void main() {
 
     test('rejects non-XLSX files and oversized workbooks', () async {
       final wrongType = StudioDmnExcelFileAdapter(
-        pickFile: () async => PlatformFile(
+        pickFile: () async => StudioPickedWorkbook(
           name: 'rules.csv',
-          size: 1,
-          bytes: Uint8List.fromList([1]),
+          length: () async => 1,
+          readAsBytes: () async => Uint8List.fromList([1]),
         ),
       );
       await expectLater(wrongType.pickWorkbook(), throwsA(isA<Exception>()));
 
       final oversized = StudioDmnExcelFileAdapter(
-        pickFile: () async => PlatformFile(
+        pickFile: () async => StudioPickedWorkbook(
           name: 'rules.xlsx',
-          size: 5 * 1024 * 1024 + 1,
-          bytes: Uint8List.fromList([1]),
+          length: () async => 5 * 1024 * 1024 + 1,
+          readAsBytes: () async => Uint8List.fromList([1]),
         ),
       );
       await expectLater(oversized.pickWorkbook(), throwsA(isA<Exception>()));
@@ -67,7 +66,7 @@ void main() {
         suggestedFileName: '../Risk: Tier',
       );
 
-      expect(savedName, '..-Risk- Tier.xlsx');
+      expect(savedName, '-Risk- Tier.xlsx');
       expect(savedBytes, [4, 5, 6]);
       expect(identical(savedBytes, source), isFalse);
     });
