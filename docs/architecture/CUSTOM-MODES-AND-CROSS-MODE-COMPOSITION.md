@@ -222,3 +222,8 @@ The generated artifact remains immutable and independent of Studio and Wayang Co
 9. **Add conformance fixtures:** valid composition, missing required pack, incompatible version, duplicate contribution, denied permission, optional contribution absence, schema mismatch and minimal dependency closure.
 
 Until these tests pass, custom composed modes and arbitrary cross-mode runtime composition remain target architecture rather than implemented capability.
+
+
+## 11. Existing implementation baseline
+
+The source-level inventory of current plugin, runtime extension, capability-pack, document-type, component and release registries is recorded in [Mode and Capability Composition — Implementation Audit](MODE-AND-CAPABILITY-COMPOSITION-AUDIT.md). The audit identifies the existing seams to reuse and the current gaps, including the distinction between `Profile` and Studio modes and the fact that the Maven module graph does not yet prove minimal engine packaging. Treat its findings as a 2026-12-15 source snapshot, not build/test verification.
