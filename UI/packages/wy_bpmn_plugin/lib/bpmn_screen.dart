@@ -517,7 +517,6 @@ class _BpmnToolbar extends ConsumerWidget {
     String action,
     List<BpmnProcessSummary> items,
   ) async {
-    final actions = ref.read(bpmnDiagramActionsProvider);
     final current = ref.read(bpmnControllerProvider).diagram;
     try {
       // These open another process in place of this one, so unsaved edits would be lost.
@@ -562,8 +561,15 @@ class _BpmnToolbar extends ConsumerWidget {
             'Rename process',
             current.name,
           );
-          if (name != null && name.trim().isNotEmpty)
-            await actions.rename(current, name.trim());
+          if (name != null && name.trim().isNotEmpty) {
+            final renamed = await ref.read(bpmnLifecyclePortProvider).renameProcess(
+              current,
+              name.trim(),
+            );
+            ref.read(bpmnControllerProvider.notifier).acceptSavedDiagram(renamed);
+            ref.invalidate(bpmnProcessCatalogProvider(current.projectId));
+            ref.invalidate(bpmnProcessCatalogProvider(null));
+          }
           break;
         case 'delete':
           final confirmed = await showConfirmDialog(
