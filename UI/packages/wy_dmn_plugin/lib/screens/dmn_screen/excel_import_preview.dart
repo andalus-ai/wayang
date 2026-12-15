@@ -25,7 +25,7 @@ class _DmnExcelImportPreview extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               if (result.sheetName != null)
-                Text('Worksheet: \${result.sheetName}'),
+                Text('Worksheet: ${result.sheetName}'),
               const SizedBox(height: 8),
               if (result.error != null)
                 Text(
@@ -34,12 +34,12 @@ class _DmnExcelImportPreview extends StatelessWidget {
                 )
               else ...[
                 Text(
-                  '\${result.rules.length} rules found. They will be appended after the \${existingRuleCount} existing rules.',
+                  '${result.rules.length} rules found. They will be appended after the ${existingRuleCount} existing rules.',
                 ),
                 if (result.ignoredColumns.isNotEmpty) ...[
                   const SizedBox(height: 8),
                   Text(
-                    'Ignored columns: \${result.ignoredColumns.join(', ')}',
+                    'Ignored columns: ${result.ignoredColumns.join(', ')}',
                     style: const TextStyle(color: AppColors.warning),
                   ),
                 ],
@@ -50,15 +50,15 @@ class _DmnExcelImportPreview extends StatelessWidget {
                     columns: [
                       const DataColumn(label: Text('#')),
                       for (var i = 0; i < result.rules.first.inputEntries.length; i++)
-                        DataColumn(label: Text('Input \${i + 1}')),
+                        DataColumn(label: Text('Input ${i + 1}')),
                       for (var i = 0; i < result.rules.first.outputEntries.length; i++)
-                        DataColumn(label: Text('Output \${i + 1}')),
+                        DataColumn(label: Text('Output ${i + 1}')),
                       const DataColumn(label: Text('Note')),
                     ],
                     rows: [
                       for (var index = 0; index < previewRules.length; index++)
                         DataRow(cells: [
-                          DataCell(Text('\${index + 1}')),
+                          DataCell(Text('${index + 1}')),
                           for (final value in previewRules[index].inputEntries)
                             DataCell(ConstrainedBox(
                               constraints: const BoxConstraints(maxWidth: 150),
@@ -83,7 +83,7 @@ class _DmnExcelImportPreview extends StatelessWidget {
                 if (result.rules.length > previewRules.length)
                   Padding(
                     padding: const EdgeInsets.only(top: 8),
-                    child: Text('Showing first \${previewRules.length} of \${result.rules.length} rules.'),
+                    child: Text('Showing first ${previewRules.length} of ${result.rules.length} rules.'),
                   ),
               ],
             ],
