@@ -15,6 +15,7 @@ public final class ReleaseArchiveQuarantineInventoryCoordinator {
         QUARANTINED_PRESENT_VALID,
         QUARANTINED_MISSING,
         QUARANTINED_CORRUPT,
+        INDETERMINATE_QUARANTINE_OBJECT,
         CLAIM_NOT_QUARANTINED,
         CLAIMED_WITH_QUARANTINE_BYTES,
         CLAIMED_WITH_CORRUPT_QUARANTINE_BYTES,
@@ -70,6 +71,10 @@ public final class ReleaseArchiveQuarantineInventoryCoordinator {
                     == FileSystemReleaseArchiveQuarantineInventory.Classification.VALID_OBJECT) {
                 findings.add(new Finding(Classification.QUARANTINED_PRESENT_VALID,
                         claim.archiveSha256(), file.relativePath(), file.detail()));
+            } else if (file.classification()
+                    == FileSystemReleaseArchiveQuarantineInventory.Classification.UNVERIFIABLE_OBJECT) {
+                findings.add(new Finding(Classification.INDETERMINATE_QUARANTINE_OBJECT,
+                        claim.archiveSha256(), file.relativePath(), file.detail()));
             } else {
                 findings.add(new Finding(Classification.QUARANTINED_CORRUPT,
                         claim.archiveSha256(), file.relativePath(), file.detail()));
@@ -90,12 +95,15 @@ public final class ReleaseArchiveQuarantineInventoryCoordinator {
                         file.expectedSha256(), file.relativePath(),
                         "Quarantine bytes exist while the durable claim is still CLAIMED; recovery must reconcile the interrupted transition"));
             } else if (file.expectedSha256() != null && !quarantinedClaims.contains(file.expectedSha256())) {
-                findings.add(new Finding(file.classification()
-                        == FileSystemReleaseArchiveQuarantineInventory.Classification.VALID_OBJECT
-                                ? Classification.UNCLAIMED_QUARANTINE_OBJECT_VALID
-                                : Classification.UNCLAIMED_QUARANTINE_OBJECT_CORRUPT,
-                        file.expectedSha256(), file.relativePath(),
-                        "Quarantine bytes have no matching durable claim"));
+                Classification classification = switch (file.classification()) {
+                    case VALID_OBJECT -> Classification.UNCLAIMED_QUARANTINE_OBJECT_VALID;
+                    case UNVERIFIABLE_OBJECT -> Classification.INDETERMINATE_QUARANTINE_OBJECT;
+                    case CORRUPT_OBJECT -> Classification.UNCLAIMED_QUARANTINE_OBJECT_CORRUPT;
+                    case UNEXPECTED_ENTRY -> Classification.UNEXPECTED_QUARANTINE_ENTRY;
+                };
+                findings.add(new Finding(classification, file.expectedSha256(), file.relativePath(),
+                        file.classification() == FileSystemReleaseArchiveQuarantineInventory.Classification.UNVERIFIABLE_OBJECT
+                                ? file.detail() : "Quarantine bytes have no matching durable claim"));
             }
         }
         return new Report(claimSnapshotComplete && filesystem.complete(), claims.size(),
