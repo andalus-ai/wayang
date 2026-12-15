@@ -18,7 +18,7 @@ import java.util.List;
  * It never follows symbolic links and never changes quarantine contents.
  */
 public final class FileSystemReleaseArchiveQuarantineInventory {
-    public enum Classification { VALID_OBJECT, CORRUPT_OBJECT, UNEXPECTED_ENTRY }
+    public enum Classification { VALID_OBJECT, CORRUPT_OBJECT, UNVERIFIABLE_OBJECT, UNEXPECTED_ENTRY }
 
     public record Limits(int maxEntries, long maxObjectBytes, long maxTotalBytes) {
         public Limits {
@@ -150,7 +150,9 @@ public final class FileSystemReleaseArchiveQuarantineInventory {
                                 valid ? "Content digest matches quarantine path"
                                         : "Content digest or observed size does not match quarantine path"));
                     } catch (IOException | NoSuchAlgorithmException failure) {
-                        state.findings.add(new Finding(relative(path), Classification.CORRUPT_OBJECT,
+                        // A failed read is not proof of corruption: the bytes were not verifiable.
+                        state.complete = false;
+                        state.findings.add(new Finding(relative(path), Classification.UNVERIFIABLE_OBJECT,
                                 expected, null, size,
                                 "Object could not be verified: " + failure.getClass().getSimpleName()));
                     }
