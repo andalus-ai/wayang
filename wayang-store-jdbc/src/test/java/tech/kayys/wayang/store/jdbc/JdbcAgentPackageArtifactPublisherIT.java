@@ -68,8 +68,8 @@ class JdbcAgentPackageArtifactPublisherIT {
         KeyPair pair = KeyPairGenerator.getInstance("Ed25519").generateKeyPair();
         String agentId = "publisher-e2e-" + packageId.substring(packageId.lastIndexOf('-') + 1);
         String manifest = MANIFEST
-                .replace("\\"id\\":\\"acme:publisher-e2e\\"", "\\"id\\":\\"" + packageId + "\\"")
-                .replace("\\"id\\":\\"publisher-e2e\\"", "\\"id\\":\\"" + agentId + "\\"");
+                .replace("\"id\":\"acme:publisher-e2e\"", "\"id\":\"" + packageId + "\"")
+                .replace("\"id\":\"publisher-e2e\"", "\"id\":\"" + agentId + "\"");
         byte[] archive = archive(manifest.getBytes(StandardCharsets.UTF_8));
         String digest = sha256(archive);
         AgentPackageTrustStore.InMemory trust = new AgentPackageTrustStore.InMemory();
