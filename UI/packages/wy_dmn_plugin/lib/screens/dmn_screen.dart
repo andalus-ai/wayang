@@ -368,6 +368,3 @@ Future<bool> _confirmDeleteDraft(
       false;
 }
 
-part 'dmn_screen/editor.dart';
-part 'dmn_screen/decision_grid.dart';
-part 'dmn_screen/test_panel.dart';
