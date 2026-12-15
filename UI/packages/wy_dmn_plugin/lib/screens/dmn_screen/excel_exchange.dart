@@ -137,7 +137,7 @@ class _DmnXlsxImportPreview extends StatelessWidget {
                 children: [
                   Icon(
                     errors.isEmpty ? Icons.check_circle_outline : Icons.error_outline,
-                    color: errors.isEmpty ? Colors.green : Theme.of(context).colorScheme.error,
+                    color: errors.isEmpty ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.error,
                     size: 18,
                   ),
                   const SizedBox(width: 8),
