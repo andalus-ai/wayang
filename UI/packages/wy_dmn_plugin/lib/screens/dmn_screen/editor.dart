@@ -39,7 +39,7 @@ class _DecisionTableEditor extends ConsumerWidget {
         if (apply == true && context.mounted) {
           controller.appendRules(imported.rules);
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('\${imported.rules.length} rules imported.')),
+            SnackBar(content: Text('${imported.rules.length} rules imported.')),
           );
         }
       } catch (error) {
@@ -55,7 +55,7 @@ class _DecisionTableEditor extends ConsumerWidget {
         final bytes = rulesToExcel(table);
         await ref.read(dmnExcelFilePortProvider).saveWorkbook(
           bytes,
-          suggestedFileName: '\${table.name}.xlsx',
+          suggestedFileName: '${table.name}.xlsx',
         );
       } catch (error) {
         if (!context.mounted) return;
