@@ -177,21 +177,24 @@ class DmnScreen extends ConsumerWidget {
     String? activeId,
   ) async {
     final actions = ref.read(dmnTableActionsProvider);
+    if (action == 'new') {
+      final name = await _promptText(
+        context,
+        'New decision table',
+        'Untitled decision',
+      );
+      if (name != null && name.trim().isNotEmpty) {
+        await actions.createNew(name.trim());
+      }
+      return;
+    }
+    if (tables.isEmpty) return;
     final currentSummary = activeId != null
         ? tables.firstWhere((t) => t.id == activeId, orElse: () => tables.first)
         : tables.first;
     final current = ref.read(dmnControllerProvider(currentSummary.id)).table;
 
     switch (action) {
-      case 'new':
-        final name = await _promptText(
-          context,
-          'New decision table',
-          'Untitled decision',
-        );
-        if (name != null && name.trim().isNotEmpty)
-          await actions.createNew(name.trim());
-        break;
       case 'duplicate':
         if (current != null) await actions.duplicate(current);
         break;
