@@ -75,7 +75,7 @@ Rules for contributors: a definition means the same across Studio product modes 
 
 - Prefer the small `wayang-runtime` lifecycle event/listener contract for runtime-neutral diagnostics; do not add a parallel worker-only event bus.
 - Lifecycle events must be bounded and payload-free: no credentials, process command/path/environment, stderr, exception text, workflow values, or unbounded identifiers.
-- Observers are optional and must not alter execution, admission, retry, health, or shutdown semantics. Keep callbacks non-blocking and isolate observer failures.
+- Observers are optional and must not alter execution, admission, retry, health, or shutdown semantics. Keep callbacks non-blocking and isolate observer failures. Use `CompositeRuntimeEventListener` to fan out to multiple observers without coupling runtime hosts to a vendor-specific telemetry stack.
 - Do not imply durable delivery, replay, or exactly-once event semantics unless a separately reviewed persistence contract provides them.
 
 ## Documentation
