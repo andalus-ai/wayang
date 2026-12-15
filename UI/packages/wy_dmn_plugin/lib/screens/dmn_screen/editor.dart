@@ -45,6 +45,15 @@ class _DecisionTableEditor extends ConsumerWidget {
         final validation = await ref
             .read(dmnRepositoryPortProvider)
             .validateTable(candidate);
+        if (!context.mounted) return;
+        if (!identical(controller.state.table, table)) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('The decision table changed during import. Please retry.'),
+            ),
+          );
+          return;
+        }
         final apply = await showDialog<bool>(
           context: context,
           builder: (dialogContext) => _DmnExcelImportPreview(
