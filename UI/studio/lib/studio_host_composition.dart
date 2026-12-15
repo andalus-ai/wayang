@@ -14,6 +14,7 @@ import 'package:wy_bpmn_plugin/bpmn_soap.dart';
 import 'package:wy_dmn_plugin/provider/dmn_repository_provider.dart';
 import 'package:wy_dmn_plugin/provider/dmn_catalog_provider.dart';
 import 'package:wy_dmn_plugin/provider/dmn_evaluation_provider.dart';
+import 'package:wy_dmn_plugin/provider/dmn_excel_file_provider.dart';
 import 'package:wy_dmn_plugin/provider/dmn_file_exchange_provider.dart';
 
 import 'features/channels/studio_channels_host.dart';
@@ -28,6 +29,7 @@ import 'features/studio/studio_bpmn_discovery_adapters.dart';
 import 'features/studio/studio_dmn_repository_adapter.dart';
 import 'features/studio/studio_dmn_catalog_adapter.dart';
 import 'features/studio/studio_dmn_evaluation_adapter.dart';
+import 'features/studio/studio_dmn_excel_file_adapter.dart';
 import 'features/studio/studio_dmn_file_exchange_adapter.dart';
 import 'features/projects/provider/project_provider.dart';
 import 'providers/api_config_provider.dart';
@@ -99,6 +101,9 @@ studioHostOverrides({
           providerRef.watch(repositoryProvider),
           projectId: providerRef.watch(activeProjectIdProvider),
         ),
+      ),
+      dmnExcelFilePortProvider.overrideWith(
+        (providerRef) => StudioDmnExcelFileAdapter(),
       ),
       dmnEvaluationPortProvider.overrideWith(
         (providerRef) => StudioDmnEvaluationAdapter(

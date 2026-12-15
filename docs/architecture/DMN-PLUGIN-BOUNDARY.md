@@ -91,3 +91,12 @@ workbook bytes with a suggested filename. The host registers the implementation
 through dmnExcelFilePortProvider. This keeps browser, desktop, and mobile
 file handling outside the DMN package and makes import/export behavior
 testable with a fake port.
+
+
+## Studio Excel file adapter
+
+Studio implements `DmnExcelFilePort` with the cross-platform `file_picker`
+package. The adapter restricts selection to XLSX, enforces the plugin's 5 MiB
+input limit before and after reading, copies returned byte buffers, and
+normalizes save names. Browser downloads and native save dialogs remain
+host-owned. The plugin itself has no platform file-picker dependency.
