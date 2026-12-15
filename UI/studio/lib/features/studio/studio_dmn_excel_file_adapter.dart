@@ -43,8 +43,7 @@ class StudioDmnExcelFileAdapter implements DmnExcelFilePort {
       final file = await _pickFile();
       if (file == null) return null;
 
-      final name = file.name.trim();
-      if (!name.toLowerCase().endsWith('.xlsx')) {
+      if (!file.name.trim().toLowerCase().endsWith('.xlsx')) {
         throw const DmnExcelFileException(
           'Choose an Excel workbook with the .xlsx extension.',
         );
@@ -83,8 +82,10 @@ class StudioDmnExcelFileAdapter implements DmnExcelFilePort {
       throw const DmnExcelFileException('There is no workbook data to save.');
     }
     try {
-      final fileName = _safeWorkbookName(suggestedFileName);
-      await _saveFile(fileName: fileName, bytes: Uint8List.fromList(bytes));
+      await _saveFile(
+        fileName: _safeWorkbookName(suggestedFileName),
+        bytes: Uint8List.fromList(bytes),
+      );
     } on DmnExcelFileException {
       rethrow;
     } catch (error) {
@@ -120,14 +121,10 @@ Future<Uri?> _saveWorkbook({
 String _safeWorkbookName(String suggested) {
   final cleaned = suggested
       .trim()
-      .replaceAll(RegExp(r'[\\/:*?"<>|\u0000-\u001F]'), '-')
-      .replaceAll(RegExp(r'\s+'), ' ')
-      .replaceAll(RegExp(r'[. ]+
-  final stem = cleaned.isEmpty ? 'decision-table' : cleaned;
-  return stem.toLowerCase().endsWith('.xlsx') ? stem : '$stem.xlsx';
-}
-), '')
-      .replaceAll(RegExp(r'^\.+'), '');
+      .replaceAll(RegExp(r'[\\\\/:*?"<>|\\u0000-\\u001F]'), '-')
+      .replaceAll(RegExp(r'\\s+'), ' ')
+      .replaceAll(RegExp(r'[. ]+$'), '')
+      .replaceAll(RegExp(r'^\\.+'), '');
   final stem = cleaned.isEmpty ? 'decision-table' : cleaned;
   return stem.toLowerCase().endsWith('.xlsx') ? stem : '$stem.xlsx';
 }
