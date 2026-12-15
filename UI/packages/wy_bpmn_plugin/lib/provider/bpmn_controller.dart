@@ -514,6 +514,8 @@ class BpmnController extends StateNotifier<BpmnEditorState> {
     final previous = _undoStack.removeLast();
     state = state.copyWith(
       diagram: previous,
+      dirty: true,
+      clearPublished: true,
       canUndo: _undoStack.isNotEmpty,
       canRedo: true,
       clearSelectedNode: true,
@@ -528,6 +530,8 @@ class BpmnController extends StateNotifier<BpmnEditorState> {
     final next = _redoStack.removeLast();
     state = state.copyWith(
       diagram: next,
+      dirty: true,
+      clearPublished: true,
       canUndo: true,
       canRedo: _redoStack.isNotEmpty,
       clearSelectedNode: true,
