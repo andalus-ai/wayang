@@ -10,19 +10,16 @@ import '../../wds_bpmn/core/theme.dart';
 import '../../wds_bpmn/core/unsaved_edits.dart';
 import '../../wds_bpmn/core/widgets.dart';
 import '../../wds_bpmn/design_system/wds.dart';
-import '../../wds_bpmn/data/api_client.dart';
-import '../../wds_bpmn/models/wayang.dart';
 import '../../wds_bpmn/providers/app_providers.dart'
     show executesProvider, selectedNavKeyProvider, startRunRequestProvider;
 import '../../wds_bpmn/providers/bpmn_provider.dart';
-import 'bpmn_catalog.dart';
-import 'provider/bpmn_catalog_provider.dart';
 import 'bpmn_canvas.dart';
 import 'bpmn_panels.dart';
 import 'widgets/debug_panel.dart';
 import 'test_run_dialog.dart';
 
-String _msg(Object e) => e is WayangApiException ? e.fullMessage : '$e';
+// Plugin-owned port exceptions stringify to their user-presentable message.
+String _msg(Object e) => '$e';
 
 class BpmnScreen extends ConsumerWidget {
   const BpmnScreen({super.key});
