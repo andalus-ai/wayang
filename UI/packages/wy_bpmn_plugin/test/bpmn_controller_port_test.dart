@@ -70,6 +70,22 @@ void main() {
     controller.dispose();
   });
 
+  test('accepts a persisted lifecycle result without discarding undo history', () {
+    final controller = BpmnController(_FakeBpmnRepository(), '');
+    controller.addLane();
+    final renamed = controller.state.diagram.copyWith(name: 'Renamed', revision: 4);
+
+    controller.acceptSavedDiagram(renamed);
+    expect(controller.state.diagram.name, 'Renamed');
+    expect(controller.state.diagram.revision, 4);
+    expect(controller.state.dirty, isFalse);
+    expect(controller.state.canUndo, isTrue);
+
+    controller.undo();
+    expect(controller.state.dirty, isTrue);
+    controller.dispose();
+  });
+
   test('controller loads a diagram through the port', () async {
     final repository = _FakeBpmnRepository();
     final controller = BpmnController(repository, 'orders');
