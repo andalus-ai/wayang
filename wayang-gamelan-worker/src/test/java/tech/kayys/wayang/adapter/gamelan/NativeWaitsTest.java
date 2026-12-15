@@ -30,6 +30,7 @@ class NativeWaitsTest {
     private static final class Recording implements WaitSignaller {
         final List<String> calls = new ArrayList<>();
         final List<Map<String, Object>> payloads = new ArrayList<>();
+        final List<String> idempotencyKeys = new ArrayList<>();
         RuntimeException failWith;
 
         @Override
@@ -39,6 +40,16 @@ class NativeWaitsTest {
             }
             calls.add("complete " + runId + " " + nodeId);
             payloads.add(payload);
+        }
+
+        @Override
+        public void complete(String runId, String nodeId, String idempotencyKey, Map<String, Object> payload) {
+            if (failWith != null) {
+                throw failWith;
+            }
+            calls.add("complete " + runId + " " + nodeId);
+            payloads.add(payload);
+            idempotencyKeys.add(idempotencyKey);
         }
 
         @Override
@@ -84,6 +95,7 @@ class NativeWaitsTest {
 
         assertEquals(List.of("complete run-1 review"), signals.calls);
         assertEquals("approve", signals.payloads.get(0).get("decision"));
+        assertEquals("wayang-wait:" + token + ":complete", signals.idempotencyKeys.get(0));
         assertFalse(registry.find(token).isPresent());
         assertFalse(contexts.find(token).isPresent());
         assertFalse(waits.complete(token, Map.of()), "a second completion finds nothing");
@@ -172,6 +184,7 @@ class NativeWaitsTest {
 
         signals.failWith = null;
         assertTrue(waits.complete(token, Map.of("decision", "approve")));
-        assertEquals(List.of("complete run-4 review"), signals.calls);
+        assertEquals(List.of("complete run-4 review", "complete run-4 review"), signals.calls);
+        assertEquals(List.of("wayang-wait:" + token + ":complete", "wayang-wait:" + token + ":complete"), signals.idempotencyKeys);
     }
 }
