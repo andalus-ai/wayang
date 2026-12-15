@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:wy_dmn_plugin/dmn/dmn_excel.dart' show dmnExcelMaxBytes;
 import 'package:wy_dmn_plugin/dmn_excel_file.dart';
 
 typedef DmnWorkbookPicker = Future<StudioPickedWorkbook?> Function();
