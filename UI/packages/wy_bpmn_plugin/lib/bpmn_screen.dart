@@ -13,6 +13,7 @@ import '../../wds_bpmn/design_system/wds.dart';
 import '../../wds_bpmn/providers/app_providers.dart'
     show executesProvider, selectedNavKeyProvider, startRunRequestProvider;
 import 'provider/bpmn_provider.dart';
+import 'models/editor_state.dart';
 import 'bpmn_canvas.dart';
 import 'bpmn_panels.dart';
 import 'widgets/debug_panel.dart';
