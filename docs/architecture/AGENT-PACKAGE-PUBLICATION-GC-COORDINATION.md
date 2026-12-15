@@ -129,3 +129,12 @@ AgentPackageArtifactPublisher now has an overload that accepts a runtime-managed
 The publisher cancels only its own scheduled task. It never creates or shuts down an executor, and it does not attempt to interrupt a storage adapter's synchronous I/O. Consequently, a failed renewal can leave an unreferenced object after the in-flight write completes; it cannot make that object catalog-visible. The runtime remains responsible for supplying a managed scheduler with sufficient capacity.
 
 The existing constructors remain source-compatible and do not enable heartbeat renewal. Deployments that need protection for long-running uploads must use the scheduler-taking constructor. Wiring a shared managed scheduler into the production publication service, plus interruption/cancellation support for storage operations, remains follow-up work. Automatic GC remains disabled.
+
+
+## M1.13.16 — real catalog/store publisher integration contract
+
+A repository-wide source inventory found no production call site that publishes Agent Package archives through `AgentPackageArtifactStore`. `ReleaseConfig` constructs the JDBC catalog for installed-agent dependency resolution; that is a read/resolve path, not an archive publication path. No upload endpoint or production publication service currently exists, so the publisher heartbeat is not yet wired into a running application service. Do not retrofit it into the unrelated release-generation flow.
+
+`JdbcAgentPackageArtifactPublisherTest` now exercises the real `AgentPackageArtifactPublisher` with `JdbcAgentPackageArtifactCatalog` and `FileSystemAgentPackageArtifactStore`: a cryptographically verified archive is reserved, persisted, read back, and made visible through the JDBC catalog. The object bytes use a JUnit temporary directory; the PostgreSQL-backed portion uses `WAYANG_TEST_JDBC_URL` and the normal JDBC schema setup.
+
+This closes an important integration-test gap but does not claim production publication wiring. The next application-level increment should introduce an explicit Agent Package publication use case/API, inject operator-managed trust configuration and persistent storage, and supply the heartbeat scheduler through the application lifecycle. Until then, direct storage-first registration must not be used for new publication flows and automatic GC remains disabled.
