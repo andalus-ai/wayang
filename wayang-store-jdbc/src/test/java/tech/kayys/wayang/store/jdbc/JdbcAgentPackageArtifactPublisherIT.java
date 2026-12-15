@@ -10,7 +10,6 @@ import java.security.KeyPairGenerator;
 import java.security.MessageDigest;
 import java.security.Signature;
 import java.time.Clock;
-import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.Base64;
@@ -67,9 +66,11 @@ class JdbcAgentPackageArtifactPublisherIT {
     private static Fixture fixture(String packageId) throws Exception {
         Instant now = Instant.now();
         KeyPair pair = KeyPairGenerator.getInstance("Ed25519").generateKeyPair();
-        byte[] archive = archive(MANIFEST.replace("acme:publisher-e2e", packageId)
-                .replace("publisher-e2e", "publisher-e2e-" + packageId.substring(packageId.lastIndexOf('-') + 1))
-                .getBytes(StandardCharsets.UTF_8));
+        String agentId = "publisher-e2e-" + packageId.substring(packageId.lastIndexOf('-') + 1);
+        String manifest = MANIFEST
+                .replace("\\"id\\":\\"acme:publisher-e2e\\"", "\\"id\\":\\"" + packageId + "\\"")
+                .replace("\\"id\\":\\"publisher-e2e\\"", "\\"id\\":\\"" + agentId + "\\"");
+        byte[] archive = archive(manifest.getBytes(StandardCharsets.UTF_8));
         String digest = sha256(archive);
         AgentPackageTrustStore.InMemory trust = new AgentPackageTrustStore.InMemory();
         trust.trust(new AgentPackageTrustStore.TrustedPublisherKey("acme:publisher", "key-1",
