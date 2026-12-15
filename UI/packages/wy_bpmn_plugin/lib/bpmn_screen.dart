@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'bpmn_catalog.dart';
 import 'provider/bpmn_catalog_provider.dart';
+import 'provider/bpmn_lifecycle_provider.dart';
 
 import '../../wds_bpmn/core/theme.dart';
 import '../../wds_bpmn/core/unsaved_edits.dart';
@@ -530,16 +531,30 @@ class _BpmnToolbar extends ConsumerWidget {
             'New process',
             'Untitled process',
           );
-          if (name != null && name.trim().isNotEmpty)
-            await actions.createNew(name.trim());
+          if (name != null && name.trim().isNotEmpty) {
+            final created = await ref.read(bpmnLifecyclePortProvider).createProcess(
+              name: name.trim(),
+              projectId: ref.read(bpmnActiveProjectIdProvider),
+            );
+            ref.invalidate(bpmnProcessCatalogProvider(null));
+            ref.read(activeBpmnDiagramIdProvider.notifier).state = created.id;
+          }
           break;
         case 'import':
           final xml = await _promptXml(context);
-          if (xml != null && xml.trim().isNotEmpty)
-            await actions.importXml(xml);
+          if (xml != null && xml.trim().isNotEmpty) {
+            final imported = await ref.read(bpmnLifecyclePortProvider).importProcess(
+              xml,
+              projectId: ref.read(bpmnActiveProjectIdProvider),
+            );
+            ref.invalidate(bpmnProcessCatalogProvider(null));
+            ref.read(activeBpmnDiagramIdProvider.notifier).state = imported.id;
+          }
           break;
         case 'duplicate':
-          await actions.duplicate(current);
+          final duplicated = await ref.read(bpmnLifecyclePortProvider).duplicateProcess(current);
+          ref.invalidate(bpmnProcessCatalogProvider(null));
+          ref.read(activeBpmnDiagramIdProvider.notifier).state = duplicated.id;
           break;
         case 'rename':
           final name = await _promptText(
