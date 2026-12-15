@@ -581,6 +581,10 @@ class _BpmnToolbar extends ConsumerWidget {
           );
           if (confirmed) {
             await ref.read(bpmnCatalogPortProvider).deleteDraft(current.id);
+            // The picker reads the project-scoped catalog provider, not only
+            // the legacy unscoped process-list provider.
+            ref.invalidate(bpmnProcessCatalogProvider(current.projectId));
+            ref.invalidate(bpmnProcessCatalogProvider(null));
             ref.invalidate(bpmnProcessesProvider);
             ref.read(activeBpmnDiagramIdProvider.notifier).state = null;
           }
