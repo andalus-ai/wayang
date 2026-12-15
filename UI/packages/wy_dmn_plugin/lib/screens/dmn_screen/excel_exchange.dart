@@ -45,7 +45,7 @@ Future<void> _importRulesFromXlsx(
   final table = ref.read(dmnControllerProvider(tableId)).table;
   if (table == null) return;
 
-  final imported = rulesFromExcel(file.bytes, table, controller.newRuleId);
+  final imported = rulesFromExcel(selectedFile.bytes, table, controller.newRuleId);
   if (imported.error != null) {
     await _showXlsxImportError(context, imported.error!);
     return;
