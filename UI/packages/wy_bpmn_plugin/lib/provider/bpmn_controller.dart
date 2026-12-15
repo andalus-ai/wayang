@@ -594,6 +594,19 @@ class BpmnController extends StateNotifier<BpmnEditorState> {
   void setHighlight(Set<String> nodeIds) =>
       state = state.copyWith(highlight: nodeIds);
 
+  /// Reconciles a lifecycle operation's persisted result with the open editor.
+  ///
+  /// Rename is the only in-place lifecycle operation: it preserves the current
+  /// selection and undo history while marking the returned server revision clean.
+  void acceptSavedDiagram(BpmnDiagram diagram) {
+    state = state.copyWith(
+      diagram: diagram,
+      dirty: false,
+      saving: false,
+      clearError: true,
+    );
+  }
+
   /// BPMN 2.0 XML of the *saved* process, produced by the server's exporter.
   Future<String> exportXml() => _repo.exportBpmn(state.diagram.id);
 }
