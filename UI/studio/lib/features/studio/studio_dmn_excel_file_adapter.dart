@@ -121,10 +121,10 @@ Future<Uri?> _saveWorkbook({
 String _safeWorkbookName(String suggested) {
   final cleaned = suggested
       .trim()
-      .replaceAll(RegExp(r'[\\\\/:*?"<>|\\u0000-\\u001F]'), '-')
-      .replaceAll(RegExp(r'\\s+'), ' ')
+      .replaceAll(RegExp(r'[\\/:*?"<>|]'), '-')
+      .replaceAll(RegExp(r'\s+'), ' ')
       .replaceAll(RegExp(r'[. ]+$'), '')
-      .replaceAll(RegExp(r'^\\.+'), '');
+      .replaceAll(RegExp(r'^\.+'), '');
   final stem = cleaned.isEmpty ? 'decision-table' : cleaned;
   return stem.toLowerCase().endsWith('.xlsx') ? stem : '$stem.xlsx';
 }
