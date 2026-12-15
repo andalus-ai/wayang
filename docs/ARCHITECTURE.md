@@ -34,8 +34,9 @@ The collector aggregates by event type only. It intentionally does not label
 metrics with component, worker, tenant, workflow, invocation, or error-code
 values, which avoids high-cardinality metrics and reduces accidental disclosure.
 Snapshots are weakly consistent under concurrent delivery. The module has no
-Micrometer, OpenTelemetry, Quarkus, Gamelan, or exporter dependency; host-specific
-exporters can consume snapshots or adapt the listener separately.
+Micrometer, OpenTelemetry, Quarkus, Gamelan, or exporter dependency. The separate
+`wayang-observability-otel` module is an opt-in OpenTelemetry API bridge; the host
+provides its `Meter` and owns SDK/provider/exporter lifecycle.
 
 These counters are process-local diagnostics, not durable audit records, workflow
 history, traces, or a substitute for worker health. Delivery remains best-effort
