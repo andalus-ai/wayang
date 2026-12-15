@@ -15,6 +15,8 @@ class _DecisionGrid extends StatelessWidget {
     required this.report,
     required this.publishedVersion,
     required this.error,
+    required this.onImportExcel,
+    required this.onExportExcel,
   });
   final DmnDecisionTable table;
   final DmnController controller;
@@ -29,6 +31,8 @@ class _DecisionGrid extends StatelessWidget {
   final ValidationReport? report;
   final int? publishedVersion;
   final String? error;
+  final Future<void> Function() onImportExcel;
+  final Future<void> Function() onExportExcel;
 
   @override
   Widget build(BuildContext context) {
@@ -132,6 +136,32 @@ class _DecisionGrid extends StatelessWidget {
                 onPressed: canRedo ? controller.redo : null,
               ),
               const SizedBox(width: 6),
+              PopupMenuButton<String>(
+                tooltip: 'Excel import and export',
+                icon: const Icon(Icons.table_view_outlined, size: 18),
+                onSelected: (action) {
+                  if (action == 'import') onImportExcel();
+                  if (action == 'export') onExportExcel();
+                },
+                itemBuilder: (context) => const [
+                  PopupMenuItem(
+                    value: 'import',
+                    child: ListTile(
+                      dense: true,
+                      leading: Icon(Icons.upload_file_outlined),
+                      title: Text('Import from Excel'),
+                    ),
+                  ),
+                  PopupMenuItem(
+                    value: 'export',
+                    child: ListTile(
+                      dense: true,
+                      leading: Icon(Icons.download_outlined),
+                      title: Text('Export to Excel'),
+                    ),
+                  ),
+                ],
+              ),
               OutlinedButton.icon(
                 onPressed: controller.validate,
                 icon: const Icon(Icons.fact_check_outlined, size: 15),
