@@ -5,14 +5,17 @@ class _DmnExcelImportPreview extends StatelessWidget {
   const _DmnExcelImportPreview({
     required this.result,
     required this.existingRuleCount,
+    this.validation,
   });
 
   final DmnExcelImport result;
   final int existingRuleCount;
+  final ValidationReport? validation;
 
   @override
   Widget build(BuildContext context) {
-    final canApply = result.error == null && result.rules.isNotEmpty;
+    final hasValidationErrors = validation?.items.any((item) => item.isError) ?? false;
+    final canApply = result.error == null && result.rules.isNotEmpty && !hasValidationErrors;
     final previewRules = result.rules.take(8).toList(growable: false);
 
     return AlertDialog(
@@ -36,6 +39,28 @@ class _DmnExcelImportPreview extends StatelessWidget {
                 Text(
                   '${result.rules.length} rules found. They will be appended after the ${existingRuleCount} existing rules.',
                 ),
+                if (validation != null && validation!.items.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  const Text('Validation'),
+                  for (final item in validation!.items)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Text(
+                        '${item.isError ? 'Error' : 'Warning'}: ${item.message}',
+                        style: TextStyle(
+                          color: item.isError ? AppColors.danger : AppColors.warning,
+                        ),
+                      ),
+                    ),
+                ],
+                if (hasValidationErrors)
+                  const Padding(
+                    padding: EdgeInsets.only(top: 8),
+                    child: Text(
+                      'Resolve validation errors before importing these rules.',
+                      style: TextStyle(color: AppColors.danger),
+                    ),
+                  ),
                 if (result.ignoredColumns.isNotEmpty) ...[
                   const SizedBox(height: 8),
                   Text(
