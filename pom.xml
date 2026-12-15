@@ -20,6 +20,7 @@
         <module>wayang-agent-store-s3</module>
         <module>wayang-runtime</module>
         <module>wayang-observability</module>
+        <module>wayang-observability-otel</module>
         <module>wayang-management-client</module>
         <module>wayang-embed</module>
         <module>wayang-connectors</module>
