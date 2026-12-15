@@ -10,6 +10,7 @@ import '../dmn.dart';
 import '../dmn_evaluation.dart';
 import '../dmn/dmn_excel.dart';
 import '../provider/dmn_excel_file_provider.dart';
+import '../provider/dmn_repository_provider.dart';
 import 'package:wy_schema/wy_schema.dart';
 import '../provider/dmn_provider.dart';
 import '../provider/dmn_evaluation_provider.dart';
