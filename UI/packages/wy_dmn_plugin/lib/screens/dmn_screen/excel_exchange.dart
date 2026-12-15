@@ -39,6 +39,7 @@ Future<void> _importRulesFromXlsx(
     return;
   }
   if (file == null || !context.mounted) return;
+  final selectedFile = file;
 
   final controller = ref.read(dmnControllerProvider(tableId).notifier);
   final table = ref.read(dmnControllerProvider(tableId)).table;
@@ -67,7 +68,7 @@ Future<void> _importRulesFromXlsx(
   final confirmed = await showDialog<bool>(
     context: context,
     builder: (dialogContext) => _DmnXlsxImportPreview(
-      fileName: file!.name,
+      fileName: selectedFile.name,
       sheetName: imported.sheetName,
       existingCount: table.rules.length,
       rules: imported.rules,
@@ -79,7 +80,7 @@ Future<void> _importRulesFromXlsx(
 
   controller.appendRules(imported.rules);
   ScaffoldMessenger.of(context).showSnackBar(
-    SnackBar(content: Text('Imported ${imported.rules.length} rules from ${file.name}.')),
+    SnackBar(content: Text('Imported ${imported.rules.length} rules from ${selectedFile.name}.')),
   );
 }
 
