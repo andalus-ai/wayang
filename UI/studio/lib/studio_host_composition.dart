@@ -58,6 +58,9 @@ studioHostOverrides({
           projectId: providerRef.watch(activeProjectIdProvider),
         ),
       ),
+      bpmnActiveProjectIdProvider.overrideWith(
+        (providerRef) => providerRef.watch(activeProjectIdProvider),
+      ),
       bpmnLifecyclePortProvider.overrideWith(
         (providerRef) => StudioBpmnLifecycleAdapter(
           providerRef.watch(repositoryProvider),
