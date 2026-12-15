@@ -1,14 +1,24 @@
 part of '../dmn_screen.dart';
 
 Future<void> _exportRulesToXlsx(
+  BuildContext context,
   WidgetRef ref,
   DmnDecisionTable table,
 ) async {
-  final exchange = ref.read(dmnFileExchangePortProvider);
-  await exchange.saveXlsx(
-    fileName: dmnXlsxFileName(table.name),
-    bytes: rulesToExcel(table),
-  );
+  try {
+    final exchange = ref.read(dmnFileExchangePortProvider);
+    await exchange.saveXlsx(
+      fileName: dmnXlsxFileName(table.name),
+      bytes: rulesToExcel(table),
+    );
+  } catch (error) {
+    if (!context.mounted) return;
+    await _showXlsxOperationError(
+      context,
+      'Excel export failed',
+      'The decision table could not be exported: $error',
+    );
+  }
 }
 
 Future<void> _importRulesFromXlsx(
@@ -16,8 +26,18 @@ Future<void> _importRulesFromXlsx(
   WidgetRef ref,
   String tableId,
 ) async {
-  final exchange = ref.read(dmnFileExchangePortProvider);
-  final file = await exchange.pickXlsx();
+  DmnXlsxFile? file;
+  try {
+    file = await ref.read(dmnFileExchangePortProvider).pickXlsx();
+  } catch (error) {
+    if (!context.mounted) return;
+    await _showXlsxOperationError(
+      context,
+      'Excel import failed',
+      'The workbook could not be opened: $error',
+    );
+    return;
+  }
   if (file == null || !context.mounted) return;
 
   final controller = ref.read(dmnControllerProvider(tableId).notifier);
@@ -47,7 +67,7 @@ Future<void> _importRulesFromXlsx(
   final confirmed = await showDialog<bool>(
     context: context,
     builder: (dialogContext) => _DmnXlsxImportPreview(
-      fileName: file.name,
+      fileName: file!.name,
       sheetName: imported.sheetName,
       existingCount: table.rules.length,
       rules: imported.rules,
@@ -64,10 +84,18 @@ Future<void> _importRulesFromXlsx(
 }
 
 Future<void> _showXlsxImportError(BuildContext context, String message) {
+  return _showXlsxOperationError(context, 'Excel import failed', message);
+}
+
+Future<void> _showXlsxOperationError(
+  BuildContext context,
+  String title,
+  String message,
+) {
   return showDialog<void>(
     context: context,
     builder: (dialogContext) => AlertDialog(
-      title: const Text('Excel import failed'),
+      title: Text(title),
       content: SelectableText(message),
       actions: [
         TextButton(
@@ -130,18 +158,25 @@ class _DmnXlsxImportPreview extends StatelessWidget {
                   ),
                   subtitle: rule.annotation.isEmpty ? null : Text(rule.annotation),
                 ),
-              if (rules.length > 8)
-                Text('And ${rules.length - 8} more rules…'),
+              if (rules.length > 8) Text('And ${rules.length - 8} more rules…'),
               const Divider(),
               Row(
                 children: [
                   Icon(
-                    errors.isEmpty ? Icons.check_circle_outline : Icons.error_outline,
-                    color: errors.isEmpty ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.error,
+                    errors.isEmpty
+                        ? Icons.check_circle_outline
+                        : Icons.error_outline,
+                    color: errors.isEmpty
+                        ? Theme.of(context).colorScheme.primary
+                        : Theme.of(context).colorScheme.error,
                     size: 18,
                   ),
                   const SizedBox(width: 8),
-                  Text(errors.isEmpty ? 'Validation passed' : '${errors.length} validation errors'),
+                  Text(
+                    errors.isEmpty
+                        ? 'Validation passed'
+                        : '${errors.length} validation errors',
+                  ),
                 ],
               ),
               for (final item in [...errors, ...warnings])
