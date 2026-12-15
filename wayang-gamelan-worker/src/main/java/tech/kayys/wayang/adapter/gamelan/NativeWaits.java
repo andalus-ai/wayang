@@ -20,6 +20,8 @@ import tech.kayys.wayang.runtime.WaitRegistry;
  */
 final class NativeWaits {
 
+    private static final String SIGNAL_ID_PREFIX = "wayang-wait:";
+
     private final WaitRegistry registry;
     private final WaitContexts contexts;
     private final WaitSignaller signaller;
@@ -53,7 +55,7 @@ final class NativeWaits {
         WaitContexts.Context c = ctx.get();
         NodeOutcome resumed = runner.get().resume(PlanNode.fromConfiguration(c.nodeConfiguration()), c.vars(), outputs);
         if (resumed instanceof NodeOutcome.Completed done) {
-            signaller.complete(runId, c.nodeId(), done.outputs());
+            signaller.complete(runId, c.nodeId(), signalId(token), done.outputs());
         } else if (resumed instanceof NodeOutcome.Failed failed) {
             signaller.fail(runId, c.nodeId(), c.attempt(), failed.error());
         } else {
@@ -82,6 +84,10 @@ final class NativeWaits {
         }
         forget(token);
         return true;
+    }
+
+    private String signalId(String token) {
+        return SIGNAL_ID_PREFIX + token + ":complete";
     }
 
     private void forget(String token) {

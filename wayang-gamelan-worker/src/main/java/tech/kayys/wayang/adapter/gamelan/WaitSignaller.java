@@ -12,6 +12,16 @@ public interface WaitSignaller {
     /** The wait is over: the node completes with {@code payload} as its output. A node that already finished is left alone. */
     void complete(String runId, String nodeId, Map<String, Object> payload);
 
+    /**
+     * Complete a wait with a stable identity reused by every retry of this wait.
+     *
+     * <p>The default preserves compatibility for custom signallers. Production engine adapters should override this method and pass the
+     * identity to the engine's durable idempotency mechanism.
+     */
+    default void complete(String runId, String nodeId, String idempotencyKey, Map<String, Object> payload) {
+        complete(runId, nodeId, payload);
+    }
+
     /** The wait ended in failure (a rejected task, a cancelled timer): the node's attempt fails with {@code message}. */
     void fail(String runId, String nodeId, int attempt, String message);
 }

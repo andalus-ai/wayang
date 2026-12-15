@@ -13,9 +13,9 @@ import tech.kayys.gamelan.engine.workflow.WorkflowRunManager;
 
 /**
  * Tells the engine running in this JVM that a wait is over: a completed wait is a {@link Signal} aimed at the waiting node (the engine
- * finishes that node with the payload as its output), a failed one fails the node's attempt. A signal for a node that already finished is
- * ignored by the engine, so telling it twice is harmless. Blocks the calling thread for at most {@code timeout}; call it from a worker
- * thread, not the event loop.
+ * finishes that node with the payload as its output), a failed one fails the node's attempt. Completion retries carry a stable idempotency
+ * key so a later wait on the same node with identical output is not mistaken for a duplicate. Blocks the calling thread for at most
+ * {@code timeout}; call it from a worker thread, not the event loop.
  */
 public final class ManagerWaitSignaller implements WaitSignaller {
 
@@ -33,8 +33,18 @@ public final class ManagerWaitSignaller implements WaitSignaller {
 
     @Override
     public void complete(String runId, String nodeId, Map<String, Object> payload) {
-        manager.signal(WorkflowRunId.of(runId), tenant, new Signal(SIGNAL, NodeId.of(nodeId), payload == null ? Map.of() : payload, Instant.now()))
-                .await().atMost(timeout);
+        complete(runId, nodeId, null, payload);
+    }
+
+    @Override
+    public void complete(String runId, String nodeId, String idempotencyKey, Map<String, Object> payload) {
+        Signal signal = new Signal(
+                SIGNAL,
+                NodeId.of(nodeId),
+                payload == null ? Map.of() : payload,
+                Instant.now(),
+                idempotencyKey);
+        manager.signal(WorkflowRunId.of(runId), tenant, signal).await().atMost(timeout);
     }
 
     @Override
