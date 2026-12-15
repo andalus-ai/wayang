@@ -3,11 +3,24 @@ import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:wy_dmn_plugin/dmn_excel_file.dart';
 
-typedef DmnWorkbookPicker = Future<PlatformFile?> Function();
+typedef DmnWorkbookPicker = Future<StudioPickedWorkbook?> Function();
 typedef DmnWorkbookSaver = Future<Uri?> Function({
   required String fileName,
   required Uint8List bytes,
 });
+
+/// A small file handle exposed to the adapter's picker seam and tests.
+class StudioPickedWorkbook {
+  const StudioPickedWorkbook({
+    required this.name,
+    required this.length,
+    required this.readAsBytes,
+  });
+
+  final String name;
+  final Future<int?> Function() length;
+  final Future<Uint8List> Function() readAsBytes;
+}
 
 /// Studio's platform implementation of the DMN workbook file boundary.
 ///
@@ -80,10 +93,18 @@ class StudioDmnExcelFileAdapter implements DmnExcelFilePort {
   }
 }
 
-Future<PlatformFile?> _pickWorkbook() => FilePicker.pickFile(
-      type: FileType.custom,
-      allowedExtensions: const ['xlsx'],
-    );
+Future<StudioPickedWorkbook?> _pickWorkbook() async {
+  final file = await FilePicker.pickFile(
+    type: FileType.custom,
+    allowedExtensions: const ['xlsx'],
+  );
+  if (file == null) return null;
+  return StudioPickedWorkbook(
+    name: file.name,
+    length: file.length,
+    readAsBytes: file.readAsBytes,
+  );
+}
 
 Future<Uri?> _saveWorkbook({
   required String fileName,
@@ -94,8 +115,6 @@ Future<Uri?> _saveWorkbook({
       bytes: bytes,
       mimeType:
           'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-      type: FileType.custom,
-      allowedExtensions: const ['xlsx'],
     );
 
 String _safeWorkbookName(String suggested) {
@@ -103,7 +122,12 @@ String _safeWorkbookName(String suggested) {
       .trim()
       .replaceAll(RegExp(r'[\\/:*?"<>|\u0000-\u001F]'), '-')
       .replaceAll(RegExp(r'\s+'), ' ')
-      .replaceAll(RegExp(r'[. ]+$'), '');
+      .replaceAll(RegExp(r'[. ]+
+  final stem = cleaned.isEmpty ? 'decision-table' : cleaned;
+  return stem.toLowerCase().endsWith('.xlsx') ? stem : '$stem.xlsx';
+}
+), '')
+      .replaceAll(RegExp(r'^\.+'), '');
   final stem = cleaned.isEmpty ? 'decision-table' : cleaned;
   return stem.toLowerCase().endsWith('.xlsx') ? stem : '$stem.xlsx';
 }
