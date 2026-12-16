@@ -377,6 +377,19 @@ class GamelanReleaseEngineTest {
     }
 
     @Test
+    void aTicketIsBeingRestoredOnlyWhileItIsStillRegistered() throws Exception {
+        var e = engine(bundle("Approve"));
+        e.deploy();
+        var r = e.start("loan", Map.of());
+        registry.register(r.id(), new WaitTicket("tok-restore", "review", "human", Map.of("title", "Approve"), null, null, null));
+        assertTrue(e.isRestoring("tok-restore"), "registered, so its node is waiting to be handed out again");
+        assertFalse(e.isRestoring("never-seen"), "an unknown token is not being restored");
+        assertFalse(e.isRestoring(""), "an empty token is not being restored");
+        registry.take("tok-restore");
+        assertFalse(e.isRestoring("tok-restore"), "once the ticket is gone there is nothing left to restore");
+    }
+
+    @Test
     void internalVariablesAreHiddenAndFailuresExplained() throws Exception {
         var e = engine(bundle("Approve"));
         e.deploy();
