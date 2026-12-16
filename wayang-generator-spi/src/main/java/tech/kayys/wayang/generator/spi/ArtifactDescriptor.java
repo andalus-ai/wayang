@@ -13,12 +13,13 @@ public record ArtifactDescriptor(String providerId, String artifactKind, String 
         if (!sha256.matches("[a-f0-9]{64}")) {
             throw new IllegalArgumentException("sha256 must be 64 lowercase hexadecimal characters");
         }
-        if (sizeBytes < 0) {
-            throw new IllegalArgumentException("sizeBytes must not be negative");
+        if (sizeBytes < 0 || relativePath.startsWith("/") || relativePath.indexOf(92) >= 0) {
+            throw new IllegalArgumentException("Invalid size or unsafe relativePath");
         }
-        if (relativePath.startsWith("/") || relativePath.contains("\\\\")
-                || relativePath.contains("../") || relativePath.equals("..")) {
-            throw new IllegalArgumentException("relativePath must be a safe relative path");
+        for (String segment : relativePath.split("/", -1)) {
+            if (segment.isBlank() || segment.equals(".") || segment.equals("..")) {
+                throw new IllegalArgumentException("relativePath contains an unsafe path segment");
+            }
         }
     }
 
