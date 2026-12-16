@@ -87,12 +87,16 @@ public final class ReleaseArchiveQuarantineInventoryCoordinator {
                         null, file.relativePath(), file.detail()));
             } else if (file.expectedSha256() != null && knownClaims.contains(file.expectedSha256())
                     && !quarantinedClaims.contains(file.expectedSha256())) {
-                findings.add(new Finding(file.classification()
-                        == FileSystemReleaseArchiveQuarantineInventory.Classification.VALID_OBJECT
-                                ? Classification.CLAIMED_WITH_QUARANTINE_BYTES
-                                : Classification.CLAIMED_WITH_CORRUPT_QUARANTINE_BYTES,
-                        file.expectedSha256(), file.relativePath(),
-                        "Quarantine bytes exist while the durable claim is still CLAIMED; recovery must reconcile the interrupted transition"));
+                Classification classification = switch (file.classification()) {
+                    case VALID_OBJECT -> Classification.CLAIMED_WITH_QUARANTINE_BYTES;
+                    case UNVERIFIABLE_OBJECT -> Classification.INDETERMINATE_QUARANTINE_OBJECT;
+                    case CORRUPT_OBJECT -> Classification.CLAIMED_WITH_CORRUPT_QUARANTINE_BYTES;
+                    case UNEXPECTED_ENTRY -> Classification.UNEXPECTED_QUARANTINE_ENTRY;
+                };
+                findings.add(new Finding(classification, file.expectedSha256(), file.relativePath(),
+                        file.classification() == FileSystemReleaseArchiveQuarantineInventory.Classification.UNVERIFIABLE_OBJECT
+                                ? file.detail()
+                                : "Quarantine bytes exist while the durable claim is still CLAIMED; recovery must reconcile the interrupted transition"));
             } else if (file.expectedSha256() != null && !quarantinedClaims.contains(file.expectedSha256())) {
                 Classification classification = switch (file.classification()) {
                     case VALID_OBJECT -> Classification.UNCLAIMED_QUARANTINE_OBJECT_VALID;
