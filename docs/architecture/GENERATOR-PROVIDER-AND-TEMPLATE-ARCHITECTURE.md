@@ -1,6 +1,6 @@
 # Generator Provider and Template Architecture
 
-> Status: proposed WPF-004 architecture. This document is a design contract, not evidence that a provider SPI, planner, Quarkus/Flutter generator, marketplace or multi-target generator is implemented.
+> Status: proposed WPF-004 architecture. The initial Java contract module `wayang-generator-spi` is authored; the generation planner, host, Quarkus/Flutter generators, marketplace and multi-target generation are not implemented or verified.
 
 ## 1. Governing principle
 
@@ -78,7 +78,7 @@ spec:
     network: none
 ~~~
 
-The SPI should remain small and language-neutral at its contract boundary. Pseudocode:
+The Java 21 contract module is specified in [Generator Provider Java SPI](GENERATOR-PROVIDER-JAVA-SPI.md). It remains small and transport-neutral at its data-contract boundary; its `InputStream` and Java interface methods are local-process APIs, not a remote wire protocol. Pseudocode:
 
 ~~~text
 describe() -> ProviderDescriptor
@@ -181,7 +181,7 @@ Adopt useful patterns—application recipes, sub-generators, reusable templates,
 |---|---|---|
 | WPF-004A1 | Audit existing publish, extension, Core and lock seams | Audit document grounded in current source; no duplicate registry/compiler/lock |
 | WPF-004A2 | Define provider manifest/schema and fixtures | Wayang-specific schema, compatibility rules and valid/invalid fixtures (design contract and fixtures authored; no loader implemented) |
-| WPF-004B | Provider SPI and conformance contract | Contract tests and compatibility policy |
+| WPF-004B | Provider SPI and conformance contract | Initial Java SPI module and unit tests authored; Maven verification and host-level manifest/allowlist conformance remain pending |
 | WPF-004C | Deterministic planner and staging output | DAG, collision, failure and path-safety tests |
 | WPF-004D | First backend provider (Quarkus candidate) | Generated source compiles and builds independently |
 | WPF-004E | First frontend provider (Flutter candidate) | Generated Flutter project builds independently |
