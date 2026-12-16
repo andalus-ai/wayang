@@ -147,6 +147,10 @@ print(len(json.load(sys.stdin).get("waiting") or []))' 2>/dev/null)
   case "$s2" in FAILED|failed) ;; *)
     echo "--- the engine's own record of the expiring run (a persisted wait deadline shows here if one was set)"
     curl -s "http://127.0.0.1:$GPORT/api/v1/workflow-runs/$RUN2" | head -c 2500; echo
+    echo "--- every history event of the expiring run (type, node, attempt)"
+    curl -s "http://127.0.0.1:$GPORT/api/v1/workflow-runs/$RUN2/history" | jq -c '[.events[]? | [.eventType // .type, .metadata.domainEventType, .metadata.nodeId, .metadata.attempt, .occurredAt // .timestamp]]' 2>/dev/null | head -c 3000; echo
+    echo "--- release log: every line naming the expiring run"
+    grep "$RUN2" "$WORK/release.log" | awk '!s[substr($0,1,200)]++' | tail -25 | cut -c1-360
     echo "--- release log: recovery sweep, lease and wait lines"
     grep -i "recovery\|sweep\|lease\|wait.*timeout\|NODE_WAIT\|deadline" "$WORK/release.log" | grep -v "Unrecognized configuration" | awk '!s[substr($0,1,160)]++' | tail -25 | cut -c1-320;;
   esac
