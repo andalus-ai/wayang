@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wy_dmn_plugin/dmn.dart';
 import 'package:wy_dmn_plugin/dmn_controller.dart';
+import 'package:wy_schema/wy_schema.dart';
 
 import 'support/fake_dmn_repository.dart';
 
@@ -120,6 +121,34 @@ void main() {
       steps++;
     }
     expect(steps, 100);
+  });
+
+  test('candidate validation does not mutate the editor buffer', () async {
+    DmnDecisionTable? validated;
+    final repository = FakeDmnRepository(
+      onValidate: (table) async {
+        validated = table;
+        return const ValidationReport(valid: true, items: []);
+      },
+    );
+    final controller = DmnController(repository, '');
+    controller.seed(_table());
+    final imported = DmnRule(
+      id: 'imported',
+      inputEntries: const ['>= 65'],
+      outputEntries: const ['\"senior\"'],
+    );
+
+    final report = await controller.validateCandidate(
+      controller.state.table!.copyWith(
+        rules: [...controller.state.table!.rules, imported],
+      ),
+    );
+
+    expect(report.valid, isTrue);
+    expect(validated!.rules, hasLength(3));
+    expect(controller.state.table!.rules, hasLength(2));
+    expect(controller.state.dirty, isFalse);
   });
 
   test('appended rules are one undo step and get distinct ids', () {
