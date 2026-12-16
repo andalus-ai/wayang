@@ -147,6 +147,10 @@ print(len(json.load(sys.stdin).get("waiting") or []))' 2>/dev/null)
   case "$s2" in FAILED|failed) ;; *)
     echo "--- the engine's own record of the expiring run (a persisted wait deadline shows here if one was set)"
     curl -s "http://127.0.0.1:$GPORT/api/v1/workflow-runs/$RUN2" | head -c 2500; echo
+    echo "--- the engine's stored definitions: name and compensation policy"
+    curl -s "http://127.0.0.1:$GPORT/api/v1/workflow-definitions" | jq -c '(if type=="array" then . else (.items // .definitions // [.]) end)[]? | {name, version, compensationPolicy, compensationEnabled}' 2>/dev/null | head -c 2500; echo
+    echo "--- the run once more, a minute later"; sleep 30
+    curl -s "http://127.0.0.1:$GPORT/api/v1/workflow-runs/$RUN2" | jq -c '{status, errorMessage, completedAt, nodesExecuted}' 2>/dev/null
     echo "--- every history event of the expiring run (type, node, attempt)"
     curl -s "http://127.0.0.1:$GPORT/api/v1/workflow-runs/$RUN2/history" | jq -c '[.events[]? | [.eventType // .type, .metadata.domainEventType, .metadata.nodeId, .metadata.attempt, .occurredAt // .timestamp]]' 2>/dev/null | head -c 3000; echo
     echo "--- release log: every line naming the expiring run"
