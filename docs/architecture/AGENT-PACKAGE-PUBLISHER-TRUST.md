@@ -35,6 +35,16 @@ The loader rejects non-regular files, follows no symbolic links when opening the
 
 Key validity and revocation are checked at verification time. A key's namespace allowlist is enforced against the package ID, not merely the publisher string.
 
-## Integration status
+## REST host configuration
 
-This increment adds and tests the strict parser/file loader. It does not yet register a CDI trust-store bean, add a runtime configuration property, expose trust administration, or create an upload endpoint. Those host-wiring steps must explicitly opt in to a configured file; absence of configuration must not silently create a trusted key. The publication use case remains portable and the artifact garbage collector remains disabled.
+The REST host accepts the optional property:
+
+```properties
+wayang.agent-packages.publisher-trust-file=/etc/wayang/agent-package-publishers.txt
+```
+
+When absent, no trust store is created. When present, the host loads the file once during startup; a blank path, missing file, malformed entry, invalid UTF-8, or other load failure aborts startup rather than silently weakening verification. Mount the file read-only and restrict it to the REST host's operator-controlled configuration.
+
+The configuration bean intentionally does not produce an unconditional CDI `AgentPackageTrustStore`. Existing consumers such as `ReleaseConfig` retain their previous optional-injection behavior; wiring publication and release dependency verification to this configuration remains an explicit subsequent step.
+
+This increment does not expose trust administration or create an upload endpoint. The publication use case remains portable and the artifact garbage collector remains disabled.
