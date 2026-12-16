@@ -104,6 +104,14 @@ Example procurement flow:
 
 Cross-domain boundaries specify typed inputs/outputs, identity and tenant context, correlation, deadlines, cancellation, idempotency, error mapping, security policy and observability propagation. Avoid implicit shared in-memory state between engines.
 
+## 5A. Independent modes, capability reuse and custom composed modes
+
+Wayang supports three composition levels: independent specialized modes; reuse of selected capabilities from another domain inside a mode; and custom composed modes that assemble a tailored Studio experience from a primary experience plus selected contributions. A custom mode is an authoring/product-composition profile, not a new execution engine or deployment topology. The built-in Intelligent Business Automation experience is a curated composition using the same contracts available to custom modes.
+
+A mode may consume an EIP connector, BI visualization, DMN decision service or BPMN handoff without requiring the full source-mode Studio or runtime. Custom modes select mode contributions, capability packs, editors, validators, document kinds and policy presets. Preserve native domain documents and editors; do not flatten BPMN, DMN, EIP and agent semantics into one graph. The compiler resolves only capabilities actually referenced by the published solution and may generate one or multiple runtimes according to engine, isolation, scaling and security needs.
+
+The detailed descriptor, Studio composition rules, cross-mode invocation/event/data contracts, security model and acceptance sequence are defined in [Custom Modes and Cross-Mode Composition](architecture/CUSTOM-MODES-AND-CROSS-MODE-COMPOSITION.md). That document is target architecture until the listed contract and conformance tests are implemented.
+
 ## 6. Two-phase product lifecycle
 
 Wayang has two distinct phases.
