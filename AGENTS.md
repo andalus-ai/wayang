@@ -434,3 +434,20 @@ Preserve these boundaries:
 - Check andalus-ai/wayang-core before introducing a shared provider SPI/manifest; only stable contracts with real cross-product consumers belong there. Do not depend on an unpublished Core artifact.
 - Verify provider publisher/signature, digest, compatibility, dependencies and least-privilege permissions before execution. Network is denied by default; generation receives secret references, never resolved values.
 - Mark WPF-001–WPF-004 architecture as proposed until implementation and tests prove otherwise. Update docs/ROADMAP.md only with evidence; generated-source compilation is not proof of real deployment or runtime integration.
+
+
+## Generator-provider source audit
+
+Before implementing a generator-provider manifest, SPI, template pack, planner or source-project lock, read:
+- docs/architecture/GENERATOR-PROVIDER-AND-TEMPLATE-ARCHITECTURE.md
+- docs/architecture/GENERATOR-PROVIDER-SEAM-AUDIT.md
+- docs/architecture/EXTENSION-RELEASE-CONTRACT-AUDIT.md
+
+Preserve the audited boundaries:
+- Publisher currently compiles a published ReleaseBundle to STANDALONE, SERVICE or GAMELAN. Do not claim it is already a general source-project generator.
+- Runtime PluginManifest/PluginRegistry and ServiceLoader capability-pack providers describe runtime extensions/metadata, not code generators. Do not reuse them as a generator registry or mutate their v1 wire contract for WPF.
+- ReleaseTemplates/TemplateEngine are a constrained release-template renderer. Preserve bounded map/list data, strict rendering, path validation and the existing override allowlist.
+- Runtime Profile/WAYANG_PROFILE is feature selection, not generator selection or deployment topology.
+- Keep proposed source-project generator/template pins separate from component-lock, project-dependency-graph and release artifact locks.
+- Check wayang-core, but do not add a generator SPI there until a stable contract has a demonstrated second product consumer. Core's plugin author API documents are proposed and are not a generator contract.
+- Reuse existing golden release, generated-source compilation, smoke, lock and digest tests as regression evidence; do not claim they verify a general provider system.
