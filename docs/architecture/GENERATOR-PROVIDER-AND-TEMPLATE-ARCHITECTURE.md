@@ -90,6 +90,10 @@ validate(plan, generatedOutputs) -> ValidationReport
 
 Optional migration hooks require an explicit compatibility contract. Providers must not mutate the source project, write directly to the developer's working tree, publish releases, resolve secrets or silently change deployment topology. A manifest is a claim to validate, not proof of behavior.
 
+### 4.1 Manifest contract
+
+The proposed v1alpha1 envelope, JSON Schema 2020-12 definition, compatibility rules and conformance fixtures are specified in [GeneratorProvider Manifest Contract](GENERATOR-PROVIDER-MANIFEST-CONTRACT.md). This contract is deliberately Wayang-specific and separate from the runtime Plugin v1 manifest. It is a declarative claim only; production loading, signature verification and execution enforcement remain future implementation work.
+
 ## 5. Deterministic multi-provider planning
 
 Generation stages:
@@ -175,7 +179,8 @@ Adopt useful patterns—application recipes, sub-generators, reusable templates,
 
 | Increment | Scope | Exit evidence |
 |---|---|---|
-| WPF-004A1 | Audit existing publish, extension, Core and lock seams | Audit document grounded in current source; no duplicate registry/compiler/lock |\n| WPF-004A2 | Define provider manifest/schema and fixtures | Wayang-specific schema, compatibility rules and valid/invalid fixtures |
+| WPF-004A1 | Audit existing publish, extension, Core and lock seams | Audit document grounded in current source; no duplicate registry/compiler/lock |
+| WPF-004A2 | Define provider manifest/schema and fixtures | Wayang-specific schema, compatibility rules and valid/invalid fixtures (design contract and fixtures authored; no loader implemented) |
 | WPF-004B | Provider SPI and conformance contract | Contract tests and compatibility policy |
 | WPF-004C | Deterministic planner and staging output | DAG, collision, failure and path-safety tests |
 | WPF-004D | First backend provider (Quarkus candidate) | Generated source compiles and builds independently |

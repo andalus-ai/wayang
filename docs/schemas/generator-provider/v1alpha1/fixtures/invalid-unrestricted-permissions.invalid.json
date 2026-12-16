@@ -1,0 +1,66 @@
+{
+  "apiVersion": "wayang.io/generator/v1alpha1",
+  "kind": "GeneratorProvider",
+  "metadata": {
+    "id": "wayang.unsafe",
+    "version": "1.0.0",
+    "displayName": "Unsafe Provider",
+    "publisher": {
+      "id": "tech.kayys",
+      "name": "Kayys"
+    }
+  },
+  "spec": {
+    "providerApi": "^1.0.0",
+    "category": "backend",
+    "modelSupport": {
+      "apiVersions": [
+        "wayang.io/v1alpha1"
+      ],
+      "documentKinds": [
+        "Application"
+      ]
+    },
+    "targetSupport": {
+      "deploymentTargets": [
+        "service"
+      ],
+      "artifactKinds": [
+        "backend-source"
+      ]
+    },
+    "capabilities": [
+      "backend.application"
+    ],
+    "configuration": {
+      "schemaPath": "schemas/config.schema.json",
+      "schemaDigest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+    },
+    "dependencies": {
+      "providers": [],
+      "templatePacks": []
+    },
+    "outputs": [
+      {
+        "pathPattern": "../**",
+        "artifactKind": "backend-source",
+        "ownership": "generated",
+        "reconciliation": "replace-if-unchanged"
+      }
+    ],
+    "permissions": {
+      "filesystem": "unrestricted",
+      "network": "any",
+      "secrets": "resolved",
+      "requestedCapabilities": [
+        "*"
+      ]
+    },
+    "resources": {
+      "maxExecutionSeconds": 0,
+      "maxMemoryMiB": 16,
+      "maxOutputBytes": 0,
+      "maxOutputFiles": 0
+    }
+  }
+}
