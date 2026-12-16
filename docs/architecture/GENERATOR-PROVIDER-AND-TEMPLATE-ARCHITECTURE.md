@@ -95,7 +95,7 @@ Optional migration hooks require an explicit compatibility contract. Providers m
 Generation stages:
 
 1. Snapshot and validate immutable application/domain documents.
-2. Resolve exact provider, template, plugin/component and artifact versions through existing lock mechanisms.
+2. Resolve provider and template versions through the proposed source-project generation lock (WPF project contract); resolve runtime component and artifact dependencies through the existing production release locks.
 3. Build a deterministic provider dependency DAG and enumerate inputs, outputs, ownership and target constraints.
 4. Generate into an isolated staging workspace in dependency order.
 5. Validate declared outputs, schemas, cross-provider contracts, path safety and configured build/test checks.
@@ -126,7 +126,7 @@ spec:
       version: 1.0.0
 ~~~
 
-This is illustrative; the schema and IDs must be agreed before implementation. Pin exact resolved versions and digests in the existing project lock strategy; do not create a competing lockfile.
+This is illustrative; the schema and IDs must be agreed before implementation. Pin exact resolved versions and digests in the proposed WPF source-project lock when that contract is implemented; do not overload the production component or artifact locks.
 
 Compatibility is multidimensional: provider API, model API, domain document versions, provider version, template version, output contract and target capabilities, plus runtime/component/artifact requirements. The same model snapshot, lock, configuration and deterministic inputs should yield identical declared outputs. Exclude timestamps, random identifiers, host paths and secrets from generated content and digests.
 
@@ -175,7 +175,7 @@ Adopt useful patterns—application recipes, sub-generators, reusable templates,
 
 | Increment | Scope | Exit evidence |
 |---|---|---|
-| WPF-004A | Audit publish/extension/lock seams; manifest and schema | No duplicate registry/compiler/lock; schema fixtures |
+| WPF-004A1 | Audit existing publish, extension, Core and lock seams | Audit document grounded in current source; no duplicate registry/compiler/lock |\n| WPF-004A2 | Define provider manifest/schema and fixtures | Wayang-specific schema, compatibility rules and valid/invalid fixtures |
 | WPF-004B | Provider SPI and conformance contract | Contract tests and compatibility policy |
 | WPF-004C | Deterministic planner and staging output | DAG, collision, failure and path-safety tests |
 | WPF-004D | First backend provider (Quarkus candidate) | Generated source compiles and builds independently |
