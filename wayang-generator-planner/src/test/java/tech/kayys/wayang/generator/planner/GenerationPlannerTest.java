@@ -97,7 +97,7 @@ class GenerationPlannerTest {
     @Test
     void rejectsOutputsNotCoveredByManifestAllowlist() {
         var descriptor = descriptor("wayang.backend", Set.of());
-        var policy = new VerifiedProviderPolicy(identity("wayang.backend"), Set.of("service"),
+        var policy = new VerifiedProviderPolicy(identity("wayang.backend"), Set.of("service"), Set.of("source-file"),
                 List.of(declaration("src/**/*.java")));
         assertThrows(IllegalArgumentException.class,
                 () -> planner.plan(List.of(descriptor),
@@ -163,7 +163,7 @@ class GenerationPlannerTest {
     }
 
     private VerifiedProviderPolicy policy(String id, Set<String> targets) {
-        return new VerifiedProviderPolicy(identity(id), targets, List.of(declaration("**/*")));
+        return new VerifiedProviderPolicy(identity(id), targets, Set.of("source-file"), List.of(declaration("**/*")));
     }
 
     private List<VerifiedProviderPolicy> policies(String... ids) {
