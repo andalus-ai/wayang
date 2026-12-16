@@ -39,6 +39,11 @@ spec:
             - containerPort: 9090
           envFrom:
             - secretRef: { name: gold-release }
+          # JDK 25 + Quarkus + the Gamelan engine + deploying the workflows take a while on a small node: give the start up to 5 minutes before liveness applies
+          startupProbe:
+            httpGet: { path: /healthz, port: 9090 }
+            periodSeconds: 5
+            failureThreshold: 60
           readinessProbe:
             httpGet: { path: /readyz, port: 9090 }
           livenessProbe:
