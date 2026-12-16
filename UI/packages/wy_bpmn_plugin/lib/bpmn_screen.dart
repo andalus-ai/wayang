@@ -10,8 +10,7 @@ import '../../wds_bpmn/core/theme.dart';
 import '../../wds_bpmn/core/unsaved_edits.dart';
 import '../../wds_bpmn/core/widgets.dart';
 import '../../wds_bpmn/design_system/wds.dart';
-import '../../wds_bpmn/providers/app_providers.dart'
-    show executesProvider, selectedNavKeyProvider, startRunRequestProvider;
+import 'provider/bpmn_run_launch_provider.dart';
 import 'provider/bpmn_provider.dart';
 import 'models/editor_state.dart';
 import 'bpmn_canvas.dart';
@@ -80,18 +79,12 @@ class BpmnScreen extends ConsumerWidget {
             _Banner(
               text: 'Published as version ${state.publishedVersion}.',
               isError: false,
-              action:
-                  ref
-                      .watch(executesProvider)
-                      .maybeWhen(data: (v) => v, orElse: () => false)
+              action: ref.watch(bpmnRunLaunchPortProvider).canStartRun
                   ? TextButton.icon(
                       key: const ValueKey('start-run-after-publish'),
-                      onPressed: () {
-                        ref.read(startRunRequestProvider.notifier).state =
-                            state.diagram.id;
-                        ref.read(selectedNavKeyProvider.notifier).state =
-                            'runs';
-                      },
+                      onPressed: () => ref
+                          .read(bpmnRunLaunchPortProvider)
+                          .requestStartRun(state.diagram.id),
                       icon: const Icon(Icons.play_arrow_rounded, size: 16),
                       label: const Text('Start a run'),
                     )
