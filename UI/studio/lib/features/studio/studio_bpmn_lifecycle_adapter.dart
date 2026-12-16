@@ -34,7 +34,7 @@ class StudioBpmnLifecycleAdapter implements BpmnLifecyclePort {
     try {
       final document = await _repository.importBpmn(xml);
       final imported = bpmnFromDocument(document);
-      return _save(_copyDiagram(
+      return await _save(_copyDiagram(
         imported,
         id: IdGen.next('process'),
         name: name ?? imported.name,
