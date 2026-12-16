@@ -66,7 +66,7 @@ public final class HttpService implements AutoCloseable {
     private java.time.Duration grace = java.time.Duration.ofSeconds(20);
     private RateLimiter limiter; // nullable: no limit
     private OtlpTraces tracer; // nullable: no trace export
-    private static final java.util.regex.Pattern TRACEPARENT = java.util.regex.Pattern.compile("00-([0-9a-f]{32})-([0-9a-f]{16})-[0-9a-f]{2}");
+    private static final java.util.regex.Pattern TRACEPARENT = java.util.regex.Pattern.compile("00-([0-9a-f]{32})-([0-9a-f]{16})-([0-9a-f]{2})");
     private static final java.util.regex.Pattern REQUEST_ID = java.util.regex.Pattern.compile("[A-Za-z0-9._-]{1,64}");
 
     /** @param apiKey null or blank means no authentication (loopback only) */
@@ -232,6 +232,7 @@ public final class HttpService implements AutoCloseable {
         java.util.regex.Matcher tm = tp == null ? null : TRACEPARENT.matcher(tp);
         if (tm != null && tm.matches() && !tm.group(1).equals("0".repeat(32))) {
             ex.setAttribute("traceId", tm.group(1)); // W3C trace context: correlate logs with the caller's trace
+            ex.setAttribute("parentSampled", (Integer.parseInt(tm.group(3), 16) & 1) == 1);
             if (!tm.group(2).equals("0".repeat(16))) {
                 ex.setAttribute("parentSpanId", tm.group(2));
             }
@@ -298,7 +299,7 @@ public final class HttpService implements AutoCloseable {
             metrics.record(ServiceMetrics.route(path), m, status, took);
             if (tracer != null && !path.equals("/healthz") && !path.equals("/readyz") && !path.equals("/metrics")) {
                 long end = OtlpTraces.epochNanos(java.time.Instant.now());
-                tracer.record((String) ex.getAttribute("traceId"), (String) ex.getAttribute("parentSpanId"),
+                tracer.record((String) ex.getAttribute("traceId"), (String) ex.getAttribute("parentSpanId"), (Boolean) ex.getAttribute("parentSampled"),
                         ServiceMetrics.knownMethod(m) ? m : "_OTHER", spanRoute(path), status, end - took, end, rid);
             }
             if (!path.equals("/healthz") && !path.equals("/readyz") && !path.equals("/metrics")) {
@@ -552,6 +553,10 @@ public final class HttpService implements AutoCloseable {
             @SuppressWarnings("unchecked")
             Map<String, Object> outputs = out == null ? Map.of() : (Map<String, Object>) out;
             if (!rt.completeWait(p[1], outputs)) {
+                if (rt.isRestoring(p[1])) {
+                    ex.getResponseHeaders().set("Retry-After", "2");
+                    throw new Http(409, "The task is being restored after a restart; try again in a moment");
+                }
                 throw new Http(404, "No run is waiting on that task");
             }
             audit(ex, "task.complete", Map.of());

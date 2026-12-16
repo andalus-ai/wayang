@@ -514,6 +514,8 @@ class BpmnController extends StateNotifier<BpmnEditorState> {
     final previous = _undoStack.removeLast();
     state = state.copyWith(
       diagram: previous,
+      dirty: true,
+      clearPublished: true,
       canUndo: _undoStack.isNotEmpty,
       canRedo: true,
       clearSelectedNode: true,
@@ -528,6 +530,8 @@ class BpmnController extends StateNotifier<BpmnEditorState> {
     final next = _redoStack.removeLast();
     state = state.copyWith(
       diagram: next,
+      dirty: true,
+      clearPublished: true,
       canUndo: true,
       canRedo: _redoStack.isNotEmpty,
       clearSelectedNode: true,
@@ -593,6 +597,19 @@ class BpmnController extends StateNotifier<BpmnEditorState> {
   /// Marks nodes on the canvas (the path of a run); an empty set clears the marks.
   void setHighlight(Set<String> nodeIds) =>
       state = state.copyWith(highlight: nodeIds);
+
+  /// Reconciles a lifecycle operation's persisted result with the open editor.
+  ///
+  /// Rename is the only in-place lifecycle operation: it preserves the current
+  /// selection and undo history while marking the returned server revision clean.
+  void acceptSavedDiagram(BpmnDiagram diagram) {
+    state = state.copyWith(
+      diagram: diagram,
+      dirty: false,
+      saving: false,
+      clearError: true,
+    );
+  }
 
   /// BPMN 2.0 XML of the *saved* process, produced by the server's exporter.
   Future<String> exportXml() => _repo.exportBpmn(state.diagram.id);

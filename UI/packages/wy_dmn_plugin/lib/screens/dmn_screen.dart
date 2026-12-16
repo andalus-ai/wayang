@@ -9,7 +9,8 @@ import 'package:wy_core/theme/theme.dart';
 import '../dmn.dart';
 import '../dmn_evaluation.dart';
 import '../dmn/dmn_excel.dart';
-import '../dmn_file_exchange.dart';
+import '../provider/dmn_excel_file_provider.dart';
+import '../provider/dmn_repository_provider.dart';
 import 'package:wy_schema/wy_schema.dart';
 import '../provider/dmn_provider.dart';
 import '../provider/dmn_evaluation_provider.dart';
@@ -18,7 +19,7 @@ import '../provider/dmn_file_exchange_provider.dart';
 part 'dmn_screen/editor.dart';
 part 'dmn_screen/decision_grid.dart';
 part 'dmn_screen/test_panel.dart';
-part 'dmn_screen/excel_exchange.dart';
+part 'dmn_screen/excel_import_preview.dart';
 
 
 class DmnScreen extends ConsumerWidget {

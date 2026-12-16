@@ -10,19 +10,17 @@ import '../../wds_bpmn/core/theme.dart';
 import '../../wds_bpmn/core/unsaved_edits.dart';
 import '../../wds_bpmn/core/widgets.dart';
 import '../../wds_bpmn/design_system/wds.dart';
-import '../../wds_bpmn/data/api_client.dart';
-import '../../wds_bpmn/models/wayang.dart';
 import '../../wds_bpmn/providers/app_providers.dart'
     show executesProvider, selectedNavKeyProvider, startRunRequestProvider;
-import '../../wds_bpmn/providers/bpmn_provider.dart';
-import 'bpmn_catalog.dart';
-import 'provider/bpmn_catalog_provider.dart';
+import 'provider/bpmn_provider.dart';
+import 'models/editor_state.dart';
 import 'bpmn_canvas.dart';
 import 'bpmn_panels.dart';
 import 'widgets/debug_panel.dart';
 import 'test_run_dialog.dart';
 
-String _msg(Object e) => e is WayangApiException ? e.fullMessage : '$e';
+// Plugin-owned port exceptions stringify to their user-presentable message.
+String _msg(Object e) => '$e';
 
 class BpmnScreen extends ConsumerWidget {
   const BpmnScreen({super.key});
@@ -517,7 +515,6 @@ class _BpmnToolbar extends ConsumerWidget {
     String action,
     List<BpmnProcessSummary> items,
   ) async {
-    final actions = ref.read(bpmnDiagramActionsProvider);
     final current = ref.read(bpmnControllerProvider).diagram;
     try {
       // These open another process in place of this one, so unsaved edits would be lost.
@@ -562,8 +559,15 @@ class _BpmnToolbar extends ConsumerWidget {
             'Rename process',
             current.name,
           );
-          if (name != null && name.trim().isNotEmpty)
-            await actions.rename(current, name.trim());
+          if (name != null && name.trim().isNotEmpty) {
+            final renamed = await ref.read(bpmnLifecyclePortProvider).renameProcess(
+              current,
+              name.trim(),
+            );
+            ref.read(bpmnControllerProvider.notifier).acceptSavedDiagram(renamed);
+            ref.invalidate(bpmnProcessCatalogProvider(current.projectId));
+            ref.invalidate(bpmnProcessCatalogProvider(null));
+          }
           break;
         case 'delete':
           final confirmed = await showConfirmDialog(
@@ -575,6 +579,10 @@ class _BpmnToolbar extends ConsumerWidget {
           );
           if (confirmed) {
             await ref.read(bpmnCatalogPortProvider).deleteDraft(current.id);
+            // The picker reads the project-scoped catalog provider, not only
+            // the legacy unscoped process-list provider.
+            ref.invalidate(bpmnProcessCatalogProvider(current.projectId));
+            ref.invalidate(bpmnProcessCatalogProvider(null));
             ref.invalidate(bpmnProcessesProvider);
             ref.read(activeBpmnDiagramIdProvider.notifier).state = null;
           }

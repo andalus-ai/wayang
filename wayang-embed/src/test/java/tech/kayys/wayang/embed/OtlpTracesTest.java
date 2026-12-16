@@ -132,6 +132,92 @@ class OtlpTracesTest {
     }
 
     @Test
+    void theSamplerReadsTheStandardValuesAndRefusesTheRestWithoutQuotingThem() {
+        assertTrue(OtlpTraces.Sampler.parse(null, null).shouldSample("4bf92f3577b34da6a3ce929d0e0e4736", null), "the default exports a request that has no caller");
+        assertFalse(OtlpTraces.Sampler.parse(null, null).shouldSample("4bf92f3577b34da6a3ce929d0e0e4736", false), "the default follows a caller that did not sample");
+        assertTrue(OtlpTraces.Sampler.parse("always_on", null).shouldSample("4bf92f3577b34da6a3ce929d0e0e4736", false), "not parent based: the caller's flag is ignored");
+        assertFalse(OtlpTraces.Sampler.parse("ALWAYS_OFF", null).shouldSample("4bf92f3577b34da6a3ce929d0e0e4736", true));
+        assertTrue(OtlpTraces.Sampler.parse("parentbased_traceidratio", null).shouldSample("4bf92f3577b34da6a3ce929d0e0e4736", null), "no argument means ratio 1");
+        for (String bad : new String[] {"sometimes", "parentbased_", "parentbased_parentbased_always_on", "jaeger_remote"}) {
+            IllegalStateException e = assertThrows(IllegalStateException.class, () -> OtlpTraces.Sampler.parse(bad, null));
+            assertTrue(e.getMessage().contains("OTEL_TRACES_SAMPLER"), e.getMessage());
+            assertFalse(e.getMessage().contains(bad.isEmpty() ? "\u0000" : "'" + bad + "'"), "the value is not quoted");
+        }
+        for (String bad : new String[] {"half", "-0.1", "1.5", "NaN", "Infinity"}) {
+            IllegalStateException e = assertThrows(IllegalStateException.class, () -> OtlpTraces.Sampler.parse("traceidratio", bad));
+            assertTrue(e.getMessage().contains("OTEL_TRACES_SAMPLER_ARG"), e.getMessage());
+            assertFalse(e.getMessage().contains(bad), "the value is not quoted: " + bad);
+        }
+    }
+
+    @Test
+    void aTraceIdRatioDecidesFromTheTraceIdAndKeepsAboutThatShare() {
+        var sampler = OtlpTraces.Sampler.parse("traceidratio", "0.1");
+        var random = new java.security.SecureRandom();
+        int kept = 0;
+        for (int i = 0; i < 20000; i++) {
+            byte[] b = new byte[16];
+            random.nextBytes(b);
+            StringBuilder id = new StringBuilder();
+            for (byte x : b) {
+                id.append(String.format("%02x", x));
+            }
+            boolean first = sampler.shouldSample(id.toString(), null);
+            assertEquals(first, sampler.shouldSample(id.toString(), null), "the same trace id always gets the same answer");
+            assertEquals(first, OtlpTraces.Sampler.parse("traceidratio", "0.1").shouldSample(id.toString(), null), "so every service with this ratio agrees");
+            if (first) {
+                kept++;
+            }
+        }
+        assertTrue(kept > 1600 && kept < 2400, "about 10% of 20000 traces, was " + kept);
+        assertFalse(OtlpTraces.Sampler.parse("traceidratio", "0").shouldSample("4bf92f3577b34da6a3ce929d0e0e4736", null));
+        assertTrue(OtlpTraces.Sampler.parse("traceidratio", "1").shouldSample("ffffffffffffffffffffffffffffffff", null));
+        assertTrue(OtlpTraces.Sampler.parse("parentbased_traceidratio", "0").shouldSample("4bf92f3577b34da6a3ce929d0e0e4736", true), "a sampled caller wins");
+        assertFalse(OtlpTraces.Sampler.parse("parentbased_traceidratio", "1").shouldSample("4bf92f3577b34da6a3ce929d0e0e4736", false), "an unsampled caller wins");
+    }
+
+    @Test
+    void theServiceExportsWhatTheSamplerKeepsAndCountsWhatItLeavesOut() throws Exception {
+        List<Received> got = new CopyOnWriteArrayList<>();
+        HttpServer c = collector(got);
+        try {
+            String endpoint = "http://127.0.0.1:" + c.getAddress().getPort();
+            String trace = "4bf92f3577b34da6a3ce929d0e0e4736";
+            Map<String, String> auth = Map.of("Authorization", "Bearer sekret");
+            // default (parent based, always on): a caller that did not sample is respected, one that did is exported
+            OtlpTraces t = OtlpTraces.fromEnv(Map.of("OTEL_EXPORTER_OTLP_ENDPOINT", endpoint)::get, "Demo", "abc123", null);
+            try (var s = new HttpService(runtime(), "sekret", new InetSocketAddress("127.0.0.1", 0), 4096).withTracing(t).start()) {
+                var unsampled = new LinkedHashMap<>(auth);
+                unsampled.put("traceparent", "00-" + trace + "-00f067aa0ba902b7-00");
+                get(s, "/v1/runs/a", unsampled);
+                var sampled = new LinkedHashMap<>(auth);
+                sampled.put("traceparent", "00-" + trace + "-00f067aa0ba902b7-01");
+                get(s, "/v1/runs/b", sampled);
+                get(s, "/v1/runs/c", auth); // no caller: exported
+                until(() -> got.stream().mapToInt(r -> r.body().split("\"traceId\"", -1).length - 1).sum() >= 2);
+            }
+            assertEquals(1, t.notSampled(), "only the unsampled caller's request was left out");
+            int spans = got.stream().mapToInt(r -> r.body().split("\"traceId\"", -1).length - 1).sum();
+            assertEquals(2, spans);
+
+            // always_off exports nothing, even for a caller that sampled
+            got.clear();
+            OtlpTraces off = OtlpTraces.fromEnv(Map.of("OTEL_EXPORTER_OTLP_ENDPOINT", endpoint, "OTEL_TRACES_SAMPLER", "always_off")::get, "Demo", "abc123", null);
+            try (var s = new HttpService(runtime(), "sekret", new InetSocketAddress("127.0.0.1", 0), 4096).withTracing(off).start()) {
+                var sampled = new LinkedHashMap<>(auth);
+                sampled.put("traceparent", "00-" + trace + "-00f067aa0ba902b7-01");
+                get(s, "/v1/runs/d", sampled);
+                get(s, "/v1/runs/e", auth);
+            }
+            assertEquals(2, off.notSampled());
+            Thread.sleep(300);
+            assertTrue(got.isEmpty(), "nothing is sent when the sampler keeps nothing");
+        } finally {
+            c.stop(0);
+        }
+    }
+
+    @Test
     void aCollectorThatIsDownNeverAffectsRequestsAndTheWarningHidesTheUrlAndHeaders() throws Exception {
         List<String> warnings = new CopyOnWriteArrayList<>();
         OtlpTraces t = new OtlpTraces(URI.create("http://collector.internal.example:4318/v1/traces?key=URLSECRET"), Map.of("x-token", "HEADERSECRET"), "Demo", null,

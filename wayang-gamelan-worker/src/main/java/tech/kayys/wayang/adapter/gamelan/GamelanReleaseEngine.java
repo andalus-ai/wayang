@@ -278,6 +278,12 @@ public final class GamelanReleaseEngine implements ReleaseEngine {
     }
 
     @Override
+    public boolean isRestoring(String token) {
+        // a ticket that is still registered although completing it failed: its node has not been run again yet
+        return runtime.registry().find(token).isPresent();
+    }
+
+    @Override
     public boolean completeWait(String token, Map<String, Object> outputs) {
         var reg = runtime.registry().find(token);
         if (reg.isEmpty()) {

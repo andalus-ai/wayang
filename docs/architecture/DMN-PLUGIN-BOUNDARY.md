@@ -100,3 +100,16 @@ package. The adapter restricts selection to XLSX, enforces the plugin's 5 MiB
 input limit before and after reading, copies returned byte buffers, and
 normalizes save names. Browser downloads and native save dialogs remain
 host-owned. The plugin itself has no platform file-picker dependency.
+
+
+## DMN Excel editor workflow
+
+The decision-grid Excel menu delegates file selection and saving to the
+host-provided `DmnExcelFilePort`. The plugin parses workbook bytes with its
+own codec and presents a read-only preview before applying any changes.
+The preview reports the selected worksheet, imported rule count, ignored
+columns, parse errors, and a bounded sample of rows. A failed or cancelled
+import does not mutate the editor. Confirming a valid preview appends the
+entire imported batch through `DmnController.appendRules`, which records one
+undo step. Export serializes the current editor buffer and asks the host to
+save the generated XLSX bytes.
