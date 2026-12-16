@@ -67,6 +67,7 @@ public final class GenerationPlanner {
         }
 
         List<String> orderedIds = topologicalOrder(byId);
+        validateSingleTarget(orderedIds, plansById);
         validateOutputCollisions(orderedIds, plansById);
         List<ProviderPlan> orderedPlans = orderedIds.stream().map(plansById::get).toList();
         return new GenerationPlan(orderedPlans);
@@ -125,7 +126,18 @@ public final class GenerationPlanner {
         return List.copyOf(ordered);
     }
 
-    private void validateSingleTarget(List<String> orderedIds, Map<String, ProviderPlan> plansById) {\n        String selectedTarget = plansById.get(orderedIds.getFirst()).targetId();\n        for (String providerId : orderedIds) {\n            String target = plansById.get(providerId).targetId();\n            if (!selectedTarget.equals(target)) {\n                throw new IllegalArgumentException("Provider plans target different deployment targets: "\n                        + selectedTarget + " and " + target);\n            }\n        }\n    }\n\n    private void validateOutputCollisions(List<String> orderedIds, Map<String, ProviderPlan> plansById) {
+    private void validateSingleTarget(List<String> orderedIds, Map<String, ProviderPlan> plansById) {
+        String selectedTarget = plansById.get(orderedIds.get(0)).targetId();
+        for (String providerId : orderedIds) {
+            String target = plansById.get(providerId).targetId();
+            if (!selectedTarget.equals(target)) {
+                throw new IllegalArgumentException("Provider plans target different deployment targets: "
+                        + selectedTarget + " and " + target);
+            }
+        }
+    }
+
+    private void validateOutputCollisions(List<String> orderedIds, Map<String, ProviderPlan> plansById) {
         Map<String, OutputOwner> owners = new HashMap<>();
         for (String providerId : orderedIds) {
             for (PlannedOutput output : plansById.get(providerId).outputs()) {
