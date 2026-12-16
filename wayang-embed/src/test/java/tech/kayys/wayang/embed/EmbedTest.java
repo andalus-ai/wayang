@@ -206,6 +206,39 @@ class EmbedTest {
     }
 
     @Test
+    void aTaskThatIsBeingRestoredAfterARestartIsAskedToRetryNotNotFound() throws Exception {
+        var real = runtime(Map.of("WAYANG_SECRET_GREET_KEY", "k"), null);
+        String restoring = "11111111-2222-3333-4444-555555555555";
+        // an engine that lists the ticket but cannot complete its task yet, as a release is just after a restart under redispatch
+        ReleaseEngine engine = (ReleaseEngine) java.lang.reflect.Proxy.newProxyInstance(ReleaseEngine.class.getClassLoader(),
+                new Class<?>[] { ReleaseEngine.class }, (proxy, method, args) -> {
+                    if (method.getName().equals("completeWait") && restoring.equals(args[0])) {
+                        return false;
+                    }
+                    if (method.getName().equals("isRestoring")) {
+                        return restoring.equals(args[0]);
+                    }
+                    try {
+                        return method.invoke(real, args);
+                    } catch (java.lang.reflect.InvocationTargetException e) {
+                        throw e.getCause();
+                    }
+                });
+        try (var s = new HttpService(engine, "sekret", new InetSocketAddress("127.0.0.1", 0), 4096).start()) {
+            HttpResponse<String> r = HttpClient.newHttpClient().send(
+                    HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + s.port() + "/v1/tasks/" + restoring + "/complete"))
+                            .header("Authorization", "Bearer sekret").header("Content-Type", "application/json")
+                            .POST(HttpRequest.BodyPublishers.ofString("{}")).build(),
+                    HttpResponse.BodyHandlers.ofString());
+            assertEquals(409, r.statusCode(), r.body());
+            assertEquals("2", r.headers().firstValue("Retry-After").orElse(null));
+            assertTrue(r.body().contains("try again"), r.body());
+            // a token nobody knows is still plainly not found
+            assertEquals(404, call(s, "POST", "/v1/tasks/99999999-2222-3333-4444-555555555555/complete", "sekret", "application/json", "{}").status());
+        }
+    }
+
+    @Test
     void theServiceRunsProcessesBehindAnApiKey() throws Exception {
         var rt = runtime(Map.of("WAYANG_SECRET_GREET_KEY", "k"), null);
         try (var s = new HttpService(rt, "sekret", new InetSocketAddress("127.0.0.1", 0), 4096).start()) {

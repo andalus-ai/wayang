@@ -43,6 +43,63 @@ final class OtlpTraces implements AutoCloseable {
             String requestId) {
     }
 
+    /**
+     * Which requests are exported: the standard {@code OTEL_TRACES_SAMPLER} values {@code always_on}, {@code always_off}, {@code traceidratio} and their
+     * {@code parentbased_} forms (the default is {@code parentbased_always_on}: follow the caller's sampled flag, export everything that has no caller).
+     * {@code traceidratio} decides from the trace id alone, so every service that uses the same ratio keeps or drops the same traces.
+     */
+    static final class Sampler {
+        private final boolean parentBased;
+        private final double ratio; // 1 = always on, 0 = always off, in between = by trace id
+
+        Sampler(boolean parentBased, double ratio) {
+            this.parentBased = parentBased;
+            this.ratio = ratio;
+        }
+
+        /** @param parentSampled the sampled flag of the caller's {@code traceparent}, or null when the request has none */
+        boolean shouldSample(String traceId, Boolean parentSampled) {
+            if (parentBased && parentSampled != null) {
+                return parentSampled;
+            }
+            if (ratio >= 1.0) {
+                return true;
+            }
+            if (ratio <= 0.0) {
+                return false;
+            }
+            long low = Long.parseUnsignedLong(traceId.substring(16), 16) >>> 1; // the random low half of the id, 63 bits
+            return low / 9.223372036854775808E18 < ratio;
+        }
+
+        static Sampler parse(String name, String arg) {
+            String n = name == null ? "parentbased_always_on" : name.strip().toLowerCase(java.util.Locale.ROOT);
+            boolean parent = n.startsWith("parentbased_");
+            String kind = parent ? n.substring("parentbased_".length()) : n;
+            switch (kind) {
+                case "always_on":
+                    return new Sampler(parent, 1.0);
+                case "always_off":
+                    return new Sampler(parent, 0.0);
+                case "traceidratio":
+                    double r = 1.0; // the specification's default when no argument is given
+                    if (arg != null && !arg.isBlank()) {
+                        try {
+                            r = Double.parseDouble(arg.strip());
+                        } catch (NumberFormatException e) {
+                            throw new IllegalStateException("OTEL_TRACES_SAMPLER_ARG must be a number between 0 and 1");
+                        }
+                        if (Double.isNaN(r) || r < 0.0 || r > 1.0) {
+                            throw new IllegalStateException("OTEL_TRACES_SAMPLER_ARG must be a number between 0 and 1");
+                        }
+                    }
+                    return new Sampler(parent, r);
+                default:
+                    throw new IllegalStateException("OTEL_TRACES_SAMPLER must be always_on, always_off, traceidratio or parentbased_ followed by one of them");
+            }
+        }
+    }
+
     static final int QUEUE = 2048;
     static final int BATCH = 128;
 
@@ -58,6 +115,8 @@ final class OtlpTraces implements AutoCloseable {
     private final AtomicLong exported = new AtomicLong();
     private final Thread worker;
     private final SecureRandom random = new SecureRandom();
+    private final AtomicLong notSampled = new AtomicLong();
+    private volatile Sampler sampler = new Sampler(true, 1.0); // parentbased_always_on
     private volatile boolean closed;
     private volatile long lastWarn;
 
@@ -97,7 +156,10 @@ final class OtlpTraces implements AutoCloseable {
         String name = blankToNull(env.apply("OTEL_SERVICE_NAME"));
         Map<String, String> headers = parseHeaders(env.apply("OTEL_EXPORTER_OTLP_TRACES_HEADERS") != null ? env.apply("OTEL_EXPORTER_OTLP_TRACES_HEADERS")
                 : env.apply("OTEL_EXPORTER_OTLP_HEADERS"));
-        return new OtlpTraces(uri, headers, name != null ? name : defaultService, version, httpSender(), warn);
+        Sampler sampler = Sampler.parse(env.apply("OTEL_TRACES_SAMPLER"), env.apply("OTEL_TRACES_SAMPLER_ARG")); // before the worker thread starts
+        OtlpTraces t = new OtlpTraces(uri, headers, name != null ? name : defaultService, version, httpSender(), warn);
+        t.sampler = sampler;
+        return t;
     }
 
     static URI endpointUri(String value, boolean appendPath, String variable) {
@@ -158,11 +220,21 @@ final class OtlpTraces implements AutoCloseable {
 
     /** Queues one finished request. Never blocks and never throws. */
     void record(String traceId, String parentSpanId, String method, String route, int status, long startNanos, long endNanos, String requestId) {
+        record(traceId, parentSpanId, null, method, route, status, startNanos, endNanos, requestId);
+    }
+
+    /** @param parentSampled the sampled flag of the caller's trace context, or null when there is none */
+    void record(String traceId, String parentSpanId, Boolean parentSampled, String method, String route, int status, long startNanos, long endNanos,
+            String requestId) {
         if (closed) {
             return;
         }
         try {
             String tid = traceId != null ? traceId : hex(16);
+            if (!sampler.shouldSample(tid, parentSampled)) {
+                notSampled.incrementAndGet();
+                return;
+            }
             Span s = new Span(tid, hex(8), parentSpanId, method + " " + route, startNanos, endNanos, method, route, status, requestId);
             if (!queue.offer(s)) {
                 dropped.incrementAndGet();
@@ -170,6 +242,11 @@ final class OtlpTraces implements AutoCloseable {
         } catch (RuntimeException e) {
             dropped.incrementAndGet();
         }
+    }
+
+    /** Requests left out by the sampler (not an error; they were never meant to be exported). */
+    long notSampled() {
+        return notSampled.get();
     }
 
     private String hex(int bytes) {

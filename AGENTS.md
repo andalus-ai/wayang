@@ -75,7 +75,7 @@ Rules for contributors: a definition means the same across Studio product modes 
 
 - Prefer the small `wayang-runtime` lifecycle event/listener contract for runtime-neutral diagnostics; do not add a parallel worker-only event bus.
 - Lifecycle events must be bounded and payload-free: no credentials, process command/path/environment, stderr, exception text, workflow values, or unbounded identifiers.
-- Observers are optional and must not alter execution, admission, retry, health, or shutdown semantics. Keep callbacks non-blocking and isolate observer failures.
+- Observers are optional and must not alter execution, admission, retry, health, or shutdown semantics. Keep callbacks non-blocking and isolate observer failures. Use `CompositeRuntimeEventListener` to fan out to multiple observers without coupling runtime hosts to a vendor-specific telemetry stack.
 - Do not imply durable delivery, replay, or exactly-once event semantics unless a separately reviewed persistence contract provides them.
 
 ## Documentation
@@ -388,3 +388,10 @@ Before changing Studio mode composition, cross-mode capability reuse, or mode-co
 - Cross-mode calls/events/data exchange must use explicit typed/versioned contracts with tenant/principal propagation, correlation, deadlines, cancellation, idempotency, retry ownership, typed errors, security and observability.
 - Intelligent Business Automation is a first-party curated composition and must use the same underlying composition contracts as custom modes.
 - Mark custom-mode assembly and cross-engine behavior as proposed until compatibility, conformance and minimal-release tests demonstrate the behavior.
+## Agent Package publication boundary
+
+- New Agent Package publication flows must enter through `AgentPackagePublicationService`, which verifies the detached signature and package contents before calling the coordinated publisher.
+- Do not add upload paths that call `AgentPackageArtifactStore.put(...)` followed by `AgentPackageArtifactCatalog.register(...)`; this bypasses the catalog-first reservation, lease heartbeat, read-back verification and fenced commit protocol.
+- HTTP/API adapters must obtain trust from operator-managed configuration, enforce tenant and publisher authorization before reading/persisting uploads, bound request/archive sizes, and supply a lifecycle-managed heartbeat scheduler. Never accept trust keys or permissions from the uploaded package itself.
+- Keep publication transport, trust administration, storage selection and scheduler lifecycle in the host/API layer; keep the portable verification/publication use case independent of Quarkus and HTTP.
+- Automatic artifact garbage collection remains disabled until production publication wiring, crash recovery and the full publication/GC concurrency contract are verified.

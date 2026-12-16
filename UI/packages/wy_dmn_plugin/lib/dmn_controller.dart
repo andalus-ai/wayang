@@ -357,6 +357,10 @@ class DmnController extends StateNotifier<DmnEditorState> {
     }
   }
 
+  /// Validates a proposed table without changing the editor's current state.
+  Future<ValidationReport> validateCandidate(DmnDecisionTable candidate) =>
+      _repo.validateTable(candidate);
+
   /// Saves the edit buffer, then freezes it as the next immutable version.
   Future<void> publish() async {
     if (state.saving || !await save())

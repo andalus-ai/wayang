@@ -90,8 +90,16 @@ public interface ReleaseEngine {
     /** Newest first. */
     List<RunInfo> list(String processId, int limit);
 
-    /** @return false when no run is waiting on that token */
+    /** @return false when no run is waiting on that token, or when the task cannot be completed yet (see {@link #isRestoring}) */
     boolean completeWait(String token, Map<String, Object> outputs);
+
+    /**
+     * True when a ticket for this token exists but its task cannot be completed yet: after a restart the ticket is read back from disk at once,
+     * but with redispatch the engine has to run the node again before the task is waiting again. A caller should retry in a moment.
+     */
+    default boolean isRestoring(String token) {
+        return false;
+    }
 
     /** @return false unless the run exists and is not finished */
     boolean cancel(String runId);
