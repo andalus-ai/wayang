@@ -8,7 +8,6 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -53,13 +52,13 @@ public final class GenerationPlanner {
             throw new IllegalArgumentException("Provider plan set mismatch; missing=" + missingPlans
                     + ", unknown=" + unknownPlans);
         }
-        for (ProviderDescriptor descriptor : byId.values()) {
+        String selectedTarget = null;\n        for (ProviderDescriptor descriptor : byId.values()) {
             ProviderPlan providerPlan = plansById.get(descriptor.identity().id());
             if (!descriptor.identity().equals(providerPlan.provider())) {
                 throw new IllegalArgumentException("Provider plan identity does not match resolved descriptor: "
                         + descriptor.identity().id());
             }
-            for (String dependency : descriptor.requiredProviderIds()) {
+            if (selectedTarget == null) {\n                selectedTarget = providerPlan.targetId();\n            } else if (!selectedTarget.equals(providerPlan.targetId())) {\n                throw new IllegalArgumentException("Provider plans target different deployment targets: "\n                        + selectedTarget + " and " + providerPlan.targetId());\n            }\n            for (String dependency : descriptor.requiredProviderIds()) {
                 if (!byId.containsKey(dependency)) {
                     throw new IllegalArgumentException("Missing required provider " + dependency
                             + " for " + descriptor.identity().id());
