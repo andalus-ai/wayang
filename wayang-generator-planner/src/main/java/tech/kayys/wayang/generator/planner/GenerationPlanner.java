@@ -63,8 +63,8 @@ public final class GenerationPlanner {
                     + ", unknown=" + unknownPolicies);
         }
 
-        for (ProviderDescriptor descriptor : byId.values()) {
-            String providerId = descriptor.identity().id();
+        for (String providerId : new TreeSet<>(byId.keySet())) {
+            ProviderDescriptor descriptor = byId.get(providerId);
             ProviderPlan providerPlan = plansById.get(providerId);
             VerifiedProviderPolicy policy = policiesById.get(providerId);
             if (!descriptor.identity().equals(providerPlan.provider())) {
