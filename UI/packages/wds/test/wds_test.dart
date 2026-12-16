@@ -30,6 +30,7 @@ void main() {
         home: Scaffold(
           body: ErrorView(
             message: 'The process catalog could not be loaded.',
+            needsSettings: true,
             onRetry: () {},
           ),
         ),
@@ -37,7 +38,10 @@ void main() {
     );
 
     expect(find.text('Something went wrong'), findsOneWidget);
-    expect(find.text('The process catalog could not be loaded.'), findsOneWidget);
+    expect(
+      find.text('The process catalog could not be loaded.'),
+      findsOneWidget,
+    );
     expect(find.text('Retry'), findsOneWidget);
     expect(find.text('Open Settings'), findsNothing);
   });
@@ -62,5 +66,4 @@ void main() {
     await tester.tap(find.text('Open Settings'));
     expect(openedSettings, isTrue);
   });
-
 }
