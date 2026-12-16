@@ -52,13 +52,13 @@ public final class GenerationPlanner {
             throw new IllegalArgumentException("Provider plan set mismatch; missing=" + missingPlans
                     + ", unknown=" + unknownPlans);
         }
-        String selectedTarget = null;\n        for (ProviderDescriptor descriptor : byId.values()) {
+        for (ProviderDescriptor descriptor : byId.values()) {
             ProviderPlan providerPlan = plansById.get(descriptor.identity().id());
             if (!descriptor.identity().equals(providerPlan.provider())) {
                 throw new IllegalArgumentException("Provider plan identity does not match resolved descriptor: "
                         + descriptor.identity().id());
             }
-            if (selectedTarget == null) {\n                selectedTarget = providerPlan.targetId();\n            } else if (!selectedTarget.equals(providerPlan.targetId())) {\n                throw new IllegalArgumentException("Provider plans target different deployment targets: "\n                        + selectedTarget + " and " + providerPlan.targetId());\n            }\n            for (String dependency : descriptor.requiredProviderIds()) {
+            for (String dependency : descriptor.requiredProviderIds()) {
                 if (!byId.containsKey(dependency)) {
                     throw new IllegalArgumentException("Missing required provider " + dependency
                             + " for " + descriptor.identity().id());
@@ -125,7 +125,7 @@ public final class GenerationPlanner {
         return List.copyOf(ordered);
     }
 
-    private void validateOutputCollisions(List<String> orderedIds, Map<String, ProviderPlan> plansById) {
+    private void validateSingleTarget(List<String> orderedIds, Map<String, ProviderPlan> plansById) {\n        String selectedTarget = plansById.get(orderedIds.getFirst()).targetId();\n        for (String providerId : orderedIds) {\n            String target = plansById.get(providerId).targetId();\n            if (!selectedTarget.equals(target)) {\n                throw new IllegalArgumentException("Provider plans target different deployment targets: "\n                        + selectedTarget + " and " + target);\n            }\n        }\n    }\n\n    private void validateOutputCollisions(List<String> orderedIds, Map<String, ProviderPlan> plansById) {
         Map<String, OutputOwner> owners = new HashMap<>();
         for (String providerId : orderedIds) {
             for (PlannedOutput output : plansById.get(providerId).outputs()) {
