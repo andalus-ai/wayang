@@ -204,6 +204,33 @@ void main() {
     expect(result.rules, isEmpty);
   });
 
+  test('explicit empty mapping leaves every DMN column at its default', () {
+    final bytes = _workbookBytes((workbook) {
+      workbook['Rules'].appendRow([
+        const TextCellValue('Age'),
+        const TextCellValue('Tier'),
+      ]);
+      workbook['Rules'].appendRow([
+        const TextCellValue('>= 18'),
+        const TextCellValue('"adult"'),
+      ]);
+    });
+
+    final result = rulesFromExcel(
+      bytes,
+      _table(),
+      _newId,
+      options: const DmnExcelImportOptions(
+        worksheetName: 'Rules',
+        useExplicitColumnMapping: true,
+      ),
+    );
+
+    expect(result.error, isNull);
+    expect(result.rules.single.inputEntries, ['-', '-']);
+    expect(result.rules.single.outputEntries, ['']);
+  });
+
   test('automatic mapping rejects duplicate matching headers', () {
     final bytes = _workbookBytes((workbook) {
       workbook['Rules'].appendRow([
