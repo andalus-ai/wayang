@@ -62,6 +62,10 @@ class _DecisionTableEditor extends ConsumerWidget {
           );
           return;
         }
+        final duplicateAnalysis = DmnExcelDuplicateAnalysis.analyze(
+          existingTable: table,
+          importedRules: imported.rules,
+        );
         final candidate = table.copyWith(
           rules: [...table.rules, ...imported.rules],
         );
@@ -77,18 +81,27 @@ class _DecisionTableEditor extends ConsumerWidget {
           );
           return;
         }
-        final apply = await showDialog<bool>(
+        final selection = await showDialog<DmnExcelImportSelection>(
           context: context,
           builder: (dialogContext) => _DmnExcelImportPreview(
             result: imported,
             existingRuleCount: table.rules.length,
             validation: validation,
+            duplicateAnalysis: duplicateAnalysis,
           ),
         );
-        if (apply == true && context.mounted) {
-          controller.appendRules(imported.rules);
+        if (selection != null && context.mounted && selection.rules.isNotEmpty) {
+          controller.appendRules(selection.rules);
+          final skipped = selection.skippedDuplicateCount;
+          final message = skipped == 0
+              ? '${selection.rules.length} rules imported.'
+              : '${selection.rules.length} rules imported; $skipped duplicates skipped.';
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('${imported.rules.length} rules imported.')),
+            SnackBar(content: Text(message)),
+          );
+        } else if (selection != null && context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('No rules imported. All rows were duplicates.')),
           );
         }
       } catch (error) {
