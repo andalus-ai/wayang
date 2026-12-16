@@ -156,4 +156,21 @@ class FileWaitContextsTest {
         assertInstanceOf(WaitContexts.InMemory.class, FileWaitContexts.forDir(null));
         assertInstanceOf(WaitContexts.InMemory.class, FileWaitContexts.forDir(" "));
     }
+    @Test
+    void aStoreThatKeepsNoLimitsNeverReportsAnExpiredWait() {
+        // like the JDBC store: it implements only put, find and remove, so it must still compile and report nothing as expired
+        WaitContexts bare = new WaitContexts() {
+            @Override
+            public void put(String token, Context context) { }
+
+            @Override
+            public java.util.Optional<Context> find(String token) {
+                return java.util.Optional.empty();
+            }
+
+            @Override
+            public void remove(String token) { }
+        };
+        assertEquals(List.of(), bare.expiredTokens(Long.MAX_VALUE));
+    }
 }

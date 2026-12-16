@@ -38,8 +38,13 @@ public interface WaitContexts {
 
     void remove(String token);
 
-    /** Tokens whose wait has a time limit that is due at {@code nowMillis} (a limit equal to now is due). */
-    java.util.List<String> expiredTokens(long nowMillis);
+    /**
+     * Tokens whose wait has a time limit that is due at {@code nowMillis} (a limit equal to now is due). A store that does not keep the limit
+     * (the JDBC one does not yet: it needs a column) returns none, so its contexts are never dropped by the sweep, as before limits existed.
+     */
+    default java.util.List<String> expiredTokens(long nowMillis) {
+        return java.util.List.of();
+    }
 
     /** Held in memory only: lost with the process. */
     final class InMemory implements WaitContexts {
