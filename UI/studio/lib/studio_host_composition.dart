@@ -8,6 +8,7 @@ import 'package:wy_bpmn_plugin/provider/bpmn_repository_provider.dart';
 import 'package:wy_bpmn_plugin/provider/bpmn_catalog_provider.dart';
 import 'package:wy_bpmn_plugin/provider/bpmn_lifecycle_provider.dart';
 import 'package:wy_bpmn_plugin/provider/bpmn_debug_provider.dart';
+import 'package:wy_bpmn_plugin/provider/bpmn_run_launch_provider.dart';
 import 'package:wy_bpmn_plugin/bpmn_node_test.dart';
 import 'package:wy_bpmn_plugin/bpmn_openapi.dart';
 import 'package:wy_bpmn_plugin/bpmn_soap.dart';
@@ -24,6 +25,7 @@ import 'features/studio/studio_bpmn_repository_adapter.dart';
 import 'features/studio/studio_bpmn_catalog_adapter.dart';
 import 'features/studio/studio_bpmn_lifecycle_adapter.dart';
 import 'features/studio/studio_bpmn_debug_adapter.dart';
+import 'features/studio/studio_bpmn_run_launch_adapter.dart';
 import 'features/studio/studio_bpmn_node_test_adapter.dart';
 import 'features/studio/studio_bpmn_discovery_adapters.dart';
 import 'features/studio/studio_dmn_repository_adapter.dart';
@@ -74,6 +76,9 @@ studioHostOverrides({
         (providerRef) => StudioBpmnRepositoryAdapter(
           providerRef.watch(repositoryProvider),
         ),
+      ),
+      bpmnRunLaunchPortProvider.overrideWith(
+        (providerRef) => StudioBpmnRunLaunchAdapter(providerRef),
       ),
       bpmnDebugPortProvider.overrideWith(
         (providerRef) => StudioBpmnDebugAdapter(
