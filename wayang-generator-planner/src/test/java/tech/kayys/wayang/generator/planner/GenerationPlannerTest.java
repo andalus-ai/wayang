@@ -64,6 +64,19 @@ class GenerationPlannerTest {
     }
 
     @Test
+    void rejectsProviderPlansForDifferentTargets() {
+        var backend = descriptor("wayang.backend", Set.of());
+        var frontend = descriptor("wayang.frontend", Set.of());
+        var backendPlan = new ProviderPlan(new ProviderIdentity("wayang.backend", "1.0.0"),
+                "service", "{}".getBytes(), List.of());
+        var frontendPlan = new ProviderPlan(new ProviderIdentity("wayang.frontend", "1.0.0"),
+                "desktop", "{}".getBytes(), List.of());
+
+        assertThrows(IllegalArgumentException.class,
+                () -> planner.plan(List.of(backend, frontend), List.of(backendPlan, frontendPlan)));
+    }
+
+    @Test
     void rejectsUnknownOrMissingProviderPlans() {
         var descriptor = descriptor("wayang.backend", Set.of());
         assertThrows(IllegalArgumentException.class,
