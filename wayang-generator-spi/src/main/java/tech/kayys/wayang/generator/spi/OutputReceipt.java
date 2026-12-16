@@ -8,12 +8,18 @@ public record OutputReceipt(String relativePath, String artifactKind, String sha
         Objects.requireNonNull(relativePath, "relativePath");
         Objects.requireNonNull(artifactKind, "artifactKind");
         Objects.requireNonNull(sha256, "sha256");
-        if (relativePath.isBlank() || relativePath.startsWith("/") || relativePath.contains("\\\\")
-                || relativePath.contains("../") || relativePath.equals("..")) {
+        if (relativePath.isBlank() || relativePath.startsWith("/") || relativePath.indexOf(92) >= 0
+                || relativePath.endsWith("/") || relativePath.length() > 240) {
             throw new IllegalArgumentException("relativePath must be safe and relative");
         }
-        if (!sha256.matches("[a-f0-9]{64}") || sizeBytes < 0) {
-            throw new IllegalArgumentException("Invalid output digest or size");
+        for (String segment : relativePath.split("/", -1)) {
+            if (segment.isBlank() || segment.equals(".") || segment.equals("..")) {
+                throw new IllegalArgumentException("relativePath contains an unsafe path segment");
+            }
+        }
+        if (!artifactKind.matches("[a-z][a-z0-9.-]{1,63}")
+                || !sha256.matches("[a-f0-9]{64}") || sizeBytes < 0) {
+            throw new IllegalArgumentException("Invalid artifact kind, digest or size");
         }
     }
 }
