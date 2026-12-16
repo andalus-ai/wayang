@@ -130,6 +130,7 @@ class _DmnExcelImportMappingDialogState
               ),
               const SizedBox(height: 16),
               DropdownButtonFormField<String>(
+                key: const ValueKey('dmn-excel-worksheet'),
                 value: _worksheetName,
                 decoration: const InputDecoration(
                   labelText: 'Worksheet',
@@ -161,6 +162,7 @@ class _DmnExcelImportMappingDialogState
                 Padding(
                   padding: const EdgeInsets.only(bottom: 10),
                   child: DropdownButtonFormField<int?>(
+                    key: ValueKey('dmn-excel-column-${column.$1}'),
                     value: _columnIndexes[column.$1],
                     isExpanded: true,
                     decoration: InputDecoration(
@@ -172,6 +174,7 @@ class _DmnExcelImportMappingDialogState
                   ),
                 ),
               DropdownButtonFormField<int?>(
+                key: const ValueKey('dmn-excel-note-column'),
                 value: _noteColumnIndex,
                 isExpanded: true,
                 decoration: const InputDecoration(
