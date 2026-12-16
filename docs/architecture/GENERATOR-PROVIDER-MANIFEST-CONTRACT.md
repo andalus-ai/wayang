@@ -22,7 +22,9 @@ The manifest does not authorize network downloads. Resolution is a separate trus
 
 The configuration schema is a package-relative JSON file. The host must reject absolute paths, traversal, symlink escape and digest mismatch; it must not fetch a remote schema URI. Provider-specific configuration is validated against that schema before planning. Credentials and secret values are forbidden; configuration may contain opaque secret references only where the host contract explicitly supports them.
 
-Each output declaration is an allowlist of relative path patterns, artifact kind, ownership and reconciliation strategy. `generated` outputs are provider-owned but still subject to prior-baseline comparison; `shared` outputs require a supported merge strategy. Unknown files remain developer-owned. A declared pattern is not permission to delete a directory or overwrite untracked files.
+Each output declaration is an allowlist of relative path patterns, artifact kind, ownership and reconciliation strategy. The host's portable glob syntax is deliberately small: `*` matches zero or more characters within one path segment; `?` matches one character within one segment; `**` matches across path segments; and `{a,b}` matches one of the comma-separated alternatives. A `**/` prefix may match zero or more directory segments. Braces cannot nest and alternatives cannot be empty. Matching is case-sensitive, while collision detection is case-insensitive for portability.
+
+The concrete planned path must match exactly one declaration and its artifact kind, ownership and reconciliation values must match that declaration exactly. No match or multiple matches is rejected. `generated` outputs are provider-owned but still subject to prior-baseline comparison; `shared` outputs require a supported merge strategy. Unknown files remain developer-owned. A declared pattern is not permission to delete a directory or overwrite untracked files.
 
 ## Trust and execution
 

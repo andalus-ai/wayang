@@ -1,6 +1,6 @@
 # Generator Provider and Template Architecture
 
-> Status: proposed WPF-004 architecture. The initial Java contract module `wayang-generator-spi` is authored; the generation planner, host, Quarkus/Flutter generators, marketplace and multi-target generation are not implemented or verified.
+> Status: proposed WPF-004 architecture. The initial Java contract module `wayang-generator-spi` is authored; the initial pure deterministic planner is implemented in `wayang-generator-planner`; manifest-to-plan enforcement, staging host, Quarkus/Flutter generators, marketplace and multi-target generation are not implemented or verified.
 
 ## 1. Governing principle
 
@@ -109,7 +109,7 @@ Generation stages:
 
 Reject cycles, missing dependencies, ambiguous providers and output conflicts before generation. Ordering must not depend on registry discovery order. Providers communicate through declared plan artifacts and typed contracts, never undocumented intermediate files. Last-writer-wins is prohibited; conflicts require disjoint ownership or an explicit structured merge/extension strategy.
 
-## 6. Project configuration and compatibility
+### 5.1 Initial planner implementation\n\nThe initial `wayang-generator-planner` module depends only on `wayang-generator-spi`. It accepts resolved provider descriptors and provider plans, computes a stable topological order (provider ID lexical tie-break), rejects missing dependencies, cycles, duplicate selected provider IDs/versions, descriptor/plan identity mismatches and cross-provider output collisions. Output collision detection is case-insensitive to avoid platform-dependent results. The planner is pure: it performs no I/O and does not load manifests, resolve ranges, verify signatures, validate manifest output patterns, execute providers, stage files or reconcile a project. See [Deterministic Generator Planning](GENERATOR-PLANNER.md).\n\n## 6. Project configuration and compatibility
 
 Provider selection belongs in the source project's generation configuration, separate from deployment target configuration:
 
@@ -181,7 +181,7 @@ Adopt useful patterns—application recipes, sub-generators, reusable templates,
 |---|---|---|
 | WPF-004A1 | Audit existing publish, extension, Core and lock seams | Audit document grounded in current source; no duplicate registry/compiler/lock |
 | WPF-004A2 | Define provider manifest/schema and fixtures | Wayang-specific schema, compatibility rules and valid/invalid fixtures (design contract and fixtures authored; no loader implemented) |
-| WPF-004B | Provider SPI and conformance contract | Initial Java SPI module and unit tests authored; Maven verification and host-level manifest/allowlist conformance remain pending |
+| WPF-004B | Provider SPI and conformance contract | Merged Java SPI module and unit tests; Maven verification and host-level manifest/allowlist conformance remain pending |\n| WPF-004C (initial slice) | Deterministic dependency and output planner | Pure planner module with deterministic topological ordering, dependency/identity validation, case-insensitive output collision rejection and unit tests authored; Maven verification pending |
 | WPF-004C | Deterministic planner and staging output | DAG, collision, failure and path-safety tests |
 | WPF-004D | First backend provider (Quarkus candidate) | Generated source compiles and builds independently |
 | WPF-004E | First frontend provider (Flutter candidate) | Generated Flutter project builds independently |
