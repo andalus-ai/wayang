@@ -17,6 +17,8 @@ The caller must already have authenticated the package, validated the manifest, 
 
 Dependencies are directed from prerequisite to dependent. A stable Kahn topological sort emits prerequisites before dependents. Whenever multiple providers are ready, provider IDs are ordered lexically. The result therefore does not depend on registry discovery order or input collection iteration order.
 
+The planner also requires one planning policy for every selected provider. Each policy is the typed planning-relevant subset of a manifest already validated by the trusted host; it is not itself a signature or provenance proof. Provider identity must match exactly, and the planned target must appear in the manifest deployment-target allowlist. Every concrete output must match exactly one manifest declaration, with artifact kind, ownership and reconciliation identical to that declaration. Missing, ambiguous or metadata-mismatched declarations fail closed.
+
 The planner rejects:
 
 - More than one selected version for a provider ID.
@@ -25,6 +27,7 @@ The planner rejects:
 - Missing, duplicate or unknown provider plans.
 - A plan whose provider identity/version differs from the resolved descriptor.
 - Concrete output path collisions across providers.
+- Missing/duplicate verified policies, manifest identity mismatch, unsupported targets, undeclared outputs, ambiguous glob matches and output metadata mismatch.
 
 Output paths are compared case-insensitively for collision detection so a generation plan cannot behave differently on case-sensitive and case-insensitive developer filesystems. There is no implicit last-writer-wins behavior and no implicit cross-provider merge, even when an SPI output advertises a merge reconciliation mode. Cross-provider shared-output coordination requires a separately specified explicit merge contract.
 
@@ -32,14 +35,13 @@ Output paths are compared case-insensitively for collision detection so a genera
 
 This increment is pure planning only. It does not yet:
 
-- Validate concrete planned outputs against the verified manifest's path-pattern, artifact-kind, ownership and reconciliation allowlists.
 - Model declared intermediate artifact inputs/outputs or template-pack dependency edges.
-- Validate one common deployment target across all provider plans.
+- Model declared intermediate artifact inputs/outputs or template-pack dependency edges.
 - Execute providers, create isolated staging, enforce byte/file/CPU/memory/time limits or hard cancellation.
 - Verify output receipts, clean failed staging directories, run generated-source validators, reconcile with developer files, preview diffs or atomically apply changes.
 
-Those are host responsibilities and must not be inferred from the existence of this planner. The next slice should add manifest-backed plan validation and explicit input/output artifact edges before any provider execution is enabled.
+Those are host responsibilities and must not be inferred from the existence of this planner. Manifest-backed output policy validation is now implemented. The next slice should add explicit input/output artifact edges and template-pack dependency edges before any provider execution is enabled.
 
 ## Tests
 
-The unit tests cover deterministic ordering independent of input order, prerequisite-before-dependent ordering, missing dependencies, cycles, duplicate selected versions, identity mismatch, missing/unknown plans and case-insensitive output collisions. Maven verification is pending until CI or a Maven-capable environment runs the module and parent reactor.
+The unit tests cover deterministic ordering independent of input order, prerequisite-before-dependent ordering, missing dependencies, cycles, duplicate selected versions, identity mismatch, missing/unknown plans, case-insensitive output collisions, target allowlists, output path patterns, ambiguous declarations and output metadata mismatch. Maven verification is pending until CI or a Maven-capable environment runs the module and parent reactor.
