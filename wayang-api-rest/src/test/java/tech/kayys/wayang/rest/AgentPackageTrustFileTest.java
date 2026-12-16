@@ -67,7 +67,7 @@ class AgentPackageTrustFileTest {
                 "2026-01-01T00:00:00Z", "2027-01-01T00:00:00Z", "false"));
         assertTrue(AgentPackageTrustFile.load(file).find("acme:publisher", "key-1").isPresent());
         assertThrows(IllegalStateException.class, () -> AgentPackageTrustFile.load(directory.resolve("missing")));
-        assertThrows(IllegalArgumentException.class, () -> AgentPackageTrustFile.load(directory));
+        assertThrows(IllegalStateException.class, () -> AgentPackageTrustFile.load(directory));
     }
 
     @Test
