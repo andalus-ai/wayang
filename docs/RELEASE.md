@@ -14,7 +14,7 @@ Wayang still does not grow a second workflow engine: a release embeds the same n
 ## What goes in, what comes out
 
 `POST /api/v1/projects/{id}/release/plan` says what a release would contain; `POST /api/v1/projects/{id}/release` downloads it as a
-zip (a Maven project). Body (all optional): `target` (`SERVICE` default | `STANDALONE` | `GAMELAN`), `gamelanVersion`/`quarkusVersion` (GAMELAN only), `groupId`, `artifactId` (default from the
+zip (a Maven project). Body (all optional): `target` (`SERVICE` default | `STANDALONE` | `GAMELAN`), `engine` (`EMBEDDED` default for GAMELAN | `REMOTE`), `gamelanVersion`/`quarkusVersion` (GAMELAN only), `groupId`, `artifactId` (default from the
 project name), `version`, `package`, `port`, `profile`. The plan also returns the exact component IDs selected by the profile. All options are validated. Needs the same permission as
 exporting the project. The Studio's Workspace screen has a *Release* card that shows the plan and the download command (it never
 puts your token in the text).
@@ -145,6 +145,14 @@ Limits: poll cursors are per process (one replica only, or each replica polls th
 
 `target: GAMELAN` generates a **Quarkus** project instead of a plain jar. Its runs are Gamelan's, so they survive a restart of the
 service; everything else is the same API (`/v1/...`, `/hooks/<id>`, `/healthz`, `/readyz`) and the same triggers.
+
+**`engine` picks where the Gamelan engine runs.** Without it a `GAMELAN` release is `EMBEDDED`: the engine runs inside the release's own JVM and keeps
+its state as files under `WAYANG_DATA_DIR` (one process, one replica, no broker, database or Redis; needs JDK 25 and Quarkus 4.x, so `quarkusVersion`
+defaults to 4.0.1). That is the simple edition for demos, desktops and small installs. `engine: REMOTE` is the explicit choice for a Gamelan server you run,
+reached over gRPC and HTTP (Quarkus 3.32.2 by default, the setup described next). The default changed from `REMOTE` to `EMBEDDED` on 2026-12-16, after the
+embedded release passed the restart test in CI (same ticket and token after `kill -9`, run completes); send `"engine": "REMOTE"` to keep the old shape. The
+other targets have no Gamelan engine, and `engine: EMBEDDED` with them is refused. How waits behave after a restart (`WAYANG_WAIT_DURABILITY`) is in
+`docs/architecture/DEPLOYMENT-MODES.md`.
 
 How it works:
 * The project depends on `wayang-gamelan-worker` (the Wayang executors, the plan-to-Gamelan mapper and `GamelanReleaseEngine`; no

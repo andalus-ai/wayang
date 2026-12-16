@@ -1,6 +1,6 @@
 # Deployment modes of a generated release
 
-> Status: the **standalone default is decided** (owner, 2026-12-09); the enterprise topologies are **proposed**. Nothing here is built yet. It answers: which deployment options a release should offer, which is the default, and how Wayang, Gamelan and Andalus fit together. Facts about today are from `docs/RELEASE.md`; facts about Gamelan are from its repository at 0.1.1 and have not been run from Wayang.
+> Status: the **standalone default is decided** (owner, 2026-12-09) and **built**: a `GAMELAN` release is `EMBEDDED` unless you ask for `REMOTE` (2026-12-16), and it passes the restart test in CI. The enterprise topologies (`cluster`, `distributed`) are **proposed** and not built. It answers: which deployment options a release should offer, which is the default, and how Wayang, Gamelan and Andalus fit together. Facts about today are from `docs/RELEASE.md`; facts about Gamelan are from its repository at 0.1.1 and have not been run from Wayang.
 
 ## Today
 
@@ -153,7 +153,7 @@ Other things seen in the run: a Kafka producer keeps trying `localhost:9092` (th
 ## Order of work
 
 1. **Spike for `standalone`** (CI, composition A then B if needed): embedded Gamelan composed into the worker with a hand-written pom; acceptance: a process reaches a user task, the process is stopped and started again, the task is completed and the run finishes. The finding changes this document first if it fails.
-2. `engine: EMBEDDED | REMOTE` in `ReleaseOptions`, templates, goldens, the restart test on the generated project; `EMBEDDED` becomes the default.
+2. `engine: EMBEDDED | REMOTE` in `ReleaseOptions`, templates, goldens, the restart test on the generated project; `EMBEDDED` becomes the default. **Done** (2026-12-16): `ReleaseOptions.of(...)`, the entry point of the API and Studio, gives a `GAMELAN` release `EMBEDDED` unless `engine` says otherwise. The 11-argument constructor used by the golden tests still means `REMOTE`.
 3. The armor gaps: served OpenAPI, OTLP export. Generated README, Kubernetes manifest (`Recreate`, volume) and Studio dialog for `standalone`.
 4. Only then `cluster`: today's remote target made production-grade against the checklist above (stub-Gamelan start-up smoke first).
 5. `distributed` when Andalus can be called as a service.

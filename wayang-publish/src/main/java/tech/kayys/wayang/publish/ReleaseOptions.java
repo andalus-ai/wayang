@@ -20,6 +20,8 @@ public record ReleaseOptions(Target target, String groupId, String artifactId, S
      * Where a {@code GAMELAN} release gets its engine. {@code REMOTE}: a Gamelan server you run, reached over gRPC and HTTP. {@code EMBEDDED}:
      * the Gamelan engine runs inside this release's own JVM with file-backed durable state (one process, no broker, no database, no Redis):
      * the simple, single-writer edition for demos, desktops and small installs. Only {@code GAMELAN} releases have an engine.
+     * Asking for a {@code GAMELAN} release through {@link #of} without an engine gives {@code EMBEDDED}: the standalone edition is the default,
+     * and a Gamelan server you run is the explicit choice.
      */
     public enum Engine {
         REMOTE, EMBEDDED
@@ -30,7 +32,10 @@ public record ReleaseOptions(Target target, String groupId, String artifactId, S
     /** Gamelan's own runtime is built on Quarkus 4 and Java 25, so an embedded engine needs the same. */
     public static final String DEFAULT_EMBEDDED_QUARKUS_VERSION = "4.0.1";
 
-    /** Without an explicit engine: {@code REMOTE}. */
+    /**
+     * Without an explicit engine: {@code REMOTE}. This programmatic constructor keeps its old meaning; the option map entry point
+     * ({@link #of}, used by the API and Studio) defaults a {@code GAMELAN} release to {@code EMBEDDED}.
+     */
     public ReleaseOptions(Target target, String groupId, String artifactId, String version, String packageName, String wayangVersion, int port,
             String gamelanVersion, String quarkusVersion, String profile) {
         this(target, groupId, artifactId, version, packageName, wayangVersion, port, gamelanVersion, quarkusVersion, profile, Engine.REMOTE);
@@ -114,7 +119,7 @@ public record ReleaseOptions(Target target, String groupId, String artifactId, S
         }
         Engine engine;
         try {
-            engine = Engine.valueOf(str(o, "engine", "REMOTE").toUpperCase(java.util.Locale.ROOT));
+            engine = Engine.valueOf(str(o, "engine", t == Target.GAMELAN ? "EMBEDDED" : "REMOTE").toUpperCase(java.util.Locale.ROOT));
         } catch (IllegalArgumentException e) {
             throw new IllegalArgumentException("engine must be REMOTE or EMBEDDED");
         }
