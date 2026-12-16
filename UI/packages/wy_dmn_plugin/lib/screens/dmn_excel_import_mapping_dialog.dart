@@ -215,6 +215,7 @@ class _DmnExcelImportMappingDialogState
                   if (entry.value != null) entry.key: entry.value!,
               },
               noteColumnIndex: _noteColumnIndex,
+              useExplicitColumnMapping: true,
             ),
           ),
           child: const Text('Preview import'),
