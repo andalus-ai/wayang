@@ -432,6 +432,9 @@ Preserve these boundaries:
 - Use deterministic provider dependency plans and declared output ownership. Generate only in isolated staging; reject undeclared writes, path traversal, output collisions and unsupported model constructs.
 - Extend existing wayang-publish, extension registry, provenance and component/artifact lock pipeline. Do not add a parallel compiler, provider registry or lockfile without a source-backed gap analysis.
 - Check andalus-ai/wayang-core before introducing a shared provider SPI/manifest; only stable contracts with real cross-product consumers belong there. Do not depend on an unpublished Core artifact.
+- Treat the GeneratorProvider v1alpha1 schema as a proposed build-time contract, not the runtime Plugin v1 manifest. Keep it Wayang-owned until a second product consumer exists.
+- Resolve provider/template ranges to exact versions and digests in the proposed source-project generation lock, never the production component/artifact locks.
+- Treat manifest permissions as requests only; enforce host policy, staging-only writes, deny-by-default network, reference-only secrets and bounded resources.
 - Verify provider publisher/signature, digest, compatibility, dependencies and least-privilege permissions before execution. Network is denied by default; generation receives secret references, never resolved values.
 - Mark WPF-001–WPF-004 architecture as proposed until implementation and tests prove otherwise. Update docs/ROADMAP.md only with evidence; generated-source compilation is not proof of real deployment or runtime integration.
 
@@ -441,6 +444,7 @@ Preserve these boundaries:
 Before implementing a generator-provider manifest, SPI, template pack, planner or source-project lock, read:
 - docs/architecture/GENERATOR-PROVIDER-AND-TEMPLATE-ARCHITECTURE.md
 - docs/architecture/GENERATOR-PROVIDER-SEAM-AUDIT.md
+- docs/architecture/GENERATOR-PROVIDER-MANIFEST-CONTRACT.md
 - docs/architecture/EXTENSION-RELEASE-CONTRACT-AUDIT.md
 
 Preserve the audited boundaries:
