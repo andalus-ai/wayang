@@ -71,7 +71,7 @@ public final class AgentPackageTrustFile {
             try {
                 String publisher = required(fields[0], "publisherId");
                 String keyId = required(fields[1], "keyId");
-                String coordinate = publisher + "\\n" + keyId;
+                String coordinate = publisher.length() + ":" + publisher + keyId;
                 if (!coordinates.add(coordinate)) throw new IllegalArgumentException("duplicate publisher/key coordinate");
                 PublicKey key = KeyFactory.getInstance("Ed25519").generatePublic(
                         new X509EncodedKeySpec(Base64.getDecoder().decode(fields[2])));
