@@ -133,7 +133,7 @@ class GenerationPlannerTest {
     @Test
     void supportsPortableGlobSemanticsForRecursiveAndBracePatterns() {
         var descriptor = descriptor("wayang.backend", Set.of());
-        var policy = new VerifiedProviderPolicy(identity("wayang.backend"), Set.of("service"),
+        var policy = new VerifiedProviderPolicy(identity("wayang.backend"), Set.of("service"), Set.of("source-file"),
                 List.of(declaration("src/{main,test}/**/*.java")));
         planner.plan(List.of(descriptor),
                 List.of(plan("wayang.backend", output("src/main/App.java"), output("src/test/unit/AppTest.java"))),
