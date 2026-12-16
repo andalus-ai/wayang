@@ -404,3 +404,12 @@ Before changing Studio mode composition, cross-mode capability reuse, or mode-co
 - Trust files must be regular non-symlink files, valid UTF-8 and no larger than 1 MiB. Keep them on an operator-managed read-only mount.
 - Trust entries must bind publisher ID, key ID, Ed25519 public key, allowed package namespace prefixes, validity interval and explicit revocation state.
 - Missing trust configuration must result in no trusted publishers. Do not add a CDI producer that changes optional trust behavior without auditing existing release dependency verification.
+
+
+## Agent Package publisher trust
+
+- Publisher trust is operator-owned configuration; package archives must never add or replace trusted keys.
+- The REST host's `wayang.agent-packages.publisher-trust-file` is optional. Absence must not produce an `AgentPackageTrustStore` CDI bean or change existing optional-injection behavior.
+- A configured trust file is loaded once at startup and any invalid/missing file fails closed.
+- Keep private signing keys outside Wayang; mount public trust files read-only.
+- Do not enable Agent Package artifact GC scheduling until publication call sites, crash recovery, and storage/catalog concurrency contracts are verified.
