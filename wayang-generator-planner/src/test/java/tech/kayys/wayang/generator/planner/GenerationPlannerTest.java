@@ -107,7 +107,7 @@ class GenerationPlannerTest {
     @Test
     void rejectsOutputMetadataThatDiffersFromManifest() {
         var descriptor = descriptor("wayang.backend", Set.of());
-        var policy = new VerifiedProviderPolicy(identity("wayang.backend"), Set.of("service"),
+        var policy = new VerifiedProviderPolicy(identity("wayang.backend"), Set.of("service"), Set.of("source-file"),
                 List.of(new OutputDeclaration("src/**/*.java", "source-file",
                         PlannedOutput.Ownership.GENERATED, PlannedOutput.Reconciliation.MANUAL_REVIEW)));
         assertThrows(IllegalArgumentException.class,
@@ -123,7 +123,7 @@ class GenerationPlannerTest {
                 () -> planner.plan(List.of(descriptor), List.of(plan("wayang.backend")),
                         List.of(unsupported)));
 
-        var ambiguous = new VerifiedProviderPolicy(identity("wayang.backend"), Set.of("service"),
+        var ambiguous = new VerifiedProviderPolicy(identity("wayang.backend"), Set.of("service"), Set.of("source-file"),
                 List.of(declaration("src/**/*.java"), declaration("src/main/*.java")));
         assertThrows(IllegalArgumentException.class,
                 () -> planner.plan(List.of(descriptor),
