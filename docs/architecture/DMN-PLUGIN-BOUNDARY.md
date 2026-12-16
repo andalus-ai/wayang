@@ -134,3 +134,19 @@ The codec remains responsible only for inspection, parsing, and mapping.
 A future UI slice can consume the inspection model to render worksheet and
 column selectors while preserving the existing preview, validation, and
 single-undo-step apply flow.
+
+
+## Excel import mapping experience
+
+The DMN plugin's import flow inspects the selected workbook before parsing rules.
+The mapping dialog is a separate UI module: it lets users choose a worksheet
+and map spreadsheet columns to stable DMN input/output column IDs, with an
+optional annotation column. Unique matching headers are preselected, while
+ambiguous or renamed headers can be mapped explicitly. A source column can be
+left unmapped; the codec then applies the normal DMN input/output defaults.
+
+The dialog returns `DmnExcelImportOptions` and does not mutate the decision
+table. The editor passes those options to the plugin-owned codec, validates the
+candidate table, and shows the existing import preview before appending rules
+as one undoable operation. Studio continues to own only platform file picking
+and saving through the file-transfer port.
