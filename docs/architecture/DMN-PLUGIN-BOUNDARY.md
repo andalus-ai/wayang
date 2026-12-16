@@ -113,3 +113,24 @@ import does not mutate the editor. Confirming a valid preview appends the
 entire imported batch through `DmnController.appendRules`, which records one
 undo step. Export serializes the current editor buffer and asks the host to
 save the generated XLSX bytes.
+
+
+## Excel worksheet inspection and column mapping
+
+The DMN-owned Excel codec exposes a read-only workbook inspection result with
+non-empty worksheet names, header labels, and data-row counts. Import callers
+may select a worksheet explicitly; when no worksheet is supplied, the existing
+first-non-empty-sheet behavior is preserved.
+
+The import options also support explicit source-column indexes keyed by stable
+DMN column IDs, plus an optional note-column index. This supports renamed and
+reordered spreadsheet headers without coupling the codec to Flutter widgets or
+Studio file APIs. Empty mappings retain case-insensitive automatic header
+matching. Duplicate matching headers are rejected rather than silently taking
+the first occurrence, and explicit mappings reject out-of-range or reused
+source columns before any rules are created.
+
+The codec remains responsible only for inspection, parsing, and mapping.
+A future UI slice can consume the inspection model to render worksheet and
+column selectors while preserving the existing preview, validation, and
+single-undo-step apply flow.
