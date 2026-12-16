@@ -1,5 +1,4 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:wy_bpmn_plugin/bpmn_run_launch.dart';
 
 import '../lib/features/studio/studio_bpmn_run_launch_adapter.dart';
 
