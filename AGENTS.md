@@ -413,3 +413,24 @@ Before changing Studio mode composition, cross-mode capability reuse, or mode-co
 - A configured trust file is loaded once at startup and any invalid/missing file fails closed.
 - Keep private signing keys outside Wayang; mount public trust files read-only.
 - Do not enable Agent Package artifact GC scheduling until publication call sites, crash recovery, and storage/catalog concurrency contracts are verified.
+
+
+## Source projects and generator providers (WPF-001–WPF-004)
+
+Before changing portable source-project descriptors, canonical application composition, generated-file ownership, code generation, template packs or project round-tripping, read:
+- docs/architecture/STUDIO-AUTHORING-TO-GENERATED-APPLICATIONS.md
+- docs/architecture/GENERATOR-PROVIDER-AND-TEMPLATE-ARCHITECTURE.md
+- docs/architecture/README.md for document authority and module ownership.
+
+Preserve these boundaries:
+- wayang.yaml is the portable source-project descriptor; wayang.workspace remains an import/export bundle; the release manifest remains the immutable production artifact contract. Do not conflate or replace them.
+- The canonical application model composes domain-native documents; do not replace Agent/BPMN/DMN/EIP or future domain semantics with a lossy universal graph.
+- Generated application source must remain ordinary, editable source and build/run without Studio, Console, a generator registry or marketplace.
+- Studio reopening/discovery is optional and compatibility-aware. Opening is non-destructive; synchronization/regeneration requires explicit preview and approval.
+- Apply WPF-003 source ownership and three-way reconciliation. Unknown files default to developer-owned; never overwrite or delete custom, external or untracked files silently.
+- Generator providers translate canonical model snapshots; template packs are separate independently versioned content. Neither is a Studio mode, plugin runtime, deployment target or WAYANG_PROFILE.
+- Use deterministic provider dependency plans and declared output ownership. Generate only in isolated staging; reject undeclared writes, path traversal, output collisions and unsupported model constructs.
+- Extend existing wayang-publish, extension registry, provenance and component/artifact lock pipeline. Do not add a parallel compiler, provider registry or lockfile without a source-backed gap analysis.
+- Check andalus-ai/wayang-core before introducing a shared provider SPI/manifest; only stable contracts with real cross-product consumers belong there. Do not depend on an unpublished Core artifact.
+- Verify provider publisher/signature, digest, compatibility, dependencies and least-privilege permissions before execution. Network is denied by default; generation receives secret references, never resolved values.
+- Mark WPF-001–WPF-004 architecture as proposed until implementation and tests prove otherwise. Update docs/ROADMAP.md only with evidence; generated-source compilation is not proof of real deployment or runtime integration.
