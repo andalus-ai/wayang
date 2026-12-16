@@ -463,7 +463,8 @@ Preserve the audited boundaries:
 ## Generator planning boundary
 
 - Keep `wayang-generator-spi` limited to provider-facing contracts; deterministic orchestration belongs in `wayang-generator-planner`.
-- The planner accepts only already-verified provider descriptors and already-created provider plans. Manifest parsing, package resolution, signature verification and trust decisions belong to the future trusted host/resolver, not the planner.
+- The planner accepts already-verified provider descriptors, provider plans and typed manifest policies. The host must validate the manifest, authenticate package provenance and resolve exact versions before constructing those inputs; the planner does not prove signatures or parse manifests.
+- Every selected provider must have exactly one matching policy. Enforce target allowlists and exact-one output declaration matching, including artifact kind, ownership and reconciliation.
 - Provider dependency order must be deterministic and independent of collection/registry discovery order. Missing dependencies, multiple selected versions, cycles, mismatched plans and output path collisions fail closed.
 - Treat output paths case-insensitively for portability across common developer filesystems. Cross-provider output collisions are rejected; no implicit last-writer-wins or implicit merge.
 - Planning is pure and performs no filesystem writes. Do not claim staging isolation, resource enforcement, execution, reconciliation or atomic apply until those host capabilities are separately implemented and tested.
