@@ -14,6 +14,7 @@ import '../provider/dmn_repository_provider.dart';
 import 'package:wy_schema/wy_schema.dart';
 import '../provider/dmn_provider.dart';
 import '../provider/dmn_evaluation_provider.dart';
+import '../provider/dmn_file_exchange_provider.dart';
 
 part 'dmn_screen/editor.dart';
 part 'dmn_screen/decision_grid.dart';
@@ -108,6 +109,14 @@ class DmnScreen extends ConsumerWidget {
                         ),
                         PopupMenuItem(value: 'rename', child: Text('Rename')),
                         PopupMenuItem(
+                          value: 'import-xlsx',
+                          child: Text('Import rules from Excel…'),
+                        ),
+                        PopupMenuItem(
+                          value: 'export-xlsx',
+                          child: Text('Export rules to Excel…'),
+                        ),
+                        PopupMenuItem(
                           value: 'export',
                           child: Text('Export as DMN XML'),
                         ),
@@ -169,21 +178,24 @@ class DmnScreen extends ConsumerWidget {
     String? activeId,
   ) async {
     final actions = ref.read(dmnTableActionsProvider);
+    if (action == 'new') {
+      final name = await _promptText(
+        context,
+        'New decision table',
+        'Untitled decision',
+      );
+      if (name != null && name.trim().isNotEmpty) {
+        await actions.createNew(name.trim());
+      }
+      return;
+    }
+    if (tables.isEmpty) return;
     final currentSummary = activeId != null
         ? tables.firstWhere((t) => t.id == activeId, orElse: () => tables.first)
         : tables.first;
     final current = ref.read(dmnControllerProvider(currentSummary.id)).table;
 
     switch (action) {
-      case 'new':
-        final name = await _promptText(
-          context,
-          'New decision table',
-          'Untitled decision',
-        );
-        if (name != null && name.trim().isNotEmpty)
-          await actions.createNew(name.trim());
-        break;
       case 'duplicate':
         if (current != null) await actions.duplicate(current);
         break;
@@ -204,6 +216,12 @@ class DmnScreen extends ConsumerWidget {
           message: 'Published versions are immutable and stay available to the processes that use them.',
         );
         if (confirmed) await actions.deleteDraft(currentSummary.id, tables);
+        break;
+      case 'import-xlsx':
+        await _importRulesFromXlsx(context, ref, currentSummary.id);
+        break;
+      case 'export-xlsx':
+        if (current != null) await _exportRulesToXlsx(context, ref, current);
         break;
       case 'export':
         if (current != null && context.mounted)
