@@ -150,3 +150,18 @@ table. The editor passes those options to the plugin-owned codec, validates the
 candidate table, and shows the existing import preview before appending rules
 as one undoable operation. Studio continues to own only platform file picking
 and saving through the file-transfer port.
+
+
+## Excel duplicate-aware import policy
+
+Before applying an Excel import, the editor compares each imported row with
+existing rules and earlier rows in the workbook. Duplicate identity is the
+ordered input/output expression tuple after trimming surrounding whitespace;
+rule IDs and annotations are not part of the comparison. The first new
+workbook occurrence is retained, while later repetitions and matches already
+present in the table are identified in the preview.
+
+The default import policy skips duplicate rows and reports the skipped count.
+Users may explicitly opt to include all duplicate rows. Import never replaces
+or edits existing rules. Accepted rows are still appended as one undoable
+editor operation, and cancelling the preview leaves the table unchanged.
