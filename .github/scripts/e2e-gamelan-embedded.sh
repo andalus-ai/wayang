@@ -118,4 +118,35 @@ if [ "${WAIT_MODE:-redispatch}" = native ]; then
   [ "$SCHEDULED" = 1 ] || fail "native: the waiting node was scheduled $SCHEDULED times; it must not run again after the restart"
   echo "  OK: native did not run the waiting node again"
 fi
-case "$s" in COMPLETED|completed|DONE) echo "RESULT: one process; the run survived kill -9 and completed";; *) fail "run did not complete (status: $s)";; esac
+case "$s" in COMPLETED|completed|DONE) ;; *) fail "run did not complete (status: $s)";; esac
+if [ "${WAIT_MODE:-redispatch}" = native ]; then
+  # native: a user task with a time limit (process `expiring`, task `wait`, timeout PT20S) must stop waiting when the limit passes:
+  # the engine fails the node with NODE_WAIT_TIMEOUT (it has no retries), the run fails, and the ticket is dropped from the run's waiting list
+  echo "== 5. native: a wait with a time limit expires (limit PT20S, the engine's recovery sweep runs about every 30s)"
+  out=$(R -X POST "http://127.0.0.1:$RPORT/v1/processes/expiring/runs" -H 'content-type: application/json' -d '{}'); code=${out##*$'\n'}; body=${out%$'\n'*}
+  case "$code" in 2*) ;; *) fail "expiring run refused: HTTP $code $(echo "$body" | head -c 300)";; esac
+  RUN2=$(echo "$body" | jget id); [ -n "$RUN2" ] || RUN2=$(echo "$body" | jget runId)
+  for _ in $(seq 1 30); do
+    st=$(curl -s "http://127.0.0.1:$RPORT/v1/runs/$RUN2"); s2=$(echo "$st" | jget status)
+    [ "$s2" = WAITING ] || [ "$s2" = waiting ] && break; sleep 1
+  done
+  echo "  OBSERVED: expiring run $RUN2 after start: $(echo "$st" | head -c 400)"
+  case "$s2" in WAITING|waiting) ;; *) fail "the expiring run did not reach its user task (status: $s2)";; esac
+  T2=$SECONDS; s2=""; left=""
+  while [ $((SECONDS - T2)) -lt "${EXPIRY_WAIT:-150}" ]; do
+    st=$(curl -s "http://127.0.0.1:$RPORT/v1/runs/$RUN2"); s2=$(echo "$st" | jget status)
+    left=$(echo "$st" | python3 -c 'import sys,json
+print(len(json.load(sys.stdin).get("waiting") or []))' 2>/dev/null)
+    case "$s2" in FAILED|failed) break;; esac
+    sleep 3
+  done
+  echo "  OBSERVED: after $((SECONDS - T2))s the expiring run is: $s2, tickets still listed: ${left:-?}"
+  HIST=$(curl -s "http://127.0.0.1:$GPORT/api/v1/workflow-runs/$RUN2/history")
+  echo "  ENGINE: events naming NODE_WAIT_TIMEOUT: $(echo "$HIST" | grep -o NODE_WAIT_TIMEOUT | wc -l)"
+  echo "  ENGINE: events of node 'wait': $(echo "$HIST" | jq -c '[.events[]? | select(.metadata.nodeId=="wait") | (.metadata.domainEventType + "#" + ((.metadata.attempt // 0)|tostring))]' 2>/dev/null)"
+  case "$s2" in FAILED|failed) ;; *) fail "the wait did not expire: the run is still $s2 after ${EXPIRY_WAIT:-150}s (does the engine's recovery sweep run in the embedded engine?)";; esac
+  [ "$(echo "$HIST" | grep -c NODE_WAIT_TIMEOUT)" -ge 1 ] || fail "the run failed but the engine history has no NODE_WAIT_TIMEOUT"
+  [ "${left:-1}" = 0 ] || fail "the run failed but its ticket is still listed (Wayang's sweep did not drop it)"
+  echo "  OK: the wait expired with NODE_WAIT_TIMEOUT, the run failed and its ticket is gone"
+fi
+echo "RESULT: one process; the run survived kill -9 and completed"

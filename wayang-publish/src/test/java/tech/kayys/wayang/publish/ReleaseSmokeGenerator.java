@@ -10,6 +10,9 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 
+import tech.kayys.wayang.bpmn.ElementType;
+import tech.kayys.wayang.bpmn.ProcessMaps;
+import tech.kayys.wayang.bpmn.ProcessModel;
 import tech.kayys.wayang.runtime.json.Json;
 
 /**
@@ -126,12 +129,19 @@ class ReleaseSmokeGenerator {
      * end-to-end check in {@code .github/scripts/e2e-gamelan-embedded.sh} builds it, starts the one process, and kills and restarts it.
      */
     @Test
+    @SuppressWarnings("unchecked")
     void writesAnEmbeddedEngineGamelanRelease() throws Exception {
         Path root = Path.of(System.getProperty("wayang.release.smoke.dir"));
         String version = System.getProperty("wayang.release.smoke.version", "0.0.1");
         var o = new ReleaseOptions(ReleaseOptions.Target.GAMELAN, "com.acme", "smoke-gamelan-embedded", "1.0.0", "com.acme.smoke", version, 8080,
                 ReleaseOptions.DEFAULT_GAMELAN_VERSION, ReleaseOptions.DEFAULT_EMBEDDED_QUARKUS_VERSION, "full", ReleaseOptions.Engine.EMBEDDED);
-        var project = Publisher.generate(PublishTest.runnable(ReleaseTemplatesTest.variantBundle("plain")), o);
+        // A second process whose user task has a 20 s limit: in native wait mode that limit is the wait deadline, so the e2e script can watch it expire.
+        Map<String, Object> m = (Map<String, Object>) Json.read(ReleaseTemplatesTest.variantBundle("plain"));
+        ((List<Object>) m.get("definitions")).add(Map.of("kind", "PROCESS", "id", "expiring", "publishedVersion", 1, "document",
+                ProcessMaps.toMap(ProcessModel.builder("expiring").name("Expiring").start("s")
+                        .task("wait", ElementType.USER_TASK, Map.of("title", "Answer in time", "timeout", "PT20S"))
+                        .end("e").flow("s", "wait").flow("wait", "e").build())));
+        var project = Publisher.generate(PublishTest.runnable(Json.write(m)), o);
         Path dir = root.resolve("gamelan-embedded");
         for (Map.Entry<String, byte[]> f : project.files().entrySet()) {
             Path file = dir.resolve(f.getKey()).normalize();
