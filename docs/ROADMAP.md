@@ -617,3 +617,22 @@ See [Agent Package Artifact Repository](architecture/AGENT-PACKAGE-ARTIFACT-REPO
 **Current safety boundary:** quarantine is an explicit platform-operator action; there is no scheduler or unattended worker. It only moves verified bytes into a separate directory and never purges them. The deletion policy evaluator grants no storage capability and no delete endpoint, scheduler, worker or CLI is introduced. The request accepts a digest and UUID claim token, never a filesystem path; the active path is derived from the content-addressed archive layout. The quarantine directory must be on the same filesystem as the active archive directory for hard-link no-replace moves. Unknown owner types still block claims because eligibility checks the complete archive-reference table. The final-check coordinator locks the object row and rechecks the complete archive-reference table before storage mutation.
 
 See [Release Archive Deletion Policy](architecture/RELEASE-ARCHIVE-DELETION-POLICY.md).
+
+
+## WPF-004 — Generator Provider and Template Architecture (proposed)
+
+**Status:** architecture specified; implementation not started or verified by this documentation change. See [Generator Provider and Template Architecture](architecture/GENERATOR-PROVIDER-AND-TEMPLATE-ARCHITECTURE.md).
+
+**Decision:** the canonical Wayang application model is the stable generation input. Independently versioned generator providers translate it into ordinary editable source; independently versioned template packs provide replaceable patterns and assets. Wayang owns planning, validation, dependency/provenance integration and safe reconciliation.
+
+- [ ] **WPF-004A — Existing seam audit and provider manifest:** reuse wayang-publish, the current extension/provider inventory and component/artifact lock pipeline; define manifest schema, compatibility dimensions and conformance fixtures. Do not create a parallel compiler, registry or lockfile.
+- [ ] **WPF-004B — Provider SPI:** define descriptor, support report, plan, staged generation and validation contracts.
+- [ ] **WPF-004C — Deterministic generation planner:** provider dependency DAG, declared inputs/outputs, conflict detection, isolated staging, bounded execution and atomic reconciliation.
+- [ ] **WPF-004D — First backend generator:** evaluate Quarkus as the first provider; require generated source compilation and independent build verification.
+- [ ] **WPF-004E — First frontend generator:** Flutter as the first frontend provider; require independent Flutter build verification.
+- [ ] **WPF-004F — Contract/data/infrastructure/CI providers:** add only as separate compatible providers with cross-provider contract tests.
+- [ ] **WPF-004G — Trust and distribution:** signed provider/template artifacts, publisher policy, sandbox permissions and optional marketplace/catalog.
+
+**Conformance gates:** deterministic output for a pinned model/lock/configuration; no undeclared writes or path escape; no provider output collision without an explicit merge policy; three-way reconciliation protects developer-owned files; secrets remain references; generated applications build and run without Studio/Console/marketplace; provider/template upgrades require preview and explicit approval.
+
+**Scope boundaries:** generator provider selection is not WAYANG_PROFILE, a Studio mode, a product entitlement or a deployment topology. Existing release targets and dependency locks remain authoritative until an explicitly reviewed contract migration. All provider and marketplace capabilities remain proposed until implemented and verified.
