@@ -43,11 +43,16 @@ class DmnExcelImportOptions {
     this.worksheetName,
     this.columnIndexesById = const {},
     this.noteColumnIndex,
+    this.useExplicitColumnMapping = false,
   });
 
   final String? worksheetName;
   final Map<String, int> columnIndexesById;
   final int? noteColumnIndex;
+
+  /// Forces the supplied mapping to be used even when no columns are mapped.
+  /// Unmapped DMN columns then receive the codec's normal default values.
+  final bool useExplicitColumnMapping;
 }
 
 /// Result of importing decision rules from an XLSX worksheet.
@@ -193,7 +198,8 @@ DmnExcelImport rulesFromExcel(
       );
     }
 
-    final explicit = options != null && options.columnIndexesById.isNotEmpty;
+    final explicit = options != null &&
+        (options.useExplicitColumnMapping || options.columnIndexesById.isNotEmpty);
     final inputColumns = <int?>[];
     final outputColumns = <int?>[];
     int? noteColumn;

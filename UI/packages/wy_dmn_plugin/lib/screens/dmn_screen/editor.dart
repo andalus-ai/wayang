@@ -28,7 +28,30 @@ class _DecisionTableEditor extends ConsumerWidget {
       try {
         final bytes = await ref.read(dmnExcelFilePortProvider).pickWorkbook();
         if (bytes == null || !context.mounted) return;
-        final imported = rulesFromExcel(bytes, table, controller.newRuleId);
+        final inspection = inspectExcelWorkbook(bytes);
+        if (inspection.error != null) {
+          await showDialog<void>(
+            context: context,
+            builder: (dialogContext) => _DmnExcelImportPreview(
+              result: DmnExcelImport(error: inspection.error),
+              existingRuleCount: table.rules.length,
+            ),
+          );
+          return;
+        }
+        final options = await showDmnExcelImportMappingDialog(
+          context,
+          table: table,
+          inspection: inspection,
+        );
+        if (options == null || !context.mounted) return;
+
+        final imported = rulesFromExcel(
+          bytes,
+          table,
+          controller.newRuleId,
+          options: options,
+        );
         if (imported.error != null) {
           await showDialog<void>(
             context: context,
