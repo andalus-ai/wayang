@@ -431,7 +431,9 @@ Preserve these boundaries:
 - Generator providers translate canonical model snapshots; template packs are separate independently versioned content. Neither is a Studio mode, plugin runtime, deployment target or WAYANG_PROFILE.
 - Use deterministic provider dependency plans and declared output ownership. Generate only in isolated staging; reject undeclared writes, path traversal, output collisions and unsupported model constructs.
 - Extend existing wayang-publish, extension registry, provenance and component/artifact lock pipeline. Do not add a parallel compiler, provider registry or lockfile without a source-backed gap analysis.
-- Check andalus-ai/wayang-core before introducing a shared provider SPI/manifest; only stable contracts with real cross-product consumers belong there. Do not depend on an unpublished Core artifact.
+- Keep the initial Java generator SPI in the Wayang-owned `wayang-generator-spi` module. Do not reuse `WayangExtension`, runtime `PluginManifest`, or add it to Core without a second real product consumer.
+- Keep the SPI free of Quarkus, transport, persistence, Studio and technology-generator dependencies. The verified manifest remains authoritative; runtime identity and plans must be checked against it by the future host.
+- Providers receive immutable model/configuration snapshots, read-only content-addressed artifact access, a host-controlled staging output sink and cooperative cancellation only; never expose project-root paths or secret resolution.
 - Treat the GeneratorProvider v1alpha1 schema as a proposed build-time contract, not the runtime Plugin v1 manifest. Keep it Wayang-owned until a second product consumer exists.
 - Resolve provider/template ranges to exact versions and digests in the proposed source-project generation lock, never the production component/artifact locks.
 - Treat manifest permissions as requests only; enforce host policy, staging-only writes, deny-by-default network, reference-only secrets and bounded resources.
@@ -445,6 +447,7 @@ Before implementing a generator-provider manifest, SPI, template pack, planner o
 - docs/architecture/GENERATOR-PROVIDER-AND-TEMPLATE-ARCHITECTURE.md
 - docs/architecture/GENERATOR-PROVIDER-SEAM-AUDIT.md
 - docs/architecture/GENERATOR-PROVIDER-MANIFEST-CONTRACT.md
+- docs/architecture/GENERATOR-PROVIDER-JAVA-SPI.md
 - docs/architecture/EXTENSION-RELEASE-CONTRACT-AUDIT.md
 
 Preserve the audited boundaries:
