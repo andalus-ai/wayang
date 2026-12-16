@@ -26,6 +26,9 @@ import 'features/studio/studio_bpmn_catalog_adapter.dart';
 import 'features/studio/studio_bpmn_lifecycle_adapter.dart';
 import 'features/studio/studio_bpmn_debug_adapter.dart';
 import 'features/studio/studio_bpmn_run_launch_adapter.dart';
+import 'features/runs/execute_run_provider.dart';
+import 'providers/navigation_provider.dart';
+import 'providers/run_provider.dart';
 import 'features/studio/studio_bpmn_node_test_adapter.dart';
 import 'features/studio/studio_bpmn_discovery_adapters.dart';
 import 'features/studio/studio_dmn_repository_adapter.dart';
@@ -77,9 +80,19 @@ studioHostOverrides({
           providerRef.watch(repositoryProvider),
         ),
       ),
-      bpmnRunLaunchPortProvider.overrideWith(
-        (providerRef) => StudioBpmnRunLaunchAdapter(providerRef),
-      ),
+      bpmnRunLaunchPortProvider.overrideWith((providerRef) {
+        final canStartRun = providerRef
+            .watch(executesProvider)
+            .maybeWhen(data: (value) => value, orElse: () => false);
+        return StudioBpmnRunLaunchAdapter(
+          canStartRun: canStartRun,
+          onRequestStartRun: (processId) {
+            providerRef.read(startRunRequestProvider.notifier).state =
+                processId;
+            providerRef.read(selectedNavKeyProvider.notifier).state = 'runs';
+          },
+        );
+      }),
       bpmnDebugPortProvider.overrideWith(
         (providerRef) => StudioBpmnDebugAdapter(
           repository: providerRef.watch(repositoryProvider),
