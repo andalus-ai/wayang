@@ -60,6 +60,29 @@ class ReleaseArchiveQuarantineInventoryCoordinatorTest {
     }
 
 
+
+    @Test
+    void treatsUnreadableBytesForClaimedStateAsIndeterminateNotCorrupt() {
+        String digest = "8".repeat(64);
+        var claim = new JdbcReleaseArchiveGcStore.Claim(digest, java.util.UUID.randomUUID(), "operator",
+                Instant.EPOCH, JdbcReleaseArchiveGcStore.State.CLAIMED, null);
+        var file = new FileSystemReleaseArchiveQuarantineInventory.Finding(
+                "88/" + digest, FileSystemReleaseArchiveQuarantineInventory.Classification.UNVERIFIABLE_OBJECT,
+                digest, null, 10, "Object could not be verified: AccessDeniedException");
+
+        var report = ReleaseArchiveQuarantineInventoryCoordinator.reconcile(List.of(claim),
+                new FileSystemReleaseArchiveQuarantineInventory.Report(false, 1, 0, List.of(file)), true);
+
+        assertFalse(report.complete());
+        assertTrue(report.findings().stream().anyMatch(f -> f.classification()
+                == ReleaseArchiveQuarantineInventoryCoordinator.Classification.INDETERMINATE_QUARANTINE_OBJECT));
+        assertFalse(report.findings().stream().anyMatch(f -> f.classification()
+                == ReleaseArchiveQuarantineInventoryCoordinator.Classification.CLAIMED_WITH_CORRUPT_QUARANTINE_BYTES));
+        assertFalse(report.findings().stream().anyMatch(f -> f.classification()
+                == ReleaseArchiveQuarantineInventoryCoordinator.Classification.UNCLAIMED_QUARANTINE_OBJECT_CORRUPT));
+    }
+
+
     @Test
     void classifiesCorruptBytesForClaimedAndQuarantinedStatesWithoutAdoptingThem() {
         String claimedDigest = "b".repeat(64);
