@@ -395,3 +395,12 @@ Before changing Studio mode composition, cross-mode capability reuse, or mode-co
 - HTTP/API adapters must obtain trust from operator-managed configuration, enforce tenant and publisher authorization before reading/persisting uploads, bound request/archive sizes, and supply a lifecycle-managed heartbeat scheduler. Never accept trust keys or permissions from the uploaded package itself.
 - Keep publication transport, trust administration, storage selection and scheduler lifecycle in the host/API layer; keep the portable verification/publication use case independent of Quarkus and HTTP.
 - Automatic artifact garbage collection remains disabled until production publication wiring, crash recovery and the full publication/GC concurrency contract are verified.
+
+
+## Agent Package publisher trust files
+
+- Publisher trust is operator-owned configuration; never trust keys, namespaces, validity windows or revocation state supplied by an Agent Package.
+- Use the strict `AgentPackageTrustFile` parser for trust-file input. Do not introduce permissive fallback parsing or implicit development keys.
+- Trust files must be regular non-symlink files, valid UTF-8 and no larger than 1 MiB. Keep them on an operator-managed read-only mount.
+- Trust entries must bind publisher ID, key ID, Ed25519 public key, allowed package namespace prefixes, validity interval and explicit revocation state.
+- Missing trust configuration must result in no trusted publishers. Do not add a CDI producer that changes optional trust behavior without auditing existing release dependency verification.
