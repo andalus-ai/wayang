@@ -9,12 +9,12 @@ class ErrorView extends StatelessWidget {
     required this.message,
     this.onRetry,
     this.needsSettings = false,
-    required this.onPressed,
+    this.onPressed,
   });
   final String message;
   final VoidCallback? onRetry;
   final bool needsSettings;
-  final void Function() onPressed;
+  final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) {
@@ -25,7 +25,7 @@ class ErrorView extends StatelessWidget {
           icon: const Icon(Icons.refresh_rounded, size: 16),
           label: const Text('Retry'),
         ),
-      if (needsSettings)
+      if (needsSettings && onPressed != null)
         FilledButton.tonalIcon(
           onPressed: onPressed,
           icon: const Icon(Icons.settings_rounded, size: 16),
