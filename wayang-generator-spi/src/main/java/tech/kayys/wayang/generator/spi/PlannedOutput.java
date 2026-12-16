@@ -10,7 +10,7 @@ public record PlannedOutput(String relativePath, String artifactKind, Ownership 
         Objects.requireNonNull(artifactKind, "artifactKind");
         Objects.requireNonNull(ownership, "ownership");
         Objects.requireNonNull(reconciliation, "reconciliation");
-        if (relativePath.isBlank() || relativePath.startsWith("/") || relativePath.contains("\\\\")
+        if (relativePath.isBlank() || relativePath.startsWith("/") || relativePath.indexOf(92) >= 0
                 || relativePath.endsWith("/") || relativePath.length() > 240) {
             throw new IllegalArgumentException("relativePath must be a concrete safe relative file path");
         }
