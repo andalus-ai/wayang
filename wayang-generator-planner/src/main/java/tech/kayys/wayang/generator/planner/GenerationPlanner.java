@@ -1,7 +1,6 @@
 package tech.kayys.wayang.generator.planner;
 
 import tech.kayys.wayang.generator.spi.PlannedOutput;
-import tech.kayys.wayang.generator.spi.ProviderIdentity;
 import tech.kayys.wayang.generator.spi.ProviderPlan;
 
 import java.util.ArrayList;
@@ -17,16 +16,18 @@ import java.util.Set;
 import java.util.TreeSet;
 
 /**
- * Pure deterministic planner. It performs no I/O and assumes provider metadata and dependency
- * versions have already been verified and resolved by a trusted host.
+ * Pure deterministic planner. Inputs must come from a trusted host that has verified package
+ * provenance and manifest validity. This class performs no I/O or package trust decisions.
  */
 public final class GenerationPlanner {
     private static final Comparator<String> ID_ORDER = Comparator.naturalOrder();
 
     public GenerationPlan plan(Collection<ProviderDescriptor> descriptors,
-                               Collection<ProviderPlan> providerPlans) {
+                               Collection<ProviderPlan> providerPlans,
+                               Collection<VerifiedProviderPolicy> verifiedPolicies) {
         Objects.requireNonNull(descriptors, "descriptors");
         Objects.requireNonNull(providerPlans, "providerPlans");
+        Objects.requireNonNull(verifiedPolicies, "verifiedPolicies");
 
         Map<String, ProviderDescriptor> byId = new HashMap<>();
         for (ProviderDescriptor descriptor : descriptors) {
@@ -37,13 +38,14 @@ public final class GenerationPlanner {
             }
         }
         if (byId.isEmpty()) {
-            if (!providerPlans.isEmpty()) {
-                throw new IllegalArgumentException("Provider plans supplied without provider descriptors");
+            if (!providerPlans.isEmpty() || !verifiedPolicies.isEmpty()) {
+                throw new IllegalArgumentException("Plans or policies supplied without provider descriptors");
             }
             return new GenerationPlan(List.of());
         }
 
         Map<String, ProviderPlan> plansById = indexPlans(providerPlans);
+        Map<String, VerifiedProviderPolicy> policiesById = indexPolicies(verifiedPolicies);
         if (!plansById.keySet().equals(byId.keySet())) {
             Set<String> missingPlans = new TreeSet<>(byId.keySet());
             missingPlans.removeAll(plansById.keySet());
@@ -52,16 +54,36 @@ public final class GenerationPlanner {
             throw new IllegalArgumentException("Provider plan set mismatch; missing=" + missingPlans
                     + ", unknown=" + unknownPlans);
         }
+        if (!policiesById.keySet().equals(byId.keySet())) {
+            Set<String> missingPolicies = new TreeSet<>(byId.keySet());
+            missingPolicies.removeAll(policiesById.keySet());
+            Set<String> unknownPolicies = new TreeSet<>(policiesById.keySet());
+            unknownPolicies.removeAll(byId.keySet());
+            throw new IllegalArgumentException("Verified provider policy set mismatch; missing=" + missingPolicies
+                    + ", unknown=" + unknownPolicies);
+        }
+
         for (ProviderDescriptor descriptor : byId.values()) {
-            ProviderPlan providerPlan = plansById.get(descriptor.identity().id());
+            String providerId = descriptor.identity().id();
+            ProviderPlan providerPlan = plansById.get(providerId);
+            VerifiedProviderPolicy policy = policiesById.get(providerId);
             if (!descriptor.identity().equals(providerPlan.provider())) {
                 throw new IllegalArgumentException("Provider plan identity does not match resolved descriptor: "
-                        + descriptor.identity().id());
+                        + providerId);
             }
+            if (!descriptor.identity().equals(policy.identity())) {
+                throw new IllegalArgumentException("Verified manifest identity does not match resolved descriptor: "
+                        + providerId);
+            }
+            if (!policy.deploymentTargets().contains(providerPlan.targetId())) {
+                throw new IllegalArgumentException("Provider " + providerId
+                        + " does not declare support for target " + providerPlan.targetId());
+            }
+            validateDeclaredOutputs(providerId, providerPlan, policy);
             for (String dependency : descriptor.requiredProviderIds()) {
                 if (!byId.containsKey(dependency)) {
                     throw new IllegalArgumentException("Missing required provider " + dependency
-                            + " for " + descriptor.identity().id());
+                            + " for " + providerId);
                 }
             }
         }
@@ -83,6 +105,44 @@ public final class GenerationPlanner {
             }
         }
         return result;
+    }
+
+    private Map<String, VerifiedProviderPolicy> indexPolicies(
+            Collection<VerifiedProviderPolicy> verifiedPolicies) {
+        Map<String, VerifiedProviderPolicy> result = new HashMap<>();
+        for (VerifiedProviderPolicy policy : verifiedPolicies) {
+            Objects.requireNonNull(policy, "verifiedPolicy");
+            String id = policy.identity().id();
+            if (result.putIfAbsent(id, policy) != null) {
+                throw new IllegalArgumentException("Duplicate verified provider policy: " + id);
+            }
+        }
+        return result;
+    }
+
+    private void validateDeclaredOutputs(String providerId, ProviderPlan providerPlan,
+                                         VerifiedProviderPolicy policy) {
+        for (PlannedOutput planned : providerPlan.outputs()) {
+            List<OutputDeclaration> matches = policy.outputs().stream()
+                    .filter(declaration -> GlobPattern.compile(declaration.pathPattern())
+                            .matches(planned.relativePath()))
+                    .toList();
+            if (matches.isEmpty()) {
+                throw new IllegalArgumentException("Undeclared output path from " + providerId + ": "
+                        + planned.relativePath());
+            }
+            if (matches.size() != 1) {
+                throw new IllegalArgumentException("Ambiguous manifest output declarations for " + providerId
+                        + ": " + planned.relativePath());
+            }
+            OutputDeclaration declaration = matches.get(0);
+            if (!declaration.artifactKind().equals(planned.artifactKind())
+                    || declaration.ownership() != planned.ownership()
+                    || declaration.reconciliation() != planned.reconciliation()) {
+                throw new IllegalArgumentException("Planned output metadata differs from manifest declaration for "
+                        + providerId + ": " + planned.relativePath());
+            }
+        }
     }
 
     private List<String> topologicalOrder(Map<String, ProviderDescriptor> providers) {
