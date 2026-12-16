@@ -144,6 +144,12 @@ print(len(json.load(sys.stdin).get("waiting") or []))' 2>/dev/null)
   HIST=$(curl -s "http://127.0.0.1:$GPORT/api/v1/workflow-runs/$RUN2/history")
   echo "  ENGINE: events naming NODE_WAIT_TIMEOUT: $(echo "$HIST" | grep -o NODE_WAIT_TIMEOUT | wc -l)"
   echo "  ENGINE: events of node 'wait': $(echo "$HIST" | jq -c '[.events[]? | select(.metadata.nodeId=="wait") | (.metadata.domainEventType + "#" + ((.metadata.attempt // 0)|tostring))]' 2>/dev/null)"
+  case "$s2" in FAILED|failed) ;; *)
+    echo "--- the engine's own record of the expiring run (a persisted wait deadline shows here if one was set)"
+    curl -s "http://127.0.0.1:$GPORT/api/v1/workflow-runs/$RUN2" | head -c 2500; echo
+    echo "--- release log: recovery sweep, lease and wait lines"
+    grep -i "recovery\|sweep\|lease\|wait.*timeout\|NODE_WAIT\|deadline" "$WORK/release.log" | grep -v "Unrecognized configuration" | awk '!s[substr($0,1,160)]++' | tail -25 | cut -c1-320;;
+  esac
   case "$s2" in FAILED|failed) ;; *) fail "the wait did not expire: the run is still $s2 after ${EXPIRY_WAIT:-150}s (does the engine's recovery sweep run in the embedded engine?)";; esac
   [ "$(echo "$HIST" | grep -c NODE_WAIT_TIMEOUT)" -ge 1 ] || fail "the run failed but the engine history has no NODE_WAIT_TIMEOUT"
   [ "${left:-1}" = 0 ] || fail "the run failed but its ticket is still listed (Wayang's sweep did not drop it)"
