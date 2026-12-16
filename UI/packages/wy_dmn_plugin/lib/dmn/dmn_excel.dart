@@ -9,7 +9,48 @@ import 'dmn_csv.dart' show csvMaxRows;
 const int dmnExcelMaxBytes = 5 * 1024 * 1024;
 const int dmnExcelMaxColumns = 100;
 
-/// Result of importing rules from the first non-empty worksheet.
+/// Header and row metadata for one non-empty worksheet.
+class DmnExcelWorksheet {
+  const DmnExcelWorksheet({
+    required this.name,
+    required this.headers,
+    required this.rowCount,
+  });
+
+  final String name;
+  final List<String> headers;
+  final int rowCount;
+}
+
+/// Safe, read-only workbook metadata used to build an import mapping UI.
+class DmnExcelWorkbookInspection {
+  const DmnExcelWorkbookInspection({
+    this.worksheets = const [],
+    this.error,
+  });
+
+  final List<DmnExcelWorksheet> worksheets;
+  final String? error;
+}
+
+/// Optional worksheet and source-column choices for an import.
+///
+/// [columnIndexesById] maps a DMN input/output column ID to a zero-based
+/// worksheet column index. When empty, headers are matched automatically.
+/// [noteColumnIndex] is only used with an explicit mapping.
+class DmnExcelImportOptions {
+  const DmnExcelImportOptions({
+    this.worksheetName,
+    this.columnIndexesById = const {},
+    this.noteColumnIndex,
+  });
+
+  final String? worksheetName;
+  final Map<String, int> columnIndexesById;
+  final int? noteColumnIndex;
+}
+
+/// Result of importing decision rules from an XLSX worksheet.
 class DmnExcelImport {
   const DmnExcelImport({
     this.rules = const [],
@@ -54,18 +95,59 @@ Uint8List rulesToExcel(DmnDecisionTable table) {
   return Uint8List.fromList(bytes);
 }
 
-/// Imports decision rules from the first non-empty worksheet in [bytes].
+/// Inspects worksheet names, headers, and row counts without creating rules.
+DmnExcelWorkbookInspection inspectExcelWorkbook(Uint8List bytes) {
+  if (bytes.isEmpty || bytes.length > dmnExcelMaxBytes) {
+    return const DmnExcelWorkbookInspection(
+      error: 'The workbook is empty or exceeds the 5 MB import limit.',
+    );
+  }
+
+  try {
+    final workbook = Excel.decodeBytes(bytes);
+    final worksheets = <DmnExcelWorksheet>[];
+    for (final name in workbook.tables.keys) {
+      final sheet = workbook.tables[name];
+      if (sheet == null || _isEmptySheet(sheet)) continue;
+      if (sheet.rows.first.length > dmnExcelMaxColumns) {
+        return DmnExcelWorkbookInspection(
+          error: 'Worksheet "$name" has more than $dmnExcelMaxColumns columns.',
+        );
+      }
+      worksheets.add(DmnExcelWorksheet(
+        name: name,
+        headers: sheet.rows.first.map(_cellText).toList(growable: false),
+        rowCount: sheet.rows.length - 1,
+      ));
+    }
+    if (worksheets.isEmpty) {
+      return const DmnExcelWorkbookInspection(
+        error: 'The workbook has no non-empty worksheet.',
+      );
+    }
+    return DmnExcelWorkbookInspection(worksheets: worksheets);
+  } on FormatException catch (error) {
+    return DmnExcelWorkbookInspection(error: error.message);
+  } catch (_) {
+    return const DmnExcelWorkbookInspection(
+      error: 'The workbook could not be read. Use a valid .xlsx file.',
+    );
+  }
+}
+
+/// Imports decision rules from an XLSX worksheet in [bytes].
 ///
-/// Headers are matched to input/output labels case-insensitively, independent
-/// of order. An optional `Note` column maps to rule annotations. Unknown
-/// columns are reported; missing input/output columns receive the same
-/// defaults as CSV import. The caller controls IDs and when imported rules
-/// are applied, allowing the UI to preview and validate before mutation.
+/// By default the first non-empty worksheet is selected and headers are
+/// matched to input/output labels case-insensitively. Supply [options] to
+/// select a worksheet and/or explicitly map DMN column IDs to worksheet
+/// column indexes. The caller controls IDs and when imported rules are
+/// applied, allowing the UI to preview and validate before mutation.
 DmnExcelImport rulesFromExcel(
   Uint8List bytes,
   DmnDecisionTable table,
-  String Function() newId,
-) {
+  String Function() newId, {
+  DmnExcelImportOptions? options,
+}) {
   if (bytes.isEmpty || bytes.length > dmnExcelMaxBytes) {
     return const DmnExcelImport(
       error: 'The workbook is empty or exceeds the 5 MB import limit.',
@@ -76,15 +158,24 @@ DmnExcelImport rulesFromExcel(
     final workbook = Excel.decodeBytes(bytes);
     Sheet? selected;
     String? selectedName;
-    for (final name in workbook.tables.keys) {
-      final candidate = workbook.tables[name];
-      if (candidate == null || candidate.rows.isEmpty) continue;
-      if (candidate.rows.every((row) => row.every((cell) => cell?.value == null))) {
-        continue;
+    final requestedName = options?.worksheetName;
+    if (requestedName != null) {
+      selected = workbook.tables[requestedName];
+      if (selected == null || _isEmptySheet(selected)) {
+        return DmnExcelImport(
+          sheetName: requestedName,
+          error: 'Worksheet "$requestedName" is missing or empty.',
+        );
       }
-      selected = candidate;
-      selectedName = name;
-      break;
+      selectedName = requestedName;
+    } else {
+      for (final name in workbook.tables.keys) {
+        final candidate = workbook.tables[name];
+        if (candidate == null || _isEmptySheet(candidate)) continue;
+        selected = candidate;
+        selectedName = name;
+        break;
+      }
     }
     if (selected == null) {
       return const DmnExcelImport(error: 'The workbook has no non-empty worksheet.');
@@ -102,21 +193,65 @@ DmnExcelImport rulesFromExcel(
       );
     }
 
-    final normalized = header.map((value) => value.trim().toLowerCase()).toList();
-    int? find(String label) {
-      final index = normalized.indexOf(label.trim().toLowerCase());
-      return index < 0 ? null : index;
-    }
+    final explicit = options != null && options.columnIndexesById.isNotEmpty;
+    final inputColumns = <int?>[];
+    final outputColumns = <int?>[];
+    int? noteColumn;
 
-    final inputColumns = [for (final column in table.inputs) find(column.label)];
-    final outputColumns = [for (final column in table.outputs) find(column.label)];
-    final noteColumn = find('note');
-    if (inputColumns.every((index) => index == null) &&
-        outputColumns.every((index) => index == null)) {
-      return DmnExcelImport(
-        sheetName: selectedName,
-        error: 'No worksheet header matches a decision-table column label.',
-      );
+    if (explicit) {
+      final knownIds = {
+        ...table.inputs.map((column) => column.id),
+        ...table.outputs.map((column) => column.id),
+      };
+      if (options.columnIndexesById.keys.any((id) => !knownIds.contains(id))) {
+        return DmnExcelImport(
+          sheetName: selectedName,
+          error: 'The import mapping contains an unknown decision-table column.',
+        );
+      }
+      final indexes = [
+        ...options.columnIndexesById.values,
+        if (options.noteColumnIndex != null) options.noteColumnIndex!,
+      ];
+      if (indexes.any((index) => index < 0 || index >= header.length) ||
+          indexes.toSet().length != indexes.length) {
+        return DmnExcelImport(
+          sheetName: selectedName,
+          error: 'Each mapped worksheet column must be valid and used only once.',
+        );
+      }
+      inputColumns.addAll([
+        for (final column in table.inputs)
+          options.columnIndexesById[column.id],
+      ]);
+      outputColumns.addAll([
+        for (final column in table.outputs)
+          options.columnIndexesById[column.id],
+      ]);
+      noteColumn = options.noteColumnIndex;
+    } else {
+      final normalized = header.map((value) => value.trim().toLowerCase()).toList();
+      int? find(String label) {
+        final matches = [
+          for (var i = 0; i < normalized.length; i++)
+            if (normalized[i] == label.trim().toLowerCase()) i,
+        ];
+        if (matches.length > 1) {
+          throw FormatException('The worksheet contains duplicate "$label" headers. Choose columns manually.');
+        }
+        return matches.isEmpty ? null : matches.single;
+      }
+
+      inputColumns.addAll([for (final column in table.inputs) find(column.label)]);
+      outputColumns.addAll([for (final column in table.outputs) find(column.label)]);
+      noteColumn = find('note');
+      if (inputColumns.every((index) => index == null) &&
+          outputColumns.every((index) => index == null)) {
+        return DmnExcelImport(
+          sheetName: selectedName,
+          error: 'No worksheet header matches a decision-table column label.',
+        );
+      }
     }
 
     final used = <int>{
@@ -169,6 +304,10 @@ DmnExcelImport rulesFromExcel(
     );
   }
 }
+
+bool _isEmptySheet(Sheet sheet) =>
+    sheet.rows.isEmpty ||
+    sheet.rows.every((row) => row.every((cell) => cell?.value == null));
 
 String _cellText(Data? cell) {
   switch (cell?.value) {
