@@ -133,10 +133,15 @@ class ReleaseTemplatesTest {
     }
 
     @Test
-    void theEngineOptionIsValidatedAndDefaultsToRemote() {
-        var remote = ReleaseOptions.of(Map.of("target", "GAMELAN"), "my-release", "0.0.1");
-        assertEquals(ReleaseOptions.Engine.REMOTE, remote.engine());
+    void theEngineOptionIsValidatedAndAGamelanReleaseDefaultsToEmbedded() {
+        var dflt = ReleaseOptions.of(Map.of("target", "GAMELAN"), "my-release", "0.0.1");
+        assertEquals(ReleaseOptions.Engine.EMBEDDED, dflt.engine(), "the standalone edition is the default for a GAMELAN release");
+        assertEquals(ReleaseOptions.DEFAULT_EMBEDDED_QUARKUS_VERSION, dflt.quarkusVersion());
+        var remote = ReleaseOptions.of(Map.of("target", "GAMELAN", "engine", "remote"), "my-release", "0.0.1");
+        assertEquals(ReleaseOptions.Engine.REMOTE, remote.engine(), "a Gamelan server you run is the explicit choice");
         assertEquals(ReleaseOptions.DEFAULT_QUARKUS_VERSION, remote.quarkusVersion());
+        assertEquals(ReleaseOptions.Engine.REMOTE, ReleaseOptions.of(Map.of("target", "SERVICE"), "my-release", "0.0.1").engine());
+        assertEquals(ReleaseOptions.Engine.REMOTE, ReleaseOptions.of(Map.of(), "my-release", "0.0.1").engine());
         var embedded = ReleaseOptions.of(Map.of("target", "GAMELAN", "engine", "embedded"), "my-release", "0.0.1");
         assertEquals(ReleaseOptions.Engine.EMBEDDED, embedded.engine());
         assertEquals(ReleaseOptions.DEFAULT_EMBEDDED_QUARKUS_VERSION, embedded.quarkusVersion(), "Gamelan's runtime is built on Quarkus 4");

@@ -809,7 +809,7 @@ class PublishTest {
     void theGamelanTargetIsDeterministicAndItsVersionsAreOptionsThatAreValidated() throws Exception {
         String b = bundle(false, false, "Same");
         assertTrue(java.util.Arrays.equals(Publisher.zip(Publisher.generate(b, GAM)), Publisher.zip(Publisher.generate(b, GAM))));
-        var o = ReleaseOptions.of(Map.of("target", "gamelan", "gamelanVersion", "0.2.0", "quarkusVersion", "3.33.0"), "x", "0.0.1");
+        var o = ReleaseOptions.of(Map.of("target", "gamelan", "engine", "remote", "gamelanVersion", "0.2.0", "quarkusVersion", "3.33.0"), "x", "0.0.1");
         assertEquals(ReleaseOptions.Target.GAMELAN, o.target());
         assertTrue(text(Publisher.generate(b, o), "pom.xml").contains("<gamelan.version>0.2.0</gamelan.version>"));
         assertThrows(IllegalArgumentException.class, () -> ReleaseOptions.of(Map.of("gamelanVersion", "1<2"), "x", "0.0.1"));
