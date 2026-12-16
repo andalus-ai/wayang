@@ -14,11 +14,20 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public interface WaitContexts {
 
-    /** @param nodeId the engine's id of the waiting node; @param attempt its attempt number */
-    record Context(String nodeId, int attempt, Map<String, Object> nodeConfiguration, Map<String, Object> vars) {
+    /**
+     * @param nodeId the engine's id of the waiting node; @param attempt its attempt number
+     * @param expiresAtMillis when the wait ends in failure because the node's timeout ran out (epoch milliseconds), or null for no limit; the
+     *                        engine enforces it, this only lets the release drop the ticket that nothing can finish any more
+     */
+    record Context(String nodeId, int attempt, Map<String, Object> nodeConfiguration, Map<String, Object> vars, Long expiresAtMillis) {
         public Context {
             nodeConfiguration = nodeConfiguration == null ? Map.of() : nodeConfiguration;
             vars = vars == null ? Map.of() : vars;
+        }
+
+        /** A wait with no time limit. */
+        public Context(String nodeId, int attempt, Map<String, Object> nodeConfiguration, Map<String, Object> vars) {
+            this(nodeId, attempt, nodeConfiguration, vars, null);
         }
     }
 
@@ -28,6 +37,9 @@ public interface WaitContexts {
     Optional<Context> find(String token);
 
     void remove(String token);
+
+    /** Tokens whose wait has a time limit that is due at {@code nowMillis} (a limit equal to now is due). */
+    java.util.List<String> expiredTokens(long nowMillis);
 
     /** Held in memory only: lost with the process. */
     final class InMemory implements WaitContexts {
@@ -46,6 +58,14 @@ public interface WaitContexts {
         @Override
         public void remove(String token) {
             byToken.remove(token);
+        }
+
+        @Override
+        public java.util.List<String> expiredTokens(long nowMillis) {
+            return byToken.entrySet().stream()
+                    .filter(e -> e.getValue().expiresAtMillis() != null && e.getValue().expiresAtMillis() <= nowMillis)
+                    .map(Map.Entry::getKey)
+                    .toList();
         }
     }
 }

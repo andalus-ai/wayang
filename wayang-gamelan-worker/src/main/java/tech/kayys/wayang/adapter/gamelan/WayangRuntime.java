@@ -107,7 +107,12 @@ public class WayangRuntime {
 
     /** Fires due timers; call from a scheduler (e.g. every few seconds). @return timers fired */
     public int fireDueTimers() {
-        return timers().fireDue();
+        int fired = timers().fireDue();
+        NativeWaits nw = nativeWaits;
+        if (nw != null) {
+            nw.purgeExpired(System.currentTimeMillis()); // waits the engine has timed out: their tickets can no longer be finished
+        }
+        return fired;
     }
 
     /** Delivers (or buffers) a message for a message-catch event. */

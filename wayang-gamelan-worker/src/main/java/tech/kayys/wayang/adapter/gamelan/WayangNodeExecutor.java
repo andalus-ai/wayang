@@ -54,14 +54,18 @@ public abstract class WayangNodeExecutor extends AbstractWorkflowExecutor {
         NativeWaits nativeWaits = runtime.nativeWaits();
         if (nativeWaits != null) {
             // the engine holds this wait: keep what is needed to finish it later, report the node as waiting, and return
+            // the node's own timeout (policy `timeout`, a limit per attempt) also limits the wait: the engine persists the deadline, fails the node
+            // with NODE_WAIT_TIMEOUT when it passes, and the node's retry policy decides what happens next
+            Duration limit = tech.kayys.wayang.bpmn.NodePolicy.of(node).timeout();
+            Long expiresAt = limit == null ? null : Instant.now().plus(limit).toEpochMilli();
             try {
                 nativeWaits.park(w.ticket().token(), new tech.kayys.wayang.runtime.WaitContexts.Context(task.nodeId().value(),
-                        task.attempt(), task.nodeConfiguration(), vars));
+                        task.attempt(), task.nodeConfiguration(), vars, expiresAt));
             } catch (RuntimeException e) {
                 // a wait that nothing could finish after a restart must not start: say why, without the variables
                 return Uni.createFrom().item(failure(task, "WAYANG_FAILED", e.getMessage()));
             }
-            return Uni.createFrom().item(SimpleNodeExecutionResult.waiting(task.runId(), task.nodeId(), task.attempt(), task.token()));
+            return Uni.createFrom().item(SimpleNodeExecutionResult.waiting(task.runId(), task.nodeId(), task.attempt(), task.token(), limit));
         }
         return Uni.createFrom().emitter(emitter -> runtime.waits().park(w.ticket().token(),
                 new PendingWaits.Pending(node, vars, emitter, outputs -> {
