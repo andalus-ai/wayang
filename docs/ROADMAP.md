@@ -621,13 +621,13 @@ See [Release Archive Deletion Policy](architecture/RELEASE-ARCHIVE-DELETION-POLI
 
 ## WPF-004 — Generator Provider and Template Architecture (proposed)
 
-**Status:** architecture specified; implementation not started or verified by this documentation change. See [Generator Provider and Template Architecture](architecture/GENERATOR-PROVIDER-AND-TEMPLATE-ARCHITECTURE.md).
+**Status:** architecture and manifest contract are specified; the initial Java SPI contract module and unit tests are now authored. Maven verification and host-level conformance are still pending. See [Generator Provider and Template Architecture](architecture/GENERATOR-PROVIDER-AND-TEMPLATE-ARCHITECTURE.md).
 
 **Decision:** the canonical Wayang application model is the stable generation input. Independently versioned generator providers translate it into ordinary editable source; independently versioned template packs provide replaceable patterns and assets. Wayang owns planning, validation, dependency/provenance integration and safe reconciliation.
 
 - [x] **WPF-004A1 — Existing seam audit:** document the actual Publisher, ReleaseTemplates/TemplateEngine, runtime plugin/capability-pack registries, Core plugin contracts and release lock boundaries in [Generator Provider Existing-Seam Audit](architecture/GENERATOR-PROVIDER-SEAM-AUDIT.md). Source inspection only; no build/test claim.
 - [x] **WPF-004A2 — Provider manifest contract:** define the Wayang-specific [GeneratorProvider manifest contract](architecture/GENERATOR-PROVIDER-MANIFEST-CONTRACT.md), JSON Schema 2020-12 schema and valid/invalid fixtures. Wayang-owned and distinct from runtime Plugin v1; no Core dependency. Schema/fixture design only; no production loader or execution host.
-- [ ] **WPF-004B — Provider SPI:** define descriptor, support report, plan, staged generation and validation contracts.
+- [ ] **WPF-004B — Provider SPI:** initial Java 21 contract module `wayang-generator-spi` now defines provider identity, support report, immutable request/model snapshot, plan/output declarations, staging sink, dependency resolver, cancellation and validation contracts with unit tests. Pending Maven build/test verification and host-level conformance (manifest matching, allowlist enforcement, resource limits and failure cleanup). See [Generator Provider Java SPI](architecture/GENERATOR-PROVIDER-JAVA-SPI.md).
 - [ ] **WPF-004C — Deterministic generation planner:** provider dependency DAG, declared inputs/outputs, conflict detection, isolated staging, bounded execution and atomic reconciliation.
 - [ ] **WPF-004D — First backend generator:** evaluate Quarkus as the first provider; require generated source compilation and independent build verification.
 - [ ] **WPF-004E — First frontend generator:** Flutter as the first frontend provider; require independent Flutter build verification.
