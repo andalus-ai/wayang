@@ -75,6 +75,7 @@ void main() {
     expect(selected!.worksheetName, 'Rules');
     expect(selected!.columnIndexesById, {'age': 0, 'tier': 1});
     expect(selected!.noteColumnIndex, 2);
+    expect(selected!.useExplicitColumnMapping, isTrue);
   });
 
   testWidgets('allows a source column to be left unmapped', (tester) async {
