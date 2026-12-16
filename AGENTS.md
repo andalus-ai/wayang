@@ -372,6 +372,22 @@ Before adding numerical, statistical, scientific-computing, tensor, ML, NLP or m
   round-trip preservation.
 
 
+## Custom modes and cross-mode composition
+
+Read `docs/architecture/MODE-AND-CAPABILITY-COMPOSITION-AUDIT.md` for the current source-level baseline before changing these contracts. Reuse the existing package, runtime extension, capability-pack, document-type and component registries; do not create parallel registries. Keep `Profile` as a runtime feature filter, not a Studio mode selector. Preserve UI-only contributions without inventing runtime components, and do not claim minimal generated runtimes until the Maven artifact graph and absence-of-unrelated-engine tests prove it.
+
+## Custom modes and cross-mode composition
+
+Before changing Studio mode composition, cross-mode capability reuse, or mode-contribution discovery, read `docs/architecture/CUSTOM-MODES-AND-CROSS-MODE-COMPOSITION.md` together with `docs/MULTI-MODE-ARCHITECTURE.md` and `docs/architecture/EXTENSION-PLATFORM-AND-MARKETPLACE.md`.
+
+- Preserve the distinction between a Studio mode, a capability pack/contribution, and a deployment profile.
+- Support independent modes, selected capability reuse inside another mode, and custom composed modes as separate composition levels.
+- A custom mode is a declarative Studio experience composition, not a new workflow engine, universal graph language, or deployment topology.
+- Do not require the full source mode merely to consume one of its components/connectors/editors. Resolve only selected contributions and the runtime dependencies actually used by the published solution.
+- Preserve native domain documents and semantics. Embedded editors remain owned by their domain contribution; never flatten BPMN, DMN, EIP, agent or BI documents into one lossy model.
+- Cross-mode calls/events/data exchange must use explicit typed/versioned contracts with tenant/principal propagation, correlation, deadlines, cancellation, idempotency, retry ownership, typed errors, security and observability.
+- Intelligent Business Automation is a first-party curated composition and must use the same underlying composition contracts as custom modes.
+- Mark custom-mode assembly and cross-engine behavior as proposed until compatibility, conformance and minimal-release tests demonstrate the behavior.
 ## Agent Package publication boundary
 
 - New Agent Package publication flows must enter through `AgentPackagePublicationService`, which verifies the detached signature and package contents before calling the coordinated publisher.
