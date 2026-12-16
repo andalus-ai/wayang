@@ -147,3 +147,10 @@ The neutral `wayang-agent` module now exposes `AgentPackagePublicationService`, 
 The service deliberately does not own HTTP transport, trust-store construction, storage selection, scheduler lifecycle, authentication or tenant authorization. Those are host responsibilities and remain separate from the portable agent-package contract. New upload adapters should call this service rather than call the artifact store or catalog directly.
 
 Unit coverage proves a valid signed package reaches the publisher and an invalid signature is rejected before a catalog reservation is acquired. This is an application boundary, not yet production HTTP publication: no upload endpoint or operator trust-key configuration is added in this increment. The JDBC/filesystem integration test remains the real persistence contract. Automatic GC remains disabled.
+
+
+## M1.13.18 — operator publisher trust file contract
+
+The REST host now has a strict, bounded file parser for publisher trust entries. Each entry binds publisher ID, key ID, an Ed25519 X.509 public key, allowed package-ID namespace prefixes, an ISO-8601 validity interval and explicit revocation state. Duplicate coordinates, malformed entries, invalid keys, invalid UTF-8, non-regular/symlink paths and files larger than 1 MiB are rejected. The parser creates no implicit keys and refuses empty trust documents.
+
+The format and rotation procedure are documented in [Agent Package Publisher Trust Configuration](AGENT-PACKAGE-PUBLISHER-TRUST.md). This increment intentionally stops before CDI registration/runtime property wiring: `ReleaseConfig` currently treats an injected trust store as an opt-in signal for dependency trust verification, so adding an unconditional empty trust bean would silently change existing release behavior. The next host-wiring step must preserve that opt-in contract while ensuring publication cannot run without an explicit trust file. No HTTP upload endpoint is added here. Automatic GC remains disabled.
