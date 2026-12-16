@@ -1,15 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:wy_core/wy_core.dart';
+import 'package:wds/wds.dart';
 
 import 'bpmn_catalog.dart';
 import 'provider/bpmn_catalog_provider.dart';
 import 'provider/bpmn_lifecycle_provider.dart';
-
-import '../../wds_bpmn/core/theme.dart';
-import '../../wds_bpmn/core/unsaved_edits.dart';
-import '../../wds_bpmn/core/widgets.dart';
-import '../../wds_bpmn/design_system/wds.dart';
 import 'provider/bpmn_run_launch_provider.dart';
 import 'provider/bpmn_provider.dart';
 import 'models/editor_state.dart';
