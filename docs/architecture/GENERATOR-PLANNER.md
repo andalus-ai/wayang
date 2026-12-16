@@ -17,7 +17,7 @@ The caller must already have authenticated the package, validated the manifest, 
 
 Dependencies are directed from prerequisite to dependent. A stable Kahn topological sort emits prerequisites before dependents. Whenever multiple providers are ready, provider IDs are ordered lexically. The result therefore does not depend on registry discovery order or input collection iteration order.
 
-The planner also requires one planning policy for every selected provider. Each policy is the typed planning-relevant subset of a manifest already validated by the trusted host; it is not itself a signature or provenance proof. Provider identity must match exactly, and the planned target must appear in the manifest deployment-target allowlist. Every concrete output must match exactly one manifest declaration, with artifact kind, ownership and reconciliation identical to that declaration. Missing, ambiguous or metadata-mismatched declarations fail closed.
+The planner also requires one planning policy for every selected provider. Each policy is the typed planning-relevant subset of a manifest already validated by the trusted host; it is not itself a signature or provenance proof. Provider identity must match exactly, the planned target must appear in the manifest deployment-target allowlist, and every output declaration's artifact kind must be included in the manifest artifact-kind support set. Every concrete output must match exactly one manifest declaration, with artifact kind, ownership and reconciliation identical to that declaration. Missing, ambiguous or metadata-mismatched declarations fail closed.
 
 The planner rejects:
 
@@ -35,7 +35,6 @@ Output paths are compared case-insensitively for collision detection so a genera
 
 This increment is pure planning only. It does not yet:
 
-- Model declared intermediate artifact inputs/outputs or template-pack dependency edges.
 - Model declared intermediate artifact inputs/outputs or template-pack dependency edges.
 - Execute providers, create isolated staging, enforce byte/file/CPU/memory/time limits or hard cancellation.
 - Verify output receipts, clean failed staging directories, run generated-source validators, reconcile with developer files, preview diffs or atomically apply changes.
