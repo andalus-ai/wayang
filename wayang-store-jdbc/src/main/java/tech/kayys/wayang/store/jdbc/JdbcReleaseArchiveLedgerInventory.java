@@ -10,21 +10,13 @@ import java.util.Objects;
 
 import javax.sql.DataSource;
 
-/**
- * Read-only snapshot of the PostgreSQL release archive ownership ledger.
- *
- * <p>This adapter deliberately does not mutate ledger rows. It reports release-owner references whose
- * corresponding immutable release record is absent; references for other owner types remain unresolved
- * rather than being incorrectly classified as orphaned.</p>
- */
+/** Read-only snapshot of the PostgreSQL release archive ownership ledger. */
 public final class JdbcReleaseArchiveLedgerInventory {
-
-    public record ObjectEntry(String sha256, long createdAtMillis, int referenceCount) {
-    }
+    public record ObjectEntry(String sha256, long createdAtMillis, int referenceCount) { }
 
     public record ReferenceEntry(String ownerType, String ownerId, String archiveSha256,
-            long createdAtMillis, boolean ownerCheckSupported, boolean ownerExists, boolean ownerRetired) {
-    }
+            long createdAtMillis, boolean ownerCheckSupported, boolean ownerExists,
+            boolean ownerArchiveMatches, boolean ownerRetired) { }
 
     public record Snapshot(List<ObjectEntry> objects, List<ReferenceEntry> references) {
         public Snapshot {
@@ -39,9 +31,7 @@ public final class JdbcReleaseArchiveLedgerInventory {
         this.dataSource = Objects.requireNonNull(dataSource, "dataSource");
     }
 
-    /**
-     * Reads a bounded snapshot. Both limits are required to avoid an unbounded administrative scan.
-     */
+    /** Reads a bounded snapshot. Both limits are required to avoid an unbounded administrative scan. */
     public Snapshot scan(int maxObjects, int maxReferences) {
         if (maxObjects < 1 || maxObjects > 100_000) {
             throw new IllegalArgumentException("maxObjects must be between 1 and 100000");
@@ -51,7 +41,6 @@ public final class JdbcReleaseArchiveLedgerInventory {
         }
         try (Connection connection = dataSource.getConnection()) {
             connection.setReadOnly(true);
-            // Object counts and owner references must come from one database snapshot.
             connection.setTransactionIsolation(Connection.TRANSACTION_REPEATABLE_READ);
             connection.setAutoCommit(false);
             try {
@@ -60,14 +49,10 @@ public final class JdbcReleaseArchiveLedgerInventory {
                 connection.rollback();
                 return new Snapshot(objects, references);
             } catch (SQLException | RuntimeException failure) {
-                try {
-                    connection.rollback();
-                } catch (SQLException rollbackFailure) {
+                try { connection.rollback(); } catch (SQLException rollbackFailure) {
                     failure.addSuppressed(rollbackFailure);
                 }
-                if (failure instanceof RuntimeException runtime) {
-                    throw runtime;
-                }
+                if (failure instanceof RuntimeException runtime) throw runtime;
                 throw failure("scan", (SQLException) failure);
             }
         } catch (SQLException failure) {
@@ -79,8 +64,7 @@ public final class JdbcReleaseArchiveLedgerInventory {
         String sql = """
                 SELECT o.archive_sha256, o.created_ms, count(r.archive_sha256)
                 FROM wayang_release_archive_object o
-                LEFT JOIN wayang_release_archive_reference r
-                  ON r.archive_sha256 = o.archive_sha256
+                LEFT JOIN wayang_release_archive_reference r ON r.archive_sha256 = o.archive_sha256
                 GROUP BY o.archive_sha256, o.created_ms
                 ORDER BY o.archive_sha256
                 LIMIT ?
@@ -90,9 +74,8 @@ public final class JdbcReleaseArchiveLedgerInventory {
             try (ResultSet rs = statement.executeQuery()) {
                 List<ObjectEntry> entries = new ArrayList<>();
                 while (rs.next()) {
-                    if (entries.size() == limit) {
-                        throw new IllegalStateException("Release archive object inventory limit exceeded");
-                    }
+                    if (entries.size() == limit) throw new IllegalStateException(
+                            "Release archive object inventory limit exceeded");
                     entries.add(new ObjectEntry(trim(rs.getString(1)), rs.getLong(2), rs.getInt(3)));
                 }
                 return List.copyOf(entries);
@@ -106,6 +89,8 @@ public final class JdbcReleaseArchiveLedgerInventory {
                        (r.owner_type = 'release') AS owner_check_supported,
                        CASE WHEN r.owner_type = 'release' THEN rr.release_id IS NOT NULL
                             ELSE false END AS owner_exists,
+                       CASE WHEN r.owner_type = 'release' THEN rr.zip_sha256 = r.archive_sha256
+                            ELSE false END AS owner_archive_matches,
                        CASE WHEN r.owner_type = 'release' THEN retirement.release_id IS NOT NULL
                             ELSE false END AS owner_retired
                 FROM wayang_release_archive_reference r
@@ -123,20 +108,18 @@ public final class JdbcReleaseArchiveLedgerInventory {
             try (ResultSet rs = statement.executeQuery()) {
                 List<ReferenceEntry> entries = new ArrayList<>();
                 while (rs.next()) {
-                    if (entries.size() == limit) {
-                        throw new IllegalStateException("Release archive reference inventory limit exceeded");
-                    }
+                    if (entries.size() == limit) throw new IllegalStateException(
+                            "Release archive reference inventory limit exceeded");
                     entries.add(new ReferenceEntry(rs.getString(1), rs.getString(2), trim(rs.getString(3)),
-                            rs.getLong(4), rs.getBoolean(5), rs.getBoolean(6), rs.getBoolean(7)));
+                            rs.getLong(4), rs.getBoolean(5), rs.getBoolean(6), rs.getBoolean(7),
+                            rs.getBoolean(8)));
                 }
                 return List.copyOf(entries);
             }
         }
     }
 
-    private static String trim(String value) {
-        return value == null ? null : value.trim();
-    }
+    private static String trim(String value) { return value == null ? null : value.trim(); }
 
     private static IllegalStateException failure(String operation, SQLException cause) {
         return new IllegalStateException("Release archive ledger " + operation + " failed", cause);
