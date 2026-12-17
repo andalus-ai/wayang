@@ -100,6 +100,43 @@ class PackageVerificationServiceTest {
         assertTrue(artifact.closed.get());
     }
 
+    @Test
+    void rejectsUnsafeCoordinatesAndInvalidSemVer() {
+        assertThrows(IllegalArgumentException.class, () -> new PackageCoordinate(PackageKind.PROVIDER,
+                "../provider", "1.0.0", DIGEST, "kayys", "attestation:provider", "repo.community"));
+        assertThrows(IllegalArgumentException.class, () -> new PackageCoordinate(PackageKind.PROVIDER,
+                "wayang.provider", "1.0.0-01", DIGEST, "kayys", "attestation:provider", "repo.community"));
+        assertThrows(IllegalArgumentException.class, () -> new PackageCoordinate(PackageKind.PROVIDER,
+                "wayang.provider", "1.0.0", DIGEST, "kayys", "attestation:provider", "../repo"));
+    }
+
+    @Test
+    void derivesCoordinatesInValidatedLockDependencyOrder() {
+        var provider = new tech.kayys.wayang.generator.planner.lock.LockedProvider(
+                "wayang.quarkus", "1.2.0", ">=1.0.0 <2.0.0", DIGEST,
+                "kayys", "attestation:quarkus", "repo.community", null,
+                java.util.List.of(), java.util.List.of("wayang.templates.java"));
+        var pack = new tech.kayys.wayang.generator.planner.lock.LockedTemplatePack(
+                "wayang.templates.java", "2.1.0", digest(CONTENT), "kayys",
+                "attestation:templates", "repo.community", java.util.List.of());
+        var lock = tech.kayys.wayang.generator.planner.lock.SourceGenerationLock.seal(
+                "orders", "wayang.io/v1alpha1", digest("model".getBytes(StandardCharsets.UTF_8)),
+                java.util.List.of("standalone"), java.util.List.of(provider), java.util.List.of(pack),
+                java.util.List.of(
+                        new tech.kayys.wayang.generator.planner.lock.DependencyNode(
+                                tech.kayys.wayang.generator.planner.lock.DependencyNode.Kind.TEMPLATE_PACK,
+                                "wayang.templates.java"),
+                        new tech.kayys.wayang.generator.planner.lock.DependencyNode(
+                                tech.kayys.wayang.generator.planner.lock.DependencyNode.Kind.PROVIDER,
+                                "wayang.quarkus")));
+
+        var coordinates = PackageVerificationService.coordinates(lock);
+
+        assertEquals(2, coordinates.size());
+        assertEquals(PackageKind.TEMPLATE_PACK, coordinates.get(0).kind());
+        assertEquals(PackageKind.PROVIDER, coordinates.get(1).kind());
+    }
+
     private static PackageVerificationService service(TestArtifact artifact, PackageProvenanceVerifier verifier) {
         return new PackageVerificationService(coordinate -> artifact, verifier, 1024);
     }
