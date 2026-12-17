@@ -83,7 +83,7 @@ public final class SourceGenerationLockCodec {
                     string(required(value, "publisherId"), "providers[].publisherId"),
                     string(required(value, "provenanceRef"), "providers[].provenanceRef"),
                     string(required(value, "repositoryId"), "providers[].repositoryId"),
-                    optionalString(value.get("configurationDigest"), "providers[].configurationDigest"),
+                    value.containsKey("configurationDigest") ? string(value.get("configurationDigest"), "providers[].configurationDigest") : null,
                     strings(required(value, "providerDependencies"), "providers[].providerDependencies"),
                     strings(required(value, "templatePackDependencies"), "providers[].templatePackDependencies")));
         }
@@ -217,10 +217,12 @@ public final class SourceGenerationLockCodec {
     }
 
     private static int integer(Object value, String field) {
-        if (!(value instanceof Number number)) throw new IllegalArgumentException(field + " must be an integer");
-        long parsed = number.longValue();
-        if (parsed != number.doubleValue() || parsed < Integer.MIN_VALUE || parsed > Integer.MAX_VALUE) {
+        if (!(value instanceof Integer) && !(value instanceof Long)) {
             throw new IllegalArgumentException(field + " must be an integer");
+        }
+        long parsed = ((Number) value).longValue();
+        if (parsed < Integer.MIN_VALUE || parsed > Integer.MAX_VALUE) {
+            throw new IllegalArgumentException(field + " is outside the supported integer range");
         }
         return (int) parsed;
     }
