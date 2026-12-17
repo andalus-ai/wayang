@@ -90,6 +90,26 @@ class FileSystemVerifiedPackageStoreTest {
     }
 
 
+
+    @Test
+    void rejectsPreExistingStoreRootAccessibleToOtherUsersOnPosix() throws Exception {
+        Path shared = Files.createDirectory(temporaryDirectory.resolve("shared"));
+        try {
+            Files.setPosixFilePermissions(shared, java.util.Set.of(
+                    java.nio.file.attribute.PosixFilePermission.OWNER_READ,
+                    java.nio.file.attribute.PosixFilePermission.OWNER_WRITE,
+                    java.nio.file.attribute.PosixFilePermission.OWNER_EXECUTE,
+                    java.nio.file.attribute.PosixFilePermission.GROUP_READ,
+                    java.nio.file.attribute.PosixFilePermission.GROUP_EXECUTE,
+                    java.nio.file.attribute.PosixFilePermission.OTHERS_READ,
+                    java.nio.file.attribute.PosixFilePermission.OTHERS_EXECUTE));
+        } catch (UnsupportedOperationException unsupported) {
+            return;
+        }
+
+        assertThrows(IOException.class, () -> new FileSystemVerifiedPackageStore(shared, 1024));
+    }
+
     @Test
     void detectsMutationOfStoredObjectBeforeSnapshotHandoff() throws Exception {
         byte[] bytes = "immutable package".getBytes(StandardCharsets.UTF_8);
