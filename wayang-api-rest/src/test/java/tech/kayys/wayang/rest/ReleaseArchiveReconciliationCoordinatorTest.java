@@ -146,11 +146,6 @@ class ReleaseArchiveReconciliationCoordinatorTest {
 
         var report = ReleaseArchiveReconciliationCoordinator.reconcile(ledger, filesystem);
         assertTrue(report.complete());
-        assertFalse(has(report, ReleaseArchiveReconciliationCoordinator.Classification.OWNER_RELEASE_EVIDENCE_OWNER_MISSING)
-                && has(report, ReleaseArchiveReconciliationCoordinator.Classification.OWNER_RELEASE_EVIDENCE_ARCHIVE_DIGEST_MISMATCH)
-                && has(report, ReleaseArchiveReconciliationCoordinator.Classification.OWNER_RELEASE_EVIDENCE_WITHOUT_RETIREMENT)
-                && has(report, ReleaseArchiveReconciliationCoordinator.Classification.OWNER_RELEASE_EVIDENCE_RETIREMENT_TIMESTAMP_MISMATCH)
-                && has(report, ReleaseArchiveReconciliationCoordinator.Classification.OWNER_RELEASE_EVIDENCE_WITH_ACTIVE_REFERENCE));
         assertTrue(has(report, ReleaseArchiveReconciliationCoordinator.Classification.OWNER_RELEASE_EVIDENCE_OWNER_MISSING));
         assertTrue(has(report, ReleaseArchiveReconciliationCoordinator.Classification.OWNER_RELEASE_EVIDENCE_ARCHIVE_DIGEST_MISMATCH));
         assertTrue(has(report, ReleaseArchiveReconciliationCoordinator.Classification.OWNER_RELEASE_EVIDENCE_WITHOUT_RETIREMENT));
