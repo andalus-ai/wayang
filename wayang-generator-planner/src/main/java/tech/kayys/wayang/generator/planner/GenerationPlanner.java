@@ -145,6 +145,10 @@ public final class GenerationPlanner {
                     throw new IllegalArgumentException("Missing artifact producer " + input.producerProviderId()
                             + " required by " + consumerId);
                 }
+                if (!descriptors.get(consumerId).requiredProviderIds().contains(input.producerProviderId())) {
+                    throw new IllegalArgumentException("Artifact producer " + input.producerProviderId()
+                            + " is not declared as a provider dependency of " + consumerId);
+                }
                 ArtifactOutput output = produced.getOrDefault(input.producerProviderId(), Map.of())
                         .get(input.artifactId());
                 if (output == null) {
