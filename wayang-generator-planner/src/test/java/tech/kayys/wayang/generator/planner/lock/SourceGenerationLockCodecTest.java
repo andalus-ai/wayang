@@ -21,6 +21,7 @@ class SourceGenerationLockCodecTest {
         assertEquals(yaml, codec.write(codec.read(yaml)));
         assertEquals(lock, codec.read(yaml));
         assertTrue(yaml.startsWith("lockVersion: 1"));
+        assertTrue(yaml.contains("id: wayang.other"));
     }
 
     @Test
@@ -55,8 +56,11 @@ class SourceGenerationLockCodecTest {
                 List.of(), List.of("wayang.templates.java"));
         LockedTemplatePack pack = new LockedTemplatePack("wayang.templates.java", "2.1.0", DIGEST_C,
                 "kayys", "attestation:templates-2.1.0", "repo.community", List.of());
+        LockedProvider secondProvider = new LockedProvider("wayang.other", "1.0.0", ">=1.0.0 <2.0.0",
+                "sha256:" + "e".repeat(64), "kayys", "attestation:other-1.0.0", "repo.community", null,
+                List.of(), List.of());
         return SourceGenerationLock.seal("orders", "wayang.io/v1alpha1", DIGEST_A,
-                List.of("standalone"), List.of(provider), List.of(pack),
+                List.of("standalone"), List.of(secondProvider, provider), List.of(pack),
                 List.of(new DependencyNode(DependencyNode.Kind.TEMPLATE_PACK, "wayang.templates.java"),
                         new DependencyNode(DependencyNode.Kind.PROVIDER, "wayang.quarkus")));
     }
