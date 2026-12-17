@@ -120,6 +120,45 @@ class ReleaseArchiveReconciliationCoordinatorTest {
     }
 
     @Test
+    void reconcilesAppendOnlyReleaseEvidenceAgainstRetirementAndOwnerRecords() {
+        String digest = "6".repeat(64);
+        var evidence = List.of(
+                new JdbcReleaseArchiveLedgerInventory.ReleaseEvidenceEntry(
+                        "release", "tenant/project/valid", digest, 100, 200,
+                        true, true, true, true, false),
+                new JdbcReleaseArchiveLedgerInventory.ReleaseEvidenceEntry(
+                        "release", "tenant/project/missing-retirement", digest, 100, 200,
+                        true, true, false, false, false),
+                new JdbcReleaseArchiveLedgerInventory.ReleaseEvidenceEntry(
+                        "release", "tenant/project/timestamp-mismatch", digest, 101, 200,
+                        true, true, true, false, false),
+                new JdbcReleaseArchiveLedgerInventory.ReleaseEvidenceEntry(
+                        "release", "tenant/project/missing-owner", digest, 100, 200,
+                        false, false, true, true, false),
+                new JdbcReleaseArchiveLedgerInventory.ReleaseEvidenceEntry(
+                        "release", "tenant/project/digest-mismatch", digest, 100, 200,
+                        true, false, true, true, false),
+                new JdbcReleaseArchiveLedgerInventory.ReleaseEvidenceEntry(
+                        "release", "tenant/project/active-reference", digest, 100, 200,
+                        true, true, true, true, true));
+        var ledger = new JdbcReleaseArchiveLedgerInventory.Snapshot(List.of(), List.of(), evidence);
+        var filesystem = new FileSystemReleaseArchiveInventory.Report(true, 0, 0, List.of());
+
+        var report = ReleaseArchiveReconciliationCoordinator.reconcile(ledger, filesystem);
+        assertTrue(report.complete());
+        assertFalse(has(report, ReleaseArchiveReconciliationCoordinator.Classification.OWNER_RELEASE_EVIDENCE_OWNER_MISSING)
+                && has(report, ReleaseArchiveReconciliationCoordinator.Classification.OWNER_RELEASE_EVIDENCE_ARCHIVE_DIGEST_MISMATCH)
+                && has(report, ReleaseArchiveReconciliationCoordinator.Classification.OWNER_RELEASE_EVIDENCE_WITHOUT_RETIREMENT)
+                && has(report, ReleaseArchiveReconciliationCoordinator.Classification.OWNER_RELEASE_EVIDENCE_RETIREMENT_TIMESTAMP_MISMATCH)
+                && has(report, ReleaseArchiveReconciliationCoordinator.Classification.OWNER_RELEASE_EVIDENCE_WITH_ACTIVE_REFERENCE));
+        assertTrue(has(report, ReleaseArchiveReconciliationCoordinator.Classification.OWNER_RELEASE_EVIDENCE_OWNER_MISSING));
+        assertTrue(has(report, ReleaseArchiveReconciliationCoordinator.Classification.OWNER_RELEASE_EVIDENCE_ARCHIVE_DIGEST_MISMATCH));
+        assertTrue(has(report, ReleaseArchiveReconciliationCoordinator.Classification.OWNER_RELEASE_EVIDENCE_WITHOUT_RETIREMENT));
+        assertTrue(has(report, ReleaseArchiveReconciliationCoordinator.Classification.OWNER_RELEASE_EVIDENCE_RETIREMENT_TIMESTAMP_MISMATCH));
+        assertTrue(has(report, ReleaseArchiveReconciliationCoordinator.Classification.OWNER_RELEASE_EVIDENCE_WITH_ACTIVE_REFERENCE));
+    }
+
+    @Test
     void incompleteFilesystemScanNeverProducesMissingObjectConclusion() {
         String digest = "a".repeat(64);
         var ledger = new JdbcReleaseArchiveLedgerInventory.Snapshot(
