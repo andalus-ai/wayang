@@ -13,6 +13,7 @@ public interface ResolvedPackageArtifact extends AutoCloseable {
     /** Bounded by the verifier while streaming; implementations must not pre-buffer unbounded content. */
     InputStream content() throws IOException;
 
+    /** Closes the content stream and any resolver-owned artifact resources. */
     @Override
     void close() throws IOException;
 }
