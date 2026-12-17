@@ -21,7 +21,7 @@ class ArtifactDependencyGraphTest {
         var consumer = descriptor("wayang.a-consumer", Set.of());
         var producer = descriptor("wayang.z-producer", Set.of());
         var producerPlan = plan("wayang.z-producer",
-                List.of(), List.of(new ArtifactOutput("openapi", "api-contract", "contracts/openapi.json")));
+                List.of(), List.of(new ArtifactOutput("openapi", "api-contract", "contracts/openapi.yaml")));
         var consumerPlan = plan("wayang.a-consumer",
                 List.of(new ArtifactInput("wayang.z-producer", "openapi", "api-contract")), List.of());
 
@@ -112,11 +112,11 @@ class ArtifactDependencyGraphTest {
         return java.util.Arrays.stream(ids).map(id -> new VerifiedProviderPolicy(
                 new ProviderIdentity(id, "1.0.0"), Set.of("service"),
                 Set.of("json-schema", "api-contract", "source-bundle"),
-                List.of(new OutputDeclaration("**/*", "json-schema", PlannedOutput.Ownership.GENERATED,
+                List.of(new OutputDeclaration("**/*.json", "json-schema", PlannedOutput.Ownership.GENERATED,
                         PlannedOutput.Reconciliation.REPLACE_IF_UNCHANGED),
-                        new OutputDeclaration("**/*", "api-contract", PlannedOutput.Ownership.GENERATED,
+                        new OutputDeclaration("**/*.yaml", "api-contract", PlannedOutput.Ownership.GENERATED,
                                 PlannedOutput.Reconciliation.REPLACE_IF_UNCHANGED),
-                        new OutputDeclaration("**/*", "source-bundle", PlannedOutput.Ownership.GENERATED,
+                        new OutputDeclaration("**/*.zip", "source-bundle", PlannedOutput.Ownership.GENERATED,
                                 PlannedOutput.Reconciliation.REPLACE_IF_UNCHANGED))))
                 .toList();
     }
