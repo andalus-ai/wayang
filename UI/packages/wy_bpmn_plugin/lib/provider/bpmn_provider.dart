@@ -5,14 +5,10 @@ import '../models/bpmn_clip.dart';
 import '../models/editor_state.dart';
 import 'bpmn_controller.dart';
 import 'bpmn_repository_provider.dart';
+import 'run_highlight_provider.dart';
 
 export '../models/bpmn_clip.dart';
-
-/// Nodes to mark on the canvas (set by the Runs feature).
-final runHighlightProvider = StateProvider<Set<String>>((ref) => const {});
-
-/// The process open in the designer (null until one is picked or created).
-final activeBpmnDiagramIdProvider = StateProvider<String?>((ref) => null);
+export 'run_highlight_provider.dart';
 
 /// Grid size in canvas pixels, used by snap-to-grid and arrow-key nudging.
 const double bpmnGrid = 20;
