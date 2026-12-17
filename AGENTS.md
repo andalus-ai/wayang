@@ -468,3 +468,13 @@ Preserve the audited boundaries:
 - Provider dependency order must be deterministic and independent of collection/registry discovery order. Missing dependencies, multiple selected versions, cycles, mismatched plans and output path collisions fail closed.
 - Treat output paths case-insensitively for portability across common developer filesystems. Cross-provider output collisions are rejected; no implicit last-writer-wins or implicit merge.
 - Planning is pure and performs no filesystem writes. Do not claim staging isolation, resource enforcement, execution, reconciliation or atomic apply until those host capabilities are separately implemented and tested.
+
+
+## Generator artifact dependency graph
+
+- A provider plan may declare named intermediate artifact outputs only when each output is backed by one of that provider's concrete planned file outputs and the artifact kind matches exactly.
+- Artifact inputs must reference an exact selected producer provider ID, artifact ID and expected artifact kind. The producer must also appear in the consumer's declared required-provider dependency set; do not infer undeclared provider dependencies from plan payloads.
+- Reject missing producers/artifacts, self-consumption, duplicate artifact IDs or inputs, unbacked artifact paths and artifact-kind mismatches before any provider execution.
+- Combine explicit artifact edges with required-provider edges in one deterministic topological sort. Deduplicate identical edges and reject combined cycles; do not use collection order or last-writer-wins.
+- Artifact IDs are plan-local references, not paths, permissions, package identities or proof of artifact provenance. The trusted host remains responsible for verifying package/manifest identity and for supplying only authenticated, compatible plans.
+- Keep template-pack resolution and dependency edges separate until their exact version/digest lock and compatibility semantics are specified. No provider execution or staging is enabled by this planner increment.
