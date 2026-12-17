@@ -15,7 +15,7 @@ public record LockedTemplatePack(String id, String version, String packageDigest
         LockedProvider.provenanceReference(provenanceRef);
         LockedProvider.identifier(repositoryId, "repositoryId");
         Objects.requireNonNull(dependencies, "dependencies");
-        dependencies = dependencies.stream().peek(v -> LockedProvider.require(v, "dependencies"))
+        dependencies = dependencies.stream().peek(v -> LockedProvider.identifier(v, "dependencies"))
                 .sorted().toList();
         if (dependencies.stream().distinct().count() != dependencies.size()) {
             throw new IllegalArgumentException("dependencies contains duplicates");
