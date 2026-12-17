@@ -40,7 +40,7 @@ public interface WaitContexts {
 
     /**
      * Tokens whose wait has a time limit that is due at {@code nowMillis} (a limit equal to now is due). A store that does not keep the limit
-     * (the JDBC one does not yet: it needs a column) returns none, so its contexts are never dropped by the sweep, as before limits existed.
+     * returns none, so its contexts are never dropped by the sweep, as before limits existed.
      */
     default java.util.List<String> expiredTokens(long nowMillis) {
         return java.util.List.of();

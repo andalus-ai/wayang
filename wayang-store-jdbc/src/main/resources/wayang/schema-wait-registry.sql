@@ -36,3 +36,7 @@ CREATE TABLE IF NOT EXISTS wayang_wait_context (
     context_json TEXT NOT NULL,
     updated_ms   BIGINT NOT NULL
 );
+
+-- Time limit of a wait, epoch milliseconds (null = no limit). Added after the first release, so older tables get it here.
+ALTER TABLE wayang_wait_context ADD COLUMN IF NOT EXISTS expires_ms BIGINT;
+CREATE INDEX IF NOT EXISTS wayang_wait_context_expires ON wayang_wait_context (expires_ms);
