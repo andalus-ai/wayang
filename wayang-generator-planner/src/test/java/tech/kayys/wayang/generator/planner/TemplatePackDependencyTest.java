@@ -76,6 +76,8 @@ class TemplatePackDependencyTest {
                         List.of(first, second)));
         assertThrows(IllegalArgumentException.class,
                 () -> TemplatePackVersionRange.matches("1.x", "1.2.0"));
+        assertThrows(IllegalArgumentException.class,
+                () -> TemplatePackVersionRange.matches("1.0.0 ||", "1.0.0"));
     }
 
     @Test
