@@ -1,4 +1,5 @@
 name: generator-host
+# Keep this focused check independent from the Gamelan/Andalus runtime integration jobs.
 
 on:
   pull_request:
