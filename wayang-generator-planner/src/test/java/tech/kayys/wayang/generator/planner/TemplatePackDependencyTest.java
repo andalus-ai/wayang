@@ -18,7 +18,9 @@ class TemplatePackDependencyTest {
 
     @Test
     void ordersPackDependenciesBeforeProvidersAndPreservesExactPins() {
-        var provider = provider("wayang.backend", List.of(new TemplatePackRequirement("wayang.templates.base", "^1.2.0")));
+        var provider = provider("wayang.backend", List.of(
+                new TemplatePackRequirement("wayang.templates.base", "^1.2.0"),
+                new TemplatePackRequirement("wayang.templates.framework", "^2.0.0")));
         var base = pack("wayang.templates.base", "1.4.2", DIGEST_A, List.of());
         var framework = pack("wayang.templates.framework", "2.0.0", DIGEST_B,
                 List.of(new TemplatePackRequirement("wayang.templates.base", "~1.4.0")));
