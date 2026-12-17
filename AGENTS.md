@@ -495,3 +495,15 @@ Preserve the audited boundaries:
 
 - The `wayang.lock.yaml` codec accepts only the documented lock fields and safe YAML primitives; reject duplicate keys, aliases, custom tags, oversized documents, unknown fields, malformed identifiers and unsupported lock versions. Keep parsing/serialization deterministic and bounded.
 - A successfully parsed and digest-validated source lock is not a trust decision. Package bytes, signatures, publisher identity and provenance must be checked by a separate trusted resolver/verifier before any provider code is considered for execution.
+
+
+## Generator package verification boundary (WPF-004D)
+
+- Convert a validated SourceGenerationLock into exact package coordinates in its already-validated dependency order. Never derive repository URLs or credentials from the lock; repository IDs are logical keys resolved only by host configuration.
+- Resolve exact kind, ID, version, digest, publisher, attestation reference and logical repository identity. Reject any resolver metadata mismatch before reading package bytes.
+- Stream package bytes through SHA-256 with a strict configured byte ceiling; do not unbounded-buffer archives or trust a resolver-provided digest.
+- Invoke a separately injected, operator-trusted provenance verifier only after byte digest verification. It must validate publisher trust, signature and attestation subject binding to the exact digest; a self-reported publisher or provenance string is not proof.
+- Fail closed on missing packages, coordinate/repository mismatch, digest mismatch, size limit, I/O errors, rejected/mismatched publisher or attestation, and missing verifier results. Always close artifact and content streams.
+- Verification receipts describe one completed verification pass only. They do not persist package bytes, provide a content-addressed cache, or authorize later execution; a future execution host must consume immutable verified bytes or re-resolve and reverify them.
+- Do not add class loading, provider execution, filesystem staging, network permissions, secret resolution or sandbox claims to the verification service. In-process verification interfaces are not an execution security boundary.
+- Concrete repository adapters, signature/attestation implementation, operator trust-root configuration and end-to-end integration remain separate host work. Keep these limitations explicit in docs and PR descriptions.
