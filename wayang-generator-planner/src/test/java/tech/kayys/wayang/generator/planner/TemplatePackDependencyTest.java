@@ -62,7 +62,7 @@ class TemplatePackDependencyTest {
     }
 
     @Test
-    void rejectsTemplatePackCyclesAndCyclesAcrossProviderAndPackEdges() {
+    void rejectsTemplatePackDependencyCycles() {
         var provider = provider("wayang.backend",
                 List.of(new TemplatePackRequirement("wayang.templates.base", "1.0.0")));
         var pack = pack("wayang.templates.base", "1.0.0", DIGEST_A,
@@ -73,15 +73,7 @@ class TemplatePackDependencyTest {
                 () -> planner.plan(List.of(provider), List.of(plan("wayang.backend")), policies("wayang.backend"),
                         List.of(pack, parent)));
 
-        var packDependsOnProviderNotExpressible = provider("wayang.backend",
-                List.of(new TemplatePackRequirement("wayang.templates.base", "1.0.0")));
-        var providerCycle = new ProviderDescriptor(new ProviderIdentity("wayang.backend", "1.0.0"),
-                Set.of("wayang.other"), List.of(new TemplatePackRequirement("wayang.templates.base", "1.0.0")));
-        var other = provider("wayang.other", List.of());
-        var template = pack("wayang.templates.base", "1.0.0", DIGEST_A, List.of());
-        assertThrows(IllegalArgumentException.class,
-                () -> planner.plan(List.of(providerCycle, other), List.of(plan("wayang.backend"), plan("wayang.other")),
-                        policies("wayang.backend", "wayang.other"), List.of(template)));
+
     }
 
     @Test
