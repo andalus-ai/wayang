@@ -9,6 +9,6 @@ public record DependencyNode(Kind kind, String id) {
     public DependencyNode {
         Objects.requireNonNull(kind, "kind");
         Objects.requireNonNull(id, "id");
-        if (id.isBlank()) throw new IllegalArgumentException("Dependency node id must not be blank");
+        LockedProvider.identifier(id, "dependency node id");
     }
 }
