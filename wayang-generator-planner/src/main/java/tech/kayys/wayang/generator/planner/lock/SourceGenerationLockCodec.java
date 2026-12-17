@@ -49,7 +49,7 @@ public final class SourceGenerationLockCodec {
         writer = new Yaml(dump);
     }
 
-    public SourceGenerationLock read(String document) {
+    public synchronized SourceGenerationLock read(String document) {
         if (document == null || document.isBlank()) throw new IllegalArgumentException("Lock document must not be blank");
         if (document.length() > MAX_DOCUMENT_CHARACTERS) throw new IllegalArgumentException("Lock document exceeds size limit");
         final Object loaded;
@@ -121,7 +121,7 @@ public final class SourceGenerationLockCodec {
     }
 
     /** Emits deterministic block-style YAML with stable field and package ordering. */
-    public String write(SourceGenerationLock lock) {
+    public synchronized String write(SourceGenerationLock lock) {
         if (lock == null) throw new IllegalArgumentException("lock must not be null");
         Map<String, Object> root = new LinkedHashMap<>();
         root.put("lockVersion", lock.lockVersion());
