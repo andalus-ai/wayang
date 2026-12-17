@@ -18,7 +18,8 @@ import java.util.Set;
 
 /**
  * Content-addressed package store using bounded streaming, private temporary files,
- * atomic publication and digest-checked private snapshots.
+ * atomic publication and digest-checked private snapshots. Existing content-addressed
+ * objects are reused only after a full digest and byte-count recheck.
  *
  * This is a host storage primitive, not an OS sandbox. The store root must be writable
  * only by the trusted host identity; sandbox workers must receive snapshots through a
