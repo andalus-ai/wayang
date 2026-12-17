@@ -128,6 +128,21 @@ class FileSystemVerifiedPackageStoreTest {
         assertFalse(input.closed);
     }
 
+
+    @Test
+    void rejectsInputStreamsThatMakeNoProgress() throws Exception {
+        byte[] bytes = "a".getBytes(StandardCharsets.UTF_8);
+        ByteArrayInputStream delegate = new ByteArrayInputStream(bytes);
+        java.io.InputStream stalled = new java.io.InputStream() {
+            @Override public int read() throws IOException { return delegate.read(); }
+            @Override public int read(byte[] buffer, int offset, int length) { return 0; }
+        };
+        FileSystemVerifiedPackageStore store = new FileSystemVerifiedPackageStore(
+                temporaryDirectory.resolve("packages"), 1024);
+
+        assertThrows(IOException.class, () -> store.store(receipt(bytes), stalled));
+    }
+
     private static VerificationReceipt receipt(byte[] bytes) throws Exception {
         String digest = "sha256:" + HexFormat.of().formatHex(
                 MessageDigest.getInstance("SHA-256").digest(bytes));
