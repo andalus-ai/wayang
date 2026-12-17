@@ -56,13 +56,15 @@ public class RuntimeManagementHeartbeat {
     }
 
     private void withClient(ManagementOperation operation) {
+        String tokenUsed = null;
         try {
             Optional<String> token = credentials.load();
             if (token.isEmpty()) {
                 LOG.fine("Runtime management is enabled but no registration token is stored; enroll explicitly first");
                 return;
             }
-            if (credentialRejectionGuard.isRejected(token.get())) {
+            tokenUsed = token.get();
+            if (credentialRejectionGuard.isRejected(tokenUsed)) {
                 return;
             }
             String base = endpoint.orElseThrow(() ->
@@ -70,10 +72,10 @@ public class RuntimeManagementHeartbeat {
             if (!base.regionMatches(true, 0, "https://", 0, 8)) {
                 throw new IllegalStateException("Runtime management endpoint must use HTTPS");
             }
-            operation.apply(new ManagementClient(URI.create(base), connectTimeout, requestTimeout), token.get());
+            operation.apply(new ManagementClient(URI.create(base), connectTimeout, requestTimeout), tokenUsed);
         } catch (ManagementApiException rejected) {
             if (rejected.credentialRejected()) {
-                credentialRejectionGuard.reject(currentToken());
+                credentialRejectionGuard.reject(tokenUsed);
                 LOG.severe("Runtime management credential rejected (HTTP " + rejected.statusCode()
                         + "); heartbeat and inventory paused until the stored credential changes");
             } else if (rejected.retryable()) {
@@ -84,14 +86,6 @@ public class RuntimeManagementHeartbeat {
             }
         } catch (IOException | RuntimeException failure) {
             LOG.log(Level.WARNING, "Runtime management operation failed; no credential values were logged", failure);
-        }
-    }
-
-    private String currentToken() {
-        try {
-            return credentials.load().orElse(null);
-        } catch (IOException ignored) {
-            return null;
         }
     }
 
