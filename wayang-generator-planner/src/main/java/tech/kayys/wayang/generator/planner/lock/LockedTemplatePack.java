@@ -8,12 +8,12 @@ public record LockedTemplatePack(String id, String version, String packageDigest
                                  String publisherId, String provenanceRef,
                                  String repositoryId, List<String> dependencies) {
     public LockedTemplatePack {
-        LockedProvider.require(id, "id");
-        LockedProvider.require(version, "version");
+        LockedProvider.identifier(id, "id");
+        LockedProvider.version(version);
         LockedProvider.digest(packageDigest, "packageDigest");
         LockedProvider.require(publisherId, "publisherId");
         LockedProvider.require(provenanceRef, "provenanceRef");
-        LockedProvider.require(repositoryId, "repositoryId");
+        LockedProvider.identifier(repositoryId, "repositoryId");
         Objects.requireNonNull(dependencies, "dependencies");
         dependencies = dependencies.stream().peek(v -> LockedProvider.require(v, "dependencies"))
                 .sorted().toList();
