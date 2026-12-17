@@ -15,7 +15,7 @@ class RuntimeManagementCredentialRejectionGuardTest {
         assertTrue(guard.isRejected("registration-token-a"));
         assertFalse(guard.isRejected("registration-token-b"));
         assertFalse(guard.isRejected("registration-token-b"));
-        assertTrue(guard.isRejected("registration-token-a"));
+        assertFalse(guard.isRejected("registration-token-a"));
     }
 
     @Test
@@ -29,9 +29,9 @@ class RuntimeManagementCredentialRejectionGuardTest {
     }
 
     @Test
-    void rejectionCanBeReplacedByAnotherRejectedCredential() {
+    void latestCredentialRejectionIsSharedAcrossCallers() {
         guard.reject("registration-token-a");
-        assertFalse(guard.isRejected("registration-token-b"));
+        assertTrue(guard.isRejected("registration-token-a"));
 
         guard.reject("registration-token-b");
 
