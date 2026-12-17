@@ -13,6 +13,7 @@
         <module>wayang-definition-spi</module>
         <module>wayang-generator-spi</module>
         <module>wayang-generator-planner</module>
+        <module>wayang-generator-host</module>
         <module>wayang-expression</module>
         <module>wayang-cel</module>
         <module>wayang-dmn</module>
