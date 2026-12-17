@@ -10,7 +10,7 @@ final class TemplatePackVersionRange {
     static boolean matches(String range, String version) {
         SemanticVersion candidate = SemanticVersion.parse(version);
         boolean matched = false;
-        for (String alternative : range.split("\\\\|\\\\|", -1)) {
+        for (String alternative : range.split("\\|\\|", -1)) {
             String expression = alternative.trim();
             // Parse every alternative even after an earlier match. Otherwise malformed
             // trailing clauses (for example "1.0.0 ||") are silently accepted.
