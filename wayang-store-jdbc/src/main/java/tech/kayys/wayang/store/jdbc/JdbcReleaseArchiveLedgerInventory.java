@@ -16,7 +16,8 @@ public final class JdbcReleaseArchiveLedgerInventory {
 
     public record ReferenceEntry(String ownerType, String ownerId, String archiveSha256,
             long createdAtMillis, boolean ownerCheckSupported, boolean ownerExists,
-            boolean ownerArchiveMatches, boolean ownerRetired) { }
+            boolean ownerArchiveMatches, boolean ownerRetired,
+            boolean ownerReleaseEvidenceExists) { }
 
     public record Snapshot(List<ObjectEntry> objects, List<ReferenceEntry> references) {
         public Snapshot {
@@ -92,7 +93,9 @@ public final class JdbcReleaseArchiveLedgerInventory {
                        CASE WHEN r.owner_type = 'release' THEN rr.zip_sha256 = r.archive_sha256
                             ELSE false END AS owner_archive_matches,
                        CASE WHEN r.owner_type = 'release' THEN retirement.release_id IS NOT NULL
-                            ELSE false END AS owner_retired
+                            ELSE false END AS owner_retired,
+                       CASE WHEN r.owner_type = 'release' THEN released.owner_id IS NOT NULL
+                            ELSE false END AS owner_release_evidence_exists
                 FROM wayang_release_archive_reference r
                 LEFT JOIN wayang_release_record rr
                   ON r.owner_type = 'release'
@@ -100,6 +103,10 @@ public final class JdbcReleaseArchiveLedgerInventory {
                 LEFT JOIN wayang_release_retirement retirement
                   ON r.owner_type = 'release'
                  AND r.owner_id = retirement.tenant_id || E'\\n' || retirement.project_id || E'\\n' || retirement.release_id
+                LEFT JOIN wayang_release_archive_owner_release released
+                  ON r.owner_type = released.owner_type
+                 AND r.owner_id = released.owner_id
+                 AND r.archive_sha256 = released.archive_sha256
                 ORDER BY r.owner_type, r.owner_id, r.archive_sha256
                 LIMIT ?
                 """;
@@ -112,7 +119,7 @@ public final class JdbcReleaseArchiveLedgerInventory {
                             "Release archive reference inventory limit exceeded");
                     entries.add(new ReferenceEntry(rs.getString(1), rs.getString(2), trim(rs.getString(3)),
                             rs.getLong(4), rs.getBoolean(5), rs.getBoolean(6), rs.getBoolean(7),
-                            rs.getBoolean(8)));
+                            rs.getBoolean(8), rs.getBoolean(9)));
                 }
                 return List.copyOf(entries);
             }

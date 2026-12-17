@@ -19,7 +19,7 @@ public final class ReleaseArchiveReconciliationCoordinator {
         ORPHANED_OWNER_REFERENCE, OWNER_REFERENCE_WITHOUT_LEDGER_OBJECT,
         LEDGER_REFERENCE_COUNT_MISMATCH, RETIRED_RELEASE_REFERENCE_RETAINED,
         UNKNOWN_OWNER_REFERENCE, OWNER_REFERENCE_ARCHIVE_DIGEST_MISMATCH,
-        INDETERMINATE_LEDGER_OBJECT
+        OWNER_REFERENCE_RELEASE_EVIDENCE_CONFLICT, INDETERMINATE_LEDGER_OBJECT
     }
 
     public record Finding(Classification classification, String archiveSha256,
@@ -100,6 +100,10 @@ public final class ReleaseArchiveReconciliationCoordinator {
                 findings.add(new Finding(Classification.OWNER_REFERENCE_ARCHIVE_DIGEST_MISMATCH,
                         reference.archiveSha256(), reference.ownerType(), reference.ownerId(), null,
                         "Release owner exists but its immutable ZIP digest differs from the ledger reference"));
+            } else if (reference.ownerReleaseEvidenceExists()) {
+                findings.add(new Finding(Classification.OWNER_REFERENCE_RELEASE_EVIDENCE_CONFLICT,
+                        reference.archiveSha256(), reference.ownerType(), reference.ownerId(), null,
+                        "An active owner reference also has append-only evidence that the same reference was released"));
             } else if (reference.ownerRetired()) {
                 findings.add(new Finding(Classification.RETIRED_RELEASE_REFERENCE_RETAINED, reference.archiveSha256(),
                         reference.ownerType(), reference.ownerId(), null,

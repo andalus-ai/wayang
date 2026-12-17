@@ -97,6 +97,44 @@ class JdbcReleaseArchiveLedgerInventoryTest {
     }
 
     @Test
+    void detectsActiveOwnerReferenceWithAppendOnlyReleaseEvidence() throws Exception {
+        String url = System.getenv("WAYANG_TEST_JDBC_URL");
+        if (url == null || url.isBlank()) return;
+        var dataSource = new JdbcWaitRegistryIT.DriverManagerDataSource(url);
+        JdbcSchema.apply(dataSource);
+        String suffix = UUID.randomUUID().toString();
+        String releaseId = "evidence-conflict-" + suffix;
+        String digest = "9".repeat(64);
+        var record = new tech.kayys.wayang.api.project.ReleaseRecord(
+                "tenant-evidence", "project-evidence", releaseId, "evidence-app", "1.0.0",
+                "8".repeat(64), digest, null, "7".repeat(64), null, null, null,
+                "test-user", Instant.parse("2026-12-07T00:00:00Z"));
+        new JdbcReleaseRecordStore(dataSource).save(record, List.of());
+        String ownerId = "tenant-evidence\nproject-evidence\n" + releaseId;
+        try (var connection = dataSource.getConnection();
+                PreparedStatement event = connection.prepareStatement("""
+                        INSERT INTO wayang_release_archive_owner_release
+                            (owner_type, owner_id, archive_sha256, retired_ms, released_by, reason, released_ms)
+                        VALUES ('release', ?, ?, ?, ?, ?, ?)
+                        """)) {
+            long retiredAt = Instant.parse("2026-12-08T00:00:00Z").toEpochMilli();
+            event.setString(1, ownerId);
+            event.setString(2, digest);
+            event.setLong(3, retiredAt);
+            event.setString(4, "archive-operator");
+            event.setString(5, "fixture for contradictory evidence");
+            event.setLong(6, retiredAt + 1);
+            event.executeUpdate();
+        }
+        var snapshot = new JdbcReleaseArchiveLedgerInventory(dataSource).scan(100, 100);
+        var reference = snapshot.references().stream()
+                .filter(item -> item.ownerId().equals(ownerId)).findFirst().orElseThrow();
+        assertTrue(reference.ownerExists());
+        assertTrue(reference.ownerArchiveMatches());
+        assertTrue(reference.ownerReleaseEvidenceExists());
+    }
+
+    @Test
     void rejectsInvalidInventoryBounds() {
         String url = System.getenv("WAYANG_TEST_JDBC_URL");
         if (url == null || url.isBlank()) return;
