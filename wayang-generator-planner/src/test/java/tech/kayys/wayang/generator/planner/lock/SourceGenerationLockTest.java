@@ -18,17 +18,22 @@ class SourceGenerationLockTest {
                 List.of(), List.of("wayang.templates.java"));
         var pack = new LockedTemplatePack("wayang.templates.java", "2.1.0", PACK,
                 "kayys", "attestation:templates", "repo.community", List.of());
+        var independentProvider = new LockedProvider("wayang.other", "1.0.0", ">=1.0.0 <2.0.0",
+                "sha256:" + "e".repeat(64), "kayys", "attestation:other", "repo.community", null,
+                List.of(), List.of());
         var order = List.of(new DependencyNode(DependencyNode.Kind.TEMPLATE_PACK, "wayang.templates.java"),
-                new DependencyNode(DependencyNode.Kind.PROVIDER, "wayang.quarkus"));
+                new DependencyNode(DependencyNode.Kind.PROVIDER, "wayang.quarkus"),
+                new DependencyNode(DependencyNode.Kind.PROVIDER, "wayang.other"));
 
         var first = SourceGenerationLock.seal("orders", "wayang.io/v1alpha1", MODEL,
-                List.of("standalone"), List.of(provider), List.of(pack), order);
+                List.of("standalone"), List.of(provider, independentProvider), List.of(pack), order);
         var second = SourceGenerationLock.seal("orders", "wayang.io/v1alpha1", MODEL,
-                List.of("standalone"), List.of(provider), List.of(pack), order);
+                List.of("standalone"), List.of(independentProvider, provider), List.of(pack), order);
 
         assertEquals(first.lockDigest(), second.lockDigest());
         assertTrue(first.lockDigest().matches("sha256:[a-f0-9]{64}"));
         assertEquals(1, first.lockVersion());
+        assertEquals("wayang.io/v1alpha1", first.model().apiVersion());
     }
 
     @Test
@@ -56,7 +61,7 @@ class SourceGenerationLockTest {
     }
 
     @Test
-    void rejectsMissingDependencyAndDuplicateProvider() {
+    void rejectsMissingDependencyAndUnbackedDependencyOrder() {
         var provider = new LockedProvider("wayang.quarkus", "1.2.0", ">=1.0.0 <2.0.0",
                 PROVIDER, "kayys", "attestation:quarkus", "repo.community", null,
                 List.of("wayang.contracts"), List.of());
