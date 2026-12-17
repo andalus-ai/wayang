@@ -42,7 +42,7 @@
         "providerApi": { "type": "string", "minLength": 1 },
         "packageDigest": { "$ref": "#/$defs/digest" },
         "publisherId": { "type": "string", "minLength": 1 },
-        "provenanceRef": { "type": "string", "minLength": 1 },
+        "provenanceRef": { "type": "string", "pattern": "^attestation:[A-Za-z0-9][A-Za-z0-9._-]{0,255}$" },
         "repositoryId": { "$ref": "#/$defs/identifier" },
         "configurationDigest": { "$ref": "#/$defs/digest" },
         "providerDependencies": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/identifier" } },
