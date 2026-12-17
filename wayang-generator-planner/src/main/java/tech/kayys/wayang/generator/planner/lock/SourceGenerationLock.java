@@ -29,6 +29,9 @@ public record SourceGenerationLock(int lockVersion, String projectId,
         LockedProvider.require(modelApiVersion, "modelApiVersion");
         LockedProvider.digest(modelDigest, "modelDigest");
         targets = sortedUnique(targets, "targets");
+        if (targets.stream().anyMatch(target -> !target.matches("[a-z][a-z0-9-]*"))) {
+            throw new IllegalArgumentException("targets must be stable lowercase target identifiers");
+        }
         if (targets.isEmpty()) throw new IllegalArgumentException("At least one generation target is required");
         providers = List.copyOf(Objects.requireNonNull(providers, "providers"));
         templatePacks = List.copyOf(Objects.requireNonNull(templatePacks, "templatePacks"));
