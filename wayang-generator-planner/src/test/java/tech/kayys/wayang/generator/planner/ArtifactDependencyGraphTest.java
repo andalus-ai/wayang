@@ -41,10 +41,11 @@ class ArtifactDependencyGraphTest {
                 () -> planner.plan(List.of(consumer), List.of(missingProducer), policies("wayang.consumer")));
 
         var producer = descriptor("wayang.producer", Set.of());
+        var consumerWithDependency = descriptor("wayang.consumer", Set.of("wayang.producer"));
         var missingArtifact = plan("wayang.consumer",
                 List.of(new ArtifactInput("wayang.producer", "schema", "json-schema")), List.of());
         assertThrows(IllegalArgumentException.class,
-                () -> planner.plan(List.of(consumer, producer),
+                () -> planner.plan(List.of(consumerWithDependency, producer),
                         List.of(missingArtifact, plan("wayang.producer", List.of(), List.of())),
                         policies("wayang.consumer", "wayang.producer")));
     }
