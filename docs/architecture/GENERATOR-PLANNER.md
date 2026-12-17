@@ -45,7 +45,7 @@ Those are host responsibilities and must not be inferred from the existence of t
 
 ## Tests
 
-The unit tests cover deterministic ordering independent of input order, prerequisite-before-dependent ordering, provider, artifact and template-pack dependency failures/cycles, SemVer range compatibility, exact digest pins, duplicate selected versions and artifact IDs, identity mismatch, missing/unknown plans, case-insensitive output collisions, target allowlists, output path patterns, ambiguous declarations, output metadata mismatch and artifact-to-file binding. Maven verification is pending until CI or a Maven-capable environment runs the module and parent reactor.
+The unit tests cover deterministic ordering independent of input order, prerequisite-before-dependent ordering, provider, artifact and template-pack dependency failures/cycles, SemVer range compatibility, exact digest pins, duplicate selected versions and artifact IDs, identity mismatch, missing/unknown plans, case-insensitive output collisions, target allowlists, output path patterns, ambiguous declarations, output metadata mismatch and artifact-to-file binding. Maven verification is pending until CI or a Maven-capable environment runs the module and parent reactor. The source-lock schema fixtures include a valid canonical-digest example and an invalid secret-bearing field example; schema-validator execution remains pending.
 
 
 ## Portable source-generation lock (WPF-004C increment)
