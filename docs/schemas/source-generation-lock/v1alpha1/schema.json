@@ -17,7 +17,7 @@
         "snapshotDigest": { "$ref": "#/$defs/digest" }
       }
     },
-    "targets": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/identifier" } },
+    "targets": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" } },
     "providers": {
       "type": "array", "items": { "$ref": "#/$defs/provider" }
     },
