@@ -21,5 +21,11 @@ public record ResolvedTemplatePack(String id, String version, String digest,
         if (!digest.matches("sha256:[a-f0-9]{64}")) {
             throw new IllegalArgumentException("Template-pack digest must be a canonical sha256 digest");
         }
+        java.util.Set<String> dependencyIds = new java.util.HashSet<>();
+        for (TemplatePackRequirement dependency : dependencies) {
+            if (!dependencyIds.add(dependency.id())) {
+                throw new IllegalArgumentException("Duplicate template-pack dependency: " + dependency.id());
+            }
+        }
     }
 }
