@@ -10,14 +10,12 @@ final class SemanticVersion implements Comparable<SemanticVersion> {
     private final int minor;
     private final int patch;
     private final List<String> prerelease;
-    private final String original;
 
-    private SemanticVersion(int major, int minor, int patch, List<String> prerelease, String original) {
+    private SemanticVersion(int major, int minor, int patch, List<String> prerelease) {
         this.major = major;
         this.minor = minor;
         this.patch = patch;
         this.prerelease = prerelease;
-        this.original = original;
     }
 
     static SemanticVersion parse(String value) {
@@ -39,7 +37,7 @@ final class SemanticVersion implements Comparable<SemanticVersion> {
         }
         try {
             return new SemanticVersion(Integer.parseInt(core[0]), Integer.parseInt(core[1]),
-                    Integer.parseInt(core[2]), List.copyOf(pre), value);
+                    Integer.parseInt(core[2]), List.copyOf(pre));
         } catch (NumberFormatException ex) {
             throw new IllegalArgumentException("Semantic-version component is too large: " + value, ex);
         }
@@ -79,5 +77,4 @@ final class SemanticVersion implements Comparable<SemanticVersion> {
         return major == other.major && minor == other.minor && patch == other.patch;
     }
 
-    String original() { return original; }
 }
