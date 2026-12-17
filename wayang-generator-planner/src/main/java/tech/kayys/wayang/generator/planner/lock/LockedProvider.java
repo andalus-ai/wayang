@@ -16,7 +16,7 @@ public record LockedProvider(String id, String version, String providerApi,
         require(providerApi, "providerApi");
         digest(packageDigest, "packageDigest");
         require(publisherId, "publisherId");
-        require(provenanceRef, "provenanceRef");
+        provenanceReference(provenanceRef);
         identifier(repositoryId, "repositoryId");
         if (configurationDigest != null) digest(configurationDigest, "configurationDigest");
         providerDependencies = sortedUnique(providerDependencies, "providerDependencies");
@@ -53,6 +53,13 @@ public record LockedProvider(String id, String version, String providerApi,
             if (part.matches("[0-9]+") && part.length() > 1 && part.startsWith("0")) {
                 throw new IllegalArgumentException("Numeric prerelease identifiers must not contain leading zeroes");
             }
+        }
+    }
+
+    static void provenanceReference(String value) {
+        require(value, "provenanceRef");
+        if (!value.matches("attestation:[A-Za-z0-9][A-Za-z0-9._-]{0,255}")) {
+            throw new IllegalArgumentException("provenanceRef must be an opaque attestation identifier");
         }
     }
 
