@@ -34,6 +34,7 @@ public class RuntimeManagementHeartbeat {
     Duration requestTimeout;
 
     @Inject ManagementCredentialStore credentials;
+    @Inject RuntimeManagementCredentialRejectionGuard credentialRejectionGuard;
     @Inject Instance<RuntimeManagementInventoryProvider> inventoryProviders;
 
     @Scheduled(every = "${wayang.management.heartbeat-interval:30s}", concurrentExecution = Scheduled.ConcurrentExecution.SKIP)
@@ -61,6 +62,9 @@ public class RuntimeManagementHeartbeat {
                 LOG.fine("Runtime management is enabled but no registration token is stored; enroll explicitly first");
                 return;
             }
+            if (credentialRejectionGuard.isRejected(token.get())) {
+                return;
+            }
             String base = endpoint.orElseThrow(() ->
                     new IllegalStateException("wayang.management.endpoint is required when management is enabled"));
             if (!base.regionMatches(true, 0, "https://", 0, 8)) {
@@ -69,8 +73,9 @@ public class RuntimeManagementHeartbeat {
             operation.apply(new ManagementClient(URI.create(base), connectTimeout, requestTimeout), token.get());
         } catch (ManagementApiException rejected) {
             if (rejected.credentialRejected()) {
+                credentialRejectionGuard.reject(currentToken());
                 LOG.severe("Runtime management credential rejected (HTTP " + rejected.statusCode()
-                        + "); operator re-enrollment is required");
+                        + "); heartbeat and inventory paused until the stored credential changes");
             } else if (rejected.retryable()) {
                 LOG.warning("Runtime management request is temporarily unavailable (HTTP "
                         + rejected.statusCode() + "); next scheduled attempt will retry");
@@ -79,6 +84,14 @@ public class RuntimeManagementHeartbeat {
             }
         } catch (IOException | RuntimeException failure) {
             LOG.log(Level.WARNING, "Runtime management operation failed; no credential values were logged", failure);
+        }
+    }
+
+    private String currentToken() {
+        try {
+            return credentials.load().orElse(null);
+        } catch (IOException ignored) {
+            return null;
         }
     }
 
