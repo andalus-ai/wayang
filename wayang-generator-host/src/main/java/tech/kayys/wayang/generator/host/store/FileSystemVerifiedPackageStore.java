@@ -162,8 +162,6 @@ public final class FileSystemVerifiedPackageStore implements VerifiedPackageStor
                 digest.update(buffer, 0, read);
                 output.write(buffer, 0, read);
             }
-        } catch (ArithmeticException overflow) {
-            throw new PackageStoreException("Package byte count overflow", overflow);
         }
         return new HashResult("sha256:" + HexFormat.of().formatHex(digest.digest()), count);
     }
