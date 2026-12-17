@@ -22,7 +22,7 @@ public final class JdbcReleaseArchiveLedgerInventory {
     public record ReleaseEvidenceEntry(String ownerType, String ownerId, String archiveSha256,
             long retiredAtMillis, long releasedAtMillis, boolean ownerExists,
             boolean ownerArchiveMatches, boolean retirementExists,
-            boolean retirementTimestampMatches, boolean activeReferenceExists) { }
+            boolean retirementTimestampMatches) { }
 
     public record Snapshot(List<ObjectEntry> objects, List<ReferenceEntry> references,
             List<ReleaseEvidenceEntry> releaseEvidence) {
@@ -150,8 +150,7 @@ public final class JdbcReleaseArchiveLedgerInventory {
                        (rr.zip_sha256 = e.archive_sha256) AS owner_archive_matches,
                        (retirement.release_id IS NOT NULL) AS retirement_exists,
                        COALESCE(retirement.retired_ms = e.retired_ms, false)
-                           AS retirement_timestamp_matches,
-                       (active.owner_id IS NOT NULL) AS active_reference_exists
+                           AS retirement_timestamp_matches
                 FROM wayang_release_archive_owner_release e
                 LEFT JOIN wayang_release_record rr
                   ON e.owner_type = 'release'
@@ -159,10 +158,6 @@ public final class JdbcReleaseArchiveLedgerInventory {
                 LEFT JOIN wayang_release_retirement retirement
                   ON e.owner_type = 'release'
                  AND e.owner_id = retirement.tenant_id || E'\\n' || retirement.project_id || E'\\n' || retirement.release_id
-                LEFT JOIN wayang_release_archive_reference active
-                  ON e.owner_type = active.owner_type
-                 AND e.owner_id = active.owner_id
-                 AND e.archive_sha256 = active.archive_sha256
                 ORDER BY e.owner_type, e.owner_id, e.archive_sha256
                 LIMIT ?
                 """;
@@ -175,7 +170,7 @@ public final class JdbcReleaseArchiveLedgerInventory {
                             "Release archive release-evidence inventory limit exceeded");
                     entries.add(new ReleaseEvidenceEntry(rs.getString(1), rs.getString(2), trim(rs.getString(3)),
                             rs.getLong(4), rs.getLong(5), rs.getBoolean(6), rs.getBoolean(7),
-                            rs.getBoolean(8), rs.getBoolean(9), rs.getBoolean(10)));
+                            rs.getBoolean(8), rs.getBoolean(9)));
                 }
                 return List.copyOf(entries);
             }
