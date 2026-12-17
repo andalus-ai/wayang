@@ -69,8 +69,11 @@ class FileSystemVerifiedPackageStoreTest {
         FileSystemVerifiedPackageStore store = new FileSystemVerifiedPackageStore(
                 temporaryDirectory.resolve("packages"), 4);
 
+        VerificationReceipt misleadingReceipt = new VerificationReceipt(
+                receipt(bytes).coordinate(), receipt(bytes).verifiedDigest(), 1L,
+                receipt(bytes).verifierId(), receipt(bytes).trustPolicyId());
         assertThrows(PackageStoreException.class,
-                () -> store.store(receipt(bytes), new ByteArrayInputStream(bytes)));
+                () -> store.store(misleadingReceipt, new ByteArrayInputStream(bytes)));
     }
 
     @Test
