@@ -207,3 +207,8 @@ Do not mark an increment complete until implementation, tests and verification e
 12. Runtime profile, entitlement, Studio mode and deployment topology remain separate.
 13. Existing publish compiler, locks and extension platform are extended, not duplicated.
 14. Proposed architecture is not reported as implemented or verified.
+
+
+## Isolated generator execution host (WPF-004E)
+
+The host security boundary, immutable package handoff, sandbox requirements, bounded wire protocol, staging/output policy, cancellation semantics, multi-tenant controls and adversarial conformance gates are specified in [Isolated Generator Execution Host](GENERATOR-ISOLATION-HOST.md). This is a design contract only; it does not claim an executable host or provider runtime exists.
