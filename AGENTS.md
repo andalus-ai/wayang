@@ -507,3 +507,16 @@ Preserve the audited boundaries:
 - Verification receipts describe one completed verification pass only. They do not persist package bytes, provide a content-addressed cache, or authorize later execution; a future execution host must consume immutable verified bytes or re-resolve and reverify them.
 - Do not add class loading, provider execution, filesystem staging, network permissions, secret resolution or sandbox claims to the verification service. In-process verification interfaces are not an execution security boundary.
 - Concrete repository adapters, signature/attestation implementation, operator trust-root configuration and end-to-end integration remain separate host work. Keep these limitations explicit in docs and PR descriptions.
+
+
+## Generator execution isolation (WPF-004E)
+
+- Read [Isolated Generator Execution Host](docs/architecture/GENERATOR-ISOLATION-HOST.md) before implementing or enabling generator execution.
+- Never load provider classes or provider JARs in the Wayang control-plane JVM. A Java classloader, SecurityManager, working directory or ordinary child process is not a security sandbox.
+- A WPF-004D verification receipt is not executable authorization and does not retain package bytes. Execution must consume digest-addressed immutable verified bytes and recheck the digest at the execution boundary to prevent TOCTOU substitution.
+- Require an operator-configured OS/container isolation backend. If required controls (unprivileged identity, read-only root/package mounts, isolated staging, network denial, resource quotas and whole-sandbox termination) are unavailable, fail closed; never fall back to in-process execution.
+- Do not expose repository credentials, host environment, host sockets, cloud identity or secret values to providers. Secret references remain opaque; generation has no secret resolver.
+- Use a fresh private staging area for each attempt. Enforce the deterministic plan and manifest output allowlist, path/link safety, archive expansion limits, file/byte quotas and host-computed output digests. Never let a provider write into the developer project tree.
+- Cancellation and timeout must terminate the entire sandbox process/container/cgroup, discard staged output and clean temporary material. Cleanup failure quarantines the workspace.
+- A fake launcher or unit-level policy test does not prove OS/container isolation. Require adversarial integration tests against the actual isolation backend before enabling any provider.
+- Keep WPF-004E distinct from runtime plugin execution and release publishing. Do not implement Quarkus/Flutter providers before the host security gate is met.
