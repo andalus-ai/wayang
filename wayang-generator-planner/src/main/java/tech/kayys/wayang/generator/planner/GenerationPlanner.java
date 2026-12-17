@@ -133,6 +133,7 @@ public final class GenerationPlanner {
             for (TemplatePackRequirement requirement : providers.get(providerId).templatePackRequirements()) {
                 ResolvedTemplatePack selected = packs.get(requirement.id());
                 if (selected == null) {
+                    if (requirement.optional()) continue;
                     throw new IllegalArgumentException("Missing required template pack " + requirement.id()
                             + " for provider " + providerId);
                 }
@@ -148,6 +149,7 @@ public final class GenerationPlanner {
             for (TemplatePackRequirement requirement : pack.dependencies()) {
                 ResolvedTemplatePack selected = packs.get(requirement.id());
                 if (selected == null) {
+                    if (requirement.optional()) continue;
                     throw new IllegalArgumentException("Missing template-pack dependency " + requirement.id()
                             + " required by " + packId);
                 }
@@ -286,14 +288,18 @@ public final class GenerationPlanner {
                 addEdge(nodeKey(GenerationNode.Kind.PROVIDER, dependency), dependent, indegree, dependents);
             }
             for (TemplatePackRequirement requirement : descriptor.templatePackRequirements()) {
-                addEdge(nodeKey(GenerationNode.Kind.TEMPLATE_PACK, requirement.id()), dependent, indegree, dependents);
+                if (packs.containsKey(requirement.id())) {
+                    addEdge(nodeKey(GenerationNode.Kind.TEMPLATE_PACK, requirement.id()), dependent, indegree, dependents);
+                }
             }
         }
         for (ResolvedTemplatePack pack : packs.values()) {
             String dependent = nodeKey(GenerationNode.Kind.TEMPLATE_PACK, pack.id());
             for (TemplatePackRequirement requirement : pack.dependencies()) {
-                addEdge(nodeKey(GenerationNode.Kind.TEMPLATE_PACK, requirement.id()), dependent,
-                        indegree, dependents);
+                if (packs.containsKey(requirement.id())) {
+                    addEdge(nodeKey(GenerationNode.Kind.TEMPLATE_PACK, requirement.id()), dependent,
+                            indegree, dependents);
+                }
             }
         }
         for (String consumerId : new TreeSet<>(plans.keySet())) {
