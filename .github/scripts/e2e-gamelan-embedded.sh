@@ -121,7 +121,7 @@ fi
 case "$s" in COMPLETED|completed|DONE) ;; *) fail "run did not complete (status: $s)";; esac
 if [ "${WAIT_MODE:-redispatch}" = native ]; then
   # native: a user task with a time limit (process `expiring`, task `wait`, timeout PT20S) must stop waiting when the limit passes:
-  # the engine fails the node with NODE_WAIT_TIMEOUT (it has no retries), the run fails, and the ticket is dropped from the run's waiting list
+  # the engine's recovery sweep fails the node (it has no retries) and logs that the wait deadline expired, the run fails, and the ticket is dropped from the run's waiting list
   echo "== 5. native: a wait with a time limit expires (limit PT20S, the engine's recovery sweep runs about every 30s)"
   out=$(R -X POST "http://127.0.0.1:$RPORT/v1/processes/expiring/runs" -H 'content-type: application/json' -d '{}'); code=${out##*$'\n'}; body=${out%$'\n'*}
   case "$code" in 2*) ;; *) fail "expiring run refused: HTTP $code $(echo "$body" | head -c 300)";; esac
@@ -142,7 +142,9 @@ print(len(json.load(sys.stdin).get("waiting") or []))' 2>/dev/null)
   done
   echo "  OBSERVED: after $((SECONDS - T2))s the expiring run is: $s2, tickets still listed: ${left:-?}"
   HIST=$(curl -s "http://127.0.0.1:$GPORT/api/v1/workflow-runs/$RUN2/history")
-  echo "  ENGINE: events naming NODE_WAIT_TIMEOUT: $(echo "$HIST" | grep -o NODE_WAIT_TIMEOUT | wc -l)"
+  # the recovery sweep saves the run without writing history events, so the history does not show the expiry; the engine logs it
+  EXPIRED_LOG=$(grep -c "Node wait deadline expired.*$RUN2" "$WORK/release.log" 2>/dev/null)
+  echo "  ENGINE: log lines 'Node wait deadline expired' for this run: ${EXPIRED_LOG:-0}"
   echo "  ENGINE: events of node 'wait': $(echo "$HIST" | jq -c '[.events[]? | select(.metadata.nodeId=="wait") | (.metadata.domainEventType + "#" + ((.metadata.attempt // 0)|tostring))]' 2>/dev/null)"
   case "$s2" in FAILED|failed) ;; *)
     echo "--- the engine's own record of the expiring run (a persisted wait deadline shows here if one was set)"
@@ -159,8 +161,8 @@ print(len(json.load(sys.stdin).get("waiting") or []))' 2>/dev/null)
     grep -i "recovery\|sweep\|lease\|wait.*timeout\|NODE_WAIT\|deadline" "$WORK/release.log" | grep -v "Unrecognized configuration" | awk '!s[substr($0,1,160)]++' | tail -25 | cut -c1-320;;
   esac
   case "$s2" in FAILED|failed) ;; *) fail "the wait did not expire: the run is still $s2 after ${EXPIRY_WAIT:-150}s (does the engine's recovery sweep run in the embedded engine?)";; esac
-  [ "$(echo "$HIST" | grep -c NODE_WAIT_TIMEOUT)" -ge 1 ] || fail "the run failed but the engine history has no NODE_WAIT_TIMEOUT"
+  [ "${EXPIRED_LOG:-0}" -ge 1 ] || fail "the run failed but the engine did not log that the wait deadline expired (failed for another reason?)"
   [ "${left:-1}" = 0 ] || fail "the run failed but its ticket is still listed (Wayang's sweep did not drop it)"
-  echo "  OK: the wait expired with NODE_WAIT_TIMEOUT, the run failed and its ticket is gone"
+  echo "  OK: the wait deadline expired, the run failed and its ticket is gone"
 fi
 echo "RESULT: one process; the run survived kill -9 and completed"
