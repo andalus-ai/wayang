@@ -71,19 +71,19 @@ class PackageVerificationServiceTest {
         var untrusted = new TestArtifact(COORDINATE, "repo.community", new ByteArrayInputStream(CONTENT));
         assertThrows(PackageVerificationException.class, () ->
                 service(untrusted, subject -> new ProvenanceVerification(false, "kayys",
-                        "attestation:quarkus-1.2.0", "test-verifier", "community-trust-v1"))
+                        "attestation:quarkus-1.2.0", DIGEST, CONTENT.length, "test-verifier", "community-trust-v1"))
                         .verify(COORDINATE));
 
         var wrongPublisher = new TestArtifact(COORDINATE, "repo.community", new ByteArrayInputStream(CONTENT));
         assertThrows(PackageVerificationException.class, () ->
                 service(wrongPublisher, subject -> new ProvenanceVerification(true, "other-publisher",
-                        "attestation:quarkus-1.2.0", "test-verifier", "community-trust-v1"))
+                        "attestation:quarkus-1.2.0", DIGEST, CONTENT.length, "test-verifier", "community-trust-v1"))
                         .verify(COORDINATE));
 
         var wrongAttestation = new TestArtifact(COORDINATE, "repo.community", new ByteArrayInputStream(CONTENT));
         assertThrows(PackageVerificationException.class, () ->
                 service(wrongAttestation, subject -> new ProvenanceVerification(true, "kayys",
-                        "attestation:other", "test-verifier", "community-trust-v1"))
+                        "attestation:other", DIGEST, CONTENT.length, "test-verifier", "community-trust-v1"))
                         .verify(COORDINATE));
     }
 
@@ -143,7 +143,7 @@ class PackageVerificationServiceTest {
 
     private static PackageProvenanceVerifier accepted() {
         return subject -> new ProvenanceVerification(true, "kayys",
-                "attestation:quarkus-1.2.0", "test-verifier", "community-trust-v1");
+                "attestation:quarkus-1.2.0", DIGEST, CONTENT.length, "test-verifier", "community-trust-v1");
     }
 
     private static String digest(byte[] bytes) {
