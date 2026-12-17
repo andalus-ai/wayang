@@ -104,6 +104,9 @@ class TemplatePackDependencyTest {
         assertTrue(TemplatePackVersionRange.matches(">=1.2.0 <2.0.0", "1.9.0"));
         assertTrue(TemplatePackVersionRange.matches("1.0.0-alpha.2", "1.0.0-alpha.2"));
         assertTrue(TemplatePackVersionRange.matches("1.0.0 || 2.0.0", "2.0.0"));
+        assertTrue(TemplatePackVersionRange.matches("^1.0.0-alpha.1", "1.0.0-alpha.2"));
+        assertTrue(!TemplatePackVersionRange.matches("^1.0.0", "1.1.0-alpha.1"));
+        assertTrue(!TemplatePackVersionRange.matches("*", "1.0.0-alpha.1"));
     }
 
     private ProviderDescriptor provider(String id, List<TemplatePackRequirement> requirements) {
