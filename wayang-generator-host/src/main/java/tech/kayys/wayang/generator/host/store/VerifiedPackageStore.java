@@ -14,7 +14,9 @@ import java.io.InputStream;
 public interface VerifiedPackageStore {
     /**
      * Copies, bounds and hashes {@code content}; does not close the caller-owned stream.
-     * The operation publishes bytes only after digest and size match the receipt.
+     * The operation publishes bytes only after digest and size match the receipt. If the
+     * exact digest is already stored, it revalidates that object and returns without
+     * consuming the supplied stream.
      */
     void store(VerificationReceipt receipt, InputStream content) throws IOException;
 
