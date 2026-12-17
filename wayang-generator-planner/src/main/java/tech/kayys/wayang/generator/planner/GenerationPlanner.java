@@ -25,12 +25,21 @@ import java.util.TreeSet;
 public final class GenerationPlanner {
     private static final Comparator<String> ID_ORDER = Comparator.naturalOrder();
 
+    /** Backward-compatible provider-only planning entry point. */
     public GenerationPlan plan(Collection<ProviderDescriptor> descriptors,
                                Collection<ProviderPlan> providerPlans,
                                Collection<VerifiedProviderPolicy> verifiedPolicies) {
+        return plan(descriptors, providerPlans, verifiedPolicies, List.of());
+    }
+
+    public GenerationPlan plan(Collection<ProviderDescriptor> descriptors,
+                               Collection<ProviderPlan> providerPlans,
+                               Collection<VerifiedProviderPolicy> verifiedPolicies,
+                               Collection<ResolvedTemplatePack> resolvedTemplatePacks) {
         Objects.requireNonNull(descriptors, "descriptors");
         Objects.requireNonNull(providerPlans, "providerPlans");
         Objects.requireNonNull(verifiedPolicies, "verifiedPolicies");
+        Objects.requireNonNull(resolvedTemplatePacks, "resolvedTemplatePacks");
 
         Map<String, ProviderDescriptor> byId = new HashMap<>();
         for (ProviderDescriptor descriptor : descriptors) {
@@ -40,11 +49,12 @@ public final class GenerationPlanner {
                 throw new IllegalArgumentException("Multiple selected versions for provider: " + id);
             }
         }
-        if (byId.isEmpty()) {
+        Map<String, ResolvedTemplatePack> packsById = indexTemplatePacks(resolvedTemplatePacks);
+        if (byId.isEmpty() && packsById.isEmpty()) {
             if (!providerPlans.isEmpty() || !verifiedPolicies.isEmpty()) {
                 throw new IllegalArgumentException("Plans or policies supplied without provider descriptors");
             }
-            return new GenerationPlan(List.of());
+            return new GenerationPlan(List.of(), List.of(), List.of());
         }
 
         Map<String, ProviderPlan> plansById = indexPlans(providerPlans);
@@ -91,14 +101,64 @@ public final class GenerationPlanner {
             }
         }
 
+        validateTemplatePackRequirements(byId, packsById);
         validateArtifactDeclarations(byId, plansById);
-        List<String> orderedIds = topologicalOrder(byId, plansById);
-        validateSingleTarget(orderedIds, plansById);
-        validateOutputCollisions(orderedIds, plansById);
-        List<ProviderPlan> orderedPlans = orderedIds.stream().map(plansById::get).toList();
-        return new GenerationPlan(orderedPlans);
+        List<GenerationNode> dependencyOrder = topologicalOrder(byId, plansById, packsById);
+        List<String> orderedProviderIds = dependencyOrder.stream()
+                .filter(node -> node.kind() == GenerationNode.Kind.PROVIDER)
+                .map(GenerationNode::id).toList();
+        validateSingleTarget(orderedProviderIds, plansById);
+        validateOutputCollisions(orderedProviderIds, plansById);
+        List<ProviderPlan> orderedPlans = orderedProviderIds.stream().map(plansById::get).toList();
+        List<ResolvedTemplatePack> orderedPacks = dependencyOrder.stream()
+                .filter(node -> node.kind() == GenerationNode.Kind.TEMPLATE_PACK)
+                .map(node -> packsById.get(node.id())).toList();
+        return new GenerationPlan(orderedPlans, orderedPacks, dependencyOrder);
     }
 
+    private Map<String, ResolvedTemplatePack> indexTemplatePacks(Collection<ResolvedTemplatePack> packs) {
+        Map<String, ResolvedTemplatePack> result = new HashMap<>();
+        for (ResolvedTemplatePack pack : packs) {
+            Objects.requireNonNull(pack, "resolvedTemplatePack");
+            if (result.putIfAbsent(pack.id(), pack) != null) {
+                throw new IllegalArgumentException("Multiple selected versions for template pack: " + pack.id());
+            }
+        }
+        return result;
+    }
+
+    private void validateTemplatePackRequirements(Map<String, ProviderDescriptor> providers,
+                                                  Map<String, ResolvedTemplatePack> packs) {
+        for (String providerId : new TreeSet<>(providers.keySet())) {
+            for (TemplatePackRequirement requirement : providers.get(providerId).templatePackRequirements()) {
+                ResolvedTemplatePack selected = packs.get(requirement.id());
+                if (selected == null) {
+                    throw new IllegalArgumentException("Missing required template pack " + requirement.id()
+                            + " for provider " + providerId);
+                }
+                if (!TemplatePackVersionRange.matches(requirement.versionRange(), selected.version())) {
+                    throw new IllegalArgumentException("Resolved template pack " + requirement.id() + "@"
+                            + selected.version() + " does not satisfy provider " + providerId
+                            + " range " + requirement.versionRange());
+                }
+            }
+        }
+        for (String packId : new TreeSet<>(packs.keySet())) {
+            ResolvedTemplatePack pack = packs.get(packId);
+            for (TemplatePackRequirement requirement : pack.dependencies()) {
+                ResolvedTemplatePack selected = packs.get(requirement.id());
+                if (selected == null) {
+                    throw new IllegalArgumentException("Missing template-pack dependency " + requirement.id()
+                            + " required by " + packId);
+                }
+                if (!TemplatePackVersionRange.matches(requirement.versionRange(), selected.version())) {
+                    throw new IllegalArgumentException("Resolved template-pack dependency " + requirement.id()
+                            + "@" + selected.version() + " does not satisfy " + packId
+                            + " range " + requirement.versionRange());
+                }
+            }
+        }
+    }
 
     private void validateArtifactDeclarations(Map<String, ProviderDescriptor> descriptors,
                                                Map<String, ProviderPlan> plans) {
@@ -107,9 +167,7 @@ public final class GenerationPlanner {
             ProviderPlan plan = plans.get(providerId);
             Map<String, ArtifactOutput> artifacts = new HashMap<>();
             Set<String> outputPaths = new HashSet<>();
-            for (PlannedOutput output : plan.outputs()) {
-                outputPaths.add(output.relativePath());
-            }
+            for (PlannedOutput output : plan.outputs()) outputPaths.add(output.relativePath());
             for (ArtifactOutput artifact : plan.artifactOutputs()) {
                 if (artifacts.putIfAbsent(artifact.artifactId(), artifact) != null) {
                     throw new IllegalArgumentException("Duplicate artifact output ID from " + providerId
@@ -176,8 +234,7 @@ public final class GenerationPlanner {
         return result;
     }
 
-    private Map<String, VerifiedProviderPolicy> indexPolicies(
-            Collection<VerifiedProviderPolicy> verifiedPolicies) {
+    private Map<String, VerifiedProviderPolicy> indexPolicies(Collection<VerifiedProviderPolicy> verifiedPolicies) {
         Map<String, VerifiedProviderPolicy> result = new HashMap<>();
         for (VerifiedProviderPolicy policy : verifiedPolicies) {
             Objects.requireNonNull(policy, "verifiedPolicy");
@@ -194,8 +251,7 @@ public final class GenerationPlanner {
         for (PlannedOutput planned : providerPlan.outputs()) {
             List<OutputDeclaration> matches = policy.outputs().stream()
                     .filter(declaration -> GlobPattern.compile(declaration.pathPattern())
-                            .matches(planned.relativePath()))
-                    .toList();
+                            .matches(planned.relativePath())).toList();
             if (matches.isEmpty()) {
                 throw new IllegalArgumentException("Undeclared output path from " + providerId + ": "
                         + planned.relativePath());
@@ -214,50 +270,77 @@ public final class GenerationPlanner {
         }
     }
 
-    private List<String> topologicalOrder(Map<String, ProviderDescriptor> providers,
-                                          Map<String, ProviderPlan> plans) {
+    private List<GenerationNode> topologicalOrder(Map<String, ProviderDescriptor> providers,
+                                                  Map<String, ProviderPlan> plans,
+                                                  Map<String, ResolvedTemplatePack> packs) {
         Map<String, Integer> indegree = new HashMap<>();
         Map<String, Set<String>> dependents = new HashMap<>();
-        providers.keySet().forEach(id -> {
-            indegree.put(id, 0);
-            dependents.put(id, new TreeSet<>(ID_ORDER));
-        });
+        providers.keySet().forEach(id -> addNode(new GenerationNode(GenerationNode.Kind.PROVIDER, id),
+                indegree, dependents));
+        packs.keySet().forEach(id -> addNode(new GenerationNode(GenerationNode.Kind.TEMPLATE_PACK, id),
+                indegree, dependents));
 
         for (ProviderDescriptor descriptor : providers.values()) {
+            String dependent = nodeKey(GenerationNode.Kind.PROVIDER, descriptor.identity().id());
             for (String dependency : descriptor.requiredProviderIds()) {
-                addEdge(dependency, descriptor.identity().id(), indegree, dependents);
+                addEdge(nodeKey(GenerationNode.Kind.PROVIDER, dependency), dependent, indegree, dependents);
+            }
+            for (TemplatePackRequirement requirement : descriptor.templatePackRequirements()) {
+                addEdge(nodeKey(GenerationNode.Kind.TEMPLATE_PACK, requirement.id()), dependent, indegree, dependents);
+            }
+        }
+        for (ResolvedTemplatePack pack : packs.values()) {
+            String dependent = nodeKey(GenerationNode.Kind.TEMPLATE_PACK, pack.id());
+            for (TemplatePackRequirement requirement : pack.dependencies()) {
+                addEdge(nodeKey(GenerationNode.Kind.TEMPLATE_PACK, requirement.id()), dependent,
+                        indegree, dependents);
             }
         }
         for (String consumerId : new TreeSet<>(plans.keySet())) {
             for (ArtifactInput input : plans.get(consumerId).artifactInputs()) {
-                addEdge(input.producerProviderId(), consumerId, indegree, dependents);
+                addEdge(nodeKey(GenerationNode.Kind.PROVIDER, input.producerProviderId()),
+                        nodeKey(GenerationNode.Kind.PROVIDER, consumerId), indegree, dependents);
             }
         }
 
         PriorityQueue<String> ready = new PriorityQueue<>(ID_ORDER);
-        indegree.forEach((id, count) -> {
-            if (count == 0) {
-                ready.add(id);
-            }
-        });
-
-        List<String> ordered = new ArrayList<>(providers.size());
+        indegree.forEach((id, count) -> { if (count == 0) ready.add(id); });
+        List<GenerationNode> ordered = new ArrayList<>(indegree.size());
         while (!ready.isEmpty()) {
-            String id = ready.remove();
-            ordered.add(id);
-            for (String dependent : dependents.get(id)) {
+            String key = ready.remove();
+            ordered.add(parseNode(key));
+            for (String dependent : dependents.get(key)) {
                 int remaining = indegree.compute(dependent, (ignored, count) -> count - 1);
-                if (remaining == 0) {
-                    ready.add(dependent);
-                }
+                if (remaining == 0) ready.add(dependent);
             }
         }
-        if (ordered.size() != providers.size()) {
-            Set<String> cyclic = new TreeSet<>(providers.keySet());
-            cyclic.removeAll(ordered);
-            throw new IllegalArgumentException("Combined provider/artifact dependency cycle detected among: " + cyclic);
+        if (ordered.size() != indegree.size()) {
+            Set<String> cyclic = new TreeSet<>(indegree.keySet());
+            Set<String> resolved = new HashSet<>();
+            ordered.forEach(node -> resolved.add(nodeKey(node.kind(), node.id())));
+            cyclic.removeAll(resolved);
+            throw new IllegalArgumentException("Combined provider/template-pack/artifact dependency cycle: "
+                    + cyclic);
         }
         return List.copyOf(ordered);
+    }
+
+    private void addNode(GenerationNode node, Map<String, Integer> indegree,
+                         Map<String, Set<String>> dependents) {
+        String key = nodeKey(node.kind(), node.id());
+        indegree.put(key, 0);
+        dependents.put(key, new TreeSet<>(ID_ORDER));
+    }
+
+    private String nodeKey(GenerationNode.Kind kind, String id) {
+        return (kind == GenerationNode.Kind.PROVIDER ? "provider:" : "template:") + id;
+    }
+
+    private GenerationNode parseNode(String key) {
+        if (key.startsWith("provider:")) {
+            return new GenerationNode(GenerationNode.Kind.PROVIDER, key.substring("provider:".length()));
+        }
+        return new GenerationNode(GenerationNode.Kind.TEMPLATE_PACK, key.substring("template:".length()));
     }
 
     private void addEdge(String prerequisite, String dependent, Map<String, Integer> indegree,
@@ -268,6 +351,7 @@ public final class GenerationPlanner {
     }
 
     private void validateSingleTarget(List<String> orderedIds, Map<String, ProviderPlan> plansById) {
+        if (orderedIds.isEmpty()) return;
         String selectedTarget = plansById.get(orderedIds.get(0)).targetId();
         for (String providerId : orderedIds) {
             String target = plansById.get(providerId).targetId();
