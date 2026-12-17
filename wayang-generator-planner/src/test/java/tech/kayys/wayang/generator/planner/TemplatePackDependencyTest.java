@@ -1,6 +1,7 @@
 package tech.kayys.wayang.generator.planner;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -105,8 +106,8 @@ class TemplatePackDependencyTest {
         assertTrue(TemplatePackVersionRange.matches("1.0.0-alpha.2", "1.0.0-alpha.2"));
         assertTrue(TemplatePackVersionRange.matches("1.0.0 || 2.0.0", "2.0.0"));
         assertTrue(TemplatePackVersionRange.matches("^1.0.0-alpha.1", "1.0.0-alpha.2"));
-        assertTrue(!TemplatePackVersionRange.matches("^1.0.0", "1.1.0-alpha.1"));
-        assertTrue(!TemplatePackVersionRange.matches("*", "1.0.0-alpha.1"));
+        assertFalse(TemplatePackVersionRange.matches("^1.0.0", "1.1.0-alpha.1"));
+        assertFalse(TemplatePackVersionRange.matches("*", "1.0.0-alpha.1"));
     }
 
     private ProviderDescriptor provider(String id, List<TemplatePackRequirement> requirements) {
