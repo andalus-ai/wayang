@@ -482,3 +482,13 @@ Preserve the audited boundaries:
 - Combine provider, artifact and template-pack dependencies into one deterministic DAG. Template packs precede dependent packs and providers. Reject missing dependencies and cycles; do not let collection order select versions.
 - The planner's SemVer range evaluator supports exact versions, `*`, caret, tilde, comparator conjunctions and `||` alternatives. Unsupported syntax must fail closed; do not silently approximate ranges accepted by the broader manifest schema.
 - Preserve exact template-pack version/digest pins in the resulting plan and future source-project lock. Do not reuse production component or release artifact lockfiles. No provider execution or staging is enabled by this planner increment.
+
+
+## Source-generation lock safety
+
+- Keep `wayang.lock.yaml` (the portable source-generation lock) separate from production release locks, runtime component locks and Maven artifact locks. Do not repurpose or silently migrate those formats.
+- A source-generation lock pins exact provider/template package versions and SHA-256 digests, model snapshot digest, target selection and dependency order. It is reproducibility input, not proof of package authenticity or authorization.
+- Resolve and authenticate package bytes and publisher provenance independently before execution; never trust a lock's digest or provenance reference without verifying the referenced bytes/attestation.
+- Lock repository identifiers are logical configuration keys, not URLs or credentials. Never persist credentials, tokens, secret values, machine-specific paths or local absolute paths in a lock. Provider configuration is represented by a digest, not copied secret-bearing configuration.
+- Reject unsupported lock versions, unknown schema fields, duplicate identities, missing dependency nodes and dependency orders that place consumers before prerequisites. Lock updates require explicit regeneration and review.
+- The current Java lock model computes a canonical SHA-256 over normalized fields; serialization/parsing and filesystem application remain separate host responsibilities.
