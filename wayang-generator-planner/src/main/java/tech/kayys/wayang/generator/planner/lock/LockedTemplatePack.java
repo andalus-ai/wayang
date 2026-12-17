@@ -12,7 +12,7 @@ public record LockedTemplatePack(String id, String version, String packageDigest
         LockedProvider.version(version);
         LockedProvider.digest(packageDigest, "packageDigest");
         LockedProvider.require(publisherId, "publisherId");
-        LockedProvider.require(provenanceRef, "provenanceRef");
+        LockedProvider.provenanceReference(provenanceRef);
         LockedProvider.identifier(repositoryId, "repositoryId");
         Objects.requireNonNull(dependencies, "dependencies");
         dependencies = dependencies.stream().peek(v -> LockedProvider.require(v, "dependencies"))
