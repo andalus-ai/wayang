@@ -144,6 +144,20 @@ public final class GenerationPlanner {
                 }
             }
         }
+        Set<String> reachablePacks = new HashSet<>();
+        for (ProviderDescriptor provider : providers.values()) {
+            for (TemplatePackRequirement requirement : provider.templatePackRequirements()) {
+                if (packs.containsKey(requirement.id())) {
+                    collectTemplatePackDependencies(requirement.id(), packs, reachablePacks);
+                }
+            }
+        }
+        Set<String> unusedPacks = new TreeSet<>(packs.keySet());
+        unusedPacks.removeAll(reachablePacks);
+        if (!unusedPacks.isEmpty()) {
+            throw new IllegalArgumentException("Resolved template packs are not required by any selected provider: "
+                    + unusedPacks);
+        }
         for (String packId : new TreeSet<>(packs.keySet())) {
             ResolvedTemplatePack pack = packs.get(packId);
             for (TemplatePackRequirement requirement : pack.dependencies()) {
@@ -158,6 +172,17 @@ public final class GenerationPlanner {
                             + "@" + selected.version() + " does not satisfy " + packId
                             + " range " + requirement.versionRange());
                 }
+            }
+        }
+    }
+
+    private void collectTemplatePackDependencies(String packId, Map<String, ResolvedTemplatePack> packs,
+                                                 Set<String> reachable) {
+        if (!reachable.add(packId)) return;
+        ResolvedTemplatePack pack = packs.get(packId);
+        for (TemplatePackRequirement requirement : pack.dependencies()) {
+            if (packs.containsKey(requirement.id())) {
+                collectTemplatePackDependencies(requirement.id(), packs, reachable);
             }
         }
     }
