@@ -8,6 +8,9 @@ public record PackageCoordinate(PackageKind kind, String id, String version, Str
     public PackageCoordinate {
         Objects.requireNonNull(kind, "kind");
         require(id, "id");
+        if (!id.matches("[a-z][a-z0-9]*(\\.[a-z][a-z0-9-]*)+")) {
+            throw new IllegalArgumentException("id must be a reverse-domain identifier");
+        }
         require(version, "version");
         if (!version.matches("(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?(\\+[0-9A-Za-z.-]+)?")) {
             throw new IllegalArgumentException("version must be SemVer");
@@ -22,6 +25,16 @@ public record PackageCoordinate(PackageKind kind, String id, String version, Str
             throw new IllegalArgumentException("provenanceRef must be an opaque attestation identifier");
         }
         require(repositoryId, "repositoryId");
+        if (!repositoryId.matches("[a-z][a-z0-9]*(\\.[a-z][a-z0-9-]*)+")) {
+            throw new IllegalArgumentException("repositoryId must be a reverse-domain identifier");
+        }
+        String prerelease = version.split("-", 2).length == 2
+                ? version.split("-", 2)[1].split("\\+", 2)[0] : "";
+        for (String part : prerelease.split("\\.", -1)) {
+            if (part.matches("[0-9]+") && part.length() > 1 && part.startsWith("0")) {
+                throw new IllegalArgumentException("Numeric prerelease identifiers must not contain leading zeroes");
+            }
+        }
     }
 
     private static void require(String value, String field) {
