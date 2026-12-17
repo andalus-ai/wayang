@@ -11,13 +11,13 @@ public record LockedProvider(String id, String version, String providerApi,
                              List<String> providerDependencies,
                              List<String> templatePackDependencies) {
     public LockedProvider {
-        require(id, "id");
-        require(version, "version");
+        identifier(id, "id");
+        version(version);
         require(providerApi, "providerApi");
         digest(packageDigest, "packageDigest");
         require(publisherId, "publisherId");
         require(provenanceRef, "provenanceRef");
-        require(repositoryId, "repositoryId");
+        identifier(repositoryId, "repositoryId");
         if (configurationDigest != null) digest(configurationDigest, "configurationDigest");
         providerDependencies = sortedUnique(providerDependencies, "providerDependencies");
         templatePackDependencies = sortedUnique(templatePackDependencies, "templatePackDependencies");
@@ -34,6 +34,26 @@ public record LockedProvider(String id, String version, String providerApi,
     static void require(String value, String field) {
         Objects.requireNonNull(value, field);
         if (value.isBlank()) throw new IllegalArgumentException(field + " must not be blank");
+    }
+
+    static void identifier(String value, String field) {
+        require(value, field);
+        if (!value.matches("[a-z][a-z0-9]*(\\\\.[a-z][a-z0-9-]*)+")) {
+            throw new IllegalArgumentException(field + " must be a reverse-domain identifier");
+        }
+    }
+
+    static void version(String value) {
+        require(value, "version");
+        if (!value.matches("(0|[1-9][0-9]*)\\\\.(0|[1-9][0-9]*)\\\\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?(\\\\+[0-9A-Za-z.-]+)?")) {
+            throw new IllegalArgumentException("version must be SemVer");
+        }
+        String prerelease = value.split("-", 2).length == 2 ? value.split("-", 2)[1].split("\\\\+", 2)[0] : "";
+        for (String part : prerelease.split("\\\\.", -1)) {
+            if (part.matches("[0-9]+") && part.length() > 1 && part.startsWith("0")) {
+                throw new IllegalArgumentException("Numeric prerelease identifiers must not contain leading zeroes");
+            }
+        }
     }
 
     static void digest(String value, String field) {
