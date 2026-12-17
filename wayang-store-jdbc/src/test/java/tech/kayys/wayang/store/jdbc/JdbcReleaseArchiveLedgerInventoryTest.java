@@ -110,7 +110,7 @@ class JdbcReleaseArchiveLedgerInventoryTest {
                 "8".repeat(64), digest, null, "7".repeat(64), null, null, null,
                 "test-user", Instant.parse("2026-12-07T00:00:00Z"));
         new JdbcReleaseRecordStore(dataSource).save(record, List.of());
-        String ownerId = "tenant-evidence\\nproject-evidence\\n" + releaseId;
+        String ownerId = "tenant-evidence\nproject-evidence\n" + releaseId;
         try (var connection = dataSource.getConnection();
                 PreparedStatement event = connection.prepareStatement("""
                         INSERT INTO wayang_release_archive_owner_release
