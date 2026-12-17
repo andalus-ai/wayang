@@ -33,7 +33,7 @@ class JdbcReleaseArchiveLedgerInventoryTest {
         assertTrue(object.referenceCount() >= 1);
         var reference = snapshot.references().stream()
                 .filter(item -> item.ownerType().equals("release") && item.ownerId()
-                        .equals("tenant-inventory\\nproject-inventory\\n" + releaseId))
+                        .equals("tenant-inventory\nproject-inventory\n" + releaseId))
                 .findFirst().orElseThrow();
         assertTrue(reference.ownerCheckSupported());
         assertTrue(reference.ownerExists());
@@ -52,7 +52,7 @@ class JdbcReleaseArchiveLedgerInventoryTest {
         var afterDelete = inventory.scan(100, 100);
         var orphan = afterDelete.references().stream()
                 .filter(item -> item.ownerType().equals("release") && item.ownerId()
-                        .equals("tenant-inventory\\nproject-inventory\\n" + releaseId))
+                        .equals("tenant-inventory\nproject-inventory\n" + releaseId))
                 .findFirst().orElseThrow();
         assertTrue(orphan.ownerCheckSupported());
         assertFalse(orphan.ownerExists());
@@ -84,7 +84,7 @@ class JdbcReleaseArchiveLedgerInventoryTest {
             object.setString(1, referencedDigest);
             object.setLong(2, Instant.parse("2026-12-07T00:00:00Z").toEpochMilli());
             object.executeUpdate();
-            reference.setString(1, "tenant-digest\\nproject-digest\\n" + releaseId);
+            reference.setString(1, "tenant-digest\nproject-digest\n" + releaseId);
             reference.setString(2, referencedDigest);
             reference.setLong(3, Instant.parse("2026-12-07T00:00:00Z").toEpochMilli());
             reference.executeUpdate();
