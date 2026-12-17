@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://wayang.io/schemas/source-generation-lock/v1alpha1/schema.json",
+  "title": "Wayang Source Generation Lock",
+  "description": "Portable exact resolution lock for source generation; not a production release lock or authenticity proof.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["lockVersion", "projectId", "model", "targets", "providers", "templatePacks", "dependencyOrder", "lockDigest"],
+  "properties": {
+    "lockVersion": { "const": 1 },
+    "projectId": { "type": "string", "minLength": 1, "maxLength": 256 },
+    "model": {
+      "type": "object", "additionalProperties": false,
+      "required": ["apiVersion", "snapshotDigest"],
+      "properties": {
+        "apiVersion": { "type": "string", "minLength": 1 },
+        "snapshotDigest": { "$ref": "#/$defs/digest" }
+      }
+    },
+    "targets": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/identifier" } },
+    "providers": {
+      "type": "array", "items": { "$ref": "#/$defs/provider" }
+    },
+    "templatePacks": {
+      "type": "array", "items": { "$ref": "#/$defs/templatePack" }
+    },
+    "dependencyOrder": {
+      "type": "array", "items": { "$ref": "#/$defs/dependencyNode" }
+    },
+    "lockDigest": { "$ref": "#/$defs/digest" }
+  },
+  "$defs": {
+    "identifier": { "type": "string", "pattern": "^[a-z][a-z0-9]*(\\.[a-z][a-z0-9-]*)+$" },
+    "digest": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" },
+    "version": { "type": "string", "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?(\\+[0-9A-Za-z.-]+)?$" },
+    "provider": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "version", "providerApi", "packageDigest", "publisherId", "provenanceRef", "repositoryId", "providerDependencies", "templatePackDependencies"],
+      "properties": {
+        "id": { "$ref": "#/$defs/identifier" },
+        "version": { "$ref": "#/$defs/version" },
+        "providerApi": { "type": "string", "minLength": 1 },
+        "packageDigest": { "$ref": "#/$defs/digest" },
+        "publisherId": { "type": "string", "minLength": 1 },
+        "provenanceRef": { "type": "string", "minLength": 1 },
+        "repositoryId": { "$ref": "#/$defs/identifier" },
+        "configurationDigest": { "$ref": "#/$defs/digest" },
+        "providerDependencies": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/identifier" } },
+        "templatePackDependencies": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/identifier" } }
+      }
+    },
+    "templatePack": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "version", "packageDigest", "publisherId", "provenanceRef", "repositoryId", "dependencies"],
+      "properties": {
+        "id": { "$ref": "#/$defs/identifier" },
+        "version": { "$ref": "#/$defs/version" },
+        "packageDigest": { "$ref": "#/$defs/digest" },
+        "publisherId": { "type": "string", "minLength": 1 },
+        "provenanceRef": { "type": "string", "minLength": 1 },
+        "repositoryId": { "$ref": "#/$defs/identifier" },
+        "dependencies": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/identifier" } }
+      }
+    },
+    "dependencyNode": {
+      "type": "object", "additionalProperties": false,
+      "required": ["kind", "id"],
+      "properties": {
+        "kind": { "enum": ["PROVIDER", "TEMPLATE_PACK"] },
+        "id": { "$ref": "#/$defs/identifier" }
+      }
+    }
+  }
+}
