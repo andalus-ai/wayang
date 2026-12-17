@@ -214,7 +214,8 @@ public final class GenerationPlanner {
         }
     }
 
-    private List<String> topologicalOrder(Map<String, ProviderDescriptor> providers,\n                                          Map<String, ProviderPlan> plans) {
+    private List<String> topologicalOrder(Map<String, ProviderDescriptor> providers,
+                                          Map<String, ProviderPlan> plans) {
         Map<String, Integer> indegree = new HashMap<>();
         Map<String, Set<String>> dependents = new HashMap<>();
         providers.keySet().forEach(id -> {
