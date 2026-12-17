@@ -73,5 +73,11 @@ final class SemanticVersion implements Comparable<SemanticVersion> {
     int major() { return major; }
     int minor() { return minor; }
     int patch() { return patch; }
+    boolean hasPrerelease() { return !prerelease.isEmpty(); }
+
+    boolean sameCore(SemanticVersion other) {
+        return major == other.major && minor == other.minor && patch == other.patch;
+    }
+
     String original() { return original; }
 }
