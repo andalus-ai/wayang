@@ -79,3 +79,8 @@ Provider implementations may publish `GeneratorProvider` using Java `ServiceLoad
 ## Conformance expectations
 
 The module tests currently cover immutable byte/collection boundaries, provider identity syntax, duplicate model/output identifiers, unsafe relative paths and consistency between success flags and error diagnostics. Future host/provider contract tests must additionally cover manifest identity mismatch, unsupported API/model/target, plan allowlist violations, undeclared/duplicate writes, digest mismatch, cancellation, resource exhaustion, provider failure cleanup, deterministic outputs and validation failures.
+
+
+## Intermediate artifact references
+
+The provider plan can expose `ArtifactOutput` declarations that bind a stable plan-local artifact ID and kind to one concrete `PlannedOutput` path. `ArtifactInput` names the exact producer provider ID, artifact ID and expected kind. The planner verifies the producer is selected and declared as a required provider dependency, checks the artifact kind and backing file, and adds the producer-to-consumer edge to the combined dependency DAG. These references do not grant filesystem access or bypass the manifest output allowlist. Existing four-argument `ProviderPlan` construction remains source-compatible and creates an empty artifact input/output list.

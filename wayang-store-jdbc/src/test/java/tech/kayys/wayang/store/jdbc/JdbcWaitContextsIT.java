@@ -62,6 +62,38 @@ class JdbcWaitContextsIT {
     }
 
     @Test
+    void aTimeLimitSurvivesAStoreRecreationAndOnlyDueLimitsAreExpired() {
+        contexts.put("due", new WaitContexts.Context("a", 1, Map.of(), Map.of(), 1_000L));
+        contexts.put("exactly-now", new WaitContexts.Context("b", 1, Map.of(), Map.of(), 2_000L));
+        contexts.put("later", new WaitContexts.Context("c", 1, Map.of(), Map.of(), 9_000L));
+        contexts.put("no-limit", new WaitContexts.Context("d", 1, Map.of(), Map.of()));
+
+        JdbcWaitContexts second = new JdbcWaitContexts(
+                new JdbcWaitRegistryIT.DriverManagerDataSource(System.getenv("WAYANG_TEST_JDBC_URL")));
+        assertEquals(Long.valueOf(9_000L), second.find("later").orElseThrow().expiresAtMillis());
+        assertEquals(null, second.find("no-limit").orElseThrow().expiresAtMillis());
+        assertEquals(java.util.List.of("due", "exactly-now"), second.expiredTokens(2_000L), "a limit equal to now is due, oldest first");
+        assertEquals(java.util.List.of(), second.expiredTokens(500L));
+
+        second.remove("due");
+        assertEquals(java.util.List.of("exactly-now"), second.expiredTokens(2_000L));
+        contexts.put("exactly-now", new WaitContexts.Context("b", 2, Map.of(), Map.of(), 5_000L));
+        assertEquals(java.util.List.of(), second.expiredTokens(2_000L), "replacing a context replaces its limit");
+    }
+
+    @Test
+    void aTableCreatedBeforeLimitsExistedGetsTheColumnFromTheSchemaScript() throws Exception {
+        var dataSource = new JdbcWaitRegistryIT.DriverManagerDataSource(System.getenv("WAYANG_TEST_JDBC_URL"));
+        try (Connection c = dataSource.getConnection(); Statement st = c.createStatement()) {
+            st.execute("DROP INDEX IF EXISTS wayang_wait_context_expires");
+            st.execute("ALTER TABLE wayang_wait_context DROP COLUMN IF EXISTS expires_ms");
+        }
+        JdbcSchema.apply(dataSource);
+        new JdbcWaitContexts(dataSource).put("t", new WaitContexts.Context("a", 1, Map.of(), Map.of(), 1L));
+        assertEquals(java.util.List.of("t"), new JdbcWaitContexts(dataSource).expiredTokens(1L));
+    }
+
+    @Test
     void replacementAndRemovalAreVisibleAcrossInstances() {
         contexts.put("token-1", new WaitContexts.Context("review", 1, Map.of(), Map.of()));
         JdbcWaitContexts second = new JdbcWaitContexts(

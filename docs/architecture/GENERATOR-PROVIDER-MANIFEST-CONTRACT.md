@@ -14,15 +14,17 @@ A manifest uses `apiVersion: wayang.io/generator/v1alpha1` and `kind: GeneratorP
 
 ## Dependencies and lock boundary
 
-Provider dependencies and template-pack dependencies are declared as ranges in the manifest. Resolution must produce exact versions and content digests in the proposed source-project generation lock (`wayang.lock.yaml`). Do not add provider/template binaries to the existing production component lock or release artifact lock. A template pack is a separate package with its own identity, version, digest and compatibility declaration.
+Provider dependencies and template-pack dependencies are declared as ranges in the manifest. Resolution must produce exact versions and content digests in the proposed source-project generation lock (`wayang.lock.yaml`). The planner currently evaluates exact SemVer, `*`, caret, tilde, comparator conjunctions and `||` alternatives; unsupported range syntax must fail closed until the resolver and planner share a broader tested grammar. Do not add provider/template binaries to the existing production component lock or release artifact lock. A template pack is a separate package with its own identity, version, digest and compatibility declaration.
 
-The manifest does not authorize network downloads. Resolution is a separate trusted operation; package bytes must be obtained from configured repositories or local caches, then digest/signature verified before execution.
+The manifest does not authorize network downloads. Resolution is a separate trusted operation; package bytes must be obtained from configured repositories or local caches, then digest/signature verified before execution. A selected template pack is represented to the planner by its exact ID/version/digest and its resolved dependency requirements. The planner checks dependency closure, version-range compatibility and deterministic order, but it does not verify package bytes or signatures. Optional missing template-pack dependencies may be omitted; if an optional pack is selected, it must satisfy the declared range.
 
 ## Configuration and outputs
 
 The configuration schema is a package-relative JSON file. The host must reject absolute paths, traversal, symlink escape and digest mismatch; it must not fetch a remote schema URI. Provider-specific configuration is validated against that schema before planning. Credentials and secret values are forbidden; configuration may contain opaque secret references only where the host contract explicitly supports them.
 
-Each output declaration is an allowlist of relative path patterns, artifact kind, ownership and reconciliation strategy. `generated` outputs are provider-owned but still subject to prior-baseline comparison; `shared` outputs require a supported merge strategy. Unknown files remain developer-owned. A declared pattern is not permission to delete a directory or overwrite untracked files.
+Each output declaration is an allowlist of relative path patterns, artifact kind, ownership and reconciliation strategy. The host's portable glob syntax is deliberately small: `*` matches zero or more characters within one path segment; `?` matches one character within one segment; `**` matches across path segments; and `{a,b}` matches one of the comma-separated alternatives. A `**/` prefix may match zero or more directory segments. Braces cannot nest and alternatives cannot be empty. Matching is case-sensitive, while collision detection is case-insensitive for portability.
+
+The concrete planned path must match exactly one declaration and its artifact kind, ownership and reconciliation values must match that declaration exactly. No match or multiple matches is rejected. `generated` outputs are provider-owned but still subject to prior-baseline comparison; `shared` outputs require a supported merge strategy. Unknown files remain developer-owned. A declared pattern is not permission to delete a directory or overwrite untracked files.
 
 ## Trust and execution
 

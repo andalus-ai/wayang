@@ -458,3 +458,27 @@ Preserve the audited boundaries:
 - Keep proposed source-project generator/template pins separate from component-lock, project-dependency-graph and release artifact locks.
 - Check wayang-core, but do not add a generator SPI there until a stable contract has a demonstrated second product consumer. Core's plugin author API documents are proposed and are not a generator contract.
 - Reuse existing golden release, generated-source compilation, smoke, lock and digest tests as regression evidence; do not claim they verify a general provider system.
+
+
+## Generator planning boundary
+
+- Keep `wayang-generator-spi` limited to provider-facing contracts; deterministic orchestration belongs in `wayang-generator-planner`.
+- The planner accepts already-verified provider descriptors, provider plans and typed manifest policies. The host must validate the manifest, authenticate package provenance and resolve exact versions before constructing those inputs; the planner does not prove signatures or parse manifests.
+- Every selected provider must have exactly one matching policy. Enforce target allowlists and exact-one output declaration matching, including artifact kind, ownership and reconciliation.
+- Provider dependency order must be deterministic and independent of collection/registry discovery order. Missing dependencies, multiple selected versions, cycles, mismatched plans and output path collisions fail closed.
+- Treat output paths case-insensitively for portability across common developer filesystems. Cross-provider output collisions are rejected; no implicit last-writer-wins or implicit merge.
+- Planning is pure and performs no filesystem writes. Do not claim staging isolation, resource enforcement, execution, reconciliation or atomic apply until those host capabilities are separately implemented and tested.
+
+
+## Generator artifact dependency graph
+
+- A provider plan may declare named intermediate artifact outputs only when each output is backed by one of that provider's concrete planned file outputs and the artifact kind matches exactly.
+- Artifact inputs must reference an exact selected producer provider ID, artifact ID and expected artifact kind. The producer must also appear in the consumer's declared required-provider dependency set; do not infer undeclared provider dependencies from plan payloads.
+- Reject missing producers/artifacts, self-consumption, duplicate artifact IDs or inputs, unbacked artifact paths and artifact-kind mismatches before any provider execution.
+- Combine explicit artifact edges with required-provider edges in one deterministic topological sort. Deduplicate identical edges and reject combined cycles; do not use collection order or last-writer-wins.
+- Artifact IDs are plan-local references, not paths, permissions, package identities or proof of artifact provenance. The trusted host remains responsible for verifying package/manifest identity and for supplying only authenticated, compatible plans.
+- Template-pack requirements carry version ranges; resolve them to one exact selected version per pack ID before planning. Include transitive pack dependencies, enforce every required range, allow an absent optional pack only, reject an incompatible present optional pack and reject unreferenced resolved packs.
+- Supply `ResolvedTemplatePack` only after the trusted resolver has verified package provenance and actual content bytes against the canonical SHA-256 digest. The planner checks digest syntax and dependency compatibility; it does not authenticate packages or hash bytes.
+- Combine provider, artifact and template-pack dependencies into one deterministic DAG. Template packs precede dependent packs and providers. Reject missing dependencies and cycles; do not let collection order select versions.
+- The planner's SemVer range evaluator supports exact versions, `*`, caret, tilde, comparator conjunctions and `||` alternatives. Unsupported syntax must fail closed; do not silently approximate ranges accepted by the broader manifest schema.
+- Preserve exact template-pack version/digest pins in the resulting plan and future source-project lock. Do not reuse production component or release artifact lockfiles. No provider execution or staging is enabled by this planner increment.
