@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wayang_studio/features/components/component_catalog_screen.dart';
+import 'package:wayang_studio/features/components/component_catalog_entry.dart';
 
 ComponentCatalogEntry c(String id, String name, String category, {String desc = '', List<String> caps = const []}) =>
     ComponentCatalogEntry.fromJson({'id': id, 'displayName': name, 'category': category, 'description': desc, 'capabilities': caps});
