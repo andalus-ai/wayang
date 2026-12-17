@@ -9,14 +9,18 @@ final class TemplatePackVersionRange {
 
     static boolean matches(String range, String version) {
         SemanticVersion candidate = SemanticVersion.parse(version);
-        for (String alternative : range.split("\\|\\|", -1)) {
+        boolean matched = false;
+        for (String alternative : range.split("\\\\|\\\\|", -1)) {
             String expression = alternative.trim();
-            if (candidate.hasPrerelease() && !permitsPrerelease(expression, candidate)) continue;
-            if (matchesConjunction(expression, candidate)) return true;
+            // Parse every alternative even after an earlier match. Otherwise malformed
+            // trailing clauses (for example "1.0.0 ||") are silently accepted.
+            boolean expressionMatches = matchesConjunction(expression, candidate);
+            boolean prereleaseAllowed = !candidate.hasPrerelease()
+                    || permitsPrerelease(expression, candidate);
+            matched |= expressionMatches && prereleaseAllowed;
         }
-        return false;
+        return matched;
     }
-
     private static boolean permitsPrerelease(String expression, SemanticVersion candidate) {
         if (expression.equals("*") || expression.equalsIgnoreCase("x")) return false;
         if (expression.startsWith("^") || expression.startsWith("~")) {
