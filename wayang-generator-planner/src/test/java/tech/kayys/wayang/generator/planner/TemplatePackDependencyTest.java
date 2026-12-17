@@ -66,6 +66,19 @@ class TemplatePackDependencyTest {
     }
 
     @Test
+    void rejectsDuplicateSelectedPackVersionsAndUnsupportedRangeSyntax() {
+        var provider = provider("wayang.backend",
+                List.of(new TemplatePackRequirement("wayang.templates.base", "*")));
+        var first = pack("wayang.templates.base", "1.0.0", DIGEST_A, List.of());
+        var second = pack("wayang.templates.base", "2.0.0", DIGEST_B, List.of());
+        assertThrows(IllegalArgumentException.class,
+                () -> planner.plan(List.of(provider), List.of(plan("wayang.backend")), policies("wayang.backend"),
+                        List.of(first, second)));
+        assertThrows(IllegalArgumentException.class,
+                () -> TemplatePackVersionRange.matches("1.x", "1.2.0"));
+    }
+
+    @Test
     void rejectsUnreferencedResolvedTemplatePacks() {
         var provider = provider("wayang.backend", List.of());
         var unused = pack("wayang.templates.unused", "1.0.0", DIGEST_A, List.of());
