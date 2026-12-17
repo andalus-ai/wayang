@@ -95,9 +95,13 @@ class FileSystemVerifiedPackageStoreTest {
         store.store(receipt, new ByteArrayInputStream(bytes));
 
         Path object = storeRoot.resolve("sha256").resolve(receipt.verifiedDigest().substring("sha256:".length()));
-        Files.setPosixFilePermissions(object, java.util.Set.of(
-                java.nio.file.attribute.PosixFilePermission.OWNER_READ,
-                java.nio.file.attribute.PosixFilePermission.OWNER_WRITE));
+        try {
+            Files.setPosixFilePermissions(object, java.util.Set.of(
+                    java.nio.file.attribute.PosixFilePermission.OWNER_READ,
+                    java.nio.file.attribute.PosixFilePermission.OWNER_WRITE));
+        } catch (UnsupportedOperationException unsupported) {
+            return;
+        }
         Files.writeString(object, "tampered", StandardCharsets.UTF_8);
 
         assertThrows(PackageStoreException.class, () -> store.openSnapshot(receipt));
