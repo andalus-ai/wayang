@@ -50,6 +50,19 @@ class TemplatePackDependencyTest {
     }
 
     @Test
+    void rejectsConflictingRangesAcrossSelectedProviders() {
+        var backend = provider("wayang.backend",
+                List.of(new TemplatePackRequirement("wayang.templates.base", "^1.0.0")));
+        var frontend = provider("wayang.frontend",
+                List.of(new TemplatePackRequirement("wayang.templates.base", "^2.0.0")));
+        var selected = pack("wayang.templates.base", "1.5.0", DIGEST_A, List.of());
+        assertThrows(IllegalArgumentException.class,
+                () -> planner.plan(List.of(backend, frontend),
+                        List.of(plan("wayang.backend"), plan("wayang.frontend")),
+                        policies("wayang.backend", "wayang.frontend"), List.of(selected)));
+    }
+
+    @Test
     void rejectsMissingPackTransitiveDependencyAndVersionConflict() {
         var provider = provider("wayang.backend",
                 List.of(new TemplatePackRequirement("wayang.templates.parent", "1.0.0")));
