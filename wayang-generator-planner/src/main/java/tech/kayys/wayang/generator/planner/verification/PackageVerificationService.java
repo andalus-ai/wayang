@@ -98,6 +98,9 @@ public final class PackageVerificationService {
             if (result == null || !result.verified()) {
                 throw new PackageVerificationException("Package provenance was not verified");
             }
+            if (!actualDigest.equals(result.subjectDigest()) || size != result.subjectSizeBytes()) {
+                throw new PackageVerificationException("Verified provenance subject does not match the package bytes");
+            }
             if (!expected.publisherId().equals(result.publisherId())) {
                 throw new PackageVerificationException("Verified publisher does not match the source-generation lock");
             }
