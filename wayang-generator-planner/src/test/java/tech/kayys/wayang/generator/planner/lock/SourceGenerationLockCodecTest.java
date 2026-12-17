@@ -21,6 +21,8 @@ class SourceGenerationLockCodecTest {
         assertEquals(yaml, codec.write(codec.read(yaml)));
         assertEquals(lock, codec.read(yaml));
         assertTrue(yaml.startsWith("lockVersion: 1"));
+        assertFalse(yaml.contains("&id"));
+        assertFalse(yaml.contains("*id"));
         assertTrue(yaml.contains("id: wayang.other"));
     }
 
@@ -43,9 +45,9 @@ class SourceGenerationLockCodecTest {
 
     @Test
     void rejectsNonIntegerVersionAndExplicitNullOptionalFields() {
-        assertThrows(IllegalArgumentException.class, () -> codec.read("lockVersion: 1.0\\n"));
+        assertThrows(IllegalArgumentException.class, () -> codec.read("lockVersion: 1.0\n"));
         String yaml = codec.write(sample()).replace("repositoryId: repo.community",
-                "repositoryId: repo.community\\n    configurationDigest: null");
+                "repositoryId: repo.community\n    configurationDigest: null");
         assertThrows(IllegalArgumentException.class, () -> codec.read(yaml));
     }
 
@@ -70,6 +72,7 @@ class SourceGenerationLockCodecTest {
         return SourceGenerationLock.seal("orders", "wayang.io/v1alpha1", DIGEST_A,
                 List.of("standalone"), List.of(secondProvider, provider), List.of(pack),
                 List.of(new DependencyNode(DependencyNode.Kind.TEMPLATE_PACK, "wayang.templates.java"),
-                        new DependencyNode(DependencyNode.Kind.PROVIDER, "wayang.quarkus")));
+                        new DependencyNode(DependencyNode.Kind.PROVIDER, "wayang.quarkus"),
+                        new DependencyNode(DependencyNode.Kind.PROVIDER, "wayang.other")));
     }
 }
