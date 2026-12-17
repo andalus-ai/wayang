@@ -145,6 +145,6 @@ The wayang-generator-host Maven module is a pure Java 21 module depending on way
 
 - VerifiedPackageStore and FileSystemVerifiedPackageStore: bounded streaming, SHA-256 and byte-count verification, content-addressed storage, atomic publication, symlink checks and owner-only POSIX permissions where supported.
 - VerifiedPackageSnapshot: a private temporary copy rehashed from the stored object, exposed as a one-shot stream and deleted on close.
-- Unit tests for valid round-trip, digest mismatch, size mismatch, configured byte ceiling and symbolic-link root rejection where supported.
+- Unit tests for valid round-trip, digest mismatch, size mismatch, streaming byte ceiling (including a misleading receipt), non-progressing input streams, caller stream ownership, stored-object mutation detection and symbolic-link root rejection where supported.
 
 This does not verify provenance itself: the receipt must come from the trusted WPF-004D verification pipeline. The filesystem store is not a security sandbox, and POSIX read-only permissions are not a substitute for a read-only sandbox mount. The module does not launch providers, implement a wire protocol, extract archives, stage generated outputs, or enforce OS/container isolation. The module is not marked complete until its Maven tests run and the later sandbox conformance gate passes.
