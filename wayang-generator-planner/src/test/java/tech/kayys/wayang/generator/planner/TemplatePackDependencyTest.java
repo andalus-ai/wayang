@@ -109,6 +109,10 @@ class TemplatePackDependencyTest {
         var result = planner.plan(List.of(provider), List.of(plan("wayang.backend")), policies("wayang.backend"),
                 List.of());
         assertTrue(result.templatePacksInOrder().isEmpty());
+        var incompatibleOptional = pack("wayang.templates.optional", "2.0.0", DIGEST_A, List.of());
+        assertThrows(IllegalArgumentException.class,
+                () -> planner.plan(List.of(provider), List.of(plan("wayang.backend")), policies("wayang.backend"),
+                        List.of(incompatibleOptional)));
         assertThrows(IllegalArgumentException.class,
                 () -> pack("wayang.templates.bad", "1.0.0", "sha256:not-a-digest", List.of()));
     }
