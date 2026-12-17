@@ -4,7 +4,6 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
-import java.util.concurrent.atomic.AtomicReference;
 
 import jakarta.enterprise.context.ApplicationScoped;
 
@@ -17,34 +16,31 @@ import jakarta.enterprise.context.ApplicationScoped;
  */
 @ApplicationScoped
 public class RuntimeManagementCredentialRejectionGuard {
-    private final AtomicReference<String> rejectedFingerprint = new AtomicReference<>();
+    private String rejectedFingerprint;
 
     /**
      * Returns {@code true} when this credential has already been rejected. Observing a different
      * credential clears the previous rejection and permits the new credential to be tried.
      */
-    public boolean isRejected(String registrationToken) {
+    public synchronized boolean isRejected(String registrationToken) {
         if (registrationToken == null || registrationToken.isBlank()) {
             return false;
         }
 
         String candidate = fingerprint(registrationToken);
-        String rejected = rejectedFingerprint.get();
-        if (candidate.equals(rejected)) {
+        if (candidate.equals(rejectedFingerprint)) {
             return true;
         }
-        if (rejected != null) {
-            rejectedFingerprint.compareAndSet(rejected, null);
-        }
+        rejectedFingerprint = null;
         return false;
     }
 
     /** Records a credential rejection without retaining the bearer token. */
-    public void reject(String registrationToken) {
+    public synchronized void reject(String registrationToken) {
         if (registrationToken == null || registrationToken.isBlank()) {
             return;
         }
-        rejectedFingerprint.set(fingerprint(registrationToken));
+        rejectedFingerprint = fingerprint(registrationToken);
     }
 
     private static String fingerprint(String token) {
