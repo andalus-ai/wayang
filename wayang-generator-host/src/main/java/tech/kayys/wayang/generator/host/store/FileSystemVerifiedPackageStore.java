@@ -30,6 +30,9 @@ public final class FileSystemVerifiedPackageStore implements VerifiedPackageStor
             Set.of(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE);
     private static final Set<PosixFilePermission> READ_ONLY_FILE =
             Set.of(PosixFilePermission.OWNER_READ);
+    private static final Set<PosixFilePermission> PRIVATE_DIRECTORY =
+            Set.of(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE,
+                    PosixFilePermission.OWNER_EXECUTE);
 
     private final Path root;
     private final long maxPackageBytes;
@@ -39,8 +42,8 @@ public final class FileSystemVerifiedPackageStore implements VerifiedPackageStor
         if (root == null) throw new NullPointerException("root");
         if (maxPackageBytes <= 0) throw new IllegalArgumentException("maxPackageBytes must be positive");
         Path absolute = root.toAbsolutePath().normalize();
-        if (Files.exists(absolute, LinkOption.NOFOLLOW_LINKS)
-                && Files.isSymbolicLink(absolute)) {
+        boolean rootExisted = Files.exists(absolute, LinkOption.NOFOLLOW_LINKS);
+        if (rootExisted && Files.isSymbolicLink(absolute)) {
             throw new IOException("Package store root must not be a symbolic link");
         }
         Files.createDirectories(absolute);
@@ -48,8 +51,11 @@ public final class FileSystemVerifiedPackageStore implements VerifiedPackageStor
             throw new IOException("Package store root must be a directory");
         }
         this.root = absolute.toRealPath(LinkOption.NOFOLLOW_LINKS);
-        setPermissions(this.root, Set.of(PosixFilePermission.OWNER_READ,
-                PosixFilePermission.OWNER_WRITE, PosixFilePermission.OWNER_EXECUTE));
+        if (rootExisted) {
+            requirePrivateDirectory(this.root);
+        } else {
+            setPermissions(this.root, PRIVATE_DIRECTORY);
+        }
         this.maxPackageBytes = maxPackageBytes;
         for (int i = 0; i < digestLocks.length; i++) digestLocks[i] = new Object();
     }
@@ -126,12 +132,16 @@ public final class FileSystemVerifiedPackageStore implements VerifiedPackageStor
     private Path packagePath(String digest) throws IOException {
         Path directory = root.resolve("sha256").normalize();
         if (!directory.startsWith(root)) throw new PackageStoreException("Invalid package path");
+        boolean existed = Files.exists(directory, LinkOption.NOFOLLOW_LINKS);
         Files.createDirectories(directory);
         if (Files.isSymbolicLink(directory)) {
             throw new PackageStoreException("Package digest directory must not be a symbolic link");
         }
-        setPermissions(directory, Set.of(PosixFilePermission.OWNER_READ,
-                PosixFilePermission.OWNER_WRITE, PosixFilePermission.OWNER_EXECUTE));
+        if (existed) {
+            requirePrivateDirectory(directory);
+        } else {
+            setPermissions(directory, PRIVATE_DIRECTORY);
+        }
         Path target = directory.resolve(digest).normalize();
         if (!target.getParent().equals(directory)) throw new PackageStoreException("Invalid package digest path");
         return target;
@@ -212,6 +222,22 @@ public final class FileSystemVerifiedPackageStore implements VerifiedPackageStor
     private static void rejectSymbolicLink(Path path) throws PackageStoreException {
         if (Files.isSymbolicLink(path)) {
             throw new PackageStoreException("Package store paths must not be symbolic links");
+        }
+    }
+
+    private static void requirePrivateDirectory(Path path) throws IOException {
+        try {
+            Set<PosixFilePermission> permissions = Files.getPosixFilePermissions(path, LinkOption.NOFOLLOW_LINKS);
+            if (permissions.contains(PosixFilePermission.GROUP_READ)
+                    || permissions.contains(PosixFilePermission.GROUP_WRITE)
+                    || permissions.contains(PosixFilePermission.GROUP_EXECUTE)
+                    || permissions.contains(PosixFilePermission.OTHERS_READ)
+                    || permissions.contains(PosixFilePermission.OTHERS_WRITE)
+                    || permissions.contains(PosixFilePermission.OTHERS_EXECUTE)) {
+                throw new IOException("Existing package store directory is accessible to group or others");
+            }
+        } catch (UnsupportedOperationException ignored) {
+            // Non-POSIX ACLs must be secured by the operator.
         }
     }
 
