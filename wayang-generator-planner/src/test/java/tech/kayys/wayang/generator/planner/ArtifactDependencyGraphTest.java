@@ -62,7 +62,8 @@ class ArtifactDependencyGraphTest {
                 () -> planner.plan(List.of(producer, consumer), List.of(producerPlan, wrongKind),
                         policies("wayang.producer", "wayang.consumer")));
 
-        var unbackedOutput = plan("wayang.producer", List.of(),
+        var unbackedOutput = new ProviderPlan(new ProviderIdentity("wayang.producer", "1.0.0"),
+                "service", new byte[0], List.of(), List.of(),
                 List.of(new ArtifactOutput("schema", "json-schema", "missing.json")));
         assertThrows(IllegalArgumentException.class,
                 () -> planner.plan(List.of(producer), List.of(unbackedOutput), policies("wayang.producer")));
