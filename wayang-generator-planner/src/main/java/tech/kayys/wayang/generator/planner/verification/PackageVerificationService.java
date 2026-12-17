@@ -72,8 +72,6 @@ public final class PackageVerificationService {
             }
             InputStream content = artifact.content();
             if (content == null) throw new PackageVerificationException("Resolved package has no content stream");
-            String actualDigest;
-            long size;
             MessageDigest digest;
             try {
                 digest = MessageDigest.getInstance("SHA-256");
