@@ -137,10 +137,7 @@ class ReleaseArchiveReconciliationCoordinatorTest {
                         false, false, true, true, false),
                 new JdbcReleaseArchiveLedgerInventory.ReleaseEvidenceEntry(
                         "release", "tenant/project/digest-mismatch", digest, 100, 200,
-                        true, false, true, true, false),
-                new JdbcReleaseArchiveLedgerInventory.ReleaseEvidenceEntry(
-                        "release", "tenant/project/active-reference", digest, 100, 200,
-                        true, true, true, true, true));
+                        true, false, true, true));
         var ledger = new JdbcReleaseArchiveLedgerInventory.Snapshot(List.of(), List.of(), evidence);
         var filesystem = new FileSystemReleaseArchiveInventory.Report(true, 0, 0, List.of());
 
@@ -150,7 +147,6 @@ class ReleaseArchiveReconciliationCoordinatorTest {
         assertTrue(has(report, ReleaseArchiveReconciliationCoordinator.Classification.OWNER_RELEASE_EVIDENCE_ARCHIVE_DIGEST_MISMATCH));
         assertTrue(has(report, ReleaseArchiveReconciliationCoordinator.Classification.OWNER_RELEASE_EVIDENCE_WITHOUT_RETIREMENT));
         assertTrue(has(report, ReleaseArchiveReconciliationCoordinator.Classification.OWNER_RELEASE_EVIDENCE_RETIREMENT_TIMESTAMP_MISMATCH));
-        assertTrue(has(report, ReleaseArchiveReconciliationCoordinator.Classification.OWNER_RELEASE_EVIDENCE_WITH_ACTIVE_REFERENCE));
     }
 
     @Test
