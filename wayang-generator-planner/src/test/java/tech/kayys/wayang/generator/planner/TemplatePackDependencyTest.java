@@ -78,6 +78,10 @@ class TemplatePackDependencyTest {
                 () -> TemplatePackVersionRange.matches("1.x", "1.2.0"));
         assertThrows(IllegalArgumentException.class,
                 () -> TemplatePackVersionRange.matches("1.0.0 ||", "1.0.0"));
+        assertThrows(IllegalArgumentException.class,
+                () -> SemanticVersion.parse("1.0.0-alpha."));
+        assertThrows(IllegalArgumentException.class,
+                () -> SemanticVersion.parse("1.0.0+build..meta"));
     }
 
     @Test
