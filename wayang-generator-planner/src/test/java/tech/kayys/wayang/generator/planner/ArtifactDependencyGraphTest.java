@@ -18,7 +18,7 @@ class ArtifactDependencyGraphTest {
 
     @Test
     void ordersArtifactProducerBeforeConsumerEvenWhenIdsSortInOppositeOrder() {
-        var consumer = descriptor("wayang.a-consumer", Set.of());
+        var consumer = descriptor("wayang.a-consumer", Set.of("wayang.z-producer"));
         var producer = descriptor("wayang.z-producer", Set.of());
         var producerPlan = plan("wayang.z-producer",
                 List.of(), List.of(new ArtifactOutput("openapi", "api-contract", "contracts/openapi.yaml")));
@@ -52,7 +52,7 @@ class ArtifactDependencyGraphTest {
     @Test
     void rejectsArtifactKindMismatchAndInvalidOutputBinding() {
         var producer = descriptor("wayang.producer", Set.of());
-        var consumer = descriptor("wayang.consumer", Set.of());
+        var consumer = descriptor("wayang.consumer", Set.of("wayang.producer"));
         var wrongKind = plan("wayang.consumer",
                 List.of(new ArtifactInput("wayang.producer", "schema", "yaml-document")), List.of());
         var producerPlan = plan("wayang.producer", List.of(),
@@ -70,7 +70,7 @@ class ArtifactDependencyGraphTest {
     @Test
     void detectsCyclesAcrossProviderAndArtifactEdges() {
         var producer = descriptor("wayang.producer", Set.of("wayang.consumer"));
-        var consumer = descriptor("wayang.consumer", Set.of());
+        var consumer = descriptor("wayang.consumer", Set.of("wayang.producer"));
         var producerPlan = plan("wayang.producer", List.of(),
                 List.of(new ArtifactOutput("bundle", "source-bundle", "bundle/source.zip")));
         var consumerPlan = plan("wayang.consumer",
