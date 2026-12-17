@@ -7,7 +7,7 @@
 Apply `wayang-store-jdbc/src/main/resources/wayang/schema-wait-registry.sql` to the shared PostgreSQL database. The schema now includes:
 
 - `wayang_wait`: pending wait tickets.
-- `wayang_wait_context`: the continuation data required to complete a parked node.
+- `wayang_wait_context`: the continuation data required to complete a parked node, and its time limit (`expires_ms`, epoch milliseconds, null = none). The column is added with `ADD COLUMN IF NOT EXISTS`, so applying the script upgrades a table created before limits existed.
 - `wayang_wait_context_guard`: a singleton row used to serialize global capacity checks.
 - `wayang_buffered_message`: messages delivered before a matching wait exists.
 
@@ -30,6 +30,10 @@ Pass `registry` to the Wayang components and pass `contexts` to `WayangRuntime.u
 The default global limit is 10,000 contexts and the maximum serialized context is 1,000,000 characters. The constructor accepts a smaller or larger positive context-count limit where the deployment needs a different bound. Oversized contexts are rejected; values are never truncated.
 
 A context contains node configuration and workflow variables. Treat the table, database backups, replication stream, and diagnostic exports as sensitive run data. Apply database encryption/access controls and tenant-scoped access at the application boundary. The table is keyed by the opaque wait token; it is not an authorization boundary.
+
+## Time limits
+
+A node with a `timeout` gives its wait that limit in `native` mode (see `DEPLOYMENT-MODES.md`): the engine fails the node when it passes, and Wayang's periodic sweep asks `expiredTokens(now)` for the contexts whose limit is due and drops their tickets. `JdbcWaitContexts` answers from `expires_ms` (oldest first, at most 1,000 per call, so a long outage is worked off over several sweeps). Without the column the store would report nothing as expired and a timed-out wait would keep its ticket.
 
 ## Recovery and cleanup
 

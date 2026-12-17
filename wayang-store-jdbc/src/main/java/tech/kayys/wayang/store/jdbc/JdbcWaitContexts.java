@@ -55,10 +55,11 @@ public final class JdbcWaitContexts implements WaitContexts {
         inTransaction(c -> {
             lockCapacity(c);
             try (PreparedStatement update = c.prepareStatement(
-                    "UPDATE wayang_wait_context SET context_json = ?, updated_ms = ? WHERE token = ?")) {
+                    "UPDATE wayang_wait_context SET context_json = ?, updated_ms = ?, expires_ms = ? WHERE token = ?")) {
                 update.setString(1, json);
                 update.setLong(2, System.currentTimeMillis());
-                update.setString(3, token);
+                setExpiry(update, 3, context.expiresAtMillis());
+                update.setString(4, token);
                 if (update.executeUpdate() == 1) {
                     return null;
                 }
@@ -71,10 +72,11 @@ public final class JdbcWaitContexts implements WaitContexts {
                 }
             }
             try (PreparedStatement insert = c.prepareStatement(
-                    "INSERT INTO wayang_wait_context (token, context_json, updated_ms) VALUES (?, ?, ?)")) {
+                    "INSERT INTO wayang_wait_context (token, context_json, updated_ms, expires_ms) VALUES (?, ?, ?, ?)")) {
                 insert.setString(1, token);
                 insert.setString(2, json);
                 insert.setLong(3, System.currentTimeMillis());
+                setExpiry(insert, 4, context.expiresAtMillis());
                 insert.executeUpdate();
             }
             return null;
@@ -84,16 +86,49 @@ public final class JdbcWaitContexts implements WaitContexts {
     @Override
     public Optional<Context> find(String token) {
         try (Connection c = dataSource.getConnection();
-                PreparedStatement ps = c.prepareStatement("SELECT context_json FROM wayang_wait_context WHERE token = ?")) {
+                PreparedStatement ps = c.prepareStatement("SELECT context_json, expires_ms FROM wayang_wait_context WHERE token = ?")) {
             ps.setString(1, token);
             try (ResultSet rs = ps.executeQuery()) {
-                return rs.next() ? Optional.of(fromJson(rs.getString(1))) : Optional.empty();
+                if (!rs.next()) {
+                    return Optional.empty();
+                }
+                long expires = rs.getLong(2);
+                return Optional.of(fromJson(rs.getString(1), rs.wasNull() ? null : expires));
             }
         } catch (SQLException | RuntimeException e) {
             if (e instanceof IllegalStateException ise) {
                 throw ise;
             }
             throw new IllegalStateException("Wait context lookup failed", e);
+        }
+    }
+
+    /** At most this many due tokens per call; the next sweep takes the rest. */
+    static final int EXPIRED_BATCH = 1_000;
+
+    @Override
+    public List<String> expiredTokens(long nowMillis) {
+        try (Connection c = dataSource.getConnection();
+                PreparedStatement ps = c.prepareStatement("SELECT token FROM wayang_wait_context WHERE expires_ms IS NOT NULL AND expires_ms <= ? "
+                        + "ORDER BY expires_ms, token LIMIT " + EXPIRED_BATCH)) {
+            ps.setLong(1, nowMillis);
+            try (ResultSet rs = ps.executeQuery()) {
+                List<String> due = new ArrayList<>();
+                while (rs.next()) {
+                    due.add(rs.getString(1));
+                }
+                return due;
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException("Wait context expiry lookup failed", e);
+        }
+    }
+
+    private static void setExpiry(PreparedStatement ps, int index, Long expiresAtMillis) throws SQLException {
+        if (expiresAtMillis == null) {
+            ps.setNull(index, java.sql.Types.BIGINT);
+        } else {
+            ps.setLong(index, expiresAtMillis);
         }
     }
 
@@ -130,7 +165,7 @@ public final class JdbcWaitContexts implements WaitContexts {
     }
 
     @SuppressWarnings("unchecked")
-    private static Context fromJson(String json) {
+    private static Context fromJson(String json, Long expiresAtMillis) {
         try {
             Object parsed = Json.read(json);
             if (!(parsed instanceof Map<?, ?> map)
@@ -141,7 +176,7 @@ public final class JdbcWaitContexts implements WaitContexts {
                 throw new IllegalStateException("Stored wait context has an invalid shape");
             }
             return new Context(nodeId, attempt.intValue(), normalizeMap((Map<String, Object>) configuration),
-                    normalizeMap((Map<String, Object>) vars));
+                    normalizeMap((Map<String, Object>) vars), expiresAtMillis);
         } catch (RuntimeException e) {
             throw new IllegalStateException("Stored wait context cannot be read", e);
         }
