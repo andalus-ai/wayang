@@ -68,7 +68,7 @@ The planner module now contains a small, transport-neutral verification boundary
 - PackageVerificationService.coordinates(lock) derives exact provider/template-pack coordinates in the lock's validated dependency order.
 - PackageArtifactResolver resolves only the requested coordinate through host-configured logical repository IDs. A lock never supplies a URL or credential.
 - PackageVerificationService checks resolver-returned coordinate and repository identity, streams bytes through SHA-256 under a configured maximum byte count, and compares the actual digest to the lock.
-- PackageProvenanceVerifier is a separate injected trust-policy boundary. It receives the exact coordinate, verified digest and byte count; its result must affirm the locked publisher and opaque attestation reference and identify the verifier and trust policy.
+- PackageProvenanceVerifier is a separate injected trust-policy boundary. It receives the exact coordinate, verified digest and byte count; its result must echo that exact subject digest and size, affirm the locked publisher and opaque attestation reference, and identify the verifier and trust policy.
 - VerificationReceipt is immutable evidence of that verification pass.
 
 The service fails closed on absent artifacts/streams, coordinate or repository mismatch, digest mismatch, size overflow, provenance rejection or identity mismatch. Artifact and stream resources are closed on success and failure.
