@@ -15,8 +15,6 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ConcurrentMap;
 
 /**
  * Content-addressed package store using bounded streaming, private temporary files,
@@ -35,7 +33,7 @@ public final class FileSystemVerifiedPackageStore implements VerifiedPackageStor
 
     private final Path root;
     private final long maxPackageBytes;
-    private final ConcurrentMap<String, Object> digestLocks = new ConcurrentHashMap<>();
+    private final Object[] digestLocks = new Object[256];
 
     public FileSystemVerifiedPackageStore(Path root, long maxPackageBytes) throws IOException {
         if (root == null) throw new NullPointerException("root");
@@ -50,7 +48,10 @@ public final class FileSystemVerifiedPackageStore implements VerifiedPackageStor
             throw new IOException("Package store root must be a directory");
         }
         this.root = absolute.toRealPath(LinkOption.NOFOLLOW_LINKS);
+        setPermissions(this.root, Set.of(PosixFilePermission.OWNER_READ,
+                PosixFilePermission.OWNER_WRITE, PosixFilePermission.OWNER_EXECUTE));
         this.maxPackageBytes = maxPackageBytes;
+        for (int i = 0; i < digestLocks.length; i++) digestLocks[i] = new Object();
     }
 
     @Override
@@ -62,7 +63,7 @@ public final class FileSystemVerifiedPackageStore implements VerifiedPackageStor
         }
 
         String digest = digestHex(receipt.verifiedDigest());
-        Object lock = digestLocks.computeIfAbsent(digest, ignored -> new Object());
+        Object lock = digestLocks[Math.floorMod(digest.hashCode(), digestLocks.length)];
         synchronized (lock) {
             Path target = packagePath(digest);
             rejectSymbolicLink(target);
@@ -129,6 +130,8 @@ public final class FileSystemVerifiedPackageStore implements VerifiedPackageStor
         if (Files.isSymbolicLink(directory)) {
             throw new PackageStoreException("Package digest directory must not be a symbolic link");
         }
+        setPermissions(directory, Set.of(PosixFilePermission.OWNER_READ,
+                PosixFilePermission.OWNER_WRITE, PosixFilePermission.OWNER_EXECUTE));
         Path target = directory.resolve(digest).normalize();
         if (!target.getParent().equals(directory)) throw new PackageStoreException("Invalid package digest path");
         return target;
@@ -152,10 +155,10 @@ public final class FileSystemVerifiedPackageStore implements VerifiedPackageStor
             int read;
             while ((read = input.read(buffer)) != -1) {
                 if (read == 0) continue;
-                count = Math.addExact(count, read);
-                if (count > maxPackageBytes) {
+                if (count > maxPackageBytes - read) {
                     throw new PackageStoreException("Package exceeds configured streaming byte limit");
                 }
+                count += read;
                 digest.update(buffer, 0, read);
                 output.write(buffer, 0, read);
             }
@@ -172,10 +175,10 @@ public final class FileSystemVerifiedPackageStore implements VerifiedPackageStor
         int read;
         while ((read = input.read(buffer)) != -1) {
             if (read == 0) continue;
-            count = Math.addExact(count, read);
-            if (count > maxPackageBytes) {
+            if (count > maxPackageBytes - read) {
                 throw new PackageStoreException("Stored package exceeds configured streaming byte limit");
             }
+            count += read;
             digest.update(buffer, 0, read);
         }
         return new HashResult("sha256:" + HexFormat.of().formatHex(digest.digest()), count);
@@ -228,10 +231,6 @@ public final class FileSystemVerifiedPackageStore implements VerifiedPackageStor
         } catch (NoSuchAlgorithmException impossible) {
             throw new IllegalStateException("SHA-256 is required by the Java platform", impossible);
         }
-    }
-
-    private static HashResult hashOnly(InputStream input, long ignored) throws IOException {
-        return null;
     }
 
     private record HashResult(String digest, long sizeBytes) {
