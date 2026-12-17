@@ -413,3 +413,72 @@ Before changing Studio mode composition, cross-mode capability reuse, or mode-co
 - A configured trust file is loaded once at startup and any invalid/missing file fails closed.
 - Keep private signing keys outside Wayang; mount public trust files read-only.
 - Do not enable Agent Package artifact GC scheduling until publication call sites, crash recovery, and storage/catalog concurrency contracts are verified.
+
+
+## Source projects and generator providers (WPF-001–WPF-004)
+
+Before changing portable source-project descriptors, canonical application composition, generated-file ownership, code generation, template packs or project round-tripping, read:
+- docs/architecture/STUDIO-AUTHORING-TO-GENERATED-APPLICATIONS.md
+- docs/architecture/GENERATOR-PROVIDER-AND-TEMPLATE-ARCHITECTURE.md
+- docs/architecture/README.md for document authority and module ownership.
+
+Preserve these boundaries:
+- wayang.yaml is the portable source-project descriptor; wayang.workspace remains an import/export bundle; the release manifest remains the immutable production artifact contract. Do not conflate or replace them.
+- The canonical application model composes domain-native documents; do not replace Agent/BPMN/DMN/EIP or future domain semantics with a lossy universal graph.
+- Generated application source must remain ordinary, editable source and build/run without Studio, Console, a generator registry or marketplace.
+- Studio reopening/discovery is optional and compatibility-aware. Opening is non-destructive; synchronization/regeneration requires explicit preview and approval.
+- Apply WPF-003 source ownership and three-way reconciliation. Unknown files default to developer-owned; never overwrite or delete custom, external or untracked files silently.
+- Generator providers translate canonical model snapshots; template packs are separate independently versioned content. Neither is a Studio mode, plugin runtime, deployment target or WAYANG_PROFILE.
+- Use deterministic provider dependency plans and declared output ownership. Generate only in isolated staging; reject undeclared writes, path traversal, output collisions and unsupported model constructs.
+- Extend existing wayang-publish, extension registry, provenance and component/artifact lock pipeline. Do not add a parallel compiler, provider registry or lockfile without a source-backed gap analysis.
+- Keep the initial Java generator SPI in the Wayang-owned `wayang-generator-spi` module. Do not reuse `WayangExtension`, runtime `PluginManifest`, or add it to Core without a second real product consumer.
+- Keep the SPI free of Quarkus, transport, persistence, Studio and technology-generator dependencies. The verified manifest remains authoritative; runtime identity and plans must be checked against it by the future host.
+- Providers receive immutable model/configuration snapshots, read-only content-addressed artifact access, a host-controlled staging output sink and cooperative cancellation only; never expose project-root paths or secret resolution.
+- Treat the GeneratorProvider v1alpha1 schema as a proposed build-time contract, not the runtime Plugin v1 manifest. Keep it Wayang-owned until a second product consumer exists.
+- Resolve provider/template ranges to exact versions and digests in the proposed source-project generation lock, never the production component/artifact locks.
+- Treat manifest permissions as requests only; enforce host policy, staging-only writes, deny-by-default network, reference-only secrets and bounded resources.
+- Verify provider publisher/signature, digest, compatibility, dependencies and least-privilege permissions before execution. Network is denied by default; generation receives secret references, never resolved values.
+- Mark WPF-001–WPF-004 architecture as proposed until implementation and tests prove otherwise. Update docs/ROADMAP.md only with evidence; generated-source compilation is not proof of real deployment or runtime integration.
+
+
+## Generator-provider source audit
+
+Before implementing a generator-provider manifest, SPI, template pack, planner or source-project lock, read:
+- docs/architecture/GENERATOR-PROVIDER-AND-TEMPLATE-ARCHITECTURE.md
+- docs/architecture/GENERATOR-PROVIDER-SEAM-AUDIT.md
+- docs/architecture/GENERATOR-PROVIDER-MANIFEST-CONTRACT.md
+- docs/architecture/GENERATOR-PROVIDER-JAVA-SPI.md
+- docs/architecture/EXTENSION-RELEASE-CONTRACT-AUDIT.md
+
+Preserve the audited boundaries:
+- Publisher currently compiles a published ReleaseBundle to STANDALONE, SERVICE or GAMELAN. Do not claim it is already a general source-project generator.
+- Runtime PluginManifest/PluginRegistry and ServiceLoader capability-pack providers describe runtime extensions/metadata, not code generators. Do not reuse them as a generator registry or mutate their v1 wire contract for WPF.
+- ReleaseTemplates/TemplateEngine are a constrained release-template renderer. Preserve bounded map/list data, strict rendering, path validation and the existing override allowlist.
+- Runtime Profile/WAYANG_PROFILE is feature selection, not generator selection or deployment topology.
+- Keep proposed source-project generator/template pins separate from component-lock, project-dependency-graph and release artifact locks.
+- Check wayang-core, but do not add a generator SPI there until a stable contract has a demonstrated second product consumer. Core's plugin author API documents are proposed and are not a generator contract.
+- Reuse existing golden release, generated-source compilation, smoke, lock and digest tests as regression evidence; do not claim they verify a general provider system.
+
+
+## Generator planning boundary
+
+- Keep `wayang-generator-spi` limited to provider-facing contracts; deterministic orchestration belongs in `wayang-generator-planner`.
+- The planner accepts already-verified provider descriptors, provider plans and typed manifest policies. The host must validate the manifest, authenticate package provenance and resolve exact versions before constructing those inputs; the planner does not prove signatures or parse manifests.
+- Every selected provider must have exactly one matching policy. Enforce target allowlists and exact-one output declaration matching, including artifact kind, ownership and reconciliation.
+- Provider dependency order must be deterministic and independent of collection/registry discovery order. Missing dependencies, multiple selected versions, cycles, mismatched plans and output path collisions fail closed.
+- Treat output paths case-insensitively for portability across common developer filesystems. Cross-provider output collisions are rejected; no implicit last-writer-wins or implicit merge.
+- Planning is pure and performs no filesystem writes. Do not claim staging isolation, resource enforcement, execution, reconciliation or atomic apply until those host capabilities are separately implemented and tested.
+
+
+## Generator artifact dependency graph
+
+- A provider plan may declare named intermediate artifact outputs only when each output is backed by one of that provider's concrete planned file outputs and the artifact kind matches exactly.
+- Artifact inputs must reference an exact selected producer provider ID, artifact ID and expected artifact kind. The producer must also appear in the consumer's declared required-provider dependency set; do not infer undeclared provider dependencies from plan payloads.
+- Reject missing producers/artifacts, self-consumption, duplicate artifact IDs or inputs, unbacked artifact paths and artifact-kind mismatches before any provider execution.
+- Combine explicit artifact edges with required-provider edges in one deterministic topological sort. Deduplicate identical edges and reject combined cycles; do not use collection order or last-writer-wins.
+- Artifact IDs are plan-local references, not paths, permissions, package identities or proof of artifact provenance. The trusted host remains responsible for verifying package/manifest identity and for supplying only authenticated, compatible plans.
+- Template-pack requirements carry version ranges; resolve them to one exact selected version per pack ID before planning. Include transitive pack dependencies, enforce every required range, allow an absent optional pack only, reject an incompatible present optional pack and reject unreferenced resolved packs.
+- Supply `ResolvedTemplatePack` only after the trusted resolver has verified package provenance and actual content bytes against the canonical SHA-256 digest. The planner checks digest syntax and dependency compatibility; it does not authenticate packages or hash bytes.
+- Combine provider, artifact and template-pack dependencies into one deterministic DAG. Template packs precede dependent packs and providers. Reject missing dependencies and cycles; do not let collection order select versions.
+- The planner's SemVer range evaluator supports exact versions, `*`, caret, tilde, comparator conjunctions and `||` alternatives. Unsupported syntax must fail closed; do not silently approximate ranges accepted by the broader manifest schema.
+- Preserve exact template-pack version/digest pins in the resulting plan and future source-project lock. Do not reuse production component or release artifact lockfiles. No provider execution or staging is enabled by this planner increment.

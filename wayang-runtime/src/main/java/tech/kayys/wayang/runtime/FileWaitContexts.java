@@ -93,6 +93,17 @@ public final class FileWaitContexts implements WaitContexts {
         }
     }
 
+    @Override
+    public synchronized List<String> expiredTokens(long nowMillis) {
+        List<String> due = new ArrayList<>();
+        byToken.forEach((token, c) -> {
+            if (c.expiresAtMillis() != null && c.expiresAtMillis() <= nowMillis) {
+                due.add(token);
+            }
+        });
+        return due;
+    }
+
     public synchronized int size() {
         return byToken.size();
     }
@@ -112,6 +123,9 @@ public final class FileWaitContexts implements WaitContexts {
         m.put("attempt", c.attempt());
         m.put("nodeConfiguration", c.nodeConfiguration());
         m.put("vars", c.vars());
+        if (c.expiresAtMillis() != null) {
+            m.put("expiresAtMillis", c.expiresAtMillis()); // absent for a wait with no limit, and in files written before limits existed
+        }
         return m;
     }
 
@@ -146,7 +160,8 @@ public final class FileWaitContexts implements WaitContexts {
             for (Object o : (List<Object>) doc.get("contexts")) {
                 Map<String, Object> m = (Map<String, Object>) o;
                 byToken.put((String) m.get("token"), new Context((String) m.get("nodeId"), ((Number) m.get("attempt")).intValue(),
-                        (Map<String, Object>) normalize(m.get("nodeConfiguration")), (Map<String, Object>) normalize(m.get("vars"))));
+                        (Map<String, Object>) normalize(m.get("nodeConfiguration")), (Map<String, Object>) normalize(m.get("vars")),
+                        m.get("expiresAtMillis") instanceof Number e ? e.longValue() : null));
             }
         } catch (IllegalStateException e) {
             throw e;

@@ -83,6 +83,29 @@ class NativeWaitsTest {
     }
 
     @Test
+    void aWaitWhoseTimeLimitRanOutLosesItsTicketAndTheOthersKeepTheirs() {
+        var registry = new WaitRegistry.InMemory();
+        var contexts = new WaitContexts.InMemory();
+        var runner = runnerOver(registry);
+        PlanNode node = reviewNode();
+        Map<String, Object> vars = Map.of("who", "Ana");
+        var waits = new NativeWaits(registry, contexts, new Recording(), () -> runner);
+        String limited = ((NodeOutcome.Waiting) runner.run("run-1", node, vars, 1)).ticket().token();
+        waits.park(limited, new WaitContexts.Context("review", 1, node.toConfiguration(), vars, 1_000L));
+        String unlimited = ((NodeOutcome.Waiting) runner.run("run-2", node, vars, 1)).ticket().token();
+        waits.park(unlimited, new WaitContexts.Context("review", 1, node.toConfiguration(), vars));
+
+        assertEquals(0, waits.purgeExpired(999L), "not due yet");
+        assertEquals(1, waits.purgeExpired(1_000L));
+
+        assertFalse(registry.find(limited).isPresent(), "nobody can finish a wait the engine has timed out");
+        assertFalse(contexts.find(limited).isPresent());
+        assertTrue(registry.find(unlimited).isPresent());
+        assertTrue(contexts.find(unlimited).isPresent());
+        assertEquals(0, waits.purgeExpired(Long.MAX_VALUE), "a wait with no limit never expires");
+    }
+
+    @Test
     void completingAWaitTellsTheEngineOnceAndForgetsTheTicket() {
         var registry = new WaitRegistry.InMemory();
         var contexts = new WaitContexts.InMemory();

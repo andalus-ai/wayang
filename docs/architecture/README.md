@@ -8,6 +8,10 @@
 |---|---|---|
 | Product shape, Studio modes and domain ownership | [Multi-Mode Platform Architecture](../MULTI-MODE-ARCHITECTURE.md) | One Wayang product, modes, domain semantics, platform layers and ownership boundaries |
 | Studio design-time to generated application lifecycle | [Studio Authoring to Generated Applications](STUDIO-AUTHORING-TO-GENERATED-APPLICATIONS.md) | Full Studio authoring environment, portable source project, publish/compile boundary, runtime independence and target deployment choices |
+| Generator providers and template packs | [Generator Provider and Template Architecture](GENERATOR-PROVIDER-AND-TEMPLATE-ARCHITECTURE.md) | Provider SPI, template separation, multi-provider planning, staging, reproducibility, trust and generated-source independence |
+| Generator provider implementation audit | [Generator Provider Existing-Seam Audit](GENERATOR-PROVIDER-SEAM-AUDIT.md) | Actual publish, runtime extension, Core plugin and lock contracts; reuse decisions and remaining generator-specific gaps |
+| Generator provider manifest | [GeneratorProvider Manifest Contract](GENERATOR-PROVIDER-MANIFEST-CONTRACT.md) | Proposed Wayang-specific manifest envelope, compatibility, dependencies, outputs, permissions, resource bounds and conformance fixtures |
+| Generator provider Java SPI | [Generator Provider Java SPI](GENERATOR-PROVIDER-JAVA-SPI.md) | Initial Java provider lifecycle API, immutable model/request contracts, staging capabilities and host-enforced conformance rules |\n| Generator provider planner | [Deterministic Generator Planning](GENERATOR-PLANNER.md) | Pure deterministic provider dependency ordering, descriptor/plan matching and cross-provider output collision rejection |
 | Plugin, contribution and package composition | [Extension Platform and Marketplace](EXTENSION-PLATFORM-AND-MARKETPLACE.md) | Plugin identity, discovery, trust, activation, marketplace and lifecycle |
 | Atomic/composite composition and production release topology | [Composable Plugins and Production Release Architecture](COMPOSABLE-PLUGINS-AND-RELEASE-TOPOLOGIES.md) | Atomic and composite plugins, contribution/artifact shapes, dependency closure, monolith/services/workers and future cloud-native deployment |
 | Flutter Studio contribution model | [Studio Capability Manifest](STUDIO-CAPABILITY-MANIFEST.md) | Studio realms, palettes, editors, inspectors, declarative and compiled UI contributions |
@@ -25,6 +29,7 @@
 
 - **Studio UX, modes, low-code authoring, domain editors:** read Multi-Mode Platform Architecture, Studio Authoring to Generated Applications, and Studio Capability Manifest.
 - **Source projects, publish/compile, release artifacts or deployment targets:** read Studio Authoring to Generated Applications and From Design to Release. For dependency changes, also read Extension and Release Contract Audit and Release Artifact Resolution.
+- **Code generation, generator providers or templates:** read Generator Provider and Template Architecture plus Studio Authoring to Generated Applications; reuse the existing publish, extension, lock and reconciliation seams. Read Generator Provider Existing-Seam Audit, GeneratorProvider Manifest Contract and Generator Provider Java SPI before adding or changing a manifest, registry, SPI or lock.
 - **Plugins, connectors, atomic/composite reuse, package dependencies or marketplace:** read Extension Platform and Marketplace, Composable Plugins and Production Release Architecture, and the implementation audit.
 - **Flutter contribution loading:** read Studio Capability Manifest and Composable Plugins and Production Release Architecture.
 - **DMN editor persistence or host integration:** read DMN Plugin Repository Boundary and Business Automation Mode Architecture.

@@ -113,3 +113,55 @@ import does not mutate the editor. Confirming a valid preview appends the
 entire imported batch through `DmnController.appendRules`, which records one
 undo step. Export serializes the current editor buffer and asks the host to
 save the generated XLSX bytes.
+
+
+## Excel worksheet inspection and column mapping
+
+The DMN-owned Excel codec exposes a read-only workbook inspection result with
+non-empty worksheet names, header labels, and data-row counts. Import callers
+may select a worksheet explicitly; when no worksheet is supplied, the existing
+first-non-empty-sheet behavior is preserved.
+
+The import options also support explicit source-column indexes keyed by stable
+DMN column IDs, plus an optional note-column index. This supports renamed and
+reordered spreadsheet headers without coupling the codec to Flutter widgets or
+Studio file APIs. Empty mappings retain case-insensitive automatic header
+matching. Duplicate matching headers are rejected rather than silently taking
+the first occurrence, and explicit mappings reject out-of-range or reused
+source columns before any rules are created.
+
+The codec remains responsible only for inspection, parsing, and mapping.
+A future UI slice can consume the inspection model to render worksheet and
+column selectors while preserving the existing preview, validation, and
+single-undo-step apply flow.
+
+
+## Excel import mapping experience
+
+The DMN plugin's import flow inspects the selected workbook before parsing rules.
+The mapping dialog is a separate UI module: it lets users choose a worksheet
+and map spreadsheet columns to stable DMN input/output column IDs, with an
+optional annotation column. Unique matching headers are preselected, while
+ambiguous or renamed headers can be mapped explicitly. A source column can be
+left unmapped; the codec then applies the normal DMN input/output defaults.
+
+The dialog returns `DmnExcelImportOptions` and does not mutate the decision
+table. The editor passes those options to the plugin-owned codec, validates the
+candidate table, and shows the existing import preview before appending rules
+as one undoable operation. Studio continues to own only platform file picking
+and saving through the file-transfer port.
+
+
+## Excel duplicate-aware import policy
+
+Before applying an Excel import, the editor compares each imported row with
+existing rules and earlier rows in the workbook. Duplicate identity is the
+ordered input/output expression tuple after trimming surrounding whitespace;
+rule IDs and annotations are not part of the comparison. The first new
+workbook occurrence is retained, while later repetitions and matches already
+present in the table are identified in the preview.
+
+The default import policy skips duplicate rows and reports the skipped count.
+Users may explicitly opt to include all duplicate rows. Import never replaces
+or edits existing rules. Accepted rows are still appended as one undoable
+editor operation, and cancelling the preview leaves the table unchanged.

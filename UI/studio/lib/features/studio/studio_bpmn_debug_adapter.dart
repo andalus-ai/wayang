@@ -1,5 +1,4 @@
 import 'package:wy_bpmn_plugin/bpmn_debug.dart';
-import 'package:wy_schema/wy_schema.dart';
 
 import '../api/api_client.dart';
 import '../runs/core/run_view.dart';

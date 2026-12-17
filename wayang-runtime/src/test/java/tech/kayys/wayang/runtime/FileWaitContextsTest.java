@@ -119,8 +119,58 @@ class FileWaitContextsTest {
     }
 
     @Test
+    void aTimeLimitSurvivesARestartAndOnlyDueWaitsAreListedAsExpired() throws Exception {
+        Path d = dir();
+        FileWaitContexts a = new FileWaitContexts(d);
+        a.put("due", new WaitContexts.Context("a", 1, Map.of(), Map.of(), 1_000L));
+        a.put("later", new WaitContexts.Context("b", 1, Map.of(), Map.of(), 5_000L));
+        a.put("unlimited", new WaitContexts.Context("c", 1, Map.of(), Map.of()));
+
+        FileWaitContexts b = new FileWaitContexts(d);
+
+        assertEquals(Long.valueOf(1_000L), b.find("due").orElseThrow().expiresAtMillis());
+        assertEquals(null, b.find("unlimited").orElseThrow().expiresAtMillis());
+        assertEquals(List.of(), b.expiredTokens(999L), "nothing is due before its limit");
+        assertEquals(List.of("due"), b.expiredTokens(1_000L), "a limit equal to now is due");
+        assertEquals(List.of("due", "later"), b.expiredTokens(5_000L));
+        WaitContexts.InMemory mem = new WaitContexts.InMemory();
+        mem.put("due", new WaitContexts.Context("a", 1, Map.of(), Map.of(), 1_000L));
+        mem.put("unlimited", new WaitContexts.Context("c", 1, Map.of(), Map.of()));
+        assertEquals(List.of("due"), mem.expiredTokens(9_999L), "the in-memory store follows the same rule");
+    }
+
+    @Test
+    void aFileWrittenBeforeTimeLimitsExistedStillLoadsWithNoLimit() throws Exception {
+        Path d = dir();
+        Files.writeString(d.resolve("wait-contexts.json"),
+                "{\"version\":1,\"contexts\":[{\"token\":\"old\",\"nodeId\":\"review\",\"attempt\":1,\"nodeConfiguration\":{},\"vars\":{}}]}");
+
+        WaitContexts.Context c = new FileWaitContexts(d).find("old").orElseThrow();
+
+        assertEquals("review", c.nodeId());
+        assertEquals(null, c.expiresAtMillis());
+    }
+
+    @Test
     void forDirFallsBackToMemoryWithoutADirectory() {
         assertInstanceOf(WaitContexts.InMemory.class, FileWaitContexts.forDir(null));
         assertInstanceOf(WaitContexts.InMemory.class, FileWaitContexts.forDir(" "));
+    }
+    @Test
+    void aStoreThatKeepsNoLimitsNeverReportsAnExpiredWait() {
+        // like the JDBC store: it implements only put, find and remove, so it must still compile and report nothing as expired
+        WaitContexts bare = new WaitContexts() {
+            @Override
+            public void put(String token, Context context) { }
+
+            @Override
+            public java.util.Optional<Context> find(String token) {
+                return java.util.Optional.empty();
+            }
+
+            @Override
+            public void remove(String token) { }
+        };
+        assertEquals(List.of(), bare.expiredTokens(Long.MAX_VALUE));
     }
 }

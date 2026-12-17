@@ -1,0 +1,88 @@
+{
+  "apiVersion": "wayang.io/generator/v1alpha1",
+  "kind": "GeneratorProvider",
+  "metadata": {
+    "id": "wayang.quarkus",
+    "version": "1.0.0",
+    "displayName": "Wayang Quarkus Backend",
+    "description": "Generates an editable Quarkus backend project.",
+    "publisher": {
+      "id": "tech.kayys",
+      "name": "Kayys"
+    }
+  },
+  "spec": {
+    "providerApi": ">=1.0.0 <2.0.0",
+    "category": "backend",
+    "modelSupport": {
+      "apiVersions": [
+        "wayang.io/v1alpha1"
+      ],
+      "documentKinds": [
+        "Application",
+        "AgentDefinition",
+        "BPMNProcess",
+        "DMNDecision",
+        "IntegrationFlow"
+      ]
+    },
+    "targetSupport": {
+      "deploymentTargets": [
+        "standalone",
+        "service"
+      ],
+      "artifactKinds": [
+        "backend-source",
+        "build-config",
+        "api-contract"
+      ]
+    },
+    "capabilities": [
+      "backend.application",
+      "component.binding",
+      "secret.reference"
+    ],
+    "configuration": {
+      "schemaPath": "schemas/config.schema.json",
+      "schemaDigest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    "dependencies": {
+      "providers": [],
+      "templatePacks": [
+        {
+          "id": "wayang.java-base",
+          "versionRange": "^1.2.0"
+        }
+      ]
+    },
+    "outputs": [
+      {
+        "pathPattern": "backend/**",
+        "artifactKind": "backend-source",
+        "ownership": "generated",
+        "reconciliation": "replace-if-unchanged"
+      },
+      {
+        "pathPattern": "contracts/openapi/**",
+        "artifactKind": "api-contract",
+        "ownership": "shared",
+        "reconciliation": "structured-merge"
+      }
+    ],
+    "permissions": {
+      "filesystem": "staging-only",
+      "network": "none",
+      "secrets": "reference-only",
+      "requestedCapabilities": [
+        "model.read",
+        "staging.write"
+      ]
+    },
+    "resources": {
+      "maxExecutionSeconds": 600,
+      "maxMemoryMiB": 2048,
+      "maxOutputBytes": 104857600,
+      "maxOutputFiles": 10000
+    }
+  }
+}

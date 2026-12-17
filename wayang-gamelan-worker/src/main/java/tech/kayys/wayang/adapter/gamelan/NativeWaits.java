@@ -77,6 +77,20 @@ final class NativeWaits {
         return true;
     }
 
+    /**
+     * Drops the tickets of waits whose time limit has run out. The engine fails those nodes itself (its recovery sweep, from the deadline
+     * the executor asked for); what is left here is a ticket nobody can finish any more, which would otherwise be listed forever and
+     * survive restarts in the files. @return how many tickets were dropped
+     */
+    int purgeExpired(long nowMillis) {
+        int dropped = 0;
+        for (String token : contexts.expiredTokens(nowMillis)) {
+            forget(token);
+            dropped++;
+        }
+        return dropped;
+    }
+
     /** The run is being cancelled: drops the ticket and its context without touching the node (the engine cancels the run itself). */
     boolean discard(String token) {
         if (contexts.find(token).isEmpty()) {

@@ -1,0 +1,85 @@
+{
+  "apiVersion": "wayang.io/generator/v1alpha1",
+  "kind": "GeneratorProvider",
+  "metadata": {
+    "id": "wayang.flutter",
+    "version": "1.0.0",
+    "displayName": "Wayang Flutter Frontend",
+    "publisher": {
+      "id": "tech.kayys",
+      "name": "Kayys"
+    }
+  },
+  "spec": {
+    "providerApi": "^1.0.0",
+    "category": "frontend",
+    "modelSupport": {
+      "apiVersions": [
+        "wayang.io/v1alpha1"
+      ],
+      "documentKinds": [
+        "Application",
+        "InterfaceDefinition",
+        "DataSchema"
+      ]
+    },
+    "targetSupport": {
+      "deploymentTargets": [
+        "desktop",
+        "mobile",
+        "web"
+      ],
+      "artifactKinds": [
+        "frontend-source",
+        "asset",
+        "build-config"
+      ]
+    },
+    "capabilities": [
+      "frontend.flutter",
+      "api.client-generation"
+    ],
+    "configuration": {
+      "schemaPath": "schemas/config.schema.json",
+      "schemaDigest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    },
+    "dependencies": {
+      "providers": [
+        {
+          "id": "wayang.contracts",
+          "versionRange": "^1.0.0"
+        }
+      ],
+      "templatePacks": [
+        {
+          "id": "wayang.flutter-material",
+          "versionRange": "~2.1.0",
+          "optional": false
+        }
+      ]
+    },
+    "outputs": [
+      {
+        "pathPattern": "frontend/**",
+        "artifactKind": "frontend-source",
+        "ownership": "generated",
+        "reconciliation": "replace-if-unchanged"
+      }
+    ],
+    "permissions": {
+      "filesystem": "staging-only",
+      "network": "none",
+      "secrets": "reference-only",
+      "requestedCapabilities": [
+        "model.read",
+        "staging.write"
+      ]
+    },
+    "resources": {
+      "maxExecutionSeconds": 900,
+      "maxMemoryMiB": 4096,
+      "maxOutputBytes": 209715200,
+      "maxOutputFiles": 20000
+    }
+  }
+}

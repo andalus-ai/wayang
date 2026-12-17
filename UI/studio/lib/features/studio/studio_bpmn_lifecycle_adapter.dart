@@ -1,6 +1,6 @@
 import 'package:wy_bpmn_plugin/bpmn.dart';
 import 'package:wy_bpmn_plugin/bpmn_lifecycle.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:wy_core/wy_core.dart' show IdGen;
 import 'package:wy_bpmn_plugin/bpmn_mapper.dart' show bpmnFromDocument;
 
 import '../api/api_client.dart';
@@ -34,7 +34,7 @@ class StudioBpmnLifecycleAdapter implements BpmnLifecyclePort {
     try {
       final document = await _repository.importBpmn(xml);
       final imported = bpmnFromDocument(document);
-      return _save(_copyDiagram(
+      return await _save(_copyDiagram(
         imported,
         id: IdGen.next('process'),
         name: name ?? imported.name,
