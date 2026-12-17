@@ -212,10 +212,6 @@ public final class SourceGenerationLockCodec {
         return text;
     }
 
-    private static String optionalString(Object value, String field) {
-        return value == null ? null : string(value, field);
-    }
-
     private static int integer(Object value, String field) {
         if (!(value instanceof Integer) && !(value instanceof Long)) {
             throw new IllegalArgumentException(field + " must be an integer");
