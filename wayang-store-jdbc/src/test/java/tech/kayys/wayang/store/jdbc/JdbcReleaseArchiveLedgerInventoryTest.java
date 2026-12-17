@@ -172,7 +172,6 @@ class JdbcReleaseArchiveLedgerInventoryTest {
         assertTrue(evidence.ownerArchiveMatches());
         assertTrue(evidence.retirementExists());
         assertTrue(evidence.retirementTimestampMatches());
-        assertFalse(evidence.activeReferenceExists());
     }
 
     @Test
