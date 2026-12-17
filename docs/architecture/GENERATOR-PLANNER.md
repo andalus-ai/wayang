@@ -46,3 +46,14 @@ Those are host responsibilities and must not be inferred from the existence of t
 ## Tests
 
 The unit tests cover deterministic ordering independent of input order, prerequisite-before-dependent ordering, provider, artifact and template-pack dependency failures/cycles, SemVer range compatibility, exact digest pins, duplicate selected versions and artifact IDs, identity mismatch, missing/unknown plans, case-insensitive output collisions, target allowlists, output path patterns, ambiguous declarations, output metadata mismatch and artifact-to-file binding. Maven verification is pending until CI or a Maven-capable environment runs the module and parent reactor.
+
+
+## Portable source-generation lock (WPF-004C increment)
+
+The source-project generation lock is a Wayang-owned portable contract, distinct from `ComponentLockfile`, `ReleaseArtifactLockfile`, and the production release bundle. The file name is `wayang.lock.yaml`; the normative data shape is described by [the v1alpha1 JSON Schema](../schemas/source-generation-lock/v1alpha1/schema.json), which validates the YAML data model after parsing.
+
+The lock pins the project identity, canonical model API and snapshot digest, selected generation targets, exact provider and template-pack versions and package SHA-256 digests, provider API compatibility declarations, publisher/provenance references, logical repository IDs, provider configuration digests, and typed dependency order. It deliberately contains no repository URL, credential, secret value, machine path or provider configuration payload. Provider and template-pack dependencies must appear before their dependents.
+
+The Java `SourceGenerationLock` model is immutable, validates graph closure/order and recomputes a canonical SHA-256 digest. Canonicalization sorts set-like fields and package entries while preserving the resolved dependency order. The digest detects lock-content modification; it does not authenticate package bytes, publisher signatures or provenance. The trusted resolver must independently fetch from configured sources and verify package bytes and attestations before a provider can be considered executable.
+
+This increment defines the lock model and schema only. YAML parsing/serialization, schema-validator execution, resolver integration, lock update UX and execution-host enforcement remain unimplemented. Do not enable provider execution on the basis of a valid lock alone.
