@@ -15,7 +15,7 @@ import java.util.Set;
  * it is not proof that package bytes or publisher attestations are authentic.
  */
 public record SourceGenerationLock(int lockVersion, String projectId,
-                                   String modelApiVersion, String modelDigest,
+                                   ModelSnapshot model,
                                    List<String> targets,
                                    List<LockedProvider> providers,
                                    List<LockedTemplatePack> templatePacks,
@@ -26,8 +26,7 @@ public record SourceGenerationLock(int lockVersion, String projectId,
     public SourceGenerationLock {
         if (lockVersion != CURRENT_VERSION) throw new IllegalArgumentException("Unsupported source-generation lock version: " + lockVersion);
         LockedProvider.require(projectId, "projectId");
-        LockedProvider.require(modelApiVersion, "modelApiVersion");
-        LockedProvider.digest(modelDigest, "modelDigest");
+        Objects.requireNonNull(model, "model");
         targets = sortedUnique(targets, "targets");
         if (targets.stream().anyMatch(target -> !target.matches("[a-z][a-z0-9-]*"))) {
             throw new IllegalArgumentException("targets must be stable lowercase target identifiers");
@@ -38,7 +37,7 @@ public record SourceGenerationLock(int lockVersion, String projectId,
         dependencyOrder = List.copyOf(Objects.requireNonNull(dependencyOrder, "dependencyOrder"));
         validateGraph(providers, templatePacks, dependencyOrder);
         LockedProvider.digest(lockDigest, "lockDigest");
-        if (!lockDigest.equals(computeDigest(lockVersion, projectId, modelApiVersion, modelDigest,
+        if (!lockDigest.equals(computeDigest(lockVersion, projectId, model,
                 targets, providers, templatePacks, dependencyOrder))) {
             throw new IllegalArgumentException("Source-generation lock digest does not match its contents");
         }
@@ -52,9 +51,10 @@ public record SourceGenerationLock(int lockVersion, String projectId,
         var providerCopy = List.copyOf(providers);
         var packCopy = List.copyOf(templatePacks);
         var orderCopy = List.copyOf(dependencyOrder);
-        String digest = computeDigest(CURRENT_VERSION, projectId, modelApiVersion, modelDigest,
+        var snapshot = new ModelSnapshot(modelApiVersion, modelDigest);
+        String digest = computeDigest(CURRENT_VERSION, projectId, snapshot,
                 canonicalTargets, providerCopy, packCopy, orderCopy);
-        return new SourceGenerationLock(CURRENT_VERSION, projectId, modelApiVersion, modelDigest,
+        return new SourceGenerationLock(CURRENT_VERSION, projectId, snapshot,
                 canonicalTargets, providerCopy, packCopy, orderCopy, digest);
     }
 
@@ -126,14 +126,14 @@ public record SourceGenerationLock(int lockVersion, String projectId,
         }
     }
 
-    private static String computeDigest(int version, String projectId, String modelApiVersion, String modelDigest,
+    private static String computeDigest(int version, String projectId, ModelSnapshot model,
                                         List<String> targets, List<LockedProvider> providers,
                                         List<LockedTemplatePack> packs, List<DependencyNode> order) {
         StringBuilder canonical = new StringBuilder();
         field(canonical, "lockVersion", Integer.toString(version));
         field(canonical, "projectId", projectId);
-        field(canonical, "modelApiVersion", modelApiVersion);
-        field(canonical, "modelDigest", modelDigest);
+        field(canonical, "model.apiVersion", model.apiVersion());
+        field(canonical, "model.snapshotDigest", model.snapshotDigest());
         targets.forEach(v -> field(canonical, "target", v));
         providers.stream().sorted(java.util.Comparator.comparing(LockedProvider::id)).forEach(p -> {
             field(canonical, "provider.id", p.id()); field(canonical, "provider.version", p.version());
