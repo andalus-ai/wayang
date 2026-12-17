@@ -17,7 +17,7 @@ The caller must already have authenticated the package, validated the manifest, 
 
 Dependencies are directed from prerequisite to dependent. A stable Kahn topological sort emits prerequisites before dependents. Whenever multiple providers are ready, provider IDs are ordered lexically. The result therefore does not depend on registry discovery order or input collection iteration order.
 
-The planner also requires one planning policy for every selected provider. Each policy is the typed planning-relevant subset of a manifest already validated by the trusted host; it is not itself a signature or provenance proof. Provider identity must match exactly, the planned target must appear in the manifest deployment-target allowlist, and every output declaration's artifact kind must be included in the manifest artifact-kind support set. Every concrete output must match exactly one manifest declaration, with artifact kind, ownership and reconciliation identical to that declaration. Missing, ambiguous or metadata-mismatched declarations fail closed.
+The planner also validates explicit intermediate artifacts. A provider plan may declare named artifact outputs backed by one of its concrete planned file outputs, and exact artifact inputs that identify a producer provider ID, artifact ID and expected artifact kind. Artifact producers must be selected, declared as required provider dependencies, and expose the exact artifact ID and kind. Missing producers/artifacts, self-consumption, duplicate IDs, unbacked output paths and kind mismatches fail closed. Artifact edges participate in the same deterministic topological sort as manifest provider dependencies; combined cycles are rejected. Artifact IDs are plan-local references, not filesystem paths or permission grants.\n\nThe planner also requires one planning policy for every selected provider. Each policy is the typed planning-relevant subset of a manifest already validated by the trusted host; it is not itself a signature or provenance proof. Provider identity must match exactly, the planned target must appear in the manifest deployment-target allowlist, and every output declaration's artifact kind must be included in the manifest artifact-kind support set. Every concrete output must match exactly one manifest declaration, with artifact kind, ownership and reconciliation identical to that declaration. Missing, ambiguous or metadata-mismatched declarations fail closed.
 
 The planner rejects:
 
@@ -35,7 +35,7 @@ Output paths are compared case-insensitively for collision detection so a genera
 
 This increment is pure planning only. It does not yet:
 
-- Model declared intermediate artifact inputs/outputs or template-pack dependency edges.
+- Model template-pack dependency edges or resolve template-pack versions; those remain a separate follow-up.
 - Execute providers, create isolated staging, enforce byte/file/CPU/memory/time limits or hard cancellation.
 - Verify output receipts, clean failed staging directories, run generated-source validators, reconcile with developer files, preview diffs or atomically apply changes.
 
