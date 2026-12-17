@@ -19,7 +19,7 @@ class ReleaseArchiveReconciliationCoordinatorTest {
                 List.of(new JdbcReleaseArchiveLedgerInventory.ObjectEntry(referenced, 1, 1),
                         new JdbcReleaseArchiveLedgerInventory.ObjectEntry(unreferenced, 2, 0)),
                 List.of(new JdbcReleaseArchiveLedgerInventory.ReferenceEntry(
-                        "release", "tenant\nproject\nmissing", referenced, 1, true, false, false, false)));
+                        "release", "tenant\nproject\nmissing", referenced, 1, true, false, false, false, false)));
         var filesystem = new FileSystemReleaseArchiveInventory.Report(true, 8, 20,
                 List.of(new FileSystemReleaseArchiveInventory.Finding("aa/aa/" + referenced + ".zip",
                                 FileSystemReleaseArchiveInventory.Classification.VALID_OBJECT,
