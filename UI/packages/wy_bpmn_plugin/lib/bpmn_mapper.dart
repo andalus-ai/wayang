@@ -1,5 +1,4 @@
 import 'bpmn.dart';
-import '../../../studio/lib/models/wayang.dart';
 
 /// Thrown when a stored document cannot be shown in the designer (e.g. an element type this Studio does not know).
 /// The message is meant for the person; the designer refuses to open the document instead of dropping data.
@@ -75,15 +74,15 @@ Map<String, dynamic> bpmnToDocument(BpmnDiagram d) {
 /// Elements without a stored position get a simple grid so documents written by API clients (or older drafts)
 /// open readable. Throws [DocumentFormatException] for element types this Studio cannot represent.
 BpmnDiagram bpmnFromDocument(Map<String, dynamic> doc, {int? revision}) {
-  final studio = asMap(doc['studio']);
-  final layout = asMap(studio['layout']);
-  final meta = asMap(studio['meta']);
-  final nodeLanes = asMap(meta['nodeLanes']);
+  final studio = _asMap(doc['studio']);
+  final layout = _asMap(studio['layout']);
+  final meta = _asMap(studio['meta']);
+  final nodeLanes = _asMap(meta['nodeLanes']);
 
   final lanes = <BpmnLane>[];
   var laneIndex = 0;
-  for (final l in asList(meta['lanes'])) {
-    final m = asMap(l);
+  for (final l in _asList(meta['lanes'])) {
+    final m = _asMap(l);
     final id = m['id'];
     if (id is! String) continue;
     lanes.add(
@@ -99,8 +98,8 @@ BpmnDiagram bpmnFromDocument(Map<String, dynamic> doc, {int? revision}) {
 
   final nodes = <String, BpmnNode>{};
   var i = 0;
-  for (final e in asList(doc['elements'])) {
-    final m = asMap(e);
+  for (final e in _asList(doc['elements'])) {
+    final m = _asMap(e);
     final id = m['id'];
     final wire = m['type'];
     if (id is! String || wire is! String) {
@@ -113,7 +112,7 @@ BpmnDiagram bpmnFromDocument(Map<String, dynamic> doc, {int? revision}) {
         'Edit it with another client or update the Studio.',
       );
     }
-    final pos = asMap(layout[id]);
+    final pos = _asMap(layout[id]);
     final x = (pos['x'] as num?)?.toDouble() ?? 80.0 + (i % 5) * 200;
     final y = (pos['y'] as num?)?.toDouble() ?? 80.0 + (i ~/ 5) * 140;
     final laneId = nodeLanes[id];
@@ -126,15 +125,15 @@ BpmnDiagram bpmnFromDocument(Map<String, dynamic> doc, {int? revision}) {
       laneId: laneId is String && lanes.any((l) => l.id == laneId)
           ? laneId
           : null,
-      properties: asMap(m['config']),
+      properties: _asMap(m['config']),
     );
     i++;
   }
 
-  final flowLabels = asMap(meta['flowLabels']);
+  final flowLabels = _asMap(meta['flowLabels']);
   final flows = <String, BpmnFlow>{};
-  for (final f in asList(doc['flows'])) {
-    final m = asMap(f);
+  for (final f in _asList(doc['flows'])) {
+    final m = _asMap(f);
     final id = m['id'];
     final source = m['source'];
     final target = m['target'];
@@ -157,8 +156,8 @@ BpmnDiagram bpmnFromDocument(Map<String, dynamic> doc, {int? revision}) {
 
   // Sticky notes: tolerant of anything odd (a hand-edited document must still open), capped so a huge list cannot slow the canvas.
   final notes = <String, BpmnNote>{};
-  for (final raw in asList(meta['notes']).take(200)) {
-    final m = asMap(raw);
+  for (final raw in _asList(meta['notes']).take(200)) {
+    final m = _asMap(raw);
     final id = m['id'], x = m['x'], y = m['y'];
     if (id is! String || id.isEmpty || x is! num || y is! num) continue;
     final text = m['text'] is String ? m['text'] as String : '';
@@ -184,6 +183,23 @@ BpmnDiagram bpmnFromDocument(Map<String, dynamic> doc, {int? revision}) {
     flows: flows,
     revision: revision,
     projectId: studio['projectId'] as String?,
-    mcp: studio['mcp'] is Map ? asMap(studio['mcp']) : null,
+    mcp: studio['mcp'] is Map ? _asMap(studio['mcp']) : null,
   );
 }
+
+
+/// Tolerant JSON readers owned by the BPMN package. Keeping these local avoids
+/// coupling the document mapper to Studio's transport/model implementation.
+Map<String, dynamic> _asMap(Object? value) {
+  if (value is Map<String, dynamic>) return value;
+  if (value is Map) {
+    return {
+      for (final entry in value.entries)
+        if (entry.key is String) entry.key as String: entry.value,
+    };
+  }
+  return const <String, dynamic>{};
+}
+
+List<dynamic> _asList(Object? value) =>
+    value is List ? value : const <dynamic>[];
