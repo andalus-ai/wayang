@@ -22,7 +22,7 @@ public final class ReleaseArchiveReconciliationCoordinator {
         OWNER_REFERENCE_RELEASE_EVIDENCE_CONFLICT,
         OWNER_RELEASE_EVIDENCE_OWNER_MISSING, OWNER_RELEASE_EVIDENCE_ARCHIVE_DIGEST_MISMATCH,
         OWNER_RELEASE_EVIDENCE_WITHOUT_RETIREMENT, OWNER_RELEASE_EVIDENCE_RETIREMENT_TIMESTAMP_MISMATCH,
-        OWNER_RELEASE_EVIDENCE_WITH_ACTIVE_REFERENCE, INDETERMINATE_LEDGER_OBJECT
+        INDETERMINATE_LEDGER_OBJECT
     }
 
     public record Finding(Classification classification, String archiveSha256,
@@ -133,11 +133,6 @@ public final class ReleaseArchiveReconciliationCoordinator {
                 findings.add(new Finding(Classification.OWNER_RELEASE_EVIDENCE_RETIREMENT_TIMESTAMP_MISMATCH,
                         evidence.archiveSha256(), evidence.ownerType(), evidence.ownerId(), null,
                         "Append-only release evidence retirement timestamp differs from the retirement record"));
-            }
-            if (evidence.activeReferenceExists()) {
-                findings.add(new Finding(Classification.OWNER_RELEASE_EVIDENCE_WITH_ACTIVE_REFERENCE,
-                        evidence.archiveSha256(), evidence.ownerType(), evidence.ownerId(), null,
-                        "Append-only release evidence coexists with an active owner reference"));
             }
         }
 
