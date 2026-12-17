@@ -42,6 +42,14 @@ class SourceGenerationLockCodecTest {
     }
 
     @Test
+    void rejectsNonIntegerVersionAndExplicitNullOptionalFields() {
+        assertThrows(IllegalArgumentException.class, () -> codec.read("lockVersion: 1.0\\n"));
+        String yaml = codec.write(sample()).replace("repositoryId: repo.community",
+                "repositoryId: repo.community\\n    configurationDigest: null");
+        assertThrows(IllegalArgumentException.class, () -> codec.read(yaml));
+    }
+
+    @Test
     void rejectsDigestTamperingAndUnsupportedLockVersion() {
         String yaml = codec.write(sample());
         assertThrows(IllegalArgumentException.class,
