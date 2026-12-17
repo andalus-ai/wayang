@@ -1,6 +1,6 @@
 import 'package:wy_bpmn_plugin/bpmn.dart';
 import 'package:wy_bpmn_plugin/bpmn_lifecycle.dart';
-import 'package:wy_core/wy_core.dart' show IdGen;
+import 'package:wy_core/core/utils.dart' show IdGen;
 import 'package:wy_bpmn_plugin/bpmn_mapper.dart' show bpmnFromDocument;
 
 import '../api/api_client.dart';
