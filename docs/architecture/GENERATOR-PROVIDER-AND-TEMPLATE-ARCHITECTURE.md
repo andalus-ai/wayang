@@ -1,6 +1,6 @@
 # Generator Provider and Template Architecture
 
-> Status: proposed WPF-004 architecture. The initial Java contract module `wayang-generator-spi` and pure deterministic planner are implemented; a portable source-generation lock model/schema is now authored in `wayang-generator-planner`. Lock parsing/serialization and trusted resolver integration, staging host, Quarkus/Flutter generators, marketplace and multi-target generation are not implemented or verified.
+> Status: proposed WPF-004 architecture. The initial Java contract module `wayang-generator-spi` and pure deterministic planner are implemented; the portable source-generation lock model/schema and strict YAML codec are implemented in `wayang-generator-planner`. Trusted resolver integration, staging host, Quarkus/Flutter generators, marketplace and multi-target generation are not implemented or verified.
 
 ## 1. Governing principle
 
