@@ -34,5 +34,5 @@
     { "kind": "TEMPLATE_PACK", "id": "wayang.templates.java" },
     { "kind": "PROVIDER", "id": "wayang.quarkus" }
   ],
-  "lockDigest": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+  "lockDigest": "sha256:dad919a6e5bea9bd4128183a796b446f0b2c9a849fc115b7ad0bb572b9158a6c"
 }
