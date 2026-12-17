@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:wy_bpmn_plugin/bpmn_debug.dart';
 import 'package:wy_bpmn_plugin/provider/debug_provider.dart';
 
 void main() {
@@ -18,10 +19,15 @@ void main() {
     test('mock test result is isolated by process', () {
       final container = ProviderContainer();
       addTearDown(container.dispose);
+      const result = BpmnTestRunResult(
+        processId: 'process-a',
+        status: 'COMPLETED',
+      );
 
-      container.read(bpmnTestRunProvider('process-a').notifier).state = null;
+      container.read(bpmnTestRunProvider('process-a').notifier).state =
+          result;
 
-      expect(container.read(bpmnTestRunProvider('process-a')), isNull);
+      expect(container.read(bpmnTestRunProvider('process-a')), same(result));
       expect(container.read(bpmnTestRunProvider('process-b')), isNull);
     });
   });
