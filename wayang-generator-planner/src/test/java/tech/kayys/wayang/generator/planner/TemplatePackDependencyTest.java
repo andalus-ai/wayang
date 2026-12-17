@@ -64,6 +64,15 @@ class TemplatePackDependencyTest {
     }
 
     @Test
+    void rejectsUnreferencedResolvedTemplatePacks() {
+        var provider = provider("wayang.backend", List.of());
+        var unused = pack("wayang.templates.unused", "1.0.0", DIGEST_A, List.of());
+        assertThrows(IllegalArgumentException.class,
+                () -> planner.plan(List.of(provider), List.of(plan("wayang.backend")), policies("wayang.backend"),
+                        List.of(unused)));
+    }
+
+    @Test
     void rejectsTemplatePackDependencyCycles() {
         var provider = provider("wayang.backend",
                 List.of(new TemplatePackRequirement("wayang.templates.base", "1.0.0")));
