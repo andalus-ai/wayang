@@ -85,6 +85,41 @@ class FileSystemVerifiedPackageStoreTest {
         assertThrows(IOException.class, () -> new FileSystemVerifiedPackageStore(link, 1024));
     }
 
+
+    @Test
+    void detectsMutationOfStoredObjectBeforeSnapshotHandoff() throws Exception {
+        byte[] bytes = "immutable package".getBytes(StandardCharsets.UTF_8);
+        VerificationReceipt receipt = receipt(bytes);
+        Path storeRoot = temporaryDirectory.resolve("packages");
+        FileSystemVerifiedPackageStore store = new FileSystemVerifiedPackageStore(storeRoot, 1024);
+        store.store(receipt, new ByteArrayInputStream(bytes));
+
+        Path object = storeRoot.resolve("sha256").resolve(receipt.verifiedDigest().substring("sha256:".length()));
+        Files.setPosixFilePermissions(object, java.util.Set.of(
+                java.nio.file.attribute.PosixFilePermission.OWNER_READ,
+                java.nio.file.attribute.PosixFilePermission.OWNER_WRITE));
+        Files.writeString(object, "tampered", StandardCharsets.UTF_8);
+
+        assertThrows(PackageStoreException.class, () -> store.openSnapshot(receipt));
+    }
+
+    @Test
+    void storeDoesNotCloseCallerOwnedInputStream() throws Exception {
+        byte[] bytes = "caller owned stream".getBytes(StandardCharsets.UTF_8);
+        class TrackingStream extends ByteArrayInputStream {
+            private boolean closed;
+            TrackingStream(byte[] value) { super(value); }
+            @Override public void close() throws IOException { closed = true; super.close(); }
+        }
+        TrackingStream input = new TrackingStream(bytes);
+        FileSystemVerifiedPackageStore store = new FileSystemVerifiedPackageStore(
+                temporaryDirectory.resolve("packages"), 1024);
+
+        store.store(receipt(bytes), input);
+
+        assertFalse(input.closed);
+    }
+
     private static VerificationReceipt receipt(byte[] bytes) throws Exception {
         String digest = "sha256:" + HexFormat.of().formatHex(
                 MessageDigest.getInstance("SHA-256").digest(bytes));
