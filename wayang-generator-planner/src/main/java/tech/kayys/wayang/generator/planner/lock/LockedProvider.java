@@ -38,18 +38,18 @@ public record LockedProvider(String id, String version, String providerApi,
 
     static void identifier(String value, String field) {
         require(value, field);
-        if (!value.matches("[a-z][a-z0-9]*(\\\\.[a-z][a-z0-9-]*)+")) {
+        if (!value.matches("[a-z][a-z0-9]*(\\.[a-z][a-z0-9-]*)+")) {
             throw new IllegalArgumentException(field + " must be a reverse-domain identifier");
         }
     }
 
     static void version(String value) {
         require(value, "version");
-        if (!value.matches("(0|[1-9][0-9]*)\\\\.(0|[1-9][0-9]*)\\\\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?(\\\\+[0-9A-Za-z.-]+)?")) {
+        if (!value.matches("(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?(\\+[0-9A-Za-z.-]+)?")) {
             throw new IllegalArgumentException("version must be SemVer");
         }
-        String prerelease = value.split("-", 2).length == 2 ? value.split("-", 2)[1].split("\\\\+", 2)[0] : "";
-        for (String part : prerelease.split("\\\\.", -1)) {
+        String prerelease = value.split("-", 2).length == 2 ? value.split("-", 2)[1].split("\\+", 2)[0] : "";
+        for (String part : prerelease.split("\\.", -1)) {
             if (part.matches("[0-9]+") && part.length() > 1 && part.startsWith("0")) {
                 throw new IllegalArgumentException("Numeric prerelease identifiers must not contain leading zeroes");
             }
