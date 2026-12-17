@@ -1,5 +1,7 @@
 package tech.kayys.wayang.generator.planner;
 
+import tech.kayys.wayang.generator.spi.ArtifactInput;
+import tech.kayys.wayang.generator.spi.ArtifactOutput;
 import tech.kayys.wayang.generator.spi.PlannedOutput;
 import tech.kayys.wayang.generator.spi.ProviderPlan;
 
@@ -7,6 +9,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -88,11 +91,73 @@ public final class GenerationPlanner {
             }
         }
 
-        List<String> orderedIds = topologicalOrder(byId);
+        validateArtifactDeclarations(byId, plansById);
+        List<String> orderedIds = topologicalOrder(byId, plansById);
         validateSingleTarget(orderedIds, plansById);
         validateOutputCollisions(orderedIds, plansById);
         List<ProviderPlan> orderedPlans = orderedIds.stream().map(plansById::get).toList();
         return new GenerationPlan(orderedPlans);
+    }
+
+
+    private void validateArtifactDeclarations(Map<String, ProviderDescriptor> descriptors,
+                                               Map<String, ProviderPlan> plans) {
+        Map<String, Map<String, ArtifactOutput>> produced = new HashMap<>();
+        for (String providerId : new TreeSet<>(plans.keySet())) {
+            ProviderPlan plan = plans.get(providerId);
+            Map<String, ArtifactOutput> artifacts = new HashMap<>();
+            Set<String> outputPaths = new HashSet<>();
+            for (PlannedOutput output : plan.outputs()) {
+                outputPaths.add(output.relativePath());
+            }
+            for (ArtifactOutput artifact : plan.artifactOutputs()) {
+                if (artifacts.putIfAbsent(artifact.artifactId(), artifact) != null) {
+                    throw new IllegalArgumentException("Duplicate artifact output ID from " + providerId
+                            + ": " + artifact.artifactId());
+                }
+                if (!outputPaths.contains(artifact.relativePath())) {
+                    throw new IllegalArgumentException("Artifact " + artifact.artifactId() + " from " + providerId
+                            + " references an undeclared planned output path: " + artifact.relativePath());
+                }
+                PlannedOutput backing = plan.outputs().stream()
+                        .filter(output -> output.relativePath().equals(artifact.relativePath()))
+                        .findFirst().orElseThrow();
+                if (!backing.artifactKind().equals(artifact.artifactKind())) {
+                    throw new IllegalArgumentException("Artifact kind differs from its planned file output for "
+                            + providerId + ":" + artifact.artifactId());
+                }
+            }
+            produced.put(providerId, Map.copyOf(artifacts));
+        }
+
+        for (String consumerId : new TreeSet<>(plans.keySet())) {
+            Set<String> seen = new HashSet<>();
+            for (ArtifactInput input : plans.get(consumerId).artifactInputs()) {
+                String key = input.producerProviderId() + ":" + input.artifactId();
+                if (!seen.add(key)) {
+                    throw new IllegalArgumentException("Duplicate artifact input for " + consumerId + ": " + key);
+                }
+                if (consumerId.equals(input.producerProviderId())) {
+                    throw new IllegalArgumentException("Provider cannot consume its own planned artifact: "
+                            + consumerId + ":" + input.artifactId());
+                }
+                if (!descriptors.containsKey(input.producerProviderId())) {
+                    throw new IllegalArgumentException("Missing artifact producer " + input.producerProviderId()
+                            + " required by " + consumerId);
+                }
+                ArtifactOutput output = produced.getOrDefault(input.producerProviderId(), Map.of())
+                        .get(input.artifactId());
+                if (output == null) {
+                    throw new IllegalArgumentException("Missing artifact " + input.artifactId() + " from producer "
+                            + input.producerProviderId() + " required by " + consumerId);
+                }
+                if (!output.artifactKind().equals(input.artifactKind())) {
+                    throw new IllegalArgumentException("Artifact kind mismatch for " + consumerId + " input "
+                            + key + ": expected " + input.artifactKind() + " but producer declares "
+                            + output.artifactKind());
+                }
+            }
+        }
     }
 
     private Map<String, ProviderPlan> indexPlans(Collection<ProviderPlan> providerPlans) {
@@ -145,7 +210,7 @@ public final class GenerationPlanner {
         }
     }
 
-    private List<String> topologicalOrder(Map<String, ProviderDescriptor> providers) {
+    private List<String> topologicalOrder(Map<String, ProviderDescriptor> providers,\n                                          Map<String, ProviderPlan> plans) {
         Map<String, Integer> indegree = new HashMap<>();
         Map<String, Set<String>> dependents = new HashMap<>();
         providers.keySet().forEach(id -> {
@@ -155,8 +220,12 @@ public final class GenerationPlanner {
 
         for (ProviderDescriptor descriptor : providers.values()) {
             for (String dependency : descriptor.requiredProviderIds()) {
-                indegree.compute(descriptor.identity().id(), (ignored, count) -> count + 1);
-                dependents.get(dependency).add(descriptor.identity().id());
+                addEdge(dependency, descriptor.identity().id(), indegree, dependents);
+            }
+        }
+        for (String consumerId : new TreeSet<>(plans.keySet())) {
+            for (ArtifactInput input : plans.get(consumerId).artifactInputs()) {
+                addEdge(input.producerProviderId(), consumerId, indegree, dependents);
             }
         }
 
@@ -181,9 +250,16 @@ public final class GenerationPlanner {
         if (ordered.size() != providers.size()) {
             Set<String> cyclic = new TreeSet<>(providers.keySet());
             cyclic.removeAll(ordered);
-            throw new IllegalArgumentException("Provider dependency cycle detected among: " + cyclic);
+            throw new IllegalArgumentException("Combined provider/artifact dependency cycle detected among: " + cyclic);
         }
         return List.copyOf(ordered);
+    }
+
+    private void addEdge(String prerequisite, String dependent, Map<String, Integer> indegree,
+                         Map<String, Set<String>> dependents) {
+        if (dependents.get(prerequisite).add(dependent)) {
+            indegree.compute(dependent, (ignored, count) -> count + 1);
+        }
     }
 
     private void validateSingleTarget(List<String> orderedIds, Map<String, ProviderPlan> plansById) {
