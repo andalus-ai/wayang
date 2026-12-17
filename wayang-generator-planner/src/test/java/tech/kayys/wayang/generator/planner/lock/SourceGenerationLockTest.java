@@ -34,7 +34,7 @@ class SourceGenerationLockTest {
     @Test
     void rejectsModifiedDigest() {
         var exception = assertThrows(IllegalArgumentException.class, () ->
-                new SourceGenerationLock(1, "orders", "wayang.io/v1alpha1", MODEL,
+                new SourceGenerationLock(1, "orders", new ModelSnapshot("wayang.io/v1alpha1", MODEL),
                         List.of("standalone"), List.of(), List.of(), List.of(),
                         "sha256:" + "0".repeat(64)));
         assertTrue(exception.getMessage().contains("does not match"));
