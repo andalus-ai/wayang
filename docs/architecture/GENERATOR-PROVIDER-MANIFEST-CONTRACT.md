@@ -14,9 +14,9 @@ A manifest uses `apiVersion: wayang.io/generator/v1alpha1` and `kind: GeneratorP
 
 ## Dependencies and lock boundary
 
-Provider dependencies and template-pack dependencies are declared as ranges in the manifest. Resolution must produce exact versions and content digests in the proposed source-project generation lock (`wayang.lock.yaml`). Do not add provider/template binaries to the existing production component lock or release artifact lock. A template pack is a separate package with its own identity, version, digest and compatibility declaration.
+Provider dependencies and template-pack dependencies are declared as ranges in the manifest. Resolution must produce exact versions and content digests in the proposed source-project generation lock (`wayang.lock.yaml`). The planner currently evaluates exact SemVer, `*`, caret, tilde, comparator conjunctions and `||` alternatives; unsupported range syntax must fail closed until the resolver and planner share a broader tested grammar. Do not add provider/template binaries to the existing production component lock or release artifact lock. A template pack is a separate package with its own identity, version, digest and compatibility declaration.
 
-The manifest does not authorize network downloads. Resolution is a separate trusted operation; package bytes must be obtained from configured repositories or local caches, then digest/signature verified before execution.
+The manifest does not authorize network downloads. Resolution is a separate trusted operation; package bytes must be obtained from configured repositories or local caches, then digest/signature verified before execution. A selected template pack is represented to the planner by its exact ID/version/digest and its resolved dependency requirements. The planner checks dependency closure, version-range compatibility and deterministic order, but it does not verify package bytes or signatures. Optional missing template-pack dependencies may be omitted; if an optional pack is selected, it must satisfy the declared range.
 
 ## Configuration and outputs
 
