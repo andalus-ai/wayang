@@ -23,12 +23,20 @@ final class SemanticVersion implements Comparable<SemanticVersion> {
         if (!value.matches("(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?(\\+[0-9A-Za-z.-]+)?")) {
             throw new IllegalArgumentException("Invalid semantic version: " + value);
         }
-        String withoutBuild = value.split("\\+", 2)[0];
+        String[] buildParts = value.split("\\+", -1);
+        if (buildParts.length == 2) {
+            for (String identifier : buildParts[1].split("\\.", -1)) {
+                if (identifier.isBlank()) {
+                    throw new IllegalArgumentException("Invalid semantic-version build metadata: " + value);
+                }
+            }
+        }
+        String withoutBuild = buildParts[0];
         String[] coreAndPre = withoutBuild.split("-", 2);
         String[] core = coreAndPre[0].split("\\.");
         List<String> pre = new ArrayList<>();
         if (coreAndPre.length == 2) {
-            for (String part : coreAndPre[1].split("\\.")) {
+            for (String part : coreAndPre[1].split("\\.", -1)) {
                 if (part.isBlank() || (part.matches("[0-9]+") && part.length() > 1 && part.startsWith("0"))) {
                     throw new IllegalArgumentException("Invalid semantic-version prerelease: " + value);
                 }
