@@ -70,7 +70,9 @@ class SourceGenerationLockTest {
     }
 
     @Test
-    void rejectsNonCanonicalDigestsAndDuplicateTargets() {
+    void rejectsMalformedVersionsAndDuplicateTargets() {
+        assertThrows(IllegalArgumentException.class, () -> new LockedTemplatePack("wayang.templates.java",
+                "1.0.0-01", PACK, "kayys", "attestation:templates", "repo.community", List.of()));
         assertThrows(IllegalArgumentException.class, () -> new LockedTemplatePack("wayang.templates.java",
                 "2.1.0", "sha256:ABC", "kayys", "attestation:templates", "repo.community", List.of()));
         assertThrows(IllegalArgumentException.class, () -> SourceGenerationLock.seal("orders",
