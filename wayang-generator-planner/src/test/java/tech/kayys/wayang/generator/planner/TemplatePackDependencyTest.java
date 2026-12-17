@@ -50,7 +50,8 @@ class TemplatePackDependencyTest {
 
     @Test
     void rejectsMissingPackTransitiveDependencyAndVersionConflict() {
-        var provider = provider("wayang.backend", List.of());
+        var provider = provider("wayang.backend",
+                List.of(new TemplatePackRequirement("wayang.templates.parent", "1.0.0")));
         var parent = pack("wayang.templates.parent", "1.0.0", DIGEST_A,
                 List.of(new TemplatePackRequirement("wayang.templates.base", "1.0.0")));
         assertThrows(IllegalArgumentException.class,
