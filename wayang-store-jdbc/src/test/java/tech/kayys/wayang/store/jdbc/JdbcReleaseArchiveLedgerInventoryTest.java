@@ -11,7 +11,6 @@ import org.junit.jupiter.api.Test;
 
 /** PostgreSQL inventory integration tests; skipped unless WAYANG_TEST_JDBC_URL is configured. */
 class JdbcReleaseArchiveLedgerInventoryTest {
-
     @Test
     void snapshotsObjectsReferencesAndDetectsMissingReleaseOwners() throws Exception {
         String url = System.getenv("WAYANG_TEST_JDBC_URL");
@@ -38,6 +37,7 @@ class JdbcReleaseArchiveLedgerInventoryTest {
                 .findFirst().orElseThrow();
         assertTrue(reference.ownerCheckSupported());
         assertTrue(reference.ownerExists());
+        assertTrue(reference.ownerArchiveMatches());
 
         try (var connection = dataSource.getConnection();
                 PreparedStatement delete = connection.prepareStatement("""
@@ -49,7 +49,6 @@ class JdbcReleaseArchiveLedgerInventoryTest {
             delete.setString(3, record.releaseId());
             delete.executeUpdate();
         }
-
         var afterDelete = inventory.scan(100, 100);
         var orphan = afterDelete.references().stream()
                 .filter(item -> item.ownerType().equals("release") && item.ownerId()
@@ -57,6 +56,44 @@ class JdbcReleaseArchiveLedgerInventoryTest {
                 .findFirst().orElseThrow();
         assertTrue(orphan.ownerCheckSupported());
         assertFalse(orphan.ownerExists());
+    }
+
+    @Test
+    void detectsReleaseOwnerReferenceWhoseDigestDoesNotMatchImmutableRelease() throws Exception {
+        String url = System.getenv("WAYANG_TEST_JDBC_URL");
+        if (url == null || url.isBlank()) return;
+        var dataSource = new JdbcWaitRegistryIT.DriverManagerDataSource(url);
+        JdbcSchema.apply(dataSource);
+        String suffix = UUID.randomUUID().toString();
+        String releaseId = "digest-mismatch-" + suffix;
+        String actualDigest = "d".repeat(64);
+        String referencedDigest = "e".repeat(64);
+        var record = new tech.kayys.wayang.api.project.ReleaseRecord(
+                "tenant-digest", "project-digest", releaseId, "digest-app", "1.0.0",
+                "f".repeat(64), actualDigest, null, "a".repeat(64), null, null, null,
+                "test-user", Instant.parse("2026-12-07T00:00:00Z"));
+        new JdbcReleaseRecordStore(dataSource).save(record, List.of());
+        try (var connection = dataSource.getConnection();
+                PreparedStatement object = connection.prepareStatement("""
+                        INSERT INTO wayang_release_archive_object (archive_sha256, created_ms) VALUES (?, ?)
+                        """);
+                PreparedStatement reference = connection.prepareStatement("""
+                        INSERT INTO wayang_release_archive_reference
+                            (owner_type, owner_id, archive_sha256, created_ms) VALUES ('release', ?, ?, ?)
+                        """)) {
+            object.setString(1, referencedDigest);
+            object.setLong(2, Instant.parse("2026-12-07T00:00:00Z").toEpochMilli());
+            object.executeUpdate();
+            reference.setString(1, "tenant-digest\nproject-digest\n" + releaseId);
+            reference.setString(2, referencedDigest);
+            reference.setLong(3, Instant.parse("2026-12-07T00:00:00Z").toEpochMilli());
+            reference.executeUpdate();
+        }
+        var snapshot = new JdbcReleaseArchiveLedgerInventory(dataSource).scan(100, 100);
+        var mismatch = snapshot.references().stream()
+                .filter(item -> item.archiveSha256().equals(referencedDigest)).findFirst().orElseThrow();
+        assertTrue(mismatch.ownerExists());
+        assertFalse(mismatch.ownerArchiveMatches());
     }
 
     @Test

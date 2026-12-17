@@ -9,56 +9,36 @@ import java.util.Set;
 
 import tech.kayys.wayang.store.jdbc.JdbcReleaseArchiveLedgerInventory;
 
-/**
- * Combines independent read-only filesystem and PostgreSQL archive inventories.
- *
- * <p>This coordinator is intentionally observational: it never repairs either store and never authorizes deletion.
- * A missing-file conclusion is emitted only when the filesystem scan completed successfully.</p>
- */
+/** Combines independent read-only filesystem and PostgreSQL archive inventories. */
 public final class ReleaseArchiveReconciliationCoordinator {
-
     public enum Classification {
-        REFERENCED_PRESENT_VALID,
-        REFERENCED_MISSING,
-        REFERENCED_CORRUPT,
-        UNREFERENCED_LEDGER_OBJECT_PRESENT_VALID,
-        UNREFERENCED_LEDGER_OBJECT_MISSING,
-        UNREFERENCED_LEDGER_OBJECT_CORRUPT,
-        UNTRACKED_FILESYSTEM_OBJECT_VALID,
-        UNTRACKED_FILESYSTEM_OBJECT_CORRUPT,
-        UNEXPECTED_FILESYSTEM_ENTRY,
-        ORPHANED_OWNER_REFERENCE,
-        OWNER_REFERENCE_WITHOUT_LEDGER_OBJECT,
-        LEDGER_REFERENCE_COUNT_MISMATCH,
-        RETIRED_RELEASE_REFERENCE_RETAINED,
-        UNKNOWN_OWNER_REFERENCE,
+        REFERENCED_PRESENT_VALID, REFERENCED_MISSING, REFERENCED_CORRUPT,
+        UNREFERENCED_LEDGER_OBJECT_PRESENT_VALID, UNREFERENCED_LEDGER_OBJECT_MISSING,
+        UNREFERENCED_LEDGER_OBJECT_CORRUPT, UNTRACKED_FILESYSTEM_OBJECT_VALID,
+        UNTRACKED_FILESYSTEM_OBJECT_CORRUPT, UNEXPECTED_FILESYSTEM_ENTRY,
+        ORPHANED_OWNER_REFERENCE, OWNER_REFERENCE_WITHOUT_LEDGER_OBJECT,
+        LEDGER_REFERENCE_COUNT_MISMATCH, RETIRED_RELEASE_REFERENCE_RETAINED,
+        UNKNOWN_OWNER_REFERENCE, OWNER_REFERENCE_ARCHIVE_DIGEST_MISMATCH,
         INDETERMINATE_LEDGER_OBJECT
     }
 
     public record Finding(Classification classification, String archiveSha256,
-            String ownerType, String ownerId, String relativePath, String detail) {
-    }
+            String ownerType, String ownerId, String relativePath, String detail) { }
 
     public record Report(boolean complete, int ledgerObjects, int ownerReferences,
             int filesystemEntries, long filesystemBytesRead, List<Finding> findings) {
-        public Report {
-            findings = List.copyOf(findings);
-        }
+        public Report { findings = List.copyOf(findings); }
     }
 
-    private ReleaseArchiveReconciliationCoordinator() {
-    }
+    private ReleaseArchiveReconciliationCoordinator() { }
 
     public static Report reconcile(JdbcReleaseArchiveLedgerInventory.Snapshot ledger,
             FileSystemReleaseArchiveInventory.Report filesystem) {
         java.util.Objects.requireNonNull(ledger, "ledger");
         java.util.Objects.requireNonNull(filesystem, "filesystem");
-
         Map<String, FileSystemReleaseArchiveInventory.Finding> filesByDigest = new HashMap<>();
         for (var file : filesystem.findings()) {
-            if (file.expectedSha256() != null) {
-                filesByDigest.put(file.expectedSha256(), file);
-            }
+            if (file.expectedSha256() != null) filesByDigest.put(file.expectedSha256(), file);
         }
 
         Set<String> ledgerDigests = new HashSet<>();
@@ -116,6 +96,10 @@ public final class ReleaseArchiveReconciliationCoordinator {
                 findings.add(new Finding(Classification.ORPHANED_OWNER_REFERENCE, reference.archiveSha256(),
                         reference.ownerType(), reference.ownerId(), null,
                         "Release owner reference has no matching immutable release record"));
+            } else if (!reference.ownerArchiveMatches()) {
+                findings.add(new Finding(Classification.OWNER_REFERENCE_ARCHIVE_DIGEST_MISMATCH,
+                        reference.archiveSha256(), reference.ownerType(), reference.ownerId(), null,
+                        "Release owner exists but its immutable ZIP digest differs from the ledger reference"));
             } else if (reference.ownerRetired()) {
                 findings.add(new Finding(Classification.RETIRED_RELEASE_REFERENCE_RETAINED, reference.archiveSha256(),
                         reference.ownerType(), reference.ownerId(), null,
@@ -134,8 +118,7 @@ public final class ReleaseArchiveReconciliationCoordinator {
                         file.expectedSha256(), null, null, file.relativePath(), file.detail()));
             }
         }
-
-        return new Report(filesystem.complete() && !unknownOwnerTypes, ledger.objects().size(), ledger.references().size(),
-                filesystem.entriesVisited(), filesystem.bytesRead(), findings);
+        return new Report(filesystem.complete() && !unknownOwnerTypes, ledger.objects().size(),
+                ledger.references().size(), filesystem.entriesVisited(), filesystem.bytesRead(), findings);
     }
 }
