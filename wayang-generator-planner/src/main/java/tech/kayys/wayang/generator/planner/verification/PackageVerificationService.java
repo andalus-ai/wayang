@@ -74,23 +74,24 @@ public final class PackageVerificationService {
             if (content == null) throw new PackageVerificationException("Resolved package has no content stream");
             String actualDigest;
             long size;
-            try (content) {
-                MessageDigest digest = MessageDigest.getInstance("SHA-256");
-                byte[] buffer = new byte[BUFFER_SIZE];
-                size = 0;
-                int read;
-                while ((read = content.read(buffer)) != -1) {
-                    if (read == 0) continue;
-                    if (read > maximumPackageBytes - size) {
-                        throw new PackageVerificationException("Package exceeds configured byte limit");
-                    }
-                    size += read;
-                    digest.update(buffer, 0, read);
-                }
-                actualDigest = "sha256:" + HexFormat.of().formatHex(digest.digest());
+            MessageDigest digest;
+            try {
+                digest = MessageDigest.getInstance("SHA-256");
             } catch (NoSuchAlgorithmException impossible) {
                 throw new IllegalStateException("SHA-256 is unavailable", impossible);
             }
+            byte[] buffer = new byte[BUFFER_SIZE];
+            long size = 0;
+            int read;
+            while ((read = content.read(buffer)) != -1) {
+                if (read == 0) continue;
+                if (read > maximumPackageBytes - size) {
+                    throw new PackageVerificationException("Package exceeds configured byte limit");
+                }
+                size += read;
+                digest.update(buffer, 0, read);
+            }
+            String actualDigest = "sha256:" + HexFormat.of().formatHex(digest.digest());
             if (!expected.packageDigest().equals(actualDigest)) {
                 throw new PackageVerificationException("Package content digest does not match the source-generation lock");
             }
