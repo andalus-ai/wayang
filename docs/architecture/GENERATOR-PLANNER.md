@@ -59,3 +59,20 @@ The Java `SourceGenerationLock` model is immutable, validates graph closure/orde
 `SourceGenerationLockCodec` reads and writes the portable `wayang.lock.yaml` format using SnakeYAML's `SafeConstructor`. It enforces a 1 Mi-character input ceiling, a bounded nesting depth, zero collection aliases, duplicate-key rejection, string-only map keys, known-field allowlists, primitive type checks and model/digest validation. The writer emits block-style YAML with stable field order and sorted package entries. JSON Schema 2020-12 and canonical JSON/YAML fixtures describe the same v1alpha1 shape. The codec does not itself run the JSON Schema validator; its strict model construction provides runtime structural validation.
 
 The trusted resolver must independently fetch from configured sources and verify package bytes, publisher identity, signatures and provenance before a provider can be considered executable. The codec does not resolve repositories, load secrets or execute providers. Lock update UX, trusted resolver integration and execution-host enforcement remain unimplemented. Do not enable provider execution on the basis of a valid lock alone.
+
+
+## Trusted package verification boundary (WPF-004D)
+
+The planner module now contains a small, transport-neutral verification boundary:
+
+- PackageVerificationService.coordinates(lock) derives exact provider/template-pack coordinates in the lock's validated dependency order.
+- PackageArtifactResolver resolves only the requested coordinate through host-configured logical repository IDs. A lock never supplies a URL or credential.
+- PackageVerificationService checks resolver-returned coordinate and repository identity, streams bytes through SHA-256 under a configured maximum byte count, and compares the actual digest to the lock.
+- PackageProvenanceVerifier is a separate injected trust-policy boundary. It receives the exact coordinate, verified digest and byte count; its result must affirm the locked publisher and opaque attestation reference and identify the verifier and trust policy.
+- VerificationReceipt is immutable evidence of that verification pass.
+
+The service fails closed on absent artifacts/streams, coordinate or repository mismatch, digest mismatch, size overflow, provenance rejection or identity mismatch. Artifact and stream resources are closed on success and failure.
+
+**Security limitation:** this is a verification orchestration contract, not a configured production trust system. No concrete repository adapter, cryptographic signature/attestation verifier, operator trust-root loader, revocation policy, persistent content-addressed cache or end-to-end package pipeline is supplied by this increment. A receipt is not a durable execution authorization and does not retain package bytes. A future execution host must consume immutable verified bytes or re-resolve and reverify them before loading code.
+
+No provider is loaded or executed. There is no filesystem staging, process isolation, network permission, secret resolution, cancellation enforcement or atomic reconciliation in this increment. Unit tests are authored; Maven verification remains pending.
