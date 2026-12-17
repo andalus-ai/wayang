@@ -26,7 +26,7 @@ public record LockedProvider(String id, String version, String providerApi,
 
     private static List<String> sortedUnique(List<String> values, String field) {
         Objects.requireNonNull(values, field);
-        var copy = values.stream().peek(v -> require(v, field)).sorted().toList();
+        var copy = values.stream().peek(v -> identifier(v, field)).sorted().toList();
         if (copy.stream().distinct().count() != copy.size()) throw new IllegalArgumentException(field + " contains duplicates");
         return copy;
     }
