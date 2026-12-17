@@ -30,8 +30,10 @@ public record SourceGenerationLock(int lockVersion, String projectId,
             throw new IllegalArgumentException("targets must be stable lowercase target identifiers");
         }
         if (targets.isEmpty()) throw new IllegalArgumentException("At least one generation target is required");
-        providers = List.copyOf(Objects.requireNonNull(providers, "providers"));
-        templatePacks = List.copyOf(Objects.requireNonNull(templatePacks, "templatePacks"));
+        providers = Objects.requireNonNull(providers, "providers").stream()
+                .sorted(java.util.Comparator.comparing(LockedProvider::id)).toList();
+        templatePacks = Objects.requireNonNull(templatePacks, "templatePacks").stream()
+                .sorted(java.util.Comparator.comparing(LockedTemplatePack::id)).toList();
         dependencyOrder = List.copyOf(Objects.requireNonNull(dependencyOrder, "dependencyOrder"));
         validateGraph(providers, templatePacks, dependencyOrder);
         LockedProvider.digest(lockDigest, "lockDigest");

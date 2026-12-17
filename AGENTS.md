@@ -492,3 +492,6 @@ Preserve the audited boundaries:
 - Lock repository identifiers are logical configuration keys, not URLs or credentials. Never persist credentials, tokens, secret values, machine-specific paths or local absolute paths in a lock. Provider configuration is represented by a digest, not copied secret-bearing configuration.
 - Reject unsupported lock versions, unknown schema fields, duplicate identities, missing dependency nodes and dependency orders that place consumers before prerequisites. Lock updates require explicit regeneration and review.
 - The current Java lock model computes a canonical SHA-256 over normalized fields; serialization/parsing and filesystem application remain separate host responsibilities.
+
+- The `wayang.lock.yaml` codec accepts only the documented lock fields and safe YAML primitives; reject duplicate keys, aliases, custom tags, oversized documents, unknown fields, malformed identifiers and unsupported lock versions. Keep parsing/serialization deterministic and bounded.
+- A successfully parsed and digest-validated source lock is not a trust decision. Package bytes, signatures, publisher identity and provenance must be checked by a separate trusted resolver/verifier before any provider code is considered for execution.
