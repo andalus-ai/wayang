@@ -88,6 +88,16 @@ class PackageVerificationServiceTest {
     }
 
     @Test
+    void rejectsProvenanceResultBoundToDifferentContent() {
+        var artifact = new TestArtifact(COORDINATE, "repo.community", new ByteArrayInputStream(CONTENT));
+        PackageProvenanceVerifier mismatchedSubject = subject -> new ProvenanceVerification(true, "kayys",
+                "attestation:quarkus-1.2.0", "sha256:" + "0".repeat(64), subject.sizeBytes(),
+                "test-verifier", "community-trust-v1");
+        assertThrows(PackageVerificationException.class,
+                () -> service(artifact, mismatchedSubject).verify(COORDINATE));
+    }
+
+    @Test
     void closesArtifactAndStreamWhenReadingFails() {
         AtomicBoolean streamClosed = new AtomicBoolean();
         InputStream failing = new InputStream() {
