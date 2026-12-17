@@ -10,7 +10,25 @@ final class TemplatePackVersionRange {
     static boolean matches(String range, String version) {
         SemanticVersion candidate = SemanticVersion.parse(version);
         for (String alternative : range.split("\\|\\|")) {
-            if (matchesConjunction(alternative.trim(), candidate)) return true;
+            String expression = alternative.trim();
+            if (candidate.hasPrerelease() && !permitsPrerelease(expression, candidate)) continue;
+            if (matchesConjunction(expression, candidate)) return true;
+        }
+        return false;
+    }
+
+    private static boolean permitsPrerelease(String expression, SemanticVersion candidate) {
+        if (expression.equals("*") || expression.equalsIgnoreCase("x")) return false;
+        if (expression.startsWith("^") || expression.startsWith("~")) {
+            SemanticVersion lower = SemanticVersion.parse(expression.substring(1));
+            return lower.hasPrerelease() && lower.sameCore(candidate);
+        }
+        for (String clause : expression.split("\\s+")) {
+            String version = clause.replaceFirst("^(>=|<=|>|<|=)", "");
+            if (!version.isBlank() && version.matches("(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)-[0-9A-Za-z.-]+(\\+[0-9A-Za-z.-]+)?")) {
+                SemanticVersion bound = SemanticVersion.parse(version);
+                if (bound.sameCore(candidate)) return true;
+            }
         }
         return false;
     }
