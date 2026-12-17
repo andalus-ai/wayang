@@ -154,7 +154,7 @@ public final class FileSystemVerifiedPackageStore implements VerifiedPackageStor
                 java.nio.file.StandardOpenOption.TRUNCATE_EXISTING)) {
             int read;
             while ((read = input.read(buffer)) != -1) {
-                if (read == 0) continue;
+                if (read == 0) throw new IOException("Package input stream made no progress");
                 if (count > maxPackageBytes - read) {
                     throw new PackageStoreException("Package exceeds configured streaming byte limit");
                 }
@@ -172,7 +172,7 @@ public final class FileSystemVerifiedPackageStore implements VerifiedPackageStor
         byte[] buffer = new byte[BUFFER_SIZE];
         int read;
         while ((read = input.read(buffer)) != -1) {
-            if (read == 0) continue;
+            if (read == 0) throw new IOException("Stored package stream made no progress");
             if (count > maxPackageBytes - read) {
                 throw new PackageStoreException("Stored package exceeds configured streaming byte limit");
             }
