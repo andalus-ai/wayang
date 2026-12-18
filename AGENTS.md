@@ -71,6 +71,14 @@ Rules for contributors: a definition means the same across Studio product modes 
 - Keep Gamelan responsible for durable workflow retries and run state. Component routing must not introduce an independent retry loop that multiplies delivery attempts.
 - Preserve idempotency and correlation metadata across worker boundaries.
 
+## Generator host safety boundary
+
+- Keep verified package storage and generation staging as host-owned primitives; neither is an execution sandbox.
+- Never load generator provider code into the control-plane JVM or expose the staging directory as a shared writable host path to an untrusted process.
+- Accept only exact planner-declared output paths, enforce streaming quotas, create files exclusively, and compute receipts from persisted bytes.
+- A real OS/container isolation backend and versioned process protocol are mandatory before enabling provider execution. Missing isolation must fail closed; do not fall back to in-process execution or an ordinary child process.
+- Staging output is preview/reconciliation input only. The generation host must not mutate the developer's project tree or reuse production release locks as source-generation locks.
+
 ## Runtime lifecycle observability
 
 - Prefer the small `wayang-runtime` lifecycle event/listener contract for runtime-neutral diagnostics; do not add a parallel worker-only event bus.
