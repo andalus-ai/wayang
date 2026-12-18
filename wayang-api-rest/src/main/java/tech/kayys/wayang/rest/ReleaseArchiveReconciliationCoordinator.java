@@ -19,7 +19,10 @@ public final class ReleaseArchiveReconciliationCoordinator {
         ORPHANED_OWNER_REFERENCE, OWNER_REFERENCE_WITHOUT_LEDGER_OBJECT,
         LEDGER_REFERENCE_COUNT_MISMATCH, RETIRED_RELEASE_REFERENCE_RETAINED,
         UNKNOWN_OWNER_REFERENCE, OWNER_REFERENCE_ARCHIVE_DIGEST_MISMATCH,
-        OWNER_REFERENCE_RELEASE_EVIDENCE_CONFLICT, INDETERMINATE_LEDGER_OBJECT
+        OWNER_REFERENCE_RELEASE_EVIDENCE_CONFLICT,
+        OWNER_RELEASE_EVIDENCE_OWNER_MISSING, OWNER_RELEASE_EVIDENCE_ARCHIVE_DIGEST_MISMATCH,
+        OWNER_RELEASE_EVIDENCE_WITHOUT_RETIREMENT, OWNER_RELEASE_EVIDENCE_RETIREMENT_TIMESTAMP_MISMATCH,
+        INDETERMINATE_LEDGER_OBJECT
     }
 
     public record Finding(Classification classification, String archiveSha256,
@@ -37,6 +40,7 @@ public final class ReleaseArchiveReconciliationCoordinator {
         java.util.Objects.requireNonNull(ledger, "ledger");
         java.util.Objects.requireNonNull(filesystem, "filesystem");
         Map<String, FileSystemReleaseArchiveInventory.Finding> filesByDigest = new HashMap<>();
+
         for (var file : filesystem.findings()) {
             if (file.expectedSha256() != null) filesByDigest.put(file.expectedSha256(), file);
         }
@@ -110,6 +114,28 @@ public final class ReleaseArchiveReconciliationCoordinator {
                         "Release is retired but its archive reference remains until explicit retention-gated release"));
             }
         }
+
+        for (var evidence : ledger.releaseEvidence()) {
+            if (!evidence.ownerExists()) {
+                findings.add(new Finding(Classification.OWNER_RELEASE_EVIDENCE_OWNER_MISSING,
+                        evidence.archiveSha256(), evidence.ownerType(), evidence.ownerId(), null,
+                        "Append-only release evidence has no matching immutable release record"));
+            } else if (!evidence.ownerArchiveMatches()) {
+                findings.add(new Finding(Classification.OWNER_RELEASE_EVIDENCE_ARCHIVE_DIGEST_MISMATCH,
+                        evidence.archiveSha256(), evidence.ownerType(), evidence.ownerId(), null,
+                        "Append-only release evidence digest differs from the immutable release ZIP digest"));
+            }
+            if (!evidence.retirementExists()) {
+                findings.add(new Finding(Classification.OWNER_RELEASE_EVIDENCE_WITHOUT_RETIREMENT,
+                        evidence.archiveSha256(), evidence.ownerType(), evidence.ownerId(), null,
+                        "Append-only release evidence has no matching authoritative retirement record"));
+            } else if (!evidence.retirementTimestampMatches()) {
+                findings.add(new Finding(Classification.OWNER_RELEASE_EVIDENCE_RETIREMENT_TIMESTAMP_MISMATCH,
+                        evidence.archiveSha256(), evidence.ownerType(), evidence.ownerId(), null,
+                        "Append-only release evidence retirement timestamp differs from the retirement record"));
+            }
+        }
+
 
         for (var file : filesystem.findings()) {
             if (file.classification() == FileSystemReleaseArchiveInventory.Classification.UNEXPECTED_ENTRY) {

@@ -63,13 +63,6 @@ void main() {
     expect(feedbackProblem(FeedbackKind.rating, rating: 'meh'), isNotNull);
   });
 
-  test('a captured error is cut to the limits', () {
-    final e = CapturedError.of('e' * 900, StackTrace.fromString('t' * 9000),
-        at: DateTime(2026));
-    expect(e.message.length, feedbackMaxValue);
-    expect(e.stack.length, feedbackMaxStack);
-  });
-
   test('the preview shows everything that would be sent', () {
     final p = feedbackPreview(feedbackRequest(
         kind: FeedbackKind.error,

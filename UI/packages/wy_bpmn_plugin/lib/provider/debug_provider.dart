@@ -6,11 +6,15 @@ import 'bpmn_debug_provider.dart';
 /// Whether the debug dock under the BPMN canvas is open.
 final bpmnDebugOpenProvider = StateProvider<bool>((ref) => false);
 
-/// The run being inspected in the debug dock, or null.
-final bpmnDebugRunIdProvider = StateProvider<String?>((ref) => null);
+/// The run being inspected in the debug dock, scoped to its BPMN process.
+final bpmnDebugRunIdProvider = StateProvider.family<String?, String>(
+  (ref, processId) => null,
+);
 
-/// The result of a test run (mocks only, never stored) shown in the dock instead of a real run, or null.
-final bpmnTestRunProvider = StateProvider<BpmnTestRunResult?>((ref) => null);
+/// The mock-only test result shown in the dock, scoped to its BPMN process.
+final bpmnTestRunProvider = StateProvider.family<BpmnTestRunResult?, String>(
+  (ref, processId) => null,
+);
 
 /// Details for the selected persisted run.
 final runDetailProvider = FutureProvider.autoDispose

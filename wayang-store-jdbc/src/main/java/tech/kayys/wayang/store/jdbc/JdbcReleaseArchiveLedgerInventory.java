@@ -19,10 +19,20 @@ public final class JdbcReleaseArchiveLedgerInventory {
             boolean ownerArchiveMatches, boolean ownerRetired,
             boolean ownerReleaseEvidenceExists) { }
 
-    public record Snapshot(List<ObjectEntry> objects, List<ReferenceEntry> references) {
+    public record ReleaseEvidenceEntry(String ownerType, String ownerId, String archiveSha256,
+            long retiredAtMillis, long releasedAtMillis, boolean ownerExists,
+            boolean ownerArchiveMatches, boolean retirementExists,
+            boolean retirementTimestampMatches) { }
+
+    public record Snapshot(List<ObjectEntry> objects, List<ReferenceEntry> references,
+            List<ReleaseEvidenceEntry> releaseEvidence) {
+        public Snapshot(List<ObjectEntry> objects, List<ReferenceEntry> references) {
+            this(objects, references, List.of());
+        }
         public Snapshot {
             objects = List.copyOf(objects);
             references = List.copyOf(references);
+            releaseEvidence = List.copyOf(releaseEvidence);
         }
     }
 
@@ -47,8 +57,9 @@ public final class JdbcReleaseArchiveLedgerInventory {
             try {
                 List<ObjectEntry> objects = readObjects(connection, maxObjects);
                 List<ReferenceEntry> references = readReferences(connection, maxReferences);
+                List<ReleaseEvidenceEntry> releaseEvidence = readReleaseEvidence(connection, maxReferences);
                 connection.rollback();
-                return new Snapshot(objects, references);
+                return new Snapshot(objects, references, releaseEvidence);
             } catch (SQLException | RuntimeException failure) {
                 try { connection.rollback(); } catch (SQLException rollbackFailure) {
                     failure.addSuppressed(rollbackFailure);
@@ -119,6 +130,46 @@ public final class JdbcReleaseArchiveLedgerInventory {
                             "Release archive reference inventory limit exceeded");
                     entries.add(new ReferenceEntry(rs.getString(1), rs.getString(2), trim(rs.getString(3)),
                             rs.getLong(4), rs.getBoolean(5), rs.getBoolean(6), rs.getBoolean(7),
+                            rs.getBoolean(8), rs.getBoolean(9)));
+                }
+                return List.copyOf(entries);
+            }
+        }
+    }
+
+    /**
+     * Reads append-only owner-release evidence independently of active references. A completed
+     * lifecycle transition removes its reference row, so joining only from references would
+     * otherwise make the evidence disappear from reconciliation.
+     */
+    private static List<ReleaseEvidenceEntry> readReleaseEvidence(Connection connection, int limit)
+            throws SQLException {
+        String sql = """
+                SELECT e.owner_type, e.owner_id, e.archive_sha256, e.retired_ms, e.released_ms,
+                       (rr.release_id IS NOT NULL) AS owner_exists,
+                       (rr.zip_sha256 = e.archive_sha256) AS owner_archive_matches,
+                       (retirement.release_id IS NOT NULL) AS retirement_exists,
+                       COALESCE(retirement.retired_ms = e.retired_ms, false)
+                           AS retirement_timestamp_matches
+                FROM wayang_release_archive_owner_release e
+                LEFT JOIN wayang_release_record rr
+                  ON e.owner_type = 'release'
+                 AND e.owner_id = rr.tenant_id || E'\\n' || rr.project_id || E'\\n' || rr.release_id
+                LEFT JOIN wayang_release_retirement retirement
+                  ON e.owner_type = 'release'
+                 AND e.owner_id = retirement.tenant_id || E'\\n' || retirement.project_id || E'\\n' || retirement.release_id
+                ORDER BY e.owner_type, e.owner_id, e.archive_sha256
+                LIMIT ?
+                """;
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setInt(1, limit + 1);
+            try (ResultSet rs = statement.executeQuery()) {
+                List<ReleaseEvidenceEntry> entries = new ArrayList<>();
+                while (rs.next()) {
+                    if (entries.size() == limit) throw new IllegalStateException(
+                            "Release archive release-evidence inventory limit exceeded");
+                    entries.add(new ReleaseEvidenceEntry(rs.getString(1), rs.getString(2), trim(rs.getString(3)),
+                            rs.getLong(4), rs.getLong(5), rs.getBoolean(6), rs.getBoolean(7),
                             rs.getBoolean(8), rs.getBoolean(9)));
                 }
                 return List.copyOf(entries);

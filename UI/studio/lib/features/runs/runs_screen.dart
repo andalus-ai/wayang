@@ -469,6 +469,8 @@ class _RunDetail extends ConsumerWidget {
                 onPressed: () {
                   ref.read(runHighlightProvider.notifier).state =
                       r.executedNodes.toSet();
+                  ref.read(runHighlightProcessIdProvider.notifier).state =
+                      r.processId;
                   ref.read(activeBpmnDiagramIdProvider.notifier).state =
                       r.processId;
                   ref.read(selectedNavKeyProvider.notifier).state = 'bpmn';

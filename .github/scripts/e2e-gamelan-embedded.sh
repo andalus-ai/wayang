@@ -6,12 +6,12 @@ set -uo pipefail
 REL_APP="$(cd "${1:?release project}" && pwd)/target/quarkus-app"
 RPORT=8085; GPORT=3100
 WORK="$(mktemp -d)"; DATA="$WORK/data"; mkdir -p "$DATA"
-RPID=""
+RPID=""; APIKEY=""
 trap '[ -n "$RPID" ] && kill -9 "$RPID" 2>/dev/null; true' EXIT
 
 start_release() {
   ( cd "$WORK" && exec env WAYANG_BIND=127.0.0.1 WAYANG_PORT="$RPORT" WAYANG_DATA_DIR="$DATA" WAYANG_STATE_DIR="$DATA/state" \
-    WAYANG_GAMELAN_INTERNAL_PORT="$GPORT" WAYANG_WAIT_DURABILITY="${WAIT_MODE:-redispatch}" GAMELAN_TENANT_DEFAULT_ID=release java -jar "$REL_APP/quarkus-run.jar" >>"$WORK/release.log" 2>&1 ) &
+    WAYANG_GAMELAN_INTERNAL_PORT="$GPORT" WAYANG_WAIT_DURABILITY="${WAIT_MODE:-redispatch}" ${APIKEY:+WAYANG_API_KEY=$APIKEY} GAMELAN_TENANT_DEFAULT_ID=release java -jar "$REL_APP/quarkus-run.jar" >>"$WORK/release.log" 2>&1 ) &
   RPID=$!
   for _ in $(seq 1 120); do
     [ "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$RPORT/healthz")" = 200 ] && return 0
@@ -165,4 +165,54 @@ print(len(json.load(sys.stdin).get("waiting") or []))' 2>/dev/null)
   [ "${left:-1}" = 0 ] || fail "the run failed but its ticket is still listed (Wayang's sweep did not drop it)"
   echo "  OK: the wait deadline expired, the run failed and its ticket is gone"
 fi
-echo "RESULT: one process; the run survived kill -9 and completed"
+
+# ---- the armour: graceful shutdown, then the same data directory behind an API key (OpenAPI, metrics, JSON logs; docs/RELEASE.md)
+echo "== armour: SIGTERM drains and exits, then the release comes back behind an API key"
+DRAINED0=$(grep -cE '"msg": ?"drained"' "$WORK/release.log" 2>/dev/null)
+kill -TERM "$RPID" 2>/dev/null
+for _ in $(seq 1 40); do kill -0 "$RPID" 2>/dev/null || break; sleep 1; done
+kill -0 "$RPID" 2>/dev/null && fail "SIGTERM did not stop the release within 40 s"
+RPID=""
+DRAINED1=$(grep -cE '"msg": ?"drained"' "$WORK/release.log" 2>/dev/null)
+echo "  OBSERVED: the process exited on SIGTERM; 'drained' log lines before/after: ${DRAINED0:-0}/${DRAINED1:-0}"
+[ "${DRAINED1:-0}" -gt "${DRAINED0:-0}" ] || fail "the release stopped but did not log that it drained"
+APIKEY="e2e-$(head -c 12 /dev/urandom | od -An -tx1 | tr -d ' \n')"
+start_release || fail "the release did not come back with an API key"
+ready 90 || fail "not ready after the restart with an API key"
+code() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
+AUTH=(-H "Authorization: Bearer $APIKEY")
+[ "$(code "http://127.0.0.1:$RPORT/healthz")" = 200 ] || fail "/healthz must stay open"
+[ "$(code "http://127.0.0.1:$RPORT/readyz")" = 200 ] || fail "/readyz must stay open"
+[ "$(code "http://127.0.0.1:$RPORT/v1/openapi.json")" = 401 ] || fail "/v1/openapi.json answered without the API key"
+[ "$(code -H 'Authorization: Bearer wrong' "http://127.0.0.1:$RPORT/v1/openapi.json")" = 401 ] || fail "/v1/openapi.json accepted a wrong key"
+[ "$(code "http://127.0.0.1:$RPORT/metrics")" = 401 ] || fail "/metrics answered without the API key"
+[ "$(code -X POST "http://127.0.0.1:$RPORT/v1/processes/report/runs" -H 'content-type: application/json' -d '{}')" = 401 ] || fail "a run started without the API key"
+echo "  OK: /healthz and /readyz are open; /v1 and /metrics answer 401 without the key"
+OA=$(curl -s "${AUTH[@]}" "http://127.0.0.1:$RPORT/v1/openapi.json"); REL=$(curl -s "${AUTH[@]}" "http://127.0.0.1:$RPORT/v1/release")
+echo "  OBSERVED: openapi $(echo "$OA" | jq -c '{openapi, title: .info.title, paths: (.paths|length)}' 2>/dev/null)"
+echo "$OA" | jq -e '.openapi|startswith("3.")' >/dev/null 2>&1 || fail "/v1/openapi.json is not an OpenAPI 3 document: $(echo "$OA" | head -c 300)"
+for pth in /healthz /readyz /metrics /v1/openapi.json /v1/release '/v1/processes/{id}/runs' '/v1/runs/{id}' '/v1/tasks/{token}/complete'; do
+  echo "$OA" | jq -e --arg p "$pth" '.paths|has($p)' >/dev/null 2>&1 || fail "the OpenAPI document does not describe $pth"
+done
+[ "$(echo "$OA" | jq -r '.info.version')" = "$(echo "$REL" | jq -r '.bundleSha256')" ] || fail "the OpenAPI version is not the bundle digest of /v1/release"
+echo "  OK: the OpenAPI 3 document describes the run, task, health and metrics routes and carries the bundle digest"
+curl -s "${AUTH[@]}" "http://127.0.0.1:$RPORT/v1/release" >/dev/null
+out=$(R -X POST "${AUTH[@]}" "http://127.0.0.1:$RPORT/v1/processes/report/runs" -H 'content-type: application/json' -d '{}'); code2=${out##*$'\n'}
+case "$code2" in 2*) echo "  OK: a run starts with the key (HTTP $code2)";; *) fail "a run was refused with the right key (HTTP $code2)";; esac
+M=$(curl -s -w '\n%{http_code}' "${AUTH[@]}" "http://127.0.0.1:$RPORT/metrics"); mcode=${M##*$'\n'}; M=${M%$'\n'*}
+[ "$mcode" = 200 ] || fail "/metrics with the key answered HTTP $mcode"
+for m in wayang_http_requests_total wayang_http_request_duration_seconds_count wayang_ready wayang_draining wayang_missing_secrets wayang_build_info; do
+  echo "$M" | grep -q "^$m" || fail "/metrics has no $m"
+done
+echo "$M" | grep -E '^wayang_http_requests_total\{route="[^"]*"' | grep -q 'code="4xx"' || fail "/metrics does not count the refused (4xx) requests"
+echo "$M" | grep -qE '^wayang_ready 1' || fail "/metrics says the release is not ready"
+echo "  OBSERVED: $(echo "$M" | grep -E '^wayang_http_requests_total' | head -4 | tr '\n' ' ')"
+echo "  OK: /metrics is Prometheus text with request counters (including the refused 4xx), latency, readiness and build info"
+grep -E '"msg": ?"request"' "$WORK/release.log" | tail -1 | jq -e '.requestId and .method and .path and (.status|type=="number") and (.durationMs|type=="number")' >/dev/null 2>&1 \
+  || fail "the release log has no JSON request line with requestId, method, path, status and durationMs"
+echo "  OK: requests are logged as JSON lines: $(grep -E '"msg": ?"request"' "$WORK/release.log" | tail -1 | cut -c1-220)"
+grep -qF "$APIKEY" "$WORK/release.log" && fail "the API key appears in the release log"
+echo "$M$OA" | grep -qF "$APIKEY" && fail "the API key appears in /metrics or the OpenAPI document"
+echo "  OK: the API key is not in the log, the metrics or the OpenAPI document"
+kill -TERM "$RPID" 2>/dev/null; for _ in $(seq 1 40); do kill -0 "$RPID" 2>/dev/null || break; sleep 1; done; RPID=""
+echo "RESULT: one process; the run survived kill -9 and completed; OpenAPI, metrics, JSON logs and graceful shutdown behave as docs/RELEASE.md says"
