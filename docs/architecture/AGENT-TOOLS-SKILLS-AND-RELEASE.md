@@ -1,6 +1,6 @@
 # Agent Builder connector tools, skills and release lifecycle
 
-> Status: **partially implemented; target contract documented here**. Wayang already exposes registered connector types as agent/skill tool types, supports tool definitions in agents and skills, expands skills into agent prompts/tools, and carries published AGENT/SKILL definitions in release bundles. Connected-account operation discovery, stable operation-level bindings, release-time capability closure, and generated-runtime pruning are not yet complete. See [Agent Builder mode](modes/AGENT-BUILDER.md), [release behavior](../RELEASE.md), and [extension marketplace](EXTENSION-PLATFORM-AND-MARKETPLACE.md).
+> Status: **partially implemented**. Wayang exposes registered connector types as agent/skill tool types, supports tool definitions in agents and skills, expands skills into agent prompts/tools, and carries published AGENT/SKILL definitions in release bundles. The runtime now has an additive, versioned connector-operation descriptor SPI and deployment-level catalog builder. Connected-account discovery, agent-document bindings, connection-aware filtering, invocation-time enforcement, release-time operation locks, and generated-runtime pruning are not yet complete. See [Agent Builder mode](modes/AGENT-BUILDER.md), [release behavior](../RELEASE.md), and [extension marketplace](EXTENSION-PLATFORM-AND-MARKETPLACE.md).
 
 ## 1. The core rule
 
@@ -228,7 +228,7 @@ The existing release path already carries published AGENT/SKILL definitions; `Sk
 
 | Capability | Current state |
 |---|---|
-| Registered connector types exposed as tool types | Implemented via `ToolCatalog` and `GET /api/v1/catalog/tools` |
+| Registered connector types exposed as tool types | Implemented via `ToolCatalog` and `GET /api/v1/catalog/tools` |\n| Versioned operation descriptor SPI and deployment catalog builder | Implemented as `ToolOperationDescriptor`, `WayangExtension.toolOperations()` and `ToolOperationCatalog`; currently an extension contract only, with no built-in operation declarations or connection-aware REST endpoint |
 | Built-in tool authoring metadata | Implemented for `http`, `graphql`, `mcp`, `slack`, `teams`, `discord`, `telegram`, `twilio`, `github`, `linear`, `smtp`, `resend`, `gmail` (search), `notion`, `airtable`, `todoist`, `trello` (and `rag-search` from the knowledge extension); other connectors are listed by name only. Templates for tools with outward side effects start with `needsApproval`; allow-lists and ids are placeholders the author must replace |
 | Tools declared directly on agents and skills | Implemented |
 | Skill instruction and tool expansion into agent | Implemented and covered by unit/release tests |
@@ -240,7 +240,7 @@ The existing release path already carries published AGENT/SKILL definitions; `Sk
 | Minimal per-release connector/extension dependency closure | Planned |
 | Runtime secret injection and per-operation authorization for every connector | Must be verified per adapter; not implied by catalog visibility |
 
-## 9. Acceptance criteria for the next implementation increments
+### Operation descriptor SPI boundary (implemented foundation)\n\n`ToolOperationDescriptor` is an extension-contributed, deployment-level description of a connector operation. It records connector type, stable operation ID, exact descriptor version, input/output JSON Schema documents, access classification, required scopes, idempotency, side-effect classification and source extension. `ToolOperationCatalog` rejects descriptors for connector types that are not registered and duplicate `(connectorType, operationId, version)` identities. Descriptor maps are deeply immutable.\n\nThis is deliberately not an authorization mechanism: `requiredScopes` describes what an operation expects; it does not prove a connection has those scopes. The current `/api/v1/catalog/tools` endpoint remains a connector-type authoring catalog and does not expose this operation catalog. Do not use deployment-level descriptors as a connection-specific allow-list.\n\n## 9. Acceptance criteria for the next implementation increments
 
 1. A connector connection can be created/tested without exposing credential values.
 2. Discovery returns stable, versioned operations and input/output schemas for that connection's granted scopes.
