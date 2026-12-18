@@ -94,7 +94,7 @@ public final class RuntimeManagementEnrollmentTool {
         BufferedReader reader = new BufferedReader(new InputStreamReader(input, StandardCharsets.UTF_8));
         String value = reader.readLine();
         if (value == null || value.isBlank()) throw new IllegalArgumentException(description + " must be provided on stdin");
-        if (value.indexOf('\\r') >= 0 || value.indexOf('\\n') >= 0) {
+        if (value.indexOf('\r') >= 0 || value.indexOf('\n') >= 0) {
             throw new IllegalArgumentException(description + " must be a single line");
         }
         return value;
