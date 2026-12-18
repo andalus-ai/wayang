@@ -1,6 +1,10 @@
 package tech.kayys.wayang.generator.host.sandbox;
 
-import java.util.Objects;\nimport java.nio.charset.StandardCharsets;\nimport java.security.MessageDigest;\nimport java.security.NoSuchAlgorithmException;\nimport java.util.HexFormat;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
+import java.util.Objects;
 
 /**
  * Required isolation controls for one provider execution. A launcher must attest to
@@ -33,6 +37,24 @@ public record SandboxPolicy(
         if (maxCpuMillis <= 0 || maxMemoryBytes <= 0 || maxProcesses <= 0 || maxOpenFiles <= 0
                 || maxWallClockMillis <= 0 || maxFrameBytes <= 0 || maxDiagnosticBytes <= 0) {
             throw new IllegalArgumentException("Sandbox resource and protocol limits must be positive");
+        }
+    }
+
+    /** Stable digest of the required policy, used to bind backend attestation to this request. */
+    public String sha256() {
+        String canonical = String.join("\n",
+                mechanism, Boolean.toString(unprivilegedIdentity),
+                Boolean.toString(readOnlyRootFilesystem), Boolean.toString(networkDisabled),
+                Boolean.toString(noHostCredentials), Boolean.toString(dedicatedWritableStaging),
+                Long.toString(maxCpuMillis), Long.toString(maxMemoryBytes),
+                Integer.toString(maxProcesses), Integer.toString(maxOpenFiles),
+                Long.toString(maxWallClockMillis), Integer.toString(maxFrameBytes),
+                Integer.toString(maxDiagnosticBytes));
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+                    .digest(canonical.getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException impossible) {
+            throw new IllegalStateException("SHA-256 is required by the Java platform", impossible);
         }
     }
 }
