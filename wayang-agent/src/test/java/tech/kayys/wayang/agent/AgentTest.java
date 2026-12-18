@@ -59,10 +59,10 @@ class AgentTest {
 
     @Test
     void preservesMissingToolTypeForPublishTimeValidation() {
-        AgentSpec missing = AgentSpecLoader.fromYaml("id: agent\\nmodel: m\\ntools:\\n  - name: lookup");
+        AgentSpec missing = AgentSpecLoader.fromYaml("id: agent\nmodel: m\ntools:\n  - name: lookup");
         assertNull(missing.tools().getFirst().type());
 
-        AgentSpec blank = AgentSpecLoader.fromYaml("id: agent\\nmodel: m\\ntools:\\n  - name: lookup\\n    type: ''");
+        AgentSpec blank = AgentSpecLoader.fromYaml("id: agent\nmodel: m\ntools:\n  - name: lookup\n    type: ''");
         assertEquals("", blank.tools().getFirst().type());
     }
 
