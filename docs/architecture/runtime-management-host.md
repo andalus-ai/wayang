@@ -66,10 +66,9 @@ For APPLY_DEPLOYMENT, the handler must independently verify the installed artifa
 
 ## Remaining work
 
-- An operator-facing enrollment/rotation flow.
+- Cross-repository live enrollment and rotation integration tests against Wayang Console.
 - Durable handler implementations for deployment execution.
 - A deployment handler that fetches/verifies the bundle, stages it, applies it, and verifies the installed digest.
-- Cross-repository integration tests against a live Console API.
 - Multi-replica credential storage and coordinated command ownership.
 
 ## APPLY_DEPLOYMENT handler (Console contract)
@@ -91,7 +90,7 @@ The host must provide a `DeploymentInstaller` bean; Wayang does not decide what 
 
 Assumptions to confirm with the Console owners: the bundle is a ZIP with a top-level `manifest.json`
 (the Console docs only say "embedded"); trusted keys are distributed out of band (no Console endpoint
-exists yet). Note: the Console doc shows `"\\n"` in the signed-payload sentence; the code uses a real newline.
+exists yet). Note: the Console doc shows `"\n"` in the signed-payload sentence; the code uses a real newline.
 
 ### Workspace installer (the real `DeploymentInstaller`)
 
@@ -113,3 +112,57 @@ The import runs as a fixed internal ADMIN principal `wayang-runtime-deployer` af
 printed), `pack --workspace workspace.json --out bundle.zip` (reproducible ZIP of `manifest.json` + `workspace.json`; prints
 `artifactDigest` and `manifestDigest`), and `sign --private FILE --key-id K --artifact ... --manifest ...` (prints the Base64
 Ed25519 signature over `artifact\nmanifest\nkeyId`). Upload bundle, digests, key id and signature to the Console artifact API.
+
+
+## Operator enrollment and credential rotation
+
+The management client ships `RuntimeManagementEnrollmentTool`, a JDK-only operator helper. It reuses the canonical REST client and the same portable `ManagementCredentialFile` primitive used by the Quarkus host credential-store adapter.
+
+### Initial enrollment
+
+1. An operator with `console:runtime:admin` obtains a one-time token from `POST /api/v1/console/environments/enrollment-tokens`. The Console returns plaintext only once; deliver it to the runtime host through an approved secret-provisioning channel.
+2. Build the management-client module and its runtime classpath:
+
+   ```bash
+   mvn -pl wayang-management-client -am package -DskipTests
+   mvn -f wayang-management-client/pom.xml dependency:build-classpath -Dmdep.outputFile=/tmp/wayang-management-client.classpath
+   ```
+
+3. Run enrollment on the runtime host. The helper reads the one-time token from stdin (not arguments or environment variables), requires HTTPS, calls the existing `POST /api/v1/runtime/enroll` operation exactly once, and atomically stores the returned registration bearer:
+
+   ```bash
+   read -r -s -p "One-time enrollment token: " ENROLLMENT_TOKEN
+   printf '\n'
+   printf '%s\n' "$ENROLLMENT_TOKEN" | java -cp "wayang-management-client/target/classes:$(cat /tmp/wayang-management-client.classpath)" \
+     tech.kayys.wayang.management.client.RuntimeManagementEnrollmentTool enroll \
+     --endpoint https://console.example.com \
+     --credential-file /var/lib/wayang/management/registration-token \
+     --instance-id runtime-prod-01 --runtime-version 1.0.0
+   unset ENROLLMENT_TOKEN
+   ```
+
+   Optional metadata: `--deployment-id`, `--hostname`, and `--platform`. The command prints registration metadata only; it never prints either bearer token. Run the helper as the same OS account that runs Wayang so the owner-only credential remains readable by the runtime. Ensure the credential directory is persistent and writable only by that account.
+
+4. Enable the host integration using the configuration above. Enrollment is not automatically repeated by the runtime.
+
+If the enrollment request may have reached Console but the client reports an I/O failure, treat the outcome as unknown: do not rerun with the same one-time token. Reconcile the runtime in the Console fleet first. If no usable registration exists, issue a fresh one-time token through the operator API and repeat with that new token.
+
+### Credential rotation
+
+1. An operator rotates the registration credential using `POST /api/v1/console/runtimes/{runtimeId}/rotate-credential`. The previous bearer is invalidated atomically; the new plaintext bearer is returned once.
+2. Deliver the new bearer to the runtime host through the approved secret-provisioning channel and install it on that host:
+
+   ```bash
+   read -r -s -p "New registration bearer: " REGISTRATION_TOKEN
+   printf '\n'
+   printf '%s\n' "$REGISTRATION_TOKEN" | java -cp "wayang-management-client/target/classes:$(cat /tmp/wayang-management-client.classpath)" \
+     tech.kayys.wayang.management.client.RuntimeManagementEnrollmentTool install-credential \
+     --credential-file /var/lib/wayang/management/registration-token
+   unset REGISTRATION_TOKEN
+   ```
+
+3. Run this command as the Wayang service account: the file is replaced atomically with owner-only POSIX permissions where supported. The running host reloads it on its next scheduled operation; the shared rejection guard recognizes the changed credential and permits requests again. No runtime restart is required.
+
+Rotation is not a dual-token overlap: Console invalidates the old token at commit. Provision the new token immediately. If the one-time rotation response is lost, rotate again; Console cannot recover previously issued plaintext. Do not put bearer values in shell history, process arguments, environment configuration, logs, tickets, or source control.
+
+The helper does not call Console's operator API or store operator OIDC credentials. Issuance, rotation, authorization, and audit remain Console responsibilities; the helper performs runtime enrollment or secure local credential installation only.
