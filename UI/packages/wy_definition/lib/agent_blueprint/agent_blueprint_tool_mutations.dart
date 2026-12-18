@@ -38,7 +38,7 @@ bool updateBlueprintToolMetadata(
       final candidateName = candidate['name'];
       if (candidateName is String &&
           candidateName.trim().isNotEmpty &&
-          candidateName.trim() == nextName) {
+          candidateName.trim().toLowerCase() == nextName.toLowerCase()) {
         return false;
       }
     }
