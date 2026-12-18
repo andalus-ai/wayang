@@ -30,6 +30,13 @@ public final class AuthorizedOutputCatalog {
         return WorkerPayloadCodec.resolveOutput(declaration, outputs);
     }
 
+    /** Resolves and opens a transfer without allowing worker-controlled paths into the sink. */
+    public void begin(BoundedOutputTransferReceiver receiver, java.util.UUID transferId,
+                      WorkerPayloadCodec.OutputBegin declaration) {
+        Objects.requireNonNull(receiver, "receiver");
+        receiver.begin(transferId, resolve(declaration));
+    }
+
     public int size() {
         return outputs.size();
     }
