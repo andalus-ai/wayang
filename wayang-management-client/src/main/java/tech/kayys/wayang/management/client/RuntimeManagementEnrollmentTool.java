@@ -95,7 +95,7 @@ public final class RuntimeManagementEnrollmentTool {
 
     private static String readSecret(InputStream input, String description) throws IOException {
         byte[] bytes = input.readNBytes(4098);
-        if (bytes.length == 4098) {
+        if (bytes.length > 4096) {
             throw new IllegalArgumentException(description + " exceeds the maximum supported length");
         }
         String value = new String(bytes, StandardCharsets.UTF_8);
