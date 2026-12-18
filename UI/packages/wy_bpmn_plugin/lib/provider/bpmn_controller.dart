@@ -611,7 +611,7 @@ class BpmnController extends StateNotifier<BpmnEditorState> {
 
   /// Saves the edit buffer, then freezes it as the next immutable version (only valid processes publish).
   Future<void> publish() async {
-    if (_disposed || state.saving || !await save())
+    if (_disposed || state.saving || !await save() || state.dirty)
       return; // a second click while a save/publish is running does nothing
     if (_disposed) return;
     state = state.copyWith(saving: true); // keeps Save and Publish disabled (and the spinner on) until the server answers
