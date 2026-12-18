@@ -37,7 +37,8 @@ void main() {
     final updated = tools[1] as Map;
     expect(updated['name'], 'find-order');
     expect(updated['description'], 'Find an order by reference');
-    expect(updated['needsApproval'], isTrue);
+    expect(updated.containsKey('needsApproval'), isFalse);
+    expect(document['requireApproval'], ['find-order']);
     expect(updated['config'], {
       'endpoint': 'https://example.invalid',
       'headers': {'x-tenant': 'ref'},
