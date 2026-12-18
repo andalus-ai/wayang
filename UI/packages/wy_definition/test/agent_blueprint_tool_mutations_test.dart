@@ -134,7 +134,7 @@ void main() {
     expect(updateBlueprintToolMetadata(
       document,
       index: 1,
-      name: 'send',
+      name: 'SEND',
       description: 'Impersonate the send tool',
       needsApproval: false,
     ), isFalse);
