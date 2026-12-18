@@ -16,8 +16,9 @@ import java.util.Locale;
  * For releases whose processes never wait, or that handle it themselves.</li>
  * </ul>
  *
- * Not built yet, deliberately refused instead of silently ignored: {@code tickets} (the same as {@code native} on an engine that has no node-level
- * wait). See docs/architecture/DEPLOYMENT-MODES.md.
+ * Not offered, deliberately refused instead of silently ignored: {@code tickets}. It was meant for an engine that has no node-level wait (the
+ * ticket persisted by Wayang, the original task completed after a restart); the embedded Gamelan has node-level waits (Gamelan #237), so
+ * {@link #NATIVE} does that there. See docs/architecture/DEPLOYMENT-MODES.md.
  */
 public enum WaitDurability {
     REDISPATCH,
@@ -40,7 +41,7 @@ public enum WaitDurability {
             case "native":
                 return NATIVE;
             case "tickets":
-                throw new IllegalStateException(ENV + " mode 'tickets' is planned but not implemented yet; use redispatch, native or none");
+                throw new IllegalStateException(ENV + " mode 'tickets' is not offered: native does the same on an engine with node-level waits; use redispatch, native or none");
             default:
                 throw new IllegalStateException(ENV + " must be redispatch, native or none");
         }
