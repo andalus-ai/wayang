@@ -39,7 +39,7 @@ public final class ManagementCredentialFile {
     }
 
     public synchronized void save(String token) throws IOException {
-        if (token == null || token.isBlank() || token.indexOf('\\n') >= 0 || token.indexOf('\\r') >= 0) {
+        if (token == null || token.isBlank() || token.indexOf('\n') >= 0 || token.indexOf('\r') >= 0) {
             throw new IllegalArgumentException("registration token must be a non-blank single-line value");
         }
         rejectSymbolicLink();
