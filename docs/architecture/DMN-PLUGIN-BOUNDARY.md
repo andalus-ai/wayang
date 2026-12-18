@@ -167,3 +167,15 @@ The default import policy skips duplicate rows and reports the skipped count.
 Users may explicitly opt to include all duplicate rows. Import never replaces
 or edits existing rules. Accepted rows are still appended as one undoable
 editor operation, and cancelling the preview leaves the table unchanged.
+
+
+## Excel duplicate status in the row preview
+
+The import preview now includes an import-status column for each visible
+workbook row. Non-duplicates are marked for append. Duplicate rows show whether
+they will be skipped or included under the current checkbox choice, together
+with concise reasons (existing-table match and/or an earlier workbook row).
+The tooltip retains the full explanation, including existing rule IDs and
+the exact earlier workbook row numbers. Changing the include-duplicates option
+updates the row statuses and append count together; the preview remains
+read-only until the user confirms the batch.
