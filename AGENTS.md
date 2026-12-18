@@ -77,6 +77,9 @@ Rules for contributors: a definition means the same across Studio product modes 
 - Never load generator provider code into the control-plane JVM or expose the staging directory as a shared writable host path to an untrusted process.
 - Accept only exact planner-declared output paths, enforce streaming quotas, create files exclusively, and compute receipts from persisted bytes.
 - A real OS/container isolation backend and versioned process protocol are mandatory before enabling provider execution. Missing isolation must fail closed; do not fall back to in-process execution or an ordinary child process.
+- Sandbox launch requests must carry only immutable identifiers/digests and required resource policy, never host paths, arbitrary commands, inherited environments, credentials or secret values.
+- Require the backend's isolation attestation to match the canonical requested-policy digest and every mandatory control before accepting a session.
+- Keep stdout protocol-only and stderr diagnostics-only; enforce frame and diagnostic limits before parsing or retaining data. Unknown protocol versions/types, oversized or truncated frames fail closed.
 - Staging output is preview/reconciliation input only. The generation host must not mutate the developer's project tree or reuse production release locks as source-generation locks.
 
 ## Runtime lifecycle observability
