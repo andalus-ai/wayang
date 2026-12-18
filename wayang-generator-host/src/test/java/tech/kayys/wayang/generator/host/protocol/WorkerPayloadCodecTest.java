@@ -37,6 +37,8 @@ class WorkerPayloadCodecTest {
                 new WorkerPayloadCodec.Hello("tech.kayys.provider", tooLong)));
         assertThrows(IllegalArgumentException.class,
                 () -> new WorkerPayloadCodec.Hello("../provider", "1.0.0"));
+        assertThrows(IllegalArgumentException.class, () -> WorkerPayloadCodec.encodeDiagnostic(
+                new WorkerPayloadCodec.Diagnostic("provider.error", "\\uD800")));
     }
 
     @Test
