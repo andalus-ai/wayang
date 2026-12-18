@@ -96,6 +96,15 @@ class SkillExpanderTest {
     }
 
     @Test
+    void agentToolNamesAreUnambiguousEvenWithoutSkills() {
+        var duplicate = agent(null);
+        duplicate.put("tools", List.of(
+                Map.of("name", "lookup", "type", "http"),
+                Map.of("name", " LOOKUP ", "type", "http")));
+        assertThrows(AgentSpecException.class, () -> AgentSpecLoader.fromMap(duplicate));
+    }
+
+    @Test
     void malformedApprovalListsFailClosedInsteadOfBeingSilentlyDropped() {
         var badAgent = agent(List.of("tone"));
         badAgent.put("requireApproval", "lookup");
