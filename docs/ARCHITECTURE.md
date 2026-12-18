@@ -22,6 +22,15 @@
         +--> wayang-adapter-andalus: AgentInvoker + node catalog       (agent execution)
 ```
 
+## Generator host isolation
+
+Generator package verification, staging and sandbox boundaries are documented in
+[Isolated Generator Execution Host](architecture/GENERATOR-ISOLATION-HOST.md) and
+[Generator Host Process Protocol v1](architecture/GENERATOR-HOST-PROTOCOL-V1.md).
+The host currently provides package-store/staging primitives, launcher/session
+contracts and bounded frame encoding; no production OS/container launcher or
+provider execution is enabled.
+
 ## Runtime lifecycle observability
 
 The runtime-neutral `RuntimeEventListener` and bounded `RuntimeLifecycleEvent`
