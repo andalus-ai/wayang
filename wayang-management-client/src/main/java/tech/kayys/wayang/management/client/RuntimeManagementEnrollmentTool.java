@@ -56,6 +56,10 @@ public final class RuntimeManagementEnrollmentTool {
             throw new IllegalArgumentException("--endpoint must use HTTPS");
         }
         Path credentialPath = Path.of(required(options, "--credential-file"));
+        ManagementCredentialFile credentialFile = new ManagementCredentialFile(credentialPath);
+        if (credentialFile.load().isPresent()) {
+            throw new IllegalArgumentException("credential file already contains a registration; use Console credential rotation and install-credential");
+        }
         String enrollmentToken = readSecret(input, "one-time enrollment token");
         var request = new EnrollRequest(enrollmentToken,
                 required(options, "--instance-id"),
@@ -70,7 +74,7 @@ public final class RuntimeManagementEnrollmentTool {
             err.println("error: Console returned an invalid enrollment response; credential was not written");
             return 4;
         }
-        new ManagementCredentialFile(credentialPath).save(registration.registrationToken());
+        credentialFile.save(registration.registrationToken());
         out.println("Enrollment completed.");
         out.println("Registration ID: " + registration.registrationId());
         out.println("Registration expires at: " + registration.registrationExpiresAt());
