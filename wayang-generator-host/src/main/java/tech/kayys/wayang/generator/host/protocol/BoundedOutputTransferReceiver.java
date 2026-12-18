@@ -73,6 +73,12 @@ public final class BoundedOutputTransferReceiver {
         byte[] bytes = buffer.toByteArray();
         try {
             OutputReceipt receipt = sink.write(activeOutput, new ByteArrayInputStream(bytes));
+            if (receipt == null
+                    || !receipt.relativePath().equals(activeOutput.relativePath())
+                    || !receipt.artifactKind().equals(activeOutput.artifactKind())
+                    || receipt.sizeBytes() != bytes.length) {
+                throw new IOException("Host output sink returned a receipt inconsistent with the transfer");
+            }
             totalBytes += bytes.length;
             return receipt;
         } finally {
