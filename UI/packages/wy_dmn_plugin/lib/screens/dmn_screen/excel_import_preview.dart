@@ -145,8 +145,8 @@ class _DmnExcelImportPreviewState extends State<_DmnExcelImportPreview> {
                   const Text('Validation findings'),
                   if (validationAnalysis.byImportedIndex.isNotEmpty)
                     Text(
-                      '${validationAnalysis.errorCount} errors and '
-                      '${validationAnalysis.warningCount} warnings are associated '
+                      '${validationAnalysis.rowErrorCount} errors and '
+                      '${validationAnalysis.rowWarningCount} warnings are associated '
                       'with imported rows. See each row’s Import status.',
                       style: const TextStyle(
                         color: AppColors.textSecondaryDark,
