@@ -143,7 +143,17 @@ public final class WorkerPayloadCodec {
     }
 
     private static void writeString(DataOutputStream out, String value) throws IOException {
-        byte[] bytes = value.getBytes(StandardCharsets.UTF_8);
+        final byte[] bytes;
+        try {
+            ByteBuffer encoded = StandardCharsets.UTF_8.newEncoder()
+                    .onMalformedInput(CodingErrorAction.REPORT)
+                    .onUnmappableCharacter(CodingErrorAction.REPORT)
+                    .encode(java.nio.CharBuffer.wrap(value));
+            bytes = new byte[encoded.remaining()];
+            encoded.get(bytes);
+        } catch (CharacterCodingException e) {
+            throw new IllegalArgumentException("Invalid Unicode in worker payload field", e);
+        }
         if (bytes.length == 0 || bytes.length > MAX_FIELD_BYTES) {
             throw new IllegalArgumentException("Worker payload field length is outside the permitted range");
         }
