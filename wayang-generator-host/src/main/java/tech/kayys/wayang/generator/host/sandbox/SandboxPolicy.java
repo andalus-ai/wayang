@@ -1,6 +1,6 @@
 package tech.kayys.wayang.generator.host.sandbox;
 
-import java.util.Objects;
+import java.util.Objects;\nimport java.nio.charset.StandardCharsets;\nimport java.security.MessageDigest;\nimport java.security.NoSuchAlgorithmException;\nimport java.util.HexFormat;
 
 /**
  * Required isolation controls for one provider execution. A launcher must attest to
