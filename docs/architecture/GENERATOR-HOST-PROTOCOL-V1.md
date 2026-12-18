@@ -90,3 +90,25 @@ The state machine does not decode payloads or define a JSON schema. A future wir
 `BoundedOutputTransferReceiver` bounds each output, aggregate bytes and chunk count while receiving. This first implementation buffers a bounded output in memory and forwards it to the trusted `OutputSink` only on `OUTPUT_END`. The sink computes the persisted-byte digest and receipt; the receiver verifies that the returned path, artifact kind and size match the transfer. Provider-supplied digest/receipt fields are not accepted. A disk-spooled receiver may replace the in-memory implementation later without changing the framing contract.
 
 These classes are primitives, not a complete session runner. The caller must drive the state machine, decode payloads, enforce frame/diagnostic ceilings, apply wall-clock deadlines, coordinate process-tree cancellation, and close/discard the staging workspace on any protocol or sink failure. The memory ceiling must be configured in relation to the sandbox's memory limit. No production worker is enabled by this work.
+
+
+## 7. Worker payload contract v1 (WPF-004E5)
+
+The outer frame remains opaque. For payload-bearing message types, the host uses a strict version-1 binary payload codec. Every payload begins with one unsigned version byte (`1`). Each string is encoded as an unsigned 16-bit big-endian byte length followed by exactly that many UTF-8 bytes. Empty strings, malformed UTF-8/Unicode, fields over 4096 bytes, truncation, unknown payload versions and trailing bytes are rejected. The decoder does not normalize identifiers or paths.
+
+| Frame | Payload fields, in order |
+|---|---|
+| HELLO | provider ID, provider API version |
+| OUTPUT_BEGIN | concrete relative output path, artifact kind |
+| DIAGNOSTIC | diagnostic code, message |
+| FAILURE | failure code, message |
+| OUTPUT_CHUNK | raw bytes; transfer UUID is the frame message ID |
+| OUTPUT_END | empty payload; transfer UUID is the frame message ID |
+| COMPLETE | empty payload |
+| PLAN / GENERATE / VALIDATE / CANCEL | host-to-worker messages; their payload schema is a separate host contract and is not decoded as worker input |
+
+Identifier fields use the stable lowercase identifier grammar. Provider API version is a bounded nonblank version/range string; compatibility is checked against the verified provider manifest by the session coordinator before generation is accepted. Diagnostic and failure messages are untrusted text and must pass through the diagnostic limiter/redactor before they reach logs or users.
+
+`AuthorizedOutputCatalog` is constructed from the host's immutable `PlannedOutput` collection. The worker's OUTPUT_BEGIN declaration is resolved by exact relative path and exact artifact kind. Case-folded collisions in the host plan are rejected at catalog construction. The catalog passes the original planner-owned `PlannedOutput` to the bounded receiver; the worker cannot choose ownership or reconciliation behavior, create a new path, or supply a digest. No output bytes are accepted until this resolution succeeds.
+
+The current implementation is a typed binary payload contract, not JSON. Payload codec and frame codec remain independent. A future protocol version may add fields only through an explicit version change; v1 decoders reject unknown trailing bytes rather than silently accepting extensions.
