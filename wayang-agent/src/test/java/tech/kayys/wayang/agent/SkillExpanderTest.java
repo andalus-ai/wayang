@@ -102,8 +102,12 @@ class SkillExpanderTest {
         assertThrows(AgentSpecException.class, () -> AgentSpecLoader.fromMap(badAgent, SKILLS));
 
         var badEntry = agent(List.of("tone"));
-        badEntry.put("requireApproval", List.of((Object) null));
+        badEntry.put("requireApproval", java.util.Arrays.asList((Object) null));
         assertThrows(AgentSpecException.class, () -> AgentSpecLoader.fromMap(badEntry, SKILLS));
+
+        var badTools = agent(List.of("tone"));
+        badTools.put("tools", "lookup");
+        assertThrows(AgentSpecException.class, () -> AgentSpecLoader.fromMap(badTools, SKILLS));
 
         var duplicate = agent(List.of("tone"));
         duplicate.put("requireApproval", List.of("lookup", "lookup"));
