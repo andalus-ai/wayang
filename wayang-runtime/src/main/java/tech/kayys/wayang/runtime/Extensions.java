@@ -65,6 +65,16 @@ public final class Extensions {
         return out;
     }
 
+    /** Versioned agent-tool operation descriptors contributed by enabled extensions. */
+    public Map<String, List<ToolOperationDescriptor>> toolOperationsByExtension() {
+        Map<String, List<ToolOperationDescriptor>> out = new LinkedHashMap<>();
+        for (WayangExtension extension : loaded) {
+            List<ToolOperationDescriptor> operations = extension.toolOperations();
+            if (operations != null && !operations.isEmpty()) out.put(extension.id(), List.copyOf(operations));
+        }
+        return out;
+    }
+
     public Map<String, Poller> mergePollers(Map<String, Poller> base) {
         return merge(base, "poller", WayangExtension::pollers);
     }
