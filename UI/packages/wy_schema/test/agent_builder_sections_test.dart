@@ -68,6 +68,57 @@ void main() {
     );
     expect(savedDraft['name'], 'Support');
   });
+  testWidgets('guided editor rejects duplicate tool names without changing draft',
+      (tester) async {
+    final controller = TextEditingController(
+      text: jsonEncode({
+        'id': 'duplicate-tool-agent',
+        'name': 'Agent',
+        'model': 'provider/model',
+        'tools': [
+          {'name': 'send', 'type': 'http', 'config': {'path': '/send'}},
+          {'name': 'lookup', 'type': 'http', 'config': {'path': '/lookup'}},
+        ],
+        'requireApproval': ['send'],
+      }),
+    );
+    addTearDown(controller.dispose);
+
+    await tester.view.setPhysicalSize(const Size(1200, 1000));
+    await tester.view.setDevicePixelRatio(1);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            width: 1100,
+            height: 900,
+            child: AgentBuilder(controller: controller),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(
+      find.byKey(const ValueKey('agent-builder-section-capabilities')),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.byKey(const ValueKey('tool1-name-0')),
+      'SEND',
+    );
+    await tester.pumpAndSettle();
+
+    final draft = jsonDecode(controller.text) as Map<String, dynamic>;
+    final tools = draft['tools'] as List;
+    expect((tools[0] as Map)['name'], 'send');
+    expect((tools[1] as Map)['name'], 'lookup');
+    expect(draft['requireApproval'], ['send']);
+  });
+
   testWidgets('starter template fills behavior without replacing other config',
       (tester) async {
     final controller = TextEditingController(
