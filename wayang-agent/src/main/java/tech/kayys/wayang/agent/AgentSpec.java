@@ -28,12 +28,17 @@ public record AgentSpec(String id, String name, String model, String systemPromp
     public static final int MAX_STEPS_LIMIT = 50;
     public static final int MAX_TIMEOUT_SECONDS = 3600;
     private static final Pattern ID = Pattern.compile("[A-Za-z][A-Za-z0-9_-]{0,63}");
+    private static final Pattern TOOL_NAME = Pattern.compile("[A-Za-z][A-Za-z0-9_-]{0,63}");
+    private static final Pattern TOOL_TYPE = Pattern.compile("[a-z][a-z0-9-]{0,63}");
 
     /** A tool reference. {@code type} is a connector kind (http, mcp, builtin, ...), resolved by the runtime. */
     public record Tool(String name, String type, String description, Map<String, Object> config) {
         public Tool {
-            if (name == null || name.isBlank()) {
-                throw new AgentSpecException("Tool name is required");
+            if (name == null || !TOOL_NAME.matcher(name).matches()) {
+                throw new AgentSpecException("Tool name must be 1-64 letters, digits, '_' or '-': " + name);
+            }
+            if (type == null || !TOOL_TYPE.matcher(type).matches()) {
+                throw new AgentSpecException("Tool type must be lowercase letters, digits and '-': " + type);
             }
             config = config == null ? Map.of() : Map.copyOf(config);
         }
