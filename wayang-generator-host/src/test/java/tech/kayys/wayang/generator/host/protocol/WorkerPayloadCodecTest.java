@@ -38,7 +38,7 @@ class WorkerPayloadCodecTest {
         assertThrows(IllegalArgumentException.class,
                 () -> new WorkerPayloadCodec.Hello("../provider", "1.0.0"));
         assertThrows(IllegalArgumentException.class, () -> WorkerPayloadCodec.encodeDiagnostic(
-                new WorkerPayloadCodec.Diagnostic("provider.error", "\\uD800")));
+                new WorkerPayloadCodec.Diagnostic("provider.error", new String(new char[]{(char) 0xD800}))));
     }
 
     @Test
