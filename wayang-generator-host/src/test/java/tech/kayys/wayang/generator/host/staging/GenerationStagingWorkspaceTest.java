@@ -68,7 +68,7 @@ class GenerationStagingWorkspaceTest {
     @Test
     void enforcesAggregateByteAndFileCountLimits() throws Exception {
         try (var workspace = new GenerationStagingWorkspace(temporary,
-                List.of(output("A.java"), output("B.java")), limits(4, 3, 2))) {
+                List.of(output("A.java"), output("B.java")), limits(3, 3, 2))) {
             workspace.write(output("A.java"), new ByteArrayInputStream(new byte[]{1, 2}));
             assertThrows(IOException.class, () -> workspace.write(output("B.java"),
                     new ByteArrayInputStream(new byte[]{3, 4})));

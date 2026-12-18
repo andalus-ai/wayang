@@ -67,7 +67,8 @@ class JdbcReleaseArchiveLedgerInventoryTest {
         String suffix = UUID.randomUUID().toString();
         String releaseId = "digest-mismatch-" + suffix;
         String actualDigest = "d".repeat(64);
-        String referencedDigest = "e".repeat(64);
+        // unique per run: the other store tests share the database and use "e".repeat(64) for a release, which inserts that archive object
+        String referencedDigest = (suffix.replace("-", "") + suffix.replace("-", "")).substring(0, 64);
         var record = new tech.kayys.wayang.api.project.ReleaseRecord(
                 "tenant-digest", "project-digest", releaseId, "digest-app", "1.0.0",
                 "f".repeat(64), actualDigest, null, "a".repeat(64), null, null, null,

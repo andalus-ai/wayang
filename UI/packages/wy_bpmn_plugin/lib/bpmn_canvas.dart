@@ -465,6 +465,7 @@ class _BpmnCanvasState extends ConsumerState<BpmnCanvas> {
                                             } else {
                                               _groupStarts = null;
                                               _groupBefore = null;
+                                              controller.beginNodeDrag();
                                               controller.selectNode(node.id);
                                             }
                                           },
