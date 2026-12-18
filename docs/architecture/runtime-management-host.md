@@ -14,6 +14,12 @@ M7.7.3 adds handler-gated command polling and acknowledgement:
 - Scheduler overlap is skipped, the poll limit is clamped to 1..50, and transient failures use bounded exponential backoff with jitter.
 - Shutdown sets a closed flag so the next scheduled tick and the command loop stop.
 
+M7.7.4 shares rejected-credential suppression across heartbeat, inventory, and command polling:
+- A 401/403 rejection records only a SHA-256 fingerprint of the credential used; the bearer is never retained by the guard.
+- All three scheduled operations stop sending requests with that rejected credential.
+- Observing a different stored credential clears the rejection and permits the next scheduled attempt, without restarting the runtime.
+- The guard is process-local; clustered deployments still require coordinated credential storage and command ownership.
+
 ## Enablement
 
 Management is disabled by default. To enable periodic calls after an operator has enrolled this runtime:
@@ -52,7 +58,7 @@ For APPLY_DEPLOYMENT, the handler must independently verify the installed artifa
 
 ## Failure handling
 
-- 401/403: polling pauses for the same stored credential fingerprint; changing the stored token permits another attempt.
+- 401/403: heartbeat, inventory, and command polling pause for the same stored credential fingerprint; changing the stored token permits another attempt on the next scheduled tick.
 - 408/425/429/5xx and transport failures: exponential backoff with jitter, capped at five minutes.
 - Terminal acknowledgement failures are not blindly retried in a tight loop. The Console's lease/redelivery and handler idempotency provide recovery.
 - Credentials and exception messages are never written to logs.

@@ -34,6 +34,7 @@ public class RuntimeManagementHeartbeat {
     Duration requestTimeout;
 
     @Inject ManagementCredentialStore credentials;
+    @Inject RuntimeManagementCredentialRejectionGuard credentialRejectionGuard;
     @Inject Instance<RuntimeManagementInventoryProvider> inventoryProviders;
 
     @Scheduled(every = "${wayang.management.heartbeat-interval:30s}", concurrentExecution = Scheduled.ConcurrentExecution.SKIP)
@@ -55,10 +56,15 @@ public class RuntimeManagementHeartbeat {
     }
 
     private void withClient(ManagementOperation operation) {
+        String tokenUsed = null;
         try {
             Optional<String> token = credentials.load();
             if (token.isEmpty()) {
                 LOG.fine("Runtime management is enabled but no registration token is stored; enroll explicitly first");
+                return;
+            }
+            tokenUsed = token.get();
+            if (credentialRejectionGuard.isRejected(tokenUsed)) {
                 return;
             }
             String base = endpoint.orElseThrow(() ->
@@ -66,11 +72,12 @@ public class RuntimeManagementHeartbeat {
             if (!base.regionMatches(true, 0, "https://", 0, 8)) {
                 throw new IllegalStateException("Runtime management endpoint must use HTTPS");
             }
-            operation.apply(new ManagementClient(URI.create(base), connectTimeout, requestTimeout), token.get());
+            operation.apply(new ManagementClient(URI.create(base), connectTimeout, requestTimeout), tokenUsed);
         } catch (ManagementApiException rejected) {
             if (rejected.credentialRejected()) {
+                credentialRejectionGuard.reject(tokenUsed);
                 LOG.severe("Runtime management credential rejected (HTTP " + rejected.statusCode()
-                        + "); operator re-enrollment is required");
+                        + "); heartbeat and inventory paused until the stored credential changes");
             } else if (rejected.retryable()) {
                 LOG.warning("Runtime management request is temporarily unavailable (HTTP "
                         + rejected.statusCode() + "); next scheduled attempt will retry");
