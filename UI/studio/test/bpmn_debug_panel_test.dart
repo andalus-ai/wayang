@@ -62,8 +62,9 @@ void main() {
         bpmnRepositoryPortProvider.overrideWith((ref) => _FakeRepository()),
         bpmnDebugPortProvider.overrideWith((ref) => _FakeDebugPort(testResult: test)),
         bpmnControllerProvider.overrideWith((ref) => BpmnController(_FakeRepository(), '')),
-        bpmnDebugRunIdProvider.overrideWith((ref) => 'r1'),
-        if (test != null) bpmnTestRunProvider.overrideWith((ref) => test),
+        bpmnDebugRunIdProvider.overrideWith((ref, processId) => 'r1'),
+        if (test != null)
+          bpmnTestRunProvider.overrideWith((ref, processId) => test),
       ],
       child: const MaterialApp(
         home: Scaffold(

@@ -2,10 +2,8 @@ package tech.kayys.wayang.management.client;
 
 import static tech.kayys.wayang.management.client.ManagementContracts.EnrollRequest;
 
-import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.InputStreamReader;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
@@ -96,9 +94,16 @@ public final class RuntimeManagementEnrollmentTool {
     }
 
     private static String readSecret(InputStream input, String description) throws IOException {
-        BufferedReader reader = new BufferedReader(new InputStreamReader(input, StandardCharsets.UTF_8));
-        String value = reader.readLine();
-        if (value == null || value.isBlank()) throw new IllegalArgumentException(description + " must be provided on stdin");
+        byte[] bytes = input.readNBytes(4098);
+        if (bytes.length > 4096) {
+            throw new IllegalArgumentException(description + " exceeds the maximum supported length");
+        }
+        String value = new String(bytes, StandardCharsets.UTF_8);
+        if (value.endsWith("\n")) {
+            value = value.substring(0, value.length() - 1);
+            if (value.endsWith("\r")) value = value.substring(0, value.length() - 1);
+        }
+        if (value.isBlank()) throw new IllegalArgumentException(description + " must be provided on stdin");
         if (value.indexOf('\r') >= 0 || value.indexOf('\n') >= 0) {
             throw new IllegalArgumentException(description + " must be a single line");
         }

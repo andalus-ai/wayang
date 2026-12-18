@@ -28,9 +28,9 @@ class WaitDurabilityTest {
     }
 
     @Test
-    void aPlannedModeIsRefusedNotIgnored() {
+    void aModeThatIsNotOfferedIsRefusedNotIgnored() {
         IllegalStateException e = assertThrows(IllegalStateException.class, () -> WaitDurability.parse("tickets"));
-        assertTrue(e.getMessage().contains(WaitDurability.ENV) && e.getMessage().contains("not implemented"));
+        assertTrue(e.getMessage().contains(WaitDurability.ENV) && e.getMessage().contains("not offered") && e.getMessage().contains("native"));
     }
 
     @Test
