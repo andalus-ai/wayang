@@ -22,8 +22,24 @@ final bpmnClipboardProvider = StateProvider<BpmnClip?>((ref) => null);
 /// Editor state for the active process. Persistence is supplied by the host.
 final bpmnControllerProvider =
     StateNotifierProvider<BpmnController, BpmnEditorState>((ref) {
-  return BpmnController(
+  final processId = ref.watch(activeBpmnDiagramIdProvider) ?? '';
+  final controller = BpmnController(
     ref.watch(bpmnRepositoryPortProvider),
-    ref.watch(activeBpmnDiagramIdProvider) ?? '',
+    processId,
   );
+
+  // The editor controller owns the canvas presentation state. Studio's run
+  // inspector publishes a process-scoped signal here; bridge it into the
+  // controller only when the signal belongs to the active process.
+  void syncRunHighlight() {
+    final highlight = ref.read(runHighlightProcessIdProvider) == processId
+        ? ref.read(runHighlightProvider)
+        : const <String>{};
+    controller.setHighlight(highlight);
+  }
+
+  syncRunHighlight();
+  ref.listen(runHighlightProvider, (_, _) => syncRunHighlight());
+  ref.listen(runHighlightProcessIdProvider, (_, _) => syncRunHighlight());
+  return controller;
 });
