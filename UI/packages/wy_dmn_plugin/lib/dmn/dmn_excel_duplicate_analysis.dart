@@ -43,15 +43,13 @@ class DmnExcelDuplicateAnalysis {
     for (var index = 0; index < importedRules.length; index++) {
       final key = _ruleKey(importedRules[index]);
       final existingIds = existingByKey[key] ?? const <String>[];
-      final earlierIndex = firstImportedIndexByKey[key];
-      if (existingIds.isNotEmpty || earlierIndex != null) {
+      final earlierIndex = firstImportedIndexByKey.putIfAbsent(key, () => index);
+      if (existingIds.isNotEmpty || earlierIndex != index) {
         duplicates.add(DmnExcelRuleDuplicate(
           importedIndex: index,
           existingRuleIds: existingIds,
-          earlierImportedIndexes: earlierIndex == null ? const [] : [earlierIndex],
+          earlierImportedIndexes: earlierIndex == index ? const [] : [earlierIndex],
         ));
-      } else {
-        firstImportedIndexByKey[key] = index;
       }
     }
 

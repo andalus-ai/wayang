@@ -18,6 +18,19 @@ class _DmnExcelImportPreview extends StatefulWidget {
   State<_DmnExcelImportPreview> createState() => _DmnExcelImportPreviewState();
 }
 
+String _duplicateDescription(DmnExcelRuleDuplicate duplicate) {
+  final reasons = <String>[];
+  if (duplicate.matchesExisting) {
+    reasons.add('matches existing rule(s) ${duplicate.existingRuleIds.join(', ')}');
+  }
+  if (duplicate.repeatsImport) {
+    reasons.add(
+      'repeats workbook row(s) ${duplicate.earlierImportedIndexes.map((index) => index + 1).join(', ')}',
+    );
+  }
+  return 'Workbook row ${duplicate.importedIndex + 1}: ${reasons.join(' and ')}.';
+}
+
 class _DmnExcelImportPreviewState extends State<_DmnExcelImportPreview> {
   bool _includeDuplicates = false;
 
@@ -90,9 +103,7 @@ class _DmnExcelImportPreviewState extends State<_DmnExcelImportPreview> {
                     Padding(
                       padding: const EdgeInsets.only(left: 8, bottom: 3),
                       child: Text(
-                        duplicate.matchesExisting
-                            ? 'Workbook row ${duplicate.importedIndex + 1}: matches existing rule(s) ${duplicate.existingRuleIds.join(', ')}.'
-                            : 'Workbook row ${duplicate.importedIndex + 1}: repeats workbook row(s) ${duplicate.earlierImportedIndexes.map((index) => index + 1).join(', ')}.',
+                        _duplicateDescription(duplicate),
                         style: const TextStyle(
                           fontSize: 11,
                           color: AppColors.textSecondaryDark,
