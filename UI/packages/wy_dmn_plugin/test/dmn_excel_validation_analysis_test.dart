@@ -36,6 +36,8 @@ void main() {
     expect(analysis.byImportedIndex[1]?.errors, isEmpty);
     expect(analysis.byImportedIndex[1]?.warnings, hasLength(1));
     expect(analysis.globalItems, isEmpty);
+    expect(analysis.rowErrorCount, 1);
+    expect(analysis.rowWarningCount, 1);
     expect(analysis.errorCount, 1);
     expect(analysis.warningCount, 1);
     expect(analysis.hasErrors, isTrue);
@@ -64,6 +66,8 @@ void main() {
 
     expect(analysis.byImportedIndex, isEmpty);
     expect(analysis.globalItems, hasLength(2));
+    expect(analysis.rowErrorCount, 0);
+    expect(analysis.rowWarningCount, 0);
     expect(analysis.errorCount, 1);
     expect(analysis.warningCount, 1);
   });
