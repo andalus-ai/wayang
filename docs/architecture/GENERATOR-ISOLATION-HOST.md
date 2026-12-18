@@ -162,3 +162,14 @@ The pure-Java `wayang-generator-host` module currently contains:
 These are storage and staging primitives, not a security sandbox. The staging workspace must remain private to the trusted host; do not mount it as a shared writable directory for untrusted provider code. The current path checks do not claim race-free protection against a hostile process that can mutate the staging tree concurrently. A real sandbox backend must provide the isolation boundary and mount staging with narrowly scoped access. Cleanup failures are surfaced to the caller; automatic quarantine/recovery is not yet implemented.
 
 Still absent: package repository adapters and production trust roots, archive extraction, sandbox launcher, framed process protocol, OS/container enforcement, cancellation/termination orchestration, host-side protocol receiver, end-to-end output validation and reconciliation/apply.
+
+
+## 9. Sandbox and protocol contracts (partial)
+
+The host module now defines framework-neutral contracts:
+- `SandboxLauncher`, `SandboxSession`, `SandboxLaunchRequest` and sanitized `SandboxExit`.
+- `SandboxPolicy` requires all mandatory isolation controls and resource/protocol ceilings. Its canonical digest binds `IsolationAttestation` to the exact requested policy; missing controls or a digest/mechanism mismatch fail closed.
+- `FrameCodec` implements bounded big-endian length-prefixed framing with magic, protocol version, stable message type, UUID message ID and payload length. It rejects invalid magic/version/type, negative or oversized lengths and truncated payloads.
+- Stable v1 frame codes are documented in [Generator Host Process Protocol v1](GENERATOR-HOST-PROTOCOL-V1.md).
+
+These are contracts and framing primitives only. No production launcher, process/container backend, payload schema codec, protocol state machine/receiver, diagnostic stream limiter, cancellation coordinator or provider execution exists. A launcher must be a trusted adapter and its attestation is not a cryptographic proof against a compromised launcher.
