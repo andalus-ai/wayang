@@ -65,7 +65,7 @@ class LlmAgentTest {
 
     private static AgentSpec spec(String model, int maxSteps, List<String> approval) {
         return new AgentSpec("helper", "Helper", model, "Be brief", "{{ input }}",
-                List.of(new AgentSpec.Tool("get weather", "http", "Weather", Map.of("url", "https://w.example/${config:CITY}", "apiKey", "${secret:WEATHER_KEY}")),
+                List.of(new AgentSpec.Tool("get_weather", "http", "Weather", Map.of("url", "https://w.example/${config:CITY}", "apiKey", "${secret:WEATHER_KEY}")),
                         new AgentSpec.Tool("send", "http", "Send", Map.of())),
                 maxSteps, 60, approval, List.of(), Map.of("temperature", 0.2));
     }
@@ -359,7 +359,7 @@ class LlmAgentTest {
 
     private static AgentSpec withOptions(Map<String, Object> options) {
         return new AgentSpec("helper", "Helper", "openai/gpt-4o", "Be brief", "{{ input }}",
-                List.of(new AgentSpec.Tool("get weather", "http", "Weather", Map.of("url", "https://w.example/x"))), 10, 60, List.of(), List.of(), options);
+                List.of(new AgentSpec.Tool("get_weather", "http", "Weather", Map.of("url", "https://w.example/x"))), 10, 60, List.of(), List.of(), options);
     }
 
     @Test
