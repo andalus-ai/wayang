@@ -641,23 +641,17 @@ See [Release Archive Deletion Policy](architecture/RELEASE-ARCHIVE-DELETION-POLI
 
 - [ ] **WPF-004E5 — Strict worker payload contract:** a versioned, bounded UTF-8 binary payload codec now defines HELLO, OUTPUT_BEGIN, DIAGNOSTIC and FAILURE payloads. An immutable AuthorizedOutputCatalog resolves exact worker output declarations to host planner-owned PlannedOutput entries and rejects undeclared paths, artifact-kind mismatches and case-folded plan collisions. Focused tests are authored. Remaining work: bind verified manifest provider identity/API compatibility into the handshake coordinator, add host-to-worker PLAN/GENERATE/VALIDATE/CANCEL payload codecs, diagnostic limiting/redaction and end-to-end protocol runner.
 
-## Standalone edition status and what follows (2026-12-18)
+## Standalone edition status (2026-12-19)
 
-This section records where the `standalone` profile (the default: Gamelan embedded in the release's own JVM, see [Deployment modes](architecture/DEPLOYMENT-MODES.md)) stands, so the next steps do not have to be reconstructed from pull requests. It adds no new commitments.
+The `standalone` profile embeds Gamelan in the release JVM ([deployment modes](architecture/DEPLOYMENT-MODES.md)). This is a status snapshot, not a new commitment.
 
-**Verified end to end** (`gamelan-release-e2e`, both wait modes, Gamelan on Quarkus 4 / Java 25):
+**Proven by the `gamelan-release-e2e` path (Quarkus 4 / Java 25):** a single process executes a BPMN user-task workflow, survives forced process termination and resumes to completion after restart; redispatch/native wait behaviour and native wait timeout failure are exercised with JDBC and file wait stores; SIGTERM drain, API-key protection (401 for `/v1/*` and `/metrics`), OpenAPI route description, Prometheus text metrics and request JSON logging are checked, including that the API key is absent from logs, metrics and the API document.
 
-- [x] One process runs a BPMN process with a user task, survives `kill -9` and completes the run after the restart.
-- [x] Wait durability is a choice with stated trade-offs: `redispatch` (default), `native` (the engine holds the wait, the node is not run again) and `none`. `tickets` is not offered because `native` is that mode on an engine with node-level waits.
-- [x] A native wait honours the node's `policy.timeout`: the ticket expires, Gamelan fails the node and the run, the JDBC and file wait stores both carry the limit.
-- [x] The armour holds: SIGTERM drains and exits; behind an API key `/v1/*` and `/metrics` answer 401; the OpenAPI 3 document describes the run, task, health and metrics routes; `/metrics` is Prometheus text; requests are JSON log lines; the key is in no log, metric or document.
-- [x] A ticket that survived a restart is answered 200, or 409 with `Retry-After` while its node is restored, never 404 or 5xx (branch `e2e-restore-window`, not yet merged).
+**Not covered:** OTLP trace export, rate limiting, in-flight request behaviour during SIGTERM, and a deterministic assertion of the restore-window 409. The 200/409-with-`Retry-After` restore-window assertion currently exists only on the unmerged `e2e-restore-window` branch; it is not counted as merged/mainline proof.
 
-**Not covered by the e2e:** OTLP trace export, rate limiting, a request in flight during SIGTERM, forcing the 409 itself (the node is usually back before the first attempt).
+**Open items, in order:**
 
-**Open, in order:**
-
-1. A green `main` for all five CI jobs. Open items are outside this edition: Gamelan `main` has to compile (andalus-ai/gamelan#347, #346), the `studio` job waits for the Studio reorganisation, and `core` waits for the two test fixes in #1431.
-2. The Studio dialog for deployment and wait modes, once `studio` is green.
-3. The enterprise profile (`cluster`, Gamelan R4 to R6) starts with the remote-release e2e, which fails on three separate causes: a REMOTE release defaults to Quarkus 3 / Java 21 while Gamelan `main` is Quarkus 4 / Java 25 (`NoSuchMethodError` on `HttpRequest.sendBuffer`); the SDK's gRPC retry back-off bound was below its initial delay (andalus-ai/gamelan#346); and the standalone runtime has no reachable gRPC server in that e2e. **Decision needed:** whether a REMOTE release targets the published Gamelan 0.1.1 (Quarkus 3, Java 21) or Gamelan `main` (Quarkus 4, Java 25). The default, the template's Java version and the Docker base images change together.
-4. The Andalus `startAgent` bridge that the `distributed` profile needs.
+1. Restore a green Wayang `main` CI baseline: Gamelan compile blocker [#347](https://github.com/andalus-ai/gamelan/pull/347) remains open; the gRPC retry back-off correction [#346](https://github.com/andalus-ai/gamelan/pull/346) is open and still needs CI verification; the Studio job is waiting on its reorganisation. Wayang Core test fixes in [#1431](https://github.com/andalus-ai/wayang/pull/1431) are closed and are no longer an open item.
+2. Add the Studio deployment/wait-mode dialog after the Studio CI path is green.
+3. Qualify the Enterprise `cluster` profile (Gamelan R4–R6) with a working REMOTE release e2e. Current blockers are the REMOTE template's Quarkus 3 / Java 21 defaults versus Gamelan `main` on Quarkus 4 / Java 25, the SDK retry back-off defect tracked in #346, and the absence of a reachable gRPC server in the current e2e topology. **Decision required before this profile proceeds:** should REMOTE releases target published Gamelan 0.1.1 (Quarkus 3 / Java 21) or Gamelan `main` (Quarkus 4 / Java 25)? The selected target determines the release default, template Java version and Docker base images.
+4. Implement and verify the Andalus `startAgent` bridge required by the `distributed` profile.
