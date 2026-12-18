@@ -31,6 +31,17 @@ String _duplicateDescription(DmnExcelRuleDuplicate duplicate) {
   return 'Workbook row ${duplicate.importedIndex + 1}: ${reasons.join(' and ')}.';
 }
 
+String _duplicateRowStatus(DmnExcelRuleDuplicate duplicate) {
+  final reasons = <String>[];
+  if (duplicate.matchesExisting) reasons.add('existing match');
+  if (duplicate.repeatsImport) {
+    reasons.add(
+      'repeats row ${duplicate.earlierImportedIndexes.map((index) => index + 1).join(', ')}',
+    );
+  }
+  return reasons.join(' · ');
+}
+
 class _DmnExcelImportPreviewState extends State<_DmnExcelImportPreview> {
   bool _includeDuplicates = false;
 
@@ -38,8 +49,13 @@ class _DmnExcelImportPreviewState extends State<_DmnExcelImportPreview> {
   Widget build(BuildContext context) {
     final result = widget.result;
     final duplicateAnalysis = widget.duplicateAnalysis;
-    final hasValidationErrors =
-        widget.validation?.items.any((item) => item.isError) ?? false;
+    final validationAnalysis = widget.validation == null
+        ? null
+        : DmnExcelValidationAnalysis.analyze(
+            importedRules: result.rules,
+            report: widget.validation!,
+          );
+    final hasValidationErrors = validationAnalysis?.hasErrors ?? false;
     final acceptedRules = duplicateAnalysis?.rulesToAppend(
           result.rules,
           includeDuplicates: _includeDuplicates,
@@ -48,11 +64,17 @@ class _DmnExcelImportPreviewState extends State<_DmnExcelImportPreview> {
     final canApply =
         result.error == null && acceptedRules.isNotEmpty && !hasValidationErrors;
     final previewRules = result.rules.take(8).toList(growable: false);
+    final firstRule = result.rules.isEmpty ? null : result.rules.first;
+    final duplicateByImportedIndex = {
+      for (final duplicate in duplicateAnalysis?.duplicates ??
+          const <DmnExcelRuleDuplicate>[])
+        duplicate.importedIndex: duplicate,
+    };
 
     return AlertDialog(
       title: const Text('Preview Excel import'),
       content: SizedBox(
-        width: 760,
+        width: 820,
         child: SingleChildScrollView(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -116,11 +138,21 @@ class _DmnExcelImportPreviewState extends State<_DmnExcelImportPreview> {
                       style: const TextStyle(fontSize: 11),
                     ),
                 ],
-                if (widget.validation != null &&
-                    widget.validation!.items.isNotEmpty) ...[
+                if (validationAnalysis != null &&
+                    (validationAnalysis.globalItems.isNotEmpty ||
+                        validationAnalysis.byImportedIndex.isNotEmpty)) ...[
                   const SizedBox(height: 8),
-                  const Text('Validation'),
-                  for (final item in widget.validation!.items)
+                  const Text('Validation findings'),
+                  if (validationAnalysis.byImportedIndex.isNotEmpty)
+                    Text(
+                      '${validationAnalysis.rowErrorCount} errors and '
+                      '${validationAnalysis.rowWarningCount} warnings are associated '
+                      'with imported rows. See each row’s Import status.',
+                      style: const TextStyle(
+                        color: AppColors.textSecondaryDark,
+                      ),
+                    ),
+                  for (final item in validationAnalysis.globalItems)
                     Padding(
                       padding: const EdgeInsets.only(top: 4),
                       child: Text(
@@ -155,14 +187,15 @@ class _DmnExcelImportPreviewState extends State<_DmnExcelImportPreview> {
                     columns: [
                       const DataColumn(label: Text('#')),
                       for (var i = 0;
-                          i < result.rules.first.inputEntries.length;
+                          i < (firstRule?.inputEntries.length ?? 0);
                           i++)
                         DataColumn(label: Text('Input ${i + 1}')),
                       for (var i = 0;
-                          i < result.rules.first.outputEntries.length;
+                          i < (firstRule?.outputEntries.length ?? 0);
                           i++)
                         DataColumn(label: Text('Output ${i + 1}')),
                       const DataColumn(label: Text('Note')),
+                      const DataColumn(label: Text('Import status')),
                     ],
                     rows: [
                       for (var index = 0; index < previewRules.length; index++)
@@ -195,6 +228,11 @@ class _DmnExcelImportPreviewState extends State<_DmnExcelImportPreview> {
                               previewRules[index].annotation,
                               overflow: TextOverflow.ellipsis,
                             ),
+                          )),
+                          DataCell(_buildImportStatus(
+                            duplicateByImportedIndex[index],
+                            validationAnalysis?.byImportedIndex[index],
+                            includeDuplicates: _includeDuplicates,
                           )),
                         ]),
                     ],
@@ -235,6 +273,79 @@ class _DmnExcelImportPreviewState extends State<_DmnExcelImportPreview> {
           label: Text('Append ${acceptedRules.length} rules'),
         ),
       ],
+    );
+  }
+
+  Widget _buildImportStatus(
+    DmnExcelRuleDuplicate? duplicate,
+    DmnExcelRuleValidation? validation, {
+    required bool includeDuplicates,
+  }) {
+    final skipped = duplicate != null && !includeDuplicates;
+    final validationErrors = validation?.errors ?? const <ValidationItem>[];
+    final validationWarnings =
+        validation?.warnings ?? const <ValidationItem>[];
+    final labels = <String>[];
+    if (validationErrors.isNotEmpty) {
+      labels.add('Error · ${validationErrors.length}');
+    } else if (validationWarnings.isNotEmpty) {
+      labels.add('Warning · ${validationWarnings.length}');
+    }
+    if (duplicate != null) {
+      labels.add(
+        skipped
+            ? 'Skip · ${_duplicateRowStatus(duplicate)}'
+            : 'Include · ${_duplicateRowStatus(duplicate)}',
+      );
+    }
+    if (labels.isEmpty) {
+      return const Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.check_circle_outline, size: 16, color: AppColors.textSecondaryDark),
+          SizedBox(width: 5),
+          Text('Append'),
+        ],
+      );
+    }
+
+    final color = validationErrors.isNotEmpty
+        ? AppColors.danger
+        : skipped || validationWarnings.isNotEmpty
+            ? AppColors.warning
+            : AppColors.textSecondaryDark;
+    final tooltipLines = <String>[
+      if (validation != null)
+        for (final item in validation.items)
+          '${item.isError ? 'Error' : 'Warning'}: ${item.message}',
+      if (duplicate != null) _duplicateDescription(duplicate),
+    ];
+    return Tooltip(
+      message: tooltipLines.join('\\n'),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            validationErrors.isNotEmpty
+                ? Icons.error_outline
+                : skipped || validationWarnings.isNotEmpty
+                    ? Icons.warning_amber_rounded
+                    : Icons.info_outline,
+            size: 16,
+            color: color,
+          ),
+          const SizedBox(width: 5),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 210),
+            child: Text(
+              labels.join(' · '),
+              overflow: TextOverflow.ellipsis,
+              maxLines: 2,
+              style: TextStyle(color: color, fontSize: 12),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
