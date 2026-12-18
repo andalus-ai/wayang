@@ -37,7 +37,9 @@ public record AgentSpec(String id, String name, String model, String systemPromp
             if (name == null || !TOOL_NAME.matcher(name).matches()) {
                 throw new AgentSpecException("Tool name must be 1-64 letters, digits, '_' or '-': " + name);
             }
-            if (type == null || !TOOL_TYPE.matcher(type).matches()) {
+            // Missing types remain representable so publish-time validation can report them
+            // without breaking older imported packages; non-blank references must be well formed.
+            if (type != null && !type.isBlank() && !TOOL_TYPE.matcher(type).matches()) {
                 throw new AgentSpecException("Tool type must be lowercase letters, digits and '-': " + type);
             }
             config = config == null ? Map.of() : Map.copyOf(config);
