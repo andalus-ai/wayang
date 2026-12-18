@@ -20,7 +20,7 @@ public record SandboxLaunchRequest(
         Objects.requireNonNull(planSha256, "planSha256");
         Objects.requireNonNull(verifiedPackageSha256, "verifiedPackageSha256");
         Objects.requireNonNull(policy, "policy");
-        if (protocolVersion <= 0 || !planSha256.matches("[a-f0-9]{64}")) {
+        if (protocolVersion <= 0 || protocolVersion > 0xFFFF || !planSha256.matches("[a-f0-9]{64}")) {
             throw new IllegalArgumentException("Invalid protocol version or plan digest");
         }
         verifiedPackageSha256 = List.copyOf(verifiedPackageSha256);
