@@ -26,6 +26,7 @@ class BpmnController extends StateNotifier<BpmnEditorState> {
   int _validationGeneration = 0;
   int _saveGeneration = 0;
   bool _disposed = false;
+  BpmnDiagram? _nodeDragBefore;
 
   @override
   void dispose() {
@@ -362,19 +363,38 @@ class BpmnController extends StateNotifier<BpmnEditorState> {
     state = state.copyWith(diagram: now);
   }
 
+  /// Captures the immutable pre-drag diagram. [dragNode] can then update the
+  /// live canvas without creating an undo entry for every pointer movement.
+  void beginNodeDrag() {
+    _nodeDragBefore = state.diagram;
+  }
+
   void endDragNode(String id, {String? laneId, bool clearLane = false}) {
     final node = state.diagram.node(id);
+    final before = _nodeDragBefore ?? state.diagram;
+    _nodeDragBefore = null;
     if (node == null) return;
-    _checkpoint();
-    state = state.copyWith(
-      diagram: state.diagram.moveNode(
-        id,
-        node.x,
-        node.y,
-        laneId: laneId,
-        clearLane: clearLane,
-      ),
+
+    final next = state.diagram.moveNode(
+      id,
+      node.x,
+      node.y,
+      laneId: laneId,
+      clearLane: clearLane,
     );
+    final updated = next.node(id);
+    if (updated == null ||
+        (node.x == updated.x &&
+            node.y == updated.y &&
+            node.laneId == updated.laneId)) {
+      return;
+    }
+
+    // Restore the drag-start snapshot only long enough for _checkpoint to
+    // record it; then apply the final position and lane assignment.
+    state = state.copyWith(diagram: before);
+    _checkpoint();
+    state = state.copyWith(diagram: next);
   }
 
   void updateNodeLabel(String id, String label) {
