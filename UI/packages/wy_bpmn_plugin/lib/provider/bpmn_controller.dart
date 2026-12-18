@@ -23,13 +23,27 @@ class BpmnController extends StateNotifier<BpmnEditorState> {
   final List<BpmnDiagram> _undoStack = [];
   final List<BpmnDiagram> _redoStack = [];
 
+  int _validationGeneration = 0;
+  int _saveGeneration = 0;
+  bool _disposed = false;
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _validationGeneration++;
+    _saveGeneration++;
+    super.dispose();
+  }
+
   Future<void> _load() async {
     state = state.copyWith(loading: true, clearError: true);
     try {
       final diagram = await _repo.loadDiagram(_diagramId);
+      if (_disposed) return;
       state = state.copyWith(loading: false, diagram: diagram);
       unawaited(validate());
     } catch (e) {
+      if (_disposed) return;
       state = state.copyWith(
         loading: false,
         errorMessage: 'Cannot open process: ${_message(e)}',
@@ -542,16 +556,22 @@ class BpmnController extends StateNotifier<BpmnEditorState> {
 
   /// Validates on the server (structure, flows, reference checks and each node's config schema).
   Future<void> validate() async {
+    if (_disposed) return;
+    final generation = ++_validationGeneration;
+    final diagram = state.diagram;
     state = state.copyWith(validating: true);
     try {
-      final report = await _repo.validateDiagram(state.diagram);
-      state = state.copyWith(
-        diagnostics: [
-          ...report,
-        ],
-        validating: false,
-      );
+      final report = await _repo.validateDiagram(diagram);
+      if (_disposed || generation != _validationGeneration) return;
+      // Validation belongs to the exact immutable snapshot sent to the
+      // repository. Never attach an older report to a diagram edited in flight.
+      if (!identical(state.diagram, diagram)) {
+        state = state.copyWith(validating: false);
+        return;
+      }
+      state = state.copyWith(diagnostics: [...report], validating: false);
     } catch (e) {
+      if (_disposed || generation != _validationGeneration) return;
       state = state.copyWith(
         validating: false,
         errorMessage: 'Validation failed: ${_message(e)}',
@@ -560,12 +580,27 @@ class BpmnController extends StateNotifier<BpmnEditorState> {
   }
 
   Future<bool> save() async {
+    if (_disposed || state.saving) return false;
+    final generation = ++_saveGeneration;
+    final diagram = state.diagram;
     state = state.copyWith(saving: true, clearError: true);
     try {
-      final saved = await _repo.saveDiagram(state.diagram);
-      state = state.copyWith(saving: false, dirty: false, diagram: saved);
+      final saved = await _repo.saveDiagram(diagram);
+      if (_disposed || generation != _saveGeneration) return false;
+
+      final unchanged = identical(state.diagram, diagram);
+      state = state.copyWith(
+        saving: false,
+        // A successful save of an older snapshot still advances the server
+        // revision, but must not mark newer in-memory edits as clean.
+        dirty: !unchanged,
+        diagram: unchanged
+            ? saved
+            : state.diagram.copyWith(revision: saved.revision),
+      );
       return true;
     } catch (e) {
+      if (_disposed || generation != _saveGeneration) return false;
       state = state.copyWith(
         saving: false,
         errorMessage: 'Save failed: ${_message(e)}',
@@ -576,17 +611,20 @@ class BpmnController extends StateNotifier<BpmnEditorState> {
 
   /// Saves the edit buffer, then freezes it as the next immutable version (only valid processes publish).
   Future<void> publish() async {
-    if (state.saving || !await save())
+    if (_disposed || state.saving || !await save())
       return; // a second click while a save/publish is running does nothing
+    if (_disposed) return;
     state = state.copyWith(saving: true); // keeps Save and Publish disabled (and the spinner on) until the server answers
     try {
       final version = await _repo.publishDiagram(state.diagram.id);
+      if (_disposed) return;
       state = state.copyWith(
         saving: false,
         publishedVersion: version,
         clearError: true,
       );
     } catch (e) {
+      if (_disposed) return;
       state = state.copyWith(
         saving: false,
         errorMessage: 'Publish failed: ${_message(e)}',
