@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:wy_core/theme/tokens.dart';
-import 'package:wy_core/utils/utils.dart';
 
 import '../../components/badge.dart';
 import '../../components/empty_state.dart';
@@ -353,4 +352,10 @@ String formatWdsDuration(Duration duration) {
   final minutes = milliseconds ~/ 60000;
   final seconds = (milliseconds % 60000) ~/ 1000;
   return seconds == 0 ? '${minutes}m' : '${minutes}m ${seconds}s';
+}
+
+/// Formats a local timestamp as HH:mm:ss for compact execution event rows.
+String formatWdsTimestamp(DateTime timestamp) {
+  String two(int value) => value.toString().padLeft(2, '0');
+  return '${two(timestamp.hour)}:${two(timestamp.minute)}:${two(timestamp.second)}';
 }

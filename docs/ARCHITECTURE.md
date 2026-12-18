@@ -163,3 +163,10 @@ names with spaces; `==`, `&&`, `||` aliases; `"a" + 1` concatenates; `replace`/`
 | `api.testkit` | store contract tests reused by persistence modules |
 
 Tests live in the package of the class they exercise.
+
+
+## Generator provider and host architecture
+
+Generator providers are separate from runtime plugins. Wayang's provider manifest, Java SPI, deterministic planner, source-generation lock and package verification boundary are documented in [Generator Provider and Template Architecture](architecture/GENERATOR-PROVIDER-AND-TEMPLATE-ARCHITECTURE.md).
+
+The first WPF-004E host implementation is the framework-neutral `wayang-generator-host` module. It stores verified package bytes by SHA-256 digest and creates private, rehashed snapshots. This is package custody only: it does not load or execute provider code and is not an OS/container sandbox. See [Isolated Generator Execution Host](architecture/GENERATOR-ISOLATION-HOST.md) for the mandatory isolation and staging security contract.

@@ -157,9 +157,11 @@ and saving through the file-transfer port.
 Before applying an Excel import, the editor compares each imported row with
 existing rules and earlier rows in the workbook. Duplicate identity is the
 ordered input/output expression tuple after trimming surrounding whitespace;
-rule IDs and annotations are not part of the comparison. The first new
-workbook occurrence is retained, while later repetitions and matches already
-present in the table are identified in the preview.
+rule IDs and annotations are not part of the comparison. Every imported
+occurrence is compared against the existing table and the first workbook
+occurrence, so a row can be reported as both an existing-table match and a
+repeat of an earlier workbook row. The first workbook occurrence is retained
+as the reference row even when it also matches an existing rule.
 
 The default import policy skips duplicate rows and reports the skipped count.
 Users may explicitly opt to include all duplicate rows. Import never replaces

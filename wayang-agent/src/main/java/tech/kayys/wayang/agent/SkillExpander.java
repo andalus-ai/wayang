@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
@@ -70,18 +71,40 @@ public final class SkillExpander {
         if (ids.size() > MAX_SKILLS) {
             throw new AgentSpecException("Agent '" + agentId + "' names more than " + MAX_SKILLS + " skills");
         }
+        Object rawAgentTools = agent.get("tools");
+        if (rawAgentTools != null && !(rawAgentTools instanceof List<?>)) {
+            throw new AgentSpecException("Agent '" + agentId + "': 'tools' must be a list");
+        }
         Map<String, Object> out = new LinkedHashMap<>(withoutSkills(agent));
         StringBuilder prompt = new StringBuilder(String.valueOf(agent.get("systemPrompt") == null ? "" : agent.get("systemPrompt")));
         List<Object> tools = new ArrayList<>(agent.get("tools") instanceof List<?> t ? t : List.of());
         Set<String> toolNames = new LinkedHashSet<>();
         for (Object t : tools) {
-            if (t instanceof Map<?, ?> tm && tm.get("name") != null) {
-                toolNames.add(String.valueOf(tm.get("name")));
+            if (!(t instanceof Map<?, ?> tm)) {
+                throw new AgentSpecException("Agent '" + agentId + "': each tool must be an object");
+            }
+            Object rawName = tm.get("name");
+            if (!(rawName instanceof String toolName) || toolName.isBlank()) {
+                throw new AgentSpecException("Agent '" + agentId + "': each tool must have a non-blank name");
+            }
+            if (!toolNames.add(normalizeToolName(toolName))) {
+                throw new AgentSpecException("Agent '" + agentId + "': duplicate tool '" + toolName + "'");
             }
         }
         Set<String> approval = new LinkedHashSet<>();
-        if (agent.get("requireApproval") instanceof List<?> ra) {
-            ra.forEach(x -> approval.add(String.valueOf(x)));
+        Object rawApproval = agent.get("requireApproval");
+        if (rawApproval != null && !(rawApproval instanceof List<?>)) {
+            throw new AgentSpecException("Agent '" + agentId + "': 'requireApproval' must be a list");
+        }
+        if (rawApproval instanceof List<?> ra) {
+            for (Object entry : ra) {
+                if (!(entry instanceof String approvalName) || approvalName.isBlank()) {
+                    throw new AgentSpecException("Agent '" + agentId + "': each requireApproval entry must be a non-blank tool name");
+                }
+                if (!approval.add(approvalName)) {
+                    throw new AgentSpecException("Agent '" + agentId + "': requireApproval names '" + approvalName + "' more than once");
+                }
+            }
         }
         Set<String> seen = new LinkedHashSet<>();
         Map<String, String> required = new LinkedHashMap<>(); // "skill/type" -> type, in order
@@ -96,13 +119,17 @@ public final class SkillExpander {
             if (skill == null) {
                 throw new MissingSkillException(agentId, id);
             }
+            if (!id.equals(skill.get("id"))) {
+                throw new AgentSpecException("Agent '" + agentId + "': skill lookup for '" + id
+                        + "' returned a different skill identity");
+            }
             check(skill);
             String name = skill.get("name") instanceof String n && !n.isBlank() ? n : id;
             prompt.append(prompt.isEmpty() ? "" : "\n\n").append("## Skill: ").append(name).append('\n').append(((String) skill.get("instructions")).strip());
             if (skill.get("tools") instanceof List<?> st) {
                 for (Object t : st) {
                     String tn = String.valueOf(((Map<?, ?>) t).get("name"));
-                    if (!toolNames.add(tn)) {
+                    if (!toolNames.add(normalizeToolName(tn))) {
                         throw new AgentSpecException("Agent '" + agentId + "': the tool '" + tn + "' of the skill '" + id + "' is already defined");
                     }
                     tools.add(t);
@@ -154,18 +181,26 @@ public final class SkillExpander {
             if (!(t instanceof Map<?, ?> tm) || !(tm.get("name") instanceof String n) || n.isBlank()) {
                 throw new AgentSpecException("Skill '" + id + "': each tool must be an object with a name");
             }
-            if (!names.add(n)) {
-                throw new AgentSpecException("Skill '" + id + "': the tool '" + n + "' is defined twice");
+            if (!names.add(normalizeToolName(n))) {
+                throw new AgentSpecException("Skill '" + id + "': the tool '" + n + "' duplicates another tool name");
             }
         }
         requiredTypes(skill);
-        if (skill.get("requireApproval") instanceof List<?> ra) {
+        Object rawApproval = skill.get("requireApproval");
+        if (rawApproval instanceof List<?> ra) {
+            Set<String> approvals = new LinkedHashSet<>();
             for (Object x : ra) {
-                if (!names.contains(String.valueOf(x))) {
-                    throw new AgentSpecException("Skill '" + id + "': requireApproval names '" + x + "', which is not one of its tools");
+                if (!(x instanceof String approvalName) || approvalName.isBlank()) {
+                    throw new AgentSpecException("Skill '" + id + "': each requireApproval entry must be a non-blank tool name");
+                }
+                if (!approvals.add(approvalName)) {
+                    throw new AgentSpecException("Skill '" + id + "': requireApproval names '" + approvalName + "' more than once");
+                }
+                if (!names.contains(approvalName)) {
+                    throw new AgentSpecException("Skill '" + id + "': requireApproval names '" + approvalName + "', which is not one of its tools");
                 }
             }
-        } else if (skill.get("requireApproval") != null) {
+        } else if (rawApproval != null) {
             throw new AgentSpecException("Skill '" + id + "': 'requireApproval' must be a list");
         }
     }
@@ -193,6 +228,10 @@ public final class SkillExpander {
             }
         }
         return out;
+    }
+
+    private static String normalizeToolName(String name) {
+        return name.trim().toLowerCase(Locale.ROOT);
     }
 
     private static Map<String, ?> withoutSkills(Map<String, ?> agent) {

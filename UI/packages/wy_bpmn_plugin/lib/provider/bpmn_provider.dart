@@ -5,14 +5,10 @@ import '../models/bpmn_clip.dart';
 import '../models/editor_state.dart';
 import 'bpmn_controller.dart';
 import 'bpmn_repository_provider.dart';
+import 'run_highlight_provider.dart';
 
 export '../models/bpmn_clip.dart';
-
-/// Nodes to mark on the canvas (set by the Runs feature).
-final runHighlightProvider = StateProvider<Set<String>>((ref) => const {});
-
-/// The process open in the designer (null until one is picked or created).
-final activeBpmnDiagramIdProvider = StateProvider<String?>((ref) => null);
+export 'run_highlight_provider.dart';
 
 /// Grid size in canvas pixels, used by snap-to-grid and arrow-key nudging.
 const double bpmnGrid = 20;
@@ -26,8 +22,24 @@ final bpmnClipboardProvider = StateProvider<BpmnClip?>((ref) => null);
 /// Editor state for the active process. Persistence is supplied by the host.
 final bpmnControllerProvider =
     StateNotifierProvider<BpmnController, BpmnEditorState>((ref) {
-  return BpmnController(
+  final processId = ref.watch(activeBpmnDiagramIdProvider) ?? '';
+  final controller = BpmnController(
     ref.watch(bpmnRepositoryPortProvider),
-    ref.watch(activeBpmnDiagramIdProvider) ?? '',
+    processId,
   );
+
+  // The editor controller owns the canvas presentation state. Studio's run
+  // inspector publishes a process-scoped signal here; bridge it into the
+  // controller only when the signal belongs to the active process.
+  void syncRunHighlight() {
+    final highlight = ref.read(runHighlightProcessIdProvider) == processId
+        ? ref.read(runHighlightProvider)
+        : const <String>{};
+    controller.setHighlight(highlight);
+  }
+
+  syncRunHighlight();
+  ref.listen(runHighlightProvider, (_, _) => syncRunHighlight());
+  ref.listen(runHighlightProcessIdProvider, (_, _) => syncRunHighlight());
+  return controller;
 });

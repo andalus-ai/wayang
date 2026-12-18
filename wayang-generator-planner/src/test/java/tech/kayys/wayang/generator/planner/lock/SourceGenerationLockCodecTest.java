@@ -21,6 +21,8 @@ class SourceGenerationLockCodecTest {
         assertEquals(yaml, codec.write(codec.read(yaml)));
         assertEquals(lock, codec.read(yaml));
         assertTrue(yaml.startsWith("lockVersion: 1"));
+        assertFalse(yaml.contains("&id"));
+        assertFalse(yaml.contains("*id"));
         assertTrue(yaml.contains("id: wayang.other"));
     }
 

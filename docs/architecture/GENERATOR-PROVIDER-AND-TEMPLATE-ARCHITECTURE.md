@@ -183,10 +183,11 @@ Adopt useful patterns—application recipes, sub-generators, reusable templates,
 | WPF-004A2 | Define provider manifest/schema and fixtures | Wayang-specific schema, compatibility rules and valid/invalid fixtures (design contract and fixtures authored; no loader implemented) |
 | WPF-004B | Provider SPI and conformance contract | Merged Java SPI module and unit tests; Maven verification and host-level manifest/allowlist conformance remain pending |\n| WPF-004C (initial slice) | Deterministic dependency and output planner | Pure planner module with deterministic topological ordering, dependency/identity validation, case-insensitive output collision rejection and unit tests authored; Maven verification pending |
 | WPF-004C | Deterministic planner and staging output | DAG, collision, failure and path-safety tests |
-| WPF-004D | First backend provider (Quarkus candidate) | Generated source compiles and builds independently |
-| WPF-004E | First frontend provider (Flutter candidate) | Generated Flutter project builds independently |
-| WPF-004F | Contract/data/infrastructure/CI providers | Cross-provider contract and generated-project tests |
-| WPF-004G | Signing, trust, catalog and optional marketplace | Signature/policy tests and offline operation |
+| WPF-004D | Trusted package verification boundary | Exact lock-coordinate resolution, bounded digest verification and independent publisher/attestation policy |
+| WPF-004E | Isolated generation host | Restricted execution, immutable verified inputs, staging quotas, cancellation, cleanup and validation |
+| WPF-004F | First backend provider (Quarkus candidate) | Generated source compiles and builds independently |
+| WPF-004G | First frontend provider (Flutter candidate) | Generated Flutter project builds independently |
+| WPF-004H | Contract/data/infrastructure/CI providers and distribution | Cross-provider conformance, signed repository integration and offline operation |
 
 Do not mark an increment complete until implementation, tests and verification evidence are recorded in docs/ROADMAP.md.
 
@@ -206,3 +207,8 @@ Do not mark an increment complete until implementation, tests and verification e
 12. Runtime profile, entitlement, Studio mode and deployment topology remain separate.
 13. Existing publish compiler, locks and extension platform are extended, not duplicated.
 14. Proposed architecture is not reported as implemented or verified.
+
+
+## Isolated generator execution host (WPF-004E)
+
+The host security boundary, immutable package handoff, sandbox requirements, bounded wire protocol, staging/output policy, cancellation semantics, multi-tenant controls and adversarial conformance gates are specified in [Isolated Generator Execution Host](GENERATOR-ISOLATION-HOST.md). This is a design contract only; it does not claim an executable host or provider runtime exists.

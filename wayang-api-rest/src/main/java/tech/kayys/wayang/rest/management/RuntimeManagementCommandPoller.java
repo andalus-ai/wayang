@@ -2,8 +2,6 @@ package tech.kayys.wayang.rest.management;
 
 import java.io.IOException;
 import java.net.URI;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.HashMap;
@@ -55,12 +53,12 @@ public class RuntimeManagementCommandPoller {
     int pollLimit;
 
     @Inject ManagementCredentialStore credentials;
+    @Inject RuntimeManagementCredentialRejectionGuard credentialRejectionGuard;
     @Inject Instance<RuntimeManagementCommandHandler> handlerInstances;
 
     private final AtomicBoolean closed = new AtomicBoolean();
     private volatile long nextAttemptNanos;
     private volatile int consecutiveFailures;
-    private volatile String rejectedCredentialFingerprint;
 
     @Scheduled(every = "${wayang.management.command-poll-interval:10s}",
             concurrentExecution = Scheduled.ConcurrentExecution.SKIP)
@@ -83,7 +81,7 @@ public class RuntimeManagementCommandPoller {
             Optional<String> token = credentials.load();
             if (token.isEmpty()) return;
             tokenUsed = token.get();
-            if (fingerprint(tokenUsed).equals(rejectedCredentialFingerprint)) return;
+            if (credentialRejectionGuard.isRejected(tokenUsed)) return;
             ManagementClient client = newClient();
             CommandPage page = client.pollCommands(tokenUsed, boundedPollLimit());
             consecutiveFailures = 0;
@@ -94,7 +92,7 @@ public class RuntimeManagementCommandPoller {
             }
         } catch (ManagementApiException failure) {
             if (failure.credentialRejected()) {
-                credentialsRejected(tokenUsed);
+                credentialRejectionGuard.reject(tokenUsed);
                 return;
             }
             scheduleBackoff();
@@ -182,11 +180,6 @@ public class RuntimeManagementCommandPoller {
 
     private int boundedPollLimit() {
         return Math.max(1, Math.min(pollLimit, MAX_POLL_LIMIT));
-    }
-
-    private void credentialsRejected(String rejectedToken) {
-        rejectedCredentialFingerprint = rejectedToken == null ? null : fingerprint(rejectedToken);
-        LOG.severe("Runtime management credential rejected; command polling is paused until the stored token changes");
     }
 
     private void scheduleBackoff() {

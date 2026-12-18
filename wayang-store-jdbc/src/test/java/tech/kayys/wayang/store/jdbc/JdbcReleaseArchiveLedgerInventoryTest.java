@@ -135,6 +135,46 @@ class JdbcReleaseArchiveLedgerInventoryTest {
     }
 
     @Test
+    void independentlyInventoriesReleasedEvidenceAfterActiveReferenceRemoval() throws Exception {
+        String url = System.getenv("WAYANG_TEST_JDBC_URL");
+        if (url == null || url.isBlank()) return;
+        var dataSource = new JdbcWaitRegistryIT.DriverManagerDataSource(url);
+        JdbcSchema.apply(dataSource);
+        String releaseId = "released-evidence-" + UUID.randomUUID();
+        String digest = "5".repeat(64);
+        var record = new tech.kayys.wayang.api.project.ReleaseRecord(
+                "tenant-release-evidence", "project-release-evidence", releaseId,
+                "release-evidence-app", "1.0.0", "4".repeat(64), digest, null, "3".repeat(64),
+                null, null, null, "test-user", Instant.parse("2026-12-07T00:00:00Z"));
+        var records = new JdbcReleaseRecordStore(dataSource);
+        records.save(record, List.of());
+        Instant retiredAt = Instant.parse("2026-12-08T00:00:00Z");
+        records.retire(record.tenantId(), record.projectId(), record.releaseId(), "test-operator", retiredAt);
+        var lifecycle = new JdbcReleaseArchiveOwnerLifecycleStore(dataSource,
+                new JdbcReleaseArchiveOwnerLifecycleStore.Policy(java.time.Duration.ZERO));
+        var released = lifecycle.releaseRetiredReleaseReference(record.tenantId(), record.projectId(),
+                record.releaseId(), "test-operator", "inventory integration test",
+                retiredAt.plusMillis(1));
+        assertEquals(JdbcReleaseArchiveOwnerLifecycleStore.Outcome.RELEASED, released.outcome());
+
+        var snapshot = new JdbcReleaseArchiveLedgerInventory(dataSource).scan(100, 100);
+        assertFalse(snapshot.references().stream().anyMatch(reference ->
+                reference.ownerType().equals("release")
+                        && reference.ownerId().equals(record.tenantId() + "\n" + record.projectId()
+                                + "\n" + record.releaseId())
+                        && reference.archiveSha256().equals(digest)));
+        var evidence = snapshot.releaseEvidence().stream()
+                .filter(item -> item.ownerId().equals(record.tenantId() + "\n" + record.projectId()
+                        + "\n" + record.releaseId())
+                        && item.archiveSha256().equals(digest))
+                .findFirst().orElseThrow();
+        assertTrue(evidence.ownerExists());
+        assertTrue(evidence.ownerArchiveMatches());
+        assertTrue(evidence.retirementExists());
+        assertTrue(evidence.retirementTimestampMatches());
+    }
+
+    @Test
     void rejectsInvalidInventoryBounds() {
         String url = System.getenv("WAYANG_TEST_JDBC_URL");
         if (url == null || url.isBlank()) return;

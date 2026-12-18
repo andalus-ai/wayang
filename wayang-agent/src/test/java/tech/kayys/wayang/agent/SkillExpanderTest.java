@@ -71,6 +71,64 @@ class SkillExpanderTest {
     }
 
     @Test
+    void expansionRejectsMismatchedSkillIdentityAndAmbiguousToolNames() {
+        var mismatched = Map.<String, Object>of("id", "other", "instructions", "Do something.");
+        var identityError = assertThrows(AgentSpecException.class,
+                () -> AgentSpecLoader.fromMap(agent(List.of("tone")), id -> mismatched));
+        assertTrue(identityError.getMessage().contains("different skill identity"));
+
+        var caseClash = Map.<String, Object>of("id", "clash", "instructions", "x",
+                "tools", List.of(Map.of("name", "LOOKUP", "type", "http")));
+        var clashError = assertThrows(AgentSpecException.class,
+                () -> AgentSpecLoader.fromMap(agent(List.of("clash")), id -> caseClash));
+        assertTrue(clashError.getMessage().contains("LOOKUP"));
+
+        var paddedClash = Map.<String, Object>of("id", "clash", "instructions", "x",
+                "tools", List.of(Map.of("name", " lookup ", "type", "http")));
+        assertThrows(AgentSpecException.class,
+                () -> AgentSpecLoader.fromMap(agent(List.of("clash")), id -> paddedClash));
+
+        var agentDuplicate = agent(List.of("tone"));
+        agentDuplicate.put("tools", List.of(
+                Map.of("name", "lookup", "type", "http"),
+                Map.of("name", " LOOKUP ", "type", "http")));
+        assertThrows(AgentSpecException.class, () -> AgentSpecLoader.fromMap(agentDuplicate, SKILLS));
+    }
+
+    @Test
+    void agentToolNamesAreUnambiguousEvenWithoutSkills() {
+        var duplicate = agent(null);
+        duplicate.put("tools", List.of(
+                Map.of("name", "lookup", "type", "http"),
+                Map.of("name", " LOOKUP ", "type", "http")));
+        assertThrows(AgentSpecException.class, () -> AgentSpecLoader.fromMap(duplicate));
+    }
+
+    @Test
+    void malformedApprovalListsFailClosedInsteadOfBeingSilentlyDropped() {
+        var badAgent = agent(List.of("tone"));
+        badAgent.put("requireApproval", "lookup");
+        assertThrows(AgentSpecException.class, () -> AgentSpecLoader.fromMap(badAgent, SKILLS));
+
+        var badEntry = agent(List.of("tone"));
+        badEntry.put("requireApproval", java.util.Arrays.asList((Object) null));
+        assertThrows(AgentSpecException.class, () -> AgentSpecLoader.fromMap(badEntry, SKILLS));
+
+        var badTools = agent(List.of("tone"));
+        badTools.put("tools", "lookup");
+        assertThrows(AgentSpecException.class, () -> AgentSpecLoader.fromMap(badTools, SKILLS));
+
+        var duplicate = agent(List.of("tone"));
+        duplicate.put("requireApproval", List.of("lookup", "lookup"));
+        assertThrows(AgentSpecException.class, () -> AgentSpecLoader.fromMap(duplicate, SKILLS));
+
+        var badSkill = Map.<String, Object>of("id", "tone", "instructions", "Be warm.",
+                "requireApproval", "ghost");
+        assertThrows(AgentSpecException.class,
+                () -> AgentSpecLoader.fromMap(agent(List.of("tone")), id -> badSkill));
+    }
+
+    @Test
     void aSkillIsValidatedOnItsOwn() {
         SkillExpander.check(REFUNDS);
         assertThrows(AgentSpecException.class, () -> SkillExpander.check(Map.of("id", "x")));

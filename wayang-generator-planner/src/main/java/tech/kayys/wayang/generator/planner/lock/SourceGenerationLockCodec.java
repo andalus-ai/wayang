@@ -173,7 +173,23 @@ public final class SourceGenerationLockCodec {
         }
         root.put("dependencyOrder", order);
         root.put("lockDigest", lock.lockDigest());
-        return writer.dump(root);
+        return writer.dump(detachScalarIdentities(root));
+    }
+
+    /** Prevent SnakeYAML from emitting aliases for repeated scalar object identities. */
+    private static Object detachScalarIdentities(Object value) {
+        if (value instanceof String text) return new String(text);
+        if (value instanceof Map<?, ?> map) {
+            Map<Object, Object> copy = new LinkedHashMap<>();
+            map.forEach((key, item) -> copy.put(detachScalarIdentities(key), detachScalarIdentities(item)));
+            return copy;
+        }
+        if (value instanceof List<?> list) {
+            List<Object> copy = new ArrayList<>(list.size());
+            list.forEach(item -> copy.add(detachScalarIdentities(item)));
+            return copy;
+        }
+        return value;
     }
 
     private static Object required(Map<String, Object> map, String key) {

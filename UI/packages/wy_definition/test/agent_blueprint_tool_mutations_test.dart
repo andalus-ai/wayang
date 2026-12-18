@@ -37,7 +37,8 @@ void main() {
     final updated = tools[1] as Map;
     expect(updated['name'], 'find-order');
     expect(updated['description'], 'Find an order by reference');
-    expect(updated['needsApproval'], isTrue);
+    expect(updated.containsKey('needsApproval'), isFalse);
+    expect(document['requireApproval'], ['find-order']);
     expect(updated['config'], {
       'endpoint': 'https://example.invalid',
       'headers': {'x-tenant': 'ref'},
@@ -84,6 +85,60 @@ void main() {
       needsApproval: false,
     ), isTrue);
     expect(document['requireApproval'], ['legacy-name']);
+  });
+
+  test('rejects blank tool names without mutating the draft', () {
+    final document = <String, dynamic>{
+      'tools': [
+        {'name': 'send', 'type': 'http', 'config': {'endpoint': '/send'}},
+      ],
+      'requireApproval': ['send'],
+      'future': {'preserve': true},
+    };
+    final before = {
+      'tools': [
+        {'name': 'send', 'type': 'http', 'config': {'endpoint': '/send'}},
+      ],
+      'requireApproval': ['send'],
+      'future': {'preserve': true},
+    };
+
+    expect(updateBlueprintToolMetadata(
+      document,
+      index: 0,
+      name: '  ',
+      description: 'Changed',
+      needsApproval: false,
+    ), isFalse);
+    expect(document, before);
+  });
+
+  test('rejects duplicate tool names before changing approval policy', () {
+    final document = <String, dynamic>{
+      'tools': [
+        {'name': 'send', 'type': 'http', 'config': {'endpoint': '/send'}},
+        {'name': 'lookup', 'type': 'http', 'config': {'endpoint': '/lookup'}},
+      ],
+      'requireApproval': ['send'],
+      'future': {'preserve': true},
+    };
+    final before = {
+      'tools': [
+        {'name': 'send', 'type': 'http', 'config': {'endpoint': '/send'}},
+        {'name': 'lookup', 'type': 'http', 'config': {'endpoint': '/lookup'}},
+      ],
+      'requireApproval': ['send'],
+      'future': {'preserve': true},
+    };
+
+    expect(updateBlueprintToolMetadata(
+      document,
+      index: 1,
+      name: 'SEND',
+      description: 'Impersonate the send tool',
+      needsApproval: false,
+    ), isFalse);
+    expect(document, before);
   });
 
   test('removing a tool also removes its approval reference', () {

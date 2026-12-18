@@ -99,9 +99,9 @@ class _BpmnDebugPanelState extends ConsumerState<BpmnDebugPanel> {
 
   @override
   Widget build(BuildContext context) {
-    final runId = ref.watch(bpmnDebugRunIdProvider);
+    final runId = ref.watch(bpmnDebugRunIdProvider(widget.processId));
     final runs = ref.watch(processRunsProvider(widget.processId));
-    final test = ref.watch(bpmnTestRunProvider);
+    final test = ref.watch(bpmnTestRunProvider(widget.processId));
     return Container(
       height: 280,
       decoration: const BoxDecoration(
@@ -180,7 +180,7 @@ class _BpmnDebugPanelState extends ConsumerState<BpmnDebugPanel> {
                             _pause();
                             setState(() {
                             });
-                            ref.read(bpmnDebugRunIdProvider.notifier).state = v;
+                            ref.read(bpmnDebugRunIdProvider(widget.processId).notifier).state = v;
                             _apply(const DebugSteps([]));
                           },
                         ),
@@ -346,7 +346,7 @@ class _BpmnDebugPanelState extends ConsumerState<BpmnDebugPanel> {
 
   void _leaveTest() {
     _pause();
-    ref.read(bpmnTestRunProvider.notifier).state = null;
+    ref.read(bpmnTestRunProvider(widget.processId).notifier).state = null;
     _apply(const DebugSteps([]));
   }
 

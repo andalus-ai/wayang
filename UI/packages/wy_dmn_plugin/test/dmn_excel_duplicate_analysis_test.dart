@@ -45,6 +45,7 @@ void main() {
     expect(analysis.duplicates[0].importedIndex, 0);
     expect(analysis.duplicates[0].existingRuleIds, ['existing-a']);
     expect(analysis.duplicates[1].existingRuleIds, ['existing-a']);
+    expect(analysis.duplicates[1].earlierImportedIndexes, [0]);
     expect(analysis.duplicates[2].existingRuleIds, ['existing-b']);
     expect(analysis.duplicates[3].earlierImportedIndexes, [3]);
   });

@@ -156,6 +156,22 @@ part of '../agent_builder.dart';
     void update(AgentToolForm next, {bool rebuild = false}) {
       final cur = readTools(_doc ?? doc);
       if (i >= cur.length) return;
+      final previousName = cur[i].name.trim();
+      final nextName = next.name.trim();
+      if (nextName != previousName) {
+        final normalizedName = nextName.toLowerCase();
+        final conflicts = normalizedName.isEmpty ||
+            cur.asMap().entries.any((entry) =>
+                entry.key != i &&
+                entry.value.name.trim().toLowerCase() == normalizedName);
+        if (conflicts) {
+          // Do not persist an ambiguous tool identity or approval mapping.
+          // Rebuild the field from the canonical draft so the rejected value
+          // is not left looking like a saved configuration.
+          if (mounted) setState(() => _epoch++);
+          return;
+        }
+      }
       cur[i] = next;
       _put(withTools(_doc ?? doc, cur), rebuild: rebuild);
     }

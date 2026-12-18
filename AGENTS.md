@@ -71,6 +71,14 @@ Rules for contributors: a definition means the same across Studio product modes 
 - Keep Gamelan responsible for durable workflow retries and run state. Component routing must not introduce an independent retry loop that multiplies delivery attempts.
 - Preserve idempotency and correlation metadata across worker boundaries.
 
+## Generator host safety boundary
+
+- Keep verified package storage and generation staging as host-owned primitives; neither is an execution sandbox.
+- Never load generator provider code into the control-plane JVM or expose the staging directory as a shared writable host path to an untrusted process.
+- Accept only exact planner-declared output paths, enforce streaming quotas, create files exclusively, and compute receipts from persisted bytes.
+- A real OS/container isolation backend and versioned process protocol are mandatory before enabling provider execution. Missing isolation must fail closed; do not fall back to in-process execution or an ordinary child process.
+- Staging output is preview/reconciliation input only. The generation host must not mutate the developer's project tree or reuse production release locks as source-generation locks.
+
 ## Runtime lifecycle observability
 
 - Prefer the small `wayang-runtime` lifecycle event/listener contract for runtime-neutral diagnostics; do not add a parallel worker-only event bus.
@@ -495,3 +503,37 @@ Preserve the audited boundaries:
 
 - The `wayang.lock.yaml` codec accepts only the documented lock fields and safe YAML primitives; reject duplicate keys, aliases, custom tags, oversized documents, unknown fields, malformed identifiers and unsupported lock versions. Keep parsing/serialization deterministic and bounded.
 - A successfully parsed and digest-validated source lock is not a trust decision. Package bytes, signatures, publisher identity and provenance must be checked by a separate trusted resolver/verifier before any provider code is considered for execution.
+
+
+## Generator package verification boundary (WPF-004D)
+
+- Convert a validated SourceGenerationLock into exact package coordinates in its already-validated dependency order. Never derive repository URLs or credentials from the lock; repository IDs are logical keys resolved only by host configuration.
+- Resolve exact kind, ID, version, digest, publisher, attestation reference and logical repository identity. Reject any resolver metadata mismatch before reading package bytes.
+- Stream package bytes through SHA-256 with a strict configured byte ceiling; do not unbounded-buffer archives or trust a resolver-provided digest.
+- Invoke a separately injected, operator-trusted provenance verifier only after byte digest verification. Its result must bind the locked publisher and attestation to the exact verified digest and byte count; a self-reported publisher or provenance string is not proof.
+- Fail closed on missing packages, coordinate/repository mismatch, digest mismatch, size limit, I/O errors, rejected/mismatched publisher or attestation, and missing verifier results. Always close artifact and content streams.
+- Verification receipts describe one completed verification pass only. They do not persist package bytes, provide a content-addressed cache, or authorize later execution; a future execution host must consume immutable verified bytes or re-resolve and reverify them.
+- Do not add class loading, provider execution, filesystem staging, network permissions, secret resolution or sandbox claims to the verification service. In-process verification interfaces are not an execution security boundary.
+- Concrete repository adapters, signature/attestation implementation, operator trust-root configuration and end-to-end integration remain separate host work. Keep these limitations explicit in docs and PR descriptions.
+
+
+## Generator execution isolation (WPF-004E)
+
+- Read [Isolated Generator Execution Host](docs/architecture/GENERATOR-ISOLATION-HOST.md) before implementing or enabling generator execution.
+- Never load provider classes or provider JARs in the Wayang control-plane JVM. A Java classloader, SecurityManager, working directory or ordinary child process is not a security sandbox.
+- A WPF-004D verification receipt is not executable authorization and does not retain package bytes. Execution must consume digest-addressed immutable verified bytes and recheck the digest at the execution boundary to prevent TOCTOU substitution.
+- Require an operator-configured OS/container isolation backend. If required controls (unprivileged identity, read-only root/package mounts, isolated staging, network denial, resource quotas and whole-sandbox termination) are unavailable, fail closed; never fall back to in-process execution.
+- Do not expose repository credentials, host environment, host sockets, cloud identity or secret values to providers. Secret references remain opaque; generation has no secret resolver.
+- Use a fresh private staging area for each attempt. Enforce the deterministic plan and manifest output allowlist, path/link safety, archive expansion limits, file/byte quotas and host-computed output digests. Never let a provider write into the developer project tree.
+- Cancellation and timeout must terminate the entire sandbox process/container/cgroup, discard staged output and clean temporary material. Cleanup failure quarantines the workspace.
+- A fake launcher or unit-level policy test does not prove OS/container isolation. Require adversarial integration tests against the actual isolation backend before enabling any provider.
+- Keep WPF-004E distinct from runtime plugin execution and release publishing. Do not implement Quarkus/Flutter providers before the host security gate is met.
+
+
+## Generator host package store (WPF-004E implementation)
+
+- The wayang-generator-host module is framework-neutral Java 21 and may depend on the generator planner contracts; it must not depend on Quarkus, CDI, Mutiny, Studio, runtime plugin loading or a container vendor.
+- FileSystemVerifiedPackageStore must stream bytes under a configured maximum, recompute SHA-256 and byte count, publish only after exact receipt match using atomic move, reject symbolic-link store paths, and create private snapshots that are rehashed before handoff.
+- A VerificationReceipt is evidence passed by the trusted host pipeline, not a cryptographic credential. The store rechecks bytes; it does not independently validate publisher provenance or trust roots.
+- The filesystem store is not a sandbox. Its root must be writable only by the trusted host identity. Provider workers receive package content only through a real isolation backend's read-only mount/snapshot contract.
+- Do not expose backing store paths to providers. Snapshot resources must be closed; execution adapters must recheck digest at the final sandbox handoff.
