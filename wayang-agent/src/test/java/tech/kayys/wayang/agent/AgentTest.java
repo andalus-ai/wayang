@@ -49,12 +49,21 @@ class AgentTest {
             String yaml = "id: agent\nmodel: m\ntools:\n  - name: '" + invalidName + "'\n    type: http";
             assertThrows(AgentSpecException.class, () -> AgentSpecLoader.fromYaml(yaml), invalidName);
         }
-        for (String invalidType : new String[] {"", " ", "HTTP", "http client", "1http", "http.client", "x".repeat(65)}) {
+        for (String invalidType : new String[] {"HTTP", "http client", "1http", "http.client", "x".repeat(65)}) {
             String yaml = "id: agent\nmodel: m\ntools:\n  - name: lookup\n    type: '" + invalidType + "'";
             assertThrows(AgentSpecException.class, () -> AgentSpecLoader.fromYaml(yaml), invalidType);
         }
         assertEquals("lookup", AgentSpecLoader.fromYaml("id: agent\nmodel: m\ntools:\n  - name: lookup\n    type: http")
                 .tools().getFirst().name());
+    }
+
+    @Test
+    void preservesMissingToolTypeForPublishTimeValidation() {
+        AgentSpec missing = AgentSpecLoader.fromYaml("id: agent\\nmodel: m\\ntools:\\n  - name: lookup");
+        assertNull(missing.tools().getFirst().type());
+
+        AgentSpec blank = AgentSpecLoader.fromYaml("id: agent\\nmodel: m\\ntools:\\n  - name: lookup\\n    type: ''");
+        assertEquals("", blank.tools().getFirst().type());
     }
 
     @Test
