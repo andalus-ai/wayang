@@ -137,3 +137,15 @@ Use malicious fixture packages and a real isolation backend in integration tests
 WPF-004E is not a runtime plugin loader, a general-purpose build farm, a workflow engine, a source-project reconciler, a marketplace or a replacement for the existing release publisher. It does not authorize provider execution merely because a manifest, source lock or verification receipt parses successfully.
 
 No Quarkus or Flutter provider should be implemented until the host can run a minimal untrusted fixture under a real isolation backend and pass the adversarial suite. Generated source remains ordinary editable source and must not depend on the host, Studio, Console, registry or marketplace.
+
+
+## 10. Implementation status — verified package handoff foundation
+
+The wayang-generator-host Maven module is a pure Java 21 module depending on wayang-generator-planner for the existing VerificationReceipt contract. Its first implementation slice contains:
+
+- VerifiedPackageStore and FileSystemVerifiedPackageStore: bounded streaming, SHA-256 and byte-count verification, content-addressed storage, atomic publication, symlink checks and owner-only POSIX permissions where supported.
+- VerifiedPackageSnapshot: a private temporary copy rehashed from the stored object, exposed as a one-shot stream and deleted on close.
+- Unit tests for valid round-trip, digest mismatch, size mismatch, streaming byte ceiling (including a misleading receipt), non-progressing input streams, caller stream ownership, stored-object mutation detection, shared pre-existing directory rejection and symbolic-link root rejection where supported.
+- A focused `.github/workflows/generator-host.yml` workflow runs `mvn -B -ntp -pl wayang-generator-host -am verify` on Java 21, independently of the full CI jobs that install Gamelan/Andalus.
+
+This does not verify provenance itself: the receipt must come from the trusted WPF-004D verification pipeline. The filesystem store is not a security sandbox, and POSIX read-only permissions are not a substitute for a read-only sandbox mount. The module does not launch providers, implement a wire protocol, extract archives, stage generated outputs, or enforce OS/container isolation. The module is not marked complete until its Maven tests run and the later sandbox conformance gate passes.

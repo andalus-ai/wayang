@@ -520,3 +520,12 @@ Preserve the audited boundaries:
 - Cancellation and timeout must terminate the entire sandbox process/container/cgroup, discard staged output and clean temporary material. Cleanup failure quarantines the workspace.
 - A fake launcher or unit-level policy test does not prove OS/container isolation. Require adversarial integration tests against the actual isolation backend before enabling any provider.
 - Keep WPF-004E distinct from runtime plugin execution and release publishing. Do not implement Quarkus/Flutter providers before the host security gate is met.
+
+
+## Generator host package store (WPF-004E implementation)
+
+- The wayang-generator-host module is framework-neutral Java 21 and may depend on the generator planner contracts; it must not depend on Quarkus, CDI, Mutiny, Studio, runtime plugin loading or a container vendor.
+- FileSystemVerifiedPackageStore must stream bytes under a configured maximum, recompute SHA-256 and byte count, publish only after exact receipt match using atomic move, reject symbolic-link store paths, and create private snapshots that are rehashed before handoff.
+- A VerificationReceipt is evidence passed by the trusted host pipeline, not a cryptographic credential. The store rechecks bytes; it does not independently validate publisher provenance or trust roots.
+- The filesystem store is not a sandbox. Its root must be writable only by the trusted host identity. Provider workers receive package content only through a real isolation backend's read-only mount/snapshot contract.
+- Do not expose backing store paths to providers. Snapshot resources must be closed; execution adapters must recheck digest at the final sandbox handoff.
