@@ -196,7 +196,7 @@ public final class SkillExpander {
                 if (!approvals.add(approvalName)) {
                     throw new AgentSpecException("Skill '" + id + "': requireApproval names '" + approvalName + "' more than once");
                 }
-                if (!names.contains(normalizeToolName(approvalName))) {
+                if (!names.contains(approvalName)) {
                     throw new AgentSpecException("Skill '" + id + "': requireApproval names '" + approvalName + "', which is not one of its tools");
                 }
             }
