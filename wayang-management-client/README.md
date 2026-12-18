@@ -41,3 +41,27 @@ The base URI may include a path prefix; the client appends `api/v1/runtime/`. It
 ## Validation
 
 `ManagementClientTest` uses an in-process HTTP server to verify request/response mapping for all five operations, the enrollment-versus-bearer authentication boundary, poll bounds, and credential error classification. These tests are contract-adapter tests; they do not yet prove a live Console/Wayang deployment.
+
+
+## Operator enrollment and credential rotation
+
+The module includes `RuntimeManagementEnrollmentTool` for operator-invoked provisioning. Build the module and dependency classpath:
+
+```bash
+mvn -pl wayang-management-client -am package -DskipTests
+mvn -f wayang-management-client/pom.xml dependency:build-classpath -Dmdep.outputFile=/tmp/wayang-management-client.classpath
+```
+
+Initial enrollment reads the one-time Console enrollment token from stdin and stores the returned runtime bearer:
+
+```bash
+read -r -s -p "One-time enrollment token: " ENROLLMENT_TOKEN
+printf '\n'
+printf '%s\n' "$ENROLLMENT_TOKEN" | java -cp "wayang-management-client/target/classes:$(cat /tmp/wayang-management-client.classpath)" \
+  tech.kayys.wayang.management.client.RuntimeManagementEnrollmentTool enroll \
+  --endpoint https://console.example.com --credential-file /var/lib/wayang/management/registration-token \
+  --instance-id runtime-prod-01 --runtime-version 1.0.0
+unset ENROLLMENT_TOKEN
+```
+
+For a Console-issued rotated registration bearer, use `install-credential --credential-file PATH` and pipe the new bearer through stdin. Run the helper as the same OS account that runs Wayang so the owner-only credential remains readable by the runtime. Neither command accepts secrets as arguments or prints them. Enrollment is never automatically retried after an ambiguous I/O failure; reconcile the Console fleet and issue a fresh one-time enrollment token if necessary. See [the host enrollment and rotation runbook](../docs/architecture/runtime-management-host.md#operator-enrollment-and-credential-rotation) for the complete procedure and security boundaries.
