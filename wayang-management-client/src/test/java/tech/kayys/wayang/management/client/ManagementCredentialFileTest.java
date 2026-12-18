@@ -42,8 +42,8 @@ class ManagementCredentialFileTest {
     void rejectsBlankMultilineAndSymbolicLinkCredentials() throws Exception {
         ManagementCredentialFile file = new ManagementCredentialFile(directory.resolve("registration-token"));
         assertThrows(IllegalArgumentException.class, () -> file.save(" "));
-        assertThrows(IllegalArgumentException.class, () -> file.save("secret\\nsecond-line"));
-        assertThrows(IllegalArgumentException.class, () -> file.save("secret\\rsecond-line"));
+        assertThrows(IllegalArgumentException.class, () -> file.save("secret\nsecond-line"));
+        assertThrows(IllegalArgumentException.class, () -> file.save("secret\rsecond-line"));
 
         Path target = directory.resolve("target");
         Files.writeString(target, "do-not-read");
@@ -60,7 +60,7 @@ class ManagementCredentialFileTest {
     @Test
     void installCredentialReadsStdinAndNeverPrintsBearer() throws Exception {
         String bearer = "new-registration-secret";
-        ByteArrayInputStream input = new ByteArrayInputStream((bearer + "\\n").getBytes(StandardCharsets.UTF_8));
+        ByteArrayInputStream input = new ByteArrayInputStream((bearer + "\n").getBytes(StandardCharsets.UTF_8));
         ByteArrayOutputStream stdout = new ByteArrayOutputStream();
         ByteArrayOutputStream stderr = new ByteArrayOutputStream();
 
