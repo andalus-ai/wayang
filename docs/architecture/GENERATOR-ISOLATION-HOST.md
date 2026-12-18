@@ -1,6 +1,6 @@
 # Isolated Generator Execution Host (WPF-004E)
 
-> Status: architecture and security contract only. No execution host, sandbox adapter, package store or provider runtime is claimed to exist.
+> Status: partial host primitives are implemented: a bounded verified-package store and a host-owned staging workspace. No sandbox launcher, process protocol, concrete OS/container isolation backend or provider execution is implemented.
 
 ## 1. Purpose and security boundary
 
@@ -149,3 +149,16 @@ The wayang-generator-host Maven module is a pure Java 21 module depending on way
 - A focused `.github/workflows/generator-host.yml` workflow runs `mvn -B -ntp -pl wayang-generator-host -am verify` on Java 21, independently of the full CI jobs that install Gamelan/Andalus.
 
 This does not verify provenance itself: the receipt must come from the trusted WPF-004D verification pipeline. The filesystem store is not a security sandbox, and POSIX read-only permissions are not a substitute for a read-only sandbox mount. The module does not launch providers, implement a wire protocol, extract archives, stage generated outputs, or enforce OS/container isolation. The module is not marked complete until its Maven tests run and the later sandbox conformance gate passes.
+
+
+## 8. Implemented host foundations (partial)
+
+The pure-Java `wayang-generator-host` module currently contains:
+
+- `FileSystemVerifiedPackageStore`: content-addressed SHA-256 package storage, bounded streaming verification against a trusted receipt, atomic publication, private snapshots and revalidation before reuse.
+- `GenerationStagingWorkspace`: a fresh host-owned directory, exact planned-output matching, duplicate/case-collision rejection, path validation, exclusive file creation, per-file/aggregate byte and file-count limits, and host-computed SHA-256 output receipts.
+- Focused JUnit tests cover package-store and staging-workspace success and failure paths. The focused CI workflow runs the generator SPI/planner/host Maven reactor slice.
+
+These are storage and staging primitives, not a security sandbox. The staging workspace must remain private to the trusted host; do not mount it as a shared writable directory for untrusted provider code. The current path checks do not claim race-free protection against a hostile process that can mutate the staging tree concurrently. A real sandbox backend must provide the isolation boundary and mount staging with narrowly scoped access. Cleanup failures are surfaced to the caller; automatic quarantine/recovery is not yet implemented.
+
+Still absent: package repository adapters and production trust roots, archive extraction, sandbox launcher, framed process protocol, OS/container enforcement, cancellation/termination orchestration, host-side protocol receiver, end-to-end output validation and reconciliation/apply.
