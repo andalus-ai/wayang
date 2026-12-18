@@ -31,6 +31,17 @@ String _duplicateDescription(DmnExcelRuleDuplicate duplicate) {
   return 'Workbook row ${duplicate.importedIndex + 1}: ${reasons.join(' and ')}.';
 }
 
+String _duplicateRowStatus(DmnExcelRuleDuplicate duplicate) {
+  final reasons = <String>[];
+  if (duplicate.matchesExisting) reasons.add('existing match');
+  if (duplicate.repeatsImport) {
+    reasons.add(
+      'repeats row ${duplicate.earlierImportedIndexes.map((index) => index + 1).join(', ')}',
+    );
+  }
+  return reasons.join(' · ');
+}
+
 class _DmnExcelImportPreviewState extends State<_DmnExcelImportPreview> {
   bool _includeDuplicates = false;
 
@@ -48,11 +59,16 @@ class _DmnExcelImportPreviewState extends State<_DmnExcelImportPreview> {
     final canApply =
         result.error == null && acceptedRules.isNotEmpty && !hasValidationErrors;
     final previewRules = result.rules.take(8).toList(growable: false);
+    final duplicateByImportedIndex = {
+      for (final duplicate in duplicateAnalysis?.duplicates ??
+          const <DmnExcelRuleDuplicate>[])
+        duplicate.importedIndex: duplicate,
+    };
 
     return AlertDialog(
       title: const Text('Preview Excel import'),
       content: SizedBox(
-        width: 760,
+        width: 820,
         child: SingleChildScrollView(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -163,6 +179,7 @@ class _DmnExcelImportPreviewState extends State<_DmnExcelImportPreview> {
                           i++)
                         DataColumn(label: Text('Output ${i + 1}')),
                       const DataColumn(label: Text('Note')),
+                      const DataColumn(label: Text('Import status')),
                     ],
                     rows: [
                       for (var index = 0; index < previewRules.length; index++)
@@ -195,6 +212,10 @@ class _DmnExcelImportPreviewState extends State<_DmnExcelImportPreview> {
                               previewRules[index].annotation,
                               overflow: TextOverflow.ellipsis,
                             ),
+                          )),
+                          DataCell(_buildImportStatus(
+                            duplicateByImportedIndex[index],
+                            includeDuplicates: _includeDuplicates,
                           )),
                         ]),
                     ],
@@ -235,6 +256,54 @@ class _DmnExcelImportPreviewState extends State<_DmnExcelImportPreview> {
           label: Text('Append ${acceptedRules.length} rules'),
         ),
       ],
+    );
+  }
+
+  Widget _buildImportStatus(
+    DmnExcelRuleDuplicate? duplicate, {
+    required bool includeDuplicates,
+  }) {
+    if (duplicate == null) {
+      return const Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.check_circle_outline, size: 16, color: AppColors.success),
+          SizedBox(width: 5),
+          Text('Append'),
+        ],
+      );
+    }
+
+    final skipped = !includeDuplicates;
+    final reason = _duplicateRowStatus(duplicate);
+    final label = skipped ? 'Skip · $reason' : 'Include · $reason';
+    return Tooltip(
+      message: _duplicateDescription(duplicate),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            skipped ? Icons.warning_amber_rounded : Icons.info_outline,
+            size: 16,
+            color: skipped ? AppColors.warning : AppColors.textSecondaryDark,
+          ),
+          const SizedBox(width: 5),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 210),
+            child: Text(
+              label,
+              overflow: TextOverflow.ellipsis,
+              maxLines: 2,
+              style: TextStyle(
+                color: skipped
+                    ? AppColors.warning
+                    : AppColors.textSecondaryDark,
+                fontSize: 12,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
