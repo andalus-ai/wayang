@@ -13,7 +13,7 @@ class IsolationAttestationTest {
     @Test
     void acceptsOnlyAttestationWithEveryRequiredControl() {
         IsolationAttestation valid = new IsolationAttestation("oci", "1.0",
-                "a".repeat(64), true, true, true, true, true);
+                policy().sha256(), true, true, true, true, true);
         assertDoesNotThrow(() -> valid.requireSatisfies(policy()));
     }
 
