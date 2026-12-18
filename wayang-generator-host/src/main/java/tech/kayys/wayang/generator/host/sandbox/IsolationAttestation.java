@@ -26,7 +26,7 @@ public record IsolationAttestation(
     /** Fails closed unless the backend reports every mandatory control and matching mechanism. */
     public void requireSatisfies(SandboxPolicy required) {
         Objects.requireNonNull(required, "required");
-        if (!mechanism.equals(required.mechanism())
+        if (!effectivePolicySha256.equals(required.sha256()) || !mechanism.equals(required.mechanism())
                 || !unprivilegedIdentity || !readOnlyRootFilesystem || !networkDisabled
                 || !noHostCredentials || !dedicatedWritableStaging) {
             throw new SecurityException("Sandbox backend did not attest every required isolation control");
