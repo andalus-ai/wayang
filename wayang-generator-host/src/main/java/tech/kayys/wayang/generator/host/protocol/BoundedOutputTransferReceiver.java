@@ -109,10 +109,6 @@ public final class BoundedOutputTransferReceiver {
     }
 
     private void clearActive() {
-        if (buffer != null) {
-            byte[] bytes = buffer.toByteArray();
-            java.util.Arrays.fill(bytes, (byte) 0);
-        }
         buffer = null;
         activeId = null;
         activeOutput = null;
