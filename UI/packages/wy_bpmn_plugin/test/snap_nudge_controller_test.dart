@@ -38,4 +38,30 @@ void main() {
     expect(c.state.diagram.node(a)!.x, 100);
     c.dispose();
   });
+  test('single-node drag records the pre-drag position as one undo step', () {
+    final c = BpmnController(FakeBpmnRepository(), '');
+    final id = c.addNode(BpmnElementType.userTask, 100, 100);
+
+    c.beginNodeDrag();
+    c.dragNode(id, 180, 140);
+    c.endDragNode(id, clearLane: true);
+
+    expect((c.state.diagram.node(id)!.x, c.state.diagram.node(id)!.y), (180, 140));
+    c.undo();
+    expect((c.state.diagram.node(id)!.x, c.state.diagram.node(id)!.y), (100, 100));
+    c.dispose();
+  });
+
+  test('a click without node movement does not add an undo checkpoint', () {
+    final c = BpmnController(FakeBpmnRepository(), '');
+    final id = c.addNode(BpmnElementType.userTask, 100, 100);
+
+    c.beginNodeDrag();
+    c.endDragNode(id, clearLane: true);
+    c.undo();
+
+    expect(c.state.diagram.node(id), isNull);
+    c.dispose();
+  });
+
 }
