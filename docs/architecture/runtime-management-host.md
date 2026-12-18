@@ -69,7 +69,6 @@ For APPLY_DEPLOYMENT, the handler must independently verify the installed artifa
 - Cross-repository live enrollment and rotation integration tests against Wayang Console.
 - Durable handler implementations for deployment execution.
 - A deployment handler that fetches/verifies the bundle, stages it, applies it, and verifies the installed digest.
-- Cross-repository integration tests against a live Console API.
 - Multi-replica credential storage and coordinated command ownership.
 
 ## APPLY_DEPLOYMENT handler (Console contract)
@@ -134,10 +133,10 @@ The management client ships `RuntimeManagementEnrollmentTool`, a JDK-only operat
    ```bash
    read -r -s -p "One-time enrollment token: " ENROLLMENT_TOKEN
    printf '\n'
-   printf '%s\n' "$ENROLLMENT_TOKEN" | java -cp "wayang-management-client/target/classes:$(cat /tmp/wayang-management-client.classpath)" \\
-     tech.kayys.wayang.management.client.RuntimeManagementEnrollmentTool enroll \\
-     --endpoint https://console.example.com \\
-     --credential-file /var/lib/wayang/management/registration-token \\
+   printf '%s\n' "$ENROLLMENT_TOKEN" | java -cp "wayang-management-client/target/classes:$(cat /tmp/wayang-management-client.classpath)" \
+     tech.kayys.wayang.management.client.RuntimeManagementEnrollmentTool enroll \
+     --endpoint https://console.example.com \
+     --credential-file /var/lib/wayang/management/registration-token \
      --instance-id runtime-prod-01 --runtime-version 1.0.0
    unset ENROLLMENT_TOKEN
    ```
@@ -156,8 +155,8 @@ If the enrollment request may have reached Console but the client reports an I/O
    ```bash
    read -r -s -p "New registration bearer: " REGISTRATION_TOKEN
    printf '\n'
-   printf '%s\n' "$REGISTRATION_TOKEN" | java -cp "wayang-management-client/target/classes:$(cat /tmp/wayang-management-client.classpath)" \\
-     tech.kayys.wayang.management.client.RuntimeManagementEnrollmentTool install-credential \\
+   printf '%s\n' "$REGISTRATION_TOKEN" | java -cp "wayang-management-client/target/classes:$(cat /tmp/wayang-management-client.classpath)" \
+     tech.kayys.wayang.management.client.RuntimeManagementEnrollmentTool install-credential \
      --credential-file /var/lib/wayang/management/registration-token
    unset REGISTRATION_TOKEN
    ```
