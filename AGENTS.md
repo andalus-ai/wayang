@@ -540,3 +540,27 @@ Preserve the audited boundaries:
 - A VerificationReceipt is evidence passed by the trusted host pipeline, not a cryptographic credential. The store rechecks bytes; it does not independently validate publisher provenance or trust roots.
 - The filesystem store is not a sandbox. Its root must be writable only by the trusted host identity. Provider workers receive package content only through a real isolation backend's read-only mount/snapshot contract.
 - Do not expose backing store paths to providers. Snapshot resources must be closed; execution adapters must recheck digest at the final sandbox handoff.
+
+
+## Generator worker protocol receiver (WPF-004E4)
+
+- Keep protocol framing, payload decoding, conversation state, and output persistence as separate layers. The frame codec treats payloads as opaque bytes; never smuggle JSON parsing or business semantics into it.
+- Require HELLO before generation; start RUNNING only after the host has sent the immutable plan and generation request. Reject out-of-order frames and all frames after a terminal state.
+- Correlate OUTPUT_BEGIN, every OUTPUT_CHUNK, and OUTPUT_END with one transfer UUID. Permit only one active transfer until a separately reviewed multiplexing protocol exists; reject transfer-ID reuse.
+- Resolve every worker-declared output to an exact planner/manifest-authorized PlannedOutput before accepting bytes. Never construct a new declaration from a worker-supplied path or artifact kind.
+- Enforce per-output bytes, aggregate bytes and chunk-count ceilings while receiving. Configure in-memory buffering below the sandbox memory budget; a future disk spool must itself have private permissions, quotas, cleanup and symlink-safe semantics.
+- Commit output to the host-owned OutputSink only after a valid OUTPUT_END. Accept only a host-generated receipt whose path, artifact kind and byte count match the declared transfer. Never accept provider-supplied digest or receipt claims.
+- On malformed frames, correlation errors, quota violations, sink failures, worker failure, timeout or cancellation, fail the attempt, discard/close staging and terminate the whole sandbox. Do not continue with partial output.
+- The current state machine/receiver are primitives, not a session runner. Payload schemas, strict decoder, diagnostic pump/limiter/redaction, cancellation coordinator, production OS/container launcher and adversarial backend tests remain required before provider execution.
+
+
+## Worker payload and output authorization (WPF-004E5)
+
+- Keep the frame codec opaque and decode payloads only through the versioned typed payload codec. Reject unsupported payload versions, malformed UTF-8/Unicode, empty or oversized fields, truncated fields and trailing bytes.
+- The worker HELLO provider ID and provider API version are claims, not authority. Compare them against the already verified package manifest and host-selected provider identity before accepting the handshake; never let HELLO select a package or provider.
+- Resolve OUTPUT_BEGIN using an immutable host-created AuthorizedOutputCatalog derived from the deterministic plan. Require exact relative path and artifact-kind equality. Never trust worker ownership, reconciliation, digest or output size declarations.
+- Reject case-folded output path collisions when constructing the catalog, even if the planner should already have caught them; the host boundary is independently defensive.
+- Do not pass worker-controlled paths directly to staging. Resolve the declaration first, then pass the original planner-owned PlannedOutput to BoundedOutputTransferReceiver.
+- DIAGNOSTIC and FAILURE messages are untrusted content. Apply bounded streaming, redaction and safe structured logging before surfacing them. The current codec does not itself sanitize text.
+- Payload v1 is an explicit binary contract, not JSON. Add fields only under a deliberately versioned schema change; v1 must reject trailing bytes.
+- PLAN/GENERATE/VALIDATE/CANCEL host-to-worker payload contracts and a session coordinator remain separate work. Do not claim a complete executable protocol or enable provider execution.
