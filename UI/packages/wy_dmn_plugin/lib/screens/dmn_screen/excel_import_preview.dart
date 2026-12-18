@@ -59,6 +59,7 @@ class _DmnExcelImportPreviewState extends State<_DmnExcelImportPreview> {
     final canApply =
         result.error == null && acceptedRules.isNotEmpty && !hasValidationErrors;
     final previewRules = result.rules.take(8).toList(growable: false);
+    final firstRule = result.rules.isEmpty ? null : result.rules.first;
     final duplicateByImportedIndex = {
       for (final duplicate in duplicateAnalysis?.duplicates ??
           const <DmnExcelRuleDuplicate>[])
@@ -171,11 +172,11 @@ class _DmnExcelImportPreviewState extends State<_DmnExcelImportPreview> {
                     columns: [
                       const DataColumn(label: Text('#')),
                       for (var i = 0;
-                          i < result.rules.first.inputEntries.length;
+                          i < (firstRule?.inputEntries.length ?? 0);
                           i++)
                         DataColumn(label: Text('Input ${i + 1}')),
                       for (var i = 0;
-                          i < result.rules.first.outputEntries.length;
+                          i < (firstRule?.outputEntries.length ?? 0);
                           i++)
                         DataColumn(label: Text('Output ${i + 1}')),
                       const DataColumn(label: Text('Note')),
@@ -267,7 +268,7 @@ class _DmnExcelImportPreviewState extends State<_DmnExcelImportPreview> {
       return const Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.check_circle_outline, size: 16, color: AppColors.success),
+          Icon(Icons.check_circle_outline, size: 16, color: AppColors.textSecondaryDark),
           SizedBox(width: 5),
           Text('Append'),
         ],
