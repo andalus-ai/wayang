@@ -71,6 +71,10 @@ public final class SkillExpander {
         if (ids.size() > MAX_SKILLS) {
             throw new AgentSpecException("Agent '" + agentId + "' names more than " + MAX_SKILLS + " skills");
         }
+        Object rawAgentTools = agent.get("tools");
+        if (rawAgentTools != null && !(rawAgentTools instanceof List<?>)) {
+            throw new AgentSpecException("Agent '" + agentId + "': 'tools' must be a list");
+        }
         Map<String, Object> out = new LinkedHashMap<>(withoutSkills(agent));
         StringBuilder prompt = new StringBuilder(String.valueOf(agent.get("systemPrompt") == null ? "" : agent.get("systemPrompt")));
         List<Object> tools = new ArrayList<>(agent.get("tools") instanceof List<?> t ? t : List.of());
