@@ -540,3 +540,15 @@ Preserve the audited boundaries:
 - A VerificationReceipt is evidence passed by the trusted host pipeline, not a cryptographic credential. The store rechecks bytes; it does not independently validate publisher provenance or trust roots.
 - The filesystem store is not a sandbox. Its root must be writable only by the trusted host identity. Provider workers receive package content only through a real isolation backend's read-only mount/snapshot contract.
 - Do not expose backing store paths to providers. Snapshot resources must be closed; execution adapters must recheck digest at the final sandbox handoff.
+
+
+## Generator worker protocol receiver (WPF-004E4)
+
+- Keep protocol framing, payload decoding, conversation state, and output persistence as separate layers. The frame codec treats payloads as opaque bytes; never smuggle JSON parsing or business semantics into it.
+- Require HELLO before generation; start RUNNING only after the host has sent the immutable plan and generation request. Reject out-of-order frames and all frames after a terminal state.
+- Correlate OUTPUT_BEGIN, every OUTPUT_CHUNK, and OUTPUT_END with one transfer UUID. Permit only one active transfer until a separately reviewed multiplexing protocol exists; reject transfer-ID reuse.
+- Resolve every worker-declared output to an exact planner/manifest-authorized PlannedOutput before accepting bytes. Never construct a new declaration from a worker-supplied path or artifact kind.
+- Enforce per-output bytes, aggregate bytes and chunk-count ceilings while receiving. Configure in-memory buffering below the sandbox memory budget; a future disk spool must itself have private permissions, quotas, cleanup and symlink-safe semantics.
+- Commit output to the host-owned OutputSink only after a valid OUTPUT_END. Accept only a host-generated receipt whose path, artifact kind and byte count match the declared transfer. Never accept provider-supplied digest or receipt claims.
+- On malformed frames, correlation errors, quota violations, sink failures, worker failure, timeout or cancellation, fail the attempt, discard/close staging and terminate the whole sandbox. Do not continue with partial output.
+- The current state machine/receiver are primitives, not a session runner. Payload schemas, strict decoder, diagnostic pump/limiter/redaction, cancellation coordinator, production OS/container launcher and adversarial backend tests remain required before provider execution.
