@@ -36,6 +36,10 @@ public final class RuntimeManagementEnrollmentTool {
                 case "install-credential" -> installCredential(options, input, out);
                 default -> throw new IllegalArgumentException(usage());
             };
+        } catch (ManagementApiException failure) {
+            err.println("error: Console rejected enrollment (HTTP " + failure.statusCode()
+                    + ", " + failure.errorCode() + "); obtain a valid one-time enrollment token");
+            return 4;
         } catch (IllegalArgumentException failure) {
             err.println("error: " + failure.getMessage());
             return 2;
