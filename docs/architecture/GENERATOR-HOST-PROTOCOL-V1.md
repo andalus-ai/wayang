@@ -1,6 +1,6 @@
 # Generator Host Process Protocol v1
 
-> Status: framing and launcher/session contracts are implemented as pure-Java host primitives. There is no production sandbox launcher, process/container adapter, JSON payload codec, or provider execution implementation.
+> Status: framing, launcher/session contracts, a host-side generation state machine, and a bounded in-memory output transfer receiver are implemented as pure-Java primitives. There is no production sandbox launcher, process/container adapter, wire-payload codec, diagnostic stream pump, cancellation coordinator, or provider execution implementation.
 
 ## 1. Trust boundary
 
@@ -73,3 +73,20 @@ Stdout is protocol-only. Stderr is diagnostics-only and separately bounded. The 
 Protocol version is independent of provider API version, manifest apiVersion and Java SPI version. A worker must explicitly handshake supported versions and provider API compatibility before any generation request. Unknown versions fail closed; no implicit downgrade is allowed.
 
 No provider execution is enabled by these contracts. The next increments must implement a protocol state machine/receiver, archive extraction hardening, a real OS/container launcher and end-to-end lifecycle conformance before any production adapter can be enabled.
+
+
+## 6. Host-side generation state machine (WPF-004E4)
+
+`ProtocolStateMachine` enforces the worker conversation independently of payload serialization:
+
+1. The worker must send `HELLO` before the host can mark generation started.
+2. The host marks the transition to `RUNNING` only after it has sent the planned work and generation request.
+3. An output transfer begins with one `OUTPUT_BEGIN` message ID. Every chunk and the matching end frame must carry that same ID.
+4. Only one output transfer may be active at a time. A transfer ID cannot be reused after completion.
+5. `COMPLETE` is accepted only when no output transfer remains open. Failure and invalid transitions are terminal; later frames are rejected.
+
+The state machine does not decode payloads or define a JSON schema. A future wire-payload codec must strictly decode the output declaration and resolve it to one exact planner-declared `PlannedOutput` before the receiver is called. Unknown output paths must never be synthesized into declarations.
+
+`BoundedOutputTransferReceiver` bounds each output, aggregate bytes and chunk count while receiving. This first implementation buffers a bounded output in memory and forwards it to the trusted `OutputSink` only on `OUTPUT_END`. The sink computes the persisted-byte digest and receipt; the receiver verifies that the returned path, artifact kind and size match the transfer. Provider-supplied digest/receipt fields are not accepted. A disk-spooled receiver may replace the in-memory implementation later without changing the framing contract.
+
+These classes are primitives, not a complete session runner. The caller must drive the state machine, decode payloads, enforce frame/diagnostic ceilings, apply wall-clock deadlines, coordinate process-tree cancellation, and close/discard the staging workspace on any protocol or sink failure. The memory ceiling must be configured in relation to the sandbox's memory limit. No production worker is enabled by this work.
