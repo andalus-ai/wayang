@@ -79,7 +79,7 @@ class _TestRunDialogState extends ConsumerState<_TestRunDialog> {
               waits: waits,
             ),
           );
-      ref.read(bpmnTestRunProvider.notifier).state = result;
+      ref.read(bpmnTestRunProvider(widget.processId).notifier).state = result;
       ref.read(bpmnDebugOpenProvider.notifier).state = true;
       if (mounted) Navigator.of(context).pop(true);
     } catch (error) {

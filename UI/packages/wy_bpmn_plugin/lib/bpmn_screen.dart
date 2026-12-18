@@ -178,7 +178,7 @@ class BpmnScreen extends ConsumerWidget {
                   ),
                 ),
                 if (ref.watch(bpmnDebugOpenProvider) && activeId != null)
-                  BpmnDebugPanel(processId: activeId),
+                  BpmnDebugPanel(key: ValueKey(activeId), processId: activeId),
               ],
             ),
           ),
