@@ -56,8 +56,8 @@ Initial enrollment reads the one-time Console enrollment token from stdin and st
 
 ```bash
 read -r -s -p "One-time enrollment token: " ENROLLMENT_TOKEN
-printf '\\n'
-printf '%s\\n' "$ENROLLMENT_TOKEN" | java -cp "wayang-management-client/target/classes:$(cat /tmp/wayang-management-client.classpath)" \\
+printf '\n'
+printf '%s\n' "$ENROLLMENT_TOKEN" | java -cp "wayang-management-client/target/classes:$(cat /tmp/wayang-management-client.classpath)" \\
   tech.kayys.wayang.management.client.RuntimeManagementEnrollmentTool enroll \\
   --endpoint https://console.example.com --credential-file /var/lib/wayang/management/registration-token \\
   --instance-id runtime-prod-01 --runtime-version 1.0.0
