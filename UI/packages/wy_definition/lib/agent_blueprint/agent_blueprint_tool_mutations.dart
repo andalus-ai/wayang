@@ -4,6 +4,10 @@
 /// The runtime contract is a list of tool names at the agent root, not a
 /// needsApproval boolean on each tool. Legacy per-tool booleans are consumed
 /// for migration and removed on the next edit.
+///
+/// Tool names are authorization identifiers for requireApproval. Blank or
+/// duplicate names are rejected before any mutation so one tool cannot
+/// accidentally inherit another tool's approval policy.
 bool updateBlueprintToolMetadata(
   Map<String, dynamic> document, {
   required int index,
@@ -23,11 +27,26 @@ bool updateBlueprintToolMetadata(
     if (raw is! Map) continue;
     if (parsedIndex++ != index) continue;
 
+    final nextName = name.trim();
+    if (nextName.isEmpty) return false;
+    for (var candidateIndex = 0;
+        candidateIndex < rawTools.length;
+        candidateIndex++) {
+      if (candidateIndex == rawIndex) continue;
+      final candidate = rawTools[candidateIndex];
+      if (candidate is! Map) continue;
+      final candidateName = candidate['name'];
+      if (candidateName is String &&
+          candidateName.trim().isNotEmpty &&
+          candidateName.trim() == nextName) {
+        return false;
+      }
+    }
+
     final updated = Map<String, dynamic>.from(raw);
     final previousName = updated['name'] is String
         ? (updated['name'] as String).trim()
         : '';
-    final nextName = name.trim();
     updated['name'] = nextName;
     updated['description'] = description;
     updated.remove('needsApproval');
@@ -41,7 +60,7 @@ bool updateBlueprintToolMetadata(
       if (entry == previousName || entry == nextName) continue;
       migrated.add(entry);
     }
-    if (needsApproval && nextName.isNotEmpty) {
+    if (needsApproval) {
       migrated.add(nextName);
     }
     if (migrated.isEmpty) {
