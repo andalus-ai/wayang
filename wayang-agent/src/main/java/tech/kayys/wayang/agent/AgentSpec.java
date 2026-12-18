@@ -1,6 +1,7 @@
 package tech.kayys.wayang.agent;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Pattern;
 
@@ -63,7 +64,8 @@ public record AgentSpec(String id, String name, String model, String systemPromp
         AgentGuardrails.of(id, options);
         java.util.Set<String> names = new java.util.HashSet<>();
         for (Tool t : tools) {
-            if (!names.add(t.name())) {
+            String normalizedName = t.name().trim().toLowerCase(Locale.ROOT);
+            if (!names.add(normalizedName)) {
                 throw new AgentSpecException("Agent '" + id + "': duplicate tool '" + t.name() + "'");
             }
         }
