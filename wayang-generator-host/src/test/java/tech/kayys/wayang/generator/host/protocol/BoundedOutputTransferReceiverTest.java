@@ -26,7 +26,7 @@ class BoundedOutputTransferReceiverTest {
                     "a".repeat(64), persisted.size());
         };
         BoundedOutputTransferReceiver receiver = new BoundedOutputTransferReceiver(
-                sink, new BoundedOutputTransferReceiver.Limits(8, 12, 4));
+                sink, new BoundedOutputTransferReceiver.Limits(12, 12, 4));
         UUID id = UUID.randomUUID();
         receiver.begin(id, output("src/Main.java"));
         receiver.acceptChunk(id, "class ".getBytes(java.nio.charset.StandardCharsets.UTF_8));
