@@ -91,7 +91,7 @@ The host must provide a `DeploymentInstaller` bean; Wayang does not decide what 
 
 Assumptions to confirm with the Console owners: the bundle is a ZIP with a top-level `manifest.json`
 (the Console docs only say "embedded"); trusted keys are distributed out of band (no Console endpoint
-exists yet). Note: the Console doc shows `"\\n"` in the signed-payload sentence; the code uses a real newline.
+exists yet). Note: the Console doc shows `"\n"` in the signed-payload sentence; the code uses a real newline.
 
 ### Workspace installer (the real `DeploymentInstaller`)
 
@@ -133,8 +133,8 @@ The management client ships `RuntimeManagementEnrollmentTool`, a JDK-only operat
 
    ```bash
    read -r -s -p "One-time enrollment token: " ENROLLMENT_TOKEN
-   printf '\\n'
-   printf '%s\\n' "$ENROLLMENT_TOKEN" | java -cp "wayang-management-client/target/classes:$(cat /tmp/wayang-management-client.classpath)" \\
+   printf '\n'
+   printf '%s\n' "$ENROLLMENT_TOKEN" | java -cp "wayang-management-client/target/classes:$(cat /tmp/wayang-management-client.classpath)" \\
      tech.kayys.wayang.management.client.RuntimeManagementEnrollmentTool enroll \\
      --endpoint https://console.example.com \\
      --credential-file /var/lib/wayang/management/registration-token \\
@@ -155,8 +155,8 @@ If the enrollment request may have reached Console but the client reports an I/O
 
    ```bash
    read -r -s -p "New registration bearer: " REGISTRATION_TOKEN
-   printf '\\n'
-   printf '%s\\n' "$REGISTRATION_TOKEN" | java -cp "wayang-management-client/target/classes:$(cat /tmp/wayang-management-client.classpath)" \\
+   printf '\n'
+   printf '%s\n' "$REGISTRATION_TOKEN" | java -cp "wayang-management-client/target/classes:$(cat /tmp/wayang-management-client.classpath)" \\
      tech.kayys.wayang.management.client.RuntimeManagementEnrollmentTool install-credential \\
      --credential-file /var/lib/wayang/management/registration-token
    unset REGISTRATION_TOKEN
