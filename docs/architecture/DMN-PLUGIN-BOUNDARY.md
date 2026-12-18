@@ -179,3 +179,15 @@ The tooltip retains the full explanation, including existing rule IDs and
 the exact earlier workbook row numbers. Changing the include-duplicates option
 updates the row statuses and append count together; the preview remains
 read-only until the user confirms the batch.
+
+
+## Excel import row-level validation feedback
+
+The import preview associates validation findings with workbook rows through
+the validator's `elementId` when it matches an imported rule ID. Each row
+shows its validation error or warning count alongside its duplicate decision;
+the tooltip contains the full messages and duplicate explanation. Findings
+without a matching imported rule ID remain table-level findings in the
+validation summary. Validation errors continue to block the whole append
+operation; row-level feedback is diagnostic and does not silently discard
+invalid rows.
