@@ -12,6 +12,7 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Operator-invoked enrollment and credential installation helper.
@@ -105,11 +106,18 @@ public final class RuntimeManagementEnrollmentTool {
     }
 
     private static Map<String, String> parse(String[] args) {
+        Set<String> allowed = switch (args[0]) {
+            case "enroll" -> Set.of("--endpoint", "--credential-file", "--instance-id", "--runtime-version",
+                    "--deployment-id", "--hostname", "--platform");
+            case "install-credential" -> Set.of("--credential-file");
+            default -> throw new IllegalArgumentException(usage());
+        };
         Map<String, String> values = new HashMap<>();
         for (int i = 1; i < args.length; i++) {
             String key = args[i];
-            if (!key.startsWith("--") || i + 1 >= args.length || args[i + 1].startsWith("--")) {
-                throw new IllegalArgumentException("expected option and value near " + key);
+            if (!allowed.contains(key)) throw new IllegalArgumentException("unknown option " + key);
+            if (i + 1 >= args.length || args[i + 1].startsWith("--")) {
+                throw new IllegalArgumentException("expected a value for " + key);
             }
             if (values.putIfAbsent(key, args[++i]) != null) {
                 throw new IllegalArgumentException("duplicate option " + key);
