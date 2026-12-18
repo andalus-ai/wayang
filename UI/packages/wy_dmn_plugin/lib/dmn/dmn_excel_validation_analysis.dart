@@ -67,13 +67,20 @@ class DmnExcelValidationAnalysis {
   final Map<int, DmnExcelRuleValidation> byImportedIndex;
   final List<ValidationItem> globalItems;
 
-  int get errorCount => _count((item) => item.isError);
-  int get warningCount => _count((item) => !item.isError);
+  int get rowErrorCount => _countRows((item) => item.isError);
+  int get rowWarningCount => _countRows((item) => !item.isError);
+
+  int get errorCount =>
+      rowErrorCount + globalItems.where((item) => item.isError).length;
+  int get warningCount =>
+      rowWarningCount + globalItems.where((item) => !item.isError).length;
 
   bool get hasErrors => errorCount > 0;
 
-  int _count(bool Function(ValidationItem item) predicate) {
-    final rowItems = byImportedIndex.values.expand((row) => row.items);
-    return [...globalItems, ...rowItems].where(predicate).length;
+  int _countRows(bool Function(ValidationItem item) predicate) {
+    return byImportedIndex.values
+        .expand((row) => row.items)
+        .where(predicate)
+        .length;
   }
 }
