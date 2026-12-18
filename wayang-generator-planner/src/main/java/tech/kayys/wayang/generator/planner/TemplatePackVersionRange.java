@@ -12,7 +12,8 @@ final class TemplatePackVersionRange {
         boolean matched = false;
         for (String alternative : range.split("\\|\\|", -1)) {
             String expression = alternative.trim();
-            // Parse every alternative even after a prior match; malformed trailing clauses fail closed.
+            // Parse every alternative even after an earlier match. Otherwise malformed
+            // trailing clauses (for example "1.0.0 ||") are silently accepted.
             boolean expressionMatches = matchesConjunction(expression, candidate);
             boolean prereleaseAllowed = !candidate.hasPrerelease()
                     || permitsPrerelease(expression, candidate);
