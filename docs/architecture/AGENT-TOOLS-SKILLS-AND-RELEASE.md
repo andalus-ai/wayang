@@ -235,8 +235,8 @@ The existing release path already carries published AGENT/SKILL definitions; `Sk
 | Skill instruction and tool expansion into agent | Implemented and covered by unit/release tests |
 | Published AGENT/SKILL definitions in release bundle | Implemented |
 | Connector type wiring for agent tools in release | Implemented for AGENT and SKILL tools, including a connector from an optional module (`PublishTest`: a skill's `slack` and `image-generate` tools put the connectors and the module in the generated project, both targets); see `docs/RELEASE.md`. A tool type that is not a registered connector is skipped silently by the release compiler today |
-| Connected-account operation discovery with granted-scope filtering | Planned |
-| Stable operation-level references and schema/version pinning | Planned |
+| Connected-account operation discovery with granted-scope filtering | Planned; the new deployment catalog is not connection-scoped and must not be presented as a user's available permissions |
+| Versioned operation descriptors | Implemented as a connector extension SPI; agent-document bindings, schema/version pinning in releases and connection-specific grants remain planned |
 | Skill-to-tool requirement resolution and binding UI | Partly implemented: `requires: [{type}]` on a skill is checked against the agent's bound tools (connector type level; no operation, version or connection checks); a binding UI that proposes tools for unmet requirements is planned |
 | Minimal per-release connector/extension dependency closure | Planned |
 | Runtime secret injection and per-operation authorization for every connector | Must be verified per adapter; not implied by catalog visibility |
