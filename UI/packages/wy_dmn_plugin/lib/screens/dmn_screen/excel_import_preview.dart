@@ -49,8 +49,13 @@ class _DmnExcelImportPreviewState extends State<_DmnExcelImportPreview> {
   Widget build(BuildContext context) {
     final result = widget.result;
     final duplicateAnalysis = widget.duplicateAnalysis;
-    final hasValidationErrors =
-        widget.validation?.items.any((item) => item.isError) ?? false;
+    final validationAnalysis = widget.validation == null
+        ? null
+        : DmnExcelValidationAnalysis.analyze(
+            importedRules: result.rules,
+            report: widget.validation!,
+          );
+    final hasValidationErrors = validationAnalysis?.hasErrors ?? false;
     final acceptedRules = duplicateAnalysis?.rulesToAppend(
           result.rules,
           includeDuplicates: _includeDuplicates,
@@ -133,11 +138,21 @@ class _DmnExcelImportPreviewState extends State<_DmnExcelImportPreview> {
                       style: const TextStyle(fontSize: 11),
                     ),
                 ],
-                if (widget.validation != null &&
-                    widget.validation!.items.isNotEmpty) ...[
+                if (validationAnalysis != null &&
+                    (validationAnalysis.globalItems.isNotEmpty ||
+                        validationAnalysis.byImportedIndex.isNotEmpty)) ...[
                   const SizedBox(height: 8),
-                  const Text('Validation'),
-                  for (final item in widget.validation!.items)
+                  const Text('Validation findings'),
+                  if (validationAnalysis.byImportedIndex.isNotEmpty)
+                    Text(
+                      '${validationAnalysis.errorCount} errors and '
+                      '${validationAnalysis.warningCount} warnings are associated '
+                      'with imported rows. See each row’s Import status.',
+                      style: const TextStyle(
+                        color: AppColors.textSecondaryDark,
+                      ),
+                    ),
+                  for (final item in validationAnalysis.globalItems)
                     Padding(
                       padding: const EdgeInsets.only(top: 4),
                       child: Text(
@@ -216,6 +231,7 @@ class _DmnExcelImportPreviewState extends State<_DmnExcelImportPreview> {
                           )),
                           DataCell(_buildImportStatus(
                             duplicateByImportedIndex[index],
+                            validationAnalysis?.byImportedIndex[index],
                             includeDuplicates: _includeDuplicates,
                           )),
                         ]),
@@ -261,10 +277,28 @@ class _DmnExcelImportPreviewState extends State<_DmnExcelImportPreview> {
   }
 
   Widget _buildImportStatus(
-    DmnExcelRuleDuplicate? duplicate, {
+    DmnExcelRuleDuplicate? duplicate,
+    DmnExcelRuleValidation? validation, {
     required bool includeDuplicates,
   }) {
-    if (duplicate == null) {
+    final skipped = duplicate != null && !includeDuplicates;
+    final validationErrors = validation?.errors ?? const <ValidationItem>[];
+    final validationWarnings =
+        validation?.warnings ?? const <ValidationItem>[];
+    final labels = <String>[];
+    if (validationErrors.isNotEmpty) {
+      labels.add('Error · ${validationErrors.length}');
+    } else if (validationWarnings.isNotEmpty) {
+      labels.add('Warning · ${validationWarnings.length}');
+    }
+    if (duplicate != null) {
+      labels.add(
+        skipped
+            ? 'Skip · ${_duplicateRowStatus(duplicate)}'
+            : 'Include · ${_duplicateRowStatus(duplicate)}',
+      );
+    }
+    if (labels.isEmpty) {
       return const Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -275,32 +309,39 @@ class _DmnExcelImportPreviewState extends State<_DmnExcelImportPreview> {
       );
     }
 
-    final skipped = !includeDuplicates;
-    final reason = _duplicateRowStatus(duplicate);
-    final label = skipped ? 'Skip · $reason' : 'Include · $reason';
+    final color = validationErrors.isNotEmpty
+        ? AppColors.danger
+        : skipped || validationWarnings.isNotEmpty
+            ? AppColors.warning
+            : AppColors.textSecondaryDark;
+    final tooltipLines = <String>[
+      if (validation != null)
+        for (final item in validation.items)
+          '${item.isError ? 'Error' : 'Warning'}: ${item.message}',
+      if (duplicate != null) _duplicateDescription(duplicate),
+    ];
     return Tooltip(
-      message: _duplicateDescription(duplicate),
+      message: tooltipLines.join('\\n'),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(
-            skipped ? Icons.warning_amber_rounded : Icons.info_outline,
+            validationErrors.isNotEmpty
+                ? Icons.error_outline
+                : skipped || validationWarnings.isNotEmpty
+                    ? Icons.warning_amber_rounded
+                    : Icons.info_outline,
             size: 16,
-            color: skipped ? AppColors.warning : AppColors.textSecondaryDark,
+            color: color,
           ),
           const SizedBox(width: 5),
           ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 210),
             child: Text(
-              label,
+              labels.join(' · '),
               overflow: TextOverflow.ellipsis,
               maxLines: 2,
-              style: TextStyle(
-                color: skipped
-                    ? AppColors.warning
-                    : AppColors.textSecondaryDark,
-                fontSize: 12,
-              ),
+              style: TextStyle(color: color, fontSize: 12),
             ),
           ),
         ],
