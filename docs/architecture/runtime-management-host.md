@@ -141,7 +141,7 @@ The management client ships `RuntimeManagementEnrollmentTool`, a JDK-only operat
    unset ENROLLMENT_TOKEN
    ```
 
-   Optional metadata: `--deployment-id`, `--hostname`, and `--platform`. The command prints registration metadata only; it never prints either bearer token. Ensure the credential directory is persistent and writable only by the Wayang process/operator.
+   Optional metadata: `--deployment-id`, `--hostname`, and `--platform`. The command prints registration metadata only; it never prints either bearer token. Run the helper as the same OS account that runs Wayang so the owner-only credential remains readable by the runtime. Ensure the credential directory is persistent and writable only by that account.
 
 4. Enable the host integration using the configuration above. Enrollment is not automatically repeated by the runtime.
 
@@ -161,7 +161,7 @@ If the enrollment request may have reached Console but the client reports an I/O
    unset REGISTRATION_TOKEN
    ```
 
-3. The file is replaced atomically with owner-only POSIX permissions where supported. The running host reloads it on its next scheduled operation; the shared rejection guard recognizes the changed credential and permits requests again. No runtime restart is required.
+3. Run this command as the Wayang service account: the file is replaced atomically with owner-only POSIX permissions where supported. The running host reloads it on its next scheduled operation; the shared rejection guard recognizes the changed credential and permits requests again. No runtime restart is required.
 
 Rotation is not a dual-token overlap: Console invalidates the old token at commit. Provision the new token immediately. If the one-time rotation response is lost, rotate again; Console cannot recover previously issued plaintext. Do not put bearer values in shell history, process arguments, environment configuration, logs, tickets, or source control.
 
