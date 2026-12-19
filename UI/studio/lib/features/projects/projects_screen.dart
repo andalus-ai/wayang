@@ -258,11 +258,14 @@ class _ProjectsScreenState extends ConsumerState<ProjectsScreen> {
       ),
     ) ?? false;
     if (!confirmed) return;
+    final isActiveProject = ref.read(activeProjectIdProvider) == project.id;
+    if (isActiveProject &&
+        !await confirmWorkspaceProjectScopeChange(context, ref)) {
+      return;
+    }
     try {
       await ref.read(repositoryProvider).deleteProject(project.id);
-      if (ref.read(activeProjectIdProvider) == project.id) {
-        ref.read(activeProjectIdProvider.notifier).state = null;
-      }
+      if (isActiveProject) applyWorkspaceProjectScope(ref, null);
       ref.invalidate(projectsProvider);
     } catch (error) {
       if (context.mounted) showToast(context, errText(error), isError: true);
