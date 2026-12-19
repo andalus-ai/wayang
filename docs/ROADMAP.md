@@ -765,13 +765,13 @@ Do not mark a phase complete based on documentation, an interface, or a sample c
 
 **Next implementation order (revised from source evidence):**
 
-1. Freeze a compatibility fixture set for current REST, WebSocket and Flutter legacy behavior; add explicit tests for current REST/gRPC/WebSocket mappings.
+1. Compatibility fixtures: REST and gRPC mapping tests are now added; WebSocket sanitization has a regression test. Continue broadening coverage for all existing error paths and Flutter legacy parsing.
 2. Define the versioned WEM envelope and stable catalog in transport-neutral `wayang-api-core`, preserving `ApiException` source compatibility.
 3. Add REST and gRPC adapters over the same semantic mapping; add structured WebSocket errors without removing existing frame fields.
 4. Upgrade Flutter parsing to accept legacy and WEM envelopes, while keeping timeout/unreachable as client-origin errors.
 5. Extend the same contract to management client, Gamelan/Andalus and connector/plugin boundaries; then add registry generation and Error Inspector.
 
-The inventory increment changed only the WebSocket generic-error fallback and added a focused regression test; no REST/gRPC/Flutter contract was changed. No test/build command was run. Next, add compatibility tests for REST and gRPC before introducing the WEM envelope.
+The first two increments changed only the WebSocket generic-error fallback and the package-local visibility of the gRPC mapping method for direct tests; no REST/gRPC/Flutter wire contract was changed. REST, gRPC and WebSocket regression tests are committed but unexecuted. Next, define the additive WEM error model and envelope in transport-neutral core, while continuing to expand compatibility coverage.
 
 
 ### WEM compatibility-test increment — 2026-12-19
