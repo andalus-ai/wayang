@@ -699,3 +699,48 @@ The `standalone` profile embeds Gamelan in the release JVM ([deployment modes](a
 - Coordinator Result is returned only after validation success and successful worker exit. Output receipts remain staging receipts; validation does not authorize project-tree writes or automatic apply.
 - The v1 worker must implement the VALIDATE / VALIDATION_RESULT exchange. Older generation-only workers fail closed after COMPLETE; do not silently treat generation completion as validation success.
 - This increment integrates the host exchange and fake-session tests only. It does not provide a production worker implementation, OS/container launcher, adversarial backend proof or provider execution enablement.
+
+## Wayang Error Management (WEM) — planned platform capability
+
+**Status: architecture agreed; implementation and adoption are not yet verified by this roadmap entry.** This section establishes the intended contract and delivery order. It does not assert that the current API already emits the proposed response shape. The existing API documentation describes `ApiException` responses as `{code,message,details}`; preserve that behavior until a compatibility-reviewed migration is implemented.
+
+### Goal and ownership
+
+Provide one stable error identity and diagnostic contract across Wayang's Java backend, REST/WebSocket/gRPC boundaries, Flutter Studio, capability packs, plugins, generated runtimes and remote workers. Backend and frontend implementations remain language-native and independently deployable. The canonical architecture and examples live in [Wayang Error Management](ERROR-MANAGEMENT.md).
+
+- Wayang owns platform-level error taxonomy, API translation and Studio presentation.
+- Gamelan remains authoritative for durable workflow run lifecycle and retry execution. Wayang adapts Gamelan failures without creating a competing retry loop.
+- Andalus remains authoritative for agent execution. Wayang preserves source identity and adds Wayang operation context.
+- Connectors and plugins retain their own failure semantics while contributing validated, namespaced error definitions.
+- Shared wire-level DTO/schema intended for Console or generated runtimes should be evaluated for extraction to Wayang Core only after the contract is stable; do not introduce an unverified Core dependency.
+
+### Contract decisions
+
+- Core code format: `WYG-{DOMAIN}-{NUMBER}`; codes are stable, never reused, and centrally allocated.
+- Keep code, HTTP status, category, severity, retryability and user presentation distinct.
+- Adopt an RFC 9457-inspired response with Wayang extensions (code, category, severity, retryable, traceId, correlationId, timestamp and bounded field violations).
+- Maintain compatibility with the current `{code,message,details}` API until versioning or an additive migration strategy is approved. Do not silently break existing clients.
+- Never expose stack traces, SQL, credentials, tokens, internal hostnames/paths or sensitive workflow data. Diagnostic details are bounded and permission-gated.
+- Retry metadata is advisory; the owning engine decides retries based on idempotency, deadlines, budgets and side effects.
+- Generate Java/Dart catalogs, localization keys and reference documentation from one machine-readable registry; generated artifacts are not edited manually.
+
+### Delivery order and acceptance criteria
+
+1. **Inventory and contract freeze:** inventory existing `ApiException`, REST mappers, WebSocket error frames, gRPC status mapping, frontend transport parsing and engine/connector adapters. Publish a code allocation policy, JSON schema and compatibility fixtures. Acceptance: every current error path is mapped or explicitly listed as a gap; no public behavior is changed in this step.
+2. **Backend foundation:** introduce typed error definitions, safe error envelope, central transport mapping and correlation propagation. Preserve causes in protected diagnostics. Acceptance: REST, WebSocket and gRPC mappings are deterministic; unknown exceptions are sanitized; tenant/security context is not leaked.
+3. **Frontend foundation:** introduce a typed Dart error model/parser, localization resolver and presentation policy. Acceptance: known, unknown, malformed and legacy responses are handled; raw server exception strings are never treated as trusted display copy.
+4. **Registry generation and governance:** establish canonical YAML/JSON definitions and schema validation; generate Java/Dart definitions and docs. Acceptance: duplicate/invalid codes fail CI, deprecated codes remain reserved, generated output is reproducible.
+5. **Mode and engine adoption:** cover Agent Builder, Integration/EIP, BPMN/DMN, cross-mode composition, import/export, publishing, deployment and Gamelan/Andalus adapters. Acceptance: source codes survive adapter boundaries and failures include operation/run/node context where available.
+6. **Plugin and capability-pack extension:** add validated namespace registration, collision detection, compatibility metadata and removal-safe historical references. Acceptance: invalid or conflicting plugin catalogs fail closed; untrusted plugin messages are sanitized and bounded.
+7. **Diagnostics UX and operations:** add a permission-gated Error Inspector with code lookup, trace/correlation search, related run/node/plugin context, copy/export and documentation links. Integrate with existing observability without making diagnostics availability an execution dependency.
+8. **Hardening and release:** add contract, compatibility, fuzz/bounds, sanitization, localization and cross-engine tests; document rollout and deprecation. Acceptance: supported transports and modes pass the published conformance suite and verification evidence is recorded.
+
+### Current gaps to verify before marking progress
+
+- The current API guide documents a legacy `{code,message,details}` shape, not the proposed WEM envelope.
+- The API guide documents 409/422 behavior but does not establish a complete stable code catalog.
+- Flutter currently documents generic transport/provider patterns; a shared typed error parser and localized presentation policy are not established by this roadmap entry.
+- WebSocket and gRPC error mappings need explicit inventory and conformance tests.
+- Plugin error namespace registration, generated catalog tooling, Error Inspector and cross-engine source-code preservation require implementation evidence.
+
+Do not mark a phase complete based on documentation, an interface, or a sample catalog alone. Record exact test commands, results and unverified environments in the implementation progress section.
