@@ -43,6 +43,7 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
   ImportReport? _report;
   String? _error;
   bool _busy = false;
+  bool _downloadBusy = false;
   ReleaseForm _release = const ReleaseForm();
   ReleasePlan? _plan;
   String? _planError;
@@ -146,7 +147,7 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
     if (id == null || plan == null) return;
 
     setState(() {
-      _busy = true;
+      _downloadBusy = true;
       _planError = null;
     });
     try {
@@ -220,7 +221,7 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
         setState(() => _planError = errText(e));
       }
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) setState(() => _downloadBusy = false);
     }
   }
 
@@ -813,7 +814,8 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
       }),
       onPlan: _planRelease,
       onDownload: _downloadRelease,
-      busy: _busy,
+      downloading: _downloadBusy,
+      busy: _busy || _downloadBusy,
       plan: _plan,
       error: _planError,
       baseUrl: ref.watch(apiConfigProvider).baseUrl,
