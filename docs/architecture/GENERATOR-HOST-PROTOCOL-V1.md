@@ -185,8 +185,8 @@ staging input only; it is not authorization to apply generated files to a develo
 - Decode validation results through LifecyclePayloadCodec. Apply the existing diagnostic redaction/count/UTF-8 budget before forwarding validation messages.
 - Only a VALIDATION_RESULT with valid=true advances the host lifecycle state machine to VALIDATED. Invalid results, missing/wrong frame types, malformed payloads, correlation mismatches and deadline expiry fail the attempt and discard staging.
 - Coordinator Result is returned only after validation success and successful worker exit. Output receipts remain staging receipts; validation does not authorize project-tree writes or automatic apply.
-- The v1 worker must implement the VALIDATE / VALIDATION_RESULT exchange. Older generation-only workers fail closed after COMPLETE; do not silently treat generation completion as validation success.
-- This increment integrates the host exchange and fake-session tests only. It does not provide a production worker implementation, OS/container launcher, adversarial backend proof or provider execution enablement.
+- Worker implementations must handle the VALIDATE / VALIDATION_RESULT exchange; `WorkerValidationHandler` supplies the bounded exchange adapter, not the validator or process runtime. Older generation-only workers fail closed after COMPLETE; do not silently treat generation completion as validation success.
+- Host orchestration is covered by fake-session tests and the worker VALIDATE exchange by a narrow adapter/conformance tests (WPF-004E6F). Neither provides a production worker process, OS/container launcher, adversarial backend proof or provider execution enablement.
 
 
 ## 12. Worker-side validation exchange adapter (WPF-004E6F)
