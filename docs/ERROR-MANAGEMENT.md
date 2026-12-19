@@ -49,6 +49,7 @@ Initial domain allocation (catalog inventory is a later implementation task):
 | IMPO / EXPO | Import and export |
 | PUBL / DEPL | Publishing and deployment |
 | VALD | Shared validation |
+| CORE | Cross-domain API failures where the legacy exception carries no reliable domain context (for example generic not-found/conflict) |
 | SYST | Unexpected platform/system failures |
 
 Do not allocate codes by guessing the next number in feature code. A registry change must include owner, meaning, category, default severity, default HTTP mapping where applicable, retry guidance, localization keys, deprecation status and compatibility tests.
@@ -227,6 +228,6 @@ The first additive core types now exist in `wayang-api-core` under `tech.kayys.w
 - `WemFieldError` enforces bounded field and localization-key values.
 - `LegacyApiExceptionAdapter` is an additive bridge covering all current `ApiException.Code` values. It maps to safe localization keys and does not copy legacy message/details into the new model.
 
-The legacy adapter currently uses generic `SYST` identifiers where the old exception does not contain enough domain context. These IDs are provisional compatibility allocations and must be checked into the canonical registry before being treated as permanent public catalog entries. The old exception API and all transport payloads remain unchanged.
+The legacy adapter uses `CORE` identifiers for generic not-found/conflict cases where the old exception does not contain enough domain context, and `SYST` for system/infrastructure cases. These IDs are provisional compatibility allocations and must be checked into the canonical registry before being treated as permanent public catalog entries. The old exception API and all transport payloads remain unchanged.
 
 `WemErrorModelTest` adds unit coverage for syntax validation, bounded immutable metadata, complete legacy enum mapping and advisory retry metadata. Tests have been committed but not executed in this environment. Registry generation, transport serialization, localization resources and Flutter parsing remain future work.
