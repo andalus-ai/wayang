@@ -164,7 +164,7 @@ class WayangApiTest {
         var project = checkingApi.createProject(acme, "Mail", "Agent tool bindings");
         Map<String, Object> agent = Map.of("id", "mail-agent", "model", "local/test",
                 "tools", List.of(Map.of("name", "search_mail", "type", "gmail")),
-                "projectId", project.id());
+                "studio", Map.of("projectId", project.id()));
         checkingApi.saveDraft(acme, DefinitionKind.AGENT, "mail-agent", agent, null);
         ApiException failure = assertThrows(ApiException.class,
                 () -> checkingApi.publish(acme, DefinitionKind.AGENT, "mail-agent"));
