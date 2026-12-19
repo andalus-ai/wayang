@@ -639,7 +639,8 @@ See [Release Archive Deletion Policy](architecture/RELEASE-ARCHIVE-DELETION-POLI
 
 **Scope boundaries:** generator provider selection is not WAYANG_PROFILE, a Studio mode, a product entitlement or a deployment topology. Existing release targets and dependency locks remain authoritative until an explicitly reviewed contract migration. All provider and marketplace capabilities remain proposed until implemented and verified.
 
-- [ ] **WPF-004E5 — Strict worker payload contract:** a versioned, bounded UTF-8 binary payload codec now defines HELLO, OUTPUT_BEGIN, DIAGNOSTIC and FAILURE payloads. An immutable AuthorizedOutputCatalog resolves exact worker output declarations to host planner-owned PlannedOutput entries and rejects undeclared paths, artifact-kind mismatches and case-folded plan collisions. Focused tests are authored. Remaining work: bind verified manifest provider identity/API compatibility into the handshake coordinator, add host-to-worker PLAN/GENERATE/VALIDATE/CANCEL payload codecs, diagnostic limiting/redaction and end-to-end protocol runner.
+- [x] **WPF-004E5 — Strict worker payload contract:** merged in PR #1427. A versioned, bounded UTF-8 binary payload codec defines HELLO, OUTPUT_BEGIN, DIAGNOSTIC and FAILURE payloads. An immutable AuthorizedOutputCatalog resolves exact worker output declarations to host planner-owned PlannedOutput entries and rejects undeclared paths, artifact-kind mismatches and case-folded plan collisions. Focused tests were authored; local Maven verification was unavailable at implementation time.
+- [x] **WPF-004E6A — Host-selected handshake and diagnostic guard:** this increment adds WorkerHandshakeVerifier, which compares HELLO provider identity and API compatibility against host-selected expectations derived from the verified manifest, plus DiagnosticStreamGuard for common credential redaction, UTF-8-safe per-message truncation, aggregate byte/count ceilings and dropped-record accounting. Focused tests are authored. This is not a session coordinator: raw stderr pumping, PLAN/GENERATE/VALIDATE/CANCEL host payload codecs, deadline/cancellation/termination orchestration, staging cleanup integration, production OS/container launcher and adversarial backend tests remain open. No provider execution is enabled.
 
 ## Standalone edition status (2026-12-19)
 
@@ -653,5 +654,26 @@ The `standalone` profile embeds Gamelan in the release JVM ([deployment modes](a
 
 1. Restore a green Wayang `main` CI baseline: Gamelan compile blocker [#347](https://github.com/andalus-ai/gamelan/pull/347) remains open; the gRPC retry back-off correction [#346](https://github.com/andalus-ai/gamelan/pull/346) is open and still needs CI verification; the Studio job is waiting on its reorganisation. Wayang Core test fixes in [#1431](https://github.com/andalus-ai/wayang/pull/1431) are closed and are no longer an open item.
 2. Add the Studio deployment/wait-mode dialog after the Studio CI path is green.
-3. Qualify the Enterprise `cluster` profile (Gamelan R4–R6) with a working REMOTE release e2e. Current blockers are the REMOTE template's Quarkus 3 / Java 21 defaults versus Gamelan `main` on Quarkus 4 / Java 25, the SDK retry back-off defect tracked in #346, and the absence of a reachable gRPC server in the current e2e topology. **Decision required before this profile proceeds:** should REMOTE releases target published Gamelan 0.1.1 (Quarkus 3 / Java 21) or Gamelan `main` (Quarkus 4 / Java 25)? The selected target determines the release default, template Java version and Docker base images.
+3. Qualify the Enterprise `cluster` profile (Gamelan R4–R6) with a working REMOTE release e2e. **Decided 2026-12-19: Wayang, Gamelan and generated releases all use Quarkus 4.x and Java 25.** Done on branch `remote-release-quarkus4`: the REMOTE template and its default are Quarkus 4.0.1 / Java 25 with a `LegacyJacksonProducer` bridge; the e2e (run 50444567343) now builds that release, deploys its workflows to a standalone Gamelan through the REST client and reaches Gamelan's gRPC server, which Quarkus 4 serves from the HTTP port (there is no separate 3101 listener); the retry back-off defect (#346) is fixed. **Open:** executor registration is refused with `PERMISSION_DENIED`. Gamelan requires a verified JWT with the role `gamelan-executor` and an `executor_id` claim equal to the id being registered (`ExecutorServiceImpl`, `AuthenticatedExecutorIdentity`), while a Wayang release registers one executor per element type under generated ids. Needs a design: configurable stable executor ids per release plus a token per executor (or an executor-group claim on Gamelan's side), and the e2e then signs test tokens with the key pair in `gamelan-runtime-standalone/src/main/resources/jwt`.
 4. Implement and verify the Andalus `startAgent` bridge required by the `distributed` profile.
+
+## WPF-004E6B — Session coordinator and host command payloads
+
+**Implemented as a pure-Java orchestration increment; production execution remains blocked.**
+
+- Added bounded version-1 host PLAN and GENERATE payload encoding. Provider-plan and generation-request documents are opaque, bounded to 1 MiB, and reject malformed/truncated/trailing data.
+- Added `GeneratorSessionCoordinator`: policy-attestation check, correlated HELLO verification, PLAN/GENERATE ordering, attempt/transfer correlation, authorized output receiving, diagnostic guard integration, deadline-bounded protocol reads, process-exit check, and failure cleanup/whole-session kill.
+- Added fake-session tests for successful orchestration and fail-closed handshake mismatch.
+- Raw stderr is drained under the policy byte ceiling; stderr records are not yet decoded/redacted individually. VALIDATE/CANCEL payloads and worker implementation remain open.
+- Maven/CI verification must be recorded separately. Fake-session tests do not prove OS/container isolation.
+- **Still blocking provider execution:** concrete trusted OS/container launcher, backend adversarial tests, robust cleanup quarantine handling, cancellation escalation tests, and complete VALIDATE/CANCEL lifecycle.
+
+
+### WPF-004E6C — Lifecycle payload contracts (in progress)
+
+- Added strict v1 host-to-worker payloads for VALIDATE and CANCEL, plus a worker-to-host VALIDATION_RESULT payload.
+- Validation requests are opaque and capped at 1 MiB; cancellation reason codes are constrained identifiers and cooperative grace periods are capped at 60 seconds; validation results carry at most 128 bounded diagnostics.
+- Added frame code 12 for VALIDATION_RESULT without renumbering existing wire codes.
+- Added codec tests for defensive copies, limits, malformed/truncated/unsupported payloads and valid/error consistency.
+- **Not yet implemented:** coordinator integration, explicit generation-complete/validation state transitions, cancellation signalling/escalation, cancellation race tests, and worker implementation. These contracts do not authorize applying generated output.
+- Maven was not available in the editing environment; no local compilation or test result is claimed. Provider execution remains disabled.

@@ -321,7 +321,7 @@ class _DmnExcelImportPreviewState extends State<_DmnExcelImportPreview> {
       if (duplicate != null) _duplicateDescription(duplicate),
     ];
     return Tooltip(
-      message: tooltipLines.join('\\n'),
+      message: tooltipLines.join('\n'),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [

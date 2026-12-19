@@ -186,7 +186,7 @@ void main() {
     final c = await open(tester, test: testRun);
     await tester.tap(find.byKey(const ValueKey('debug-back-to-runs')));
     await tester.pump();
-    expect(c.read(bpmnTestRunProvider), isNull);
+    expect(c.read(bpmnTestRunProvider('p')), isNull);
     expect(find.text('Test run · not stored'), findsNothing);
     expect(find.byTooltip('Refresh runs'), findsOneWidget);
   });

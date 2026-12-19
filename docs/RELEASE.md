@@ -139,9 +139,9 @@ Limits: poll cursors are per process (one replica only, or each replica polls th
 
 ## The GAMELAN target (durable runs)
 
-> **Quarkus versions.** The Wayang server itself (`wayang-api-rest`) runs on Quarkus 4.0.1. A generated GAMELAN release defaults to `quarkusVersion` 3.32.2 on purpose: it embeds the Gamelan 0.1.1 jars, which are built against Quarkus 3.32.2 and Jackson 2, and Quarkus 4 moved REST to Jackson 3 (`tools.jackson`) and no longer provides the Jackson 2 `ObjectMapper` bean they inject. The server carries a small bridge (`LegacyJacksonProducer`) for that; a generated release does not, so keep its default until Gamelan itself is upgraded, then change `DEFAULT_QUARKUS_VERSION`. Standalone and service releases are JDK-only and not affected.
+> **Quarkus versions.** Wayang, Gamelan and a generated GAMELAN release all run on Quarkus 4.0.1 and Java 25 (decided 2026-12-19); `quarkusVersion` defaults to 4.0.1 for both engines. Quarkus 4 serves REST with Jackson 3 (`tools.jackson`) and no longer provides the Jackson 2 `ObjectMapper` bean that the Gamelan SDK jars inject, so a `REMOTE` release carries a small bridge, `LegacyJacksonProducer` (a `@DefaultBean`, like the one in `wayang-api-rest`). `gamelanVersion` still defaults to 0.1.1: use a Gamelan build made on Quarkus 4 (the one in this repository's e2e is built from Gamelan `main`). Standalone and service releases are JDK-only and not affected.
 
-> **Protobuf.** The generated pom also manages `protobuf-java` at 4.35.1. The Gamelan SDK's gRPC classes are generated with that version and refuse to load against an older runtime, and the Quarkus 3.32.2 BOM manages 4.33.2, so without the override the release failed at start with `Detected incompatible Protobuf Gencode/Runtime versions` (found by `.github/scripts/e2e-gamelan-release.sh`).
+> **Protobuf.** The generated pom also manages `protobuf-java` at 4.35.1. The Gamelan SDK's gRPC classes are generated with that version and refuse to load against an older runtime, and a Quarkus BOM can manage an older one, so without the override the release failed at start with `Detected incompatible Protobuf Gencode/Runtime versions` (found by `.github/scripts/e2e-gamelan-release.sh`).
 
 `target: GAMELAN` generates a **Quarkus** project instead of a plain jar. Its runs are Gamelan's, so they survive a restart of the
 service; everything else is the same API (`/v1/...`, `/hooks/<id>`, `/healthz`, `/readyz`) and the same triggers.
@@ -149,7 +149,7 @@ service; everything else is the same API (`/v1/...`, `/hooks/<id>`, `/healthz`, 
 **`engine` picks where the Gamelan engine runs.** Without it a `GAMELAN` release is `EMBEDDED`: the engine runs inside the release's own JVM and keeps
 its state as files under `WAYANG_DATA_DIR` (one process, one replica, no broker, database or Redis; needs JDK 25 and Quarkus 4.x, so `quarkusVersion`
 defaults to 4.0.1). That is the simple edition for demos, desktops and small installs. `engine: REMOTE` is the explicit choice for a Gamelan server you run,
-reached over gRPC and HTTP (Quarkus 3.32.2 by default, the setup described next). The default changed from `REMOTE` to `EMBEDDED` on 2026-12-16, after the
+reached over gRPC and HTTP (Quarkus 4.0.1 by default, the setup described next). The default changed from `REMOTE` to `EMBEDDED` on 2026-12-16, after the
 embedded release passed the restart test in CI (same ticket and token after `kill -9`, run completes); send `"engine": "REMOTE"` to keep the old shape. The
 other targets have no Gamelan engine, and `engine: EMBEDDED` with them is refused. How waits behave after a restart (`WAYANG_WAIT_DURABILITY`) is in
 `docs/architecture/DEPLOYMENT-MODES.md`.

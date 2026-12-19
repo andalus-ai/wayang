@@ -59,6 +59,8 @@ class OAuthServiceTest {
 
     private final Principal adminA = new Principal("a", "admin", Set.of(Role.ADMIN));
     private final Principal designerA = new Principal("a", "des", Set.of(Role.DESIGNER));
+    private final Principal viewerA = new Principal("a", "viewer", Set.of(Role.VIEWER));
+    private final Principal adminB = new Principal("b", "admin-b", Set.of(Role.ADMIN));
     private HttpServer server;
     private final List<Map<String, String>> forms = new CopyOnWriteArrayList<>();
     private volatile String lastChallenge;
@@ -100,6 +102,7 @@ class OAuthServiceTest {
                         OAuthService.Provider.google().allowedScopes(), Map.of("access_type", "offline"))),
                 REDIRECT, clock);
         secrets.put(adminA, "GOOGLE_CLIENT_SECRET", "cs-123");
+        secrets.put(adminB, "GOOGLE_CLIENT_SECRET", "cs-456");
     }
 
     @AfterEach
@@ -117,8 +120,16 @@ class OAuthServiceTest {
     }
 
     private String connect(String id) {
-        oauth.create(adminA, id, "google", "client-1", "GOOGLE_CLIENT_SECRET", GMAIL_READ);
-        Map<String, String> q = query(oauth.authorize(adminA, id));
+        return connect(adminA, id, GMAIL_READ);
+    }
+
+    private String connect(String id, List<String> scopes) {
+        return connect(adminA, id, scopes);
+    }
+
+    private String connect(Principal principal, String id, List<String> scopes) {
+        oauth.create(principal, id, "google", "client-1", "GOOGLE_CLIENT_SECRET", scopes);
+        Map<String, String> q = query(oauth.authorize(principal, id));
         lastChallenge = q.get("code_challenge");
         oauth.callback(q.get("state"), "the-code", null);
         return q.get("state");
@@ -204,6 +215,59 @@ class OAuthServiceTest {
     }
 
     @Test
+    void eligibleConnectionsRequireConnectedStateTenantProviderAndEveryRequestedScope() {
+        List<String> gmailSend = List.of("https://www.googleapis.com/auth/gmail.send");
+        connect("reader");
+        connect(adminB, "other-tenant-reader", GMAIL_READ);
+        connect("sender", gmailSend);
+        oauth.create(adminA, "pending", "google", "client-1", "GOOGLE_CLIENT_SECRET",
+                List.of(GMAIL_READ.get(0), gmailSend.get(0)));
+
+        List<OAuthService.EligibleConnection> eligible = oauth.eligibleConnections(adminA, "google", GMAIL_READ);
+
+        assertEquals(List.of("reader"), eligible.stream().map(OAuthService.EligibleConnection::id).toList());
+        assertEquals(GMAIL_READ, eligible.get(0).grantedScopes());
+        assertEquals("google", eligible.get(0).provider());
+    }
+
+    @Test
+    void eligibleConnectionsResolveOperationDescriptorThroughExplicitConnectorProviderMapping() {
+        connect("reader");
+        var operation = new tech.kayys.wayang.runtime.ToolOperationDescriptor(
+                "gmail", "gmail.search", "1.0.0", "Search Gmail", "Read matching messages",
+                Map.of("type", "object"), Map.of("type", "object"),
+                tech.kayys.wayang.runtime.ToolOperationDescriptor.Access.READ,
+                Set.of(GMAIL_READ.get(0)), true,
+                tech.kayys.wayang.runtime.ToolOperationDescriptor.SideEffect.NONE, "test");
+
+        assertEquals(List.of("reader"),
+                oauth.eligibleConnections(adminA, operation).stream()
+                        .map(OAuthService.EligibleConnection::id).toList());
+
+        var unmapped = new tech.kayys.wayang.runtime.ToolOperationDescriptor(
+                "github", "issues.list", "1.0.0", "List issues", "Read issues",
+                Map.of("type", "object"), Map.of("type", "object"),
+                tech.kayys.wayang.runtime.ToolOperationDescriptor.Access.READ,
+                Set.of("repo:read"), true,
+                tech.kayys.wayang.runtime.ToolOperationDescriptor.SideEffect.NONE, "test");
+        assertThrows(ApiException.class, () -> oauth.eligibleConnections(adminA, unmapped));
+    }
+
+    @Test
+    void eligibleConnectionsRejectUnknownProviderEmptyRequirementsAndUnapprovedScopes() {
+        connect("reader");
+        assertThrows(ApiException.class, () -> oauth.eligibleConnections(adminA, "unknown", GMAIL_READ));
+        assertThrows(ApiException.class, () -> oauth.eligibleConnections(adminA, "google", List.of()));
+        assertThrows(ApiException.class, () -> oauth.eligibleConnections(adminA, "google", List.of("https://mail.google.com/")));
+        assertThrows(ApiException.class, () -> oauth.eligibleConnections(adminA, "google", java.util.Arrays.asList((String) null)));
+    }
+
+    @Test
+    void eligibleConnectionsRequiresSecretListPermission() {
+        assertThrows(ApiException.class, () -> oauth.eligibleConnections(viewerA, "google", GMAIL_READ));
+    }
+
+    @Test
     void invalidGrantRevokesAndFailsClosed() {
         connect("work");
         now = now.plusSeconds(7200);
@@ -211,6 +275,8 @@ class OAuthServiceTest {
         status = 400;
         assertNull(oauth.resolve("a", "oauth.work"));
         assertEquals(OAuthConnection.Status.REVOKED, oauth.list(adminA).get(0).status());
+        assertTrue(oauth.eligibleConnections(adminA, "google", GMAIL_READ).isEmpty(),
+                "revoked connections are not eligible for operation discovery");
         int n = forms.size();
         answer = null;
         status = 200;

@@ -53,16 +53,16 @@ jobs:
       - name: "Embedded engine, native waits (WAYANG_WAIT_DURABILITY=native; the node must not run again)"
         if: always()
         run: WAIT_MODE=native .github/scripts/e2e-gamelan-embedded.sh target/release-smoke/gamelan-embedded
-      - name: "Diagnose: does the packaged standalone runtime (built with -Premote-grpc) contain the gRPC server, and what does it configure"
+      - name: "Diagnose: which Vert.x / Mutiny web client jars the remote release ships (its Gamelan REST client fails with NoSuchMethodError on HttpRequest.sendBuffer)"
         if: always()
         continue-on-error: true
         run: |
-          Q=deps/gamelan/runtime/gamelan-runtime-standalone/target/quarkus-app
-          echo "--- grpc jars in lib/main"; ls "$Q/lib/main" | grep -i "grpc" | head -20 || true
-          echo "--- grpc lines in the standalone's application.properties"
-          for j in "$Q"/lib/main/*gamelan-runtime-standalone*.jar "$Q"/app/*.jar; do [ -f "$j" ] && unzip -p "$j" application.properties 2>/dev/null | grep -i "grpc" ; done | head -20 || true
-          echo "--- quarkus-app-dependencies.txt grpc entries"; grep -i grpc "$Q/quarkus-app-dependencies.txt" | head -10 || true
-          echo "--- bootstrap"; ls "$Q" "$Q/quarkus" 2>/dev/null | head -20
-      - name: "Remote release next to Gamelan standalone (opt-in gRPC server)"
+          mvn -B -q -f target/release-smoke/gamelan-plain/pom.xml dependency:tree -Dincludes='io.smallrye.reactive:smallrye-mutiny-vertx-*,io.vertx:vertx-core,io.vertx:vertx-web-client,io.quarkus:quarkus-vertx' || true
+          echo "--- jars in the release lib directory"; ls target/release-smoke/gamelan-plain/target/quarkus-app/lib/main | grep -i "mutiny-vertx\|vertx-core\|vertx-web-client\|gamelan-sdk-client" || true
+          echo "--- Gamelan's own copy (the standalone runtime)"; ls deps/gamelan/runtime/gamelan-runtime-standalone/target/quarkus-app/lib/main | grep -i "mutiny-vertx-web-client\|vertx-core" || true
+          for j in target/release-smoke/gamelan-plain/target/quarkus-app/lib/main/*smallrye-mutiny-vertx-web-client*.jar; do
+            echo "--- sendBuffer signatures in $(basename "$j")"; javap -cp "$j" io.vertx.mutiny.ext.web.client.HttpRequest | grep sendBuffer || true
+          done
+      - name: "Remote release next to Gamelan standalone (known not to work, it has no gRPC server)"
         if: always()
         run: .github/scripts/e2e-gamelan-release.sh deps/gamelan/runtime/gamelan-runtime-standalone/target/quarkus-app target/release-smoke/gamelan-plain
