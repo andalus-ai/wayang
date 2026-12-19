@@ -44,9 +44,10 @@ class AgentToolBindingTest {
                 Map.of("binding", Map.of("operationId", "gmail.search")));
         assertThrows(AgentSpecException.class, () -> AgentToolBinding.from(incomplete));
 
-        var nullBinding = new AgentSpec.Tool("lookup", "gmail", "Lookup",
-                new java.util.HashMap<>() {{ put("binding", null); }});
-        assertThrows(AgentSpecException.class, () -> AgentToolBinding.from(nullBinding));
+        var nullConfig = new java.util.HashMap<String, Object>();
+        nullConfig.put("binding", null);
+        assertThrows(AgentSpecException.class,
+                () -> new AgentSpec.Tool("lookup", "gmail", "Lookup", nullConfig));
 
         var yaml = AgentSpecLoader.fromYaml("""
                 id: mail-agent
