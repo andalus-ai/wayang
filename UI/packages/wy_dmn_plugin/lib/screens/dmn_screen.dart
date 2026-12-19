@@ -10,14 +10,13 @@ import '../dmn.dart';
 import '../dmn_evaluation.dart';
 import '../dmn/dmn_excel.dart';
 import '../dmn/dmn_excel_duplicate_analysis.dart';
-import '../dmn/dmn/dmn_excel_validation_analysis.dart';
+import '../dmn/dmn_excel_validation_analysis.dart';
 import 'dmn_excel_import_mapping_dialog.dart';
 import '../provider/dmn_excel_file_provider.dart';
 import '../provider/dmn_repository_provider.dart';
 import 'package:wy_schema/wy_schema.dart';
 import '../provider/dmn_provider.dart';
 import '../provider/dmn_evaluation_provider.dart';
-import '../provider/dmn_file_exchange_provider.dart';
 
 part 'dmn_screen/editor.dart';
 part 'dmn_screen/decision_grid.dart';
@@ -111,14 +110,6 @@ class DmnScreen extends ConsumerWidget {
                           child: Text('Duplicate'),
                         ),
                         PopupMenuItem(value: 'rename', child: Text('Rename')),
-                        PopupMenuItem(
-                          value: 'import-xlsx',
-                          child: Text('Import rules from Excel…'),
-                        ),
-                        PopupMenuItem(
-                          value: 'export-xlsx',
-                          child: Text('Export rules to Excel…'),
-                        ),
                         PopupMenuItem(
                           value: 'export',
                           child: Text('Export as DMN XML'),
@@ -220,45 +211,11 @@ class DmnScreen extends ConsumerWidget {
         );
         if (confirmed) await actions.deleteDraft(currentSummary.id, tables);
         break;
-      case 'import-xlsx':
-        await _importRulesFromXlsx(context, ref, currentSummary.id);
-        break;
-      case 'export-xlsx':
-        if (current != null) await _exportRulesToXlsx(context, ref, current);
-        break;
       case 'export':
         if (current != null && context.mounted)
           _showXmlExportDialog(context, current.toDmnXml());
         break;
     }
-  }
-
-
-  Future<bool> _confirmDeleteDraft(BuildContext context, String name) async {
-    return await showDialog<bool>(
-          context: context,
-          builder: (ctx) => AlertDialog(
-            backgroundColor: AppColors.darkSurfaceRaised,
-            title: Text('Delete the draft of "$name"?'),
-            content: const Text(
-              'Published versions are immutable and stay available to the processes that use them.',
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(ctx, false),
-                child: const Text('Cancel'),
-              ),
-              ElevatedButton(
-                onPressed: () => Navigator.pop(ctx, true),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.danger,
-                ),
-                child: const Text('Delete draft'),
-              ),
-            ],
-          ),
-        ) ??
-        false;
   }
 
   Future<String?> _promptText(
