@@ -39,8 +39,11 @@ public record AgentToolBinding(String toolName, String connectorType, String ope
 
     /** Returns empty for legacy/unbound tools; malformed explicit bindings are definition errors. */
     public static Optional<AgentToolBinding> from(AgentSpec.Tool tool) {
+        if (!tool.config().containsKey("binding")) return Optional.empty();
         Object raw = tool.config().get("binding");
-        if (raw == null) return Optional.empty();
+        if (raw == null) {
+            throw new AgentSpecException("Tool '" + tool.name() + "': config.binding must be an object");
+        }
         if (!(raw instanceof Map<?, ?> map)) {
             throw new AgentSpecException("Tool '" + tool.name() + "': config.binding must be an object");
         }
