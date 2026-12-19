@@ -683,8 +683,9 @@ The `standalone` profile embeds Gamelan in the release JVM ([deployment modes](a
 - Added `GeneratorLifecycleStateMachine` with distinct GENERATED, VALIDATING and VALIDATED states; invalid validation fails closed, output transfer IDs are single-use, and attempt correlation is checked.
 - Added `SandboxCancellationController`: correlated CANCEL frame, bounded cooperative wait, graceful whole-sandbox termination request, bounded second wait, then whole-sandbox kill.
 - Added tests for validation gating, invalid validation, transfer/correlation failures, cooperative cancellation and forced escalation.
-- **Not yet implemented:** integration into `GeneratorSessionCoordinator`, worker-side VALIDATE/VALIDATION_RESULT handling, cancellation during active reads/transfers, cancellation race tests against a real process/container adapter, and staging quarantine implementation.
-- The coordinator must not expose generation-only receipts as publishable/validated output. Production OS/container launcher remains a prerequisite for provider execution.
+- **Implemented in WPF-004E6E:** host coordinator now sends VALIDATE after generation COMPLETE, accepts only a correlated VALIDATION_RESULT, applies diagnostic redaction/limits, and returns success only after valid=true.
+- **Still open:** worker-side VALIDATE/VALIDATION_RESULT handling, cancellation during active reads/transfers, cancellation race tests against a real process/container adapter, and staging quarantine implementation.
+- Coordinator receipts remain staging-only; production OS/container launcher and worker/backend integration remain prerequisites for provider execution.
 - Maven/CI results are not claimed until the focused workflow reports for this branch.
 
 
