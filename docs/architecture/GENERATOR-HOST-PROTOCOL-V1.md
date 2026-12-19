@@ -171,9 +171,19 @@ the adapter's whole-sandbox `kill()`. Grace periods are independently capped at 
 The controller never treats a CANCEL write or Java thread interruption as proof of
 termination; the sandbox adapter's termination observation/kill contract is authoritative.
 
-**Integration boundary:** these are host primitives, not yet wired into
-`GeneratorSessionCoordinator`. The existing coordinator still uses its generation-only
-state machine and does not send VALIDATE or accept VALIDATION_RESULT. Callers must not
-apply staging based on these new primitives until coordinator integration and end-to-end
-worker tests are complete. The worker-side protocol implementation and a production
-OS/container launcher remain outstanding.
+**Integration boundary:** WPF-004E6E wires the host lifecycle state machine and the
+VALIDATE / VALIDATION_RESULT exchange into `GeneratorSessionCoordinator`. The worker-side
+validation implementation, cancellation during active reads/transfers, real backend race
+tests and a production OS/container launcher remain outstanding. Coordinator success is
+staging input only; it is not authorization to apply generated files to a developer project.
+
+
+## Generator coordinator validation exchange (WPF-004E6E)
+
+- The host coordinator treats generation COMPLETE and source validation as separate protocol phases. After correlated COMPLETE, it sends a host-owned VALIDATE request for the selected target and waits for a VALIDATION_RESULT correlated to the same attempt UUID.
+- The validation request is bounded, defensively copied and supplied by trusted host orchestration; worker output cannot select validation policy or target.
+- Decode validation results through LifecyclePayloadCodec. Apply the existing diagnostic redaction/count/UTF-8 budget before forwarding validation messages.
+- Only a VALIDATION_RESULT with valid=true advances the host lifecycle state machine to VALIDATED. Invalid results, missing/wrong frame types, malformed payloads, correlation mismatches and deadline expiry fail the attempt and discard staging.
+- Coordinator Result is returned only after validation success and successful worker exit. Output receipts remain staging receipts; validation does not authorize project-tree writes or automatic apply.
+- The v1 worker must implement the VALIDATE / VALIDATION_RESULT exchange. Older generation-only workers fail closed after COMPLETE; do not silently treat generation completion as validation success.
+- This increment integrates the host exchange and fake-session tests only. It does not provide a production worker implementation, OS/container launcher, adversarial backend proof or provider execution enablement.

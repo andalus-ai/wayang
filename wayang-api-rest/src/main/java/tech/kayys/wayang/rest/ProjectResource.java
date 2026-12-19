@@ -17,6 +17,7 @@ import jakarta.ws.rs.core.Response;
 
 import io.smallrye.common.annotation.Blocking;
 import tech.kayys.wayang.api.project.Project;
+import tech.kayys.wayang.api.project.ProjectStore;
 import tech.kayys.wayang.api.WayangApi;
 
 /** Projects group definitions in the Studio, plus the node catalog that drives its palette and property panel. */
@@ -32,6 +33,10 @@ public class ProjectResource {
     ConfigsConfig configs;
     @Inject
     Principals principals;
+    @Inject
+    OAuthConfig oauth;
+    @Inject
+    ProjectStore projects;
 
     @GET
     @Path("catalog/nodes")
@@ -68,6 +73,8 @@ public class ProjectResource {
     @Path("projects/{id}")
     public Response delete(@PathParam("id") String id) {
         api.deleteProject(principals.current(), id);
+        oauth.projectConnections(projects).ifPresent(s ->
+                s.deleteProjectReferences(principals.current().tenantId(), id));
         configs.service().dropProject(principals.current(), id);
         return Response.noContent().build();
     }

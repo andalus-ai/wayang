@@ -43,6 +43,32 @@ void main() {
     expect(analysis.hasErrors, isTrue);
   });
 
+  test('edited rules retain row identity for revalidation findings', () {
+    final editedRule = importedRules.first
+        .withInputEntry(0, '>= 21')
+        .withOutputEntry(0, '"adult"')
+        .copyWith(annotation: 'corrected row');
+
+    final analysis = DmnExcelValidationAnalysis.analyze(
+      importedRules: [editedRule, importedRules.last],
+      report: const ValidationReport(
+        valid: false,
+        items: [
+          ValidationItem(
+            severity: 'ERROR',
+            message: 'Edited expression is invalid',
+            elementId: 'imported-1',
+          ),
+        ],
+      ),
+    );
+
+    expect(editedRule.id, 'imported-1');
+    expect(analysis.byImportedIndex[0]?.errors.single.message,
+        'Edited expression is invalid');
+    expect(analysis.globalItems, isEmpty);
+  });
+
   test('keeps unassociated findings at table level', () {
     const report = ValidationReport(
       valid: false,

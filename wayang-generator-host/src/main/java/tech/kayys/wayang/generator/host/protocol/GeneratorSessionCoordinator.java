@@ -46,7 +46,8 @@ public final class GeneratorSessionCoordinator {
             AuthorizedOutputCatalog outputCatalog,
             BoundedOutputTransferReceiver outputReceiver,
             DiagnosticStreamGuard diagnosticGuard,
-            Consumer<WorkerPayloadCodec.Diagnostic> diagnosticSink) {
+            Consumer<WorkerPayloadCodec.Diagnostic> diagnosticSink,
+            byte[] validationRequest) {
         public Request {
             Objects.requireNonNull(attemptId, "attemptId");
             if (protocolVersion <= 0 || maxFrameBytes <= 0 || maxFrameBytes > requiredPolicy.maxFrameBytes()) {
@@ -62,9 +63,11 @@ public final class GeneratorSessionCoordinator {
             Objects.requireNonNull(diagnosticSink, "diagnosticSink");
             providerPlan = Objects.requireNonNull(providerPlan, "providerPlan").clone();
             generationRequest = Objects.requireNonNull(generationRequest, "generationRequest").clone();
+            validationRequest = Objects.requireNonNull(validationRequest, "validationRequest").clone();
             if (providerPlan.length == 0 || providerPlan.length > HostPayloadCodec.MAX_OPAQUE_DOCUMENT_BYTES
-                    || generationRequest.length == 0 || generationRequest.length > HostPayloadCodec.MAX_OPAQUE_DOCUMENT_BYTES) {
-                throw new IllegalArgumentException("Plan and generation payloads must be non-empty and bounded");
+                    || generationRequest.length == 0 || generationRequest.length > HostPayloadCodec.MAX_OPAQUE_DOCUMENT_BYTES
+                    || validationRequest.length == 0 || validationRequest.length > LifecyclePayloadCodec.MAX_VALIDATION_REQUEST_BYTES) {
+                throw new IllegalArgumentException("Plan, generation and validation payloads must be non-empty and bounded");
             }
             if (providerId == null || !providerId.matches("[a-z][a-z0-9.-]{1,127}")
                     || targetId == null || !targetId.matches("[a-z][a-z0-9.-]{1,127}")) {
@@ -73,6 +76,19 @@ public final class GeneratorSessionCoordinator {
         }
         @Override public byte[] providerPlan() { return providerPlan.clone(); }
         @Override public byte[] generationRequest() { return generationRequest.clone(); }
+        @Override public byte[] validationRequest() { return validationRequest.clone(); }
+
+        /** Source-compatible constructor; validation still requires an explicit worker response. */
+        public Request(UUID attemptId, int protocolVersion, int maxFrameBytes, Duration deadline,
+                       SandboxPolicy requiredPolicy, String providerId, String targetId,
+                       byte[] providerPlan, byte[] generationRequest,
+                       WorkerHandshakeVerifier handshakeVerifier, AuthorizedOutputCatalog outputCatalog,
+                       BoundedOutputTransferReceiver outputReceiver, DiagnosticStreamGuard diagnosticGuard,
+                       Consumer<WorkerPayloadCodec.Diagnostic> diagnosticSink) {
+            this(attemptId, protocolVersion, maxFrameBytes, deadline, requiredPolicy, providerId, targetId,
+                    providerPlan, generationRequest, handshakeVerifier, outputCatalog, outputReceiver,
+                    diagnosticGuard, diagnosticSink, new byte[]{1});
+        }
     }
 
     public record Result(List<OutputReceipt> outputs, long diagnosticRecordsDropped) {
@@ -113,6 +129,7 @@ public final class GeneratorSessionCoordinator {
             OutputStream protocolInput = session.protocolInput();
             InputStream protocolOutput = session.protocolOutput();
             ProtocolStateMachine state = new ProtocolStateMachine();
+            GeneratorLifecycleStateMachine lifecycle = new GeneratorLifecycleStateMachine();
 
             ProtocolFrame helloFrame = readFrame(reader, protocolOutput, request, deadlineNanos);
             requireAttemptCorrelation(helloFrame, request.attemptId());
@@ -121,6 +138,7 @@ public final class GeneratorSessionCoordinator {
             }
             request.handshakeVerifier().verify(WorkerPayloadCodec.decodeHello(helloFrame.payload()));
             state.acceptHello(helloFrame);
+            lifecycle.acceptHello(request.attemptId());
 
             writeFrame(protocolInput, request, ProtocolFrameType.PLAN,
                     HostPayloadCodec.encodePlan(new HostPayloadCodec.Plan(
@@ -129,6 +147,7 @@ public final class GeneratorSessionCoordinator {
                     HostPayloadCodec.encodeGenerate(new HostPayloadCodec.Generate(
                             request.targetId(), request.generationRequest())));
             state.generationStarted();
+            lifecycle.startGeneration();
 
             while (state.state() == ProtocolStateMachine.State.RUNNING) {
                 IOException stderrFailure = diagnosticFailure.get();
@@ -138,6 +157,7 @@ public final class GeneratorSessionCoordinator {
                     case OUTPUT_BEGIN -> {
                         requireTransferPayload(frame);
                         state.acceptOutputBegin(frame);
+                        lifecycle.beginOutput(frame.messageId());
                         WorkerPayloadCodec.OutputBegin declaration =
                                 WorkerPayloadCodec.decodeOutputBegin(frame.payload());
                         request.outputCatalog().begin(request.outputReceiver(), frame.messageId(), declaration);
@@ -150,6 +170,7 @@ public final class GeneratorSessionCoordinator {
                     case OUTPUT_END -> {
                         requireEmptyPayload(frame, ProtocolFrameType.OUTPUT_END, true);
                         state.acceptOutputEnd(frame);
+                        lifecycle.endOutput(frame.messageId());
                         receipts.add(request.outputReceiver().end(frame.messageId()));
                     }
                     case DIAGNOSTIC -> {
@@ -174,6 +195,25 @@ public final class GeneratorSessionCoordinator {
             }
 
             state.requireSuccessfulCompletion();
+            lifecycle.generationCompleted(request.attemptId());
+            lifecycle.startValidation();
+            writeFrame(protocolInput, request, ProtocolFrameType.VALIDATE,
+                    LifecyclePayloadCodec.encodeValidate(new LifecyclePayloadCodec.Validate(
+                            request.targetId(), request.validationRequest())));
+            ProtocolFrame validationFrame = readFrame(reader, protocolOutput, request, deadlineNanos);
+            requireAttemptCorrelation(validationFrame, request.attemptId());
+            if (validationFrame.type() != ProtocolFrameType.VALIDATION_RESULT) {
+                throw new IOException("Worker did not return VALIDATION_RESULT after VALIDATE");
+            }
+            LifecyclePayloadCodec.ValidationResult validation =
+                    LifecyclePayloadCodec.decodeValidationResult(validationFrame.payload());
+            for (LifecyclePayloadCodec.ValidationDiagnostic diagnostic : validation.diagnostics()) {
+                request.diagnosticGuard().accept(new WorkerPayloadCodec.Diagnostic(
+                        diagnostic.code(), diagnostic.severity() + ": " + diagnostic.message()),
+                        request.diagnosticSink());
+            }
+            lifecycle.validationCompleted(request.attemptId(), validation);
+            lifecycle.requireValidated();
             long remaining = remainingNanos(deadlineNanos);
             Optional<SandboxExit> exit = session.awaitTermination(Duration.ofNanos(remaining));
             if (exit.isEmpty() || !exit.get().successful()) {
@@ -195,10 +235,10 @@ public final class GeneratorSessionCoordinator {
         } catch (ExecutionException execution) {
             Throwable cause = execution.getCause();
             IOException failure = cause instanceof IOException io ? io
-                    : cause instanceof RuntimeException runtime ? runtime
                     : new IOException("Generator protocol reader failed", cause);
             executionFailure = failure;
-            throw failure;
+            if (failure instanceof IOException io) throw io;
+            throw (RuntimeException) failure;
         } catch (IOException | InterruptedException | RuntimeException | Error failure) {
             executionFailure = failure;
             throw failure;

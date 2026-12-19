@@ -11,10 +11,14 @@ import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 import tech.kayys.wayang.api.oauth.OAuthService;
 import tech.kayys.wayang.api.oauth.OAuthStore;
+import tech.kayys.wayang.api.oauth.ProjectConnectionService;
+import tech.kayys.wayang.api.oauth.ProjectConnectionStore;
+import tech.kayys.wayang.api.project.ProjectStore;
 import tech.kayys.wayang.connectors.OAuthHttp;
 import tech.kayys.wayang.connectors.UrlGuard;
 import tech.kayys.wayang.runtime.SecretResolver;
 import tech.kayys.wayang.store.jdbc.JdbcOAuthStore;
+import tech.kayys.wayang.store.jdbc.JdbcProjectConnectionStore;
 
 /**
  * Connected accounts (Gmail) are enabled when secrets are enabled and a redirect URI is configured:
@@ -46,20 +50,42 @@ public class OAuthConfig {
     @Inject
     Clock clock;
 
+    private volatile OAuthStore oauthStore;
+    private volatile ProjectConnectionStore projectConnectionStore;
     private volatile Optional<OAuthService> service;
+    private volatile ProjectConnectionService projectConnections;
+
+    private synchronized OAuthStore oauthStore() {
+        if (oauthStore == null) {
+            oauthStore = "jdbc".equals(storeKind) ? new JdbcOAuthStore(beans.jdbc()) : new OAuthStore.InMemory();
+        }
+        return oauthStore;
+    }
 
     public synchronized Optional<OAuthService> service() {
         if (service == null) {
             if (redirectUri.isEmpty() || secrets.service().isEmpty()) {
                 service = Optional.empty();
             } else {
-                OAuthStore store = "jdbc".equals(storeKind) ? new JdbcOAuthStore(beans.jdbc()) : new OAuthStore.InMemory();
                 // The token endpoint is always the public provider, so the strict guard applies regardless of the http connector's opt-ins.
-                service = Optional.of(new OAuthService(store, secrets.service().get(), new OAuthHttp(UrlGuard.strict()),
+                service = Optional.of(new OAuthService(oauthStore(), secrets.service().get(), new OAuthHttp(UrlGuard.strict()),
                         List.of(OAuthService.Provider.google()), redirectUri.get().trim(), clock));
             }
         }
         return service;
+    }
+
+    /** Project aliases share the exact OAuth store used by the token resolver; no second account store is created. */
+    public synchronized Optional<ProjectConnectionService> projectConnections(ProjectStore projects) {
+        if (service().isEmpty()) return Optional.empty();
+        if (projectConnections == null) {
+            if (projectConnectionStore == null) {
+                projectConnectionStore = "jdbc".equals(storeKind)
+                        ? new JdbcProjectConnectionStore(beans.jdbc()) : new ProjectConnectionStore.InMemory();
+            }
+            projectConnections = new ProjectConnectionService(projectConnectionStore, projects, oauthStore(), clock);
+        }
+        return Optional.of(projectConnections);
     }
 
     /** What runs and triggers use to resolve ${secret:...}: the OAuth-aware resolver when configured, else plain secrets. */
