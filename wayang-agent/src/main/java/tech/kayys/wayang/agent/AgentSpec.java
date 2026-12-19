@@ -42,6 +42,9 @@ public record AgentSpec(String id, String name, String model, String systemPromp
             if (type != null && !type.isBlank() && !TOOL_TYPE.matcher(type).matches()) {
                 throw new AgentSpecException("Tool type must be lowercase letters, digits and '-': " + type);
             }
+            if (config != null && config.containsKey("binding") && config.get("binding") == null) {
+                throw new AgentSpecException("Tool '" + name + "': config.binding must be an object");
+            }
             config = config == null ? Map.of() : Map.copyOf(config);
         }
     }
