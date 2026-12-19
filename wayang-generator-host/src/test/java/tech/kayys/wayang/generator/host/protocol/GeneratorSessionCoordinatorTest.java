@@ -46,8 +46,9 @@ class GeneratorSessionCoordinatorTest {
         assertFalse(stagingClosed.get());
         assertFalse(session.killed.get());
         assertTrue(session.closed.get());
-        assertTrue(session.written.toString().contains("PLAN"));
-        assertTrue(session.written.toString().contains("GENERATE"));
+        ByteArrayInputStream commands = new ByteArrayInputStream(session.written.toByteArray());
+        assertEquals(ProtocolFrameType.PLAN, FrameCodec.read(commands, 1, 8192).type());
+        assertEquals(ProtocolFrameType.GENERATE, FrameCodec.read(commands, 1, 8192).type());
     }
 
     @Test
