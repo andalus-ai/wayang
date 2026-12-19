@@ -586,3 +586,14 @@ Preserve the audited boundaries:
 - On any unsuccessful attempt, close the output receiver, kill the complete sandbox and discard staging. Cleanup failure must be surfaced to a quarantine/operations boundary; never silently publish or reuse partial staging.
 - A successful coordinator result is only staging input for validation/preview/reconciliation. It does not write into a developer project tree or authorize automatic apply.
 - The current coordinator does not implement VALIDATE/CANCEL payloads, a production OS/container backend, structured stderr redaction or adversarial isolation proof. Do not enable provider execution based on fake-session tests.
+
+
+## Generator lifecycle protocol (WPF-004E6C)
+
+- Keep lifecycle payload serialization separate from frame framing and session orchestration. `LifecyclePayloadCodec` is a pure bounded codec, not a lifecycle coordinator.
+- VALIDATE carries a host-selected target and opaque bounded validation request; do not include host paths, commands, credentials, resolved secrets or environment maps.
+- CANCEL carries only a stable reason code and bounded cooperative grace period. It is a request to the worker, not proof that execution stopped.
+- VALIDATION_RESULT is untrusted worker output. Bound diagnostic count and field sizes, validate severity, and pass diagnostic text through the same redaction/limiting policy before surfacing it.
+- A generation COMPLETE must not be treated as validation success. Do not apply staged outputs until a separately correlated VALIDATION_RESULT is accepted by the host lifecycle state machine.
+- Cancellation must progress through bounded cooperative cancellation, graceful termination and whole-sandbox kill; on any unsuccessful path discard staging. If cleanup cannot be confirmed, quarantine the workspace and surface the cleanup failure.
+- Do not claim coordinator support for VALIDATE/CANCEL until state transitions, timeout handling, cancellation races and worker/backend integration tests exist. No provider execution is enabled by payload codec tests.
