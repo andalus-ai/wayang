@@ -199,7 +199,7 @@ The current default-branch source has the following concrete behavior. This sect
 1. Do not remove or rename `ApiException.Code`, its constructors, its factories, or the existing legacy REST fields as part of the first WEM increment.
 2. Introduce the semantic WEM identity and metadata in transport-neutral core; map it to REST, gRPC and WebSocket at their boundaries.
 3. Keep transport status mapping independent per transport. HTTP status is not the canonical error identity.
-4. Change WebSocket's unexpected-exception fallback to a sanitized message before adding structured WEM error data.
+4. WebSocket's unexpected-exception fallback is now sanitized; next add structured WEM error data while retaining legacy frame fields.
 5. Treat Flutter timeout/network failures as client-origin errors and parse both legacy and WEM server payloads.
 6. Add focused REST, gRPC, WebSocket and Flutter compatibility tests before changing emitted contracts.
 
