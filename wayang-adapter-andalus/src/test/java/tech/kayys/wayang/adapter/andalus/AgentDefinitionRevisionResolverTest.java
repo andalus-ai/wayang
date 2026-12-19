@@ -35,7 +35,7 @@ class AgentDefinitionRevisionResolverTest {
         DefinitionStore.InMemory store = new DefinitionStore.InMemory();
         StoredDefinition revisionA = publish(store, "tenant-a", "assistant", "A");
         var reference = new AgentDefinitionRevisionResolver(store).capture(revisionA);
-        publish(store, "tenant-b", "assistant", "A");
+        publish(store, "tenant-b", "assistant", "B");
 
         assertThrows(AgentDefinitionRevisionResolver.RevisionResolutionException.class,
                 () -> new AgentDefinitionRevisionResolver(store).resolve(
