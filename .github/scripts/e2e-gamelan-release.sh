@@ -16,7 +16,7 @@ start_gamelan() {
   # The default standalone artifact is embedded-only. The remote-grpc Maven profile
   # adds the gRPC server extension; bind it to the exact port consumed by the release.
   ( cd "$WORK" && exec env GAMELAN_WORKFLOW_STORE_DIR="$STORE/workflow" GAMELAN_AGENT_CONTEXT_DIR="$STORE/agent-context" \
-    QUARKUS_GRPC_SERVER_ENABLE=${GRPC_ON:-true} QUARKUS_GRPC_SERVER_HOST=127.0.0.1 QUARKUS_GRPC_SERVER_PORT="$GGRPC" \
+    QUARKUS_GRPC_SERVER_ENABLE=${GRPC_ON:-true} QUARKUS_GRPC_SERVER_USE_SEPARATE_SERVER=true QUARKUS_GRPC_SERVER_HOST=127.0.0.1 QUARKUS_GRPC_SERVER_PORT="$GGRPC" \
     GAMELAN_GRPC_TASK_STREAM_DEFAULT_ENABLED=${GRPC_ON:-true} \
     java -Dquarkus.http.host=127.0.0.1 -Dquarkus.http.port="$GPORT" -jar "$GAMELAN_APP/quarkus-run.jar" >>"$WORK/gamelan.log" 2>&1 ) &
   GPID=$!
