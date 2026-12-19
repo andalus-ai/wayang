@@ -61,6 +61,34 @@ class AgentActionsTest {
     }
 
     @Test
+    void boundApprovedActionUsesOnlyTheConnectionReturnedByTheAuthorizer() {
+        var schema = Map.<String, Object>of("type", "object", "properties", Map.of("summary", Map.of("type", "string")));
+        var binding = Map.of("operationId", "create", "operationVersion", "1", "connectionRef", "project.calendar");
+        var toolConfig = Map.<String, Object>of("operation", "create", "accessToken", "${secret:oauth.untrusted}",
+                "binding", binding, "parameters", schema);
+        var spec = new AgentSpec("calendar-agent", "Calendar", "openai/m", "", "x",
+                List.of(new AgentSpec.Tool("calendar_create", "gcal", "Create", toolConfig)),
+                3, 60, List.of("calendar_create"), List.of(), Map.of());
+        List<tech.kayys.wayang.agent.AgentToolInvocationAuthorizer.Request> requests = new ArrayList<>();
+        var authorizer = (tech.kayys.wayang.agent.AgentToolInvocationAuthorizer) request -> {
+            requests.add(request);
+            return new tech.kayys.wayang.agent.AgentToolInvocationAuthorizer.AuthorizedConnection("oauth-live", "google");
+        };
+        var secured = new AgentActions(connectors,
+                (tenant, name) -> name.equals("oauth.oauth-live") ? "live-token" : null,
+                (tenant, project, name) -> "cfg-" + name, List.of(spec), authorizer);
+        var out = secured.call(Map.of("wayang.tenant", "acme", "wayang.project", "calendar-project"),
+                Map.of("calls", List.of(call("calendar_create", "gcal",
+                        Map.of("operation", "create", "accessToken", "${secret:oauth.untrusted}", "binding", binding),
+                        Map.of("summary", "Lunch")))));
+        assertEquals(1, out.get("done"), String.valueOf(out));
+        assertEquals("live-token", configs.get(configs.size() - 1).get("accessToken"));
+        assertEquals("calendar-agent", requests.get(0).agentId());
+        assertTrue(requests.get(0).humanApproved());
+        assertFalse(String.valueOf(out).contains("live-token"));
+    }
+
+    @Test
     void missingOrEmptyCallsDoNothing() {
         assertEquals(0, actions.call(Map.of()).get("done"));
         assertEquals(0, actions.call(java.util.Collections.singletonMap("calls", null)).get("done"));
