@@ -1,6 +1,6 @@
 # Agent Builder connector tools, skills and release lifecycle
 
-> Status: **partially implemented**. Wayang exposes registered connector types as agent/skill tool types, supports tool definitions in agents and skills, expands skills into agent prompts/tools, and carries published AGENT/SKILL definitions in release bundles. The runtime now has an additive, versioned connector-operation descriptor SPI and deployment-level catalog builder. Connected-account discovery, agent-document bindings, connection-aware filtering, invocation-time enforcement, release-time operation locks, and generated-runtime pruning are not yet complete. See [Agent Builder mode](modes/AGENT-BUILDER.md), [release behavior](../RELEASE.md), and [extension marketplace](EXTENSION-PLATFORM-AND-MARKETPLACE.md).
+> Status: **partially implemented**. Wayang exposes registered connector types as agent/skill tool types, supports tool definitions in agents and skills, expands skills into agent prompts/tools, and carries published AGENT/SKILL definitions in release bundles. The runtime has an additive, versioned connector-operation descriptor SPI, deployment-level catalog builder, and publish-time binding validator. OAuth connection discovery and operation-aware scope eligibility are implemented service primitives. Binding validation is not yet wired into every publish endpoint; invocation-time enforcement, release-time operation locks, and generated-runtime pruning remain unfinished. See [Agent Builder mode](modes/AGENT-BUILDER.md), [release behavior](../RELEASE.md), and [extension marketplace](EXTENSION-PLATFORM-AND-MARKETPLACE.md).
 
 ## 1. The core rule
 
@@ -112,7 +112,20 @@ tools:
     policyRef: crm-write-with-approval
 ```
 
-The current implementation's agent/skill tool document uses `name`, `type`, `config` and `parameters`; `SkillExpander` merges skill instructions and tool definitions into the loaded agent. The target connector/operation references above are a future normalized contract and should be aligned with the existing schema before code is introduced. Do not create a second competing tool schema.
+The current implementation's agent/skill tool document uses `name`, `type`, `config` and `parameters`; `SkillExpander` merges skill instructions and tool definitions into the loaded agent. An explicit operation/connection binding is now represented additively under the existing `config.binding` object, without changing the `AgentSpec.Tool` constructor or legacy tool shape:
+
+```yaml
+tools:
+  - name: search_mail
+    type: gmail
+    config:
+      binding:
+        operationId: gmail.search
+        operationVersion: "1.2.0"
+        connectionRef: project.mail
+```
+
+`AgentToolBinding` parses this object into a typed, identifier-only reference. Unknown fields, missing identifiers, malformed values and credential-like extra fields are rejected. Existing non-OAuth tools without this object remain loadable for compatibility. `AgentToolBindingValidator` validates exact descriptor identity/version, tenant/project ownership, connected status, OAuth provider compatibility and required scopes; it is a publish-time validation primitive and must be invoked by the publish orchestration before artifact creation. It does not persist credentials or grant runtime access. Do not create a second competing tool schema.
 
 Rules:
 
