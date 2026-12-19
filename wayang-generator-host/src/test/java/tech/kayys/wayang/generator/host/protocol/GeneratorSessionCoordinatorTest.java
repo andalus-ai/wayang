@@ -76,6 +76,34 @@ class GeneratorSessionCoordinatorTest {
         assertTrue(session.closed.get());
     }
 
+    @Test
+    void invalidValidationDiscardsStagingAndNeverReturnsReceipts() throws Exception {
+        UUID attempt = UUID.randomUUID();
+        byte[] frames = frames(
+                frame(ProtocolFrameType.HELLO, attempt,
+                        WorkerPayloadCodec.encodeHello(new WorkerPayloadCodec.Hello("tech.kayys.quarkus", "1.2.0"))),
+                frame(ProtocolFrameType.COMPLETE, attempt, new byte[0]),
+                frame(ProtocolFrameType.VALIDATION_RESULT, attempt,
+                        LifecyclePayloadCodec.encodeValidationResult(
+                                new LifecyclePayloadCodec.ValidationResult(false, List.of(
+                                        new LifecyclePayloadCodec.ValidationDiagnostic(
+                                                "error", "source.invalid", "Generated source is invalid"))))));
+        SandboxPolicy policy = policy();
+        FakeSession session = new FakeSession(frames, attestation(policy));
+        PlannedOutput planned = new PlannedOutput("src/Main.java", "source.java",
+                PlannedOutput.Ownership.GENERATED, PlannedOutput.Reconciliation.REPLACE_IF_UNCHANGED);
+        BoundedOutputTransferReceiver receiver = new BoundedOutputTransferReceiver(
+                (output, input) -> fail("No output should be written"),
+                new BoundedOutputTransferReceiver.Limits(1024, 2048, 10));
+        AtomicBoolean stagingClosed = new AtomicBoolean();
+
+        assertThrows(IllegalStateException.class, () -> new GeneratorSessionCoordinator()
+                .execute(session, request(attempt, policy, planned, receiver), () -> stagingClosed.set(true)));
+        assertTrue(session.killed.get());
+        assertTrue(stagingClosed.get());
+        assertTrue(session.closed.get());
+    }
+
     private static GeneratorSessionCoordinator.Request request(UUID attempt, SandboxPolicy policy,
                                                                  PlannedOutput planned,
                                                                  BoundedOutputTransferReceiver receiver) {
