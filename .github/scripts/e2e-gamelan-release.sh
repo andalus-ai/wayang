@@ -51,7 +51,13 @@ logs() {
     echo "--- $f log: last non-stack lines"; grep -v "Unrecognized configuration property\|NetworkClient\|:4317\|^\s*at \|^\s*\.\.\." "$WORK/$f.log" | tail -${3:-8} | cut -c1-300
   done
 }
-fail() { echo "FAIL: $*"; logs; exit 1; }
+fail() {
+  echo "FAIL: $*"; logs
+  echo "--- gamelan log: grpc, listen and start lines"; grep -i "grpc\|listening\|started in\|Profile\|Installed features" "$WORK/gamelan.log" 2>/dev/null | head -20 | cut -c1-300
+  echo "--- gamelan log: size and first lines"; wc -l "$WORK/gamelan.log" 2>/dev/null; head -12 "$WORK/gamelan.log" 2>/dev/null | cut -c1-240
+  echo "--- listeners"; (ss -ltn 2>/dev/null || netstat -ltn 2>/dev/null) | grep -E ":310[01]|:808[56]" || echo "(none of 3100, 3101, 8085, 8086)"
+  exit 1
+}
 jget() { python3 -c 'import sys,json
 d=json.load(sys.stdin)
 for k in sys.argv[1:]:
