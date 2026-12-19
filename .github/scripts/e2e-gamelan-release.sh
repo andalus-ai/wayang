@@ -7,7 +7,8 @@
 set -uo pipefail
 GAMELAN_APP="$(cd "${1:?gamelan quarkus-app}" && pwd)"
 REL_APP="$(cd "${2:?release project}" && pwd)/target/quarkus-app"
-GPORT=3100; GGRPC=3101; RPORT=8085
+# Quarkus 4 serves gRPC from the HTTP server (no separate listener): the release dials the HTTP port
+GPORT=3100; GGRPC=3100; RPORT=8085
 WORK="$(mktemp -d)"; STORE="$WORK/gamelan"; mkdir -p "$STORE"
 GPID=""; RPID=""
 trap '[ -n "$GPID" ] && kill -9 "$GPID" 2>/dev/null; [ -n "$RPID" ] && kill -9 "$RPID" 2>/dev/null; true' EXIT
@@ -16,7 +17,7 @@ start_gamelan() {
   # The default standalone artifact is embedded-only. The remote-grpc Maven profile
   # adds the gRPC server extension; bind it to the exact port consumed by the release.
   ( cd "$WORK" && exec env GAMELAN_WORKFLOW_STORE_DIR="$STORE/workflow" GAMELAN_AGENT_CONTEXT_DIR="$STORE/agent-context" \
-    QUARKUS_GRPC_SERVER_ENABLE=${GRPC_ON:-true} QUARKUS_GRPC_SERVER_USE_SEPARATE_SERVER=true QUARKUS_GRPC_SERVER_HOST=127.0.0.1 QUARKUS_GRPC_SERVER_PORT="$GGRPC" \
+    QUARKUS_GRPC_SERVER_ENABLE=${GRPC_ON:-true} QUARKUS_GRPC_SERVER_HOST=127.0.0.1 QUARKUS_GRPC_SERVER_PORT="$GGRPC" \
     GAMELAN_GRPC_TASK_STREAM_DEFAULT_ENABLED=${GRPC_ON:-true} \
     java -Dquarkus.http.host=127.0.0.1 -Dquarkus.http.port="$GPORT" -jar "$GAMELAN_APP/quarkus-run.jar" >>"$WORK/gamelan.log" 2>&1 ) &
   GPID=$!
