@@ -256,4 +256,6 @@ The Java `LegacyApiExceptionAdapter` now selects the existing legacy-to-WEM code
 
 The Flutter catalog is deliberately additive and is not yet wired into `WayangApiException` parsing or user-facing localization. Registry HTTP status and retryability remain advisory metadata, not a retry policy.
 
-**Verification status:** source and generated files were committed and inspected through GitHub. The generator, Maven tests, Flutter analyzer/tests and GitHub Actions have not been executed in this editing environment; do not treat the CI integration as a passing result.
+Added Java catalog lookup/immutability coverage in `WemErrorCatalogTest` and standard-library Python renderer tests in `tools/wem/test_generate_catalogs.py`. CI now runs those Python tests as well as registry validation and generated-file drift checking.
+
+**Verification status:** GitHub source inspection is complete. Two local smoke tests against the deterministic renderer logic passed (ordering/repeatability and Dart metadata projection); this did not execute the checked-in script against the repository files. Maven tests, the checked-in Python unittest suite, Flutter analyzer/tests and GitHub Actions have not been executed in this editing environment; do not treat the CI integration as a passing result.
