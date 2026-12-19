@@ -1,10 +1,11 @@
 package tech.kayys.wayang.store.jdbc;
 
+import static org.junit.jupiter.api.Assertions.*;
+
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.Instant;
-import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
@@ -30,7 +31,7 @@ class JdbcProjectConnectionStoreIT {
             st.execute("INSERT INTO wayang_oauth_connection (tenant_id, connection_id, provider, client_id, client_secret, "
                     + "scopes, status, created_by, created_ms, connected_ms) "
                     + "VALUES ('tenant-a','mail-account','google','client','CLIENT_SECRET','[\"mail.read\"]','CONNECTED','admin',1,1),"
-                    + "('tenant-b','mail-account','google','client','CLIENT_SECRET','[\"mail.read\"]','CONNECTED','admin-b',1,1)");
+                    + "('tenant-b','other-tenant-account','google','client','CLIENT_SECRET','[\"mail.read\"]','CONNECTED','admin-b',1,1)");
         } catch (SQLException e) {
             throw new IllegalStateException(e);
         }
@@ -44,8 +45,8 @@ class JdbcProjectConnectionStoreIT {
         assertThrows(ApiException.class, () -> store.create(
                 new ProjectConnectionReference("tenant-a", "project-a", "project.mail", "mail-account", "admin", now, now)));
         assertThrows(ApiException.class, () -> store.create(
-                new ProjectConnectionReference("tenant-a", "project-b", "foreign", "mail-account", "admin", now, now)) == null
-                        ? new AssertionError() : new AssertionError("Should not reach"));
+                new ProjectConnectionReference("tenant-a", "project-b", "foreign", "other-tenant-account", "admin", now, now)),
+                "composite tenant foreign key prevents cross-tenant OAuth account binding");
         assertEquals(1, store.deleteProject("tenant-a", "project-a"));
         assertTrue(store.list("tenant-a", "project-a").isEmpty());
         assertEquals(0, store.deleteConnection("tenant-a", "mail-account"));
