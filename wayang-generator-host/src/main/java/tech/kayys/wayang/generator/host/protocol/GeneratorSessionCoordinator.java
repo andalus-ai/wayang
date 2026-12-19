@@ -103,7 +103,6 @@ public final class GeneratorSessionCoordinator {
 
             ProtocolFrame helloFrame = readFrame(reader, protocolOutput, request, deadlineNanos);
             requireAttemptCorrelation(helloFrame, request.attemptId());
-            requireEmptyPayload(helloFrame, ProtocolFrameType.HELLO, false);
             if (helloFrame.type() != ProtocolFrameType.HELLO) {
                 throw new IOException("Worker did not begin with HELLO");
             }
