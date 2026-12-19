@@ -143,6 +143,39 @@ class WayangApiTest {
     }
 
     @Test
+    void agentPublishFailsClosedWhenOAuthBindingValidationIsNotConfigured() {
+        Map<String, Object> agent = Map.of("id", "mail-agent", "model", "local/test",
+                "tools", List.of(Map.of("name", "search_mail", "type", "gmail")));
+        api.saveDraft(acme, DefinitionKind.AGENT, "mail-agent", agent, null);
+        ApiException failure = assertThrows(ApiException.class,
+                () -> api.publish(acme, DefinitionKind.AGENT, "mail-agent"));
+        assertEquals(422, failure.code().httpStatus());
+        assertTrue(failure.details().stream().anyMatch(message -> message.contains("validation is not configured")),
+                failure.details().toString());
+        assertTrue(api.getDraft(acme, DefinitionKind.AGENT, "mail-agent").isDraft(),
+                "a rejected publish must leave the draft editable");
+    }
+
+    @Test
+    void agentPublishRunsConfiguredBindingCheckBeforeCreatingVersion() {
+        var checkingApi = new WayangApi(store, new ProjectStore.InMemory(), engine, waits, bus, clock,
+                tech.kayys.wayang.api.definition.DefinitionTypeRegistry.load(),
+                (principal, projectId, agent) -> List.of("Tool 'search_mail' [CONNECTION_NOT_FOUND]: missing project alias"));
+        Map<String, Object> agent = Map.of("id", "mail-agent", "model", "local/test",
+                "tools", List.of(Map.of("name", "search_mail", "type", "gmail")),
+                "projectId", "project-a");
+        // This instance uses its own store/project registry; use the injected checker on a matching project.
+        checkingApi.createProject(acme, "Mail", "Agent tool bindings");
+        checkingApi.saveDraft(acme, DefinitionKind.AGENT, "mail-agent", agent, null);
+        ApiException failure = assertThrows(ApiException.class,
+                () -> checkingApi.publish(acme, DefinitionKind.AGENT, "mail-agent"));
+        assertEquals(422, failure.code().httpStatus());
+        assertTrue(failure.details().stream().anyMatch(message -> message.contains("CONNECTION_NOT_FOUND")),
+                failure.details().toString());
+        assertTrue(checkingApi.getDraft(acme, DefinitionKind.AGENT, "mail-agent").isDraft());
+    }
+
+    @Test
     void publishRejectsInvalidAndDanglingReferences() {
         api.saveDraft(acme, DefinitionKind.PROCESS, "loan", process(false), null); // decision 'risk' not published
         ApiException e = assertThrows(ApiException.class, () -> api.publish(acme, DefinitionKind.PROCESS, "loan"));
