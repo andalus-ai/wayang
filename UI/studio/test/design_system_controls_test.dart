@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:wayang_studio/core/theme.dart';
 import 'package:wds/wds.dart';
 
 void main() {
@@ -10,7 +9,7 @@ void main() {
       String? changed;
       await tester.pumpWidget(
         MaterialApp(
-          theme: AppTheme.light(),
+          theme: ThemeData.light(),
           home: Scaffold(
             body: WdsTextField(
               label: 'Project name',
@@ -31,7 +30,7 @@ void main() {
       String? selected;
       await tester.pumpWidget(
         MaterialApp(
-          theme: AppTheme.light(),
+          theme: ThemeData.light(),
           home: Scaffold(
             body: WdsSelectField<String>(
               label: 'Environment',
@@ -59,7 +58,7 @@ void main() {
       bool enabled = false;
       await tester.pumpWidget(
         MaterialApp(
-          theme: AppTheme.light(),
+          theme: ThemeData.light(),
           home: Scaffold(
             body: Column(
               children: [
@@ -96,7 +95,7 @@ void main() {
       var dismissed = false;
       await tester.pumpWidget(
         MaterialApp(
-          theme: AppTheme.light(),
+          theme: ThemeData.light(),
           home: Scaffold(
             body: WdsAlert(
               tone: WdsAlertTone.warning,
@@ -118,7 +117,7 @@ void main() {
         (tester) async {
       await tester.pumpWidget(
         MaterialApp(
-          theme: AppTheme.dark(),
+          theme: ThemeData.dark(),
           home: const Scaffold(
             body: Column(
               children: [
