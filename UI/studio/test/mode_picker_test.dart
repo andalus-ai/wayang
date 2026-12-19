@@ -38,14 +38,24 @@ class _Repo extends WayangRepository {
       ];
 }
 
-Future<ProviderContainer> _pump(WidgetTester tester, Widget child,
-    {List<Override> overrides = const []}) async {
+Future<ProviderContainer> _pump(
+  WidgetTester tester,
+  Widget child, {
+  StudioMode? modeOverride,
+  String? selectedNavKeyOverride,
+}) async {
   tester.view.physicalSize = const Size(1400, 3000);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
   await tester.pumpWidget(ProviderScope(
-    overrides: [repositoryProvider.overrideWithValue(_Repo()), ...overrides],
+    overrides: [
+      repositoryProvider.overrideWithValue(_Repo()),
+      if (modeOverride != null)
+        studioModeProvider.overrideWith((ref) => modeOverride),
+      if (selectedNavKeyOverride != null)
+        selectedNavKeyProvider.overrideWith((ref) => selectedNavKeyOverride),
+    ],
     child:
         MaterialApp(home: Scaffold(body: SingleChildScrollView(child: child))),
   ));
@@ -89,10 +99,8 @@ void main() {
   testWidgets('Everything is selectable and leaves the current section intact',
       (tester) async {
     final container = await _pump(tester, const ModeMenuButton(),
-        overrides: [
-          studioModeProvider.overrideWith((ref) => StudioMode.agent),
-          selectedNavKeyProvider.overrideWith((ref) => 'skills'),
-        ]);
+        modeOverride: StudioMode.agent,
+        selectedNavKeyOverride: 'skills');
 
     await tester.tap(find.byType(PopupMenuButton<StudioMode>));
     await tester.pumpAndSettle();
@@ -136,9 +144,11 @@ void main() {
 
   testWidgets('the gallery filters by mode and can reveal every template',
       (tester) async {
-    await _pump(tester, TemplateGallery(onCreated: () {}), overrides: [
-      studioModeProvider.overrideWith((ref) => StudioMode.agent)
-    ]);
+    await _pump(
+      tester,
+      TemplateGallery(onCreated: () {}),
+      modeOverride: StudioMode.agent,
+    );
     expect(find.byKey(const ValueKey('template-assistant-telegram')),
         findsOneWidget);
     expect(find.byKey(const ValueKey('template-custom-thing')), findsOneWidget);

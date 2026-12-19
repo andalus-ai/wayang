@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui' show Offset;
 
 import 'package:flutter_test/flutter_test.dart';
@@ -131,6 +132,18 @@ void main() {
     c.undo();
     expect(c.state.diagram.notes[id]!.x, 100);
     expect(c.state.diagram.notes[id]!.y, 100);
+    c.dispose();
+  });
+
+  test('lifecycle operation blocks concurrent save until released', () async {
+    final c = BpmnController(FakeBpmnRepository(), '');
+    expect(c.beginLifecycleOperation(), isTrue);
+    expect(c.state.saving, isTrue);
+    expect(await c.save(), isFalse);
+
+    c.endLifecycleOperation();
+    expect(c.state.saving, isFalse);
+    expect(await c.save(), isTrue);
     c.dispose();
   });
 
