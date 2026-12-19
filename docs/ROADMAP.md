@@ -784,3 +784,21 @@ The first two increments changed only the WebSocket generic-error fallback and t
 - The WebSocket sanitization change and regression test from the previous increment remain in place.
 
 No response format or code catalog was changed. Existing REST and gRPC behavior is now represented by focused tests, but neither Maven tests nor the Flutter suite have been executed in this environment. The initial inventory remains partial; continue tracing domain exceptions and adapter boundaries before declaring the compatibility fixture phase complete.
+
+
+### WEM core model — 2026-12-19
+
+**Status: additive transport-neutral model committed; runtime adoption and test execution pending.**
+
+Added `tech.kayys.wayang.api.error` in `wayang-api-core`:
+
+- `WemErrorCode` validates the stable `WYG-{DOMAIN}-{NUMBER}` syntax without pretending to allocate registry entries.
+- `WemErrorCategory` and `WemErrorSeverity` separate semantics and operational impact from transport status.
+- `WemError` is an immutable record with bounded message keys, trace/correlation identifiers and field diagnostics. It carries no `Throwable`, raw details map or HTTP status.
+- `WemFieldError` validates bounded field identifiers and localization keys.
+- `LegacyApiExceptionAdapter` maps every existing `ApiException.Code` to a documented generic WEM identity and safe localization key. It deliberately does not forward legacy message/details, because those values have no established public-safety contract and the legacy exception cannot reliably identify a domain.
+- `WemErrorModelTest` covers code syntax, immutable/bounded field diagnostics, legacy-code coverage and retry metadata.
+
+The adapter's generic `SYST` identities are a compatibility bridge, not the final domain catalog. Their allocations must be reconciled with the canonical machine-readable registry before broader production use. No REST, gRPC, WebSocket or Flutter wire contract has changed. Maven tests have not been executed here; this commit is not a claim of compile or test success.
+
+**Next:** establish the canonical registry/schema and validation rules, then add transport projections without changing legacy output by default.
