@@ -20,6 +20,8 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
 
 import tech.kayys.wayang.runtime.OAuthTokenEndpoint;
+import tech.kayys.wayang.runtime.OAuthProviderBindings;
+import tech.kayys.wayang.runtime.ToolOperationDescriptor;
 import tech.kayys.wayang.runtime.SecretResolver;
 
 /**
@@ -160,6 +162,20 @@ public final class OAuthService implements SecretResolver {
                 .map(connection -> new EligibleConnection(connection.id(), connection.provider(), connection.scopes()))
                 .sorted(java.util.Comparator.comparing(EligibleConnection::id))
                 .toList();
+    }
+
+    /**
+     * Resolves the OAuth provider from the connector type and filters connections using the exact
+     * scopes declared by this operation descriptor. The descriptor is metadata, not an invocation grant.
+     */
+    public List<EligibleConnection> eligibleConnections(Principal p, ToolOperationDescriptor operation) {
+        if (operation == null) {
+            throw ApiException.badRequest("Tool operation descriptor is required");
+        }
+        String provider = OAuthProviderBindings.providerFor(operation.connectorType())
+                .orElseThrow(() -> ApiException.badRequest(
+                        "No OAuth provider mapping for connector type '" + operation.connectorType() + "'"));
+        return eligibleConnections(p, provider, List.copyOf(operation.requiredScopes()));
     }
 
     public void delete(Principal p, String id) {
