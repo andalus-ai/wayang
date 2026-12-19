@@ -150,6 +150,34 @@ class LlmAgentTest {
     }
 
     @Test
+    void boundOAuthToolUsesTheAuthorizedConnectionToken() {
+        script.add(ok(openAiCall("bound-call", "search_mail", "{}")));
+        script.add(ok(openAiText("Found mail.")));
+        var tool = new AgentSpec.Tool("search_mail", "gmail", "Search mail",
+                Map.of("binding", Map.of("operationId", "search", "operationVersion", "1", "connectionRef", "project.mail"),
+                        "accessToken", "${secret:oauth.untrusted}",
+                        "parameters", Map.of("type", "object", "properties", Map.of())));
+        var agent = new AgentSpec("mail-agent", "Mail", "openai/gpt-4o", "", "Search",
+                List.of(tool), 3, 60, List.of(), List.of(), Map.of());
+        List<tech.kayys.wayang.agent.AgentToolInvocationAuthorizer.Request> requests = new ArrayList<>();
+        var authorizer = (tech.kayys.wayang.agent.AgentToolInvocationAuthorizer) request -> {
+            requests.add(request);
+            return new tech.kayys.wayang.agent.AgentToolInvocationAuthorizer.AuthorizedConnection("live-connection", "google");
+        };
+        var secured = new LlmAgentInvoker(Map.of("gmail", connectors.get("http")),
+                (tenant, name) -> name.equals("oauth.live-connection") ? "live-token" : null, null, env, fake)
+                .withInvocationAuthorizer(authorizer);
+        var out = secured.invoke(agent, Map.of("system", "Be brief", "prompt", "Search", "tenant", "acme",
+                "wayang.project", "mail-project"));
+        assertEquals("Found mail.", out.get("output"));
+        assertEquals(1, requests.size());
+        assertEquals("project.mail", requests.get(0).connectionRef());
+        assertEquals(false, requests.get(0).humanApproved());
+        assertEquals("live-token", toolConfigs.get(0).get("accessToken"));
+        assertFalse(Json.write(out).contains("live-token"));
+    }
+
+    @Test
     void anAnthropicAgentUsesTheMessagesApi() {
         script.add(ok(Map.of("content", List.of(Map.of("type", "text", "text", "Checking"),
                 Map.of("type", "tool_use", "id", "t1", "name", "get_weather", "input", Map.of("q", "x"))), "stop_reason", "tool_use")));
