@@ -602,7 +602,8 @@ Preserve the audited boundaries:
 - Keep publisher trust opt-in: without the operator trust file, do not resolve the publication datasource, initialize artifact storage, or create a heartbeat scheduler.
 - The REST host may compose the framework-neutral publication use case only when trusted publisher keys, a JDBC catalog datasource, and an explicit persistent artifact directory are configured.
 - The host owns the publication heartbeat scheduler and must stop it during shutdown; the publisher may cancel only its own task and must never shut down the host scheduler.
-- Test disabled startup, missing prerequisites, successful composition, and scheduler shutdown independently of database integration tests.
+- Keep fast composition tests independent of a database. The opt-in `AgentPackagePublicationRuntimeJdbcTest` must exercise schema initialization and signed publication through the REST-host composition against a disposable PostgreSQL database configured by `WAYANG_TEST_JDBC_URL`; never use a production database.
+- Verify both the JDBC coordinate and filesystem object bytes after publication. Keep package IDs unique per integration-test execution so shared test databases do not collide.
 - Do not expose publication over HTTP until an authenticated, bounded upload contract and storage/catalog failure behavior are reviewed. Do not enable automatic artifact GC as part of publication wiring.
 
 
