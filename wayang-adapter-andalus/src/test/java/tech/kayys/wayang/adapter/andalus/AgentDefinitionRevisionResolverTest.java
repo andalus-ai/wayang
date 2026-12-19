@@ -109,7 +109,10 @@ class AgentDefinitionRevisionResolverTest {
         document.put("timeoutSeconds", 60);
         document.put("tools", List.of());
         document.put("options", Map.of());
-        store.putDraft(tenant, DefinitionKind.AGENT, id, document, null, "test", Instant.parse("2026-12-20T00:00:00Z"));
+        Long expectedRevision = store.getDraft(tenant, DefinitionKind.AGENT, id)
+                .map(StoredDefinition::revision).orElse(null);
+        store.putDraft(tenant, DefinitionKind.AGENT, id, document, expectedRevision, "test",
+                Instant.parse("2026-12-20T00:00:00Z"));
         return store.publish(tenant, DefinitionKind.AGENT, id, "test", Instant.parse("2026-12-20T00:00:01Z"));
     }
 }
