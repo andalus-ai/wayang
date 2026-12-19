@@ -25,7 +25,8 @@ class GenerateCatalogsTest(unittest.TestCase):
 
     def test_java_output_is_deterministic_and_sorted(self):
         first = generate_catalogs.render_java(self.registry)
-        second = generate_catalogs.render_java(dict(reversed(list(self.registry.items()))))
+        reordered = {"codes": dict(reversed(list(self.registry["codes"].items())))}
+        second = generate_catalogs.render_java(reordered)
         self.assertEqual(first, second)
         self.assertLess(first.index("WYG-AUTH-001"), first.index("WYG-ZZZZ-002"))
 
