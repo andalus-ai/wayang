@@ -1,6 +1,6 @@
 # Generator Host Process Protocol v1
 
-> Status: framing, launcher/session contracts, a host-side generation state machine, and a bounded in-memory output transfer receiver are implemented as pure-Java primitives. There is no production sandbox launcher, process/container adapter, wire-payload codec, diagnostic stream pump, cancellation coordinator, or provider execution implementation.
+> Status: framing, launcher/session contracts, state-machine/output-receiver primitives, strict worker payload decoding, output authorization, host-selected HELLO verification, and bounded diagnostic redaction are implemented as pure-Java primitives. There is still no production sandbox launcher, process/container adapter, complete session runner, host-to-worker PLAN/GENERATE/VALIDATE/CANCEL payload codec, raw stderr pump, cancellation coordinator, or provider execution implementation.
 
 ## 1. Trust boundary
 
@@ -112,3 +112,12 @@ Identifier fields use the stable lowercase identifier grammar. Provider API vers
 `AuthorizedOutputCatalog` is constructed from the host's immutable `PlannedOutput` collection. The worker's OUTPUT_BEGIN declaration is resolved by exact relative path and exact artifact kind. Case-folded collisions in the host plan are rejected at catalog construction. The catalog passes the original planner-owned `PlannedOutput` to the bounded receiver; the worker cannot choose ownership or reconciliation behavior, create a new path, or supply a digest. No output bytes are accepted until this resolution succeeds.
 
 The current implementation is a typed binary payload contract, not JSON. Payload codec and frame codec remain independent. A future protocol version may add fields only through an explicit version change; v1 decoders reject unknown trailing bytes rather than silently accepting extensions.
+
+
+## 8. Host-selected handshake and diagnostic guard (WPF-004E6A)
+
+`WorkerHandshakeVerifier` binds the worker HELLO to the provider ID already selected by the trusted host. API compatibility is delegated to a predicate built from the verified manifest and the host's compatibility implementation. The worker cannot select a package or supply its own compatibility rule; predicate failures and mismatches fail closed. The caller must invoke this verifier before transitioning the protocol state machine from `AWAITING_HELLO` to `READY`.
+
+`DiagnosticStreamGuard` provides a second boundary for decoded DIAGNOSTIC payloads: it redacts common bearer-token, credential-assignment, URL-userinfo and cloud access-key forms, truncates on UTF-8 code-point boundaries, and enforces per-message, aggregate-byte and record-count ceilings before forwarding to a sink. Dropped records are counted. The trusted sandbox adapter must still bound raw stderr bytes before decoding; this guard is not a replacement for an adapter-level streaming pump and does not sanitize arbitrary exception objects or raw process output.
+
+These are composable primitives, not a complete coordinator. A subsequent session-runner increment must wire HELLO verification, frame/state transitions, output receiver/catalog, diagnostic guard, deadline/cancellation escalation, worker termination and staging cleanup into one fail-closed lifecycle. PLAN/GENERATE/VALIDATE/CANCEL host payload schemas and a production OS/container backend remain open. No provider execution is enabled.
