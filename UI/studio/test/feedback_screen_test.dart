@@ -1,19 +1,26 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:wayang_studio/features/api/api_client.dart';
-import '../../packages/wy_feedback_plugin/lib/feedback/feedback_model.dart';
-import 'package:wayang_studio/features/studio/wayang_repository.dart';
-import '../../packages/wy_feedback_plugin/lib/feedback/feedback_dialog.dart';
-import '../../packages/wy_feedback_plugin/lib/feedback/feedback_screen.dart';
-import 'package:wayang_studio/providers/app_providers.dart';
-import 'package:wayang_studio/design_system/wds.dart';
+import 'package:wy_feedback_plugin/feedback/feedback_model.dart';
+import 'package:wy_feedback_plugin/feedback/feedback_dialog.dart';
+import 'package:wy_feedback_plugin/feedback/feedback_host.dart';
+import 'package:wy_feedback_plugin/feedback/feedback_screen.dart';
+import 'package:wds/wds.dart';
 
-class _FakeRepo extends WayangRepository {
-  _FakeRepo(this.items)
-      : super(ApiClient(const ApiConfig(baseUrl: 'http://localhost:0')));
+class _FakeFeedbackHost implements FeedbackHost {
+  _FakeFeedbackHost(this.items);
 
   final List<FeedbackItem> items;
+
+  @override
+  String? get activeSection => 'feedback';
+
+  @override
+  String get apiBaseUrl => 'http://localhost:0';
+
+  @override
+  void clearCapturedError() {}
+
   final sent = <Map<String, dynamic>>[];
 
   @override
@@ -25,8 +32,14 @@ class _FakeRepo extends WayangRepository {
       ];
 
   @override
+  Future<String> exportFeedbackCsv({String? kind}) async => '';
+
+  @override
   Future<FeedbackSummary> feedbackSummary() async => const FeedbackSummary(
       open: 0, openByKind: {}, up: 0, down: 0, sampled: false);
+
+  @override
+  Future<void> setFeedbackStatus(String id, {required bool done}) async {}
 
   @override
   Future<Map<String, dynamic>> sendFeedback(
@@ -47,14 +60,18 @@ FeedbackItem _item(String id, String msg, {String status = 'open'}) =>
         status: status,
         context: const {});
 
-Future<void> _pump(WidgetTester tester, _FakeRepo repo, Widget body) async {
+Future<void> _pump(
+  WidgetTester tester,
+  _FakeFeedbackHost host,
+  Widget body,
+) async {
   // The default 800x600 test surface is narrower than any desktop window the screen is built for.
   tester.view.physicalSize = const Size(1600, 1200);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
   await tester.pumpWidget(ProviderScope(
-    overrides: [repositoryProvider.overrideWithValue(repo)],
+    overrides: [feedbackHostProvider.overrideWithValue(host)],
     child: MaterialApp(home: Scaffold(body: body)),
   ));
   await tester.pumpAndSettle();
@@ -62,12 +79,12 @@ Future<void> _pump(WidgetTester tester, _FakeRepo repo, Widget body) async {
 
 void main() {
   testWidgets('search and Hide done narrow the list', (tester) async {
-    final repo = _FakeRepo([
+    final host = _FakeFeedbackHost([
       _item('1', 'Save button broken'),
       _item('2', 'Crash on run'),
       _item('3', 'Old crash', status: 'done')
     ]);
-    await _pump(tester, repo, const FeedbackScreen());
+    await _pump(tester, host, const FeedbackScreen());
     expect(find.byType(WdsPageHeader), findsOneWidget);
     expect(find.byType(WdsFilterToolbar), findsOneWidget);
     expect(find.byType(WdsSearchField), findsOneWidget);
@@ -92,10 +109,10 @@ void main() {
   testWidgets(
       'Cancel asks before throwing away typed text, and not when nothing was typed',
       (tester) async {
-    final repo = _FakeRepo([]);
+    final host = _FakeFeedbackHost([]);
     await _pump(
       tester,
-      repo,
+      host,
       Builder(
           builder: (context) => TextButton(
               onPressed: () => showFeedbackDialog(context),
@@ -119,6 +136,6 @@ void main() {
     await tester.tap(find.text('Discard'));
     await tester.pumpAndSettle();
     expect(find.text('Send feedback'), findsNothing);
-    expect(repo.sent, isEmpty);
+    expect(host.sent, isEmpty);
   });
 }
