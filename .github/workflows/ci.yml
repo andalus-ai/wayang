@@ -219,3 +219,21 @@ jobs:
           path: UI/studio/build/wds-census/legacy-census.json
           if-no-files-found: warn
           retention-days: 14
+
+  dmn-plugin:
+    # The DMN package owns its widget/model tests; the Studio root job does not
+    # execute this package's standalone test suite.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: UI/packages/wy_dmn_plugin
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter analyze --no-fatal-infos lib/screens/dmn_screen.dart
+      - run: flutter test
