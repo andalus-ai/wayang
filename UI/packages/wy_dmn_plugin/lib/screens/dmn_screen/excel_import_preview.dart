@@ -52,6 +52,7 @@ class _DmnExcelImportPreviewState extends State<_DmnExcelImportPreview> {
   DmnExcelDuplicateAnalysis? _duplicateAnalysis;
   ValidationReport? _validation;
   bool _isValidating = false;
+  int _editRevision = 0;
 
   @override
   void initState() {
@@ -63,6 +64,7 @@ class _DmnExcelImportPreviewState extends State<_DmnExcelImportPreview> {
 
   void _updateRule(int ruleIndex, DmnRule rule) {
     setState(() {
+      _editRevision++;
       _rules[ruleIndex] = rule;
       _validation = null;
       final existingTable = widget.existingTable;
@@ -78,12 +80,14 @@ class _DmnExcelImportPreviewState extends State<_DmnExcelImportPreview> {
   Future<void> _validateEditedRules() async {
     final validateRules = widget.validateRules;
     if (validateRules == null || _isValidating) return;
+    final revision = _editRevision;
+    final rulesSnapshot = List<DmnRule>.unmodifiable(_rules);
     setState(() => _isValidating = true);
     try {
-      final report = await validateRules(List.unmodifiable(_rules));
+      final report = await validateRules(rulesSnapshot);
       if (!mounted) return;
       setState(() {
-        _validation = report;
+        if (revision == _editRevision) _validation = report;
         _isValidating = false;
       });
     } catch (error) {
@@ -290,7 +294,7 @@ class _DmnExcelImportPreviewState extends State<_DmnExcelImportPreview> {
                             DataCell(ConstrainedBox(
                               constraints: const BoxConstraints(maxWidth: 150),
                               child: TextFormField(
-                                key: ValueKey('input-${index}-${columnIndex}-${previewRules[index].inputEntries[columnIndex]}'),
+                                key: ValueKey('input-${index}-${columnIndex}'),
                                 initialValue: previewRules[index].inputEntries[columnIndex],
                                 decoration: const InputDecoration(
                                   isDense: true,
@@ -309,7 +313,7 @@ class _DmnExcelImportPreviewState extends State<_DmnExcelImportPreview> {
                             DataCell(ConstrainedBox(
                               constraints: const BoxConstraints(maxWidth: 150),
                               child: TextFormField(
-                                key: ValueKey('output-${index}-${columnIndex}-${previewRules[index].outputEntries[columnIndex]}'),
+                                key: ValueKey('output-${index}-${columnIndex}'),
                                 initialValue: previewRules[index].outputEntries[columnIndex],
                                 decoration: const InputDecoration(
                                   isDense: true,
@@ -325,7 +329,7 @@ class _DmnExcelImportPreviewState extends State<_DmnExcelImportPreview> {
                           DataCell(ConstrainedBox(
                             constraints: const BoxConstraints(maxWidth: 180),
                             child: TextFormField(
-                              key: ValueKey('note-${index}-${previewRules[index].annotation}'),
+                              key: ValueKey('note-${index}'),
                               initialValue: previewRules[index].annotation,
                               decoration: const InputDecoration(
                                 isDense: true,
