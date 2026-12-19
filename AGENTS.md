@@ -574,3 +574,12 @@ Preserve the audited boundaries:
 - Bound raw stderr bytes in the trusted sandbox adapter before decoding; a decoded-diagnostic guard is only a second line of defence and is not a raw stream pump.
 - Keep diagnostics sink callbacks bounded/non-blocking and do not pass raw exceptions, command lines, environment values, host paths or credentials to the UI/log sink.
 - The handshake and diagnostic guard are primitives, not a session runner. Do not claim deadline/cancellation orchestration, complete protocol execution, production sandbox isolation or provider execution until those paths are wired and verified end to end.
+
+
+## Agent Package publication host lifecycle
+
+- Keep publisher trust opt-in: without the operator trust file, do not resolve the publication datasource, initialize artifact storage, or create a heartbeat scheduler.
+- The REST host may compose the framework-neutral publication use case only when trusted publisher keys, a JDBC catalog datasource, and an explicit persistent artifact directory are configured.
+- The host owns the publication heartbeat scheduler and must stop it during shutdown; the publisher may cancel only its own task and must never shut down the host scheduler.
+- Test disabled startup, missing prerequisites, successful composition, and scheduler shutdown independently of database integration tests.
+- Do not expose publication over HTTP until an authenticated, bounded upload contract and storage/catalog failure behavior are reviewed. Do not enable automatic artifact GC as part of publication wiring.
