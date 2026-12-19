@@ -22,7 +22,7 @@ Call `rulesFromExcel(bytes, table, newId)` to obtain a previewable
 The host UI should display the worksheet name, imported row count, ignored
 columns, and parse errors. The preview may allow users to correct input tests,
 output expressions, and notes before import. Any edit invalidates the previous
-validation result and duplicate analysis; the host must validate the exact
+validation result and recomputes duplicate analysis; the host must validate the exact
 edited candidate against the current decision table again before enabling
 confirmation. The preview must keep all workbook rows visible, surface row and
 table-level findings, and block append while validation is stale or contains
