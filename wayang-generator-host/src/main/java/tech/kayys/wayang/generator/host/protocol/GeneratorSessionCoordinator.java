@@ -51,12 +51,12 @@ public final class GeneratorSessionCoordinator {
             byte[] validationRequest) {
         public Request {
             Objects.requireNonNull(attemptId, "attemptId");
+            Objects.requireNonNull(requiredPolicy, "requiredPolicy");
             if (protocolVersion <= 0 || maxFrameBytes <= 0 || maxFrameBytes > requiredPolicy.maxFrameBytes()) {
                 throw new IllegalArgumentException("Invalid protocol limits or frame limit exceeds required sandbox policy");
             }
             Objects.requireNonNull(deadline, "deadline");
             if (deadline.isZero() || deadline.isNegative()) throw new IllegalArgumentException("deadline must be positive");
-            Objects.requireNonNull(requiredPolicy, "requiredPolicy");
             Objects.requireNonNull(handshakeVerifier, "handshakeVerifier");
             Objects.requireNonNull(outputCatalog, "outputCatalog");
             Objects.requireNonNull(outputReceiver, "outputReceiver");
