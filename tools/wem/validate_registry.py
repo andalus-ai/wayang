@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[2]
 REGISTRY = ROOT / "contracts/errors/registry.json"
 SCHEMA = ROOT / "contracts/errors/schema/error-registry.schema.json"
 CODE_RE = re.compile(r"^WYG-([A-Z]{3,8})-([0-9]{3,6})$")
-MESSAGE_RE = re.compile(r"^errors\\.[a-zA-Z0-9_.-]+$")
+MESSAGE_RE = re.compile(r"^errors\.[a-zA-Z0-9_.-]+$")
 CATEGORIES = {"VALIDATION", "AUTHENTICATION", "AUTHORIZATION", "NOT_FOUND", "CONFLICT",
               "BUSINESS", "INTEGRATION", "EXECUTION", "INFRASTRUCTURE", "INTERNAL"}
 SEVERITIES = {"INFO", "WARNING", "ERROR", "CRITICAL"}
