@@ -13,14 +13,19 @@ GPID=""; RPID=""
 trap '[ -n "$GPID" ] && kill -9 "$GPID" 2>/dev/null; [ -n "$RPID" ] && kill -9 "$RPID" 2>/dev/null; true' EXIT
 
 start_gamelan() {
-  # The standalone runtime ships with its gRPC server off (quarkus.grpc.server.enable=false) and the task stream off: it expects executors in its own
-  # JVM. A Wayang worker is a remote executor, so this check turns both on. Whether that is enough is part of what is being observed.
+  # The default standalone artifact is embedded-only. The remote-grpc Maven profile
+  # adds the gRPC server extension; bind it to the exact port consumed by the release.
   ( cd "$WORK" && exec env GAMELAN_WORKFLOW_STORE_DIR="$STORE/workflow" GAMELAN_AGENT_CONTEXT_DIR="$STORE/agent-context" \
-    QUARKUS_GRPC_SERVER_ENABLE=${GRPC_ON:-true} GAMELAN_GRPC_TASK_STREAM_DEFAULT_ENABLED=${GRPC_ON:-true} \
+    QUARKUS_GRPC_SERVER_ENABLE=${GRPC_ON:-true} QUARKUS_GRPC_SERVER_HOST=127.0.0.1 QUARKUS_GRPC_SERVER_PORT="$GGRPC" \
+    GAMELAN_GRPC_TASK_STREAM_DEFAULT_ENABLED=${GRPC_ON:-true} \
     java -Dquarkus.http.host=127.0.0.1 -Dquarkus.http.port="$GPORT" -jar "$GAMELAN_APP/quarkus-run.jar" >>"$WORK/gamelan.log" 2>&1 ) &
   GPID=$!
   for _ in $(seq 1 120); do
-    [ "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$GPORT/api/v1/workflow-definitions")" = 200 ] && return 0
+    if [ "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$GPORT/api/v1/workflow-definitions")" = 200 ]; then
+      # HTTP readiness alone is insufficient: a remote executor must be able to
+      # establish its gRPC channel before the release starts deploying workflows.
+      if (echo >"/dev/tcp/127.0.0.1/$GGRPC") >/dev/null 2>&1; then return 0; fi
+    fi
     kill -0 "$GPID" 2>/dev/null || { GPID=""; return 1; }
     sleep 1
   done

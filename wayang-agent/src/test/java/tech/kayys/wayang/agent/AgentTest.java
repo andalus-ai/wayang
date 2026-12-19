@@ -44,6 +44,34 @@ class AgentTest {
     }
 
     @Test
+    void rejectsNonObjectToolConfiguration() {
+        assertThrows(AgentSpecException.class, () -> AgentSpecLoader.fromYaml("""
+                id: agent
+                model: m
+                tools:
+                  - name: lookup
+                    type: http
+                    config: "url=https://example.test"
+                """));
+        assertThrows(AgentSpecException.class, () -> AgentSpecLoader.fromYaml("""
+                id: agent
+                model: m
+                tools:
+                  - name: lookup
+                    type: http
+                    config: [url, https://example.test]
+                """));
+        assertThrows(AgentSpecException.class, () -> AgentSpecLoader.fromYaml("""
+                id: agent
+                model: m
+                tools:
+                  - name: lookup
+                    type: http
+                    config: {1: invalid-key}
+                """));
+    }
+
+    @Test
     void safeYamlRefusesObjectConstruction() {
         assertThrows(AgentSpecException.class,
                 () -> AgentSpecLoader.fromYaml("id: !!java.io.File [\"/etc/passwd\"]\nmodel: m"));
