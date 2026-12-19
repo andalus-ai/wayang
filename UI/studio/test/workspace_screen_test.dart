@@ -4,7 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:wayang_studio/features/api/api_client.dart';
 import 'package:wds/wds.dart';
 import 'package:wayang_studio/features/studio/wayang_repository.dart';
-import 'package:wayang_studio/features/release/services/release_service.dart';
 import 'package:wayang_studio/features/release/models/import_export.dart';
 import 'package:wayang_studio/features/release/models/template_info.dart';
 import 'package:wayang_studio/features/release/models/release_form.dart';
@@ -120,12 +119,12 @@ void main() {
     await tester.tap(find.text('Billing').last);
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Plan release'));
+    await tester.tap(find.text('Preview release'));
     await tester.pumpAndSettle();
     expect(repo.plans, 1);
-    expect(find.text('Download'), findsOneWidget);
+    expect(find.text('Download your release'), findsOneWidget);
 
-    await tester.enterText(_field('version'), '2.0.0');
+    await tester.enterText(_field('Version'), '2.0.0');
     await tester.pumpAndSettle();
     expect(find.text('Download'), findsNothing,
         reason: 'the old plan no longer describes the form');
