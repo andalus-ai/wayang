@@ -181,3 +181,26 @@ This is a proposed layout, not a claim that these files exist. Generate Java/Dar
 8. Roll out additively; only remove legacy fields or formats through an explicit API/protocol version and migration window.
 
 No build or test is claimed by this architecture document. Track implementation and evidence in [ROADMAP.md](ROADMAP.md), and keep the current API contract in [API.md](API.md) accurate.
+
+
+## 11. Verified implementation inventory (2026-12-19)
+
+The current default-branch source has the following concrete behavior. This section records observed implementation, not the target design above.
+
+- **Core:** `wayang-api-core/.../ApiException.java` exposes the legacy `ApiException.Code` enum, where each value carries an HTTP status. The exception carries a message and a list of string details. Existing constructors, factories and enum values are compatibility-sensitive.
+- **REST:** `wayang-api-rest/.../ApiExceptionMapper.java` maps that exception to the legacy `{code,message,details}` body and uses the code's HTTP status.
+- **gRPC:** `WayangGrpcService` independently maps each `ApiException.Code` to a gRPC status. Some invalid-JSON paths create gRPC status exceptions directly rather than a Wayang semantic error.
+- **WebSocket:** `WsSession` replies with `{id,ok,error}`, where `error` is currently a plain string. Its generic exception fallback includes the exception message in a client-visible frame. Replace that fallback with a safe generic message and protected diagnostics before expanding the protocol.
+- **Flutter:** `UI/studio/lib/features/api/api_client.dart` parses only `code`, `message` and `details`. It also creates client-origin `TIMEOUT` and `UNREACHABLE` errors. These must remain distinguishable from server catalog codes. Existing API-client and hint tests establish legacy behavior that must stay green.
+- **Management client:** `ManagementApiException` has its own code/status model and derives retryability from HTTP status. It is a separate client boundary and should not become a second canonical server catalog.
+
+### Compatibility and remediation decisions
+
+1. Do not remove or rename `ApiException.Code`, its constructors, its factories, or the existing legacy REST fields as part of the first WEM increment.
+2. Introduce the semantic WEM identity and metadata in transport-neutral core; map it to REST, gRPC and WebSocket at their boundaries.
+3. Keep transport status mapping independent per transport. HTTP status is not the canonical error identity.
+4. Change WebSocket's unexpected-exception fallback to a sanitized message before adding structured WEM error data.
+5. Treat Flutter timeout/network failures as client-origin errors and parse both legacy and WEM server payloads.
+6. Add focused REST, gRPC, WebSocket and Flutter compatibility tests before changing emitted contracts.
+
+The source inventory is partial: this pass inspected the core exception, REST mapper, gRPC service, WebSocket session, Flutter API client/tests and management-client exception. It did not yet trace every domain exception or every Gamelan/Andalus/connector adapter. No application source changes or build/test execution are claimed by this audit.
