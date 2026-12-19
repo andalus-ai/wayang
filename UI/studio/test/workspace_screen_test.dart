@@ -125,7 +125,7 @@ void main() {
     expect(repo.plans, 1);
     expect(find.text('Download your release'), findsOneWidget);
 
-    await tester.enterText(_field('version'), '2.0.0');
+    await tester.enterText(_field('Version'), '2.0.0');
     await tester.pumpAndSettle();
     expect(find.text('Download'), findsNothing,
         reason: 'the old plan no longer describes the form');
