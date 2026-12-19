@@ -802,3 +802,14 @@ Added `tech.kayys.wayang.api.error` in `wayang-api-core`:
 The adapter's generic `CORE` and `SYST` identities are a compatibility bridge, not the final domain catalog. `CORE` covers legacy not-found/conflict failures without domain context; `SYST` covers system/infrastructure failures. Their allocations must be reconciled with the canonical machine-readable registry before broader production use. No REST, gRPC, WebSocket or Flutter wire contract has changed. Maven tests have not been executed here; this commit is not a claim of compile or test success.
 
 **Next:** establish the canonical registry/schema and validation rules, then add transport projections without changing legacy output by default.
+
+
+### WPF-004E6G — Active coordinator cancellation integration
+
+- Added a thread-safe `CancellationSignal` contract and a source-compatible coordinator overload accepting the signal and bounded cancellation policy.
+- Coordinator protocol reads now poll cancellation while awaiting a frame instead of relying on thread interruption to unblock an arbitrary stream.
+- Cancellation stops the pending read wait, sends a correlated CANCEL frame, and escalates through cooperative wait, graceful termination request and whole-sandbox kill.
+- Cancelled attempts close the output receiver and discard staging; failures to confirm termination or cleanup are surfaced for quarantine. No receipts are returned.
+- Added a blocked-read cancellation test asserting CANCEL correlation, forced whole-sandbox kill and staging cleanup.
+- Cancellation is observed at protocol-frame boundaries; an already-running host-side sink callback is not preempted. Keep such operations bounded.
+- No local Maven result or CI success is claimed. Production process/container integration and adversarial backend race tests remain open; provider execution remains disabled.
