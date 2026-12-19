@@ -99,11 +99,18 @@ if [ -n "$TOKEN0" ] && [ "$TOKEN" != "$TOKEN0" ]; then
 fi
 echo "  OBSERVED: same ticket and token as before the crash: ${TOKEN0:+yes}${TOKEN0:-n/a}"
 # With a durable registry the ticket is listed as soon as the release is up, but with redispatch the node has to run again before the task can be
-# completed, so an early completion is answered 404 for a while. Retry until it is accepted and say how long that took.
+# completed, so an early completion is answered 409 (Retry-After) for a while. Retry until it is accepted and say how long that took.
+# A ticket that the files kept is never "unknown": while its node is being restored the answer is 409 with Retry-After, afterwards 2xx. A 404 or a 5xx
+# on any attempt means the restore window is broken (the 409 itself is not forced: the node is often back before the first attempt).
 T1=$SECONDS; tries=0; codes=""
 while :; do
-  out=$(R -X POST "http://127.0.0.1:$RPORT/v1/tasks/$TOKEN/complete" -H 'content-type: application/json' -d '{}'); code=${out##*$'\n'}; tries=$((tries+1))
+  out=$(R -D "$WORK/complete.hdr" -X POST "http://127.0.0.1:$RPORT/v1/tasks/$TOKEN/complete" -H 'content-type: application/json' -d '{}'); code=${out##*$'\n'}; tries=$((tries+1))
   case " $codes " in *" $code "*) ;; *) codes="$codes $code";; esac
+  case "$code" in
+    2*) ;;
+    409) grep -qi '^retry-after: *[0-9]' "$WORK/complete.hdr" || fail "the restore answer (409) has no Retry-After header";;
+    *) fail "completing a ticket that survived the restart answered HTTP $code (expected 200, or 409 with Retry-After while its node is restored)";;
+  esac
   case "$code" in 2*) break;; esac
   [ $((SECONDS - T1)) -ge "${RECOVERY_WAIT:-150}" ] && break
   sleep 2
