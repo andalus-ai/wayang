@@ -215,3 +215,18 @@ The REST module now contains focused tests for the current legacy REST mapper co
 - `WayangGrpcService.status(ApiException)` is package-local static to permit direct tests in the same package; it is not a new public extension point.
 
 The WebSocket generic-exception fallback is also sanitized and has a regression test. These tests are committed but have not been run here. They record current compatibility behavior; they do not yet establish the target WEM envelope or complete cross-transport conformance.
+
+
+## 13. Transport-neutral core model (2026-12-19)
+
+The first additive core types now exist in `wayang-api-core` under `tech.kayys.wayang.api.error`:
+
+- `WemErrorCode` validates the stable identifier shape. Validation is not allocation; code ownership and immutable meaning remain governed by the registry.
+- `WemErrorCategory` and `WemErrorSeverity` are transport-independent classifications.
+- `WemError` captures code, category, severity, advisory retryability, localization message key, timestamp, optional trace/correlation IDs and a bounded list of field errors. It intentionally excludes HTTP/gRPC status, arbitrary detail strings and throwable/stack-trace data.
+- `WemFieldError` enforces bounded field and localization-key values.
+- `LegacyApiExceptionAdapter` is an additive bridge covering all current `ApiException.Code` values. It maps to safe localization keys and does not copy legacy message/details into the new model.
+
+The legacy adapter currently uses generic `SYST` identifiers where the old exception does not contain enough domain context. These IDs are provisional compatibility allocations and must be checked into the canonical registry before being treated as permanent public catalog entries. The old exception API and all transport payloads remain unchanged.
+
+`WemErrorModelTest` adds unit coverage for syntax validation, bounded immutable metadata, complete legacy enum mapping and advisory retry metadata. Tests have been committed but not executed in this environment. Registry generation, transport serialization, localization resources and Flutter parsing remain future work.
