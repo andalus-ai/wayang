@@ -802,3 +802,16 @@ Added `tech.kayys.wayang.api.error` in `wayang-api-core`:
 The adapter's generic `CORE` and `SYST` identities are a compatibility bridge, not the final domain catalog. `CORE` covers legacy not-found/conflict failures without domain context; `SYST` covers system/infrastructure failures. Their allocations must be reconciled with the canonical machine-readable registry before broader production use. No REST, gRPC, WebSocket or Flutter wire contract has changed. Maven tests have not been executed here; this commit is not a claim of compile or test success.
 
 **Next:** establish the canonical registry/schema and validation rules, then add transport projections without changing legacy output by default.
+
+### Agent Builder — per-invocation tool authorization
+
+The direct LLM tool loop and the approved-action connector path now expose and enforce a fail-closed `AgentToolInvocationAuthorizer` boundary. OAuth-backed tools without an explicit operation/connection binding are refused. Explicitly-bound tools are refused unless the authorizer is installed and trusted tenant/project context is present. For authorized OAuth calls, the runtime resolves the access token using the connection id returned by the authorizer rather than the tool-authored token reference.
+
+**This is a security gate, not a completed production authorization integration.** The REST host still needs to supply a concrete authorizer that re-resolves the exact operation/version and project connection, checks provider and granted scopes, applies operation-level policy, and propagates the agent's trusted project context into both direct and approved-action execution. Until that wiring and its contract tests exist, OAuth/bound tool calls remain blocked.
+
+- [x] Define a transport-neutral per-invocation authorization SPI.
+- [x] Gate direct LLM tool calls and approved-action calls before connector invocation.
+- [x] Resolve OAuth access tokens only after authorization and from the authorized connection id.
+- [ ] Wire the REST runtime to a live operation catalog, project-connection resolver and explicit access policy.
+- [ ] Propagate trusted agent project ownership to direct and approved-action invocations; never accept it from model arguments or pending-call payloads.
+- [ ] Add integration tests for operation-version mismatch, deleted/revoked connection, provider mismatch, insufficient scopes, policy denial, and connection rebinding between calls.
