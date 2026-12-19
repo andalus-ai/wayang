@@ -242,3 +242,18 @@ Run python3 tools/wem/validate_registry.py to validate the registry using only t
 The JSON Schema describes the structural contract for tooling. The validator enforces cross-field rules that ordinary JSON Schema constraints cannot conveniently guarantee here. Neither the schema nor the validator can independently prove that a code's historical meaning was not changed in a later commit: reviewers must treat existing meanings as immutable and require a new identifier for changed semantics. Retired identifiers remain present and reserved. Registry v1 does not yet generate Java/Dart constants or localization files; those remain a follow-up increment.
 
 The defaultHttpStatus and defaultRetryable fields are defaults for boundary guidance, not universal transport behavior or authorization to retry. Extension publishers cannot allocate WYG identifiers.
+
+## Registry-driven Java and Dart catalogs
+
+The canonical registry now generates two committed metadata projections:
+
+- Java: `wayang-api-core/.../error/WemErrorCatalog.java`
+- Flutter: `UI/studio/lib/features/api/generated/wem_error_catalog.g.dart`
+
+Run `python3 tools/wem/generate_catalogs.py` after editing the registry. The generator first invokes the registry validator, sorts codes deterministically, and writes both projections. Use `python3 tools/wem/generate_catalogs.py --check` to perform a non-mutating drift check. CI runs the validator and drift check before the Java build.
+
+The Java `LegacyApiExceptionAdapter` now selects the existing legacy-to-WEM code mapping and resolves category, severity, retryability and localization key from the generated catalog. This removes duplicated metadata from the adapter without changing its public method signatures or any REST, WebSocket, gRPC or Flutter wire format.
+
+The Flutter catalog is deliberately additive and is not yet wired into `WayangApiException` parsing or user-facing localization. Registry HTTP status and retryability remain advisory metadata, not a retry policy.
+
+**Verification status:** source and generated files were committed and inspected through GitHub. The generator, Maven tests, Flutter analyzer/tests and GitHub Actions have not been executed in this editing environment; do not treat the CI integration as a passing result.
