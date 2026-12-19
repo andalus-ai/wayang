@@ -197,7 +197,8 @@ public final class GeneratorSessionCoordinator {
             IOException failure = cause instanceof IOException io ? io
                     : new IOException("Generator protocol reader failed", cause);
             executionFailure = failure;
-            throw failure;
+            if (failure instanceof IOException io) throw io;
+            throw (RuntimeException) failure;
         } catch (IOException | InterruptedException | RuntimeException | Error failure) {
             executionFailure = failure;
             throw failure;

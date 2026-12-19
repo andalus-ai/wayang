@@ -18,6 +18,8 @@ class ReleaseCenterPanel extends StatelessWidget {
     required this.form,
     required this.onFormChanged,
     required this.onPlan,
+    required this.onDownload,
+    required this.downloading,
     required this.busy,
     required this.plan,
     required this.error,
@@ -30,6 +32,8 @@ class ReleaseCenterPanel extends StatelessWidget {
   final ReleaseForm form;
   final ValueChanged<ReleaseForm> onFormChanged;
   final VoidCallback onPlan;
+  final Future<void> Function() onDownload;
+  final bool downloading;
   final bool busy;
   final ReleasePlan? plan;
   final String? error;
@@ -417,9 +421,21 @@ class ReleaseCenterPanel extends StatelessWidget {
                     ?.copyWith(fontWeight: FontWeight.w700)),
             const SizedBox(height: 4),
             const Text(
-              'This preview has not published or deployed anything. Run the command below from a trusted shell to download the generated project. Your API token stays in the WAYANG_TOKEN environment variable.',
+              'The preview is ready. Download the generated ZIP directly, or use the command for an automated build pipeline. Downloading does not deploy or activate the application.',
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
+            WdsButton(
+              label: downloading ? 'Generating archive…' : 'Download release ZIP',
+              icon: Icons.download_outlined,
+              isLoading: downloading,
+              onPressed: busy || downloading ? null : onDownload,
+            ),
+            const SizedBox(height: 12),
+            Text('Automated download',
+                style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    )),
+            const SizedBox(height: 6),
             SelectableText(command,
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
                       fontFamily: 'monospace',

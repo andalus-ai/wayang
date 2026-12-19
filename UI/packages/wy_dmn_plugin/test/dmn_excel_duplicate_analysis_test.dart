@@ -75,6 +75,28 @@ void main() {
     expect(analysis.skippedCount(includeDuplicates: true), 0);
   });
 
+  test('reanalysis after editing a row uses its new expressions', () {
+    final edited = const DmnRule(
+      id: 'workbook-row',
+      inputEntries: ['< 18'],
+      outputEntries: ['"minor"'],
+      annotation: 'original note',
+    )
+        .withInputEntry(0, '>= 18')
+        .withOutputEntry(0, '"adult"')
+        .copyWith(annotation: 'corrected note');
+
+    final analysis = DmnExcelDuplicateAnalysis.analyze(
+      existingTable: table,
+      importedRules: [edited],
+    );
+
+    expect(edited.id, 'workbook-row');
+    expect(analysis.duplicateCount, 1);
+    expect(analysis.duplicates.single.matchesExisting, isTrue);
+    expect(analysis.duplicates.single.existingRuleIds, ['existing-a']);
+  });
+
   test('annotation and generated IDs do not affect duplicate identity', () {
     final analysis = DmnExcelDuplicateAnalysis.analyze(
       existingTable: table,
