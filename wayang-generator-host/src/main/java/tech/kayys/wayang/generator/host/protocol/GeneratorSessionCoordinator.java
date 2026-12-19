@@ -101,6 +101,7 @@ public final class GeneratorSessionCoordinator {
         AtomicReference<IOException> diagnosticFailure = new AtomicReference<>();
         Thread diagnosticDrainer = null;
         boolean success = false;
+        Throwable executionFailure = null;
         List<OutputReceipt> receipts = new ArrayList<>();
         try {
             diagnosticDrainer = startDiagnosticDrainer(session, request.requiredPolicy().maxDiagnosticBytes(),
@@ -185,31 +186,49 @@ public final class GeneratorSessionCoordinator {
             success = true;
             return new Result(receipts, request.diagnosticGuard().droppedCount());
         } catch (TimeoutException timeout) {
-            throw new IOException("Generator worker deadline exceeded", timeout);
+            IOException failure = new IOException("Generator worker deadline exceeded", timeout);
+            executionFailure = failure;
+            throw failure;
         } catch (ExecutionException execution) {
             Throwable cause = execution.getCause();
-            if (cause instanceof IOException io) throw io;
-            if (cause instanceof RuntimeException runtime) throw runtime;
-            throw new IOException("Generator protocol reader failed", cause);
+            IOException failure = cause instanceof IOException io ? io
+                    : cause instanceof RuntimeException runtime ? runtime
+                    : new IOException("Generator protocol reader failed", cause);
+            executionFailure = failure;
+            throw failure;
+        } catch (IOException | InterruptedException | RuntimeException | Error failure) {
+            executionFailure = failure;
+            throw failure;
         } finally {
             reader.shutdownNow();
             request.outputReceiver().close();
+            IOException cleanupFailure = null;
             if (!success) {
                 try {
                     session.kill();
-                } catch (IOException ignored) {
-                    // Preserve the primary failure; backend must separately report cleanup failure.
+                } catch (IOException killFailure) {
+                    cleanupFailure = new IOException("Failed to terminate the complete generator sandbox", killFailure);
                 }
                 try {
                     stagingOnFailure.close();
-                } catch (Exception ignored) {
-                    // The primary failure is preserved; host must quarantine on cleanup failure.
+                } catch (Exception stagingFailure) {
+                    IOException wrapped = new IOException(
+                            "Failed to discard generator staging; workspace must be quarantined", stagingFailure);
+                    if (cleanupFailure == null) cleanupFailure = wrapped;
+                    else cleanupFailure.addSuppressed(wrapped);
                 }
             }
             try {
                 session.close();
+            } catch (IOException closeFailure) {
+                if (cleanupFailure == null) cleanupFailure = closeFailure;
+                else cleanupFailure.addSuppressed(closeFailure);
             } finally {
                 if (diagnosticDrainer != null) diagnosticDrainer.interrupt();
+            }
+            if (cleanupFailure != null) {
+                if (executionFailure != null) executionFailure.addSuppressed(cleanupFailure);
+                else throw cleanupFailure;
             }
         }
     }
