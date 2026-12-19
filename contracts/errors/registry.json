@@ -1,0 +1,72 @@
+{
+  "registryVersion": 1,
+  "codeFormat": "WYG-{DOMAIN}-{NUMBER}",
+  "domains": {
+    "AUTH": { "description": "Authentication and authorization", "owner": "Wayang Identity" },
+    "AGNT": { "description": "Agent authoring and invocation", "owner": "Wayang Agent" },
+    "BPMN": { "description": "BPMN documents and process semantics", "owner": "Wayang Business Process" },
+    "CORE": { "description": "Cross-domain API failures without reliable legacy domain context", "owner": "Wayang API Core" },
+    "DMN": { "description": "DMN decisions and evaluation", "owner": "Wayang DMN" },
+    "EIP": { "description": "Enterprise integration patterns", "owner": "Wayang Integration" },
+    "INTE": { "description": "Integrations and connectors", "owner": "Wayang Connectors" },
+    "NODE": { "description": "Node and component configuration or execution", "owner": "Wayang Runtime" },
+    "PLUG": { "description": "Plugins and capability packs", "owner": "Wayang Extensions" },
+    "PROJ": { "description": "Projects and workspaces", "owner": "Wayang API Core" },
+    "PUBL": { "description": "Publishing and release creation", "owner": "Wayang Publish" },
+    "SYST": { "description": "Unexpected platform and infrastructure failures", "owner": "Wayang Platform" },
+    "USER": { "description": "User and account operations", "owner": "Wayang Identity" },
+    "VALD": { "description": "Shared validation failures", "owner": "Wayang Definition" },
+    "WFLO": { "description": "Workflow definitions and validation", "owner": "Wayang Definition" },
+    "FILE": { "description": "File and artifact handling", "owner": "Wayang Artifacts" },
+    "IMPO": { "description": "Import operations", "owner": "Wayang Import Export" },
+    "EXPO": { "description": "Export operations", "owner": "Wayang Import Export" },
+    "DEPL": { "description": "Deployment and runtime rollout", "owner": "Wayang Deployment" }
+  },
+  "codes": {
+    "WYG-VALD-001": {
+      "domain": "VALD", "meaning": "A request contains malformed or invalid input.", "category": "VALIDATION",
+      "defaultSeverity": "WARNING", "defaultRetryable": false, "defaultHttpStatus": 400,
+      "messageKey": "errors.legacy.badRequest", "owner": "Wayang API Core", "status": "ACTIVE", "legacyAdapter": true
+    },
+    "WYG-VALD-002": {
+      "domain": "VALD", "meaning": "A request failed semantic or field validation.", "category": "VALIDATION",
+      "defaultSeverity": "WARNING", "defaultRetryable": false, "defaultHttpStatus": 422,
+      "messageKey": "errors.legacy.validationFailed", "owner": "Wayang API Core", "status": "ACTIVE", "legacyAdapter": true
+    },
+    "WYG-AUTH-001": {
+      "domain": "AUTH", "meaning": "The request has no valid authenticated identity.", "category": "AUTHENTICATION",
+      "defaultSeverity": "WARNING", "defaultRetryable": false, "defaultHttpStatus": 401,
+      "messageKey": "errors.legacy.unauthorized", "owner": "Wayang API Core", "status": "ACTIVE", "legacyAdapter": true
+    },
+    "WYG-AUTH-002": {
+      "domain": "AUTH", "meaning": "The authenticated principal lacks the required permission.", "category": "AUTHORIZATION",
+      "defaultSeverity": "WARNING", "defaultRetryable": false, "defaultHttpStatus": 403,
+      "messageKey": "errors.legacy.forbidden", "owner": "Wayang API Core", "status": "ACTIVE", "legacyAdapter": true
+    },
+    "WYG-CORE-001": {
+      "domain": "CORE", "meaning": "A requested resource could not be found; legacy context does not identify its domain.", "category": "NOT_FOUND",
+      "defaultSeverity": "INFO", "defaultRetryable": false, "defaultHttpStatus": 404,
+      "messageKey": "errors.legacy.notFound", "owner": "Wayang API Core", "status": "ACTIVE", "legacyAdapter": true
+    },
+    "WYG-CORE-002": {
+      "domain": "CORE", "meaning": "An operation conflicts with current state; legacy context does not identify its domain.", "category": "CONFLICT",
+      "defaultSeverity": "WARNING", "defaultRetryable": false, "defaultHttpStatus": 409,
+      "messageKey": "errors.legacy.conflict", "owner": "Wayang API Core", "status": "ACTIVE", "legacyAdapter": true
+    },
+    "WYG-SYST-003": {
+      "domain": "SYST", "meaning": "The request was rate limited and may be retried under policy.", "category": "INFRASTRUCTURE",
+      "defaultSeverity": "WARNING", "defaultRetryable": true, "defaultHttpStatus": 429,
+      "messageKey": "errors.legacy.tooManyRequests", "owner": "Wayang API Core", "status": "ACTIVE", "legacyAdapter": true
+    },
+    "WYG-SYST-004": {
+      "domain": "SYST", "meaning": "A required platform dependency is temporarily unavailable.", "category": "INFRASTRUCTURE",
+      "defaultSeverity": "ERROR", "defaultRetryable": true, "defaultHttpStatus": 503,
+      "messageKey": "errors.legacy.unavailable", "owner": "Wayang API Core", "status": "ACTIVE", "legacyAdapter": true
+    },
+    "WYG-SYST-005": {
+      "domain": "SYST", "meaning": "An unexpected internal platform failure occurred.", "category": "INTERNAL",
+      "defaultSeverity": "ERROR", "defaultRetryable": false, "defaultHttpStatus": 500,
+      "messageKey": "errors.legacy.internal", "owner": "Wayang API Core", "status": "ACTIVE", "legacyAdapter": true
+    }
+  }
+}
