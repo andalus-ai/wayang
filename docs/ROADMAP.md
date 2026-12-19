@@ -684,6 +684,18 @@ The `standalone` profile embeds Gamelan in the release JVM ([deployment modes](a
 - Added `GeneratorLifecycleStateMachine` with distinct GENERATED, VALIDATING and VALIDATED states; invalid validation fails closed, output transfer IDs are single-use, and attempt correlation is checked.
 - Added `SandboxCancellationController`: correlated CANCEL frame, bounded cooperative wait, graceful whole-sandbox termination request, bounded second wait, then whole-sandbox kill.
 - Added tests for validation gating, invalid validation, transfer/correlation failures, cooperative cancellation and forced escalation.
-- **Not yet implemented:** integration into `GeneratorSessionCoordinator`, worker-side VALIDATE/VALIDATION_RESULT handling, cancellation during active reads/transfers, cancellation race tests against a real process/container adapter, and staging quarantine implementation.
-- The coordinator must not expose generation-only receipts as publishable/validated output. Production OS/container launcher remains a prerequisite for provider execution.
+- **Implemented in WPF-004E6E:** host coordinator now sends VALIDATE after generation COMPLETE, accepts only a correlated VALIDATION_RESULT, applies diagnostic redaction/limits, and returns success only after valid=true.
+- **Still open:** worker-side VALIDATE/VALIDATION_RESULT handling, cancellation during active reads/transfers, cancellation race tests against a real process/container adapter, and staging quarantine implementation.
+- Coordinator receipts remain staging-only; production OS/container launcher and worker/backend integration remain prerequisites for provider execution.
 - Maven/CI results are not claimed until the focused workflow reports for this branch.
+
+
+## Generator coordinator validation exchange (WPF-004E6E)
+
+- The host coordinator treats generation COMPLETE and source validation as separate protocol phases. After correlated COMPLETE, it sends a host-owned VALIDATE request for the selected target and waits for a VALIDATION_RESULT correlated to the same attempt UUID.
+- The validation request is bounded, defensively copied and supplied by trusted host orchestration; worker output cannot select validation policy or target.
+- Decode validation results through LifecyclePayloadCodec. Apply the existing diagnostic redaction/count/UTF-8 budget before forwarding validation messages.
+- Only a VALIDATION_RESULT with valid=true advances the host lifecycle state machine to VALIDATED. Invalid results, missing/wrong frame types, malformed payloads, correlation mismatches and deadline expiry fail the attempt and discard staging.
+- Coordinator Result is returned only after validation success and successful worker exit. Output receipts remain staging receipts; validation does not authorize project-tree writes or automatic apply.
+- The v1 worker must implement the VALIDATE / VALIDATION_RESULT exchange. Older generation-only workers fail closed after COMPLETE; do not silently treat generation completion as validation success.
+- This increment integrates the host exchange and fake-session tests only. It does not provide a production worker implementation, OS/container launcher, adversarial backend proof or provider execution enablement.

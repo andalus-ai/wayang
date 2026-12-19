@@ -27,7 +27,10 @@ class GeneratorSessionCoordinatorTest {
                         WorkerPayloadCodec.encodeOutputBegin(new WorkerPayloadCodec.OutputBegin("src/Main.java", "source.java"))),
                 frame(ProtocolFrameType.OUTPUT_CHUNK, transfer, "class Main {}".getBytes(java.nio.charset.StandardCharsets.UTF_8)),
                 frame(ProtocolFrameType.OUTPUT_END, transfer, new byte[0]),
-                frame(ProtocolFrameType.COMPLETE, attempt, new byte[0]));
+                frame(ProtocolFrameType.COMPLETE, attempt, new byte[0]),
+                frame(ProtocolFrameType.VALIDATION_RESULT, attempt,
+                        LifecyclePayloadCodec.encodeValidationResult(
+                                new LifecyclePayloadCodec.ValidationResult(true, List.of()))));
 
         SandboxPolicy policy = policy();
         FakeSession session = new FakeSession(frames, attestation(policy));
@@ -49,6 +52,7 @@ class GeneratorSessionCoordinatorTest {
         ByteArrayInputStream commands = new ByteArrayInputStream(session.written.toByteArray());
         assertEquals(ProtocolFrameType.PLAN, FrameCodec.read(commands, 1, 8192).type());
         assertEquals(ProtocolFrameType.GENERATE, FrameCodec.read(commands, 1, 8192).type());
+        assertEquals(ProtocolFrameType.VALIDATE, FrameCodec.read(commands, 1, 8192).type());
     }
 
     @Test
@@ -73,16 +77,19 @@ class GeneratorSessionCoordinatorTest {
     }
 
     @Test
-    void wrapsUnexpectedProtocolReaderRuntimeFailureAndCleansUp() throws Exception {
+    void invalidValidationDiscardsStagingAndNeverReturnsReceipts() throws Exception {
         UUID attempt = UUID.randomUUID();
+        byte[] frames = frames(
+                frame(ProtocolFrameType.HELLO, attempt,
+                        WorkerPayloadCodec.encodeHello(new WorkerPayloadCodec.Hello("tech.kayys.quarkus", "1.2.0"))),
+                frame(ProtocolFrameType.COMPLETE, attempt, new byte[0]),
+                frame(ProtocolFrameType.VALIDATION_RESULT, attempt,
+                        LifecyclePayloadCodec.encodeValidationResult(
+                                new LifecyclePayloadCodec.ValidationResult(false, List.of(
+                                        new LifecyclePayloadCodec.ValidationDiagnostic(
+                                                "error", "source.invalid", "Generated source is invalid"))))));
         SandboxPolicy policy = policy();
-        InputStream brokenInput = new InputStream() {
-            @Override
-            public int read() {
-                throw new IllegalStateException("simulated reader failure");
-            }
-        };
-        FakeSession session = new FakeSession(brokenInput, attestation(policy));
+        FakeSession session = new FakeSession(frames, attestation(policy));
         PlannedOutput planned = new PlannedOutput("src/Main.java", "source.java",
                 PlannedOutput.Ownership.GENERATED, PlannedOutput.Reconciliation.REPLACE_IF_UNCHANGED);
         BoundedOutputTransferReceiver receiver = new BoundedOutputTransferReceiver(
