@@ -96,7 +96,7 @@ class ReleaseCenterPanel extends StatelessWidget {
                     SizedBox(
                       width: width,
                       child: DropdownButtonFormField<String>(
-                        value: selectedProjectId,
+                        initialValue: selectedProjectId,
                         isExpanded: true,
                         decoration: const InputDecoration(
                           labelText: 'Project',
@@ -109,7 +109,7 @@ class ReleaseCenterPanel extends StatelessWidget {
                     SizedBox(
                       width: width,
                       child: DropdownButtonFormField<String>(
-                        value: form.target,
+                        initialValue: form.target,
                         isExpanded: true,
                         decoration: const InputDecoration(
                           labelText: 'Runtime target',
@@ -139,7 +139,7 @@ class ReleaseCenterPanel extends StatelessWidget {
             _stepHeader(context, '02', 'Configure the application'),
             const SizedBox(height: 10),
             DropdownButtonFormField<String>(
-              value: form.profile,
+              initialValue: form.profile,
               decoration: const InputDecoration(
                 labelText: 'Runtime profile',
                 helperText:
@@ -165,7 +165,7 @@ class ReleaseCenterPanel extends StatelessWidget {
                     : constraints.maxWidth >= 560
                         ? 2
                         : 1;
-                final gap = 12.0;
+                const gap = 12.0;
                 final width =
                     (constraints.maxWidth - gap * (count - 1)) / count;
                 return Wrap(
