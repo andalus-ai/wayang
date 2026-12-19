@@ -575,6 +575,17 @@ Preserve the audited boundaries:
 - Keep diagnostics sink callbacks bounded/non-blocking and do not pass raw exceptions, command lines, environment values, host paths or credentials to the UI/log sink.
 - The handshake and diagnostic guard are primitives, not a session runner. Do not claim deadline/cancellation orchestration, complete protocol execution, production sandbox isolation or provider execution until those paths are wired and verified end to end.
 
+## Generator session coordinator (WPF-004E6B)
+
+- A coordinator accepts only an already-launched `SandboxSession`; it must verify the effective isolation attestation against the exact host-required policy before sending data.
+- Correlate HELLO, DIAGNOSTIC, FAILURE and COMPLETE to the host attempt UUID. Correlate OUTPUT_BEGIN/CHUNK/END only to their transfer UUID. Never let a worker choose or change the host attempt.
+- Verify HELLO against the host-selected provider identity and compatibility rule before sending PLAN/GENERATE or entering RUNNING.
+- Send PLAN before GENERATE. Both are bounded, versioned host-owned payloads; opaque provider/model documents are size-limited and must never contain resolved secret values, host paths, arbitrary commands or inherited environment data.
+- Resolve worker output declarations through the immutable planner-derived catalog before passing the planner-owned declaration to the receiver.
+- Bound protocol reads by an overall deadline. The adapter must independently bound raw diagnostic bytes and implement whole-sandbox kill semantics; coordinator-level limits do not turn a fake or ordinary process into a sandbox.
+- On any unsuccessful attempt, close the output receiver, kill the complete sandbox and discard staging. Cleanup failure must be surfaced to a quarantine/operations boundary; never silently publish or reuse partial staging.
+- A successful coordinator result is only staging input for validation/preview/reconciliation. It does not write into a developer project tree or authorize automatic apply.
+- The current coordinator does not implement VALIDATE/CANCEL payloads, a production OS/container backend, structured stderr redaction or adversarial isolation proof. Do not enable provider execution based on fake-session tests.
 
 ## Agent Package publication host lifecycle
 
