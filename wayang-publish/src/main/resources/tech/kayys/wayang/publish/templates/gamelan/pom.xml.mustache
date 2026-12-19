@@ -61,6 +61,11 @@
             <groupId>io.smallrye.reactive</groupId>
             <artifactId>smallrye-mutiny-vertx-web-client</artifactId>
         </dependency>
+        <dependency>
+            <!-- the ObjectMapper bean the Gamelan SDK's gRPC mapper injects; Quarkus 4 no longer brings it in through other extensions -->
+            <groupId>io.quarkus</groupId>
+            <artifactId>quarkus-jackson</artifactId>
+        </dependency>
 {{#extraDeps}}
         <dependency>
             <groupId>tech.kayys.wayang</groupId>
