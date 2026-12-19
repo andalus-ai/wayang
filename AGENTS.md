@@ -597,3 +597,10 @@ Preserve the audited boundaries:
 - A generation COMPLETE must not be treated as validation success. Do not apply staged outputs until a separately correlated VALIDATION_RESULT is accepted by the host lifecycle state machine.
 - Cancellation must progress through bounded cooperative cancellation, graceful termination and whole-sandbox kill; on any unsuccessful path discard staging. If cleanup cannot be confirmed, quarantine the workspace and surface the cleanup failure.
 - Do not claim coordinator support for VALIDATE/CANCEL until state transitions, timeout handling, cancellation races and worker/backend integration tests exist. No provider execution is enabled by payload codec tests.
+## Agent Package publication host lifecycle
+
+- Keep publisher trust opt-in: without the operator trust file, do not resolve the publication datasource, initialize artifact storage, or create a heartbeat scheduler.
+- The REST host may compose the framework-neutral publication use case only when trusted publisher keys, a JDBC catalog datasource, and an explicit persistent artifact directory are configured.
+- The host owns the publication heartbeat scheduler and must stop it during shutdown; the publisher may cancel only its own task and must never shut down the host scheduler.
+- Test disabled startup, missing prerequisites, successful composition, and scheduler shutdown independently of database integration tests.
+- Do not expose publication over HTTP until an authenticated, bounded upload contract and storage/catalog failure behavior are reviewed. Do not enable automatic artifact GC as part of publication wiring.

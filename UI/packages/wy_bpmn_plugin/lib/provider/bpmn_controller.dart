@@ -684,6 +684,24 @@ class BpmnController extends StateNotifier<BpmnEditorState> {
     }
   }
 
+  /// Reserves the editor against saves/publishes while a host-owned
+  /// lifecycle mutation (such as deleting this draft) is in flight.
+  ///
+  /// The host must pair a successful begin with [endLifecycleOperation] in a
+  /// finally block. This prevents an editor write from recreating a resource
+  /// after the host has deleted it.
+  bool beginLifecycleOperation() {
+    if (_disposed || state.saving) return false;
+    state = state.copyWith(saving: true, clearError: true);
+    return true;
+  }
+
+  /// Releases a reservation created by [beginLifecycleOperation].
+  void endLifecycleOperation() {
+    if (_disposed) return;
+    state = state.copyWith(saving: false);
+  }
+
   Future<bool> save() async {
     if (_disposed || state.saving) return false;
     final generation = ++_saveGeneration;
@@ -749,13 +767,22 @@ class BpmnController extends StateNotifier<BpmnEditorState> {
   /// Rename is the only in-place lifecycle operation: it preserves the current
   /// selection and undo history while marking the returned server revision clean.
   void acceptSavedDiagram(BpmnDiagram diagram) {
+    // A lifecycle save (currently rename) replaces the editor snapshot. Any
+    // validation/save completion started against the previous snapshot must
+    // not update this editor state after the replacement.
+    _validationGeneration++;
+    _saveGeneration++;
     _savedContentKey = _contentKey(diagram);
     state = state.copyWith(
       diagram: diagram,
       dirty: false,
       saving: false,
+      validating: false,
       clearError: true,
     );
+    // Revalidate the accepted snapshot rather than leaving the previous
+    // snapshot's in-flight validation to determine when the editor unblocks.
+    unawaited(validate());
   }
 
   /// BPMN 2.0 XML of the *saved* process, produced by the server's exporter.
