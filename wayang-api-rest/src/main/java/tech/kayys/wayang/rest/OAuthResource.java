@@ -20,6 +20,7 @@ import io.smallrye.common.annotation.Blocking;
 import tech.kayys.wayang.api.ApiException;
 import tech.kayys.wayang.api.oauth.OAuthConnection;
 import tech.kayys.wayang.api.oauth.OAuthService;
+import tech.kayys.wayang.api.project.ProjectStore;
 
 /**
  * Connected accounts. Management is authenticated ({@code /api/v1/oauth}); the provider redirect
@@ -31,6 +32,8 @@ public class OAuthResource {
 
     @Inject
     OAuthConfig config;
+    @Inject
+    ProjectStore projects;
     @Inject
     Principals principals;
 
@@ -72,6 +75,8 @@ public class OAuthResource {
     @Path("api/v1/oauth/connections/{id}")
     public Response delete(@PathParam("id") String id) {
         svc().delete(principals.current(), id);
+        config.projectConnections(projects).ifPresent(s ->
+                s.deleteConnectionReferences(principals.current().tenantId(), id));
         return Response.noContent().build();
     }
 

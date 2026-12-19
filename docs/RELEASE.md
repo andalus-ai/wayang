@@ -16,8 +16,7 @@ Wayang still does not grow a second workflow engine: a release embeds the same n
 `POST /api/v1/projects/{id}/release/plan` says what a release would contain; `POST /api/v1/projects/{id}/release` downloads it as a
 zip (a Maven project). Body (all optional): `target` (`SERVICE` default | `STANDALONE` | `GAMELAN`), `engine` (`EMBEDDED` default for GAMELAN | `REMOTE`), `gamelanVersion`/`quarkusVersion` (GAMELAN only), `groupId`, `artifactId` (default from the
 project name), `version`, `package`, `port`, `profile`. The plan also returns the exact component IDs selected by the profile. All options are validated. Needs the same permission as
-exporting the project. The Studio's Workspace screen has a *Release* card that shows the plan and the download command (it never
-puts your token in the text).
+exporting the project. Studio's Workspace release center previews the plan, downloads the generated ZIP directly through the authenticated API, and offers a token-safe shell command for automation. The direct download displays the release ID, SHA-256 digest and any returned signature/key ID. Downloading does not deploy or activate the application.
 
 The input is the project's workspace bundle (see `docs/WORKSPACE.md`) built in *release mode*:
 

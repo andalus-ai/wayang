@@ -51,6 +51,7 @@ the repository-root AGENTS.md and [UI workspace guide](../README.md) as well.
 - Keep definition references, external capability/infrastructure references, and component artifact edges visibly distinct. A connector type or external knowledge-base name is not proof that its service is deployed.
 - Show stable identifiers and reference types/paths where useful, but never render tool config, prompt bodies, secret values, or raw connector credentials from graph metadata.
 - A release plan is based on published definitions only. Explain that the graph describes the release closure, not unused Studio editors or every external runtime service.
+- Direct archive downloads must use the authenticated publisher endpoint and preserve its release ID, SHA-256 and signature/key-ID headers. Never put bearer tokens in generated shell commands, logs, filenames or UI text. A successful download is not deployment or activation; do not imply otherwise.
 
 ## Verification
 
