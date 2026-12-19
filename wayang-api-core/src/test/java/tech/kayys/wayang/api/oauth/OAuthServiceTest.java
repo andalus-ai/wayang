@@ -59,6 +59,7 @@ class OAuthServiceTest {
 
     private final Principal adminA = new Principal("a", "admin", Set.of(Role.ADMIN));
     private final Principal designerA = new Principal("a", "des", Set.of(Role.DESIGNER));
+    private final Principal viewerA = new Principal("a", "viewer", Set.of(Role.VIEWER));
     private final Principal adminB = new Principal("b", "admin-b", Set.of(Role.ADMIN));
     private HttpServer server;
     private final List<Map<String, String>> forms = new CopyOnWriteArrayList<>();
@@ -236,7 +237,7 @@ class OAuthServiceTest {
 
     @Test
     void eligibleConnectionsRequiresSecretListPermission() {
-        assertThrows(ApiException.class, () -> oauth.eligibleConnections(designerA, "google", GMAIL_READ));
+        assertThrows(ApiException.class, () -> oauth.eligibleConnections(viewerA, "google", GMAIL_READ));
     }
 
     @Test
