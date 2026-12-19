@@ -815,3 +815,16 @@ The adapter's generic `CORE` and `SYST` identities are a compatibility bridge, n
 - Added repository-wide AGENTS.md governance for allocation, immutable meanings, ownership, and validation.
 
 The validator is designed to enforce structural and cross-field invariants; it does not infer historical immutability from Git history. Meaning changes remain prohibited by registry governance and review: allocate a new code instead. Java/Dart generation, localization resource generation, and runtime registry consumption are not implemented yet. CI has been updated but has not run in this environment; no validator or build pass is claimed until Actions executes.
+
+### Agent Builder — per-invocation tool authorization
+
+The direct LLM tool loop and the approved-action connector path now expose and enforce a fail-closed `AgentToolInvocationAuthorizer` boundary. OAuth-backed tools without an explicit operation/connection binding are refused. Explicitly-bound tools are refused unless the authorizer is installed and trusted tenant/project context is present. For authorized OAuth calls, the runtime resolves the access token using the connection id returned by the authorizer rather than the tool-authored token reference.
+
+**This is a security gate, not a completed production authorization integration.** The REST host still needs to supply a concrete authorizer that re-resolves the exact operation/version and project connection, checks provider and granted scopes, applies operation-level policy, and propagates the agent's trusted project context into both direct and approved-action execution. Until that wiring and its contract tests exist, OAuth/bound tool calls remain blocked.
+
+- [x] Define a transport-neutral per-invocation authorization SPI.
+- [x] Gate direct LLM tool calls and approved-action calls before connector invocation.
+- [x] Resolve OAuth access tokens only after authorization and from the authorized connection id.
+- [ ] Wire the REST runtime to a live operation catalog, project-connection resolver and explicit access policy.
+- [ ] Propagate trusted agent project ownership to direct and approved-action invocations; never accept it from model arguments or pending-call payloads.
+- [ ] Add integration tests for operation-version mismatch, deleted/revoked connection, provider mismatch, insufficient scopes, policy denial, and connection rebinding between calls.
