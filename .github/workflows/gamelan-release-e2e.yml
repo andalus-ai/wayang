@@ -53,6 +53,16 @@ jobs:
       - name: "Embedded engine, native waits (WAYANG_WAIT_DURABILITY=native; the node must not run again)"
         if: always()
         run: WAIT_MODE=native .github/scripts/e2e-gamelan-embedded.sh target/release-smoke/gamelan-embedded
+      - name: "Diagnose: does the packaged standalone runtime (built with -Premote-grpc) contain the gRPC server, and what does it configure"
+        if: always()
+        continue-on-error: true
+        run: |
+          Q=deps/gamelan/runtime/gamelan-runtime-standalone/target/quarkus-app
+          echo "--- grpc jars in lib/main"; ls "$Q/lib/main" | grep -i "grpc" | head -20 || true
+          echo "--- grpc lines in the standalone's application.properties"
+          for j in "$Q"/lib/main/*gamelan-runtime-standalone*.jar "$Q"/app/*.jar; do [ -f "$j" ] && unzip -p "$j" application.properties 2>/dev/null | grep -i "grpc" ; done | head -20 || true
+          echo "--- quarkus-app-dependencies.txt grpc entries"; grep -i grpc "$Q/quarkus-app-dependencies.txt" | head -10 || true
+          echo "--- bootstrap"; ls "$Q" "$Q/quarkus" 2>/dev/null | head -20
       - name: "Remote release next to Gamelan standalone (opt-in gRPC server)"
         if: always()
         run: .github/scripts/e2e-gamelan-release.sh deps/gamelan/runtime/gamelan-runtime-standalone/target/quarkus-app target/release-smoke/gamelan-plain
