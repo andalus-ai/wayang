@@ -164,7 +164,8 @@ public class WayangBeans {
     WayangApi api(DefinitionStore store, ProjectStore projects, RunEngine engine, WaitRegistry waits, EventBus bus,
             Clock clock, OAuthConfig oauth, ConnectorsConfig connectors) {
         var extensions = Extensions.load(Profile.fromEnvironment());
-        var operations = ToolOperationCatalog.build(connectors.all().keySet(), java.util.List.of(), extensions);
+        var registeredConnectors = extensions.mergeConnectors(connectors.all()).keySet();
+        var operations = ToolOperationCatalog.build(registeredConnectors, java.util.List.of(), extensions);
         var connectionResolver = oauth.projectConnections(projects)
                 .<AgentToolBindingValidator.ConnectionResolver>map(ProjectConnectionBindingResolver::from)
                 .orElse((tenantId, projectId, reference) -> java.util.Optional.empty());
