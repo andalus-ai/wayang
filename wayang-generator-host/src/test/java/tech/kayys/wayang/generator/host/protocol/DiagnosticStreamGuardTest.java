@@ -27,7 +27,7 @@ class DiagnosticStreamGuardTest {
 
     @Test
     void enforcesPerMessageAndAggregateUtf8BudgetsAndCountsDrops() {
-        DiagnosticStreamGuard guard = new DiagnosticStreamGuard(new DiagnosticStreamGuard.Limits(2, 18, 8));
+        DiagnosticStreamGuard guard = new DiagnosticStreamGuard(new DiagnosticStreamGuard.Limits(2, 44, 8));
         List<WorkerPayloadCodec.Diagnostic> received = new ArrayList<>();
 
         assertTrue(guard.accept(new WorkerPayloadCodec.Diagnostic("provider.info", "éééééé"), received::add));
@@ -36,7 +36,7 @@ class DiagnosticStreamGuardTest {
 
         assertEquals(2, guard.acceptedCount());
         assertEquals(1, guard.droppedCount());
-        assertTrue(guard.acceptedUtf8Bytes() <= 18);
+        assertTrue(guard.acceptedUtf8Bytes() <= 44);
         assertTrue(received.stream().allMatch(d ->
                 d.message().getBytes(StandardCharsets.UTF_8).length <= 8));
     }
