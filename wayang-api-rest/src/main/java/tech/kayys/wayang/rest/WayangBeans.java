@@ -24,6 +24,11 @@ import tech.kayys.wayang.api.run.AgentRuntimes;
 import tech.kayys.wayang.api.run.ReferenceRunEngine;
 import tech.kayys.wayang.api.run.RunEngine;
 import tech.kayys.wayang.api.WayangApi;
+import tech.kayys.wayang.api.AgentToolBindingPublicationCheck;
+import tech.kayys.wayang.runtime.AgentToolBindingValidator;
+import tech.kayys.wayang.runtime.Extensions;
+import tech.kayys.wayang.runtime.Profile;
+import tech.kayys.wayang.runtime.ToolOperationCatalog;
 import tech.kayys.wayang.runtime.WaitRegistry;
 import tech.kayys.wayang.store.jdbc.JdbcDefinitionStore;
 import tech.kayys.wayang.store.jdbc.JdbcProjectStore;
@@ -157,8 +162,35 @@ public class WayangBeans {
     @Produces
     @ApplicationScoped
     WayangApi api(DefinitionStore store, ProjectStore projects, RunEngine engine, WaitRegistry waits, EventBus bus,
-            Clock clock) {
-        return new WayangApi(store, projects, engine, waits, bus, clock);
+            Clock clock, OAuthConfig oauth, ConnectorsConfig connectors) {
+        var extensions = Extensions.load(Profile.fromEnvironment());
+        var registeredConnectors = extensions.mergeConnectors(connectors.all()).keySet();
+        var operations = ToolOperationCatalog.build(registeredConnectors, java.util.List.of(), extensions);
+        var connectionResolver = oauth.projectConnections(projects)
+                .<AgentToolBindingValidator.ConnectionResolver>map(ProjectConnectionBindingResolver::from)
+                .orElse((tenantId, projectId, reference) -> java.util.Optional.empty());
+        AgentToolBindingPublicationCheck bindingCheck = (principal, projectId, agent) -> {
+            boolean needsBindingCheck = agent.tools().stream().anyMatch(tool -> tool.config().containsKey("binding")
+                    || tech.kayys.wayang.runtime.OAuthProviderBindings.providerFor(tool.type()).isPresent());
+            if (!needsBindingCheck) return java.util.List.of();
+            if (projectId == null || projectId.isBlank()) {
+                return java.util.List.of("OAuth-backed or explicitly-bound tools require the agent definition to belong to a project");
+            }
+            if (!principal.can(tech.kayys.wayang.api.Permission.SECRET_LIST, projectId)) {
+                return java.util.List.of("Publishing bound tools requires SECRET_LIST permission on project '" + projectId + "'");
+            }
+            try {
+                return AgentToolBindingValidator.validate(agent,
+                        new AgentToolBindingValidator.PublishContext(principal.tenantId(), projectId),
+                        operations, connectionResolver).stream()
+                        .map(v -> "Tool '" + v.toolName() + "' [" + v.code() + "]: " + v.message())
+                        .toList();
+            } catch (RuntimeException failure) {
+                return java.util.List.of("Agent tool binding validation is unavailable; publication was blocked");
+            }
+        };
+        return new WayangApi(store, projects, engine, waits, bus, clock,
+                tech.kayys.wayang.api.definition.DefinitionTypeRegistry.load(), bindingCheck);
     }
 
     @Produces
