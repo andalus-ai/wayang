@@ -1,3 +1,5 @@
+import 'dart:ui' show Offset;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wy_bpmn_plugin/bpmn.dart';
 import 'package:wy_bpmn_plugin/provider/bpmn_controller.dart';
@@ -38,4 +40,98 @@ void main() {
     expect(c.state.diagram.node(a)!.x, 100);
     c.dispose();
   });
+  test('single-node drag records the pre-drag position as one undo step', () {
+    final c = BpmnController(FakeBpmnRepository(), '');
+    final id = c.addNode(BpmnElementType.userTask, 100, 100);
+
+    c.beginNodeDrag();
+    c.dragNode(id, 180, 140);
+    c.endDragNode(id, clearLane: true);
+
+    expect((c.state.diagram.node(id)!.x, c.state.diagram.node(id)!.y), (180, 140));
+    c.undo();
+    expect((c.state.diagram.node(id)!.x, c.state.diagram.node(id)!.y), (100, 100));
+    c.dispose();
+  });
+
+  test('a click without node movement does not add an undo checkpoint', () {
+    final c = BpmnController(FakeBpmnRepository(), '');
+    final id = c.addNode(BpmnElementType.userTask, 100, 100);
+
+    c.beginNodeDrag();
+    c.endDragNode(id, clearLane: true);
+    c.undo();
+
+    expect(c.state.diagram.node(id), isNull);
+    c.dispose();
+  });
+
+  test('a group drag without movement does not add an undo checkpoint', () {
+    final c = BpmnController(FakeBpmnRepository(), '');
+    final a = c.addNode(BpmnElementType.userTask, 100, 100);
+    final b = c.addNode(BpmnElementType.userTask, 300, 100);
+    final before = c.state.diagram;
+    final starts = {
+      a: const Offset(100, 100),
+      b: const Offset(300, 100),
+    };
+
+    c.dragGroup(starts, 0, 0);
+    c.endDragGroup(before);
+    c.undo();
+
+    expect(c.state.diagram.node(a), isNotNull);
+    expect(c.state.diagram.node(b), isNull);
+    c.dispose();
+  });
+
+  test('a changed group drag is recorded as one undo step', () {
+    final c = BpmnController(FakeBpmnRepository(), '');
+    final a = c.addNode(BpmnElementType.userTask, 100, 100);
+    final b = c.addNode(BpmnElementType.userTask, 300, 100);
+    final before = c.state.diagram;
+    final starts = {
+      a: const Offset(100, 100),
+      b: const Offset(300, 100),
+    };
+
+    c.dragGroup(starts, 40, 20);
+    c.endDragGroup(before);
+
+    expect(c.state.diagram.node(a)!.x, 140);
+    expect(c.state.diagram.node(b)!.x, 340);
+    c.undo();
+    expect(c.state.diagram.node(a)!.x, 100);
+    expect(c.state.diagram.node(b)!.x, 300);
+    c.dispose();
+  });
+
+  test('a note click without movement does not add an undo checkpoint', () {
+    final c = BpmnController(FakeBpmnRepository(), '');
+    final id = c.addNote(100, 100);
+
+    c.beginNoteDrag();
+    c.endNoteDrag(id);
+    c.undo();
+
+    expect(c.state.diagram.notes, isEmpty);
+    c.dispose();
+  });
+
+  test('a changed note drag is recorded as one undo step', () {
+    final c = BpmnController(FakeBpmnRepository(), '');
+    final id = c.addNote(100, 100);
+
+    c.beginNoteDrag();
+    c.dragNote(id, 150, 130);
+    c.endNoteDrag(id);
+
+    expect(c.state.diagram.notes[id]!.x, 150);
+    expect(c.state.diagram.notes[id]!.y, 130);
+    c.undo();
+    expect(c.state.diagram.notes[id]!.x, 100);
+    expect(c.state.diagram.notes[id]!.y, 100);
+    c.dispose();
+  });
+
 }

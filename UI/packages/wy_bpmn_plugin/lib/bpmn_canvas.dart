@@ -403,6 +403,8 @@ class _BpmnCanvasState extends ConsumerState<BpmnCanvas> {
                                                   _noteDragFrom.dy,
                                             );
                                           },
+                                          onDragEnd: () =>
+                                              controller.endNoteDrag(note.id),
                                         ),
                                       ),
                                     for (final node in diagram.nodeList)
@@ -465,6 +467,7 @@ class _BpmnCanvasState extends ConsumerState<BpmnCanvas> {
                                             } else {
                                               _groupStarts = null;
                                               _groupBefore = null;
+                                              controller.beginNodeDrag();
                                               controller.selectNode(node.id);
                                             }
                                           },
@@ -1825,6 +1828,7 @@ class _NoteCard extends StatelessWidget {
     required this.onMenu,
     required this.onDragStart,
     required this.onDrag,
+    required this.onDragEnd,
   });
 
   final BpmnNote note;
@@ -1832,6 +1836,7 @@ class _NoteCard extends StatelessWidget {
   final void Function(Offset globalPosition) onMenu;
   final void Function(Offset globalPosition) onDragStart;
   final void Function(Offset globalPosition) onDrag;
+  final VoidCallback onDragEnd;
 
   @override
   Widget build(BuildContext context) {
@@ -1841,6 +1846,8 @@ class _NoteCard extends StatelessWidget {
       onSecondaryTapUp: (d) => onMenu(d.globalPosition),
       onPanStart: (d) => onDragStart(d.globalPosition),
       onPanUpdate: (d) => onDrag(d.globalPosition),
+      onPanEnd: (_) => onDragEnd(),
+      onPanCancel: onDragEnd,
       child: Container(
         padding: const EdgeInsets.all(10),
         decoration: BoxDecoration(

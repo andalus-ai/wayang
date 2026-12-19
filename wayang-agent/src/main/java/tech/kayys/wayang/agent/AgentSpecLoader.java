@@ -56,14 +56,28 @@ public final class AgentSpecLoader {
             }
             Map<String, Object> tmap = strKeys(tm);
             Object cfg = tmap.get("config");
-            tools.add(new AgentSpec.Tool(str(tmap.get("name")), str(tmap.get("type")), str(tmap.get("description")),
-                    cfg instanceof Map<?, ?> cm ? strKeys(cm) : Map.of()));
+            if (cfg != null && !(cfg instanceof Map<?, ?>)) {
+                throw new AgentSpecException("Tool '" + str(tmap.get("name")) + "': 'config' must be an object");
+            }
+            Map<String, Object> config = cfg instanceof Map<?, ?> cm ? objectKeys(cm, "tool config") : Map.of();
+            tools.add(new AgentSpec.Tool(str(tmap.get("name")), str(tmap.get("type")), str(tmap.get("description")), config));
         }
         Object opt = m.get("options");
         return new AgentSpec(str(m.get("id")), str(m.get("name")), str(m.get("model")), str(m.get("systemPrompt")),
                 str(m.get("inputTemplate")), tools, intOr(m.get("maxSteps"), 10), intOr(m.get("timeoutSeconds"), 120),
                 strings(m.get("requireApproval")), strings(m.get("outputKeys")),
                 opt instanceof Map<?, ?> om ? strKeys(om) : Map.of());
+    }
+
+    private static Map<String, Object> objectKeys(Map<?, ?> m, String field) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        m.forEach((k, v) -> {
+            if (!(k instanceof String key)) {
+                throw new AgentSpecException("Keys in " + field + " must be strings");
+            }
+            out.put(key, v);
+        });
+        return out;
     }
 
     private static Map<String, Object> strKeys(Map<?, ?> m) {
