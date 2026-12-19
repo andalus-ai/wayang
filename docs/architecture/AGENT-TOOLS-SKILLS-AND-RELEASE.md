@@ -276,7 +276,7 @@ This registry is a project ownership/reference layer, not an OAuth credential st
 
 The REST/application layer provides `ProjectConnectionBindingResolver`, an adapter from `ProjectConnectionService` to the runtime validator's `ConnectionResolver` contract. It maps only the registry's live, connected metadata projection into the validator snapshot. This keeps `wayang-runtime` independent of OAuth persistence and API implementation types. The adapter does not grant invocation access or make the validator run automatically.
 
-The remaining integration work is to call `AgentToolBindingValidator.requireValid` from the actual agent definition publication boundary, then re-resolve the same project alias and re-authorize the exact operation at invocation time.
+The agent definition publication boundary now invokes a publish-time binding check before freezing an AGENT draft into an immutable version. The REST composition root supplies the deployment's enabled operation descriptors and project-connection resolver. OAuth-backed or explicitly-bound tools fail closed when the definition has no project, the publisher lacks project `SECRET_LIST`, the operation/version is unavailable, or the live project connection is missing, disconnected, provider-incompatible or under-scoped. Embedded `WayangApi` deployments that do not supply this integration also fail closed for OAuth-backed and explicitly-bound tools. The remaining security boundary is invocation-time authorization: re-resolve the same project alias and re-authorize the exact operation immediately before each tool call.
 
 ### Operation descriptor SPI boundary (implemented foundation)
 
