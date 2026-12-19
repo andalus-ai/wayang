@@ -18,6 +18,7 @@ M7.7.4 shares rejected-credential suppression across heartbeat, inventory, and c
 - A 401/403 rejection records only a SHA-256 fingerprint of the credential used; the bearer is never retained by the guard.
 - All three scheduled operations stop sending requests with that rejected credential.
 - Observing a different stored credential clears the rejection and permits the next scheduled attempt, without restarting the runtime.
+- `RuntimeManagementCredentialRotationRecoveryTest` verifies that replacing the persisted credential is observed by the existing store/guard instances and that the guard retains only a SHA-256 fingerprint.
 - The guard is process-local; clustered deployments still require coordinated credential storage and command ownership.
 
 ## Enablement
