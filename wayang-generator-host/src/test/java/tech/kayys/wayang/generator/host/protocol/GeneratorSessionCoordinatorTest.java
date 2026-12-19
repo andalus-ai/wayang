@@ -27,7 +27,10 @@ class GeneratorSessionCoordinatorTest {
                         WorkerPayloadCodec.encodeOutputBegin(new WorkerPayloadCodec.OutputBegin("src/Main.java", "source.java"))),
                 frame(ProtocolFrameType.OUTPUT_CHUNK, transfer, "class Main {}".getBytes(java.nio.charset.StandardCharsets.UTF_8)),
                 frame(ProtocolFrameType.OUTPUT_END, transfer, new byte[0]),
-                frame(ProtocolFrameType.COMPLETE, attempt, new byte[0]));
+                frame(ProtocolFrameType.COMPLETE, attempt, new byte[0]),
+                frame(ProtocolFrameType.VALIDATION_RESULT, attempt,
+                        LifecyclePayloadCodec.encodeValidationResult(
+                                new LifecyclePayloadCodec.ValidationResult(true, List.of()))));
 
         SandboxPolicy policy = policy();
         FakeSession session = new FakeSession(frames, attestation(policy));
@@ -49,6 +52,7 @@ class GeneratorSessionCoordinatorTest {
         ByteArrayInputStream commands = new ByteArrayInputStream(session.written.toByteArray());
         assertEquals(ProtocolFrameType.PLAN, FrameCodec.read(commands, 1, 8192).type());
         assertEquals(ProtocolFrameType.GENERATE, FrameCodec.read(commands, 1, 8192).type());
+        assertEquals(ProtocolFrameType.VALIDATE, FrameCodec.read(commands, 1, 8192).type());
     }
 
     @Test
