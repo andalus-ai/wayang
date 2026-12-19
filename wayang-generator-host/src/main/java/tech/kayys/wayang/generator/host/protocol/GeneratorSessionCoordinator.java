@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -97,9 +98,24 @@ public final class GeneratorSessionCoordinator {
 
     public Result execute(SandboxSession session, Request request, AutoCloseable stagingOnFailure)
             throws IOException, InterruptedException {
+        return execute(session, request, stagingOnFailure, CancellationSignal.none(),
+                new SandboxCancellationController.Policy(Duration.ZERO, Duration.ZERO));
+    }
+
+    /**
+     * Executes one attempt while observing a host-owned cancellation signal. The signal is
+     * polled while a frame read is pending; cancellation escalates through the sandbox
+     * controller, which is responsible for confirming whole-sandbox termination.
+     */
+    public Result execute(SandboxSession session, Request request, AutoCloseable stagingOnFailure,
+                          CancellationSignal cancellation,
+                          SandboxCancellationController.Policy cancellationPolicy)
+            throws IOException, InterruptedException {
         Objects.requireNonNull(session, "session");
         Objects.requireNonNull(request, "request");
         Objects.requireNonNull(stagingOnFailure, "stagingOnFailure");
+        Objects.requireNonNull(cancellation, "cancellation");
+        Objects.requireNonNull(cancellationPolicy, "cancellationPolicy");
         long budgetNanos;
         try {
             budgetNanos = request.deadline().toNanos();
@@ -131,7 +147,7 @@ public final class GeneratorSessionCoordinator {
             ProtocolStateMachine state = new ProtocolStateMachine();
             GeneratorLifecycleStateMachine lifecycle = new GeneratorLifecycleStateMachine();
 
-            ProtocolFrame helloFrame = readFrame(reader, protocolOutput, request, deadlineNanos);
+            ProtocolFrame helloFrame = readFrame(reader, protocolOutput, request, deadlineNanos, cancellation);
             requireAttemptCorrelation(helloFrame, request.attemptId());
             if (helloFrame.type() != ProtocolFrameType.HELLO) {
                 throw new IOException("Worker did not begin with HELLO");
@@ -247,9 +263,17 @@ public final class GeneratorSessionCoordinator {
             IOException cleanupFailure = null;
             if (!success) {
                 try {
-                    session.kill();
-                } catch (IOException killFailure) {
-                    cleanupFailure = new IOException("Failed to terminate the complete generator sandbox", killFailure);
+                    if (cancellation.isCancellationRequested()) {
+                        new SandboxCancellationController().cancel(session, request.protocolVersion(),
+                                request.maxFrameBytes(), request.attemptId(), "host.cancelled", cancellationPolicy);
+                    } else {
+                        session.kill();
+                    }
+                } catch (IOException | InterruptedException killFailure) {
+                    cleanupFailure = new IOException(
+                            "Failed to confirm whole-sandbox termination after unsuccessful generator attempt",
+                            killFailure);
+                    if (killFailure instanceof InterruptedException) Thread.currentThread().interrupt();
                 }
                 try {
                     stagingOnFailure.close();
@@ -276,16 +300,30 @@ public final class GeneratorSessionCoordinator {
     }
 
     private static ProtocolFrame readFrame(ExecutorService reader, InputStream input, Request request,
-                                           long deadlineNanos)
+                                           long deadlineNanos, CancellationSignal cancellation)
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
-        long remaining = remainingNanos(deadlineNanos);
+        if (cancellation.isCancellationRequested()) {
+            throw new CancellationException("Generator attempt cancelled by host");
+        }
         Future<ProtocolFrame> future = reader.submit(
                 () -> FrameCodec.read(input, request.protocolVersion(), request.maxFrameBytes()));
         try {
-            return future.get(remaining, TimeUnit.NANOSECONDS);
-        } catch (TimeoutException timeout) {
+            while (true) {
+                if (cancellation.isCancellationRequested()) {
+                    future.cancel(true);
+                    throw new CancellationException("Generator attempt cancelled by host");
+                }
+                long remaining = remainingNanos(deadlineNanos);
+                try {
+                    return future.get(Math.min(remaining, TimeUnit.MILLISECONDS.toNanos(25)),
+                            TimeUnit.NANOSECONDS);
+                } catch (TimeoutException pollTimeout) {
+                    if (remainingNanos(deadlineNanos) <= 0) throw pollTimeout;
+                }
+            }
+        } catch (TimeoutException | InterruptedException | ExecutionException | CancellationException failure) {
             future.cancel(true);
-            throw timeout;
+            throw failure;
         }
     }
 
