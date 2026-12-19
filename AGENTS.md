@@ -564,3 +564,13 @@ Preserve the audited boundaries:
 - DIAGNOSTIC and FAILURE messages are untrusted content. Apply bounded streaming, redaction and safe structured logging before surfacing them. The current codec does not itself sanitize text.
 - Payload v1 is an explicit binary contract, not JSON. Add fields only under a deliberately versioned schema change; v1 must reject trailing bytes.
 - PLAN/GENERATE/VALIDATE/CANCEL host-to-worker payload contracts and a session coordinator remain separate work. Do not claim a complete executable protocol or enable provider execution.
+
+
+## Generator worker handshake and diagnostics (WPF-004E6A)
+
+- Verify worker HELLO only against provider identity already selected by the trusted host and the API compatibility rule derived from the verified provider manifest. A worker claim must never select a package, publisher, trust root or compatibility policy.
+- Run the handshake verifier before advancing ProtocolStateMachine from AWAITING_HELLO. A mismatch or compatibility-evaluator failure is terminal and fails closed.
+- Treat DIAGNOSTIC and FAILURE text as untrusted. Apply credential redaction and per-record/aggregate UTF-8 byte and record-count limits before forwarding to logs or users.
+- Bound raw stderr bytes in the trusted sandbox adapter before decoding; a decoded-diagnostic guard is only a second line of defence and is not a raw stream pump.
+- Keep diagnostics sink callbacks bounded/non-blocking and do not pass raw exceptions, command lines, environment values, host paths or credentials to the UI/log sink.
+- The handshake and diagnostic guard are primitives, not a session runner. Do not claim deadline/cancellation orchestration, complete protocol execution, production sandbox isolation or provider execution until those paths are wired and verified end to end.
