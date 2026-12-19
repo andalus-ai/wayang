@@ -802,3 +802,16 @@ Added `tech.kayys.wayang.api.error` in `wayang-api-core`:
 The adapter's generic `CORE` and `SYST` identities are a compatibility bridge, not the final domain catalog. `CORE` covers legacy not-found/conflict failures without domain context; `SYST` covers system/infrastructure failures. Their allocations must be reconciled with the canonical machine-readable registry before broader production use. No REST, gRPC, WebSocket or Flutter wire contract has changed. Maven tests have not been executed here; this commit is not a claim of compile or test success.
 
 **Next:** establish the canonical registry/schema and validation rules, then add transport projections without changing legacy output by default.
+
+
+### WEM canonical registry — 2026-12-20
+
+**Status: registry v1, schema, dependency-free validator and CI hook committed.**
+
+- Added contracts/errors/registry.json as the canonical keyed registry for the nine provisional legacy-adapter codes and the initial domain ownership inventory, including CORE for domain-agnostic legacy errors.
+- Added contracts/errors/schema/error-registry.schema.json (JSON Schema draft 2020-12) describing registry structure, identifier formats, metadata bounds and allowed enum values.
+- Added tools/wem/validate_registry.py. It uses only Python's standard library and rejects duplicate JSON keys, malformed IDs, undeclared/mismatched domains, duplicate localization keys, invalid metadata and invalid replacement references.
+- Added the validator to .github/workflows/ci.yml before the Java build.
+- Added repository-wide AGENTS.md governance for allocation, immutable meanings, ownership, and validation.
+
+The validator is designed to enforce structural and cross-field invariants; it does not infer historical immutability from Git history. Meaning changes remain prohibited by registry governance and review: allocate a new code instead. Java/Dart generation, localization resource generation, and runtime registry consumption are not implemented yet. CI has been updated but has not run in this environment; no validator or build pass is claimed until Actions executes.
