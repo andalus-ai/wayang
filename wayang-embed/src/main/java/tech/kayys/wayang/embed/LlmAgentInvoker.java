@@ -19,6 +19,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import tech.kayys.wayang.agent.AgentInvoker;
+import tech.kayys.wayang.agent.AgentToolBinding;
+import tech.kayys.wayang.agent.AgentToolInvocationAuthorizer;
 import tech.kayys.wayang.agent.AgentSpec;
 import tech.kayys.wayang.runtime.ConfigResolver;
 import tech.kayys.wayang.runtime.SecretResolver;
@@ -80,6 +82,7 @@ public final class LlmAgentInvoker implements AgentInvoker {
     private final Transport transport;
     private final TokenBudget budget;
     private final TokenBudget tenantBudget; // null: no per-tenant cap on this invoker
+    private final AgentToolInvocationAuthorizer invocationAuthorizer;
 
     public LlmAgentInvoker(Map<String, ServiceHandler.Connector> connectors, SecretResolver secrets, ConfigResolver config, Function<String, String> env) {
         this(connectors, secrets, config, env, jdkTransport());
@@ -94,6 +97,7 @@ public final class LlmAgentInvoker implements AgentInvoker {
         this.transport = transport;
         this.budget = TokenBudget.parse(env == null ? null : env.apply("WAYANG_LLM_DAILY_TOKENS"), java.time.Clock.systemUTC());
         this.tenantBudget = null;
+        this.invocationAuthorizer = null;
     }
 
     private LlmAgentInvoker(LlmAgentInvoker from, Map<String, ServiceHandler.Connector> connectors) {
@@ -104,6 +108,7 @@ public final class LlmAgentInvoker implements AgentInvoker {
         this.transport = from.transport;
         this.budget = from.budget; // the daily budget stays shared
         this.tenantBudget = from.tenantBudget;
+        this.invocationAuthorizer = from.invocationAuthorizer;
     }
 
     private LlmAgentInvoker(LlmAgentInvoker from, TokenBudget tenantBudget) {
@@ -114,6 +119,7 @@ public final class LlmAgentInvoker implements AgentInvoker {
         this.transport = from.transport;
         this.budget = from.budget;
         this.tenantBudget = tenantBudget;
+        this.invocationAuthorizer = from.invocationAuthorizer;
     }
 
     /** The same invoker that also checks and charges one tenant's daily budget (besides the shared one). */
@@ -132,6 +138,22 @@ public final class LlmAgentInvoker implements AgentInvoker {
     /** The release-wide daily token budget, for tests and status. */
     TokenBudget budget() {
         return budget;
+    }
+
+    /** Installs the live, per-call authorization boundary. Without it, bound/OAuth tools fail closed. */
+    public LlmAgentInvoker withInvocationAuthorizer(AgentToolInvocationAuthorizer authorizer) {
+        return new LlmAgentInvoker(this, tenantBudget, authorizer);
+    }
+
+    private LlmAgentInvoker(LlmAgentInvoker from, TokenBudget tenantBudget, AgentToolInvocationAuthorizer authorizer) {
+        this.connectors = from.connectors;
+        this.secrets = from.secrets;
+        this.config = from.config;
+        this.env = from.env;
+        this.transport = from.transport;
+        this.budget = from.budget;
+        this.tenantBudget = tenantBudget;
+        this.invocationAuthorizer = authorizer;
     }
 
     /** The secret names the models used by these specs need (none for providers that take no key). */
@@ -309,7 +331,7 @@ public final class LlmAgentInvoker implements AgentInvoker {
                             + "' was not called. Answer with what you have."));
                     continue;
                 }
-                results.add(runTool(spec, tools, c, secretValues, pending, tenant, agentRun));
+                results.add(runTool(spec, tools, c, secretValues, pending, tenant, agentRun, input.get("wayang.project") instanceof String p ? p : null));
             }
             if (anthropic) {
                 List<Object> blocks = new ArrayList<>();
@@ -444,7 +466,7 @@ public final class LlmAgentInvoker implements AgentInvoker {
     // ------------------------------------------------------------------ tools
 
     /** The text handed back to the model: the result, or the reason the call was not made. */
-    private String runTool(AgentSpec spec, Map<String, AgentSpec.Tool> tools, Call c, Set<String> secretValues, List<Map<String, Object>> pending, String tenant, String agentRun) {
+    private String runTool(AgentSpec spec, Map<String, AgentSpec.Tool> tools, Call c, Set<String> secretValues, List<Map<String, Object>> pending, String tenant, String agentRun, String projectId) {
         AgentSpec.Tool t = tools.get(c.name);
         if (t == null) {
             return cut("Error: no such tool '" + c.name + "'");
@@ -476,9 +498,37 @@ public final class LlmAgentInvoker implements AgentInvoker {
         }
         Set<String> used = new HashSet<>();
         try {
+            var binding = AgentToolBinding.from(t);
+            var oauthProvider = tech.kayys.wayang.runtime.OAuthProviderBindings.providerFor(t.type());
+            if (oauthProvider.isPresent() && binding.isEmpty()) {
+                return "Error: OAuth-backed tools require an explicit operation and project connection binding; the tool was not called";
+            }
+            AgentToolInvocationAuthorizer.AuthorizedConnection authorized = null;
+            if (binding.isPresent()) {
+                if (invocationAuthorizer == null || tenant == null || tenant.isBlank() || projectId == null || projectId.isBlank()) {
+                    return "Error: per-invocation authorization is not configured for this bound tool; the tool was not called";
+                }
+                AgentToolBinding b = binding.get();
+                authorized = invocationAuthorizer.authorize(new AgentToolInvocationAuthorizer.Request(
+                        tenant, projectId, spec.id(), t.name(), b.connectorType(), b.operationId(),
+                        b.operationVersion(), b.connectionRef(), c.args, false));
+                if (oauthProvider.isPresent() && !oauthProvider.get().equals(authorized.provider())) {
+                    return "Error: the authorized connection provider does not match the connector; the tool was not called";
+                }
+            }
+            Map<String, Object> unresolvedConfig = new LinkedHashMap<>(t.config());
+            if (authorized != null && oauthProvider.isPresent()) unresolvedConfig.remove("accessToken");
             @SuppressWarnings("unchecked")
-            Map<String, Object> cfg = (Map<String, Object>) resolve(t.config(), used);
+            Map<String, Object> cfg = (Map<String, Object>) resolve(unresolvedConfig, used);
             cfg.remove("parameters");
+            if (authorized != null && oauthProvider.isPresent()) {
+                String accessToken = secrets == null ? null : secrets.resolve(tenant, "oauth." + authorized.connectionId());
+                if (accessToken == null || accessToken.isBlank()) {
+                    return "Error: the authorized OAuth connection has no usable access token; the tool was not called";
+                }
+                used.add(accessToken);
+                cfg.put("accessToken", accessToken);
+            }
             cfg.remove(SubAgents.RUN_CONFIG); // whatever the author wrote
             if (tech.kayys.wayang.agent.SubAgentGraph.TOOL_TYPE.equals(t.type()) && agentRun != null) {
                 cfg.put(SubAgents.RUN_CONFIG, agentRun); // which agent call this tool belongs to, set by the guard
