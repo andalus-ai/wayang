@@ -28,9 +28,9 @@ public record ReleaseOptions(Target target, String groupId, String artifactId, S
     }
 
     public static final String DEFAULT_GAMELAN_VERSION = "0.1.1";
-    public static final String DEFAULT_QUARKUS_VERSION = "3.32.2";
-    /** Gamelan's own runtime is built on Quarkus 4 and Java 25, so an embedded engine needs the same. */
-    public static final String DEFAULT_EMBEDDED_QUARKUS_VERSION = "4.0.1";
+    public static final String DEFAULT_QUARKUS_VERSION = "4.0.1";
+    /** Gamelan's own runtime is built on Quarkus 4 and Java 25, so an embedded engine needs the same (and a remote release is generated for it too). */
+    public static final String DEFAULT_EMBEDDED_QUARKUS_VERSION = DEFAULT_QUARKUS_VERSION;
 
     /**
      * Without an explicit engine: {@code REMOTE}. This programmatic constructor keeps its old meaning; the option map entry point
