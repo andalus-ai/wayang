@@ -248,6 +248,8 @@ class OAuthServiceTest {
         status = 400;
         assertNull(oauth.resolve("a", "oauth.work"));
         assertEquals(OAuthConnection.Status.REVOKED, oauth.list(adminA).get(0).status());
+        assertTrue(oauth.eligibleConnections(adminA, "google", GMAIL_READ).isEmpty(),
+                "revoked connections are not eligible for operation discovery");
         int n = forms.size();
         answer = null;
         status = 200;
