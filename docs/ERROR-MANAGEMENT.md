@@ -231,3 +231,14 @@ The first additive core types now exist in `wayang-api-core` under `tech.kayys.w
 The legacy adapter uses `CORE` identifiers for generic not-found/conflict cases where the old exception does not contain enough domain context, and `SYST` for system/infrastructure cases. These IDs are provisional compatibility allocations and must be checked into the canonical registry before being treated as permanent public catalog entries. The old exception API and all transport payloads remain unchanged.
 
 `WemErrorModelTest` adds unit coverage for syntax validation, bounded immutable metadata, complete legacy enum mapping and advisory retry metadata. Tests have been committed but not executed in this environment. Registry generation, transport serialization, localization resources and Flutter parsing remain future work.
+
+
+## 14. Canonical registry v1
+
+The canonical machine-readable registry is now contracts/errors/registry.json, governed by contracts/errors/schema/error-registry.schema.json. Registry v1 records the nine provisional identifiers used by LegacyApiExceptionAdapter, plus the initial domain ownership inventory. Codes are object keys so their identity is explicit and JSON duplicate keys can be rejected by the validator.
+
+Run python3 tools/wem/validate_registry.py to validate the registry using only the Python standard library. The validator rejects duplicate JSON object keys, malformed code syntax, mismatched or undeclared domains, invalid category/severity/status values, duplicate localization keys, invalid status/retry metadata and malformed deprecation replacements. The same command is now part of the Java CI job.
+
+The JSON Schema describes the structural contract for tooling. The validator enforces cross-field rules that ordinary JSON Schema constraints cannot conveniently guarantee here. Neither the schema nor the validator can independently prove that a code's historical meaning was not changed in a later commit: reviewers must treat existing meanings as immutable and require a new identifier for changed semantics. Retired identifiers remain present and reserved. Registry v1 does not yet generate Java/Dart constants or localization files; those remain a follow-up increment.
+
+The defaultHttpStatus and defaultRetryable fields are defaults for boundary guidance, not universal transport behavior or authorization to retry. Extension publishers cannot allocate WYG identifiers.
