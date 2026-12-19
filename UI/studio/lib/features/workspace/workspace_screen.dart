@@ -1,5 +1,8 @@
 import 'dart:convert';
 
+import 'package:cross_file/cross_file.dart';
+import 'package:file_selector/file_selector.dart';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -131,6 +134,90 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
           _plan = null;
           _planError = errText(e);
         });
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _downloadRelease() async {
+    final id = _exportProject;
+    final plan = _plan;
+    if (id == null || plan == null) return;
+
+    setState(() {
+      _busy = true;
+      _planError = null;
+    });
+    try {
+      final archive =
+          await ref.read(repositoryProvider).downloadRelease(id, _release);
+      if (archive.bytes.isEmpty) {
+        throw const FormatException('The publisher returned an empty release archive.');
+      }
+      if (!mounted) return;
+
+      final location = await getSaveLocation(
+        suggestedName: plan.zipName,
+        acceptedTypeGroups: const [
+          XTypeGroup(label: 'ZIP archive', extensions: ['zip']),
+        ],
+      );
+      if (location == null || !mounted) return;
+
+      await XFile.fromData(
+        archive.bytes,
+        mimeType: 'application/zip',
+        name: plan.zipName,
+      ).saveTo(location.path);
+      if (!mounted) return;
+
+      final sha256 = archive.header('x-wayang-release-sha256');
+      final signature = archive.header('x-wayang-release-signature-ed25519') ??
+          archive.header('x-wayang-release-signature');
+      final keyId = archive.header('x-wayang-release-key-id');
+      final verification = signature == null
+          ? 'No release signature was returned by the server.'
+          : 'Signature included${keyId == null ? '' : ' (key $keyId)'}. Verify it before deployment.';
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Release archive saved'),
+          content: SizedBox(
+            width: 520,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(location.path),
+                const SizedBox(height: 12),
+                if (sha256 != null) ...[
+                  const Text('SHA-256',
+                      style: TextStyle(fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 4),
+                  SelectableText(sha256,
+                      style: const TextStyle(fontFamily: 'monospace')),
+                  const SizedBox(height: 12),
+                ],
+                Text(verification),
+                const SizedBox(height: 8),
+                const Text(
+                  'Downloading does not deploy or activate the application. Verify the archive and configure its runtime secrets before deployment.',
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Close'),
+            ),
+          ],
+        ),
+      );
+    } catch (e) {
+      if (mounted) {
+        setState(() => _planError = errText(e));
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -725,6 +812,7 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
         _planError = null;
       }),
       onPlan: _planRelease,
+      onDownload: _downloadRelease,
       busy: _busy,
       plan: _plan,
       error: _planError,
