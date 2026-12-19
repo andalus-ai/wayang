@@ -375,6 +375,13 @@ class WayangRepository {
           'POST', '/api/v1/projects/$projectId/release/plan',
           body: form.toJson())));
 
+  /// Generates and downloads the release archive. The publisher remains the
+  /// authority for compilation, dependency resolution and signing.
+  Future<ApiBinaryResponse> downloadRelease(
+          String projectId, ReleaseForm form) =>
+      _api.postBytes('/api/v1/projects/$projectId/release',
+          body: form.toJson());
+
   /// Sends feedback (rating, comment, bug, idea or error report); any signed-in user may. Returns `{id}`.
   Future<Map<String, dynamic>> sendFeedback(
           Map<String, dynamic> request) async =>

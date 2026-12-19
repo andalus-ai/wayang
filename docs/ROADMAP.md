@@ -576,6 +576,7 @@ See [Agent Package Artifact Repository](architecture/AGENT-PACKAGE-ARTIFACT-REPO
 - [x] Store archive bytes before committing the durable release record.
 - [x] Add tenant/project-authorized download by release ID; retired releases cannot be downloaded.
 - [x] Preserve Ed25519 signature and key ID headers on download.
+- [ ] Studio direct archive delivery: authenticated ZIP save, release ID/SHA-256/signature presentation, and download-state/error UX.
 - [ ] Add S3/object-storage backend and replicated storage.
 - [ ] Add archive owner accounting, orphan reconciliation, retention and garbage collection only after the complete ownership/atomic-claim design.
 

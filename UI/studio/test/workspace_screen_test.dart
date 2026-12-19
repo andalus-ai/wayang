@@ -123,6 +123,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(repo.plans, 1);
     expect(find.text('Download your release'), findsOneWidget);
+    expect(find.text('Download release ZIP'), findsOneWidget);
 
     await tester.enterText(_field('Version'), '2.0.0');
     await tester.pumpAndSettle();
