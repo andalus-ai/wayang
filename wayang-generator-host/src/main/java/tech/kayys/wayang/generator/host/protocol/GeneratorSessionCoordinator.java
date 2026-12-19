@@ -135,6 +135,7 @@ public final class GeneratorSessionCoordinator {
         boolean success = false;
         boolean sessionClosed = false;
         Throwable executionFailure = null;
+        GeneratorLifecycleStateMachine lifecycle = new GeneratorLifecycleStateMachine();
         List<OutputReceipt> receipts = new ArrayList<>();
         try {
             IsolationAttestation attestation = session.attestation();
@@ -145,7 +146,6 @@ public final class GeneratorSessionCoordinator {
             OutputStream protocolInput = session.protocolInput();
             InputStream protocolOutput = session.protocolOutput();
             ProtocolStateMachine state = new ProtocolStateMachine();
-            GeneratorLifecycleStateMachine lifecycle = new GeneratorLifecycleStateMachine();
 
             ProtocolFrame helloFrame = readFrame(reader, protocolOutput, request, deadlineNanos, cancellation);
             requireAttemptCorrelation(helloFrame, request.attemptId());
@@ -231,7 +231,7 @@ public final class GeneratorSessionCoordinator {
             lifecycle.validationCompleted(request.attemptId(), validation);
             lifecycle.requireValidated();
             long remaining = remainingNanos(deadlineNanos);
-            Optional<SandboxExit> exit = session.awaitTermination(Duration.ofNanos(remaining));
+            Optional<SandboxExit> exit = awaitTermination(session, deadlineNanos, cancellation);
             if (exit.isEmpty() || !exit.get().successful()) {
                 throw new IOException("Generator worker did not exit successfully before the deadline");
             }
@@ -264,8 +264,16 @@ public final class GeneratorSessionCoordinator {
             if (!success) {
                 try {
                     if (cancellation.isCancellationRequested()) {
+                        if (lifecycle.state() != GeneratorLifecycleStateMachine.State.FAILED
+                                && lifecycle.state() != GeneratorLifecycleStateMachine.State.VALIDATED
+                                && lifecycle.state() != GeneratorLifecycleStateMachine.State.TERMINATED) {
+                            lifecycle.requestCancellation();
+                        }
                         new SandboxCancellationController().cancel(session, request.protocolVersion(),
                                 request.maxFrameBytes(), request.attemptId(), "host.cancelled", cancellationPolicy);
+                        if (lifecycle.state() == GeneratorLifecycleStateMachine.State.CANCEL_REQUESTED) {
+                            lifecycle.terminated();
+                        }
                     } else {
                         session.kill();
                     }
@@ -324,6 +332,20 @@ public final class GeneratorSessionCoordinator {
         } catch (TimeoutException | InterruptedException | ExecutionException | CancellationException failure) {
             future.cancel(true);
             throw failure;
+        }
+    }
+
+    private static Optional<SandboxExit> awaitTermination(SandboxSession session, long deadlineNanos,
+                                                              CancellationSignal cancellation)
+            throws IOException, InterruptedException, TimeoutException {
+        while (true) {
+            if (cancellation.isCancellationRequested()) {
+                throw new CancellationException("Generator attempt cancelled by host");
+            }
+            long remaining = remainingNanos(deadlineNanos);
+            Optional<SandboxExit> exit = session.awaitTermination(Duration.ofNanos(
+                    Math.min(remaining, TimeUnit.MILLISECONDS.toNanos(25))));
+            if (exit.isPresent()) return exit;
         }
     }
 
