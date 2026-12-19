@@ -88,8 +88,27 @@ class _DecisionTableEditor extends ConsumerWidget {
             existingRuleCount: table.rules.length,
             validation: validation,
             duplicateAnalysis: duplicateAnalysis,
+            existingTable: table,
+            validateRules: (editedRules) {
+              final editedCandidate = table.copyWith(
+                rules: [...table.rules, ...editedRules],
+              );
+              return ref
+                  .read(dmnRepositoryPortProvider)
+                  .validateTable(editedCandidate);
+            },
           ),
         );
+        if (selection != null &&
+            context.mounted &&
+            !identical(controller.state.table, table)) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('The decision table changed during import. Please retry.'),
+            ),
+          );
+          return;
+        }
         if (selection != null && context.mounted && selection.rules.isNotEmpty) {
           controller.appendRules(selection.rules);
           final skipped = selection.skippedDuplicateCount;

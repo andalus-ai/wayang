@@ -20,8 +20,13 @@ The DMN plugin provides XLSX rule-grid interchange through
 Call `rulesFromExcel(bytes, table, newId)` to obtain a previewable
 `DmnExcelImport`. The codec does not mutate the table or persist anything.
 The host UI should display the worksheet name, imported row count, ignored
-columns, and parse errors; then validate the proposed rules and ask for
-confirmation before appending them as one editor undo step.
+columns, and parse errors. The preview may allow users to correct input tests,
+output expressions, and notes before import. Any edit invalidates the previous
+validation result and recomputes duplicate analysis; the host must validate the exact
+edited candidate against the current decision table again before enabling
+confirmation. The preview must keep all workbook rows visible, surface row and
+table-level findings, and block append while validation is stale or contains
+errors.
 
 Call `rulesToExcel(table)` to produce XLSX bytes. Cells are emitted as explicit
 text values so FEEL expressions and formula-looking strings are preserved as
@@ -42,3 +47,7 @@ persistence.
 
 The host should preview and validate imported rules before calling the
 controller's `appendRules`, which records the entire import as one undo step.
+Workbook edits remain isolated in the preview until confirmation. Before
+appending, the host must also verify that the editor still holds the same table
+instance used to build and validate the candidate; if the table changed while
+the preview was open, discard the selection and ask the user to retry.
