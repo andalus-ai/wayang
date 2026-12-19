@@ -1847,6 +1847,7 @@ class _NoteCard extends StatelessWidget {
       onPanStart: (d) => onDragStart(d.globalPosition),
       onPanUpdate: (d) => onDrag(d.globalPosition),
       onPanEnd: (_) => onDragEnd(),
+      onPanCancel: onDragEnd,
       child: Container(
         padding: const EdgeInsets.all(10),
         decoration: BoxDecoration(
