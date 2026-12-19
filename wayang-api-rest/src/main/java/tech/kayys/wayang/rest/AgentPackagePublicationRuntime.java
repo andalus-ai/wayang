@@ -20,6 +20,7 @@ import tech.kayys.wayang.agent.AgentPackageArtifactVerifier;
 import tech.kayys.wayang.agent.AgentPackagePublicationService;
 import tech.kayys.wayang.agent.FileSystemAgentPackageArtifactStore;
 import tech.kayys.wayang.store.jdbc.JdbcAgentPackageArtifactCatalog;
+import tech.kayys.wayang.store.jdbc.JdbcSchema;
 
 /**
  * REST-host composition root for the optional Agent Package publication use case.
@@ -38,6 +39,9 @@ public class AgentPackagePublicationRuntime {
 
     @ConfigProperty(name = "wayang.agent-packages.artifact-directory")
     Optional<String> artifactDirectory;
+
+    @ConfigProperty(name = "wayang.jdbc.init-schema", defaultValue = "true")
+    boolean initializeSchema;
 
     private volatile Optional<AgentPackagePublicationService> publicationService = Optional.empty();
     private ScheduledExecutorService heartbeatScheduler;
@@ -58,6 +62,11 @@ public class AgentPackagePublicationRuntime {
             throw new IllegalStateException("wayang.agent-packages.artifact-directory must not be blank");
         }
 
+        DataSource dataSource = dataSources.get();
+        if (initializeSchema) {
+            JdbcSchema.apply(dataSource);
+        }
+
         ThreadFactory threadFactory = task -> {
             Thread thread = new Thread(task, "wayang-agent-package-publication-heartbeat");
             thread.setDaemon(true);
@@ -67,7 +76,7 @@ public class AgentPackagePublicationRuntime {
         try {
             var publisher = new AgentPackageArtifactPublisher(
                     new FileSystemAgentPackageArtifactStore(Path.of(configuredDirectory.strip())),
-                    new JdbcAgentPackageArtifactCatalog(dataSources.get()),
+                    new JdbcAgentPackageArtifactCatalog(dataSource),
                     AgentPackageArtifactPublisher.DEFAULT_RESERVATION_LEASE,
                     heartbeatScheduler);
             publicationService = Optional.of(new AgentPackagePublicationService(
