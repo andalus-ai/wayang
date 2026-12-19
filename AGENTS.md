@@ -604,3 +604,13 @@ Preserve the audited boundaries:
 - The host owns the publication heartbeat scheduler and must stop it during shutdown; the publisher may cancel only its own task and must never shut down the host scheduler.
 - Test disabled startup, missing prerequisites, successful composition, and scheduler shutdown independently of database integration tests.
 - Do not expose publication over HTTP until an authenticated, bounded upload contract and storage/catalog failure behavior are reviewed. Do not enable automatic artifact GC as part of publication wiring.
+
+
+## Generator lifecycle state and cancellation
+
+- Keep generation completion distinct from validation completion. A successful GENERATE/COMPLETE is not a validated source tree.
+- Use the host-owned lifecycle state machine to enforce HELLO, generation, output transfer, validation and cancellation ordering. Reject stale or mismatched attempt IDs and reused transfer IDs.
+- Treat worker validation results and diagnostic text as untrusted input; apply the established payload limits and diagnostic redaction before exposing messages.
+- Cancellation is cooperative first, never assumed. Follow it with bounded graceful termination and then whole-sandbox kill; only the sandbox adapter can confirm process/container termination.
+- On cancellation, timeout, invalid validation or protocol failure, discard staging. If cleanup cannot be confirmed, quarantine it and report the cleanup failure; never silently mark it safe.
+- Do not claim coordinator integration or provider execution from standalone lifecycle primitive tests. Require worker/backend integration and adversarial cancellation-race tests.

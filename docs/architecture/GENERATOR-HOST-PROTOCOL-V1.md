@@ -152,3 +152,28 @@ Current limits: VALIDATE and CANCEL frame payloads are not yet implemented; work
 All payloads carry an explicit version byte, bounded length-prefixed UTF-8 fields, and reject unsupported versions, malformed/truncated data, invalid identifiers, oversized documents and trailing bytes. Validation diagnostic severity is restricted to `info`, `warning` or `error`; a result marked valid cannot contain an error diagnostic. Validation request bytes are defensively copied.
 
 These are serialization contracts only. The existing `GeneratorSessionCoordinator` still treats generation `COMPLETE` as the end of its current worker conversation. It does not yet issue VALIDATE, consume VALIDATION_RESULT, or send CANCEL. The next lifecycle increment must introduce explicit generation-complete/validation state transitions and host cancellation signalling, then implement bounded cooperative-cancel → graceful termination → whole-sandbox kill escalation. Until that is done, callers must not interpret a generation-complete result as validated or apply staged output. Cleanup failure continues to require workspace quarantine. Provider execution remains disabled.
+
+
+## 11. Host lifecycle state and cancellation escalation (WPF-004E6D)
+
+`GeneratorLifecycleStateMachine` makes the generation and validation gates explicit:
+`AWAITING_HELLO → READY → GENERATING → GENERATED → VALIDATING → VALIDATED`.
+A failed validation enters `FAILED`; cancellation enters `CANCEL_REQUESTED` and can become
+`TERMINATED` only after the host observes sandbox termination. Output transfer IDs are
+single-use and an attempt cannot complete generation while an output transfer is active.
+Attempt correlation is checked for generation and validation completion. Only
+`requireValidated()` admits a validated lifecycle state.
+
+`SandboxCancellationController` implements bounded escalation against the entire
+`SandboxSession`: send a correlated CANCEL frame, wait the cooperative grace period,
+request graceful sandbox termination, wait the termination grace period, then invoke
+the adapter's whole-sandbox `kill()`. Grace periods are independently capped at 60 seconds.
+The controller never treats a CANCEL write or Java thread interruption as proof of
+termination; the sandbox adapter's termination observation/kill contract is authoritative.
+
+**Integration boundary:** these are host primitives, not yet wired into
+`GeneratorSessionCoordinator`. The existing coordinator still uses its generation-only
+state machine and does not send VALIDATE or accept VALIDATION_RESULT. Callers must not
+apply staging based on these new primitives until coordinator integration and end-to-end
+worker tests are complete. The worker-side protocol implementation and a production
+OS/container launcher remain outstanding.
