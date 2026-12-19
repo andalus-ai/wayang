@@ -28,6 +28,8 @@ jobs:
         run: python3 tools/wem/validate_registry.py
       - name: Check generated WEM catalogs
         run: python3 tools/wem/generate_catalogs.py --check
+      - name: Test WEM catalog generator
+        run: python3 -m unittest discover -s tools/wem -p 'test_*.py'
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
