@@ -80,12 +80,12 @@ void main() {
     final bytes = _workbookBytes((workbook) {
       final sheet = workbook['Rules'];
       sheet.appendRow([
-        const TextCellValue('Tier'),
-        const TextCellValue('Extra'),
+        TextCellValue('Tier'),
+        TextCellValue('Extra'),
       ]);
       sheet.appendRow([
-        const TextCellValue('"gold"'),
-        const TextCellValue('ignored'),
+        TextCellValue('"gold"'),
+        TextCellValue('ignored'),
       ]);
     });
     final result = rulesFromExcel(bytes, _table(), _newId);
@@ -98,14 +98,14 @@ void main() {
 
   test('inspection lists non-empty worksheets and their headers', () {
     final bytes = _workbookBytes((workbook) {
-      workbook['Read me'].appendRow([const TextCellValue('Overview')]);
+      workbook['Read me'].appendRow([TextCellValue('Overview')]);
       workbook['Rules'].appendRow([
-        const TextCellValue('Age'),
-        const TextCellValue('Tier'),
+        TextCellValue('Age'),
+        TextCellValue('Tier'),
       ]);
       workbook['Rules'].appendRow([
-        const TextCellValue('>= 18'),
-        const TextCellValue('"adult"'),
+        TextCellValue('>= 18'),
+        TextCellValue('"adult"'),
       ]);
     });
 
@@ -119,16 +119,16 @@ void main() {
 
   test('import can select a worksheet instead of the first non-empty sheet', () {
     final bytes = _workbookBytes((workbook) {
-      workbook['Overview'].appendRow([const TextCellValue('Not a decision table')]);
+      workbook['Overview'].appendRow([TextCellValue('Not a decision table')]);
       workbook['Rules'].appendRow([
-        const TextCellValue('Age'),
-        const TextCellValue('Country'),
-        const TextCellValue('Tier'),
+        TextCellValue('Age'),
+        TextCellValue('Country'),
+        TextCellValue('Tier'),
       ]);
       workbook['Rules'].appendRow([
-        const TextCellValue('>= 18'),
-        const TextCellValue('"ID"'),
-        const TextCellValue('"adult"'),
+        TextCellValue('>= 18'),
+        TextCellValue('"ID"'),
+        TextCellValue('"adult"'),
       ]);
     });
 
@@ -148,16 +148,16 @@ void main() {
   test('explicit column mapping supports renamed and reordered headers', () {
     final bytes = _workbookBytes((workbook) {
       workbook['Rules'].appendRow([
-        const TextCellValue('Market'),
-        const TextCellValue('Age band'),
-        const TextCellValue('Result'),
-        const TextCellValue('Comment'),
+        TextCellValue('Market'),
+        TextCellValue('Age band'),
+        TextCellValue('Result'),
+        TextCellValue('Comment'),
       ]);
       workbook['Rules'].appendRow([
-        const TextCellValue('"ID"'),
-        const TextCellValue('>= 18'),
-        const TextCellValue('"adult"'),
-        const TextCellValue('mapped note'),
+        TextCellValue('"ID"'),
+        TextCellValue('>= 18'),
+        TextCellValue('"adult"'),
+        TextCellValue('mapped note'),
       ]);
     });
 
@@ -181,12 +181,12 @@ void main() {
   test('invalid explicit mappings are rejected before rules are created', () {
     final bytes = _workbookBytes((workbook) {
       workbook['Rules'].appendRow([
-        const TextCellValue('A'),
-        const TextCellValue('B'),
+        TextCellValue('A'),
+        TextCellValue('B'),
       ]);
       workbook['Rules'].appendRow([
-        const TextCellValue('x'),
-        const TextCellValue('y'),
+        TextCellValue('x'),
+        TextCellValue('y'),
       ]);
     });
 
@@ -207,12 +207,12 @@ void main() {
   test('explicit empty mapping leaves every DMN column at its default', () {
     final bytes = _workbookBytes((workbook) {
       workbook['Rules'].appendRow([
-        const TextCellValue('Age'),
-        const TextCellValue('Tier'),
+        TextCellValue('Age'),
+        TextCellValue('Tier'),
       ]);
       workbook['Rules'].appendRow([
-        const TextCellValue('>= 18'),
-        const TextCellValue('"adult"'),
+        TextCellValue('>= 18'),
+        TextCellValue('"adult"'),
       ]);
     });
 
@@ -234,14 +234,14 @@ void main() {
   test('automatic mapping rejects duplicate matching headers', () {
     final bytes = _workbookBytes((workbook) {
       workbook['Rules'].appendRow([
-        const TextCellValue('Age'),
-        const TextCellValue('Age'),
-        const TextCellValue('Tier'),
+        TextCellValue('Age'),
+        TextCellValue('Age'),
+        TextCellValue('Tier'),
       ]);
       workbook['Rules'].appendRow([
-        const TextCellValue('> 18'),
-        const TextCellValue('< 65'),
-        const TextCellValue('"adult"'),
+        TextCellValue('> 18'),
+        TextCellValue('< 65'),
+        TextCellValue('"adult"'),
       ]);
     });
 
