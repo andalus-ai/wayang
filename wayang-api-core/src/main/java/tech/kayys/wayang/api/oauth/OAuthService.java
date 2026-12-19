@@ -20,6 +20,8 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
 
 import tech.kayys.wayang.runtime.OAuthTokenEndpoint;
+import tech.kayys.wayang.runtime.OAuthProviderBindings;
+import tech.kayys.wayang.runtime.ToolOperationDescriptor;
 import tech.kayys.wayang.runtime.SecretResolver;
 
 /**
@@ -120,6 +122,60 @@ public final class OAuthService implements SecretResolver {
     public List<OAuthConnection> list(Principal p) {
         need(p, Permission.SECRET_LIST);
         return store.list(p.tenantId());
+    }
+
+    /** A safe projection of a connected account that grants every requested provider scope. */
+    public record EligibleConnection(String id, String provider, List<String> grantedScopes) {
+        public EligibleConnection {
+            grantedScopes = List.copyOf(grantedScopes);
+        }
+    }
+
+    /**
+     * Returns only connections owned by the caller's tenant, in CONNECTED state, for the requested
+     * provider, and with every required scope. This is discovery metadata, not an invocation grant.
+     */
+    public List<EligibleConnection> eligibleConnections(Principal p, String provider, List<String> requiredScopes) {
+        need(p, Permission.SECRET_LIST);
+        Provider configured = providers.get(provider);
+        if (configured == null) {
+            throw ApiException.badRequest("Unknown provider '" + provider + "'");
+        }
+        if (requiredScopes == null || requiredScopes.isEmpty()) {
+            throw ApiException.badRequest("At least one required scope is needed");
+        }
+        java.util.LinkedHashSet<String> required = new java.util.LinkedHashSet<>();
+        for (String scope : requiredScopes) {
+            if (scope == null || scope.isBlank()) {
+                throw ApiException.badRequest("Required scopes must be non-blank");
+            }
+            String normalized = scope.trim();
+            if (!configured.allowedScopes().contains(normalized)) {
+                throw ApiException.badRequest("Scope not allowed for " + provider + ": " + normalized);
+            }
+            required.add(normalized);
+        }
+        return store.list(p.tenantId()).stream()
+                .filter(connection -> provider.equals(connection.provider()))
+                .filter(connection -> connection.status() == OAuthConnection.Status.CONNECTED)
+                .filter(connection -> connection.scopes().containsAll(required))
+                .map(connection -> new EligibleConnection(connection.id(), connection.provider(), connection.scopes()))
+                .sorted(java.util.Comparator.comparing(EligibleConnection::id))
+                .toList();
+    }
+
+    /**
+     * Resolves the OAuth provider from the connector type and filters connections using the exact
+     * scopes declared by this operation descriptor. The descriptor is metadata, not an invocation grant.
+     */
+    public List<EligibleConnection> eligibleConnections(Principal p, ToolOperationDescriptor operation) {
+        if (operation == null) {
+            throw ApiException.badRequest("Tool operation descriptor is required");
+        }
+        String provider = OAuthProviderBindings.providerFor(operation.connectorType())
+                .orElseThrow(() -> ApiException.badRequest(
+                        "No OAuth provider mapping for connector type '" + operation.connectorType() + "'"));
+        return eligibleConnections(p, provider, List.copyOf(operation.requiredScopes()));
     }
 
     public void delete(Principal p, String id) {
