@@ -26,11 +26,11 @@ def quoted(value):
 
 def render_java(registry):
     codes = sorted(registry["codes"].items())
-    constants = "\\n".join(
+    constants = "\n".join(
         f"    public static final String {code.replace('-', '_')} = {quoted(code)};"
         for code, _ in codes
     )
-    rows = ",\\n".join(
+    rows = ",\n".join(
         "            Map.entry(" + quoted(code) + ", new Definition("
         + quoted(code) + f", WemErrorCategory.{item['category']}, "
         + f"WemErrorSeverity.{item['defaultSeverity']}, {str(item['defaultRetryable']).lower()}, "
@@ -124,7 +124,7 @@ class WemErrorDefinition {
 
 abstract final class WemErrorCatalog {
   static const Map<String, WemErrorDefinition> definitions = {
-""" + "\\n".join(rows) + """
+""" + "\n".join(rows) + """
   };
 
   static WemErrorDefinition? find(String code) => definitions[code];
@@ -145,7 +145,7 @@ def main():
                 stale.append(path.relative_to(ROOT).as_posix())
         else:
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(expected, encoding="utf-8", newline="\\n")
+            path.write_text(expected, encoding="utf-8", newline="\n")
             print(f"Generated {path.relative_to(ROOT)}")
     if stale:
         print("Generated WEM catalogs are stale: " + ", ".join(stale), file=sys.stderr)
