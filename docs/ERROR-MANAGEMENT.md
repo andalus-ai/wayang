@@ -1,0 +1,206 @@
+# Wayang Error Management (WEM)
+
+**Status: agreed architecture / planned implementation.** This document defines the target contract. It is not evidence that the current backend or Flutter client already implements it. The current API guide still documents the legacy `{code,message,details}` response; migration must be additive or versioned and contract-tested.
+
+## 1. Goals
+
+WEM gives failures a stable identity across Java backend services, Flutter Studio, REST/WebSocket/gRPC transports, capability packs, plugins, generated runtimes and remote engine boundaries. It separates machine-readable identity from transport status, technical diagnostics and user-facing language.
+
+Non-goals: replacing Gamelan's durable run/retry lifecycle, replacing Andalus agent error semantics, introducing a second observability platform, or exposing internal exceptions to Studio users.
+
+## 2. Ownership boundaries
+
+| Area | Owner | Wayang responsibility |
+|---|---|---|
+| Workflow definitions, validation, compilation and publishing | Wayang | Define platform codes and map failures to user operations |
+| Durable run state, scheduling and retries | Gamelan | Preserve Gamelan source identity; add workflow/node context |
+| Agent execution | Andalus | Preserve agent source identity; add invocation context |
+| Connector / plugin operation | Connector or plugin | Validate and sanitize contributed definitions and error data |
+| User-facing messages and recovery UX | Wayang Studio | Localize and present errors contextually |
+
+Cross-engine adapters must preserve source identity. A wrapper may add its own code only when the wrapper itself fails; it must not erase a meaningful upstream code. Retry ownership remains with the engine/component that owns the operation and its side effects.
+
+## 3. Code format and governance
+
+Core Wayang codes use:
+
+```text
+WYG-{DOMAIN}-{NUMBER}
+```
+
+Examples: `WYG-WFLO-001`, `WYG-PLUG-002`, `WYG-PUBL-001`. Domain segments are uppercase stable abbreviations; numeric allocation is centrally managed and zero-padded. A code's meaning is immutable. Retired codes remain reserved forever.
+
+Initial domain allocation (catalog inventory is a later implementation task):
+
+| Domain | Responsibility |
+|---|---|
+| AUTH | Authentication and authorization |
+| USER | User and account |
+| PROJ | Projects and workspaces |
+| AGNT | Agent authoring and invocation |
+| WFLO | Workflow definitions and validation |
+| NODE | Node and component configuration/execution |
+| PLUG | Plugins and capability packs |
+| INTE | Integrations and connectors |
+| BPMN | BPMN documents and semantics |
+| DMN | DMN decisions and evaluation |
+| EIP | Enterprise integration patterns |
+| FILE | File and artifact handling |
+| IMPO / EXPO | Import and export |
+| PUBL / DEPL | Publishing and deployment |
+| VALD | Shared validation |
+| SYST | Unexpected platform/system failures |
+
+Do not allocate codes by guessing the next number in feature code. A registry change must include owner, meaning, category, default severity, default HTTP mapping where applicable, retry guidance, localization keys, deprecation status and compatibility tests.
+
+### Extension namespaces
+
+Plugins must not claim the reserved `WYG` namespace. An extension namespace is assigned to a verified publisher or package identity by the host registry; the exact wire syntax is to be finalized with the registry implementation. Namespace claims are authenticated/authorized, collision-checked and immutable. Removing a plugin does not erase historical error records or make its identifiers available for reuse. Unknown extension codes remain parseable and safely displayable by clients.
+
+## 4. Categories, severity and retry semantics
+
+Category describes the failure class; severity describes operational impact. They are independent of HTTP status.
+
+| Category | Typical examples |
+|---|---|
+| VALIDATION | Invalid document, schema or field |
+| AUTHENTICATION | Missing, invalid or expired identity |
+| AUTHORIZATION | Principal lacks permission |
+| NOT_FOUND | Tenant-scoped resource absent |
+| CONFLICT | Revision/state/idempotency conflict |
+| BUSINESS | Domain rule prevents operation |
+| INTEGRATION | External connector or remote service failure |
+| EXECUTION | Agent, node or workflow operation failed |
+| INFRASTRUCTURE | Database, storage or network dependency failure |
+| INTERNAL | Unexpected application failure |
+
+Severity values: `INFO`, `WARNING`, `ERROR`, `CRITICAL`. Retryability is advisory metadata, not permission to retry. Retry decisions require operation idempotency, side-effect state, deadline, retry budget, backoff and engine ownership. Do not add a Wayang retry loop around Gamelan-managed workflow attempts.
+
+## 5. Target API envelope
+
+The target is RFC 9457 Problem Details-inspired, with Wayang extensions:
+
+```json
+{
+  "type": "https://wayang.dev/problems/workflow-validation",
+  "title": "Workflow validation failed",
+  "status": 422,
+  "detail": "The workflow contains invalid configuration.",
+  "instance": "/api/v1/definitions/process/loan/validate",
+  "code": "WYG-WFLO-002",
+  "category": "VALIDATION",
+  "severity": "ERROR",
+  "retryable": false,
+  "traceId": "trace-id",
+  "correlationId": "request-id",
+  "timestamp": "2026-12-19T10:00:00Z",
+  "errors": [
+    {
+      "field": "nodes[2].configuration.endpoint",
+      "code": "WYG-NODE-003",
+      "messageKey": "errors.WYG-NODE-003.message"
+    }
+  ]
+}
+```
+
+This is illustrative, not the current wire format. The final JSON Schema must define required/optional fields, bounds, nullability and extension behavior. Do not include raw stack traces, exception class names, SQL, credentials, access tokens, internal hostnames, filesystem paths, secret values or sensitive workflow payloads. Public `detail` and field messages must be safe for the intended audience. Technical causes belong in protected diagnostics correlated by trace ID.
+
+### Transport mapping
+
+- **REST:** map domain/application failures centrally to appropriate HTTP status and the stable code. Keep status and code independent.
+- **WebSocket:** retain the existing frame envelope for compatibility; add stable code and bounded safe metadata additively or through a negotiated protocol version.
+- **gRPC:** use semantically appropriate gRPC status codes and structured status details/metadata for the stable code; do not mechanically translate HTTP status values.
+- **Generated runtime:** carry the same stable contract and code registry version used by the compiled artifact; runtime execution must not require Studio or Console to resolve an error.
+
+## 6. Backend design
+
+The intended backend responsibilities are separated by concern, not prescribed as a mandatory package tree:
+
+- **Definition/catalog:** immutable code definitions and registry validation.
+- **Domain/application errors:** typed failures carrying a code and safe structured parameters, not preformatted transport responses.
+- **Transport mapping:** centralized REST/WebSocket/gRPC translation at the boundary.
+- **Diagnostic context:** trace/correlation IDs, tenant-safe operation context, source engine/plugin and bounded cause chain.
+- **Extension SPI:** validated plugin/capability-pack error definitions.
+
+Avoid a giant global exception class or a single enum that every plugin must modify. Core may use generated constants or typed definitions; extensions register through a validated provider contract. Keep transport and Quarkus dependencies out of neutral domain modules. Preserve original causes internally; redact before logging or returning data. Unknown exceptions map to a safe generic public error and a trace identifier.
+
+## 7. Flutter design
+
+The frontend parses transport responses once into a typed, transport-independent error model. It must support the current legacy `{code,message,details}` format during migration and the target WEM envelope. Unknown codes, malformed payloads, empty bodies, timeouts and non-JSON proxy errors must degrade safely.
+
+Presentation policy:
+
+| Context | Presentation |
+|---|---|
+| Field/configuration violation | Inline field or node diagnostic |
+| Recoverable background action | Snackbar or non-blocking banner |
+| Blocking user decision / destructive conflict | Dialog with explicit next action |
+| Workflow/node execution failure | Run timeline and node inspector |
+| Developer/administrator diagnostics | Permission-gated Error Inspector |
+
+Resolve user-visible text from localization keys and safe parameters; never assume server-provided exception text is appropriate UX copy. Provide actionable recovery only when the action is valid for the current state. Do not automatically retry non-idempotent operations.
+
+## 8. Registry and generated artifacts
+
+The canonical registry is machine-readable and schema-validated. A future implementation may organize source files by domain, for example:
+
+```text
+contracts/errors/
+  schema/error-definition.schema.json
+  core/auth.yaml
+  core/workflow.yaml
+  core/plugin.yaml
+  core/publishing.yaml
+  extensions/<publisher>/<package>.yaml
+  generated/java/
+  generated/dart/
+  generated/docs/
+```
+
+This is a proposed layout, not a claim that these files exist. Generate Java/Dart definitions, localization key inventories and reference docs from the same source. CI must fail on duplicate codes, invalid namespace ownership, malformed definitions, changed meanings, missing localization coverage and generated-file drift. Generated files are never edited manually.
+
+## 9. Security, privacy and observability
+
+- Treat plugin, connector and remote worker error payloads as untrusted. Bound strings, collection sizes and nested cause depth; sanitize control characters and redact secrets.
+- Do not let tenant-controlled values become unbounded metric labels. Keep high-cardinality trace/correlation identifiers in logs/traces, not metric dimensions.
+- Ensure trace/correlation IDs are propagated across asynchronous and remote boundaries without allowing callers to spoof trusted identity or tenant context.
+- Error reporting must not block or alter workflow execution. Telemetry failure must not replace the original operation result.
+- Diagnostics and stack traces require appropriate operator permissions and retention controls.
+- Never log full request/response payloads by default.
+
+## 10. Verification and rollout
+
+1. Inventory current exception types, mappers and all transport error frames before changing behavior.
+2. Publish schema and legacy compatibility fixtures; verify current behavior first.
+3. Add backend mapping tests for known, unknown, malformed and unexpected failures.
+4. Add Flutter parser/localization/presentation tests for legacy and target envelopes.
+5. Add cross-engine preservation tests for Gamelan, Andalus, connectors and remote workers.
+6. Add security tests for secret redaction, oversized fields, malformed extension definitions and tenant isolation.
+7. Add code registry uniqueness, deprecation and generated-artifact reproducibility checks.
+8. Roll out additively; only remove legacy fields or formats through an explicit API/protocol version and migration window.
+
+No build or test is claimed by this architecture document. Track implementation and evidence in [ROADMAP.md](ROADMAP.md), and keep the current API contract in [API.md](API.md) accurate.
+
+
+## 11. Verified implementation inventory (2026-12-19)
+
+The current default-branch source has the following concrete behavior. This section records observed implementation, not the target design above.
+
+- **Core:** `wayang-api-core/.../ApiException.java` exposes the legacy `ApiException.Code` enum, where each value carries an HTTP status. The exception carries a message and a list of string details. Existing constructors, factories and enum values are compatibility-sensitive.
+- **REST:** `wayang-api-rest/.../ApiExceptionMapper.java` maps that exception to the legacy `{code,message,details}` body and uses the code's HTTP status.
+- **gRPC:** `WayangGrpcService` independently maps each `ApiException.Code` to a gRPC status. Some invalid-JSON paths create gRPC status exceptions directly rather than a Wayang semantic error.
+- **WebSocket:** `WsSession` replies with `{id,ok,error}`, where `error` is currently a plain string. The generic exception fallback has been changed to the fixed safe message `Request could not be processed`; the legacy frame shape is preserved. A regression test for malformed frames was added but has not yet been executed.
+- **Flutter:** `UI/studio/lib/features/api/api_client.dart` parses only `code`, `message` and `details`. It also creates client-origin `TIMEOUT` and `UNREACHABLE` errors. These must remain distinguishable from server catalog codes. Existing API-client and hint tests establish legacy behavior that must stay green.
+- **Management client:** `ManagementApiException` has its own code/status model and derives retryability from HTTP status. It is a separate client boundary and should not become a second canonical server catalog.
+
+### Compatibility and remediation decisions
+
+1. Do not remove or rename `ApiException.Code`, its constructors, its factories, or the existing legacy REST fields as part of the first WEM increment.
+2. Introduce the semantic WEM identity and metadata in transport-neutral core; map it to REST, gRPC and WebSocket at their boundaries.
+3. Keep transport status mapping independent per transport. HTTP status is not the canonical error identity.
+4. WebSocket's unexpected-exception fallback is now sanitized; next add structured WEM error data while retaining legacy frame fields.
+5. Treat Flutter timeout/network failures as client-origin errors and parse both legacy and WEM server payloads.
+6. Add focused REST, gRPC, WebSocket and Flutter compatibility tests before changing emitted contracts.
+
+The source inventory is partial: this pass inspected the core exception, REST mapper, gRPC service, WebSocket session, Flutter API client/tests and management-client exception. It did not yet trace every domain exception or every Gamelan/Andalus/connector adapter. No application source changes or build/test execution are claimed by this audit.

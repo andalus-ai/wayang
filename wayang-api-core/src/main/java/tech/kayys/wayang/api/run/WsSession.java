@@ -112,7 +112,9 @@ public final class WsSession implements AutoCloseable {
         } catch (ApiException e) {
             reply(id, false, e.getMessage());
         } catch (Exception e) {
-            reply(id, false, "Bad frame: " + e.getMessage());
+            // Parser, sender and unexpected runtime failures may contain internal details.
+            // Keep the legacy frame shape, but never echo an arbitrary exception message.
+            reply(id, false, "Request could not be processed");
         }
     }
 

@@ -629,3 +629,19 @@ Preserve the audited boundaries:
 - The worker handler is not a validator implementation, a worker process, or a trust boundary. The injected validator must be supplied by a separately constrained worker runtime; the host must independently validate staged bytes before preview/apply.
 - Conformance tests cover valid and invalid results, wrong frame/attempt/target/version, malformed payloads and response frame limits. These pure-Java tests do not prove process isolation or provider safety.
 - Production OS/container launcher, active-read/transfer cancellation, adversarial backend race tests, cleanup quarantine implementation and provider execution enablement remain open.
+- The v1 worker must implement the VALIDATE / VALIDATION_RESULT exchange. Older generation-only workers fail closed after COMPLETE; do not silently treat generation completion as validation success.
+- This increment integrates the host exchange and fake-session tests only. It does not provide a production worker implementation, OS/container launcher, adversarial backend proof or provider execution enablement.
+
+## Wayang Error Management (WEM)
+
+- Treat error identity as a stable, versioned platform contract shared across backend APIs, Flutter Studio, generated runtimes where applicable, capability packs, plugins and remote workers. The canonical design is `docs/ERROR-MANAGEMENT.md`; update it whenever the contract changes.
+- Keep error code, HTTP status, category, severity, retryability and presentation separate. HTTP status is transport semantics, never the error identity. Never derive a stable code from exception class names or message text.
+- Core-owned codes use `WYG-{DOMAIN}-{NUMBER}` (for example `WYG-WFLO-002`). Allocate codes centrally, document ownership and meaning, and never reuse a retired code. Do not mint codes ad hoc in feature code.
+- Keep backend and Dart implementations independent. Generate language-specific constants/models and documentation from the canonical machine-readable registry/schema when that pipeline is introduced; do not create handwritten competing catalogs.
+- Preserve source error identity when translating across Wayang, Gamelan, Andalus, connectors, plugins and remote workers. Add a bounded cause/operation chain as diagnostic metadata; do not replace an upstream code with a generic wrapper code unless the failure genuinely originates in the wrapper.
+- Map expected domain/application failures centrally at transport boundaries. Unexpected failures receive a safe generic public error code and a trace/correlation identifier; retain causes only in protected diagnostics.
+- Public responses and logs must not disclose stack traces, SQL, secrets, access tokens, internal hostnames, filesystem paths, raw credentials, or sensitive workflow payloads. Sanitize and bound all untrusted plugin/worker error fields.
+- Retry advice is not retry authority. Retry only at the owning execution layer, with idempotency, deadline, attempt budget and side-effect semantics considered. Do not add a Wayang retry loop that competes with Gamelan or a connector's declared retry policy.
+- Frontend presentation is contextual: field errors inline, non-blocking recoverable errors as snackbar/banner, blocking decisions as dialogs, and technical diagnostics in a permission-gated inspector. Resolve user messages through localization keys; never display raw exception text as UX copy.
+- Plugins/capability packs may contribute namespaced definitions through a validated registry. Reject duplicate codes, invalid metadata and unauthorized namespace claims; preserve historical records after plugin removal. Plugin errors must not collide with core codes.
+- Contract changes require schema/compatibility fixtures, backend and frontend parser tests, sanitization/security tests, documentation and roadmap updates. Do not claim WEM is implemented merely because this policy or a type exists.
