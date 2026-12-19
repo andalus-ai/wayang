@@ -272,7 +272,11 @@ A tenant OAuth account can now be explicitly attached to a project through a sta
 - JDBC persistence uses composite tenant/project and tenant/connection foreign keys with cascade cleanup. In-memory storage performs explicit cleanup from project/account deletion paths.
 - The API returns connection identifiers, provider, granted scope names and status only. Runtime code must still validate the exact operation's required scopes and enforce authorization at invocation time.
 
-This registry is a project ownership/reference layer, not an OAuth credential store and not an operation grant. The next integration step is to adapt it to the publish validator and runtime broker so both re-resolve the same alias and enforce descriptor scopes/policies.
+This registry is a project ownership/reference layer, not an OAuth credential store and not an operation grant.
+
+The REST/application layer provides `ProjectConnectionBindingResolver`, an adapter from `ProjectConnectionService` to the runtime validator's `ConnectionResolver` contract. It maps only the registry's live, connected metadata projection into the validator snapshot. This keeps `wayang-runtime` independent of OAuth persistence and API implementation types. The adapter does not grant invocation access or make the validator run automatically.
+
+The remaining integration work is to call `AgentToolBindingValidator.requireValid` from the actual agent definition publication boundary, then re-resolve the same project alias and re-authorize the exact operation at invocation time.
 
 ### Operation descriptor SPI boundary (implemented foundation)
 
