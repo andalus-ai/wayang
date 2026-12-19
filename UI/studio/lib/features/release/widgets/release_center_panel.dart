@@ -199,10 +199,8 @@ class ReleaseCenterPanel extends StatelessWidget {
                     if (form.target != 'STANDALONE')
                       _textField(context, width, 'HTTP port', '${form.port}',
                           '8080', (value) {
-                        final port = int.tryParse(value);
-                        if (port != null) {
-                          _change(form.copyWith(port: port), onFormChanged);
-                        }
+                        final port = int.tryParse(value) ?? 0;
+                        _change(form.copyWith(port: port), onFormChanged);
                       }),
                   ],
                 );
