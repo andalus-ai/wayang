@@ -241,6 +241,12 @@ The existing release path already carries published AGENT/SKILL definitions; `Sk
 | Minimal per-release connector/extension dependency closure | Planned |
 | Runtime secret injection and per-operation authorization for every connector | Must be verified per adapter; not implied by catalog visibility |
 
+### OAuth connection scope eligibility (implemented service primitive)
+
+`OAuthService.eligibleConnections(principal, provider, requiredScopes)` returns a minimal connection projection only for the caller's tenant, the requested provider, connections in `CONNECTED` state, and connections whose consented scope set contains every required scope. It requires `SECRET_LIST`, rejects empty or provider-disallowed requirements, excludes pending/revoked connections, and does not expose client-secret references or token values.
+
+This is a connection-eligibility filter, not an operation invocation grant. `OAuthProviderBindings` explicitly maps the OAuth-backed connector types `gmail`, `gcal` and `gsheets` to the `google` provider; the operation descriptor supplies the exact required scopes. Unknown connector types fail closed. Project-level ownership, persisted agent-to-connection bindings, and invocation-time authorization are still not implemented. The operation catalog must not be exposed as user-visible available operations until those bindings and checks exist.
+
 ### Operation descriptor SPI boundary (implemented foundation)
 
 `ToolOperationDescriptor` is an extension-contributed, deployment-level description of a connector operation. It records connector type, stable operation ID, exact descriptor version, input/output JSON Schema documents, access classification, required scopes, idempotency, side-effect classification and source extension. `ToolOperationCatalog` rejects descriptors for connector types that are not registered and duplicate `(connectorType, operationId, version)` identities. Descriptor maps are deeply immutable.

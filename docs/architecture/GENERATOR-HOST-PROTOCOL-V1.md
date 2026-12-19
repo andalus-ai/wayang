@@ -121,3 +121,19 @@ The current implementation is a typed binary payload contract, not JSON. Payload
 `DiagnosticStreamGuard` provides a second boundary for decoded DIAGNOSTIC payloads: it redacts common bearer-token, credential-assignment, URL-userinfo and cloud access-key forms, truncates on UTF-8 code-point boundaries, and enforces per-message, aggregate-byte and record-count ceilings before forwarding to a sink. Dropped records are counted. The trusted sandbox adapter must still bound raw stderr bytes before decoding; this guard is not a replacement for an adapter-level streaming pump and does not sanitize arbitrary exception objects or raw process output.
 
 These are composable primitives, not a complete coordinator. A subsequent session-runner increment must wire HELLO verification, frame/state transitions, output receiver/catalog, diagnostic guard, deadline/cancellation escalation, worker termination and staging cleanup into one fail-closed lifecycle. PLAN/GENERATE/VALIDATE/CANCEL host payload schemas and a production OS/container backend remain open. No provider execution is enabled.
+
+## 9. Session coordination and host commands (WPF-004E6B)
+
+The pure-Java `HostPayloadCodec` defines bounded v1 PLAN and GENERATE payloads. They carry host-selected provider/target identifiers plus opaque provider-plan and generation-request document bytes. Each opaque document is bounded to 1 MiB; unsupported versions, malformed/truncated fields, invalid identifiers, oversized documents and trailing bytes fail closed. The codec does not interpret provider-specific plan/model semantics and does not permit arbitrary command lines, filesystem paths, environment variables or secret values.
+
+`GeneratorSessionCoordinator` coordinates one already-launched `SandboxSession`:
+- Verify the session's isolation attestation against the exact required policy before exchanging protocol data.
+- Require a HELLO correlated to the host attempt UUID, decode it, and verify identity/API compatibility against host-selected expectations before advancing the state machine.
+- Send PLAN then GENERATE using the host attempt UUID, and only then transition the state machine to RUNNING.
+- Correlate control/diagnostic/terminal frames to the attempt UUID and output frames to their transfer UUID. Resolve OUTPUT_BEGIN through the immutable planner-backed catalog; stream chunks through the bounded receiver; accept COMPLETE only with no unfinished transfer.
+- Enforce an overall deadline for protocol reads and process termination. Drain the adapter-provided diagnostic stream under the policy byte ceiling. Decoded DIAGNOSTIC frames pass through the redaction/count/UTF-8 guard.
+- On unsuccessful execution, kill the complete sandbox, close the receiver and discard the supplied staging resource. On success, staging remains available for a separate validation/preview/reconciliation step.
+
+The coordinator is intentionally not a launcher and cannot prove isolation itself. The `SandboxSession` implementation must provide a real isolated backend, truthful attestation, bounded raw diagnostic stream, and whole-sandbox kill semantics. Cleanup failure must be surfaced/quarantined by the caller; no source project tree is modified by this coordinator.
+
+Current limits: VALIDATE and CANCEL frame payloads are not yet implemented; worker-side protocol implementation is not included; diagnostics from stderr are byte-bounded and drained but not yet structured/redacted as separate stderr records; no production OS/container backend or adversarial isolation tests exist. The fake-session tests prove orchestration logic only, not OS/container isolation. Provider execution remains disabled.
