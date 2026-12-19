@@ -12,7 +12,8 @@ public enum ProtocolFrameType {
     DIAGNOSTIC(8),
     CANCEL(9),
     COMPLETE(10),
-    FAILURE(11);
+    FAILURE(11),
+    VALIDATION_RESULT(12);
 
     private final int wireCode;
 

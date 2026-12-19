@@ -667,3 +667,13 @@ The `standalone` profile embeds Gamelan in the release JVM ([deployment modes](a
 - Raw stderr is drained under the policy byte ceiling; stderr records are not yet decoded/redacted individually. VALIDATE/CANCEL payloads and worker implementation remain open.
 - Maven/CI verification must be recorded separately. Fake-session tests do not prove OS/container isolation.
 - **Still blocking provider execution:** concrete trusted OS/container launcher, backend adversarial tests, robust cleanup quarantine handling, cancellation escalation tests, and complete VALIDATE/CANCEL lifecycle.
+
+
+### WPF-004E6C — Lifecycle payload contracts (in progress)
+
+- Added strict v1 host-to-worker payloads for VALIDATE and CANCEL, plus a worker-to-host VALIDATION_RESULT payload.
+- Validation requests are opaque and capped at 1 MiB; cancellation reason codes are constrained identifiers and cooperative grace periods are capped at 60 seconds; validation results carry at most 128 bounded diagnostics.
+- Added frame code 12 for VALIDATION_RESULT without renumbering existing wire codes.
+- Added codec tests for defensive copies, limits, malformed/truncated/unsupported payloads and valid/error consistency.
+- **Not yet implemented:** coordinator integration, explicit generation-complete/validation state transitions, cancellation signalling/escalation, cancellation race tests, and worker implementation. These contracts do not authorize applying generated output.
+- Maven was not available in the editing environment; no local compilation or test result is claimed. Provider execution remains disabled.
