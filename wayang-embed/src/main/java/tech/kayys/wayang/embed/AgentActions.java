@@ -152,8 +152,10 @@ public final class AgentActions implements ServiceHandler.Connector {
                         continue;
                     }
                 }
+                Map<String, Object> unresolvedConfig = castConfig(cfg0);
+                if (authorized != null && oauthProvider.isPresent()) unresolvedConfig.remove("accessToken");
                 @SuppressWarnings("unchecked")
-                Map<String, Object> cfg = (Map<String, Object>) LlmAgentInvoker.refs(secrets, config, cfg0, used);
+                Map<String, Object> cfg = (Map<String, Object>) LlmAgentInvoker.refs(secrets, config, unresolvedConfig, used);
                 if (authorized != null && oauthProvider.isPresent()) {
                     String accessToken = secrets == null || !(tenant instanceof String tenantId) ? null
                             : secrets.resolve(tenantId, "oauth." + authorized.connectionId());
