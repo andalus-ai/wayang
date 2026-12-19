@@ -48,7 +48,12 @@ public class AgentPackagePublicationRuntime {
 
     @PostConstruct
     void initialize() {
-        initialize(trustConfiguration.trustStore(),
+        Optional<tech.kayys.wayang.agent.AgentPackageTrustStore> trustStore = trustConfiguration.trustStore();
+        if (trustStore.isEmpty()) {
+            publicationService = Optional.empty();
+            return;
+        }
+        initialize(trustStore,
                 dataSources.isResolvable() ? Optional.of(dataSources.get()) : Optional.empty(),
                 artifactDirectory, initializeSchema);
     }
