@@ -29,7 +29,7 @@ import tech.kayys.wayang.runtime.ServiceHandler;
  * <p>When built with the release's agents (what the runtimes do), a call runs only if an agent really declares that tool in its
  * {@code requireApproval}, with the same connector type and the same configuration, and the arguments pass the tool's declared
  * {@code parameters} schema: what arrives in {@code calls} is data from a process, not trusted. A tenant-scoped connector is given the
- * run's tenant, as for an agent's own tool calls. Built without agents (library use) it keeps the older permissive behaviour.
+ * run's tenant, as for an agent's own tool calls. Built without agents (library use) it keeps the older permissive behaviour for non-OAuth, unbound actions; OAuth/bound actions still require live authorization.
  */
 public final class AgentActions implements ServiceHandler.Connector {
 
@@ -150,9 +150,15 @@ public final class AgentActions implements ServiceHandler.Connector {
                         r.put("error", "per-invocation authorization is not configured for this bound action");
                         continue;
                     }
+                    String agentId = declaringAgentId(declaredTool.name(), type, cfg0, a);
+                    if (agentId == null) {
+                        r.put("ok", false);
+                        r.put("error", "the approved action could not be tied to a trusted agent definition");
+                        continue;
+                    }
                     AgentToolBinding b = binding.get();
                     authorized = invocationAuthorizer.authorize(new AgentToolInvocationAuthorizer.Request(
-                            tenantId, projectId, "", declaredTool.name(), b.connectorType(), b.operationId(),
+                            tenantId, projectId, agentId, declaredTool.name(), b.connectorType(), b.operationId(),
                             b.operationVersion(), b.connectionRef(), a, true));
                     if (oauthProvider.isPresent() && !oauthProvider.get().equals(authorized.provider())) {
                         r.put("ok", false);
@@ -197,6 +203,20 @@ public final class AgentActions implements ServiceHandler.Connector {
             copy.put(name, value);
         });
         return copy;
+    }
+
+    private String declaringAgentId(String tool, String type, Map<?, ?> cfg, Map<String, Object> args) {
+        if (agents == null) return null;
+        for (AgentSpec spec : agents) {
+            if (!spec.requireApproval().contains(tool)) continue;
+            for (AgentSpec.Tool declared : spec.tools()) {
+                if (!declared.name().equals(tool) || !declared.type().equals(type)) continue;
+                Map<String, Object> declaredConfig = new java.util.LinkedHashMap<>(declared.config());
+                Object schema = declaredConfig.remove("parameters");
+                if (same(declaredConfig, cfg) && ToolArgs.check(schema, args).isEmpty()) return spec.id();
+            }
+        }
+        return null;
     }
 
     /** Why this action may not run, or null when an agent declares it (tool, type, configuration) as needing approval and its arguments fit. */
