@@ -7,12 +7,16 @@ class _DmnExcelImportPreview extends StatefulWidget {
     required this.existingRuleCount,
     this.validation,
     this.duplicateAnalysis,
+    this.existingTable,
+    this.validateRules,
   });
 
   final DmnExcelImport result;
   final int existingRuleCount;
   final ValidationReport? validation;
   final DmnExcelDuplicateAnalysis? duplicateAnalysis;
+  final DmnDecisionTable? existingTable;
+  final Future<ValidationReport> Function(List<DmnRule> rules)? validateRules;
 
   @override
   State<_DmnExcelImportPreview> createState() => _DmnExcelImportPreviewState();
@@ -44,27 +48,76 @@ String _duplicateRowStatus(DmnExcelRuleDuplicate duplicate) {
 
 class _DmnExcelImportPreviewState extends State<_DmnExcelImportPreview> {
   bool _includeDuplicates = false;
+  late List<DmnRule> _rules;
+  DmnExcelDuplicateAnalysis? _duplicateAnalysis;
+  ValidationReport? _validation;
+  bool _isValidating = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _rules = List.of(widget.result.rules);
+    _duplicateAnalysis = widget.duplicateAnalysis;
+    _validation = widget.validation;
+  }
+
+  void _updateRule(int ruleIndex, DmnRule rule) {
+    setState(() {
+      _rules[ruleIndex] = rule;
+      _validation = null;
+      final existingTable = widget.existingTable;
+      _duplicateAnalysis = existingTable == null
+          ? null
+          : DmnExcelDuplicateAnalysis.analyze(
+              existingTable: existingTable,
+              importedRules: _rules,
+            );
+    });
+  }
+
+  Future<void> _validateEditedRules() async {
+    final validateRules = widget.validateRules;
+    if (validateRules == null || _isValidating) return;
+    setState(() => _isValidating = true);
+    try {
+      final report = await validateRules(List.unmodifiable(_rules));
+      if (!mounted) return;
+      setState(() {
+        _validation = report;
+        _isValidating = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _isValidating = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not validate edited rules: $error')),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final result = widget.result;
-    final duplicateAnalysis = widget.duplicateAnalysis;
-    final validationAnalysis = widget.validation == null
+    final duplicateAnalysis = _duplicateAnalysis;
+    final validation = _validation;
+    final validationAnalysis = validation == null
         ? null
         : DmnExcelValidationAnalysis.analyze(
-            importedRules: result.rules,
-            report: widget.validation!,
+            importedRules: _rules,
+            report: validation,
           );
     final hasValidationErrors = validationAnalysis?.hasErrors ?? false;
     final acceptedRules = duplicateAnalysis?.rulesToAppend(
-          result.rules,
+          _rules,
           includeDuplicates: _includeDuplicates,
         ) ??
-        result.rules;
-    final canApply =
-        result.error == null && acceptedRules.isNotEmpty && !hasValidationErrors;
-    final previewRules = result.rules.take(8).toList(growable: false);
-    final firstRule = result.rules.isEmpty ? null : result.rules.first;
+        _rules;
+    final canApply = result.error == null &&
+        acceptedRules.isNotEmpty &&
+        validation != null &&
+        !hasValidationErrors;
+    final previewRules = _rules;
+    final firstRule = _rules.isEmpty ? null : _rules.first;
     final duplicateByImportedIndex = {
       for (final duplicate in duplicateAnalysis?.duplicates ??
           const <DmnExcelRuleDuplicate>[])
@@ -90,7 +143,7 @@ class _DmnExcelImportPreviewState extends State<_DmnExcelImportPreview> {
                 )
               else ...[
                 Text(
-                  '${result.rules.length} rules found. They will be appended after ${widget.existingRuleCount} existing rules.',
+                  '${_rules.length} rules found. They will be appended after ${widget.existingRuleCount} existing rules.',
                 ),
                 if (duplicateAnalysis != null &&
                     duplicateAnalysis.duplicateCount > 0) ...[
@@ -116,7 +169,7 @@ class _DmnExcelImportPreviewState extends State<_DmnExcelImportPreview> {
                     title: const Text('Include duplicate rows anyway'),
                     subtitle: Text(
                       _includeDuplicates
-                          ? 'All ${result.rules.length} workbook rows will be appended.'
+                          ? 'All ${_rules.length} workbook rows will be appended.'
                           : '${duplicateAnalysis.skippedCount()} duplicate rows will be skipped by default.',
                     ),
                   ),
@@ -165,6 +218,36 @@ class _DmnExcelImportPreviewState extends State<_DmnExcelImportPreview> {
                       ),
                     ),
                 ],
+                if (widget.validateRules != null) ...[
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      OutlinedButton.icon(
+                        onPressed: _isValidating ? null : _validateEditedRules,
+                        icon: _isValidating
+                            ? const SizedBox(
+                                width: 14,
+                                height: 14,
+                                child: CircularProgressIndicator(strokeWidth: 2),
+                              )
+                            : const Icon(Icons.fact_check_outlined),
+                        label: Text(_isValidating ? 'Validating…' : 'Revalidate edited rows'),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          validation == null
+                              ? 'Edits must be revalidated before import.'
+                              : 'Validation is current for the displayed rows.',
+                          style: const TextStyle(
+                            color: AppColors.textSecondaryDark,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
                 if (hasValidationErrors)
                   const Padding(
                     padding: EdgeInsets.only(top: 8),
@@ -201,32 +284,58 @@ class _DmnExcelImportPreviewState extends State<_DmnExcelImportPreview> {
                       for (var index = 0; index < previewRules.length; index++)
                         DataRow(cells: [
                           DataCell(Text('${index + 1}')),
-                          for (final value
-                              in previewRules[index].inputEntries)
+                          for (var columnIndex = 0;
+                              columnIndex < previewRules[index].inputEntries.length;
+                              columnIndex++)
                             DataCell(ConstrainedBox(
-                              constraints:
-                                  const BoxConstraints(maxWidth: 150),
-                              child: Text(
-                                value,
-                                overflow: TextOverflow.ellipsis,
+                              constraints: const BoxConstraints(maxWidth: 150),
+                              child: TextFormField(
+                                key: ValueKey('input-${index}-${columnIndex}-${previewRules[index].inputEntries[columnIndex]}'),
+                                initialValue: previewRules[index].inputEntries[columnIndex],
+                                decoration: const InputDecoration(
+                                  isDense: true,
+                                  contentPadding: EdgeInsets.symmetric(vertical: 8, horizontal: 6),
+                                  border: OutlineInputBorder(),
+                                ),
+                                onChanged: (value) => _updateRule(
+                                  index,
+                                  _rules[index].withInputEntry(columnIndex, value),
+                                ),
                               ),
                             )),
-                          for (final value
-                              in previewRules[index].outputEntries)
+                          for (var columnIndex = 0;
+                              columnIndex < previewRules[index].outputEntries.length;
+                              columnIndex++)
                             DataCell(ConstrainedBox(
-                              constraints:
-                                  const BoxConstraints(maxWidth: 150),
-                              child: Text(
-                                value,
-                                overflow: TextOverflow.ellipsis,
+                              constraints: const BoxConstraints(maxWidth: 150),
+                              child: TextFormField(
+                                key: ValueKey('output-${index}-${columnIndex}-${previewRules[index].outputEntries[columnIndex]}'),
+                                initialValue: previewRules[index].outputEntries[columnIndex],
+                                decoration: const InputDecoration(
+                                  isDense: true,
+                                  contentPadding: EdgeInsets.symmetric(vertical: 8, horizontal: 6),
+                                  border: OutlineInputBorder(),
+                                ),
+                                onChanged: (value) => _updateRule(
+                                  index,
+                                  _rules[index].withOutputEntry(columnIndex, value),
+                                ),
                               ),
                             )),
                           DataCell(ConstrainedBox(
-                            constraints:
-                                const BoxConstraints(maxWidth: 180),
-                            child: Text(
-                              previewRules[index].annotation,
-                              overflow: TextOverflow.ellipsis,
+                            constraints: const BoxConstraints(maxWidth: 180),
+                            child: TextFormField(
+                              key: ValueKey('note-${index}-${previewRules[index].annotation}'),
+                              initialValue: previewRules[index].annotation,
+                              decoration: const InputDecoration(
+                                isDense: true,
+                                contentPadding: EdgeInsets.symmetric(vertical: 8, horizontal: 6),
+                                border: OutlineInputBorder(),
+                              ),
+                              onChanged: (value) => _updateRule(
+                                index,
+                                _rules[index].copyWith(annotation: value),
+                              ),
                             ),
                           )),
                           DataCell(_buildImportStatus(
@@ -238,13 +347,7 @@ class _DmnExcelImportPreviewState extends State<_DmnExcelImportPreview> {
                     ],
                   ),
                 ),
-                if (result.rules.length > previewRules.length)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: Text(
-                      'Showing first ${previewRules.length} of ${result.rules.length} rules.',
-                    ),
-                  ),
+
               ],
             ],
           ),
@@ -256,7 +359,7 @@ class _DmnExcelImportPreviewState extends State<_DmnExcelImportPreview> {
           child: const Text('Cancel'),
         ),
         FilledButton.icon(
-          onPressed: canApply
+          onPressed: canApply && !_isValidating
               ? () => Navigator.pop(
                     context,
                     DmnExcelImportSelection(
