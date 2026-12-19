@@ -139,7 +139,7 @@ void main() {
 
   testWidgets('the Gmail connection dialog checks every field before sending',
       (tester) async {
-    final repo = await _open(tester);
+    final host = await _open(tester);
 
     await tester.tap(find.text('Connected accounts'));
     await tester.pumpAndSettle();
