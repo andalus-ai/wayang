@@ -780,7 +780,7 @@ class PublishTest {
         String pom = text(p, "pom.xml");
         assertTrue(pom.contains("quarkus-bom") && pom.contains("quarkus-maven-plugin") && pom.contains("<artifactId>quarkus-arc</artifactId>"), pom);
         assertTrue(pom.contains("wayang-gamelan-worker") && pom.contains("gamelan-sdk-executor-remote") && pom.contains("gamelan-sdk-client-remote"));
-        assertTrue(pom.contains("<gamelan.version>0.1.1</gamelan.version>") && pom.contains("<quarkus.platform.version>3.32.2</quarkus.platform.version>"));
+        assertTrue(pom.contains("<gamelan.version>0.1.1</gamelan.version>") && pom.contains("<quarkus.platform.version>4.0.1</quarkus.platform.version>"));
         assertTrue(pom.contains("wayang-connectors"), "the workflow calls the http connector");
         assertFalse(pom.contains("api-core") || pom.contains("wayang-adapter-gamelan"), "none of the design-time server comes along");
         assertFalse(p.files().containsKey("src/main/java/com/acme/release/App.java"), "no command line: Quarkus starts the service");
