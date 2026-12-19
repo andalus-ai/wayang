@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wayang_studio/core/widgets.dart';
-import 'package:wds/wds.dart';
+import 'package:wds/wds.dart' hide ScreenHeader, KeyValueRow, SurfacePanel, AppSearchField;
 
 void main() {
   group('Legacy widget WDS adapters', () {
