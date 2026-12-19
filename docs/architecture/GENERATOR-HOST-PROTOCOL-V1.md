@@ -1,6 +1,6 @@
 # Generator Host Process Protocol v1
 
-> Status: framing, launcher/session contracts, state-machine/output-receiver primitives, strict worker payload decoding, output authorization, host-selected HELLO verification, and bounded diagnostic redaction are implemented as pure-Java primitives. There is still no production sandbox launcher or process/container adapter. WPF-004E6B provides a generation coordinator; WPF-004E6C adds bounded VALIDATE/CANCEL/VALIDATION_RESULT payload contracts, but does not yet wire them into coordinator lifecycle transitions or provide cancellation escalation.
+> Status: framing, launcher/session contracts, state-machine/output-receiver primitives, strict payload codecs, output authorization, host-selected HELLO verification, bounded diagnostic redaction, host-side validation coordination, and a worker-side validation exchange adapter are implemented as pure-Java primitives. There is still no production sandbox launcher or process/container adapter.
 
 ## 1. Trust boundary
 
@@ -136,7 +136,7 @@ The pure-Java `HostPayloadCodec` defines bounded v1 PLAN and GENERATE payloads. 
 
 The coordinator is intentionally not a launcher and cannot prove isolation itself. The `SandboxSession` implementation must provide a real isolated backend, truthful attestation, bounded raw diagnostic stream, and whole-sandbox kill semantics. Cleanup failure must be surfaced/quarantined by the caller; no source project tree is modified by this coordinator.
 
-Current limits: VALIDATE and CANCEL frame payloads are not yet implemented; worker-side protocol implementation is not included; diagnostics from stderr are byte-bounded and drained but not yet structured/redacted as separate stderr records; no production OS/container backend or adversarial isolation tests exist. The fake-session tests prove orchestration logic only, not OS/container isolation. Provider execution remains disabled.
+Current limits: cancellation during active protocol reads/transfers is not integrated; diagnostics from stderr are byte-bounded and drained but not yet structured/redacted as separate stderr records; no production OS/container backend or adversarial isolation tests exist. The fake-session tests prove orchestration logic only, not OS/container isolation. Provider execution remains disabled.
 
 
 ## 10. Lifecycle payload contracts (WPF-004E6C)
@@ -151,7 +151,7 @@ Current limits: VALIDATE and CANCEL frame payloads are not yet implemented; work
 
 All payloads carry an explicit version byte, bounded length-prefixed UTF-8 fields, and reject unsupported versions, malformed/truncated data, invalid identifiers, oversized documents and trailing bytes. Validation diagnostic severity is restricted to `info`, `warning` or `error`; a result marked valid cannot contain an error diagnostic. Validation request bytes are defensively copied.
 
-These are serialization contracts only. The existing `GeneratorSessionCoordinator` still treats generation `COMPLETE` as the end of its current worker conversation. It does not yet issue VALIDATE, consume VALIDATION_RESULT, or send CANCEL. The next lifecycle increment must introduce explicit generation-complete/validation state transitions and host cancellation signalling, then implement bounded cooperative-cancel → graceful termination → whole-sandbox kill escalation. Until that is done, callers must not interpret a generation-complete result as validated or apply staged output. Cleanup failure continues to require workspace quarantine. Provider execution remains disabled.
+These are serialization contracts. WPF-004E6D added explicit host lifecycle states and cancellation escalation primitives; WPF-004E6E wired VALIDATE/VALIDATION_RESULT into the host coordinator. WPF-004E6F adds a worker-side validation exchange adapter. Cancellation during active reads/transfers and production backend integration remain open. Callers must never interpret generation COMPLETE alone as validated or apply staged output. Cleanup failure continues to require workspace quarantine. Provider execution remains disabled.
 
 
 ## 11. Host lifecycle state and cancellation escalation (WPF-004E6D)
@@ -187,3 +187,17 @@ staging input only; it is not authorization to apply generated files to a develo
 - Coordinator Result is returned only after validation success and successful worker exit. Output receipts remain staging receipts; validation does not authorize project-tree writes or automatic apply.
 - The v1 worker must implement the VALIDATE / VALIDATION_RESULT exchange. Older generation-only workers fail closed after COMPLETE; do not silently treat generation completion as validation success.
 - This increment integrates the host exchange and fake-session tests only. It does not provide a production worker implementation, OS/container launcher, adversarial backend proof or provider execution enablement.
+
+
+## 12. Worker-side validation exchange adapter (WPF-004E6F)
+
+`WorkerValidationHandler` is a narrow worker-side protocol adapter for one VALIDATE request. It:
+- requires the expected protocol version and VALIDATE frame type;
+- checks the frame message UUID against the host-selected attempt UUID;
+- strictly decodes the bounded lifecycle payload and requires its target to match the worker's host-selected target;
+- invokes an injected validation callback only after all protocol checks pass;
+- encodes the bounded `ValidationResult` and writes one `VALIDATION_RESULT` frame correlated to the same attempt UUID.
+
+Malformed, mis-correlated, wrong-target and wrong-version requests produce no response and never invoke the callback. An invalid source result is a normal validation outcome (`valid=false`), not a transport exception.
+
+This class does not load providers, execute generation, inspect arbitrary host paths, or implement a production worker process. The callback is not trusted merely because it runs behind this adapter. A real worker must provide a validator appropriate to its target while remaining inside the sandbox; the host must independently validate staged bytes before preview or apply. Tests establish protocol behavior only, not isolation. Active-read/transfer cancellation, a production OS/container launcher, adversarial backend tests and provider execution enablement remain open.
