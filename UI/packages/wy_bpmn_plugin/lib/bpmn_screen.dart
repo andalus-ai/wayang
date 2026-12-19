@@ -505,12 +505,9 @@ class _BpmnToolbar extends ConsumerWidget {
     String action,
     List<BpmnProcessSummary> items,
   ) async {
+    final editorController = ref.read(bpmnControllerProvider.notifier);
     final editorState = ref.read(bpmnControllerProvider);
     final current = editorState.diagram;
-    // Rename persists the current snapshot in-place. Do not race it against
-    // an already-running draft save; the lifecycle adapter has no shared
-    // request coordinator with the editor repository.
-    if (action == 'rename' && editorState.saving) return;
     try {
       // These open another process in place of this one, so unsaved edits would be lost.
       if (const {'new', 'import', 'duplicate'}.contains(action) &&
@@ -573,13 +570,31 @@ class _BpmnToolbar extends ConsumerWidget {
             destructive: true,
           );
           if (confirmed) {
-            await ref.read(bpmnCatalogPortProvider).deleteDraft(current.id);
+            // Reserve the editor synchronously before starting the remote
+            // delete so no save/publish can recreate the draft concurrently.
+            if (!editorController.beginLifecycleOperation()) {
+              showToast(
+                context,
+                'Wait for the current save or publish to finish before deleting this draft.',
+                isError: true,
+              );
+              return;
+            }
+            try {
+              await ref.read(bpmnCatalogPortProvider).deleteDraft(current.id);
+            } finally {
+              editorController.endLifecycleOperation();
+            }
             // The picker reads the project-scoped catalog provider, not only
             // the legacy unscoped process-list provider.
             ref.invalidate(bpmnProcessCatalogProvider(current.projectId));
             ref.invalidate(bpmnProcessCatalogProvider(null));
             ref.invalidate(bpmnProcessesProvider);
-            ref.read(activeBpmnDiagramIdProvider.notifier).state = null;
+            // A different process may have become active while the request
+            // was in flight; never clear that newer selection.
+            if (ref.read(activeBpmnDiagramIdProvider) == current.id) {
+              ref.read(activeBpmnDiagramIdProvider.notifier).state = null;
+            }
           }
           break;
         case 'export':

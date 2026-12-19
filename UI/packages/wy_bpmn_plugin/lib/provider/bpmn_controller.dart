@@ -684,6 +684,24 @@ class BpmnController extends StateNotifier<BpmnEditorState> {
     }
   }
 
+  /// Reserves the editor against saves/publishes while a host-owned
+  /// lifecycle mutation (such as deleting this draft) is in flight.
+  ///
+  /// The host must pair a successful begin with [endLifecycleOperation] in a
+  /// finally block. This prevents an editor write from recreating a resource
+  /// after the host has deleted it.
+  bool beginLifecycleOperation() {
+    if (_disposed || state.saving) return false;
+    state = state.copyWith(saving: true, clearError: true);
+    return true;
+  }
+
+  /// Releases a reservation created by [beginLifecycleOperation].
+  void endLifecycleOperation() {
+    if (_disposed) return;
+    state = state.copyWith(saving: false);
+  }
+
   Future<bool> save() async {
     if (_disposed || state.saving) return false;
     final generation = ++_saveGeneration;
