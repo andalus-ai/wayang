@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import '../../packages/wy_feedback_plugin/lib/feedback/feedback_model.dart';
+import 'package:wy_feedback_plugin/feedback/feedback_model.dart';
 import 'package:wy_feedback_plugin/feedback/feedback_dialog.dart';
 import 'package:wy_feedback_plugin/feedback/feedback_host.dart';
 import 'package:wy_feedback_plugin/feedback/feedback_screen.dart';
@@ -20,6 +20,7 @@ class _FakeFeedbackHost implements FeedbackHost {
 
   @override
   void clearCapturedError() {}
+
   final sent = <Map<String, dynamic>>[];
 
   @override
@@ -59,7 +60,11 @@ FeedbackItem _item(String id, String msg, {String status = 'open'}) =>
         status: status,
         context: const {});
 
-Future<void> _pump(WidgetTester tester, _FakeFeedbackHost host, Widget body) async {
+Future<void> _pump(
+  WidgetTester tester,
+  _FakeFeedbackHost host,
+  Widget body,
+) async {
   // The default 800x600 test surface is narrower than any desktop window the screen is built for.
   tester.view.physicalSize = const Size(1600, 1200);
   tester.view.devicePixelRatio = 1;
