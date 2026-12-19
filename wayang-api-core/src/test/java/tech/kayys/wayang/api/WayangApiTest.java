@@ -161,11 +161,10 @@ class WayangApiTest {
         var checkingApi = new WayangApi(store, new ProjectStore.InMemory(), engine, waits, bus, clock,
                 tech.kayys.wayang.api.definition.DefinitionTypeRegistry.load(),
                 (principal, projectId, agent) -> List.of("Tool 'search_mail' [CONNECTION_NOT_FOUND]: missing project alias"));
+        var project = checkingApi.createProject(acme, "Mail", "Agent tool bindings");
         Map<String, Object> agent = Map.of("id", "mail-agent", "model", "local/test",
                 "tools", List.of(Map.of("name", "search_mail", "type", "gmail")),
-                "projectId", "project-a");
-        // This instance uses its own store/project registry; use the injected checker on a matching project.
-        checkingApi.createProject(acme, "Mail", "Agent tool bindings");
+                "projectId", project.id());
         checkingApi.saveDraft(acme, DefinitionKind.AGENT, "mail-agent", agent, null);
         ApiException failure = assertThrows(ApiException.class,
                 () -> checkingApi.publish(acme, DefinitionKind.AGENT, "mail-agent"));
