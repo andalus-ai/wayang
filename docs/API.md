@@ -11,7 +11,7 @@ All transports are thin shells over `WayangApi` (`wayang-api-core`). They authen
 | DESIGNER | + create/edit/publish definitions |
 | ADMIN | + fire timers |
 
-## REST (`/api/v1`, JSON; errors `{code,message,details}`)
+## Error contract (current behavior and WEM target)\n\nThe current API surface uses the legacy `ApiException` response shape `{code,message,details}`; status mapping and exact codes must be verified against the transport implementation. Do not assume the proposed WEM envelope is already emitted. The target contract, code taxonomy, sanitization rules, compatibility plan and rollout are specified in [Wayang Error Management](ERROR-MANAGEMENT.md).\n\nDuring migration, clients must tolerate both the legacy shape and the versioned WEM problem response. Preserve the stable `code` field and map legacy responses through the same typed frontend error model. Never display raw exception details as trusted user-facing copy.\n\n## REST (`/api/v1`, JSON; current errors `{code,message,details}`)
 
 | Method & path | Purpose |
 |---|---|
@@ -44,7 +44,7 @@ All transports are thin shells over `WayangApi` (`wayang-api-core`). They authen
 | `GET /mode` | `{mode, executes}`: `executes` is false on a design-only server (`WAYANG_MODE=design`) |
 | `POST /admin/timers/fire` | ADMIN; a ticker also does it every 5s |
 
-## WebSocket `/ws/events`
+## WebSocket `/ws/events`\n\nError frames currently use the documented `error` member for failed client operations. A stable WEM code, bounded details and trace/correlation metadata are target contract work; inventory the implementation before changing the frame shape and retain compatibility for existing Studio clients.
 
 Client frames: `{"id":"1","op":"subscribe","runId":"r1"}` (omit `runId` = all runs of the tenant),
 `{"op":"unsubscribe","runId":"r1"}`, `{"op":"ping"}`. Replies `{"id","ok":true}` / `{"id","ok":false,"error"}`.
@@ -60,12 +60,12 @@ re-fetch via REST). Max 20 subscriptions per socket, 16 KB per frame.
 principal. Rooms are tenant-namespaced, VIEWER may join/observe but not `say`, max 10 rooms per socket, 50
 members per room, 4 KB payload, 20 `say`/s. Ephemeral: nothing is persisted. Single-node only (no cross-node fan-out yet).
 
-## gRPC (`wayang.proto`)
+## gRPC (`wayang.proto`)\n\nMap failures to appropriate gRPC status codes while preserving the stable Wayang error code and safe diagnostic metadata in structured status details when supported. HTTP codes must not be copied mechanically into gRPC status values. The complete mapping is part of the WEM implementation and must be covered by transport contract tests.
 
 StartRun, GetRun, CancelRun, ListTasks, CompleteTask, SendMessage, WatchRuns (server stream). JSON-text payloads.
 Use for service-to-service or native mobile/desktop. **Flutter web cannot use it without grpc-web.**
 
-## Flutter / Riverpod pattern
+## Flutter / Riverpod pattern\n\n- Target: parse legacy and WEM responses once at the transport/repository boundary into a typed error model; resolve localized, safe user messages by stable code; keep technical diagnostics separate and permission-gated. See [Wayang Error Management](ERROR-MANAGEMENT.md).
 
 - REST via `dio`/`http` in a repository; `FutureProvider.family` for reads, `AsyncNotifier` for the draft editor
   holding `revision`; on 409 show "changed by someone else" and reload.
