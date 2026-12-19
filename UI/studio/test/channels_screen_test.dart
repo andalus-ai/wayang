@@ -1,19 +1,15 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:wayang_studio/features/api/api_client.dart';
-import 'package:wayang_studio/features/studio/wayang_repository.dart';
-import '../../packages/wy_internal_plugin/lib/channels/channels_screen.dart';
-import 'package:wayang_studio/models/wayang.dart';
-import 'package:wayang_studio/providers/app_providers.dart';
-import 'package:wayang_studio/design_system/wds.dart';
+import 'package:wy_internal_plugin/channels/channels_host.dart';
+import 'package:wy_internal_plugin/channels/channels_screen.dart';
+import 'package:wds/wds.dart';
 
-class _FakeRepo extends WayangRepository {
-  _FakeRepo()
-      : super(ApiClient(const ApiConfig(baseUrl: 'http://localhost:0')));
+class _FakeChannelsHost implements ChannelsHost {
+  _FakeChannelsHost();
 
-  final triggers = <TriggerInfo>[
-    const TriggerInfo(
+  final triggers = <ChannelTrigger>[
+    const ChannelTrigger(
         id: 't1',
         kind: 'telegram',
         processId: 'orders',
@@ -24,41 +20,33 @@ class _FakeRepo extends WayangRepository {
   final createdConnections = <String>[];
 
   @override
-  Future<List<DefinitionSummary>> listDefinitions(DefinitionKind kind,
-          {String? projectId}) async =>
-      [
-        DefinitionSummary(
-            kind: kind,
-            id: 'orders',
-            name: 'Orders',
-            hasDraft: false,
-            latestVersion: 1)
-      ];
+  Future<List<ChannelProcessOption>> listPublishedProcesses() async =>
+      const [ChannelProcessOption(id: 'orders', name: 'Orders')];
 
   @override
-  Future<List<TriggerInfo>> listTriggers() async => List.of(triggers);
+  Future<List<ChannelTrigger>> listTriggers() async => List.of(triggers);
 
   @override
-  Future<CreatedTrigger> createTrigger({
+  Future<ChannelTriggerCreated> createTrigger({
     required String id,
     required String kind,
     required String processId,
     required Map<String, dynamic> config,
   }) async {
     createdTriggers.add(id);
-    final t = TriggerInfo(
+    final t = ChannelTrigger(
         id: id,
         kind: kind,
         processId: processId,
         enabled: false,
         config: config);
     triggers.add(t);
-    return CreatedTrigger(trigger: t);
+    return ChannelTriggerCreated(trigger: t);
   }
 
   @override
-  Future<List<OAuthConnectionInfo>> listOAuthConnections() async => const [
-        OAuthConnectionInfo(
+  Future<List<ChannelOAuthConnection>> listOAuthConnections() async => const [
+        ChannelOAuthConnection(
             id: 'old',
             provider: 'google',
             clientId: 'c',
@@ -68,7 +56,7 @@ class _FakeRepo extends WayangRepository {
       ];
 
   @override
-  Future<OAuthConnectionInfo> createOAuthConnection({
+  Future<ChannelOAuthConnection> createOAuthConnection({
     required String id,
     required String clientId,
     required String clientSecretName,
@@ -89,14 +77,14 @@ class _FakeRepo extends WayangRepository {
 Finder _field(String label) => find.byWidgetPredicate(
     (w) => w is TextField && (w.decoration?.labelText ?? '').startsWith(label));
 
-Future<_FakeRepo> _open(WidgetTester tester) async {
+Future<_FakeChannelsHost> _open(WidgetTester tester) async {
   tester.view.physicalSize = const Size(1600, 1400);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
-  final repo = _FakeRepo();
+  final repo = _FakeChannelsHost();
   await tester.pumpWidget(ProviderScope(
-    overrides: [repositoryProvider.overrideWithValue(repo)],
+    overrides: [channelsHostProvider.overrideWithValue(repo)],
     child: const MaterialApp(home: Scaffold(body: ChannelsScreen())),
   ));
   await tester.pumpAndSettle();
@@ -109,7 +97,7 @@ Future<_FakeRepo> _open(WidgetTester tester) async {
 void main() {
   testWidgets('the trigger dialog refuses a bad or taken id, then creates one',
       (tester) async {
-    final repo = await _open(tester);
+    final host = await _open(tester);
 
     await tester.tap(find.text('New trigger'));
     await tester.pumpAndSettle();
@@ -127,7 +115,7 @@ void main() {
     await tester.tap(find.text('Create'));
     await tester.pumpAndSettle();
     expect(find.text('A trigger with this id already exists.'), findsOneWidget);
-    expect(repo.createdTriggers, isEmpty);
+    expect(host.createdTriggers, isEmpty);
 
     await tester.enterText(_field('Trigger id'), 'telegram-me');
     await tester.tap(find.text('Create'));
@@ -171,7 +159,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(
         find.text('A connection with this id already exists.'), findsOneWidget);
-    expect(repo.createdConnections, isEmpty);
+    expect(host.createdConnections, isEmpty);
 
     await tester.enterText(_field('Connection id'), 'work');
     await tester.tap(find.text('Create'));
