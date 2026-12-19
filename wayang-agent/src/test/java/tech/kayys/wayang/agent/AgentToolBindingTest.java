@@ -43,6 +43,24 @@ class AgentToolBindingTest {
         var incomplete = new AgentSpec.Tool("lookup", "gmail", "Lookup",
                 Map.of("binding", Map.of("operationId", "gmail.search")));
         assertThrows(AgentSpecException.class, () -> AgentToolBinding.from(incomplete));
+
+        var nullBinding = new AgentSpec.Tool("lookup", "gmail", "Lookup",
+                new java.util.HashMap<>() {{ put("binding", null); }});
+        assertThrows(AgentSpecException.class, () -> AgentToolBinding.from(nullBinding));
+
+        var yaml = AgentSpecLoader.fromYaml("""
+                id: mail-agent
+                model: local/test
+                tools:
+                  - name: search_mail
+                    type: gmail
+                    config:
+                      binding:
+                        operationId: gmail.search
+                        operationVersion: 1.2.0
+                        connectionRef: project.mail
+                """);
+        assertEquals("project.mail", AgentToolBinding.from(yaml.tools().get(0)).orElseThrow().connectionRef());
     }
 
     @Test
