@@ -14,9 +14,8 @@ import '../projects/provider/project_provider.dart';
 import '../release/models/import_export.dart';
 import '../release/models/release_form.dart';
 import '../release/models/release_plan.dart';
-import '../release/services/release_service.dart';
-import '../release/services/release_helper.dart';
 
+import '../release/widgets/release_center_panel.dart';
 import '../release/widgets/report_view.dart';
 import '../release/widgets/template_gallery.dart';
 
@@ -295,7 +294,7 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
             ),
           ),
           const SizedBox(height: 12),
-          _releaseCard(),
+          _releaseCard(list),
           const SizedBox(height: 12),
           _templateCard(),
           const SizedBox(height: 12),
@@ -700,188 +699,35 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
     );
   }
 
-  Widget _releaseCard() {
-    final plan = _plan;
-    final base = ref.watch(apiConfigProvider).baseUrl;
-    Widget field(String label, String value, void Function(String) set,
-            {double width = 170}) =>
-        SizedBox(
-          width: width,
-          child: TextFormField(
-            initialValue: value,
-            decoration: InputDecoration(labelText: label, isDense: true),
-            onChanged: (v) => setState(() {
-              set(v.trim());
-              _plan = null;
-            }),
+  Widget _releaseCard(List<Project> projects) {
+    final selectedProject = projects.any((p) => p.id == _exportProject)
+        ? _exportProject
+        : null;
+    return ReleaseCenterPanel(
+      projectItems: [
+        for (final project in projects)
+          DropdownMenuItem<String>(
+            value: project.id,
+            child: Text(project.name),
           ),
-        );
-    Widget lines(String title, List<String> xs) => xs.isEmpty
-        ? const SizedBox.shrink()
-        : Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child:
-                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
-              for (final x in xs)
-                Text('• $x', style: const TextStyle(fontSize: 12)),
-            ]),
-          );
-    String referenceLabel(dynamic value) {
-      final item = asMap(value);
-      final from = '${item['fromKind'] ?? 'definition'}:${item['from'] ?? '?'}';
-      final to = '${item['toKind'] ?? 'target'}:${item['to'] ?? '?'}';
-      final type = item['type'] == null ? '' : ' (${item['type']})';
-      return '$from → $to$type';
-    }
-
-    String componentEdgeLabel(dynamic value) {
-      final item = asMap(value);
-      return '${item['from'] ?? '?'} → ${item['to'] ?? '?'}'
-          '${item['version'] == null ? '' : ' @ ${item['version']}'}';
-    }
-
-    String definitionLabel(dynamic value) {
-      final item = asMap(value);
-      final roots = asList(item['componentRoots']).map((x) => '$x').toList();
-      return '${item['kind'] ?? 'DEFINITION'}:${item['id'] ?? '?'}'
-          '${roots.isEmpty ? '' : ' · roots: ${roots.join(', ')}'}';
-    }
-
-    return WdsSurface(
-      padding: EdgeInsets.zero,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('Release', style: TextStyle(fontWeight: FontWeight.w700)),
-          const SizedBox(height: 4),
-          const Text(
-            'Turn the published versions of the project selected above into a project that runs without this server: a command-line program or an HTTP service '
-            'that depends only on what the workflows use. Drafts, triggers and secret values are never included.',
-            style: TextStyle(fontSize: 12),
-          ),
-          const SizedBox(height: 10),
-          Wrap(
-              spacing: 12,
-              runSpacing: 8,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                DropdownButton<String>(
-                  value: _release.target,
-                  items: [
-                    for (final t in ReleaseForm.targets)
-                      DropdownMenuItem(
-                          value: t,
-                          child: Text(switch (t) {
-                            'SERVICE' => 'HTTP service',
-                            'GAMELAN' => 'Durable service (Gamelan)',
-                            _ => 'Standalone program'
-                          }))
-                  ],
-                  onChanged: (v) => setState(() {
-                    _release = _release.copyWith(target: v);
-                    _plan = null;
-                  }),
-                ),
-                DropdownButton<String>(
-                  value: _release.profile,
-                  items: [
-                    for (final p in ReleaseForm.profiles)
-                      DropdownMenuItem(value: p, child: Text('Profile: $p'))
-                  ],
-                  onChanged: (v) => setState(() {
-                    _release = _release.copyWith(profile: v);
-                    _plan = null;
-                  }),
-                ),
-                field('groupId', _release.groupId,
-                    (v) => _release = _release.copyWith(groupId: v)),
-                field('artifactId (optional)', _release.artifactId,
-                    (v) => _release = _release.copyWith(artifactId: v)),
-                field('version', _release.version,
-                    (v) => _release = _release.copyWith(version: v),
-                    width: 110),
-                field('package (optional)', _release.packageName,
-                    (v) => _release = _release.copyWith(packageName: v)),
-                field(
-                    'port',
-                    '${_release.port}',
-                    (v) => _release =
-                        _release.copyWith(port: int.tryParse(v) ?? 0),
-                    width: 80),
-              ]),
-          const SizedBox(height: 10),
-          Row(children: [
-            WdsButton(
-                label: 'Plan release',
-                variant: WdsButtonVariant.secondary,
-                onPressed:
-                    _busy || _exportProject == null ? null : _planRelease),
-            const SizedBox(width: 10),
-            if (_exportProject == null)
-              const Text('Pick a project in Export above.',
-                  style: TextStyle(fontSize: 12)),
-          ]),
-          if (_planError != null)
-            Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Text(_planError!,
-                    style: TextStyle(
-                        color: Theme.of(context).colorScheme.error,
-                        fontSize: 12))),
-          if (plan != null) ...[
-            const SizedBox(height: 10),
-            Text(plan.summary,
-                style: const TextStyle(fontWeight: FontWeight.w600)),
-            lines('Resolved runtime components', plan.components),
-            lines('Published definitions and their component roots', [
-              for (final item in plan.graphDefinitions) definitionLabel(item)
-            ]),
-            lines('Definition dependencies', [
-              for (final item in plan.definitionReferences) referenceLabel(item)
-            ]),
-            lines('External capabilities and infrastructure', [
-              for (final item in plan.externalReferences) referenceLabel(item)
-            ]),
-            lines('Component dependency edges', [
-              for (final item in plan.componentEdges) componentEdgeLabel(item)
-            ]),
-            lines('Secrets to provide at run time (WAYANG_SECRET_<NAME>)',
-                plan.requiredSecrets),
-            lines(
-                'Settings (WAYANG_CONFIG_<NAME>, bundled value is the default)',
-                plan.requiredConfig),
-            lines('Know before you deploy', plan.notes),
-            const SizedBox(height: 10),
-            const Text('Download',
-                style: TextStyle(fontWeight: FontWeight.w700)),
-            const Text(
-                'Run this in a shell where WAYANG_TOKEN holds your API token:',
-                style: TextStyle(fontSize: 12)),
-            Row(children: [
-              Expanded(
-                child: SelectableText(
-                    releaseDownloadCommand(
-                        base, _exportProject ?? '', _release, plan.zipName),
-                    style:
-                        const TextStyle(fontFamily: 'monospace', fontSize: 11)),
-              ),
-              WdsButton(
-                label: 'Copy command',
-                variant: WdsButtonVariant.tertiary,
-                onPressed: () async {
-                  await Clipboard.setData(ClipboardData(
-                      text: releaseDownloadCommand(
-                          base, _exportProject ?? '', _release, plan.zipName)));
-                  if (mounted) {
-                    showToast(context, 'Copied. The command holds no token.');
-                  }
-                },
-              ),
-            ]),
-          ],
-        ]),
-      ),
+      ],
+      selectedProjectId: selectedProject,
+      onProjectChanged: (value) => setState(() {
+        _exportProject = value;
+        _plan = null;
+        _planError = null;
+      }),
+      form: _release,
+      onFormChanged: (value) => setState(() {
+        _release = value;
+        _plan = null;
+        _planError = null;
+      }),
+      onPlan: _planRelease,
+      busy: _busy,
+      plan: _plan,
+      error: _planError,
+      baseUrl: ref.watch(apiConfigProvider).baseUrl,
     );
   }
 
