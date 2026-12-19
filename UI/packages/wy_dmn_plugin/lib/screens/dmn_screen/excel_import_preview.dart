@@ -235,7 +235,9 @@ class _DmnExcelImportPreviewState extends State<_DmnExcelImportPreview> {
                                 child: CircularProgressIndicator(strokeWidth: 2),
                               )
                             : const Icon(Icons.fact_check_outlined),
-                        label: Text(_isValidating ? 'Validating…' : 'Revalidate edited rows'),
+                        label: Text(
+                          _isValidating ? 'Validating…' : 'Revalidate edited rows',
+                        ),
                       ),
                       const SizedBox(width: 8),
                       Expanded(
@@ -289,16 +291,21 @@ class _DmnExcelImportPreviewState extends State<_DmnExcelImportPreview> {
                         DataRow(cells: [
                           DataCell(Text('${index + 1}')),
                           for (var columnIndex = 0;
-                              columnIndex < previewRules[index].inputEntries.length;
+                              columnIndex <
+                                  previewRules[index].inputEntries.length;
                               columnIndex++)
                             DataCell(ConstrainedBox(
                               constraints: const BoxConstraints(maxWidth: 150),
                               child: TextFormField(
                                 key: ValueKey('input-${index}-${columnIndex}'),
-                                initialValue: previewRules[index].inputEntries[columnIndex],
+                                initialValue:
+                                    previewRules[index].inputEntries[columnIndex],
                                 decoration: const InputDecoration(
                                   isDense: true,
-                                  contentPadding: EdgeInsets.symmetric(vertical: 8, horizontal: 6),
+                                  contentPadding: EdgeInsets.symmetric(
+                                    vertical: 8,
+                                    horizontal: 6,
+                                  ),
                                   border: OutlineInputBorder(),
                                 ),
                                 onChanged: (value) => _updateRule(
@@ -308,13 +315,15 @@ class _DmnExcelImportPreviewState extends State<_DmnExcelImportPreview> {
                               ),
                             )),
                           for (var columnIndex = 0;
-                              columnIndex < previewRules[index].outputEntries.length;
+                              columnIndex <
+                                  previewRules[index].outputEntries.length;
                               columnIndex++)
                             DataCell(ConstrainedBox(
                               constraints: const BoxConstraints(maxWidth: 150),
                               child: TextFormField(
                                 key: ValueKey('output-${index}-${columnIndex}'),
-                                initialValue: previewRules[index].outputEntries[columnIndex],
+                                initialValue:
+                                    previewRules[index].outputEntries[columnIndex],
                                 decoration: const InputDecoration(
                                   isDense: true,
                                   contentPadding: EdgeInsets.symmetric(vertical: 8, horizontal: 6),
@@ -351,7 +360,6 @@ class _DmnExcelImportPreviewState extends State<_DmnExcelImportPreview> {
                     ],
                   ),
                 ),
-
               ],
             ],
           ),
