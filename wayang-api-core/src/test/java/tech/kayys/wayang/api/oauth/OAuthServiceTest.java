@@ -123,6 +123,10 @@ class OAuthServiceTest {
         return connect(adminA, id, GMAIL_READ);
     }
 
+    private String connect(String id, List<String> scopes) {
+        return connect(adminA, id, scopes);
+    }
+
     private String connect(Principal principal, String id, List<String> scopes) {
         oauth.create(principal, id, "google", "client-1", "GOOGLE_CLIENT_SECRET", scopes);
         Map<String, String> q = query(oauth.authorize(principal, id));
