@@ -770,4 +770,4 @@ Do not mark a phase complete based on documentation, an interface, or a sample c
 4. Upgrade Flutter parsing to accept legacy and WEM envelopes, while keeping timeout/unreachable as client-origin errors.
 5. Extend the same contract to management client, Gamelan/Andalus and connector/plugin boundaries; then add registry generation and Error Inspector.
 
-No application source was changed and no test/build command was run during this inventory. The next phase must begin with compatibility tests and the sanitization fix, not a breaking envelope replacement.
+The inventory increment changed only the WebSocket generic-error fallback and added a focused regression test; no REST/gRPC/Flutter contract was changed. No test/build command was run. Next, add compatibility tests for REST and gRPC before introducing the WEM envelope.
