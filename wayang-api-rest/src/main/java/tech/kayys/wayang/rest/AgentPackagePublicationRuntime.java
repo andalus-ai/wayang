@@ -48,22 +48,27 @@ public class AgentPackagePublicationRuntime {
 
     @PostConstruct
     void initialize() {
-        Optional<tech.kayys.wayang.agent.AgentPackageTrustStore> trustStore = trustConfiguration.trustStore();
+        initialize(trustConfiguration.trustStore(),
+                dataSources.isResolvable() ? Optional.of(dataSources.get()) : Optional.empty(),
+                artifactDirectory, initializeSchema);
+    }
+
+    void initialize(Optional<tech.kayys.wayang.agent.AgentPackageTrustStore> trustStore,
+            Optional<DataSource> configuredDataSource, Optional<String> configuredArtifactDirectory,
+            boolean applySchema) {
         if (trustStore.isEmpty()) {
+            publicationService = Optional.empty();
             return;
         }
-        if (!dataSources.isResolvable()) {
-            throw new IllegalStateException(
-                    "Agent Package publication requires a configured JDBC datasource");
-        }
-        String configuredDirectory = artifactDirectory.orElseThrow(() -> new IllegalStateException(
+        DataSource dataSource = configuredDataSource.orElseThrow(() -> new IllegalStateException(
+                "Agent Package publication requires a configured JDBC datasource"));
+        String configuredDirectory = configuredArtifactDirectory.orElseThrow(() -> new IllegalStateException(
                 "Agent Package publication requires wayang.agent-packages.artifact-directory"));
         if (configuredDirectory.isBlank()) {
             throw new IllegalStateException("wayang.agent-packages.artifact-directory must not be blank");
         }
-
-        DataSource dataSource = dataSources.get();
-        if (initializeSchema) {
+        Path artifactPath = Path.of(configuredDirectory.strip());
+        if (applySchema) {
             JdbcSchema.apply(dataSource);
         }
 
@@ -75,17 +80,21 @@ public class AgentPackagePublicationRuntime {
         heartbeatScheduler = Executors.newSingleThreadScheduledExecutor(threadFactory);
         try {
             var publisher = new AgentPackageArtifactPublisher(
-                    new FileSystemAgentPackageArtifactStore(Path.of(configuredDirectory.strip())),
+                    new FileSystemAgentPackageArtifactStore(artifactPath),
                     new JdbcAgentPackageArtifactCatalog(dataSource),
                     AgentPackageArtifactPublisher.DEFAULT_RESERVATION_LEASE,
                     heartbeatScheduler);
             publicationService = Optional.of(new AgentPackagePublicationService(
-                    new AgentPackageArtifactVerifier(trustStore.get()), publisher));
+                    new AgentPackageArtifactVerifier(trustStore.orElseThrow()), publisher));
         } catch (RuntimeException failure) {
             heartbeatScheduler.shutdownNow();
             heartbeatScheduler = null;
             throw failure;
         }
+    }
+
+    boolean heartbeatSchedulerIsShutdown() {
+        return heartbeatScheduler == null || heartbeatScheduler.isShutdown();
     }
 
     /** Empty unless the operator explicitly enabled publisher trust and supplied durable storage. */
