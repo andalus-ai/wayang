@@ -516,8 +516,10 @@ public final class LlmAgentInvoker implements AgentInvoker {
                     return "Error: the authorized connection provider does not match the connector; the tool was not called";
                 }
             }
+            Map<String, Object> unresolvedConfig = new LinkedHashMap<>(t.config());
+            if (authorized != null && oauthProvider.isPresent()) unresolvedConfig.remove("accessToken");
             @SuppressWarnings("unchecked")
-            Map<String, Object> cfg = (Map<String, Object>) resolve(t.config(), used);
+            Map<String, Object> cfg = (Map<String, Object>) resolve(unresolvedConfig, used);
             cfg.remove("parameters");
             if (authorized != null && oauthProvider.isPresent()) {
                 String accessToken = secrets == null ? null : secrets.resolve(tenant, "oauth." + authorized.connectionId());
