@@ -657,3 +657,11 @@ Preserve the audited boundaries:
 - Run `python3 tools/wem/validate_registry.py` after registry edits. The validator is dependency-free and rejects duplicate JSON keys, invalid identifiers, undeclared domains, duplicate localization keys, malformed metadata and invalid deprecation replacements.
 - A registry entry's default HTTP status is transport guidance only. It does not make HTTP status the canonical error identity or authorize retries.
 - Extension publishers must not allocate `WYG` identifiers. Their namespace and ownership contract is separate from this core registry.
+
+## WEM generated catalog rules
+
+- Treat `contracts/errors/registry.json` as the sole source of truth for registered WEM definitions.
+- Regenerate Java and Flutter catalogs with `python3 tools/wem/generate_catalogs.py`; never edit generated files by hand.
+- Run `python3 tools/wem/validate_registry.py` and `python3 tools/wem/generate_catalogs.py --check` before submitting WEM changes.
+- The generated catalogs are metadata projections, not permission to change transport contracts or retry ownership. HTTP defaults remain transport guidance; Gamelan/Andalus/connector owners decide retry execution.
+- Keep generated Java and Dart output deterministic and committed. A registry change without regenerated artifacts must fail CI.
