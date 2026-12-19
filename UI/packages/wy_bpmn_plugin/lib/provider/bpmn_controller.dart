@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:material_ui/material_ui.dart';
@@ -26,6 +27,10 @@ class BpmnController extends StateNotifier<BpmnEditorState> {
   int _validationGeneration = 0;
   int _saveGeneration = 0;
   bool _disposed = false;
+  BpmnDiagram? _noteDragBefore;
+  String _savedContentKey = _contentKey(BpmnDiagram.empty);
+  String? _publishedContentKey;
+  int? _publishedVersion;
 
   @override
   void dispose() {
@@ -40,7 +45,8 @@ class BpmnController extends StateNotifier<BpmnEditorState> {
     try {
       final diagram = await _repo.loadDiagram(_diagramId);
       if (_disposed) return;
-      state = state.copyWith(loading: false, diagram: diagram);
+      _savedContentKey = _contentKey(diagram);
+      state = state.copyWith(loading: false, diagram: diagram, dirty: false);
       unawaited(validate());
     } catch (e) {
       if (_disposed) return;
@@ -53,6 +59,58 @@ class BpmnController extends StateNotifier<BpmnEditorState> {
 
   static String _message(Object e) =>
       e is BpmnRepositoryException ? e.message : '$e';
+
+  /// Stable content identity for persistence comparisons. Server revision is
+  /// deliberately excluded: it describes concurrency, not diagram content.
+  static String _contentKey(BpmnDiagram diagram) => jsonEncode({
+    'id': diagram.id,
+    'name': diagram.name,
+    'projectId': diagram.projectId,
+    'mcp': _normalizeJson(diagram.mcp),
+    'lanes': [
+      for (final lane in diagram.lanes)
+        {'id': lane.id, 'name': lane.name, 'order': lane.order, 'height': lane.height},
+    ],
+    'nodes': [
+      for (final node in diagram.nodeList)
+        {
+          'id': node.id, 'type': node.type.wireName, 'x': node.x, 'y': node.y,
+          'label': node.label, 'laneId': node.laneId,
+          'properties': _normalizeJson(node.properties),
+        },
+    ],
+    'flows': [
+      for (final flow in diagram.flowList)
+        {
+          'id': flow.id, 'from': flow.from, 'to': flow.to, 'label': flow.label,
+          'condition': flow.condition, 'isDefault': flow.isDefault,
+        },
+    ],
+    'notes': [
+      for (final note in diagram.noteList)
+        {'id': note.id, 'x': note.x, 'y': note.y, 'text': note.text},
+    ],
+  });
+
+  static Object? _normalizeJson(Object? value) {
+    if (value is Map) {
+      final keys = value.keys.map((key) => key.toString()).toList()..sort();
+      return {for (final key in keys) key: _normalizeJson(value[key])};
+    }
+    if (value is List) return value.map(_normalizeJson).toList();
+    return value;
+  }
+
+  void _syncPersistenceState(BpmnDiagram diagram) {
+    final contentKey = _contentKey(diagram);
+    final publishedMatches =
+        _publishedContentKey != null && contentKey == _publishedContentKey;
+    state = state.copyWith(
+      dirty: contentKey != _savedContentKey,
+      publishedVersion: publishedMatches ? _publishedVersion : null,
+      clearPublished: !publishedMatches,
+    );
+  }
 
   void _checkpoint() {
     _undoStack.add(state.diagram);
@@ -344,7 +402,6 @@ class BpmnController extends StateNotifier<BpmnEditorState> {
     BpmnDiagram before, {
     Map<String, String?> lanes = const {},
   }) {
-    if (identical(before, state.diagram)) return;
     var now = state.diagram;
     for (final e in lanes.entries) {
       final n = now.node(e.key);
@@ -357,24 +414,52 @@ class BpmnController extends StateNotifier<BpmnEditorState> {
           clearLane: e.value == null,
         );
     }
+    final changed = before.nodeList.any((node) {
+      final after = now.node(node.id);
+      return after == null ||
+          node.x != after.x ||
+          node.y != after.y ||
+          node.laneId != after.laneId;
+    });
+    if (!changed) return;
+
     state = state.copyWith(diagram: before);
     _checkpoint();
     state = state.copyWith(diagram: now);
   }
 
+  /// Captures the immutable pre-drag diagram. [dragNode] can then update the
+  /// live canvas without creating an undo entry for every pointer movement.
+  void beginNodeDrag() {
+    _nodeDragBefore = state.diagram;
+  }
+
   void endDragNode(String id, {String? laneId, bool clearLane = false}) {
     final node = state.diagram.node(id);
+    final before = _nodeDragBefore ?? state.diagram;
+    _nodeDragBefore = null;
     if (node == null) return;
-    _checkpoint();
-    state = state.copyWith(
-      diagram: state.diagram.moveNode(
-        id,
-        node.x,
-        node.y,
-        laneId: laneId,
-        clearLane: clearLane,
-      ),
+
+    final next = state.diagram.moveNode(
+      id,
+      node.x,
+      node.y,
+      laneId: laneId,
+      clearLane: clearLane,
     );
+    final updated = next.node(id);
+    if (updated == null ||
+        (node.x == updated.x &&
+            node.y == updated.y &&
+            node.laneId == updated.laneId)) {
+      return;
+    }
+
+    // Restore the drag-start snapshot only long enough for _checkpoint to
+    // record it; then apply the final position and lane assignment.
+    state = state.copyWith(diagram: before);
+    _checkpoint();
+    state = state.copyWith(diagram: next);
   }
 
   void updateNodeLabel(String id, String label) {
@@ -449,8 +534,30 @@ class BpmnController extends StateNotifier<BpmnEditorState> {
     state = state.copyWith(diagram: state.diagram.putNote(n.copyWith(text: t)));
   }
 
-  /// Call once when a note drag starts: that is the one undo step for the whole drag.
-  void beginNoteDrag() => _checkpoint();
+  /// Captures the note's pre-drag snapshot without recording an undo step
+  /// until the gesture actually changes its position.
+  void beginNoteDrag() {
+    _noteDragBefore = state.diagram;
+  }
+
+  void endNoteDrag(String id) {
+    final before = _noteDragBefore;
+    _noteDragBefore = null;
+    if (before == null) return;
+
+    final original = before.notes[id];
+    final current = state.diagram.notes[id];
+    if (original == null ||
+        current == null ||
+        (original.x == current.x && original.y == current.y)) {
+      return;
+    }
+
+    final after = state.diagram;
+    state = state.copyWith(diagram: before);
+    _checkpoint();
+    state = state.copyWith(diagram: after);
+  }
 
   void dragNote(String id, double x, double y) {
     final n = state.diagram.notes[id];
@@ -528,13 +635,12 @@ class BpmnController extends StateNotifier<BpmnEditorState> {
     final previous = _undoStack.removeLast();
     state = state.copyWith(
       diagram: previous,
-      dirty: true,
-      clearPublished: true,
       canUndo: _undoStack.isNotEmpty,
       canRedo: true,
       clearSelectedNode: true,
       clearSelectedFlow: true,
     );
+    _syncPersistenceState(previous);
     unawaited(validate());
   }
 
@@ -544,13 +650,12 @@ class BpmnController extends StateNotifier<BpmnEditorState> {
     final next = _redoStack.removeLast();
     state = state.copyWith(
       diagram: next,
-      dirty: true,
-      clearPublished: true,
       canUndo: true,
       canRedo: _redoStack.isNotEmpty,
       clearSelectedNode: true,
       clearSelectedFlow: true,
     );
+    _syncPersistenceState(next);
     unawaited(validate());
   }
 
@@ -589,11 +694,12 @@ class BpmnController extends StateNotifier<BpmnEditorState> {
       if (_disposed || generation != _saveGeneration) return false;
 
       final unchanged = identical(state.diagram, diagram);
+      _savedContentKey = _contentKey(diagram);
       state = state.copyWith(
         saving: false,
         // A successful save of an older snapshot still advances the server
         // revision, but must not mark newer in-memory edits as clean.
-        dirty: !unchanged,
+        dirty: _contentKey(state.diagram) != _savedContentKey,
         diagram: unchanged
             ? saved
             : state.diagram.copyWith(revision: saved.revision),
@@ -618,6 +724,8 @@ class BpmnController extends StateNotifier<BpmnEditorState> {
     try {
       final version = await _repo.publishDiagram(state.diagram.id);
       if (_disposed) return;
+      _publishedContentKey = _contentKey(state.diagram);
+      _publishedVersion = version;
       state = state.copyWith(
         saving: false,
         publishedVersion: version,
@@ -641,6 +749,7 @@ class BpmnController extends StateNotifier<BpmnEditorState> {
   /// Rename is the only in-place lifecycle operation: it preserves the current
   /// selection and undo history while marking the returned server revision clean.
   void acceptSavedDiagram(BpmnDiagram diagram) {
+    _savedContentKey = _contentKey(diagram);
     state = state.copyWith(
       diagram: diagram,
       dirty: false,

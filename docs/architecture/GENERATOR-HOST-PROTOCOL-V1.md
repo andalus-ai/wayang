@@ -1,6 +1,6 @@
 # Generator Host Process Protocol v1
 
-> Status: framing and launcher/session contracts are implemented as pure-Java host primitives. There is no production sandbox launcher, process/container adapter, JSON payload codec, or provider execution implementation.
+> Status: framing, launcher/session contracts, state-machine/output-receiver primitives, strict worker payload decoding, output authorization, host-selected HELLO verification, and bounded diagnostic redaction are implemented as pure-Java primitives. There is still no production sandbox launcher, process/container adapter, complete session runner, host-to-worker PLAN/GENERATE/VALIDATE/CANCEL payload codec, raw stderr pump, cancellation coordinator, or provider execution implementation.
 
 ## 1. Trust boundary
 
@@ -73,3 +73,51 @@ Stdout is protocol-only. Stderr is diagnostics-only and separately bounded. The 
 Protocol version is independent of provider API version, manifest apiVersion and Java SPI version. A worker must explicitly handshake supported versions and provider API compatibility before any generation request. Unknown versions fail closed; no implicit downgrade is allowed.
 
 No provider execution is enabled by these contracts. The next increments must implement a protocol state machine/receiver, archive extraction hardening, a real OS/container launcher and end-to-end lifecycle conformance before any production adapter can be enabled.
+
+
+## 6. Host-side generation state machine (WPF-004E4)
+
+`ProtocolStateMachine` enforces the worker conversation independently of payload serialization:
+
+1. The worker must send `HELLO` before the host can mark generation started.
+2. The host marks the transition to `RUNNING` only after it has sent the planned work and generation request.
+3. An output transfer begins with one `OUTPUT_BEGIN` message ID. Every chunk and the matching end frame must carry that same ID.
+4. Only one output transfer may be active at a time. A transfer ID cannot be reused after completion.
+5. `COMPLETE` is accepted only when no output transfer remains open. Failure and invalid transitions are terminal; later frames are rejected.
+
+The state machine does not decode payloads or define a JSON schema. A future wire-payload codec must strictly decode the output declaration and resolve it to one exact planner-declared `PlannedOutput` before the receiver is called. Unknown output paths must never be synthesized into declarations.
+
+`BoundedOutputTransferReceiver` bounds each output, aggregate bytes and chunk count while receiving. This first implementation buffers a bounded output in memory and forwards it to the trusted `OutputSink` only on `OUTPUT_END`. The sink computes the persisted-byte digest and receipt; the receiver verifies that the returned path, artifact kind and size match the transfer. Provider-supplied digest/receipt fields are not accepted. A disk-spooled receiver may replace the in-memory implementation later without changing the framing contract.
+
+These classes are primitives, not a complete session runner. The caller must drive the state machine, decode payloads, enforce frame/diagnostic ceilings, apply wall-clock deadlines, coordinate process-tree cancellation, and close/discard the staging workspace on any protocol or sink failure. The memory ceiling must be configured in relation to the sandbox's memory limit. No production worker is enabled by this work.
+
+
+## 7. Worker payload contract v1 (WPF-004E5)
+
+The outer frame remains opaque. For payload-bearing message types, the host uses a strict version-1 binary payload codec. Every payload begins with one unsigned version byte (`1`). Each string is encoded as an unsigned 16-bit big-endian byte length followed by exactly that many UTF-8 bytes. Empty strings, malformed UTF-8/Unicode, fields over 4096 bytes, truncation, unknown payload versions and trailing bytes are rejected. The decoder does not normalize identifiers or paths.
+
+| Frame | Payload fields, in order |
+|---|---|
+| HELLO | provider ID, provider API version |
+| OUTPUT_BEGIN | concrete relative output path, artifact kind |
+| DIAGNOSTIC | diagnostic code, message |
+| FAILURE | failure code, message |
+| OUTPUT_CHUNK | raw bytes; transfer UUID is the frame message ID |
+| OUTPUT_END | empty payload; transfer UUID is the frame message ID |
+| COMPLETE | empty payload |
+| PLAN / GENERATE / VALIDATE / CANCEL | host-to-worker messages; their payload schema is a separate host contract and is not decoded as worker input |
+
+Identifier fields use the stable lowercase identifier grammar. Provider API version is a bounded nonblank version/range string; compatibility is checked against the verified provider manifest by the session coordinator before generation is accepted. Diagnostic and failure messages are untrusted text and must pass through the diagnostic limiter/redactor before they reach logs or users.
+
+`AuthorizedOutputCatalog` is constructed from the host's immutable `PlannedOutput` collection. The worker's OUTPUT_BEGIN declaration is resolved by exact relative path and exact artifact kind. Case-folded collisions in the host plan are rejected at catalog construction. The catalog passes the original planner-owned `PlannedOutput` to the bounded receiver; the worker cannot choose ownership or reconciliation behavior, create a new path, or supply a digest. No output bytes are accepted until this resolution succeeds.
+
+The current implementation is a typed binary payload contract, not JSON. Payload codec and frame codec remain independent. A future protocol version may add fields only through an explicit version change; v1 decoders reject unknown trailing bytes rather than silently accepting extensions.
+
+
+## 8. Host-selected handshake and diagnostic guard (WPF-004E6A)
+
+`WorkerHandshakeVerifier` binds the worker HELLO to the provider ID already selected by the trusted host. API compatibility is delegated to a predicate built from the verified manifest and the host's compatibility implementation. The worker cannot select a package or supply its own compatibility rule; predicate failures and mismatches fail closed. The caller must invoke this verifier before transitioning the protocol state machine from `AWAITING_HELLO` to `READY`.
+
+`DiagnosticStreamGuard` provides a second boundary for decoded DIAGNOSTIC payloads: it redacts common bearer-token, credential-assignment, URL-userinfo and cloud access-key forms, truncates on UTF-8 code-point boundaries, and enforces per-message, aggregate-byte and record-count ceilings before forwarding to a sink. Dropped records are counted. The trusted sandbox adapter must still bound raw stderr bytes before decoding; this guard is not a replacement for an adapter-level streaming pump and does not sanitize arbitrary exception objects or raw process output.
+
+These are composable primitives, not a complete coordinator. A subsequent session-runner increment must wire HELLO verification, frame/state transitions, output receiver/catalog, diagnostic guard, deadline/cancellation escalation, worker termination and staging cleanup into one fail-closed lifecycle. PLAN/GENERATE/VALIDATE/CANCEL host payload schemas and a production OS/container backend remain open. No provider execution is enabled.

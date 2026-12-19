@@ -87,4 +87,32 @@ class ManagementCredentialFileTest {
         assertEquals(2, exit);
         assertTrue(stderr.toString(StandardCharsets.UTF_8).contains("must use HTTPS"));
     }
+
+    @Test
+    void installCredentialRejectsMultipleLinesInsteadOfSilentlyTruncatingSecret() throws Exception {
+        Path credential = directory.resolve("token");
+        ByteArrayOutputStream stderr = new ByteArrayOutputStream();
+
+        int exit = RuntimeManagementEnrollmentTool.run(
+                new String[] { "install-credential", "--credential-file", credential.toString() },
+                new ByteArrayInputStream("first-line\nsecond-line\n".getBytes(StandardCharsets.UTF_8)),
+                new PrintStream(new ByteArrayOutputStream()), new PrintStream(stderr));
+
+        assertEquals(2, exit);
+        assertTrue(stderr.toString(StandardCharsets.UTF_8).contains("single line"));
+        assertEquals(Optional.empty(), new ManagementCredentialFile(credential).load());
+    }
+
+    @Test
+    void installCredentialAcceptsOneTrailingCarriageReturnLineFeed() throws Exception {
+        Path credential = directory.resolve("token");
+        int exit = RuntimeManagementEnrollmentTool.run(
+                new String[] { "install-credential", "--credential-file", credential.toString() },
+                new ByteArrayInputStream("single-token\r\n".getBytes(StandardCharsets.UTF_8)),
+                new PrintStream(new ByteArrayOutputStream()), new PrintStream(new ByteArrayOutputStream()));
+
+        assertEquals(0, exit);
+        assertEquals(Optional.of("single-token"), new ManagementCredentialFile(credential).load());
+    }
+
 }

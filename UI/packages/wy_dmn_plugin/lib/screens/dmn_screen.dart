@@ -10,6 +10,7 @@ import '../dmn.dart';
 import '../dmn_evaluation.dart';
 import '../dmn/dmn_excel.dart';
 import '../dmn/dmn_excel_duplicate_analysis.dart';
+import '../dmn/dmn/dmn_excel_validation_analysis.dart';
 import 'dmn_excel_import_mapping_dialog.dart';
 import '../provider/dmn_excel_file_provider.dart';
 import '../provider/dmn_repository_provider.dart';
