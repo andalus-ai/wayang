@@ -230,7 +230,6 @@ public final class GeneratorSessionCoordinator {
             }
             lifecycle.validationCompleted(request.attemptId(), validation);
             lifecycle.requireValidated();
-            long remaining = remainingNanos(deadlineNanos);
             Optional<SandboxExit> exit = awaitTermination(session, deadlineNanos, cancellation);
             if (exit.isEmpty() || !exit.get().successful()) {
                 throw new IOException("Generator worker did not exit successfully before the deadline");
