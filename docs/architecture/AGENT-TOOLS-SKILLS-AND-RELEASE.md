@@ -1,6 +1,6 @@
 # Agent Builder connector tools, skills and release lifecycle
 
-> Status: **partially implemented**. Wayang exposes registered connector types as agent/skill tool types, supports tool definitions in agents and skills, expands skills into agent prompts/tools, and carries published AGENT/SKILL definitions in release bundles. The runtime has an additive, versioned connector-operation descriptor SPI, deployment-level catalog builder, and publish-time binding validator. OAuth connection discovery and operation-aware scope eligibility are implemented service primitives. Binding validation is not yet wired into every publish endpoint; invocation-time enforcement, release-time operation locks, and generated-runtime pruning remain unfinished. See [Agent Builder mode](modes/AGENT-BUILDER.md), [release behavior](../RELEASE.md), and [extension marketplace](EXTENSION-PLATFORM-AND-MARKETPLACE.md).
+> Status: **partially implemented**. Wayang exposes registered connector types as agent/skill tool types, supports tool definitions in agents and skills, expands skills into agent prompts/tools, and carries published AGENT/SKILL definitions in release bundles. The runtime has an additive, versioned connector-operation descriptor SPI, deployment-level catalog builder, and publish-time binding validator. OAuth connection discovery, operation-aware scope eligibility, and project-scoped connection references are implemented service primitives. Binding validation is not yet wired into every publish endpoint; invocation-time enforcement, release-time operation locks, and generated-runtime pruning remain unfinished. See [Agent Builder mode](modes/AGENT-BUILDER.md), [release behavior](../RELEASE.md), and [extension marketplace](EXTENSION-PLATFORM-AND-MARKETPLACE.md).
 
 ## 1. The core rule
 
@@ -248,8 +248,9 @@ The existing release path already carries published AGENT/SKILL definitions; `Sk
 | Skill instruction and tool expansion into agent | Implemented and covered by unit/release tests |
 | Published AGENT/SKILL definitions in release bundle | Implemented |
 | Connector type wiring for agent tools in release | Implemented for AGENT and SKILL tools, including a connector from an optional module (`PublishTest`: a skill's `slack` and `image-generate` tools put the connectors and the module in the generated project, both targets); see `docs/RELEASE.md`. A tool type that is not a registered connector is skipped silently by the release compiler today |
-| Connected-account operation discovery with granted-scope filtering | Planned; the new deployment catalog is not connection-scoped and must not be presented as a user's available permissions |
-| Versioned operation descriptors | Implemented as a connector extension SPI; agent-document bindings, schema/version pinning in releases and connection-specific grants remain planned |
+| Connected-account operation discovery with granted-scope filtering | Implemented service primitive; operation-aware filtering uses the descriptor's required scopes |
+| Versioned operation descriptors | Implemented as a connector extension SPI; agent-document bindings exist; release schema/version pinning and invocation enforcement remain planned |
+| Project-scoped OAuth connection aliases | Implemented service + JDBC persistence + REST endpoints; explicit project permission checks and live connection-state resolution; not yet wired into publish/runtime authorization |
 | Skill-to-tool requirement resolution and binding UI | Partly implemented: `requires: [{type}]` on a skill is checked against the agent's bound tools (connector type level; no operation, version or connection checks); a binding UI that proposes tools for unmet requirements is planned |
 | Minimal per-release connector/extension dependency closure | Planned |
 | Runtime secret injection and per-operation authorization for every connector | Must be verified per adapter; not implied by catalog visibility |
@@ -258,7 +259,20 @@ The existing release path already carries published AGENT/SKILL definitions; `Sk
 
 `OAuthService.eligibleConnections(principal, provider, requiredScopes)` returns a minimal connection projection only for the caller's tenant, the requested provider, connections in `CONNECTED` state, and connections whose consented scope set contains every required scope. It requires `SECRET_LIST`, rejects empty or provider-disallowed requirements, excludes pending/revoked connections, and does not expose client-secret references or token values.
 
-This is a connection-eligibility filter, not an operation invocation grant. `OAuthProviderBindings` explicitly maps the OAuth-backed connector types `gmail`, `gcal` and `gsheets` to the `google` provider; the operation descriptor supplies the exact required scopes. Unknown connector types fail closed. Project-level ownership, persisted agent-to-connection bindings, and invocation-time authorization are still not implemented. The operation catalog must not be exposed as user-visible available operations until those bindings and checks exist.
+This is a connection-eligibility filter, not an operation invocation grant. `OAuthProviderBindings` explicitly maps the OAuth-backed connector types `gmail`, `gcal` and `gsheets` to the `google` provider; the operation descriptor supplies the exact required scopes. Unknown connector types fail closed. Project-level connection ownership aliases are now implemented; persisted agent-to-connection binding validation and invocation-time authorization are still not implemented. The operation catalog must not be exposed as user-visible available operations until those bindings and checks exist.
+
+### Project-scoped connection references (implemented foundation)
+
+A tenant OAuth account can now be explicitly attached to a project through a stable alias, for example `project.mail`. The registry stores only `(tenantId, projectId, reference, connectionId)` plus audit timestamps/actor; it does not duplicate OAuth credentials, refresh tokens, access tokens or client-secret values.
+
+- REST: `GET /api/v1/projects/{projectId}/oauth-connections`, `POST /api/v1/projects/{projectId}/oauth-connections` with `{ "reference": "project.mail", "connectionId": "mail-account" }`, and `DELETE /api/v1/projects/{projectId}/oauth-connections/{reference}`.
+- Bind/delete require project-scoped `SECRET_MANAGE`; list requires project-scoped `SECRET_LIST`. Tenant-wide grants continue to apply through the normal principal permission model.
+- A binding can only target an existing, connected OAuth account in the caller's tenant. Alias uniqueness is per tenant + project; the same tenant account may be explicitly reused in another project.
+- Resolution checks the project, alias and current OAuth connection status on every lookup. Missing, deleted or revoked accounts resolve as unavailable; they never become a usable credential by virtue of the stored alias.
+- JDBC persistence uses composite tenant/project and tenant/connection foreign keys with cascade cleanup. In-memory storage performs explicit cleanup from project/account deletion paths.
+- The API returns connection identifiers, provider, granted scope names and status only. Runtime code must still validate the exact operation's required scopes and enforce authorization at invocation time.
+
+This registry is a project ownership/reference layer, not an OAuth credential store and not an operation grant. The next integration step is to adapt it to the publish validator and runtime broker so both re-resolve the same alias and enforce descriptor scopes/policies.
 
 ### Operation descriptor SPI boundary (implemented foundation)
 
