@@ -177,6 +177,7 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
       final signature = archive.header('x-wayang-release-signature-ed25519') ??
           archive.header('x-wayang-release-signature');
       final keyId = archive.header('x-wayang-release-key-id');
+      final releaseId = archive.header('x-wayang-release-id');
       final verification = signature == null
           ? 'No release signature was returned by the server.'
           : 'Signature included${keyId == null ? '' : ' (key $keyId)'}. Verify it before deployment.';
@@ -191,6 +192,10 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(location.path),
+                if (releaseId != null) ...[
+                  const SizedBox(height: 8),
+                  Text('Release ID: $releaseId'),
+                ],
                 const SizedBox(height: 12),
                 if (sha256 != null) ...[
                   const Text('SHA-256',
