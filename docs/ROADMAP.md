@@ -815,3 +815,14 @@ The adapter's generic `CORE` and `SYST` identities are a compatibility bridge, n
 - Added repository-wide AGENTS.md governance for allocation, immutable meanings, ownership, and validation.
 
 The validator is designed to enforce structural and cross-field invariants; it does not infer historical immutability from Git history. Meaning changes remain prohibited by registry governance and review: allocate a new code instead. Java/Dart generation, localization resource generation, and runtime registry consumption are not implemented yet. CI has been updated but has not run in this environment; no validator or build pass is claimed until Actions executes.
+
+### WEM generated catalog increment — 2026-12-20
+
+**Status: deterministic generator and drift-check integration committed; execution evidence pending.**
+
+- Added `tools/wem/generate_catalogs.py`, which validates the canonical registry before rendering sorted Java and Dart catalog projections.
+- Added generated `WemErrorCatalog.java` in `wayang-api-core` and `wem_error_catalog.g.dart` in Flutter Studio. Both expose the registered code metadata without changing the existing transport contracts.
+- Updated `LegacyApiExceptionAdapter` to retain its exhaustive legacy-code selection while sourcing category, severity, retryability and message key from the generated Java catalog.
+- Added the generator `--check` drift mode to the Java CI job and documented the no-manual-edits rule in `AGENTS.md`.
+
+The Flutter catalog is not yet consumed by the API parser, and localization resources are not generated. No generator execution, Maven/Flutter test run or Actions pass is claimed. The next step is to add focused catalog/generator tests and then adopt the Dart catalog through a compatibility-preserving parser, rather than changing server response behavior.
