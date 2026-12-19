@@ -1,6 +1,6 @@
 # Generator Host Process Protocol v1
 
-> Status: framing, launcher/session contracts, a host-side generation state machine, and a bounded in-memory output transfer receiver are implemented as pure-Java primitives. There is no production sandbox launcher, process/container adapter, wire-payload codec, diagnostic stream pump, cancellation coordinator, or provider execution implementation.
+> Status: framing, launcher/session contracts, state-machine/output-receiver primitives, strict worker payload decoding, output authorization, host-selected HELLO verification, and bounded diagnostic redaction are implemented as pure-Java primitives. There is still no production sandbox launcher or process/container adapter. WPF-004E6B provides a generation coordinator; WPF-004E6C adds bounded VALIDATE/CANCEL/VALIDATION_RESULT payload contracts, but does not yet wire them into coordinator lifecycle transitions or provide cancellation escalation.
 
 ## 1. Trust boundary
 
@@ -64,7 +64,7 @@ Stable frame codes:
 | 8 | DIAGNOSTIC | Bounded worker diagnostic |
 | 9 | CANCEL | Host requests cooperative cancellation |
 | 10 | COMPLETE | Worker reports terminal success |
-| 11 | FAILURE | Worker reports terminal failure |
+| 11 | FAILURE | Worker reports terminal failure |\n| 12 | VALIDATION_RESULT | Worker returns a bounded validation result |
 
 Stdout is protocol-only. Stderr is diagnostics-only and separately bounded. The host must reject duplicate message IDs where uniqueness is required, out-of-order state transitions, undeclared output IDs, oversized output streams, missing terminal frames, malformed payloads, invalid UTF-8 and unexpected trailing frames. Host-side output receipts are computed from staged bytes, not accepted from worker payload claims.
 
@@ -112,3 +112,43 @@ Identifier fields use the stable lowercase identifier grammar. Provider API vers
 `AuthorizedOutputCatalog` is constructed from the host's immutable `PlannedOutput` collection. The worker's OUTPUT_BEGIN declaration is resolved by exact relative path and exact artifact kind. Case-folded collisions in the host plan are rejected at catalog construction. The catalog passes the original planner-owned `PlannedOutput` to the bounded receiver; the worker cannot choose ownership or reconciliation behavior, create a new path, or supply a digest. No output bytes are accepted until this resolution succeeds.
 
 The current implementation is a typed binary payload contract, not JSON. Payload codec and frame codec remain independent. A future protocol version may add fields only through an explicit version change; v1 decoders reject unknown trailing bytes rather than silently accepting extensions.
+
+
+## 8. Host-selected handshake and diagnostic guard (WPF-004E6A)
+
+`WorkerHandshakeVerifier` binds the worker HELLO to the provider ID already selected by the trusted host. API compatibility is delegated to a predicate built from the verified manifest and the host's compatibility implementation. The worker cannot select a package or supply its own compatibility rule; predicate failures and mismatches fail closed. The caller must invoke this verifier before transitioning the protocol state machine from `AWAITING_HELLO` to `READY`.
+
+`DiagnosticStreamGuard` provides a second boundary for decoded DIAGNOSTIC payloads: it redacts common bearer-token, credential-assignment, URL-userinfo and cloud access-key forms, truncates on UTF-8 code-point boundaries, and enforces per-message, aggregate-byte and record-count ceilings before forwarding to a sink. Dropped records are counted. The trusted sandbox adapter must still bound raw stderr bytes before decoding; this guard is not a replacement for an adapter-level streaming pump and does not sanitize arbitrary exception objects or raw process output.
+
+These are composable primitives, not a complete coordinator. A subsequent session-runner increment must wire HELLO verification, frame/state transitions, output receiver/catalog, diagnostic guard, deadline/cancellation escalation, worker termination and staging cleanup into one fail-closed lifecycle. PLAN/GENERATE/VALIDATE/CANCEL host payload schemas and a production OS/container backend remain open. No provider execution is enabled.
+
+## 9. Session coordination and host commands (WPF-004E6B)
+
+The pure-Java `HostPayloadCodec` defines bounded v1 PLAN and GENERATE payloads. They carry host-selected provider/target identifiers plus opaque provider-plan and generation-request document bytes. Each opaque document is bounded to 1 MiB; unsupported versions, malformed/truncated fields, invalid identifiers, oversized documents and trailing bytes fail closed. The codec does not interpret provider-specific plan/model semantics and does not permit arbitrary command lines, filesystem paths, environment variables or secret values.
+
+`GeneratorSessionCoordinator` coordinates one already-launched `SandboxSession`:
+- Verify the session's isolation attestation against the exact required policy before exchanging protocol data.
+- Require a HELLO correlated to the host attempt UUID, decode it, and verify identity/API compatibility against host-selected expectations before advancing the state machine.
+- Send PLAN then GENERATE using the host attempt UUID, and only then transition the state machine to RUNNING.
+- Correlate control/diagnostic/terminal frames to the attempt UUID and output frames to their transfer UUID. Resolve OUTPUT_BEGIN through the immutable planner-backed catalog; stream chunks through the bounded receiver; accept COMPLETE only with no unfinished transfer.
+- Enforce an overall deadline for protocol reads and process termination. Drain the adapter-provided diagnostic stream under the policy byte ceiling. Decoded DIAGNOSTIC frames pass through the redaction/count/UTF-8 guard.
+- On unsuccessful execution, kill the complete sandbox, close the receiver and discard the supplied staging resource. On success, staging remains available for a separate validation/preview/reconciliation step.
+
+The coordinator is intentionally not a launcher and cannot prove isolation itself. The `SandboxSession` implementation must provide a real isolated backend, truthful attestation, bounded raw diagnostic stream, and whole-sandbox kill semantics. Cleanup failure must be surfaced/quarantined by the caller; no source project tree is modified by this coordinator.
+
+Current limits: VALIDATE and CANCEL frame payloads are not yet implemented; worker-side protocol implementation is not included; diagnostics from stderr are byte-bounded and drained but not yet structured/redacted as separate stderr records; no production OS/container backend or adversarial isolation tests exist. The fake-session tests prove orchestration logic only, not OS/container isolation. Provider execution remains disabled.
+
+
+## 10. Lifecycle payload contracts (WPF-004E6C)
+
+`LifecyclePayloadCodec` defines the next strict v1 payloads without changing the outer frame format:
+
+| Frame | Direction | Payload |
+|---|---|---|
+| VALIDATE | Host → worker | Target identifier and opaque validation request (1 MiB maximum) |
+| CANCEL | Host → worker | Stable reason code and cooperative grace period (0–60,000 ms) |
+| VALIDATION_RESULT | Worker → host | Validity flag and at most 128 structured diagnostics |
+
+All payloads carry an explicit version byte, bounded length-prefixed UTF-8 fields, and reject unsupported versions, malformed/truncated data, invalid identifiers, oversized documents and trailing bytes. Validation diagnostic severity is restricted to `info`, `warning` or `error`; a result marked valid cannot contain an error diagnostic. Validation request bytes are defensively copied.
+
+These are serialization contracts only. The existing `GeneratorSessionCoordinator` still treats generation `COMPLETE` as the end of its current worker conversation. It does not yet issue VALIDATE, consume VALIDATION_RESULT, or send CANCEL. The next lifecycle increment must introduce explicit generation-complete/validation state transitions and host cancellation signalling, then implement bounded cooperative-cancel → graceful termination → whole-sandbox kill escalation. Until that is done, callers must not interpret a generation-complete result as validated or apply staged output. Cleanup failure continues to require workspace quarantine. Provider execution remains disabled.

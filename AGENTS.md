@@ -564,3 +564,43 @@ Preserve the audited boundaries:
 - DIAGNOSTIC and FAILURE messages are untrusted content. Apply bounded streaming, redaction and safe structured logging before surfacing them. The current codec does not itself sanitize text.
 - Payload v1 is an explicit binary contract, not JSON. Add fields only under a deliberately versioned schema change; v1 must reject trailing bytes.
 - PLAN/GENERATE/VALIDATE/CANCEL host-to-worker payload contracts and a session coordinator remain separate work. Do not claim a complete executable protocol or enable provider execution.
+
+
+## Generator worker handshake and diagnostics (WPF-004E6A)
+
+- Verify worker HELLO only against provider identity already selected by the trusted host and the API compatibility rule derived from the verified provider manifest. A worker claim must never select a package, publisher, trust root or compatibility policy.
+- Run the handshake verifier before advancing ProtocolStateMachine from AWAITING_HELLO. A mismatch or compatibility-evaluator failure is terminal and fails closed.
+- Treat DIAGNOSTIC and FAILURE text as untrusted. Apply credential redaction and per-record/aggregate UTF-8 byte and record-count limits before forwarding to logs or users.
+- Bound raw stderr bytes in the trusted sandbox adapter before decoding; a decoded-diagnostic guard is only a second line of defence and is not a raw stream pump.
+- Keep diagnostics sink callbacks bounded/non-blocking and do not pass raw exceptions, command lines, environment values, host paths or credentials to the UI/log sink.
+- The handshake and diagnostic guard are primitives, not a session runner. Do not claim deadline/cancellation orchestration, complete protocol execution, production sandbox isolation or provider execution until those paths are wired and verified end to end.
+
+## Generator session coordinator (WPF-004E6B)
+
+- A coordinator accepts only an already-launched `SandboxSession`; it must verify the effective isolation attestation against the exact host-required policy before sending data.
+- Correlate HELLO, DIAGNOSTIC, FAILURE and COMPLETE to the host attempt UUID. Correlate OUTPUT_BEGIN/CHUNK/END only to their transfer UUID. Never let a worker choose or change the host attempt.
+- Verify HELLO against the host-selected provider identity and compatibility rule before sending PLAN/GENERATE or entering RUNNING.
+- Send PLAN before GENERATE. Both are bounded, versioned host-owned payloads; opaque provider/model documents are size-limited and must never contain resolved secret values, host paths, arbitrary commands or inherited environment data.
+- Resolve worker output declarations through the immutable planner-derived catalog before passing the planner-owned declaration to the receiver.
+- Bound protocol reads by an overall deadline. The adapter must independently bound raw diagnostic bytes and implement whole-sandbox kill semantics; coordinator-level limits do not turn a fake or ordinary process into a sandbox.
+- On any unsuccessful attempt, close the output receiver, kill the complete sandbox and discard staging. Cleanup failure must be surfaced to a quarantine/operations boundary; never silently publish or reuse partial staging.
+- A successful coordinator result is only staging input for validation/preview/reconciliation. It does not write into a developer project tree or authorize automatic apply.
+- The current coordinator does not implement VALIDATE/CANCEL payloads, a production OS/container backend, structured stderr redaction or adversarial isolation proof. Do not enable provider execution based on fake-session tests.
+
+
+## Generator lifecycle protocol (WPF-004E6C)
+
+- Keep lifecycle payload serialization separate from frame framing and session orchestration. `LifecyclePayloadCodec` is a pure bounded codec, not a lifecycle coordinator.
+- VALIDATE carries a host-selected target and opaque bounded validation request; do not include host paths, commands, credentials, resolved secrets or environment maps.
+- CANCEL carries only a stable reason code and bounded cooperative grace period. It is a request to the worker, not proof that execution stopped.
+- VALIDATION_RESULT is untrusted worker output. Bound diagnostic count and field sizes, validate severity, and pass diagnostic text through the same redaction/limiting policy before surfacing it.
+- A generation COMPLETE must not be treated as validation success. Do not apply staged outputs until a separately correlated VALIDATION_RESULT is accepted by the host lifecycle state machine.
+- Cancellation must progress through bounded cooperative cancellation, graceful termination and whole-sandbox kill; on any unsuccessful path discard staging. If cleanup cannot be confirmed, quarantine the workspace and surface the cleanup failure.
+- Do not claim coordinator support for VALIDATE/CANCEL until state transitions, timeout handling, cancellation races and worker/backend integration tests exist. No provider execution is enabled by payload codec tests.
+## Agent Package publication host lifecycle
+
+- Keep publisher trust opt-in: without the operator trust file, do not resolve the publication datasource, initialize artifact storage, or create a heartbeat scheduler.
+- The REST host may compose the framework-neutral publication use case only when trusted publisher keys, a JDBC catalog datasource, and an explicit persistent artifact directory are configured.
+- The host owns the publication heartbeat scheduler and must stop it during shutdown; the publisher may cancel only its own task and must never shut down the host scheduler.
+- Test disabled startup, missing prerequisites, successful composition, and scheduler shutdown independently of database integration tests.
+- Do not expose publication over HTTP until an authenticated, bounded upload contract and storage/catalog failure behavior are reviewed. Do not enable automatic artifact GC as part of publication wiring.

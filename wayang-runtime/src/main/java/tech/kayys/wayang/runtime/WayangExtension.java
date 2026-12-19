@@ -32,6 +32,11 @@ public interface WayangExtension {
         return List.of();
     }
 
+    /** Versioned connector operations available for agent-tool binding; not connection-specific grants. */
+    default List<ToolOperationDescriptor> toolOperations() {
+        return List.of();
+    }
+
     default Map<String, Poller> pollers() {
         return Map.of();
     }

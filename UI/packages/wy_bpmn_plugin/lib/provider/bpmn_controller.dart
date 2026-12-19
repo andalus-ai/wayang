@@ -27,6 +27,7 @@ class BpmnController extends StateNotifier<BpmnEditorState> {
   int _validationGeneration = 0;
   int _saveGeneration = 0;
   bool _disposed = false;
+  BpmnDiagram? _noteDragBefore;
   String _savedContentKey = _contentKey(BpmnDiagram.empty);
   String? _publishedContentKey;
   int? _publishedVersion;
@@ -401,7 +402,6 @@ class BpmnController extends StateNotifier<BpmnEditorState> {
     BpmnDiagram before, {
     Map<String, String?> lanes = const {},
   }) {
-    if (identical(before, state.diagram)) return;
     var now = state.diagram;
     for (final e in lanes.entries) {
       final n = now.node(e.key);
@@ -414,6 +414,15 @@ class BpmnController extends StateNotifier<BpmnEditorState> {
           clearLane: e.value == null,
         );
     }
+    final changed = before.nodeList.any((node) {
+      final after = now.node(node.id);
+      return after == null ||
+          node.x != after.x ||
+          node.y != after.y ||
+          node.laneId != after.laneId;
+    });
+    if (!changed) return;
+
     state = state.copyWith(diagram: before);
     _checkpoint();
     state = state.copyWith(diagram: now);
@@ -525,8 +534,30 @@ class BpmnController extends StateNotifier<BpmnEditorState> {
     state = state.copyWith(diagram: state.diagram.putNote(n.copyWith(text: t)));
   }
 
-  /// Call once when a note drag starts: that is the one undo step for the whole drag.
-  void beginNoteDrag() => _checkpoint();
+  /// Captures the note's pre-drag snapshot without recording an undo step
+  /// until the gesture actually changes its position.
+  void beginNoteDrag() {
+    _noteDragBefore = state.diagram;
+  }
+
+  void endNoteDrag(String id) {
+    final before = _noteDragBefore;
+    _noteDragBefore = null;
+    if (before == null) return;
+
+    final original = before.notes[id];
+    final current = state.diagram.notes[id];
+    if (original == null ||
+        current == null ||
+        (original.x == current.x && original.y == current.y)) {
+      return;
+    }
+
+    final after = state.diagram;
+    state = state.copyWith(diagram: before);
+    _checkpoint();
+    state = state.copyWith(diagram: after);
+  }
 
   void dragNote(String id, double x, double y) {
     final n = state.diagram.notes[id];
@@ -653,6 +684,24 @@ class BpmnController extends StateNotifier<BpmnEditorState> {
     }
   }
 
+  /// Reserves the editor against saves/publishes while a host-owned
+  /// lifecycle mutation (such as deleting this draft) is in flight.
+  ///
+  /// The host must pair a successful begin with [endLifecycleOperation] in a
+  /// finally block. This prevents an editor write from recreating a resource
+  /// after the host has deleted it.
+  bool beginLifecycleOperation() {
+    if (_disposed || state.saving) return false;
+    state = state.copyWith(saving: true, clearError: true);
+    return true;
+  }
+
+  /// Releases a reservation created by [beginLifecycleOperation].
+  void endLifecycleOperation() {
+    if (_disposed) return;
+    state = state.copyWith(saving: false);
+  }
+
   Future<bool> save() async {
     if (_disposed || state.saving) return false;
     final generation = ++_saveGeneration;
@@ -718,13 +767,22 @@ class BpmnController extends StateNotifier<BpmnEditorState> {
   /// Rename is the only in-place lifecycle operation: it preserves the current
   /// selection and undo history while marking the returned server revision clean.
   void acceptSavedDiagram(BpmnDiagram diagram) {
+    // A lifecycle save (currently rename) replaces the editor snapshot. Any
+    // validation/save completion started against the previous snapshot must
+    // not update this editor state after the replacement.
+    _validationGeneration++;
+    _saveGeneration++;
     _savedContentKey = _contentKey(diagram);
     state = state.copyWith(
       diagram: diagram,
       dirty: false,
       saving: false,
+      validating: false,
       clearError: true,
     );
+    // Revalidate the accepted snapshot rather than leaving the previous
+    // snapshot's in-flight validation to determine when the editor unblocks.
+    unawaited(validate());
   }
 
   /// BPMN 2.0 XML of the *saved* process, produced by the server's exporter.

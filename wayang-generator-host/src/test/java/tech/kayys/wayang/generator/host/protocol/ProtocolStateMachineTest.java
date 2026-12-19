@@ -13,8 +13,12 @@ class ProtocolStateMachineTest {
 
     @Test
     void requiresHandshakeBeforeGenerationAndCompletion() {
+        // a frame out of order is a protocol violation: it fails the machine for good, so the happy path below needs a fresh one
+        ProtocolStateMachine premature = new ProtocolStateMachine();
+        assertThrows(IllegalStateException.class, premature::generationStarted);
+        assertEquals(ProtocolStateMachine.State.FAILED, premature.state());
+        assertThrows(IllegalStateException.class, () -> premature.acceptHello(frame(ProtocolFrameType.HELLO, UUID.randomUUID())));
         ProtocolStateMachine machine = new ProtocolStateMachine();
-        assertThrows(IllegalStateException.class, machine::generationStarted);
         machine.acceptHello(frame(ProtocolFrameType.HELLO, UUID.randomUUID()));
         machine.generationStarted();
         machine.acceptComplete(frame(ProtocolFrameType.COMPLETE, UUID.randomUUID()));
