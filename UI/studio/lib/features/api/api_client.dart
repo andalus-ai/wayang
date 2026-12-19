@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
@@ -54,6 +55,16 @@ class WayangApiException implements Exception {
   String toString() => message;
 }
 
+/// Binary response plus normalized headers returned by an authenticated API request.
+class ApiBinaryResponse {
+  const ApiBinaryResponse({required this.bytes, required this.headers});
+
+  final Uint8List bytes;
+  final Map<String, String> headers;
+
+  String? header(String name) => headers[name.toLowerCase()];
+}
+
 /// Thin JSON-over-HTTP wrapper: auth header, timeouts, and turning errors into [WayangApiException].
 class ApiClient {
   ApiClient(this.config, {http.Client? client, this.timeout = const Duration(seconds: 30)}) : _http = client ?? http.Client();
@@ -99,6 +110,24 @@ class ApiClient {
     if (body != null) req.body = jsonEncode(body);
     final r = await _run(() async => http.Response.fromStream(await _http.send(req)));
     return _decode(r);
+  }
+
+  /// POST JSON and retain the binary response and integrity headers (e.g. release ZIPs).
+  Future<ApiBinaryResponse> postBytes(String path, {Object? body}) async {
+    final response = await _run(() => _http.post(
+          _uri(path, null),
+          headers: _headers(contentType: 'application/json',
+              accept: 'application/zip, application/octet-stream'),
+          body: body == null ? null : jsonEncode(body),
+        ));
+    _throwIfError(response);
+    return ApiBinaryResponse(
+      bytes: Uint8List.fromList(response.bodyBytes),
+      headers: {
+        for (final entry in response.headers.entries)
+          entry.key.toLowerCase(): entry.value,
+      },
+    );
   }
 
   Future<dynamic> postText(String path, String body, {String contentType = 'application/xml'}) async {
