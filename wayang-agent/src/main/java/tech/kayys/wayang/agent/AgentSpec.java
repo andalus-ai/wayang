@@ -14,7 +14,7 @@ import java.util.regex.Pattern;
  * @param model           provider/model reference, e.g. {@code openai/gpt-4o}; resolved by the Andalus runtime
  * @param systemPrompt    instructions; may contain {@code {{ expression }}} placeholders (see {@link PromptTemplate})
  * @param inputTemplate   user prompt template rendered from the workflow variables
- * @param tools           tools the agent may call
+ * @param tools           tools the agent may call; an explicit operation/connection reference may be stored under each tool's {@code config.binding}
  * @param maxSteps        upper bound on reasoning/tool-call iterations (1..50)
  * @param timeoutSeconds  wall-clock limit (1..3600)
  * @param requireApproval tool names that need human approval before every call
