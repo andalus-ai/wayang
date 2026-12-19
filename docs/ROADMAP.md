@@ -744,3 +744,30 @@ Provide one stable error identity and diagnostic contract across Wayang's Java b
 - Plugin error namespace registration, generated catalog tooling, Error Inspector and cross-engine source-code preservation require implementation evidence.
 
 Do not mark a phase complete based on documentation, an interface, or a sample catalog alone. Record exact test commands, results and unverified environments in the implementation progress section.
+
+
+### WEM implementation audit — 2026-12-19
+
+**Status: initial source inventory completed; no contract migration or implementation phase is complete.** The following findings were verified against the current default branch:
+
+| Area | Existing implementation | WEM implication |
+|---|---|---|
+| Core API | `wayang-api-core/.../ApiException.java` defines `ApiException.Code` and stores a message plus string details. Each enum value owns an HTTP status. | Preserve existing constructors, enum values and factories during migration. Add stable WEM identity additively; move transport status policy out of the domain code over time. |
+| REST | `wayang-api-rest/.../ApiExceptionMapper.java` emits `{code,message,details}` using the enum name and HTTP status. | Keep this legacy shape available while adding the versioned/negotiated WEM envelope. |
+| gRPC | `WayangGrpcService` has a private mapping from `ApiException.Code` to gRPC `Status`; some parsing failures construct gRPC statuses directly. | Centralize semantic mapping and preserve a machine-readable WEM code in gRPC metadata/details where supported; do not make gRPC depend on HTTP status. |
+| WebSocket | `WsSession` replies with `{id,ok,error}`; the error is a message string. Generic exceptions are returned as `Bad frame: <message>`. | Add a structured error object while retaining the existing `ok`/request-id behavior. Sanitize unexpected exception messages before sending frames. |
+| Flutter | `UI/studio/.../api_client.dart` defines `WayangApiException` and parses only the legacy fields. Connection errors use local `TIMEOUT` and `UNREACHABLE` codes. | Evolve the parser to accept both legacy and WEM payloads; retain local transport failures as a distinct origin, not as server catalog entries. |
+| Management client | `ManagementApiException` has a separate error code and derives retryability from HTTP status. | Keep management-client transport concerns separate, but normalize its surfaced error model at the shared application boundary. |
+| Tests | Flutter has API client and error-hint tests; the REST mapper and gRPC mapping have no dedicated WEM conformance test identified in this inventory. | Add focused transport contract tests before switching emitted payloads. |
+
+**Important safety finding:** `WsSession` currently includes arbitrary exception messages in a client-visible fallback. This is a sanitization gap to address as part of the transport adapter work; do not expose stack traces or internal exception details.
+
+**Next implementation order (revised from source evidence):**
+
+1. Freeze a compatibility fixture set for current REST, WebSocket and Flutter legacy behavior; add explicit tests for current REST/gRPC/WebSocket mappings.
+2. Define the versioned WEM envelope and stable catalog in transport-neutral `wayang-api-core`, preserving `ApiException` source compatibility.
+3. Add REST and gRPC adapters over the same semantic mapping; add structured WebSocket errors without removing existing frame fields.
+4. Upgrade Flutter parsing to accept legacy and WEM envelopes, while keeping timeout/unreachable as client-origin errors.
+5. Extend the same contract to management client, Gamelan/Andalus and connector/plugin boundaries; then add registry generation and Error Inspector.
+
+No application source was changed and no test/build command was run during this inventory. The next phase must begin with compatibility tests and the sanitization fix, not a breaking envelope replacement.
