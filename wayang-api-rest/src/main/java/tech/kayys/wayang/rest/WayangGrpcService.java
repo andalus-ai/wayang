@@ -160,7 +160,7 @@ public class WayangGrpcService extends MutinyWayangGrpc.WayangImplBase {
         return (Map<String, Object>) v;
     }
 
-    private static RuntimeException status(ApiException e) {
+    static RuntimeException status(ApiException e) {
         Status s = switch (e.code()) {
             case BAD_REQUEST, VALIDATION_FAILED -> Status.INVALID_ARGUMENT;
             case UNAUTHORIZED -> Status.UNAUTHENTICATED;
