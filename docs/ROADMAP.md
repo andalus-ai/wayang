@@ -760,7 +760,7 @@ Do not mark a phase complete based on documentation, an interface, or a sample c
 | Management client | `ManagementApiException` has a separate error code and derives retryability from HTTP status. | Keep management-client transport concerns separate, but normalize its surfaced error model at the shared application boundary. |
 | Tests | Flutter has API client and error-hint tests; the REST mapper and gRPC mapping have no dedicated WEM conformance test identified in this inventory. | Add focused transport contract tests before switching emitted payloads. |
 
-**Important safety finding:** `WsSession` currently includes arbitrary exception messages in a client-visible fallback. This is a sanitization gap to address as part of the transport adapter work; do not expose stack traces or internal exception details.
+**Safety finding and remediation:** the audit found that `WsSession` echoed arbitrary exception messages. The generic exception fallback now emits the fixed message `Request could not be processed` while preserving the legacy `{id,ok,error}` frame shape. A regression test was added for malformed frames. The test has not yet been executed in this environment.
 
 **Next implementation order (revised from source evidence):**
 
