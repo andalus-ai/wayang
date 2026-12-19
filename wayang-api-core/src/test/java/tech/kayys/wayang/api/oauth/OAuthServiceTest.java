@@ -59,6 +59,7 @@ class OAuthServiceTest {
 
     private final Principal adminA = new Principal("a", "admin", Set.of(Role.ADMIN));
     private final Principal designerA = new Principal("a", "des", Set.of(Role.DESIGNER));
+    private final Principal adminB = new Principal("b", "admin-b", Set.of(Role.ADMIN));
     private HttpServer server;
     private final List<Map<String, String>> forms = new CopyOnWriteArrayList<>();
     private volatile String lastChallenge;
@@ -100,6 +101,7 @@ class OAuthServiceTest {
                         OAuthService.Provider.google().allowedScopes(), Map.of("access_type", "offline"))),
                 REDIRECT, clock);
         secrets.put(adminA, "GOOGLE_CLIENT_SECRET", "cs-123");
+        secrets.put(adminB, "GOOGLE_CLIENT_SECRET", "cs-456");
     }
 
     @AfterEach
@@ -117,8 +119,12 @@ class OAuthServiceTest {
     }
 
     private String connect(String id) {
-        oauth.create(adminA, id, "google", "client-1", "GOOGLE_CLIENT_SECRET", GMAIL_READ);
-        Map<String, String> q = query(oauth.authorize(adminA, id));
+        return connect(adminA, id, GMAIL_READ);
+    }
+
+    private String connect(Principal principal, String id, List<String> scopes) {
+        oauth.create(principal, id, "google", "client-1", "GOOGLE_CLIENT_SECRET", scopes);
+        Map<String, String> q = query(oauth.authorize(principal, id));
         lastChallenge = q.get("code_challenge");
         oauth.callback(q.get("state"), "the-code", null);
         return q.get("state");
@@ -201,6 +207,36 @@ class OAuthServiceTest {
         assertThrows(ApiException.class, () -> secrets.delete(adminA, "oauth-refresh.work"));
         assertTrue(secrets.list(adminA).stream().noneMatch(m -> m.name().startsWith("oauth")), "hidden from listings");
         assertNotNull(secrets.resolve("a", "oauth-refresh.work"));
+    }
+
+    @Test
+    void eligibleConnectionsRequireConnectedStateTenantProviderAndEveryRequestedScope() {
+        List<String> gmailSend = List.of("https://www.googleapis.com/auth/gmail.send");
+        connect("reader");
+        connect(adminB, "other-tenant-reader", GMAIL_READ);
+        connect("sender", gmailSend);
+        oauth.create(adminA, "pending", "google", "client-1", "GOOGLE_CLIENT_SECRET",
+                List.of(GMAIL_READ.get(0), gmailSend.get(0)));
+
+        List<OAuthService.EligibleConnection> eligible = oauth.eligibleConnections(adminA, "google", GMAIL_READ);
+
+        assertEquals(List.of("reader"), eligible.stream().map(OAuthService.EligibleConnection::id).toList());
+        assertEquals(GMAIL_READ, eligible.get(0).grantedScopes());
+        assertEquals("google", eligible.get(0).provider());
+    }
+
+    @Test
+    void eligibleConnectionsRejectUnknownProviderEmptyRequirementsAndUnapprovedScopes() {
+        connect("reader");
+        assertThrows(ApiException.class, () -> oauth.eligibleConnections(adminA, "unknown", GMAIL_READ));
+        assertThrows(ApiException.class, () -> oauth.eligibleConnections(adminA, "google", List.of()));
+        assertThrows(ApiException.class, () -> oauth.eligibleConnections(adminA, "google", List.of("https://mail.google.com/")));
+        assertThrows(ApiException.class, () -> oauth.eligibleConnections(adminA, "google", java.util.Arrays.asList((String) null)));
+    }
+
+    @Test
+    void eligibleConnectionsRequiresSecretListPermission() {
+        assertThrows(ApiException.class, () -> oauth.eligibleConnections(designerA, "google", GMAIL_READ));
     }
 
     @Test
