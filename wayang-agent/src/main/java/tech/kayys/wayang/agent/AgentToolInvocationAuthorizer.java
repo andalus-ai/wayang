@@ -13,7 +13,7 @@ public interface AgentToolInvocationAuthorizer {
             String connectorType, String operationId, String operationVersion, String connectionRef,
             Map<String, Object> arguments, boolean humanApproved) {
         public Request {
-            arguments = arguments == null ? Map.of() : Map.copyOf(arguments);
+            arguments = arguments == null ? Map.of() : java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(arguments));
         }
     }
 
