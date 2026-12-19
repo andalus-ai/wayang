@@ -49,7 +49,9 @@ public final class GeneratorSessionCoordinator {
             Consumer<WorkerPayloadCodec.Diagnostic> diagnosticSink) {
         public Request {
             Objects.requireNonNull(attemptId, "attemptId");
-            if (protocolVersion <= 0 || maxFrameBytes <= 0) throw new IllegalArgumentException("Invalid protocol limits");
+            if (protocolVersion <= 0 || maxFrameBytes <= 0 || maxFrameBytes > requiredPolicy.maxFrameBytes()) {
+                throw new IllegalArgumentException("Invalid protocol limits or frame limit exceeds required sandbox policy");
+            }
             Objects.requireNonNull(deadline, "deadline");
             if (deadline.isZero() || deadline.isNegative()) throw new IllegalArgumentException("deadline must be positive");
             Objects.requireNonNull(requiredPolicy, "requiredPolicy");
@@ -82,18 +84,27 @@ public final class GeneratorSessionCoordinator {
         Objects.requireNonNull(session, "session");
         Objects.requireNonNull(request, "request");
         Objects.requireNonNull(stagingOnFailure, "stagingOnFailure");
-        long deadlineNanos = System.nanoTime() + request.deadline().toNanos();
+        long budgetNanos;
+        try {
+            budgetNanos = request.deadline().toNanos();
+        } catch (ArithmeticException overflow) {
+            budgetNanos = Long.MAX_VALUE;
+        }
+        long now = System.nanoTime();
+        long deadlineNanos = budgetNanos == Long.MAX_VALUE || Long.MAX_VALUE - now < budgetNanos
+                ? Long.MAX_VALUE : now + budgetNanos;
         ExecutorService reader = Executors.newSingleThreadExecutor(r -> {
             Thread thread = new Thread(r, "wayang-generator-protocol-reader");
             thread.setDaemon(true);
             return thread;
         });
         AtomicReference<IOException> diagnosticFailure = new AtomicReference<>();
-        Thread diagnosticDrainer = startDiagnosticDrainer(session, request.requiredPolicy().maxDiagnosticBytes(),
-                diagnosticFailure);
+        Thread diagnosticDrainer = null;
         boolean success = false;
         List<OutputReceipt> receipts = new ArrayList<>();
         try {
+            diagnosticDrainer = startDiagnosticDrainer(session, request.requiredPolicy().maxDiagnosticBytes(),
+                    diagnosticFailure);
             IsolationAttestation attestation = session.attestation();
             attestation.requireSatisfies(request.requiredPolicy());
 
@@ -166,6 +177,9 @@ public final class GeneratorSessionCoordinator {
             if (exit.isEmpty() || !exit.get().successful()) {
                 throw new IOException("Generator worker did not exit successfully before the deadline");
             }
+            long joinMillis = Math.max(1, TimeUnit.NANOSECONDS.toMillis(remainingNanos(deadlineNanos)));
+            diagnosticDrainer.join(joinMillis);
+            if (diagnosticDrainer.isAlive()) throw new IOException("Worker diagnostic stream did not close before the deadline");
             IOException stderrFailure = diagnosticFailure.get();
             if (stderrFailure != null) throw stderrFailure;
             success = true;
@@ -195,7 +209,7 @@ public final class GeneratorSessionCoordinator {
             try {
                 session.close();
             } finally {
-                diagnosticDrainer.interrupt();
+                if (diagnosticDrainer != null) diagnosticDrainer.interrupt();
             }
         }
     }
