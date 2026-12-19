@@ -64,7 +64,7 @@ class _FakeChannelsHost implements ChannelsHost {
     String provider = 'google',
   }) async {
     createdConnections.add(id);
-    return OAuthConnectionInfo(
+    return ChannelOAuthConnection(
         id: id,
         provider: provider,
         clientId: clientId,
@@ -72,6 +72,18 @@ class _FakeChannelsHost implements ChannelsHost {
         status: 'PENDING',
         secretRef: '');
   }
+
+  @override
+  Future<void> setTriggerEnabled(String id, bool enabled) async {}
+
+  @override
+  Future<void> deleteTrigger(String id) async {}
+
+  @override
+  Future<String> authorizeOAuthConnection(String id) async => '';
+
+  @override
+  Future<void> deleteOAuthConnection(String id) async {}
 }
 
 Finder _field(String label) => find.byWidgetPredicate(
@@ -82,16 +94,16 @@ Future<_FakeChannelsHost> _open(WidgetTester tester) async {
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
-  final repo = _FakeChannelsHost();
+  final host = _FakeChannelsHost();
   await tester.pumpWidget(ProviderScope(
-    overrides: [channelsHostProvider.overrideWithValue(repo)],
+    overrides: [channelsHostProvider.overrideWithValue(host)],
     child: const MaterialApp(home: Scaffold(body: ChannelsScreen())),
   ));
   await tester.pumpAndSettle();
   expect(find.byType(WdsPageHeader), findsOneWidget);
   expect(find.byType(WdsBadge), findsWidgets);
   expect(find.byType(WdsSurface), findsOneWidget);
-  return repo;
+  return host;
 }
 
 void main() {
@@ -120,7 +132,7 @@ void main() {
     await tester.enterText(_field('Trigger id'), 'telegram-me');
     await tester.tap(find.text('Create'));
     await tester.pumpAndSettle();
-    expect(repo.createdTriggers, ['telegram-me']);
+    expect(host.createdTriggers, ['telegram-me']);
     expect(find.text('New trigger'), findsOneWidget,
         reason: 'only the header button is left: the dialog closed');
   });
@@ -164,6 +176,6 @@ void main() {
     await tester.enterText(_field('Connection id'), 'work');
     await tester.tap(find.text('Create'));
     await tester.pumpAndSettle();
-    expect(repo.createdConnections, ['work']);
+    expect(host.createdConnections, ['work']);
   });
 }
