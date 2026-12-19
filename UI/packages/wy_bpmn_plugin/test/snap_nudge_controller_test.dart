@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui' show Offset;
 
 import 'package:flutter_test/flutter_test.dart';
@@ -134,4 +135,43 @@ void main() {
     c.dispose();
   });
 
+  test('lifecycle save replaces stale validation and preserves undo history', () async {
+    final repository = _PendingValidationRepository();
+    final c = BpmnController(repository, '');
+    final nodeId = c.addNode(BpmnElementType.userTask, 100, 100);
+    expect(c.state.canUndo, isTrue);
+
+    final staleValidation = c.validate();
+    expect(c.state.validating, isTrue);
+    final renamed = c.state.diagram.copyWith(name: 'Renamed process');
+    c.acceptSavedDiagram(renamed);
+
+    expect(c.state.diagram.name, 'Renamed process');
+    expect(c.state.dirty, isFalse);
+    expect(c.state.canUndo, isTrue);
+    expect(repository.validations, hasLength(2));
+
+    repository.validations.first.complete(const []);
+    await staleValidation;
+    expect(c.state.validating, isTrue);
+
+    repository.validations.last.complete(const []);
+    await Future<void>.delayed(Duration.zero);
+    expect(c.state.validating, isFalse);
+
+    c.undo();
+    expect(c.state.diagram.node(nodeId), isNull);
+    c.dispose();
+  });
+}
+
+class _PendingValidationRepository extends FakeBpmnRepository {
+  final validations = <Completer<List<BpmnDiagnostic>>>[];
+
+  @override
+  Future<List<BpmnDiagnostic>> validateDiagram(BpmnDiagram diagram) {
+    final completer = Completer<List<BpmnDiagnostic>>();
+    validations.add(completer);
+    return completer.future;
+  }
 }
