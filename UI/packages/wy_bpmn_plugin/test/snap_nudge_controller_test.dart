@@ -134,4 +134,16 @@ void main() {
     c.dispose();
   });
 
+  test('lifecycle operation blocks concurrent save until released', () async {
+    final c = BpmnController(FakeBpmnRepository(), '');
+    expect(c.beginLifecycleOperation(), isTrue);
+    expect(c.state.saving, isTrue);
+    expect(await c.save(), isFalse);
+
+    c.endLifecycleOperation();
+    expect(c.state.saving, isFalse);
+    expect(await c.save(), isTrue);
+    c.dispose();
+  });
+
 }
