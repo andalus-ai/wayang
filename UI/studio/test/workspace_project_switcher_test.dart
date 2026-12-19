@@ -8,6 +8,7 @@ import 'package:wayang_studio/providers/repository_provider.dart';
 import 'package:wayang_studio/providers/navigation_provider.dart';
 import 'package:wayang_studio/features/projects/provider/project_provider.dart';
 import 'package:wayang_studio/features/shell/workspace_project_switcher.dart';
+import 'package:wy_bpmn_plugin/provider/bpmn_provider.dart';
 
 class _Repository extends WayangRepository {
   _Repository()
@@ -27,6 +28,7 @@ void main() {
       repositoryProvider.overrideWithValue(_Repository()),
     ]);
     addTearDown(container.dispose);
+    container.read(activeBpmnDiagramIdProvider.notifier).state = 'alpha-process';
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
@@ -43,6 +45,7 @@ void main() {
     await tester.tap(find.text('Alpha workspace').last);
     await tester.pumpAndSettle();
     expect(container.read(activeProjectIdProvider), 'alpha');
+    expect(container.read(activeBpmnDiagramIdProvider), isNull);
     expect(find.text('Alpha workspace'), findsOneWidget);
   });
 

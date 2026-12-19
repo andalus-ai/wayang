@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../providers/navigation_provider.dart';
 import '../projects/provider/project_provider.dart';
+import '../projects/project_scope_transition.dart';
 
 const _allProjects = '__all_projects__';
 const _manageProjects = '__manage_projects__';
@@ -40,13 +41,13 @@ class WorkspaceProjectSwitcher extends ConsumerWidget {
         final label = activeName ?? 'All projects';
         return PopupMenuButton<String>(
           tooltip: 'Change project scope',
-          onSelected: (value) {
+          onSelected: (value) async {
             if (value == _allProjects) {
-              ref.read(activeProjectIdProvider.notifier).state = null;
+              await changeWorkspaceProjectScope(context, ref, null);
             } else if (value == _manageProjects) {
               ref.read(selectedNavKeyProvider.notifier).state = 'projects';
             } else {
-              ref.read(activeProjectIdProvider.notifier).state = value;
+              await changeWorkspaceProjectScope(context, ref, value);
             }
           },
           itemBuilder: (context) => [

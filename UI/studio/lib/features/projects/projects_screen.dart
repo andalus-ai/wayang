@@ -7,6 +7,7 @@ import 'package:wds/wds.dart';
 import '../api/api_client.dart';
 import 'project_contents.dart';
 import 'project_edit.dart';
+import 'project_scope_transition.dart';
 import 'provider/project_provider.dart';
 import '../../providers/navigation_provider.dart';
 import '../../providers/repository_provider.dart';
@@ -79,8 +80,7 @@ class _ProjectsScreenState extends ConsumerState<ProjectsScreen> {
                 label: 'All definitions',
                 icon: Icons.layers_outlined,
                 variant: WdsButtonVariant.secondary,
-                onPressed: () =>
-                    ref.read(activeProjectIdProvider.notifier).state = null,
+                onPressed: () => changeWorkspaceProjectScope(context, ref, null),
               ),
             ],
           ),
@@ -174,9 +174,15 @@ class _ProjectsScreenState extends ConsumerState<ProjectsScreen> {
                           Radio<String?>(
                             value: project.id,
                             groupValue: active,
-                            onChanged: (value) => ref
-                                .read(activeProjectIdProvider.notifier)
-                                .state = value,
+                            onChanged: (value) async {
+                              if (value != null) {
+                                await changeWorkspaceProjectScope(
+                                  context,
+                                  ref,
+                                  value,
+                                );
+                              }
+                            },
                           ),
                           if (active == project.id)
                             const WdsBadge(
@@ -194,7 +200,11 @@ class _ProjectsScreenState extends ConsumerState<ProjectsScreen> {
                         tooltip: 'Open project',
                         icon: Icons.open_in_new_rounded,
                         onPressed: () => _open(
-                            ref, project, contents.value?[project.id]),
+                          context,
+                          ref,
+                          project,
+                          contents.value?[project.id],
+                        ),
                       ),
                       WdsIconButton(
                         tooltip: 'Rename project',
@@ -220,9 +230,14 @@ class _ProjectsScreenState extends ConsumerState<ProjectsScreen> {
   }
 
   /// Makes [project] the active one and opens the section that suits what it holds (the designers then show only its definitions).
-  void _open(WidgetRef ref, Project project, ProjectContents? held) {
+  Future<void> _open(
+    BuildContext context,
+    WidgetRef ref,
+    Project project,
+    ProjectContents? held,
+  ) async {
+    if (!await changeWorkspaceProjectScope(context, ref, project.id)) return;
     final section = (held ?? const ProjectContents({})).openKey;
-    ref.read(activeProjectIdProvider.notifier).state = project.id;
     final mode = ref.read(effectiveModeProvider);
     final next = modeForOpening(mode, section);
     if (next != mode) ref.read(studioModeProvider.notifier).state = next;
@@ -243,11 +258,14 @@ class _ProjectsScreenState extends ConsumerState<ProjectsScreen> {
       ),
     ) ?? false;
     if (!confirmed) return;
+    final isActiveProject = ref.read(activeProjectIdProvider) == project.id;
+    if (isActiveProject &&
+        !await confirmWorkspaceProjectScopeChange(context, ref)) {
+      return;
+    }
     try {
       await ref.read(repositoryProvider).deleteProject(project.id);
-      if (ref.read(activeProjectIdProvider) == project.id) {
-        ref.read(activeProjectIdProvider.notifier).state = null;
-      }
+      if (isActiveProject) applyWorkspaceProjectScope(ref, null);
       ref.invalidate(projectsProvider);
     } catch (error) {
       if (context.mounted) showToast(context, errText(error), isError: true);
