@@ -258,7 +258,7 @@ The existing release path already carries published AGENT/SKILL definitions; `Sk
 
 `OAuthService.eligibleConnections(principal, provider, requiredScopes)` returns a minimal connection projection only for the caller's tenant, the requested provider, connections in `CONNECTED` state, and connections whose consented scope set contains every required scope. It requires `SECRET_LIST`, rejects empty or provider-disallowed requirements, excludes pending/revoked connections, and does not expose client-secret references or token values.
 
-This is a connection-eligibility filter, not an operation invocation grant. `OAuthProviderBindings` explicitly maps the OAuth-backed connector types `gmail`, `gcal` and `gsheets` to the `google` provider; the operation descriptor supplies the exact required scopes. Unknown connector types fail closed. Project-level ownership, persisted agent-to-connection bindings, and invocation-time authorization are still not implemented. The operation catalog must not be exposed as user-visible available operations until those bindings and checks exist.
+This is a connection-eligibility filter, not an operation invocation grant. `OAuthProviderBindings` explicitly maps the OAuth-backed connector types `gmail`, `gcal` and `gsheets` to the `google` provider; the operation descriptor supplies the exact required scopes. Unknown connector types fail closed. Project-level connection ownership aliases are now implemented; persisted agent-to-connection binding validation and invocation-time authorization are still not implemented. The operation catalog must not be exposed as user-visible available operations until those bindings and checks exist.
 
 ### Project-scoped connection references (implemented foundation)
 
