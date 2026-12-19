@@ -194,8 +194,7 @@ public final class GeneratorSessionCoordinator {
             throw failure;
         } catch (ExecutionException execution) {
             Throwable cause = execution.getCause();
-            Exception failure = cause instanceof IOException io ? io
-                    : cause instanceof RuntimeException runtime ? runtime
+            IOException failure = cause instanceof IOException io ? io
                     : new IOException("Generator protocol reader failed", cause);
             executionFailure = failure;
             if (failure instanceof IOException io) throw io;
