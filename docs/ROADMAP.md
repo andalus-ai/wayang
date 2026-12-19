@@ -772,3 +772,15 @@ Do not mark a phase complete based on documentation, an interface, or a sample c
 5. Extend the same contract to management client, Gamelan/Andalus and connector/plugin boundaries; then add registry generation and Error Inspector.
 
 The inventory increment changed only the WebSocket generic-error fallback and added a focused regression test; no REST/gRPC/Flutter contract was changed. No test/build command was run. Next, add compatibility tests for REST and gRPC before introducing the WEM envelope.
+
+
+### WEM compatibility-test increment — 2026-12-19
+
+**Status: compatibility tests added; execution still pending.**
+
+- Added `ApiExceptionMapperCompatibilityTest` in `wayang-api-rest`. It locks the legacy REST status, JSON media type, `code`, `message` and `details` fields for validation and not-found errors.
+- Added `WayangGrpcErrorMappingCompatibilityTest`. It covers every current `ApiException.Code` to gRPC status mapping and verifies that the existing description is preserved.
+- Changed `WayangGrpcService.status(ApiException)` from private to package-local static solely so the mapping can be tested directly within the REST module. It remains an internal implementation detail; no public API was added.
+- The WebSocket sanitization change and regression test from the previous increment remain in place.
+
+No response format or code catalog was changed. Existing REST and gRPC behavior is now represented by focused tests, but neither Maven tests nor the Flutter suite have been executed in this environment. The initial inventory remains partial; continue tracing domain exceptions and adapter boundaries before declaring the compatibility fixture phase complete.
