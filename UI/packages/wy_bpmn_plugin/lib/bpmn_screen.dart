@@ -9,7 +9,6 @@ import 'provider/bpmn_catalog_provider.dart';
 import 'provider/bpmn_lifecycle_provider.dart';
 import 'provider/bpmn_run_launch_provider.dart';
 import 'provider/bpmn_provider.dart';
-import 'models/editor_state.dart';
 import 'bpmn_canvas.dart';
 import 'bpmn_panels.dart';
 import 'widgets/debug_panel.dart';
@@ -38,19 +37,6 @@ class BpmnScreen extends ConsumerWidget {
           ref.read(activeBpmnDiagramIdProvider) == null) {
         ref.read(activeBpmnDiagramIdProvider.notifier).state = items.first.id;
       }
-    });
-
-    // Apply a run's path once the process it belongs to has loaded, and whenever a new path is chosen.
-    ref.listen<BpmnEditorState>(bpmnControllerProvider, (prev, next) {
-      if ((prev?.loading ?? true) && !next.loading) {
-        ref
-            .read(bpmnControllerProvider.notifier)
-            .setHighlight(ref.read(runHighlightProvider));
-      }
-    });
-    ref.listen<Set<String>>(runHighlightProvider, (_, next) {
-      if (!ref.read(bpmnControllerProvider).loading)
-        ref.read(bpmnControllerProvider.notifier).setHighlight(next);
     });
 
     reportUnsaved(ref, 'bpmn', state.dirty);
