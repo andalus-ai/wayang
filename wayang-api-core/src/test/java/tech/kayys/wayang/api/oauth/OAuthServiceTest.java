@@ -231,6 +231,29 @@ class OAuthServiceTest {
     }
 
     @Test
+    void eligibleConnectionsResolveOperationDescriptorThroughExplicitConnectorProviderMapping() {
+        connect("reader");
+        var operation = new tech.kayys.wayang.runtime.ToolOperationDescriptor(
+                "gmail", "gmail.search", "1.0.0", "Search Gmail", "Read matching messages",
+                Map.of("type", "object"), Map.of("type", "object"),
+                tech.kayys.wayang.runtime.ToolOperationDescriptor.Access.READ,
+                Set.of(GMAIL_READ.get(0)), true,
+                tech.kayys.wayang.runtime.ToolOperationDescriptor.SideEffect.NONE, "test");
+
+        assertEquals(List.of("reader"),
+                oauth.eligibleConnections(adminA, operation).stream()
+                        .map(OAuthService.EligibleConnection::id).toList());
+
+        var unmapped = new tech.kayys.wayang.runtime.ToolOperationDescriptor(
+                "github", "issues.list", "1.0.0", "List issues", "Read issues",
+                Map.of("type", "object"), Map.of("type", "object"),
+                tech.kayys.wayang.runtime.ToolOperationDescriptor.Access.READ,
+                Set.of("repo:read"), true,
+                tech.kayys.wayang.runtime.ToolOperationDescriptor.SideEffect.NONE, "test");
+        assertThrows(ApiException.class, () -> oauth.eligibleConnections(adminA, unmapped));
+    }
+
+    @Test
     void eligibleConnectionsRejectUnknownProviderEmptyRequirementsAndUnapprovedScopes() {
         connect("reader");
         assertThrows(ApiException.class, () -> oauth.eligibleConnections(adminA, "unknown", GMAIL_READ));
