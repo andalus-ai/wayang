@@ -799,6 +799,6 @@ Added `tech.kayys.wayang.api.error` in `wayang-api-core`:
 - `LegacyApiExceptionAdapter` maps every existing `ApiException.Code` to a documented generic WEM identity and safe localization key. It deliberately does not forward legacy message/details, because those values have no established public-safety contract and the legacy exception cannot reliably identify a domain.
 - `WemErrorModelTest` covers code syntax, immutable/bounded field diagnostics, legacy-code coverage and retry metadata.
 
-The adapter's generic `SYST` identities are a compatibility bridge, not the final domain catalog. Their allocations must be reconciled with the canonical machine-readable registry before broader production use. No REST, gRPC, WebSocket or Flutter wire contract has changed. Maven tests have not been executed here; this commit is not a claim of compile or test success.
+The adapter's generic `CORE` and `SYST` identities are a compatibility bridge, not the final domain catalog. `CORE` covers legacy not-found/conflict failures without domain context; `SYST` covers system/infrastructure failures. Their allocations must be reconciled with the canonical machine-readable registry before broader production use. No REST, gRPC, WebSocket or Flutter wire contract has changed. Maven tests have not been executed here; this commit is not a claim of compile or test success.
 
 **Next:** establish the canonical registry/schema and validation rules, then add transport projections without changing legacy output by default.
