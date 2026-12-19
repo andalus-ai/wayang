@@ -685,7 +685,8 @@ The `standalone` profile embeds Gamelan in the release JVM ([deployment modes](a
 - Added `SandboxCancellationController`: correlated CANCEL frame, bounded cooperative wait, graceful whole-sandbox termination request, bounded second wait, then whole-sandbox kill.
 - Added tests for validation gating, invalid validation, transfer/correlation failures, cooperative cancellation and forced escalation.
 - **Implemented in WPF-004E6E:** host coordinator now sends VALIDATE after generation COMPLETE, accepts only a correlated VALIDATION_RESULT, applies diagnostic redaction/limits, and returns success only after valid=true.
-- **Still open:** worker-side VALIDATE/VALIDATION_RESULT handling, cancellation during active reads/transfers, cancellation race tests against a real process/container adapter, and staging quarantine implementation.
+- **Implemented in WPF-004E6F:** `WorkerValidationHandler` checks VALIDATE frame type/version, attempt correlation and selected target before invoking an injected validator; it emits a bounded, correlated VALIDATION_RESULT. Conformance tests cover valid/invalid results and fail-closed malformed/mismatched requests.
+- **Still open:** active-read/transfer cancellation, cancellation race tests against a real process/container adapter, production OS/container launcher, and staging quarantine implementation.
 - Coordinator receipts remain staging-only; production OS/container launcher and worker/backend integration remain prerequisites for provider execution.
 - Maven/CI results are not claimed until the focused workflow reports for this branch.
 
