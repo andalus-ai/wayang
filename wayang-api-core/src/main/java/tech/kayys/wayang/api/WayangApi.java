@@ -66,6 +66,7 @@ public final class WayangApi {
     private final EventBus bus;
     private final Clock clock;
     private final tech.kayys.wayang.api.definition.DefinitionTypeRegistry definitionTypes;
+    private final AgentToolBindingPublicationCheck agentToolBindingPublicationCheck;
 
     private volatile tech.kayys.wayang.runtime.Profile profile = tech.kayys.wayang.runtime.Profile.fromEnvironment();
     private volatile ComponentRegistry componentRegistry;
@@ -140,6 +141,14 @@ public final class WayangApi {
     /** Explicit registry injection for embedded deployments and deterministic extension tests. */
     public WayangApi(DefinitionStore store, ProjectStore projects, RunEngine engine, WaitRegistry waits, EventBus bus,
             Clock clock, tech.kayys.wayang.api.definition.DefinitionTypeRegistry definitionTypes) {
+        this(store, projects, engine, waits, bus, clock, definitionTypes,
+                AgentToolBindingPublicationCheck.unconfigured());
+    }
+
+    /** Full application wiring, including the live agent tool-binding publication check. */
+    public WayangApi(DefinitionStore store, ProjectStore projects, RunEngine engine, WaitRegistry waits, EventBus bus,
+            Clock clock, tech.kayys.wayang.api.definition.DefinitionTypeRegistry definitionTypes,
+            AgentToolBindingPublicationCheck agentToolBindingPublicationCheck) {
         this.store = store;
         this.projects = projects;
         this.engine = engine;
@@ -147,6 +156,8 @@ public final class WayangApi {
         this.bus = bus;
         this.clock = clock;
         this.definitionTypes = java.util.Objects.requireNonNull(definitionTypes, "definitionTypes");
+        this.agentToolBindingPublicationCheck = java.util.Objects.requireNonNull(
+                agentToolBindingPublicationCheck, "agentToolBindingPublicationCheck");
     }
 
     // ------------------------------------------------------------- definitions
@@ -377,6 +388,17 @@ public final class WayangApi {
                 details.add(i.severity() + (i.elementId() == null ? "" : " [" + i.elementId() + "]") + ": " + i.message());
             }
             throw new ApiException(ApiException.Code.VALIDATION_FAILED, "Cannot publish: definition is invalid", details);
+        }
+        if (kind == DefinitionKind.AGENT) {
+            AgentSpec agent = AgentSpecLoader.fromMap(Studio.executable(draft.document()), skill ->
+                    store.getLatest(p.tenantId(), DefinitionKind.SKILL, skill)
+                            .map(stored -> Studio.executable(stored.document())).orElse(null));
+            String projectId = Studio.projectId(draft.document());
+            List<String> bindingErrors = agentToolBindingPublicationCheck.validate(p, projectId, agent);
+            if (!bindingErrors.isEmpty()) {
+                throw new ApiException(ApiException.Code.VALIDATION_FAILED,
+                        "Cannot publish: agent tool operation/connection bindings are invalid", bindingErrors);
+            }
         }
         return store.publish(p.tenantId(), kind, id, p.userId(), clock.instant());
     }
