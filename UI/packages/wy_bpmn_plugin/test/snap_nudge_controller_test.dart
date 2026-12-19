@@ -140,9 +140,9 @@ void main() {
     final c = BpmnController(repository, '');
     final nodeId = c.addNode(BpmnElementType.userTask, 100, 100);
     expect(c.state.canUndo, isTrue);
+    expect(repository.validations, hasLength(1));
 
-    final staleValidation = c.validate();
-    expect(c.state.validating, isTrue);
+    // addNode started validation for the pre-rename snapshot.
     final renamed = c.state.diagram.copyWith(name: 'Renamed process');
     c.acceptSavedDiagram(renamed);
 
@@ -152,7 +152,7 @@ void main() {
     expect(repository.validations, hasLength(2));
 
     repository.validations.first.complete(const []);
-    await staleValidation;
+    await Future<void>.delayed(Duration.zero);
     expect(c.state.validating, isTrue);
 
     repository.validations.last.complete(const []);
