@@ -72,6 +72,34 @@ class GeneratorSessionCoordinatorTest {
         assertTrue(session.closed.get());
     }
 
+    @Test
+    void wrapsUnexpectedProtocolReaderRuntimeFailureAndCleansUp() throws Exception {
+        UUID attempt = UUID.randomUUID();
+        SandboxPolicy policy = policy();
+        InputStream brokenInput = new InputStream() {
+            @Override
+            public int read() {
+                throw new IllegalStateException("simulated reader failure");
+            }
+        };
+        FakeSession session = new FakeSession(brokenInput, attestation(policy));
+        PlannedOutput planned = new PlannedOutput("src/Main.java", "source.java",
+                PlannedOutput.Ownership.GENERATED, PlannedOutput.Reconciliation.REPLACE_IF_UNCHANGED);
+        BoundedOutputTransferReceiver receiver = new BoundedOutputTransferReceiver(
+                (output, input) -> fail("No output should be written"),
+                new BoundedOutputTransferReceiver.Limits(1024, 2048, 10));
+        AtomicBoolean stagingClosed = new AtomicBoolean();
+
+        IOException failure = assertThrows(IOException.class, () -> new GeneratorSessionCoordinator()
+                .execute(session, request(attempt, policy, planned, receiver), () -> stagingClosed.set(true)));
+
+        assertInstanceOf(IllegalStateException.class, failure.getCause());
+        assertEquals("Generator protocol reader failed", failure.getMessage());
+        assertTrue(session.killed.get());
+        assertTrue(stagingClosed.get());
+        assertTrue(session.closed.get());
+    }
+
     private static GeneratorSessionCoordinator.Request request(UUID attempt, SandboxPolicy policy,
                                                                  PlannedOutput planned,
                                                                  BoundedOutputTransferReceiver receiver) {
@@ -103,20 +131,24 @@ class GeneratorSessionCoordinatorTest {
     }
 
     private static final class FakeSession implements SandboxSession {
-        private final byte[] input;
+        private final InputStream protocolOutput;
         private final IsolationAttestation attestation;
         private final ByteArrayOutputStream written = new ByteArrayOutputStream();
         private final AtomicBoolean killed = new AtomicBoolean();
         private final AtomicBoolean closed = new AtomicBoolean();
 
         private FakeSession(byte[] input, IsolationAttestation attestation) {
-            this.input = input;
+            this(new ByteArrayInputStream(input), attestation);
+        }
+
+        private FakeSession(InputStream protocolOutput, IsolationAttestation attestation) {
+            this.protocolOutput = protocolOutput;
             this.attestation = attestation;
         }
 
         @Override public IsolationAttestation attestation() { return attestation; }
         @Override public OutputStream protocolInput() { return written; }
-        @Override public InputStream protocolOutput() { return new ByteArrayInputStream(input); }
+        @Override public InputStream protocolOutput() { return protocolOutput; }
         @Override public InputStream diagnosticOutput() { return new ByteArrayInputStream(new byte[0]); }
         @Override public void requestTermination() { }
         @Override public Optional<SandboxExit> awaitTermination(Duration timeout) {
