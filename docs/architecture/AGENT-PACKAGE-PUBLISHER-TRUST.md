@@ -35,16 +35,19 @@ The loader rejects non-regular files, follows no symbolic links when opening the
 
 Key validity and revocation are checked at verification time. A key's namespace allowlist is enforced against the package ID, not merely the publisher string.
 
-## REST host configuration
+## REST host configuration and publication runtime
 
-The REST host accepts the optional property:
+Publisher trust is opt-in:
 
 ```properties
 wayang.agent-packages.publisher-trust-file=/etc/wayang/agent-package-publishers.txt
+wayang.agent-packages.artifact-directory=/var/lib/wayang/agent-artifacts
+quarkus.datasource.db-kind=postgresql
+quarkus.datasource.jdbc.url=jdbc:postgresql://db/wayang
 ```
 
-When absent, no trust store is created. When present, the host loads the file once during startup; a blank path, missing file, malformed entry, invalid UTF-8, or other load failure aborts startup rather than silently weakening verification. Mount the file read-only and restrict it to the REST host's operator-controlled configuration.
+The trust file is loaded once at startup. A blank path, missing file, malformed entry, invalid UTF-8, or other load failure aborts startup rather than silently weakening verification. Mount it read-only and restrict it to operator-controlled configuration.
 
-The configuration bean intentionally does not produce an unconditional CDI `AgentPackageTrustStore`. Existing consumers such as `ReleaseConfig` retain their previous optional-injection behavior; wiring publication and release dependency verification to this configuration remains an explicit subsequent step.
+When the trust file is absent, the publication runtime remains unavailable and does not create a trust store, scheduler, or artifact store. When trust is configured, startup requires both a JDBC datasource (for the authoritative artifact catalog) and an explicit artifact directory (for content-addressed archive bytes); missing prerequisites fail closed. The REST adapter composes the framework-neutral `AgentPackagePublicationService` with the JDBC catalog, filesystem store, and a host-owned heartbeat scheduler. The scheduler is shut down with the REST host. The existing `ReleaseConfig` optional injection behavior is unchanged.
 
-This increment does not expose trust administration or create an upload endpoint. The publication use case remains portable and the artifact garbage collector remains disabled.
+The publication service is currently an application-level runtime capability only. This increment does not expose an upload endpoint, publisher trust administration, or automatic artifact GC. GC remains disabled pending the separate crash-recovery and concurrency verification work.
