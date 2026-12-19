@@ -47,7 +47,13 @@ class TemplateServiceTest {
     private final ProjectStore projects = new ProjectStore.InMemory();
     private final EventBus bus = new EventBus();
     private final RunEngine engine = new ReferenceRunEngine(store, waits, Map.of(), (spec, in) -> Map.of(), bus, clock);
-    private final WayangApi api = new WayangApi(store, projects, engine, waits, bus, clock);
+    /**
+     * The calendar assistant binds an OAuth-backed tool. Publication fails closed without a live
+     * operation catalog and connection resolver, which the REST layer supplies (see WayangBeans and its
+     * tests), so this embedded-engine fixture accepts the bindings and tests the template and run flow.
+     */
+    private final WayangApi api = new WayangApi(store, projects, engine, waits, bus, clock,
+            tech.kayys.wayang.api.definition.DefinitionTypeRegistry.load(), (principal, projectId, agent) -> List.of());
     private final ConfigService config = new ConfigService(new ConfigStore.InMemory(), x -> projects.get(x[0], x[1]).isPresent(), (t, p) -> null, clock);
     private final SecretService secrets = new SecretService(new InMemorySecretStore(), new SecretCipher(Map.of("k1", new byte[32]), "k1"), clock);
     private final Poller fake = (c, cursor) -> new Poller.Result(List.of(), "c");
