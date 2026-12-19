@@ -505,7 +505,12 @@ class _BpmnToolbar extends ConsumerWidget {
     String action,
     List<BpmnProcessSummary> items,
   ) async {
-    final current = ref.read(bpmnControllerProvider).diagram;
+    final editorState = ref.read(bpmnControllerProvider);
+    final current = editorState.diagram;
+    // Rename persists the current snapshot in-place. Do not race it against
+    // an already-running draft save; the lifecycle adapter has no shared
+    // request coordinator with the editor repository.
+    if (action == 'rename' && editorState.saving) return;
     try {
       // These open another process in place of this one, so unsaved edits would be lost.
       if (const {'new', 'import', 'duplicate'}.contains(action) &&
