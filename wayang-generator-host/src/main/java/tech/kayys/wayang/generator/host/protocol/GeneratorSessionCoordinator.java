@@ -101,13 +101,14 @@ public final class GeneratorSessionCoordinator {
         AtomicReference<IOException> diagnosticFailure = new AtomicReference<>();
         Thread diagnosticDrainer = null;
         boolean success = false;
+        boolean sessionClosed = false;
         Throwable executionFailure = null;
         List<OutputReceipt> receipts = new ArrayList<>();
         try {
-            diagnosticDrainer = startDiagnosticDrainer(session, request.requiredPolicy().maxDiagnosticBytes(),
-                    diagnosticFailure);
             IsolationAttestation attestation = session.attestation();
             attestation.requireSatisfies(request.requiredPolicy());
+            diagnosticDrainer = startDiagnosticDrainer(session, request.requiredPolicy().maxDiagnosticBytes(),
+                    diagnosticFailure);
 
             OutputStream protocolInput = session.protocolInput();
             InputStream protocolOutput = session.protocolOutput();
@@ -183,6 +184,8 @@ public final class GeneratorSessionCoordinator {
             if (diagnosticDrainer.isAlive()) throw new IOException("Worker diagnostic stream did not close before the deadline");
             IOException stderrFailure = diagnosticFailure.get();
             if (stderrFailure != null) throw stderrFailure;
+            session.close();
+            sessionClosed = true;
             success = true;
             return new Result(receipts, request.diagnosticGuard().droppedCount());
         } catch (TimeoutException timeout) {
@@ -219,7 +222,7 @@ public final class GeneratorSessionCoordinator {
                 }
             }
             try {
-                session.close();
+                if (!sessionClosed) session.close();
             } catch (IOException closeFailure) {
                 if (cleanupFailure == null) cleanupFailure = closeFailure;
                 else cleanupFailure.addSuppressed(closeFailure);
