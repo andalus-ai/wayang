@@ -120,10 +120,10 @@ void main() {
     await tester.tap(find.text('Billing').last);
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Plan release'));
+    await tester.tap(find.text('Preview release'));
     await tester.pumpAndSettle();
     expect(repo.plans, 1);
-    expect(find.text('Download'), findsOneWidget);
+    expect(find.text('Download your release'), findsOneWidget);
 
     await tester.enterText(_field('version'), '2.0.0');
     await tester.pumpAndSettle();
