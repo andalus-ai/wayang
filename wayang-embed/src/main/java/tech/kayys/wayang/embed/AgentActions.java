@@ -72,6 +72,14 @@ public final class AgentActions implements ServiceHandler.Connector {
         return all;
     }
 
+    /** The release's connectors plus this one, with a live invocation authorization boundary. */
+    public static Map<String, ServiceHandler.Connector> with(Map<String, ServiceHandler.Connector> connectors, SecretResolver secrets,
+            ConfigResolver config, Collection<AgentSpec> agents, AgentToolInvocationAuthorizer authorizer) {
+        Map<String, ServiceHandler.Connector> all = new java.util.LinkedHashMap<>(connectors);
+        all.put(NAME, new AgentActions(connectors, secrets, config, agents, authorizer));
+        return all;
+    }
+
     @Override
     public boolean tenantScoped() {
         return true; // receives the run's tenant, handed on to tenant-scoped connectors
