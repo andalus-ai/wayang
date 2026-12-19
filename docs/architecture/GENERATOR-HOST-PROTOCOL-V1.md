@@ -171,12 +171,11 @@ the adapter's whole-sandbox `kill()`. Grace periods are independently capped at 
 The controller never treats a CANCEL write or Java thread interruption as proof of
 termination; the sandbox adapter's termination observation/kill contract is authoritative.
 
-**Integration boundary:** these are host primitives, not yet wired into
-`GeneratorSessionCoordinator`. The existing coordinator still uses its generation-only
-state machine and does not send VALIDATE or accept VALIDATION_RESULT. Callers must not
-apply staging based on these new primitives until coordinator integration and end-to-end
-worker tests are complete. The worker-side protocol implementation and a production
-OS/container launcher remain outstanding.
+**Integration boundary:** WPF-004E6E wires the host lifecycle state machine and the
+VALIDATE / VALIDATION_RESULT exchange into `GeneratorSessionCoordinator`. The worker-side
+validation implementation, cancellation during active reads/transfers, real backend race
+tests and a production OS/container launcher remain outstanding. Coordinator success is
+staging input only; it is not authorization to apply generated files to a developer project.
 
 
 ## Generator coordinator validation exchange (WPF-004E6E)
