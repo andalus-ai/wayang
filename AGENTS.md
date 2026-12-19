@@ -646,3 +646,14 @@ Preserve the audited boundaries:
 - Frontend presentation is contextual: field errors inline, non-blocking recoverable errors as snackbar/banner, blocking decisions as dialogs, and technical diagnostics in a permission-gated inspector. Resolve user messages through localization keys; never display raw exception text as UX copy.
 - Plugins/capability packs may contribute namespaced definitions through a validated registry. Reject duplicate codes, invalid metadata and unauthorized namespace claims; preserve historical records after plugin removal. Plugin errors must not collide with core codes.
 - Contract changes require schema/compatibility fixtures, backend and frontend parser tests, sanitization/security tests, documentation and roadmap updates. Do not claim WEM is implemented merely because this policy or a type exists.
+
+
+## Wayang Error Management registry rules
+
+- The canonical WEM registry is `contracts/errors/registry.json`; its contract is `contracts/errors/schema/error-registry.schema.json`.
+- Allocate Wayang-owned identifiers only by adding an entry to the registry in the same change that introduces its behavior. Never reuse or silently change a code's meaning; retired identifiers remain reserved.
+- Keep the identifier's domain segment equal to the registry entry's `domain`. Declare domains before use and assign a responsible owner.
+- Keep Java, Dart, localization and documentation artifacts generated from this registry once generators are introduced; do not maintain parallel handwritten catalogs.
+- Run `python3 tools/wem/validate_registry.py` after registry edits. The validator is dependency-free and rejects duplicate JSON keys, invalid identifiers, undeclared domains, duplicate localization keys, malformed metadata and invalid deprecation replacements.
+- A registry entry's default HTTP status is transport guidance only. It does not make HTTP status the canonical error identity or authorize retries.
+- Extension publishers must not allocate `WYG` identifiers. Their namespace and ownership contract is separate from this core registry.
