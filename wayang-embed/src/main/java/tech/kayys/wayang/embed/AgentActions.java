@@ -8,6 +8,8 @@ import java.util.Map;
 import java.util.Set;
 
 import tech.kayys.wayang.agent.AgentSpec;
+import tech.kayys.wayang.agent.AgentToolBinding;
+import tech.kayys.wayang.agent.AgentToolInvocationAuthorizer;
 import tech.kayys.wayang.runtime.ConfigResolver;
 import tech.kayys.wayang.runtime.SecretResolver;
 import tech.kayys.wayang.runtime.ServiceHandler;
@@ -38,16 +40,23 @@ public final class AgentActions implements ServiceHandler.Connector {
     private final SecretResolver secrets;
     private final ConfigResolver config;
     private final Collection<AgentSpec> agents; // null: no allow-list
+    private final AgentToolInvocationAuthorizer invocationAuthorizer;
 
     public AgentActions(Map<String, ServiceHandler.Connector> connectors, SecretResolver secrets, ConfigResolver config) {
-        this(connectors, secrets, config, null);
+        this(connectors, secrets, config, null, null);
     }
 
     public AgentActions(Map<String, ServiceHandler.Connector> connectors, SecretResolver secrets, ConfigResolver config, Collection<AgentSpec> agents) {
+        this(connectors, secrets, config, agents, null);
+    }
+
+    public AgentActions(Map<String, ServiceHandler.Connector> connectors, SecretResolver secrets, ConfigResolver config,
+            Collection<AgentSpec> agents, AgentToolInvocationAuthorizer invocationAuthorizer) {
         this.connectors = Map.copyOf(connectors);
         this.secrets = secrets;
         this.config = config;
         this.agents = agents == null ? null : List.copyOf(agents);
+        this.invocationAuthorizer = invocationAuthorizer;
     }
 
     /** The release's connectors plus this one (no allow-list). */
@@ -116,8 +125,46 @@ public final class AgentActions implements ServiceHandler.Connector {
             }
             Set<String> used = new HashSet<>();
             try {
+                AgentSpec.Tool declaredTool = new AgentSpec.Tool(String.valueOf(c.get("tool")), type, "", castConfig(cfg0));
+                var binding = AgentToolBinding.from(declaredTool);
+                var oauthProvider = tech.kayys.wayang.runtime.OAuthProviderBindings.providerFor(type);
+                if (oauthProvider.isPresent() && binding.isEmpty()) {
+                    r.put("ok", false);
+                    r.put("error", "OAuth-backed approved actions require an explicit operation and project connection binding");
+                    continue;
+                }
+                AgentToolInvocationAuthorizer.AuthorizedConnection authorized = null;
+                if (binding.isPresent()) {
+                    Object project = nodeConfig.get("wayang.project");
+                    if (invocationAuthorizer == null || !(tenant instanceof String tenantId) || tenantId.isBlank()
+                            || !(project instanceof String projectId) || projectId.isBlank()) {
+                        r.put("ok", false);
+                        r.put("error", "per-invocation authorization is not configured for this bound action");
+                        continue;
+                    }
+                    AgentToolBinding b = binding.get();
+                    authorized = invocationAuthorizer.authorize(new AgentToolInvocationAuthorizer.Request(
+                            tenantId, projectId, "", declaredTool.name(), b.connectorType(), b.operationId(),
+                            b.operationVersion(), b.connectionRef(), a, true));
+                    if (oauthProvider.isPresent() && !oauthProvider.get().equals(authorized.provider())) {
+                        r.put("ok", false);
+                        r.put("error", "authorized connection provider does not match the connector");
+                        continue;
+                    }
+                }
                 @SuppressWarnings("unchecked")
                 Map<String, Object> cfg = (Map<String, Object>) LlmAgentInvoker.refs(secrets, config, cfg0, used);
+                if (authorized != null && oauthProvider.isPresent()) {
+                    String accessToken = secrets == null || !(tenant instanceof String tenantId) ? null
+                            : secrets.resolve(tenantId, "oauth." + authorized.connectionId());
+                    if (accessToken == null || accessToken.isBlank()) {
+                        r.put("ok", false);
+                        r.put("error", "authorized OAuth connection has no usable access token");
+                        continue;
+                    }
+                    used.add(accessToken);
+                    cfg.put("accessToken", accessToken);
+                }
                 if (connector.tenantScoped()) {
                     cfg.put(SecretResolver.TENANT_VARIABLE, tenant); // the run's tenant replaces anything in the call
                 }
@@ -131,6 +178,15 @@ public final class AgentActions implements ServiceHandler.Connector {
             }
         }
         return Map.of("done", done, "failed", calls.size() - done, "results", results);
+    }
+
+    private static Map<String, Object> castConfig(Map<?, ?> source) {
+        Map<String, Object> copy = new java.util.LinkedHashMap<>();
+        source.forEach((key, value) -> {
+            if (!(key instanceof String name)) throw new IllegalArgumentException("tool config keys must be strings");
+            copy.put(name, value);
+        });
+        return copy;
     }
 
     /** Why this action may not run, or null when an agent declares it (tool, type, configuration) as needing approval and its arguments fit. */
