@@ -26,6 +26,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Validate WEM error registry
         run: python3 tools/wem/validate_registry.py
+      - name: Check generated WEM catalogs
+        run: python3 tools/wem/generate_catalogs.py --check
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
