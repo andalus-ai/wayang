@@ -34,9 +34,9 @@ public final class LegacyApiExceptionAdapter {
                     WemErrorSeverity.WARNING, false, "errors.legacy.unauthorized");
             case FORBIDDEN -> new Mapping("WYG-AUTH-002", WemErrorCategory.AUTHORIZATION,
                     WemErrorSeverity.WARNING, false, "errors.legacy.forbidden");
-            case NOT_FOUND -> new Mapping("WYG-SYST-001", WemErrorCategory.NOT_FOUND,
+            case NOT_FOUND -> new Mapping("WYG-CORE-001", WemErrorCategory.NOT_FOUND,
                     WemErrorSeverity.INFO, false, "errors.legacy.notFound");
-            case CONFLICT -> new Mapping("WYG-SYST-002", WemErrorCategory.CONFLICT,
+            case CONFLICT -> new Mapping("WYG-CORE-002", WemErrorCategory.CONFLICT,
                     WemErrorSeverity.WARNING, false, "errors.legacy.conflict");
             case TOO_MANY_REQUESTS -> new Mapping("WYG-SYST-003", WemErrorCategory.INFRASTRUCTURE,
                     WemErrorSeverity.WARNING, true, "errors.legacy.tooManyRequests");
