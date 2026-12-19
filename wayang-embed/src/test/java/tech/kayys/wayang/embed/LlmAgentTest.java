@@ -114,6 +114,42 @@ class LlmAgentTest {
     }
 
     @Test
+    void oauthToolWithoutExplicitBindingIsRefusedBeforeConnectorInvocation() {
+        script.add(ok(openAiCall("oauth-call", "search_mail", "{}")));
+        script.add(ok(openAiText("I could not access that mailbox.")));
+        var tool = new AgentSpec.Tool("search_mail", "gmail", "Search mail",
+                Map.of("accessToken", "${secret:oauth.legacy}",
+                        "parameters", Map.of("type", "object", "properties", Map.of())));
+        var agent = new AgentSpec("mail-agent", "Mail", "openai/gpt-4o", "", "Search",
+                List.of(tool), 3, 60, List.of(), List.of(), Map.of());
+        var secured = new LlmAgentInvoker(Map.of("gmail", connectors.get("http")),
+                (tenant, name) -> "legacy-token", null, env, fake);
+        var out = secured.invoke(agent, IN);
+        assertEquals("I could not access that mailbox.", out.get("output"));
+        assertTrue(toolCalls.isEmpty(), "unbound OAuth tools must never reach a connector");
+        assertTrue(Json.write(sent.get(1).body()).contains("explicit operation and project connection binding"));
+    }
+
+    @Test
+    void explicitlyBoundToolFailsClosedWithoutLiveInvocationAuthorizer() {
+        script.add(ok(openAiCall("bound-call", "search_mail", "{}")));
+        script.add(ok(openAiText("The operation was blocked.")));
+        var tool = new AgentSpec.Tool("search_mail", "gmail", "Search mail",
+                Map.of("binding", Map.of("operationId", "search", "operationVersion", "1", "connectionRef", "project.mail"),
+                        "accessToken", "${secret:oauth.legacy}",
+                        "parameters", Map.of("type", "object", "properties", Map.of())));
+        var agent = new AgentSpec("mail-agent", "Mail", "openai/gpt-4o", "", "Search",
+                List.of(tool), 3, 60, List.of(), List.of(), Map.of());
+        var secured = new LlmAgentInvoker(Map.of("gmail", connectors.get("http")),
+                (tenant, name) -> "legacy-token", null, env, fake);
+        var out = secured.invoke(agent, Map.of("system", "Be brief", "prompt", "Search", "tenant", "acme",
+                "wayang.project", "mail-project"));
+        assertEquals("The operation was blocked.", out.get("output"));
+        assertTrue(toolCalls.isEmpty(), "a binding cannot execute without live authorization");
+        assertTrue(Json.write(sent.get(1).body()).contains("per-invocation authorization is not configured"));
+    }
+
+    @Test
     void anAnthropicAgentUsesTheMessagesApi() {
         script.add(ok(Map.of("content", List.of(Map.of("type", "text", "text", "Checking"),
                 Map.of("type", "tool_use", "id", "t1", "name", "get_weather", "input", Map.of("q", "x"))), "stop_reason", "tool_use")));
