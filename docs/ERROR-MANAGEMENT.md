@@ -204,3 +204,14 @@ The current default-branch source has the following concrete behavior. This sect
 6. Add focused REST, gRPC, WebSocket and Flutter compatibility tests before changing emitted contracts.
 
 The source inventory is partial: this pass inspected the core exception, REST mapper, gRPC service, WebSocket session, Flutter API client/tests and management-client exception. It did not yet trace every domain exception or every Gamelan/Andalus/connector adapter. No application source changes or build/test execution are claimed by this audit.
+
+
+## 12. Compatibility tests added
+
+The REST module now contains focused tests for the current legacy REST mapper contract and the current gRPC status mapping:
+
+- `ApiExceptionMapperCompatibilityTest` verifies HTTP status, JSON content type and the exact legacy `code/message/details` fields for representative validation and not-found failures.
+- `WayangGrpcErrorMappingCompatibilityTest` verifies the mapping for every existing `ApiException.Code` value and preserves the current gRPC status description.
+- `WayangGrpcService.status(ApiException)` is package-local static to permit direct tests in the same package; it is not a new public extension point.
+
+The WebSocket generic-exception fallback is also sanitized and has a regression test. These tests are committed but have not been run here. They record current compatibility behavior; they do not yet establish the target WEM envelope or complete cross-transport conformance.
