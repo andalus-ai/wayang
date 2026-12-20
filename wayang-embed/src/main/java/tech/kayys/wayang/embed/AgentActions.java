@@ -203,6 +203,8 @@ public final class AgentActions implements ServiceHandler.Connector {
                     }
                 }
                 Map<String, Object> unresolvedConfig = castConfig(cfg0);
+                // Binding metadata is control-plane data and must never be passed to connector config.
+                unresolvedConfig.remove("binding");
                 if (authorized != null && oauthProvider.isPresent()) unresolvedConfig.remove("accessToken");
                 @SuppressWarnings("unchecked")
                 Map<String, Object> cfg = (Map<String, Object>) LlmAgentInvoker.refs(secrets, config, unresolvedConfig, used);
@@ -220,7 +222,18 @@ public final class AgentActions implements ServiceHandler.Connector {
                 if (connector.tenantScoped()) {
                     cfg.put(SecretResolver.TENANT_VARIABLE, tenant); // the run's tenant replaces anything in the call
                 }
-                Map<String, Object> out = connector.call(cfg, a);
+                Map<String, Object> out;
+                if (binding.isPresent()) {
+                    if (!(connector instanceof ServiceHandler.OperationConnector operationConnector)) {
+                        r.put("ok", false);
+                        r.put("error", "connector does not implement version-pinned operation dispatch");
+                        continue;
+                    }
+                    AgentToolBinding b = binding.get();
+                    out = operationConnector.callOperation(b.operationId(), b.operationVersion(), cfg, a);
+                } else {
+                    out = connector.call(cfg, a);
+                }
                 r.put("ok", true);
                 r.put("output", out == null ? Map.of() : out);
                 done++;
