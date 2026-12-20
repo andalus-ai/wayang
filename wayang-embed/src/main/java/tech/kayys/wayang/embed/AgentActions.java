@@ -166,7 +166,7 @@ public final class AgentActions implements ServiceHandler.Connector {
                     }
                     String agentId = declaringAgentId(declaredTool.name(), type, cfg0, a);
                     String projectId = agentId == null ? null : trustedAgentProjects.get(agentId);
-                    Object actor = inputs.get("wayang.user");
+                    Object actor = inputs.get(SecretResolver.USER_VARIABLE);
                     if (agentId == null || projectId == null || projectId.isBlank()) {
                         r.put("ok", false);
                         r.put("error", "the approved action has no trusted project ownership from its stored agent definition");
