@@ -110,6 +110,26 @@ class AgentActionsTest {
     }
 
     @Test
+    void boundApprovedActionFailsClosedWhenConnectorDoesNotSupportExactVersion() {
+        var binding = Map.of("operationId", "create", "operationVersion", "2", "connectionRef", "project.calendar");
+        var schema = Map.<String, Object>of("type", "object", "properties", Map.of("summary", Map.of("type", "string")));
+        var spec = new AgentSpec("calendar-agent", "Calendar", "openai/m", "", "x",
+                List.of(new AgentSpec.Tool("calendar_create", "gcal", "Create",
+                        Map.of("binding", binding, "parameters", schema))),
+                3, 60, List.of("calendar_create"), List.of(), Map.of());
+        var authorizer = (tech.kayys.wayang.agent.AgentToolInvocationAuthorizer) request ->
+                new tech.kayys.wayang.agent.AgentToolInvocationAuthorizer.AuthorizedConnection("oauth-live", "google");
+        var secured = new AgentActions(connectors, (tenant, name) -> "live-token", null,
+                List.of(spec), authorizer, Map.of("calendar-agent", "calendar-project"), "operator-1");
+        var out = secured.call(Map.of("wayang.tenant", "acme"),
+                Map.of("calls", List.of(call("calendar_create", "gcal",
+                        Map.of("binding", binding), Map.of("summary", "Lunch")))));
+        assertEquals(0, out.get("done"));
+        assertTrue(String.valueOf(results(out).get(0).get("error")).contains("does not support the bound operation version"));
+        assertTrue(configs.isEmpty(), "secrets and connector config must not be resolved for an unsupported operation version");
+    }
+
+    @Test
     void boundApprovedActionFailsClosedForGenericConnector() {
         var binding = Map.of("operationId", "create", "operationVersion", "1", "connectionRef", "project.calendar");
         var schema = Map.<String, Object>of("type", "object", "properties", Map.of("summary", Map.of("type", "string")));
