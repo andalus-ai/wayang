@@ -58,6 +58,25 @@ class WemErrorPresentation {
     return null;
   }
 
+  /// Returns translated messages for server fields not claimed by a form.
+  ///
+  /// Forms should keep these visible at form level even when another field
+  /// error was successfully attached to an input.
+  List<String> unmatchedFieldMessages(Iterable<String> acceptedNames) {
+    final accepted = acceptedNames
+        .map((name) => name.trim().replaceFirst(RegExp(r'^/+'), '').toLowerCase())
+        .where((name) => name.isNotEmpty)
+        .toSet();
+    return [
+      for (final error in fieldErrors)
+        if (!accepted.contains(error.field
+            .trim()
+            .replaceFirst(RegExp(r'^/+'), '')
+            .toLowerCase()))
+          error.message,
+    ];
+  }
+
   /// Resolves WEM keys first, then preserves the legacy server message.
   ///
   /// A missing/empty translation never exposes the key itself. Field errors
