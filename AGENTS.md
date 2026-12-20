@@ -674,3 +674,11 @@ Preserve the audited boundaries:
 - Run `python3 tools/wem/validate_registry.py` and `python3 tools/wem/generate_catalogs.py --check` before submitting WEM changes.
 - The generated catalogs are metadata projections, not permission to change transport contracts or retry ownership. HTTP defaults remain transport guidance; Gamelan/Andalus/connector owners decide retry execution.
 - Keep generated Java and Dart output deterministic and committed. A registry change without regenerated artifacts must fail CI.
+
+
+## Linux generator sandbox backend
+- The first production backend direction is rootless Podman on Linux with cgroup v2; follow `docs/architecture/GENERATOR-LINUX-SANDBOX-BACKEND.md`.
+- `PodmanRuntimePreflight` is a prerequisite check only. It does not prove Podman rootless configuration, cgroup delegation, container isolation, or an effective security policy. Never treat preflight success as launch authorization or isolation attestation.
+- Keep provider execution disabled until the concrete launcher, host-owned package/staging resource binding, whole-container lifecycle, and real-backend adversarial suite are implemented and verified.
+- Never use mutable image tags, privileged containers, host namespaces/devices/sockets, inherited credentials, or fallback to an ordinary process. Enforce network denial, read-only root and package mounts, dedicated staging, cgroup resource limits, bounded streams, and synchronous whole-container kill.
+- Sandbox launch requests and worker payloads must not contain host paths, arbitrary commands, environment maps, credentials, or secret values. Resolve host resources through private attempt-scoped host registries only.
