@@ -180,7 +180,20 @@ class LlmAgentTest {
             requests.add(request);
             return new tech.kayys.wayang.agent.AgentToolInvocationAuthorizer.AuthorizedConnection("live-connection", "google");
         };
-        var secured = new LlmAgentInvoker(Map.of("gmail", connectors.get("http")),
+        var secured = new LlmAgentInvoker(Map.of("gmail", new ServiceHandler.OperationConnector() {
+                    @Override public java.util.Set<ServiceHandler.OperationKey> operations() { return supportedOperations; }
+                    @Override public Map<String, Object> call(Map<String, Object> in) { return call(Map.of(), in); }
+                    @Override public Map<String, Object> call(Map<String, Object> config, Map<String, Object> in) {
+                        toolCalls.add(String.valueOf(in));
+                        toolConfigs.add(config);
+                        return Map.of("temp", 21);
+                    }
+                    @Override public Map<String, Object> callOperation(String operationId, String operationVersion,
+                            Map<String, Object> config, Map<String, Object> in) {
+                        operationDispatches.add(operationId + "@" + operationVersion);
+                        return call(config, in);
+                    }
+                }),
                 (tenant, name) -> name.equals("oauth.live-connection") ? "live-token"
                         : name.equals("llm.openai.api-key") ? "test-openai-key" : null, null, env, fake)
                 .withInvocationAuthorizer(authorizer);
