@@ -146,7 +146,7 @@ class LlmAgentTest {
                 "wayang.project", "mail-project", "wayang.actor", "operator-1"));
         assertEquals("The operation was blocked.", out.get("output"));
         assertTrue(toolCalls.isEmpty(), "a binding cannot execute without live authorization");
-        assertTrue(Json.write(sent.get(1).body()).contains("per-invocation authorization is not configured"));
+        assertTrue(Json.write(sent.get(1).body()).contains("trusted run actor identity is missing"));
     }
 
     @Test
@@ -169,11 +169,12 @@ class LlmAgentTest {
                         : name.equals("llm.openai.api-key") ? "test-openai-key" : null, null, env, fake)
                 .withInvocationAuthorizer(authorizer);
         var out = secured.invoke(agent, Map.of("system", "Be brief", "prompt", "Search", "tenant", "acme",
-                "wayang.project", "mail-project"));
+                "wayang.project", "mail-project", "wayang.actor", "operator-1"));
         assertEquals("Found mail.", out.get("output"));
         assertEquals(1, requests.size());
         assertEquals("project.mail", requests.get(0).connectionRef());
         assertEquals(false, requests.get(0).humanApproved());
+        assertEquals("operator-1", requests.get(0).actorId());
         assertEquals("live-token", toolConfigs.get(0).get("accessToken"));
         assertFalse(Json.write(out).contains("live-token"));
     }
