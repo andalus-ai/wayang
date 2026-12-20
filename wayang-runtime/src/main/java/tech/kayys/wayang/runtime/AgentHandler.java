@@ -81,7 +81,13 @@ public final class AgentHandler implements DomainHandler {
             var persona = tech.kayys.wayang.agent.AgentPersona.of(spec);
             input.put("system", persona == null ? system : persona.compose(system));
             input.put("prompt", PromptTemplate.render(spec.inputTemplate(), scope));
-            input.put("variables", FlowRuntime.nest(vars));
+            Map<String, Object> modelVariables = new LinkedHashMap<>(vars);
+            Object trustedActor = modelVariables.remove("wayang.user");
+            input.put("variables", FlowRuntime.nest(modelVariables));
+            // Internal authorization context is kept outside model-visible workflow variables.
+            if (trustedActor instanceof String actorId && !actorId.isBlank()) {
+                input.put("wayang.actor", actorId);
+            }
             // lets the invoker give tenant-scoped tools (knowledge, files) the run's tenant
             input.put("tenant", vars.get(SecretResolver.TENANT_VARIABLE) instanceof String tn ? tn : "");
             // Never derive project ownership from workflow variables or model arguments.
