@@ -322,3 +322,6 @@ This closes the project-context spoofing gap for the reference engine's two call
 - The `humanApproved` request flag identifies the approved-action path only. It is not proof of consent and must not be accepted as a permission grant; policies requiring separate approval evidence must verify it independently.
 - Only the authorized connection id/provider are returned. The existing invoker resolves the token afterward from the secret resolver.
 - The authorizer is wired into both direct LLM calls and approved-action calls for the reference engine. Remote Gamelan workers still require an equivalent worker-side authorization integration; no Gamelan source is changed.
+
+
+Remaining operation-lock gap: `ToolOperationDescriptor` is still metadata, not an executable dispatch binding. The authorizer proves the requested descriptor exists and is authorized, but the generic connector call must still be tied to that exact operation id/version so authored connector config cannot select a different operation. Do not call exact operation locking production-complete until that dispatch binding is implemented and tested.
