@@ -33,7 +33,7 @@ public final class Connectors {
         m.put("telegram", new Telegram.Sender(guard));
         m.put("slack", new Slack.Sender(guard));
         m.put("whatsapp", new WhatsApp.Sender(guard));
-        m.put("gmail", new Gmail.Sender(guard));
+        m.put("gmail", new Gmail.AgentTools(guard));
         m.put("smtp", new Smtp.Sender(guard));
         m.put("discord", new Discord.Sender(guard));
         m.put("teams", new Teams.Sender(guard));
@@ -56,6 +56,11 @@ public final class Connectors {
         m.put("websocket", new WebSocketClient(guard));
         m.put("notes", Notes.fromEnvironment());
         return m;
+    }
+
+    /** Built-in versioned operation descriptors exposed by connector implementations. */
+    public static java.util.List<tech.kayys.wayang.runtime.ToolOperationDescriptor> toolOperations() {
+        return Gmail.toolOperations();
     }
 
     /** The tool types for the registered connectors: built-in metadata plus what the extensions contribute (see {@link tech.kayys.wayang.runtime.ToolCatalog}). */

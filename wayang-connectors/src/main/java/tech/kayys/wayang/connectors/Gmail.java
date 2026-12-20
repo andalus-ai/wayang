@@ -13,6 +13,7 @@ import java.util.regex.Pattern;
 
 import tech.kayys.wayang.runtime.Poller;
 import tech.kayys.wayang.runtime.ServiceHandler;
+import tech.kayys.wayang.runtime.ToolOperationDescriptor;
 
 /**
  * Gmail REST API over {@link HttpConnector}. {@code accessToken} comes from an OAuth connection:
@@ -238,6 +239,72 @@ public final class Gmail {
             }
         }
         return "";
+    }
+
+
+    /** Operation-aware facade; legacy workflow calls remain source-compatible. */
+    public static final class AgentTools implements ServiceHandler.OperationConnector {
+        private static final String VERSION = "1.0.0";
+        private static final Set<ServiceHandler.OperationKey> OPERATIONS = Set.of(
+                new ServiceHandler.OperationKey("search", VERSION),
+                new ServiceHandler.OperationKey("read", VERSION),
+                new ServiceHandler.OperationKey("send", VERSION));
+        private final Sender sender;
+
+        public AgentTools(UrlGuard guard) { this.sender = new Sender(guard); }
+
+        @Override public Set<ServiceHandler.OperationKey> operations() { return OPERATIONS; }
+        @Override public Map<String, Object> call(Map<String, Object> inputs) throws Exception { return sender.call(inputs); }
+        @Override public Map<String, Object> call(Map<String, Object> config, Map<String, Object> inputs) throws Exception {
+            return sender.call(config, inputs);
+        }
+
+        @Override
+        public Map<String, Object> callOperation(String operationId, String operationVersion,
+                Map<String, Object> config, Map<String, Object> inputs) throws Exception {
+            if (!supportsOperation(operationId, operationVersion)) {
+                throw new ServiceHandler.ConnectorException("Unsupported Gmail operation/version", false);
+            }
+            Map<String, Object> pinned = new LinkedHashMap<>(config);
+            pinned.remove("operation");
+            pinned.put("operation", operationId);
+            return sender.call(pinned, inputs);
+        }
+    }
+
+    /** Built-in operation metadata shared by publication and invocation authorization. */
+    public static List<ToolOperationDescriptor> toolOperations() {
+        Map<String, Object> output = Map.of("type", "object", "additionalProperties", true);
+        Map<String, Object> search = schema(Map.of(
+                "q", Map.of("type", "string", "maxLength", 200),
+                "max", Map.of("type", "integer", "minimum", 1, "maximum", 10)));
+        Map<String, Object> read = schema(Map.of(
+                "messageId", Map.of("type", "string", "pattern", "^[A-Za-z0-9_-]{1,64}$")));
+        Map<String, Object> send = schema(Map.of(
+                "to", Map.of("type", "string", "format", "email"),
+                "subject", Map.of("type", "string", "minLength", 1, "maxLength", 300),
+                "text", Map.of("type", "string", "minLength", 1, "maxLength", MAX_TEXT_OUT),
+                "threadId", Map.of("type", "string", "pattern", "^[A-Za-z0-9_-]{1,64}$"),
+                "inReplyTo", Map.of("type", "string", "maxLength", 300, "pattern", "^<[^<>\\s]+>$")));
+        String readScope = "https://www.googleapis.com/auth/gmail.readonly";
+        String sendScope = "https://www.googleapis.com/auth/gmail.send";
+        return List.of(
+                new ToolOperationDescriptor("gmail", "search", "1.0.0", "Search Gmail",
+                        "Search mailbox messages and return bounded metadata.", search, output,
+                        ToolOperationDescriptor.Access.READ, Set.of(readScope), true,
+                        ToolOperationDescriptor.SideEffect.NONE, "built-in"),
+                new ToolOperationDescriptor("gmail", "read", "1.0.0", "Read Gmail message",
+                        "Read one message and return bounded plain text.", read, output,
+                        ToolOperationDescriptor.Access.READ, Set.of(readScope), true,
+                        ToolOperationDescriptor.SideEffect.NONE, "built-in"),
+                new ToolOperationDescriptor("gmail", "send", "1.0.0", "Send Gmail message",
+                        "Send a plain-text message to one permitted recipient.", send, output,
+                        ToolOperationDescriptor.Access.WRITE, Set.of(sendScope), false,
+                        ToolOperationDescriptor.SideEffect.EXTERNAL, "built-in"));
+    }
+
+    private static Map<String, Object> schema(Map<String, Object> properties) {
+        return Map.of("type", "object", "properties", properties, "additionalProperties", false);
     }
 
     // --------------------------------------------------------------- sender

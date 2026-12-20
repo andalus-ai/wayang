@@ -937,6 +937,26 @@ Focused Flutter tests were added for locale resolution, legacy fallback, untrans
 - Added regression coverage proving a workflow node's forged project value cannot override the stored agent project.
 
 This increment does not supply the concrete REST authorizer or enable bound/OAuth calls. Operation/version, live connection, provider/scope and access-policy checks remain required before production enablement. CI execution is pending.
+
+
+### Agent Builder — version-pinned operation dispatch (2026-12-20)
+
+- [x] Add operation-aware connector SPI with exact supported operation/version keys.
+- [x] Require exact operation support and explicit dispatch for bound direct and approved tool calls; no generic connector fallback.
+- [x] Strip binding metadata and top-level operation selector fields from connector config before dispatch.
+- [x] Add regression coverage for operation dispatch and generic-connector fail-closed behavior.
+- [ ] Require every OAuth connector extension that advertises tool operations to implement and test the operation-aware SPI before enabling those operations for bound agent tools.
+- [ ] Add connector conformance tests proving an operation handler cannot be selected/overridden through model arguments or config.
+
+
+### Agent Builder — built-in Gmail operation dispatch — 2026-12-20
+
+- [x] Register Gmail as an operation-aware connector while preserving the legacy unbound workflow call path.
+- [x] Pin Gmail `search`, `read`, and `send` to operation version `1.0.0`; reject unknown ids and versions before network access.
+- [x] Add built-in Gmail descriptors to REST publication validation and live invocation authorization, including readonly/send OAuth scopes.
+- [x] Add regression coverage proving an authored legacy selector cannot override the bound operation.
+- [ ] Migrate Calendar and Sheets through the same version-pinned contract before enabling them as bound agent tools.
+- [ ] Add connector-wide conformance tests and migrate external OAuth extensions before production enablement.
 ### WEM first Studio surface migration — 2026-12-20
 
 - Workspace import/export/release operations now route caught `WayangApiException` instances through `WemErrorPresentation` instead of formatting them directly with the legacy helper.

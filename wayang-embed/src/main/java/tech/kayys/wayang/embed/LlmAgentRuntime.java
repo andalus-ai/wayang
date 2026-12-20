@@ -43,6 +43,12 @@ public final class LlmAgentRuntime implements AgentRuntime {
         this(new LlmAgentInvoker(connectors, secrets, config, env), connectors, env);
     }
 
+    /** Server composition with live per-invocation authorization for explicitly-bound tools. */
+    public LlmAgentRuntime(Map<String, ServiceHandler.Connector> connectors, SecretResolver secrets, ConfigResolver config,
+            Function<String, String> env, tech.kayys.wayang.agent.AgentToolInvocationAuthorizer authorizer) {
+        this(new LlmAgentInvoker(connectors, secrets, config, env).withInvocationAuthorizer(authorizer), connectors, env);
+    }
+
     LlmAgentRuntime(LlmAgentInvoker base, Map<String, ServiceHandler.Connector> connectors, Function<String, String> env) {
         this.base = base;
         this.connectors = connectors == null ? Map.of() : Map.copyOf(connectors);

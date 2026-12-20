@@ -28,6 +28,9 @@ class LlmAgentTest {
     private final List<LlmAgentInvoker.Response> script = new ArrayList<>();
     private final List<String> toolCalls = new ArrayList<>();
     private final List<Map<String, Object>> toolConfigs = new ArrayList<>();
+    private final List<String> operationDispatches = new ArrayList<>();
+    private final java.util.Set<ServiceHandler.OperationKey> supportedOperations =
+            java.util.Set.of(new ServiceHandler.OperationKey("search", "1"));
 
     @SuppressWarnings("unchecked")
     private final LlmAgentInvoker.Transport fake = (url, headers, body, timeout) -> {
@@ -122,7 +125,20 @@ class LlmAgentTest {
                         "parameters", Map.of("type", "object", "properties", Map.of())));
         var agent = new AgentSpec("mail-agent", "Mail", "openai/gpt-4o", "", "Search",
                 List.of(tool), 3, 60, List.of(), List.of(), Map.of());
-        var secured = new LlmAgentInvoker(Map.of("gmail", connectors.get("http")),
+        var secured = new LlmAgentInvoker(Map.of("gmail", new ServiceHandler.OperationConnector() {
+                    @Override public Map<String, Object> call(Map<String, Object> in) { return call(Map.of(), in); }
+                    @Override public Map<String, Object> call(Map<String, Object> config, Map<String, Object> in) {
+                        toolCalls.add(String.valueOf(in));
+                        toolConfigs.add(config);
+                        return Map.of("temp", 21);
+                    }
+                    @Override public java.util.Set<ServiceHandler.OperationKey> operations() { return supportedOperations; }
+                    @Override public Map<String, Object> callOperation(String operationId, String operationVersion,
+                            Map<String, Object> config, Map<String, Object> in) {
+                        operationDispatches.add(operationId + "@" + operationVersion);
+                        return call(config, in);
+                    }
+                }),
                 (tenant, name) -> "legacy-token", null, env, fake);
         var out = secured.invoke(agent, IN);
         assertEquals("I could not access that mailbox.", out.get("output"));
@@ -155,6 +171,7 @@ class LlmAgentTest {
         script.add(ok(openAiText("Found mail.")));
         var tool = new AgentSpec.Tool("search_mail", "gmail", "Search mail",
                 Map.of("binding", Map.of("operationId", "search", "operationVersion", "1", "connectionRef", "project.mail"),
+                        "operation", "delete",
                         "accessToken", "${secret:oauth.untrusted}",
                         "parameters", Map.of("type", "object", "properties", Map.of())));
         var agent = new AgentSpec("mail-agent", "Mail", "openai/gpt-4o", "", "Search",
@@ -164,10 +181,20 @@ class LlmAgentTest {
             requests.add(request);
             return new tech.kayys.wayang.agent.AgentToolInvocationAuthorizer.AuthorizedConnection("live-connection", "google");
         };
-        var secured = new LlmAgentInvoker(Map.of("gmail", connectors.get("http")),
-                (tenant, name) -> name.equals("llm.openai.api-key") ? "sk-secret-1"
-                        : name.equals("oauth.live-connection") ? "live-token" : null,
-                null, env, fake)
+        var secured = new LlmAgentInvoker(Map.of("gmail", new ServiceHandler.OperationConnector() {
+                    @Override public java.util.Set<ServiceHandler.OperationKey> operations() { return supportedOperations; }
+                    @Override public Map<String, Object> call(Map<String, Object> in) { return call(Map.of(), in); }
+                    @Override public Map<String, Object> call(Map<String, Object> config, Map<String, Object> in) {
+                        toolCalls.add(String.valueOf(in));
+                        toolConfigs.add(config);
+                        return Map.of("temp", 21);
+                    }
+                    @Override public Map<String, Object> callOperation(String operationId, String operationVersion,
+                            Map<String, Object> config, Map<String, Object> in) {
+                        operationDispatches.add(operationId + "@" + operationVersion);
+                        return call(config, in);
+                    }
+                }),
                 (tenant, name) -> name.equals("oauth.live-connection") ? "live-token"
                         : name.equals("llm.openai.api-key") ? "test-openai-key" : null, null, env, fake)
                 .withInvocationAuthorizer(authorizer);
@@ -179,7 +206,31 @@ class LlmAgentTest {
         assertEquals(false, requests.get(0).humanApproved());
         assertEquals("operator-1", requests.get(0).actorId());
         assertEquals("live-token", toolConfigs.get(0).get("accessToken"));
+        assertFalse(toolConfigs.get(0).containsKey("binding"), "binding metadata must not reach connector configuration");
+        assertFalse(toolConfigs.get(0).containsKey("operation"), "authored operation selectors must not reach connector configuration");
+        assertEquals(List.of("search@1"), operationDispatches);
         assertFalse(Json.write(out).contains("live-token"));
+    }
+
+    @Test
+    void boundToolFailsClosedWhenConnectorHasNoVersionPinnedDispatch() {
+        script.add(ok(openAiCall("bound-call", "search_mail", "{}")));
+        script.add(ok(openAiText("Blocked.")));
+        var tool = new AgentSpec.Tool("search_mail", "gmail", "Search mail",
+                Map.of("binding", Map.of("operationId", "search", "operationVersion", "1", "connectionRef", "project.mail"),
+                        "parameters", Map.of("type", "object", "properties", Map.of())));
+        var agent = new AgentSpec("mail-agent", "Mail", "openai/gpt-4o", "", "Search",
+                List.of(tool), 3, 60, List.of(), List.of(), Map.of());
+        var authorizer = (tech.kayys.wayang.agent.AgentToolInvocationAuthorizer) request ->
+                new tech.kayys.wayang.agent.AgentToolInvocationAuthorizer.AuthorizedConnection("live-connection", "google");
+        var secured = new LlmAgentInvoker(Map.of("gmail", connectors.get("http")),
+                (tenant, name) -> name.equals("llm.openai.api-key") ? "test-openai-key" : null, null, env, fake)
+                .withInvocationAuthorizer(authorizer);
+        var out = secured.invoke(agent, Map.of("system", "Be brief", "prompt", "Search", "tenant", "acme",
+                "wayang.project", "mail-project", "wayang.actor", "operator-1"));
+        assertEquals("Blocked.", out.get("output"));
+        assertTrue(toolCalls.isEmpty(), "generic connectors must never execute a bound operation");
+        assertTrue(Json.write(sent.get(1).body()).contains("version-pinned operation dispatch"));
     }
 
     @Test
