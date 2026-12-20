@@ -710,3 +710,6 @@ Preserve the audited boundaries:
 - For missing field-message translations, use safe generic field copy; do not display arbitrary raw field payloads.
 - Keep retryability advisory. Presentation must not trigger retries or change Gamelan/Andalus/connector execution ownership.
 - Do not expose trace details or Error Inspector data beyond the current user's authorization. A trace/correlation reference is not a permission grant.
+
+
+- Runtime tool authorization requests must carry the authenticated run actor identity. The reference engine overwrites `wayang.user` from the authenticated principal; `AgentHandler` moves it to an internal `wayang.actor` field and removes it from model-visible workflow variables. Approved actions read only the engine-injected run variable, never node configuration or pending-call data. Missing actor identity fails closed. Embedded deployments that inject an invocation authorizer must provide an equivalent trusted identity source; never trust caller-controlled workflow input for actor identity.
