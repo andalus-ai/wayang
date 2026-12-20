@@ -51,18 +51,16 @@ public final class AttemptResourceRegistry implements AutoCloseable {
         if (attempts.containsKey(attemptId)) {
             throw new IOException("Generation attempt is already registered: " + attemptId);
         }
-        if (receipts.isEmpty()) throw new IOException("At least one verified provider package is required");
-
-        List<VerificationReceipt> ordered = List.copyOf(receipts);
-        Set<String> digests = new HashSet<>();
-        for (VerificationReceipt receipt : ordered) {
-            Objects.requireNonNull(receipt, "verification receipt");
-            String digest = rawSha256(receipt.verifiedDigest());
-            if (!digests.add(digest)) throw new IOException("Duplicate verified package digest: " + digest);
-        }
-
         List<VerifiedPackageSnapshot> snapshots = new ArrayList<>();
         try {
+            if (receipts.isEmpty()) throw new IOException("At least one verified provider package is required");
+            List<VerificationReceipt> ordered = List.copyOf(receipts);
+            Set<String> digests = new HashSet<>();
+            for (VerificationReceipt receipt : ordered) {
+                Objects.requireNonNull(receipt, "verification receipt");
+                String digest = rawSha256(receipt.verifiedDigest());
+                if (!digests.add(digest)) throw new IOException("Duplicate verified package digest: " + digest);
+            }
             for (VerificationReceipt receipt : ordered) {
                 VerifiedPackageSnapshot snapshot = packageStore.openSnapshot(receipt);
                 if (!snapshot.receipt().equals(receipt) || snapshot.sizeBytes() != receipt.sizeBytes()) {
@@ -99,7 +97,12 @@ public final class AttemptResourceRegistry implements AutoCloseable {
         }
         if (entry.leased) throw new IOException("Generation attempt already has an active resource lease");
 
-        List<String> normalized = requestedDigests.stream().map(AttemptResourceRegistry::rawSha256).toList();
+        List<String> normalized;
+        try {
+            normalized = requestedDigests.stream().map(AttemptResourceRegistry::rawSha256).toList();
+        } catch (IllegalArgumentException | NullPointerException invalidDigest) {
+            throw new IOException("Requested package digest list is invalid", invalidDigest);
+        }
         if (!entry.digests.equals(normalized)) {
             throw new IOException("Requested package digests do not match the registered attempt resources");
         }
