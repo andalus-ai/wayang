@@ -43,6 +43,7 @@ public final class AgentHandler implements DomainHandler {
     public AgentHandler(AgentInvoker invoker, java.util.function.Function<String, AgentSpec> lookup) {
         this.invoker = invoker;
         this.registry = lookup;
+        this.trustedProjectIds = Map.of();
     }
 
     private volatile tech.kayys.wayang.agent.ConversationMemory memory;
