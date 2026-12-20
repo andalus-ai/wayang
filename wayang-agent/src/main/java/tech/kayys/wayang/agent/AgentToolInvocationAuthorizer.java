@@ -9,11 +9,23 @@ import java.util.Map;
 @FunctionalInterface
 public interface AgentToolInvocationAuthorizer {
 
+    /** Internal invoker context key; excluded from model-visible variables and prompt payloads. */
+    String ACTOR_CONTEXT_VARIABLE = "wayang.actor";
+
     record Request(String tenantId, String projectId, String agentId, String toolName,
             String connectorType, String operationId, String operationVersion, String connectionRef,
-            Map<String, Object> arguments, boolean humanApproved) {
+            Map<String, Object> arguments, boolean humanApproved, String actorId) {
         public Request {
             arguments = arguments == null ? Map.of() : java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(arguments));
+            actorId = actorId == null || actorId.isBlank() ? null : actorId.trim();
+        }
+
+        /** Source-compatible constructor for callers that have not yet established a trusted actor context. */
+        public Request(String tenantId, String projectId, String agentId, String toolName, String connectorType,
+                String operationId, String operationVersion, String connectionRef, Map<String, Object> arguments,
+                boolean humanApproved) {
+            this(tenantId, projectId, agentId, toolName, connectorType, operationId, operationVersion,
+                    connectionRef, arguments, humanApproved, null);
         }
     }
 

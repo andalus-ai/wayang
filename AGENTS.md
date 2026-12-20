@@ -737,6 +737,7 @@ Preserve the audited boundaries:
 - Do not expose trace details or Error Inspector data beyond the current user's authorization. A trace/correlation reference is not a permission grant.
 
 
+- Runtime tool authorization requests must carry the authenticated run actor identity. The reference engine passes the authenticated `userId` through immutable per-run host context to both direct agent invocation and approved-action execution. It is never inserted into workflow variables, node configuration, pending-call payloads, or model-visible inputs. Missing actor identity fails closed. Embedded deployments that inject an invocation authorizer must provide an equivalent trusted identity source; never trust caller-controlled workflow input for actor identity.
 ### WEM Studio adoption rules
 
 - Migrate existing operation-error surfaces incrementally through `WemErrorPresentation`; preserve their current inline/snackbar/dialog interaction unless a separate UX change is explicitly planned.

@@ -42,6 +42,7 @@ public final class AgentActions implements ServiceHandler.Connector {
     private final Collection<AgentSpec> agents; // null: no allow-list
     private final AgentToolInvocationAuthorizer invocationAuthorizer;
     private final Map<String, String> trustedAgentProjects;
+    private final String trustedActorId;
 
     public AgentActions(Map<String, ServiceHandler.Connector> connectors, SecretResolver secrets, ConfigResolver config) {
         this(connectors, secrets, config, null, null);
@@ -58,12 +59,19 @@ public final class AgentActions implements ServiceHandler.Connector {
 
     public AgentActions(Map<String, ServiceHandler.Connector> connectors, SecretResolver secrets, ConfigResolver config,
             Collection<AgentSpec> agents, AgentToolInvocationAuthorizer invocationAuthorizer, Map<String, String> trustedAgentProjects) {
+        this(connectors, secrets, config, agents, invocationAuthorizer, trustedAgentProjects, null);
+    }
+
+    public AgentActions(Map<String, ServiceHandler.Connector> connectors, SecretResolver secrets, ConfigResolver config,
+            Collection<AgentSpec> agents, AgentToolInvocationAuthorizer invocationAuthorizer, Map<String, String> trustedAgentProjects,
+            String trustedActorId) {
         this.connectors = Map.copyOf(connectors);
         this.secrets = secrets;
         this.config = config;
         this.agents = agents == null ? null : List.copyOf(agents);
         this.invocationAuthorizer = invocationAuthorizer;
         this.trustedAgentProjects = trustedAgentProjects == null ? Map.of() : Map.copyOf(trustedAgentProjects);
+        this.trustedActorId = trustedActorId == null || trustedActorId.isBlank() ? null : trustedActorId;
     }
 
     /** The release's connectors plus this one (no allow-list). */
@@ -91,8 +99,15 @@ public final class AgentActions implements ServiceHandler.Connector {
     public static Map<String, ServiceHandler.Connector> with(Map<String, ServiceHandler.Connector> connectors,
             SecretResolver secrets, ConfigResolver config, Collection<AgentSpec> agents,
             AgentToolInvocationAuthorizer authorizer, Map<String, String> trustedAgentProjects) {
+        return with(connectors, secrets, config, agents, authorizer, trustedAgentProjects, null);
+    }
+
+    /** Per-run composition with host-authenticated actor and stored project ownership. */
+    public static Map<String, ServiceHandler.Connector> with(Map<String, ServiceHandler.Connector> connectors,
+            SecretResolver secrets, ConfigResolver config, Collection<AgentSpec> agents,
+            AgentToolInvocationAuthorizer authorizer, Map<String, String> trustedAgentProjects, String trustedActorId) {
         Map<String, ServiceHandler.Connector> all = new java.util.LinkedHashMap<>(connectors);
-        all.put(NAME, new AgentActions(connectors, secrets, config, agents, authorizer, trustedAgentProjects));
+        all.put(NAME, new AgentActions(connectors, secrets, config, agents, authorizer, trustedAgentProjects, trustedActorId));
         return all;
     }
 
@@ -166,15 +181,21 @@ public final class AgentActions implements ServiceHandler.Connector {
                     }
                     String agentId = declaringAgentId(declaredTool.name(), type, cfg0, a);
                     String projectId = agentId == null ? null : trustedAgentProjects.get(agentId);
+                    String actorId = trustedActorId;
                     if (agentId == null || projectId == null || projectId.isBlank()) {
                         r.put("ok", false);
                         r.put("error", "the approved action has no trusted project ownership from its stored agent definition");
                         continue;
                     }
+                    if (actorId == null || actorId.isBlank()) {
+                        r.put("ok", false);
+                        r.put("error", "the approved action has no trusted run actor identity");
+                        continue;
+                    }
                     AgentToolBinding b = binding.get();
                     authorized = invocationAuthorizer.authorize(new AgentToolInvocationAuthorizer.Request(
                             tenantId, projectId, agentId, declaredTool.name(), b.connectorType(), b.operationId(),
-                            b.operationVersion(), b.connectionRef(), a, true));
+                            b.operationVersion(), b.connectionRef(), a, true, actorId));
                     if (oauthProvider.isPresent() && !oauthProvider.get().equals(authorized.provider())) {
                         r.put("ok", false);
                         r.put("error", "authorized connection provider does not match the connector");

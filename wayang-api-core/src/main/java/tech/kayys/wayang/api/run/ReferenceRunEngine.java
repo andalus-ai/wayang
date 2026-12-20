@@ -178,10 +178,10 @@ public final class ReferenceRunEngine implements RunEngine {
                     "The agents of this tenant cannot run: " + e.getMessage());
         }
         Map<String, ServiceHandler.Connector> runConnectors = tech.kayys.wayang.embed.AgentActions.with(
-                connectors, secrets, config, agents.values(), null, agentProjectIds);
+                connectors, secrets, config, agents.values(), null, agentProjectIds, userId);
         NodeRunner runner = new NodeRunner(List.of(new ControlHandler(waits, clock), new HumanHandler(waits),
                 new DmnHandler(decisions), new EipHandler(idempotency, runConnectors, claims, aggregation, eipState),
-                new AgentHandler(agentsOfThisRun, agents, agentProjectIds).withMemory(memory),
+                new AgentHandler(agentsOfThisRun, agents, agentProjectIds, userId).withMemory(memory),
                 new ServiceHandler(runConnectors)));
         runner.withProfile(tech.kayys.wayang.runtime.Profile.fromEnvironment());
         if (secrets != null) {

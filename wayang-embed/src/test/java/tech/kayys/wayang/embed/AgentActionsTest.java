@@ -76,9 +76,10 @@ class AgentActionsTest {
         };
         var secured = new AgentActions(connectors,
                 (tenant, name) -> name.equals("oauth.oauth-live") ? "live-token" : null,
-                (tenant, project, name) -> "cfg-" + name, List.of(spec), authorizer, Map.of("calendar-agent", "calendar-project"));
+                (tenant, project, name) -> "cfg-" + name, List.of(spec), authorizer,
+                Map.of("calendar-agent", "calendar-project"), "operator-1");
         var out = secured.call(Map.of("wayang.tenant", "acme", "wayang.project", "attacker-project"),
-                Map.of("calls", List.of(call("calendar_create", "gcal",
+                Map.of("wayang.user", "attacker", "calls", List.of(call("calendar_create", "gcal",
                         Map.of("operation", "create", "accessToken", "${secret:oauth.untrusted}", "binding", binding),
                         Map.of("summary", "Lunch")))));
         assertEquals(1, out.get("done"), String.valueOf(out));
@@ -86,6 +87,7 @@ class AgentActionsTest {
         assertEquals("calendar-agent", requests.get(0).agentId());
         assertTrue(requests.get(0).humanApproved());
         assertEquals("calendar-project", requests.get(0).projectId(), "workflow node config cannot override stored agent ownership");
+        assertEquals("operator-1", requests.get(0).actorId(), "workflow inputs cannot override the host-authenticated actor");
         assertFalse(String.valueOf(out).contains("live-token"));
     }
 
