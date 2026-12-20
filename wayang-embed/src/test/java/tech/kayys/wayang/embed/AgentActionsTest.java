@@ -16,7 +16,8 @@ class AgentActionsTest {
     private final List<Map<String, Object>> configs = new ArrayList<>();
     private final List<Map<String, Object>> inputs = new ArrayList<>();
 
-    private final Map<String, ServiceHandler.Connector> connectors = Map.of("gcal", new ServiceHandler.Connector() {
+    private ServiceHandler.Connector calendarConnector() {
+        return new ServiceHandler.Connector() {
         @Override
         public Map<String, Object> call(Map<String, Object> in) {
             return call(Map.of(), in);
@@ -31,7 +32,12 @@ class AgentActionsTest {
             }
             return Map.of("id", "ev1");
         }
-    });
+
+        };
+    }
+
+    private final Map<String, ServiceHandler.Connector> connectors = Map.of(
+            "calendar", calendarConnector(), "gcal", calendarConnector());
 
     private final AgentActions actions = new AgentActions(connectors, (t, n) -> n.equals("oauth.google") ? "token-abcdef" : null, (t, p, n) -> "cfg-" + n);
 
@@ -45,6 +51,44 @@ class AgentActionsTest {
     }
 
     @Test
+    void oauthApprovedActionWithoutBindingFailsClosed() {
+        var out = actions.call(Map.of("wayang.tenant", "acme", "wayang.project", "mail-project"),
+                Map.of("calls", List.of(call("calendar_create", "gcal",
+                        Map.of("accessToken", "${secret:oauth.google}"), Map.of("summary", "Lunch")))));
+        assertEquals(0, out.get("done"));
+        assertTrue(String.valueOf(results(out).get(0).get("error")).contains("explicit operation and project connection binding"));
+        assertTrue(configs.isEmpty(), "the connector must not be called");
+    }
+
+    @Test
+    void boundApprovedActionUsesOnlyTheConnectionReturnedByTheAuthorizer() {
+        var schema = Map.<String, Object>of("type", "object", "properties", Map.of("summary", Map.of("type", "string")));
+        var binding = Map.of("operationId", "create", "operationVersion", "1", "connectionRef", "project.calendar");
+        var toolConfig = Map.<String, Object>of("operation", "create", "accessToken", "${secret:oauth.untrusted}",
+                "binding", binding, "parameters", schema);
+        var spec = new AgentSpec("calendar-agent", "Calendar", "openai/m", "", "x",
+                List.of(new AgentSpec.Tool("calendar_create", "gcal", "Create", toolConfig)),
+                3, 60, List.of("calendar_create"), List.of(), Map.of());
+        List<tech.kayys.wayang.agent.AgentToolInvocationAuthorizer.Request> requests = new ArrayList<>();
+        var authorizer = (tech.kayys.wayang.agent.AgentToolInvocationAuthorizer) request -> {
+            requests.add(request);
+            return new tech.kayys.wayang.agent.AgentToolInvocationAuthorizer.AuthorizedConnection("oauth-live", "google");
+        };
+        var secured = new AgentActions(connectors,
+                (tenant, name) -> name.equals("oauth.oauth-live") ? "live-token" : null,
+                (tenant, project, name) -> "cfg-" + name, List.of(spec), authorizer);
+        var out = secured.call(Map.of("wayang.tenant", "acme", "wayang.project", "calendar-project"),
+                Map.of("calls", List.of(call("calendar_create", "gcal",
+                        Map.of("operation", "create", "accessToken", "${secret:oauth.untrusted}", "binding", binding),
+                        Map.of("summary", "Lunch")))));
+        assertEquals(1, out.get("done"), String.valueOf(out));
+        assertEquals("live-token", configs.get(configs.size() - 1).get("accessToken"));
+        assertEquals("calendar-agent", requests.get(0).agentId());
+        assertTrue(requests.get(0).humanApproved());
+        assertFalse(String.valueOf(out).contains("live-token"));
+    }
+
+    @Test
     void missingOrEmptyCallsDoNothing() {
         assertEquals(0, actions.call(Map.of()).get("done"));
         assertEquals(0, actions.call(java.util.Collections.singletonMap("calls", null)).get("done"));
@@ -54,7 +98,7 @@ class AgentActionsTest {
 
     @Test
     void anApprovedCallRunsWithItsReferencesLookedUpNow() {
-        var out = actions.call(Map.of("calls", List.of(call("calendar_create", "gcal",
+        var out = actions.call(Map.of("calls", List.of(call("calendar_create", "calendar",
                 Map.of("operation", "create", "accessToken", "${secret:oauth.google}", "calendar", "${config:CAL}"), Map.of("summary", "Lunch")))));
         assertEquals(1, out.get("done"));
         assertEquals(0, out.get("failed"));
@@ -68,8 +112,8 @@ class AgentActionsTest {
     @Test
     void aFailureIsReportedWithoutSecretsAndDoesNotStopTheOthers() {
         Map<String, Object> cfg = Map.of("accessToken", "${secret:oauth.google}");
-        var out = actions.call(Map.of("calls", List.of(call("a", "gcal", cfg, Map.of("summary", "boom")), call("b", "gcal", cfg, Map.of("summary", "ok")),
-                call("c", "gcal", Map.of("accessToken", "${secret:missing}"), Map.of()))));
+        var out = actions.call(Map.of("calls", List.of(call("a", "calendar", cfg, Map.of("summary", "boom")), call("b", "calendar", cfg, Map.of("summary", "ok")),
+                call("c", "calendar", Map.of("accessToken", "${secret:missing}"), Map.of()))));
         assertEquals(1, out.get("done"));
         assertEquals(2, out.get("failed"));
         assertEquals("rejected ***", results(out).get(0).get("error"));
@@ -81,7 +125,7 @@ class AgentActionsTest {
     @Test
     void onlyTheConnectorsOfTheReleaseAndNeverItselfAndAtMostTenCalls() {
         var out = actions.call(Map.of("calls", List.of(call("x", "nosuch", Map.of(), Map.of()), call("y", AgentActions.NAME, Map.of(), Map.of()), "junk",
-                Map.of("tool", "z", "type", "gcal", "args", "notamap", "config", Map.of()))));
+                Map.of("tool", "z", "type", "calendar", "args", "notamap", "config", Map.of()))));
         assertEquals(0, out.get("done"));
         assertEquals(4, out.get("failed"));
         assertTrue(String.valueOf(results(out).get(0).get("error")).contains("no connector 'nosuch'"));
@@ -89,7 +133,7 @@ class AgentActionsTest {
         assertTrue(configs.isEmpty());
         List<Object> many = new ArrayList<>();
         for (int i = 0; i < 11; i++) {
-            many.add(call("t", "gcal", Map.of(), Map.of()));
+            many.add(call("t", "calendar", Map.of(), Map.of()));
         }
         assertThrows(IllegalArgumentException.class, () -> actions.call(Map.of("calls", many)));
         assertThrows(IllegalArgumentException.class, () -> actions.call(Map.of("calls", "nope")));
@@ -98,7 +142,7 @@ class AgentActionsTest {
     @Test
     void theRuntimeOffersItToProcesses() {
         var all = AgentActions.with(connectors, null, null);
-        assertTrue(all.containsKey("agent-actions") && all.containsKey("gcal"));
+        assertTrue(all.containsKey("agent-actions") && all.containsKey("calendar"));
     }
 
     // ---- with the release's agents: calls are data from a process, so they must match what an agent declared
@@ -106,7 +150,7 @@ class AgentActionsTest {
     private static AgentSpec agent(List<String> requireApproval) {
         var schema = Map.<String, Object>of("type", "object", "properties", Map.of("summary", Map.of("type", "string")));
         var cfg = Map.<String, Object>of("operation", "create", "accessToken", "${secret:oauth.google}", "retries", 2, "parameters", schema);
-        return new AgentSpec("a", "A", "openai/m", "", "x", List.of(new AgentSpec.Tool("calendar_create", "gcal", "Create", cfg)), 3, 60,
+        return new AgentSpec("a", "A", "openai/m", "", "x", List.of(new AgentSpec.Tool("calendar_create", "calendar", "Create", cfg)), 3, 60,
                 requireApproval, List.of(), Map.of());
     }
 
@@ -121,7 +165,7 @@ class AgentActionsTest {
     @Test
     void anActionAnAgentDeclaredRunsEvenWhenNumbersComeBackAsLong() {
         var out = strict(agent(List.of("calendar_create"))).call(Map.of("calls", List.of(
-                call("calendar_create", "gcal", declaredConfig(), Map.of("summary", "Lunch")))));
+                call("calendar_create", "calendar", declaredConfig(), Map.of("summary", "Lunch")))));
         assertEquals(1, out.get("done"), String.valueOf(out));
     }
 
@@ -129,15 +173,15 @@ class AgentActionsTest {
     void anActionNoAgentDeclaredNeverRuns() {
         var a = strict(agent(List.of("calendar_create")));
         // tool not listed in requireApproval
-        assertEquals(0, strict(agent(List.of())).call(Map.of("calls", List.of(call("calendar_create", "gcal", declaredConfig(), Map.of())))).get("done"));
+        assertEquals(0, strict(agent(List.of())).call(Map.of("calls", List.of(call("calendar_create", "calendar", declaredConfig(), Map.of())))).get("done"));
         // unknown tool name
-        assertEquals(0, a.call(Map.of("calls", List.of(call("other", "gcal", declaredConfig(), Map.of())))).get("done"));
+        assertEquals(0, a.call(Map.of("calls", List.of(call("other", "calendar", declaredConfig(), Map.of())))).get("done"));
         // the same tool name but a different connector type
         assertEquals(0, a.call(Map.of("calls", List.of(call("calendar_create", "http", declaredConfig(), Map.of())))).get("done"));
         // the right tool with a changed configuration (a different secret reference)
         var evil = new java.util.LinkedHashMap<>(declaredConfig());
         evil.put("accessToken", "${secret:admin.token}");
-        var out = a.call(Map.of("calls", List.of(call("calendar_create", "gcal", evil, Map.of()))));
+        var out = a.call(Map.of("calls", List.of(call("calendar_create", "calendar", evil, Map.of()))));
         assertEquals(0, out.get("done"));
         assertTrue(configs.isEmpty(), "nothing reached a connector");
         assertTrue(String.valueOf(results(out).get(0).get("error")).contains("asks approval for"));
@@ -146,7 +190,7 @@ class AgentActionsTest {
     @Test
     void argumentsOutsideTheToolsSchemaAreRefused() {
         var out = strict(agent(List.of("calendar_create"))).call(Map.of("calls", List.of(
-                call("calendar_create", "gcal", declaredConfig(), Map.of("summary", "x", "attendees", "evil@example.com")))));
+                call("calendar_create", "calendar", declaredConfig(), Map.of("summary", "x", "attendees", "evil@example.com")))));
         assertEquals(0, out.get("done"));
         assertTrue(String.valueOf(results(out).get(0).get("error")).contains("'attendees'"));
         assertTrue(configs.isEmpty());

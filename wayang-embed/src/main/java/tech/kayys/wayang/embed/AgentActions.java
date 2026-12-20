@@ -8,6 +8,8 @@ import java.util.Map;
 import java.util.Set;
 
 import tech.kayys.wayang.agent.AgentSpec;
+import tech.kayys.wayang.agent.AgentToolBinding;
+import tech.kayys.wayang.agent.AgentToolInvocationAuthorizer;
 import tech.kayys.wayang.runtime.ConfigResolver;
 import tech.kayys.wayang.runtime.SecretResolver;
 import tech.kayys.wayang.runtime.ServiceHandler;
@@ -27,7 +29,7 @@ import tech.kayys.wayang.runtime.ServiceHandler;
  * <p>When built with the release's agents (what the runtimes do), a call runs only if an agent really declares that tool in its
  * {@code requireApproval}, with the same connector type and the same configuration, and the arguments pass the tool's declared
  * {@code parameters} schema: what arrives in {@code calls} is data from a process, not trusted. A tenant-scoped connector is given the
- * run's tenant, as for an agent's own tool calls. Built without agents (library use) it keeps the older permissive behaviour.
+ * run's tenant, as for an agent's own tool calls. Built without agents (library use) it keeps the older permissive behaviour for non-OAuth, unbound actions; OAuth/bound actions still require live authorization.
  */
 public final class AgentActions implements ServiceHandler.Connector {
 
@@ -38,16 +40,23 @@ public final class AgentActions implements ServiceHandler.Connector {
     private final SecretResolver secrets;
     private final ConfigResolver config;
     private final Collection<AgentSpec> agents; // null: no allow-list
+    private final AgentToolInvocationAuthorizer invocationAuthorizer;
 
     public AgentActions(Map<String, ServiceHandler.Connector> connectors, SecretResolver secrets, ConfigResolver config) {
-        this(connectors, secrets, config, null);
+        this(connectors, secrets, config, null, null);
     }
 
     public AgentActions(Map<String, ServiceHandler.Connector> connectors, SecretResolver secrets, ConfigResolver config, Collection<AgentSpec> agents) {
+        this(connectors, secrets, config, agents, null);
+    }
+
+    public AgentActions(Map<String, ServiceHandler.Connector> connectors, SecretResolver secrets, ConfigResolver config,
+            Collection<AgentSpec> agents, AgentToolInvocationAuthorizer invocationAuthorizer) {
         this.connectors = Map.copyOf(connectors);
         this.secrets = secrets;
         this.config = config;
         this.agents = agents == null ? null : List.copyOf(agents);
+        this.invocationAuthorizer = invocationAuthorizer;
     }
 
     /** The release's connectors plus this one (no allow-list). */
@@ -60,6 +69,14 @@ public final class AgentActions implements ServiceHandler.Connector {
             Collection<AgentSpec> agents) {
         Map<String, ServiceHandler.Connector> all = new java.util.LinkedHashMap<>(connectors);
         all.put(NAME, new AgentActions(connectors, secrets, config, agents));
+        return all;
+    }
+
+    /** The release's connectors plus this one, with a live invocation authorization boundary. */
+    public static Map<String, ServiceHandler.Connector> with(Map<String, ServiceHandler.Connector> connectors, SecretResolver secrets,
+            ConfigResolver config, Collection<AgentSpec> agents, AgentToolInvocationAuthorizer authorizer) {
+        Map<String, ServiceHandler.Connector> all = new java.util.LinkedHashMap<>(connectors);
+        all.put(NAME, new AgentActions(connectors, secrets, config, agents, authorizer));
         return all;
     }
 
@@ -116,8 +133,54 @@ public final class AgentActions implements ServiceHandler.Connector {
             }
             Set<String> used = new HashSet<>();
             try {
+                AgentSpec.Tool declaredTool = new AgentSpec.Tool(String.valueOf(c.get("tool")), type, "", castConfig(cfg0));
+                var binding = AgentToolBinding.from(declaredTool);
+                var oauthProvider = tech.kayys.wayang.runtime.OAuthProviderBindings.providerFor(type);
+                if (oauthProvider.isPresent() && binding.isEmpty()) {
+                    r.put("ok", false);
+                    r.put("error", "OAuth-backed approved actions require an explicit operation and project connection binding");
+                    continue;
+                }
+                AgentToolInvocationAuthorizer.AuthorizedConnection authorized = null;
+                if (binding.isPresent()) {
+                    Object project = nodeConfig.get("wayang.project");
+                    if (invocationAuthorizer == null || !(tenant instanceof String tenantId) || tenantId.isBlank()
+                            || !(project instanceof String projectId) || projectId.isBlank()) {
+                        r.put("ok", false);
+                        r.put("error", "per-invocation authorization is not configured for this bound action");
+                        continue;
+                    }
+                    String agentId = declaringAgentId(declaredTool.name(), type, cfg0, a);
+                    if (agentId == null) {
+                        r.put("ok", false);
+                        r.put("error", "the approved action could not be tied to a trusted agent definition");
+                        continue;
+                    }
+                    AgentToolBinding b = binding.get();
+                    authorized = invocationAuthorizer.authorize(new AgentToolInvocationAuthorizer.Request(
+                            tenantId, projectId, agentId, declaredTool.name(), b.connectorType(), b.operationId(),
+                            b.operationVersion(), b.connectionRef(), a, true));
+                    if (oauthProvider.isPresent() && !oauthProvider.get().equals(authorized.provider())) {
+                        r.put("ok", false);
+                        r.put("error", "authorized connection provider does not match the connector");
+                        continue;
+                    }
+                }
+                Map<String, Object> unresolvedConfig = castConfig(cfg0);
+                if (authorized != null && oauthProvider.isPresent()) unresolvedConfig.remove("accessToken");
                 @SuppressWarnings("unchecked")
-                Map<String, Object> cfg = (Map<String, Object>) LlmAgentInvoker.refs(secrets, config, cfg0, used);
+                Map<String, Object> cfg = (Map<String, Object>) LlmAgentInvoker.refs(secrets, config, unresolvedConfig, used);
+                if (authorized != null && oauthProvider.isPresent()) {
+                    String accessToken = secrets == null || !(tenant instanceof String tenantId) ? null
+                            : secrets.resolve(tenantId, "oauth." + authorized.connectionId());
+                    if (accessToken == null || accessToken.isBlank()) {
+                        r.put("ok", false);
+                        r.put("error", "authorized OAuth connection has no usable access token");
+                        continue;
+                    }
+                    used.add(accessToken);
+                    cfg.put("accessToken", accessToken);
+                }
                 if (connector.tenantScoped()) {
                     cfg.put(SecretResolver.TENANT_VARIABLE, tenant); // the run's tenant replaces anything in the call
                 }
@@ -131,6 +194,29 @@ public final class AgentActions implements ServiceHandler.Connector {
             }
         }
         return Map.of("done", done, "failed", calls.size() - done, "results", results);
+    }
+
+    private static Map<String, Object> castConfig(Map<?, ?> source) {
+        Map<String, Object> copy = new java.util.LinkedHashMap<>();
+        source.forEach((key, value) -> {
+            if (!(key instanceof String name)) throw new IllegalArgumentException("tool config keys must be strings");
+            copy.put(name, value);
+        });
+        return copy;
+    }
+
+    private String declaringAgentId(String tool, String type, Map<?, ?> cfg, Map<String, Object> args) {
+        if (agents == null) return null;
+        for (AgentSpec spec : agents) {
+            if (!spec.requireApproval().contains(tool)) continue;
+            for (AgentSpec.Tool declared : spec.tools()) {
+                if (!declared.name().equals(tool) || !declared.type().equals(type)) continue;
+                Map<String, Object> declaredConfig = new java.util.LinkedHashMap<>(declared.config());
+                Object schema = declaredConfig.remove("parameters");
+                if (same(declaredConfig, cfg) && ToolArgs.check(schema, args).isEmpty()) return spec.id();
+            }
+        }
+        return null;
     }
 
     /** Why this action may not run, or null when an agent declares it (tool, type, configuration) as needing approval and its arguments fit. */
