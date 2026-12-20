@@ -17,6 +17,7 @@ import org.eclipse.microprofile.config.inject.ConfigProperty;
 import tech.kayys.wayang.adapter.gamelan.GamelanClients;
 import tech.kayys.wayang.adapter.gamelan.GamelanRunEngine;
 import tech.kayys.wayang.adapter.gamelan.WayangRuntime;
+import tech.kayys.wayang.connectors.Connectors;
 import tech.kayys.wayang.api.definition.DefinitionStore;
 import tech.kayys.wayang.api.run.EventBus;
 import tech.kayys.wayang.api.project.ProjectStore;
@@ -133,7 +134,7 @@ public class WayangBeans {
             ConnectorsConfig connectors) {
         var extensions = Extensions.load(Profile.fromEnvironment());
         var registeredConnectors = extensions.mergeConnectors(connectors.all()).keySet();
-        var operations = ToolOperationCatalog.build(registeredConnectors, java.util.List.of(), extensions);
+        var operations = ToolOperationCatalog.build(registeredConnectors, Connectors.toolOperations(), extensions);
         var projectConnections = oauth.projectConnections(projects);
         if (projectConnections.isEmpty()) {
             return request -> {
@@ -191,7 +192,7 @@ public class WayangBeans {
             Clock clock, OAuthConfig oauth, ConnectorsConfig connectors) {
         var extensions = Extensions.load(Profile.fromEnvironment());
         var registeredConnectors = extensions.mergeConnectors(connectors.all()).keySet();
-        var operations = ToolOperationCatalog.build(registeredConnectors, java.util.List.of(), extensions);
+        var operations = ToolOperationCatalog.build(registeredConnectors, Connectors.toolOperations(), extensions);
         var connectionResolver = oauth.projectConnections(projects)
                 .<AgentToolBindingValidator.ConnectionResolver>map(ProjectConnectionBindingResolver::from)
                 .orElse((tenantId, projectId, reference) -> java.util.Optional.empty());
