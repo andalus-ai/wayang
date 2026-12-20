@@ -41,7 +41,7 @@ class WemErrorPresentation {
         ...details,
         if (hint != null) hint!,
         if (traceReference != null) 'Reference: $traceReference',
-      ].join('\\n');
+      ].join('\n');
 
   /// Resolves WEM keys first, then preserves the legacy server message.
   ///
