@@ -85,6 +85,38 @@ void main() {
       expect(presentation.fieldErrors.single.message, isNot(contains('errors.')));
     });
 
+    test('matches only explicit field aliases and ignores nested fields', () {
+      final error = WayangApiException(
+        422,
+        'WYG-VALD-002',
+        'Validation failed',
+        details: const [],
+        wemError: WemApiError.fromMap({
+          'code': 'WYG-VALD-002',
+          'fieldErrors': [
+            {'field': 'owner.name', 'messageKey': 'errors.owner.name'},
+            {'field': '/name', 'messageKey': 'errors.project.name'},
+            {'field': 'unknown', 'messageKey': 'errors.unknown'},
+          ],
+        }),
+      );
+      final presentation = WemErrorPresentation.fromException(
+        error,
+        resolveMessage: (key) => switch (key) {
+          'errors.owner.name' => 'Owner name is required.',
+          'errors.project.name' => 'Project name is required.',
+          'errors.unknown' => 'Unknown field.',
+          _ => null,
+        },
+      );
+
+      expect(presentation.messageForField(const ['name', 'project.name']),
+          'Project name is required.');
+      expect(presentation.messageForField(const ['description']), isNull);
+      expect(presentation.messageForField(const ['owner.name']),
+          'Owner name is required.');
+    });
+
     test('uses a generic message when the legacy message is empty', () {
       const error = WayangApiException(500, 'INTERNAL', '');
       final presentation = WemErrorPresentation.fromException(error);
