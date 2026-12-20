@@ -973,3 +973,10 @@ Flutter analyzer/tests and GitHub Actions are not claimed as passing by this inc
 - Migrated the Projects create/rename dialog to show recognized server-side name errors inline while preserving its existing local validation and generic operation-error fallback.
 - Nested or unknown field names are not attached to the name control. This is a client-side integration; backend WEM field-error emission remains unimplemented/unverified.
 - Added presentation-model tests for exact aliases and nested/unknown-field behavior. Flutter tests/analyzer and CI remain pending until a run reports a terminal result.
+
+
+### WEM configuration form migration — 2026-12-20
+
+- Migrated the Configuration add/edit dialog to map server field errors independently to setting key and value inputs using explicit aliases.
+- Preserved local validation and added form-level feedback for unmatched server errors.
+- Added tests for configuration key/value alias mapping. Backend WEM field-error emission and successful Flutter CI verification remain pending.
