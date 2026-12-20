@@ -219,7 +219,7 @@ class ConfigScreen extends ConsumerWidget {
                   generalError = presentation == null
                       ? errText(e)
                       : (unmatched.isNotEmpty
-                          ? unmatched.join('\\n')
+                          ? unmatched.join('\n')
                           : (keyError == null && serverValueError == null
                               ? presentation.displayMessage
                               : null));
