@@ -35,6 +35,14 @@ class WemErrorPresentation {
   final String? traceReference;
   final String? correlationId;
 
+  /// A concise message suitable for existing operation-error surfaces.
+  String get displayMessage => [
+        message,
+        ...details,
+        if (hint != null) hint!,
+        if (traceReference != null) 'Reference: $traceReference',
+      ].join('\\n');
+
   /// Resolves WEM keys first, then preserves the legacy server message.
   ///
   /// A missing/empty translation never exposes the key itself. Field errors
