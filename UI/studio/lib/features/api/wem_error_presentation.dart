@@ -35,6 +35,29 @@ class WemErrorPresentation {
   final String? traceReference;
   final String? correlationId;
 
+  /// A concise message suitable for existing operation-error surfaces.
+  String get displayMessage => [
+        message,
+        ...details,
+        if (hint != null) hint!,
+        if (traceReference != null) 'Reference: $traceReference',
+      ].join('\n');
+
+  /// Finds the first field message whose name exactly matches an accepted
+  /// form-field alias. Nested fields are never matched by their final segment.
+  /// A leading JSON Pointer slash is ignored; comparison is case-insensitive.
+  String? messageForField(Iterable<String> acceptedNames) {
+    final accepted = acceptedNames
+        .map((name) => name.trim().replaceFirst(RegExp(r'^/+'), '').toLowerCase())
+        .where((name) => name.isNotEmpty)
+        .toSet();
+    for (final error in fieldErrors) {
+      final name = error.field.trim().replaceFirst(RegExp(r'^/+'), '').toLowerCase();
+      if (accepted.contains(name)) return error.message;
+    }
+    return null;
+  }
+
   /// Resolves WEM keys first, then preserves the legacy server message.
   ///
   /// A missing/empty translation never exposes the key itself. Field errors
