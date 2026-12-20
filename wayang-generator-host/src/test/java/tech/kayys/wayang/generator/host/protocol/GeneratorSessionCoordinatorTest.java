@@ -107,6 +107,14 @@ class GeneratorSessionCoordinatorTest {
         assertTrue(session.closed.get());
     }
 
+    private static String sha256(byte[] bytes) throws IOException {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
+        } catch (java.security.NoSuchAlgorithmException unavailable) {
+            throw new IOException("SHA-256 is unavailable in the test runtime", unavailable);
+        }
+    }
+
     private static GeneratorSessionCoordinator.Request request(UUID attempt, SandboxPolicy policy,
                                                                  PlannedOutput planned,
                                                                  BoundedOutputTransferReceiver receiver) {
