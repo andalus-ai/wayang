@@ -107,6 +107,16 @@ class GmailTest {
         tools.callOperation("search", "1.0.0", cfg("operation", "send"), Map.of("q", "in:inbox"));
         assertTrue(seen.getFirst().startsWith("GET /gmail/v1/users/me/messages?"), seen.getFirst());
         assertFalse(seen.getFirst().startsWith("POST "), seen.getFirst());
+
+        seen.clear();
+        tools.callOperation("send", "1.0.0", cfg("operation", "search"),
+                Map.of("to", "ann@x.com", "subject", "Pinned", "text", "hello"));
+        assertTrue(seen.getFirst().startsWith("POST /gmail/v1/users/me/messages/send"), seen.getFirst());
+
+        seen.clear();
+        // Unbound workflow nodes retain the legacy config-selected operation path.
+        tools.call(cfg("operation", "search"), Map.of("q", "in:inbox"));
+        assertTrue(seen.getFirst().startsWith("GET /gmail/v1/users/me/messages?"), seen.getFirst());
         seen.clear();
         assertThrows(ServiceHandler.ConnectorException.class,
                 () -> tools.callOperation("search", "2.0.0", cfg(), Map.of("q", "in:inbox")));
