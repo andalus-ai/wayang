@@ -232,6 +232,20 @@ public final class Doctor {
                     add(Level.WARN, "trigger:" + t.id(), "The workflows have approval tasks but this trigger has no approvals: a yes in the chat will not answer them (only the HTTP API can).");
                 }
             }
+            String target = tech.kayys.wayang.runtime.ChatApproval.target(t.config());
+            if (target != null) {
+                var named = b.triggers().stream().filter(o -> o.id().equals(target)).findFirst();
+                if (named.isEmpty()) {
+                    add(Level.FAIL, "trigger:" + t.id(), "approvalsFor names '" + target + "', which is not a trigger of this release: nothing would ever be answered.");
+                } else if (!named.get().processId().equals(t.processId())) {
+                    add(Level.FAIL, "trigger:" + t.id(), "approvalsFor '" + target + "' starts a different process; an approver trigger must use the same process to find its waiting approvals.");
+                }
+            }
+            boolean mail = "gmail".equals(src) || "imap".equals(src);
+            if (mail && userTasks && b.triggers().stream().noneMatch(o -> t.id().equals(tech.kayys.wayang.runtime.ChatApproval.target(o.config())))) {
+                add(Level.WARN, "trigger:" + t.id(), "This mail trigger starts workflows with approval tasks but no chat trigger has approvalsFor: " + t.id()
+                        + ", so a draft waits until someone answers through the HTTP API.");
+            }
             if (t.kind().equals("WEBHOOK") && t.provider() == null && !secretSet("trigger." + t.id())) {
                 add(Level.FAIL, "trigger:" + t.id(), "Webhook without its shared secret 'trigger." + t.id() + "': every call is refused.");
             }
