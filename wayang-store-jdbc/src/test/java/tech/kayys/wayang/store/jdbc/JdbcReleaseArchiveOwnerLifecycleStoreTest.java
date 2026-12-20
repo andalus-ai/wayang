@@ -87,7 +87,7 @@ class JdbcReleaseArchiveOwnerLifecycleStoreTest {
                 retiredAt.plus(Duration.ofDays(33)));
         assertEquals(JdbcReleaseArchiveOwnerLifecycleStore.Outcome.RELEASED, released.outcome());
 
-        Instant claimAt = Instant.parse("2026-12-20T00:00:00Z");
+        Instant claimAt = Instant.now().plus(Duration.ofMinutes(1));
         var claim = new JdbcReleaseArchiveGcStore(ds).claim(archiveDigest,
                 claimAt, "gc-operator", claimAt);
         assertTrue(claim.isPresent(), "released owner reference makes the archive claimable");
@@ -133,8 +133,10 @@ class JdbcReleaseArchiveOwnerLifecycleStoreTest {
         var lifecycle = new JdbcReleaseArchiveOwnerLifecycleStore(ds,
                 new JdbcReleaseArchiveOwnerLifecycleStore.Policy(Duration.ofDays(30)));
         var gc = new JdbcReleaseArchiveGcStore(ds);
-        Instant transitionAt = Instant.parse("2026-12-12T00:00:00Z");
-        Instant graceCutoff = Instant.parse("2026-12-01T00:00:00Z");
+        // The archive object is timestamped by the database during save(); use a cutoff
+        // later than that timestamp so this test exercises the release/claim lock race.
+        Instant transitionAt = Instant.now().plus(Duration.ofMinutes(1));
+        Instant graceCutoff = transitionAt;
         var start = new CountDownLatch(1);
 
         try (ExecutorService executor = Executors.newFixedThreadPool(2)) {
