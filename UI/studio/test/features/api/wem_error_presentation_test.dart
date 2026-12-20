@@ -146,6 +146,33 @@ void main() {
           'Enter a setting value.');
     });
 
+    test('retains unmatched field messages for form-level feedback', () {
+      final error = WayangApiException(
+        422,
+        'WYG-VALD-002',
+        'Validation failed',
+        details: const [],
+        wemError: WemApiError.fromMap({
+          'code': 'WYG-VALD-002',
+          'fieldErrors': [
+            {'field': 'name', 'messageKey': 'errors.name'},
+            {'field': 'owner.email', 'messageKey': 'errors.owner.email'},
+          ],
+        }),
+      );
+      final presentation = WemErrorPresentation.fromException(
+        error,
+        resolveMessage: (key) => switch (key) {
+          'errors.name' => 'Name is required.',
+          'errors.owner.email' => 'Owner email is invalid.',
+          _ => null,
+        },
+      );
+
+      expect(presentation.unmatchedFieldMessages(const ['name']),
+          ['Owner email is invalid.']);
+    });
+
     test('uses a generic message when the legacy message is empty', () {
       const error = WayangApiException(500, 'INTERNAL', '');
       final presentation = WemErrorPresentation.fromException(error);
