@@ -36,7 +36,7 @@ class GeneratorSessionCoordinatorTest {
         FakeSession session = new FakeSession(frames, attestation(policy));
         BoundedOutputTransferReceiver receiver = new BoundedOutputTransferReceiver((output, input) -> {
             byte[] bytes = input.readAllBytes();
-            String digest = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
+            String digest = sha256Hex(bytes);
             return new OutputReceipt(output.relativePath(), output.artifactKind(), digest, bytes.length);
         }, new BoundedOutputTransferReceiver.Limits(1024, 2048, 10));
         GeneratorSessionCoordinator.Request request = request(attempt, policy, planned, receiver);
@@ -107,6 +107,14 @@ class GeneratorSessionCoordinatorTest {
         assertTrue(session.closed.get());
     }
 
+    private static String sha256(byte[] bytes) throws IOException {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
+        } catch (java.security.NoSuchAlgorithmException unavailable) {
+            throw new IOException("SHA-256 is unavailable in the test runtime", unavailable);
+        }
+    }
+
     private static GeneratorSessionCoordinator.Request request(UUID attempt, SandboxPolicy policy,
                                                                  PlannedOutput planned,
                                                                  BoundedOutputTransferReceiver receiver) {
@@ -129,6 +137,15 @@ class GeneratorSessionCoordinatorTest {
 
     private static ProtocolFrame frame(ProtocolFrameType type, UUID id, byte[] payload) {
         return new ProtocolFrame(1, type, id, payload);
+    }
+
+    /** SHA-256 is mandatory on every JVM; OutputSink.write may only throw IOException. */
+    private static String sha256Hex(byte[] bytes) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
+        } catch (java.security.NoSuchAlgorithmException missing) {
+            throw new IllegalStateException("SHA-256 is not available", missing);
+        }
     }
 
     private static byte[] frames(ProtocolFrame... frames) throws IOException {
