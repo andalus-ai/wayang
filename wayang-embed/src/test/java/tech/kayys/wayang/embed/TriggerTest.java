@@ -463,6 +463,63 @@ class TriggerTest {
     }
 
     @Test
+    void anApproverChatAnswersTheWaitingApprovalsOfOneOtherTriggerInAReleaseAndStartsNoRun() {
+        Tick c = new Tick();
+        ReleaseBundle b = ReleaseBundle.parse(withTriggers(List.of(
+                trig("mail", "POLL", "hello", Map.of("source", "gmail", "everySeconds", 5), true),
+                trig("side", "POLL", "hello", Map.of("source", "other", "everySeconds", 5), true),
+                trig("owner", "POLL", "hello", Map.of("source", "telegram", "everySeconds", 5, "approvals", true, "approvalsFor", "mail"), true))));
+        var rt = rt(b, ENV, c);
+        List<Map<String, Object>> mail = new ArrayList<>();
+        List<Map<String, Object>> other = new ArrayList<>();
+        Poller inbox = (cfg, cur) -> {
+            var out = List.copyOf(mail);
+            mail.clear();
+            return new Poller.Result(out, "m");
+        };
+        Poller elsewhere = (cfg, cur) -> {
+            var out = List.copyOf(other);
+            other.clear();
+            return new Poller.Result(out, "o");
+        };
+        var t = new ReleaseTriggers(b, rt, ReleaseSecrets.secrets(null, ENV::get), Map.of("telegram", poller, "gmail", inbox, "other", elsewhere), Map.of(), c, null);
+        java.util.function.BiFunction<Long, String, Integer> say = (chat, text) -> {
+            toEmit.clear();
+            toEmit.add(Map.of("chatId", chat, "text", text));
+            c.now = c.now.plusSeconds(10);
+            return t.tick();
+        };
+        mail.add(Map.of("from", "boss@example.com", "subject", "first"));
+        other.add(Map.of("from", "someone", "subject", "unrelated"));
+        c.now = c.now.plusSeconds(10);
+        assertEquals(2, t.tick());
+        mail.add(Map.of("from", "boss@example.com", "subject", "second"));
+        c.now = c.now.plusSeconds(10);
+        assertEquals(1, t.tick());
+        assertEquals(3, rt.list("hello", 10).size());
+        assertEquals(0, (int) say.apply(7L, "what is this?"), "nothing said in the approver chat starts a run");
+        assertEquals(0, (int) say.apply(7L, "yes"), "answers the OLDEST waiting approval of the mail trigger");
+        assertEquals(3, rt.list("hello", 10).size());
+        var done = rt.list("hello", 10).stream().filter(r -> r.status().equals("COMPLETED")).toList();
+        assertEquals(1, done.size());
+        assertEquals("mail", done.get(0).variables().get("trigger"));
+        assertEquals("first", ((Map<?, ?>) done.get(0).variables().get("event")).get("subject"));
+        assertTrue(rt.list("hello", 10).stream().filter(r -> "side".equals(r.variables().get("trigger"))).allMatch(r -> !r.status().equals("COMPLETED")),
+                "another trigger's waiting approval is never answered from the approver chat");
+        assertEquals(0, (int) say.apply(7L, "no"));
+        assertTrue(rt.list("hello", 10).stream().anyMatch(r -> String.valueOf(r.variables()).contains("approved=false")));
+        assertEquals(0, (int) say.apply(7L, "yes"), "nothing of the mail trigger waits any more: dropped, never a run");
+        assertEquals(3, rt.list("hello", 10).size());
+        // validation
+        assertThrows(IllegalArgumentException.class, () -> ReleaseBundle.parse(withTriggers(List.of(
+                trig("x", "POLL", "hello", Map.of("source", "telegram", "approvalsFor", "mail"), true)))), "needs approvals: true");
+        assertThrows(IllegalArgumentException.class, () -> ReleaseBundle.parse(withTriggers(List.of(
+                trig("x", "POLL", "hello", Map.of("source", "telegram", "approvals", true, "approvalsFor", "a b"), true)))));
+        assertThrows(IllegalArgumentException.class, () -> ReleaseBundle.parse(withTriggers(List.of(
+                trig("x", "POLL", "hello", Map.of("source", "telegram", "approvals", true, "approvalsFor", 5), true)))));
+    }
+
+    @Test
     void aChatOverItsHourlyLimitIsDroppedInAReleaseToo() {
         Tick c = new Tick();
         ReleaseBundle b = ReleaseBundle.parse(withTriggers(List.of(
