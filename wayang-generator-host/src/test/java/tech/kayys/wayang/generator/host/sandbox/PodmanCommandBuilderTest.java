@@ -7,6 +7,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.UUID;
+import java.security.MessageDigest;
+import java.util.HexFormat;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -27,7 +29,8 @@ class PodmanCommandBuilderTest {
         Path seccomp = Files.writeString(temp.resolve("seccomp.json"), "{}");
         return new PodmanCommandBuilder.Configuration(executable(),
                 "registry.example/wayang/worker@sha256:" + "a".repeat(64),
-                seccomp, "b".repeat(64), 10001, 10001, List.of());
+                seccomp, HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(seccomp))),
+                10001, 10001, List.of());
     }
 
     private SandboxLaunchRequest request(List<String> digests) {
