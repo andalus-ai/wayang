@@ -63,20 +63,29 @@ public final class AttemptResourceRegistry implements AutoCloseable {
             }
             for (VerificationReceipt receipt : ordered) {
                 VerifiedPackageSnapshot snapshot = packageStore.openSnapshot(receipt);
+                snapshots.add(snapshot);
                 if (!snapshot.receipt().equals(receipt) || snapshot.sizeBytes() != receipt.sizeBytes()) {
-                    try {
-                        snapshot.close();
-                    } catch (IOException cleanup) {
-                        throw new IOException("Snapshot receipt mismatch and snapshot cleanup failed", cleanup);
-                    }
                     throw new IOException("Package store returned a snapshot for a different verification receipt");
                 }
-                snapshots.add(snapshot);
             }
             attempts.put(attemptId, new Entry(List.copyOf(snapshots), workspace, List.copyOf(digests)));
         } catch (IOException | RuntimeException failure) {
             IOException cleanupFailure = closeResources(snapshots, workspace);
-            if (cleanupFailure != null) failure.addSuppressed(cleanupFailure);
+            if (cleanupFailure != null) {
+                failure.addSuppressed(cleanupFailure);
+                List<String> quarantinedDigests = new ArrayList<>();
+                for (VerificationReceipt receipt : receipts) {
+                    if (receipt != null) {
+                        try {
+                            quarantinedDigests.add(rawSha256(receipt.verifiedDigest()));
+                        } catch (RuntimeException ignored) {
+                            // Invalid receipt data is not retained as an acquisition key.
+                        }
+                    }
+                }
+                attempts.put(attemptId, new Entry(List.copyOf(snapshots), workspace,
+                        List.copyOf(quarantinedDigests), State.QUARANTINED));
+            }
             throw failure;
         }
     }
@@ -206,9 +215,15 @@ public final class AttemptResourceRegistry implements AutoCloseable {
 
         private Entry(List<VerifiedPackageSnapshot> snapshots, GenerationStagingWorkspace workspace,
                       List<String> digests) {
+            this(snapshots, workspace, digests, State.ACTIVE);
+        }
+
+        private Entry(List<VerifiedPackageSnapshot> snapshots, GenerationStagingWorkspace workspace,
+                      List<String> digests, State state) {
             this.snapshots = snapshots;
             this.workspace = workspace;
             this.digests = digests;
+            this.state = state;
         }
     }
 
