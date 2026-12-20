@@ -76,8 +76,8 @@ class AgentActionsTest {
         };
         var secured = new AgentActions(connectors,
                 (tenant, name) -> name.equals("oauth.oauth-live") ? "live-token" : null,
-                (tenant, project, name) -> "cfg-" + name, List.of(spec), authorizer);
-        var out = secured.call(Map.of("wayang.tenant", "acme", "wayang.project", "calendar-project"),
+                (tenant, project, name) -> "cfg-" + name, List.of(spec), authorizer, Map.of("calendar-agent", "calendar-project"));
+        var out = secured.call(Map.of("wayang.tenant", "acme", "wayang.project", "attacker-project"),
                 Map.of("calls", List.of(call("calendar_create", "gcal",
                         Map.of("operation", "create", "accessToken", "${secret:oauth.untrusted}", "binding", binding),
                         Map.of("summary", "Lunch")))));
@@ -85,7 +85,33 @@ class AgentActionsTest {
         assertEquals("live-token", configs.get(configs.size() - 1).get("accessToken"));
         assertEquals("calendar-agent", requests.get(0).agentId());
         assertTrue(requests.get(0).humanApproved());
+        assertEquals("calendar-project", requests.get(0).projectId(), "workflow node config cannot override stored agent ownership");
         assertFalse(String.valueOf(out).contains("live-token"));
+    }
+
+    @Test
+    void boundApprovedActionCannotTrustProjectFromWorkflowNodeConfig() {
+        var schema = Map.<String, Object>of("type", "object", "properties", Map.of("summary", Map.of("type", "string")));
+        var binding = Map.of("operationId", "create", "operationVersion", "1", "connectionRef", "project.calendar");
+        var toolConfig = Map.<String, Object>of("operation", "create", "accessToken", "${secret:oauth.untrusted}",
+                "binding", binding, "parameters", schema);
+        var spec = new AgentSpec("calendar-agent", "Calendar", "openai/m", "", "x",
+                List.of(new AgentSpec.Tool("calendar_create", "gcal", "Create", toolConfig)),
+                3, 60, List.of("calendar_create"), List.of(), Map.of());
+        List<tech.kayys.wayang.agent.AgentToolInvocationAuthorizer.Request> requests = new ArrayList<>();
+        var authorizer = (tech.kayys.wayang.agent.AgentToolInvocationAuthorizer) request -> {
+            requests.add(request);
+            return new tech.kayys.wayang.agent.AgentToolInvocationAuthorizer.AuthorizedConnection("oauth-live", "google");
+        };
+        var secured = new AgentActions(connectors, (tenant, name) -> "live-token", null, List.of(spec), authorizer);
+        var out = secured.call(Map.of("wayang.tenant", "acme", "wayang.project", "attacker-project"),
+                Map.of("calls", List.of(call("calendar_create", "gcal",
+                        Map.of("operation", "create", "accessToken", "${secret:oauth.untrusted}", "binding", binding),
+                        Map.of("summary", "Lunch")))));
+        assertEquals(0, out.get("done"));
+        assertTrue(requests.isEmpty(), "authorization must not run without trusted project ownership");
+        assertTrue(configs.isEmpty(), "the connector must not be called");
+        assertTrue(String.valueOf(results(out).get(0).get("error")).contains("trusted project ownership"));
     }
 
     @Test

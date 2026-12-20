@@ -41,22 +41,29 @@ public final class AgentActions implements ServiceHandler.Connector {
     private final ConfigResolver config;
     private final Collection<AgentSpec> agents; // null: no allow-list
     private final AgentToolInvocationAuthorizer invocationAuthorizer;
+    private final Map<String, String> trustedAgentProjects;
 
     public AgentActions(Map<String, ServiceHandler.Connector> connectors, SecretResolver secrets, ConfigResolver config) {
         this(connectors, secrets, config, null, null);
     }
 
     public AgentActions(Map<String, ServiceHandler.Connector> connectors, SecretResolver secrets, ConfigResolver config, Collection<AgentSpec> agents) {
-        this(connectors, secrets, config, agents, null);
+        this(connectors, secrets, config, agents, null, Map.of());
     }
 
     public AgentActions(Map<String, ServiceHandler.Connector> connectors, SecretResolver secrets, ConfigResolver config,
             Collection<AgentSpec> agents, AgentToolInvocationAuthorizer invocationAuthorizer) {
+        this(connectors, secrets, config, agents, invocationAuthorizer, Map.of());
+    }
+
+    public AgentActions(Map<String, ServiceHandler.Connector> connectors, SecretResolver secrets, ConfigResolver config,
+            Collection<AgentSpec> agents, AgentToolInvocationAuthorizer invocationAuthorizer, Map<String, String> trustedAgentProjects) {
         this.connectors = Map.copyOf(connectors);
         this.secrets = secrets;
         this.config = config;
         this.agents = agents == null ? null : List.copyOf(agents);
         this.invocationAuthorizer = invocationAuthorizer;
+        this.trustedAgentProjects = trustedAgentProjects == null ? Map.of() : Map.copyOf(trustedAgentProjects);
     }
 
     /** The release's connectors plus this one (no allow-list). */
@@ -77,6 +84,15 @@ public final class AgentActions implements ServiceHandler.Connector {
             ConfigResolver config, Collection<AgentSpec> agents, AgentToolInvocationAuthorizer authorizer) {
         Map<String, ServiceHandler.Connector> all = new java.util.LinkedHashMap<>(connectors);
         all.put(NAME, new AgentActions(connectors, secrets, config, agents, authorizer));
+        return all;
+    }
+
+    /** Runtime composition: trusted project ownership is looked up by the declaring stored agent id. */
+    public static Map<String, ServiceHandler.Connector> with(Map<String, ServiceHandler.Connector> connectors,
+            SecretResolver secrets, ConfigResolver config, Collection<AgentSpec> agents,
+            AgentToolInvocationAuthorizer authorizer, Map<String, String> trustedAgentProjects) {
+        Map<String, ServiceHandler.Connector> all = new java.util.LinkedHashMap<>(connectors);
+        all.put(NAME, new AgentActions(connectors, secrets, config, agents, authorizer, trustedAgentProjects));
         return all;
     }
 
@@ -143,17 +159,16 @@ public final class AgentActions implements ServiceHandler.Connector {
                 }
                 AgentToolInvocationAuthorizer.AuthorizedConnection authorized = null;
                 if (binding.isPresent()) {
-                    Object project = nodeConfig.get("wayang.project");
-                    if (invocationAuthorizer == null || !(tenant instanceof String tenantId) || tenantId.isBlank()
-                            || !(project instanceof String projectId) || projectId.isBlank()) {
+                    if (invocationAuthorizer == null || !(tenant instanceof String tenantId) || tenantId.isBlank()) {
                         r.put("ok", false);
                         r.put("error", "per-invocation authorization is not configured for this bound action");
                         continue;
                     }
                     String agentId = declaringAgentId(declaredTool.name(), type, cfg0, a);
-                    if (agentId == null) {
+                    String projectId = agentId == null ? null : trustedAgentProjects.get(agentId);
+                    if (agentId == null || projectId == null || projectId.isBlank()) {
                         r.put("ok", false);
-                        r.put("error", "the approved action could not be tied to a trusted agent definition");
+                        r.put("error", "the approved action has no trusted project ownership from its stored agent definition");
                         continue;
                     }
                     AgentToolBinding b = binding.get();
