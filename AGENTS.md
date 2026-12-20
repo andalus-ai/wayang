@@ -713,3 +713,6 @@ Preserve the audited boundaries:
 
 
 - Runtime tool authorization requests must carry the authenticated run actor identity. The reference engine passes the authenticated `userId` through immutable per-run host context to both direct agent invocation and approved-action execution. It is never inserted into workflow variables, node configuration, pending-call payloads, or model-visible inputs. Missing actor identity fails closed. Embedded deployments that inject an invocation authorizer must provide an equivalent trusted identity source; never trust caller-controlled workflow input for actor identity.
+
+
+- REST-hosted bound agent tools must use `RestAgentToolInvocationAuthorizer` on every invocation. It resolves exact operation versions and live project OAuth connections, verifies provider/scopes, and delegates actor permissions to `AgentToolOperationPolicy`. Missing/ambiguous policy providers deny by default. Never interpret descriptor `access` or `requiredScopes` as authorization grants; never expose token values to the authorizer. The `humanApproved` flag is not proof of consent. Remote Gamelan workers require their own equivalent enforcement before enabling bound tools there.
