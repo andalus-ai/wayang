@@ -214,13 +214,17 @@ public final class Doctor {
             Object src = t.config().get("source") != null ? t.config().get("source") : t.config().get("auth");
             boolean telegram = "telegram".equals(src);
             boolean slack = "slack".equals(src);
+            boolean whatsapp = "whatsapp".equals(src);
             if (telegram && !(t.config().get("allowedChatIds") instanceof List<?> l && !l.isEmpty())) {
                 add(Level.FAIL, "trigger:" + t.id(), "Telegram trigger without allowedChatIds: anyone who finds the bot could talk to it.");
             }
             if (slack && !(t.config().get("allowedChannels") instanceof List<?> l && !l.isEmpty())) {
                 add(Level.FAIL, "trigger:" + t.id(), "Slack trigger without allowedChannels: any channel the app is in could talk to it.");
             }
-            if (telegram || slack) {
+            if (whatsapp && !(t.config().get("allowedNumbers") instanceof List<?> l && !l.isEmpty())) {
+                add(Level.FAIL, "trigger:" + t.id(), "WhatsApp trigger without allowedNumbers: every message is refused, so the assistant would never answer.");
+            }
+            if (telegram || slack || whatsapp) {
                 if (t.config().get("rateLimit") == null) {
                     add(Level.WARN, "trigger:" + t.id(), "No rateLimit on a chat trigger: a flood of messages is a flood of model calls.");
                 }

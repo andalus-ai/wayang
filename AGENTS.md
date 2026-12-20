@@ -646,3 +646,31 @@ Preserve the audited boundaries:
 - Frontend presentation is contextual: field errors inline, non-blocking recoverable errors as snackbar/banner, blocking decisions as dialogs, and technical diagnostics in a permission-gated inspector. Resolve user messages through localization keys; never display raw exception text as UX copy.
 - Plugins/capability packs may contribute namespaced definitions through a validated registry. Reject duplicate codes, invalid metadata and unauthorized namespace claims; preserve historical records after plugin removal. Plugin errors must not collide with core codes.
 - Contract changes require schema/compatibility fixtures, backend and frontend parser tests, sanitization/security tests, documentation and roadmap updates. Do not claim WEM is implemented merely because this policy or a type exists.
+
+
+## Generator host cancellation integration (WPF-004E6G)
+
+- Host cancellation is an explicit, thread-safe, non-blocking `CancellationSignal`; never depend on interrupting an arbitrary protocol `InputStream` to cancel a worker.
+- The coordinator polls cancellation while awaiting each framed protocol read. Polling is bounded (25 ms maximum observation interval) and remains inside the overall attempt deadline.
+- On cancellation, stop waiting for the current read, send a correlated bounded CANCEL request, then use the sandbox cancellation controller's cooperative → graceful termination → whole-sandbox kill escalation.
+- A Java future cancellation or worker CANCEL acknowledgement is not proof of process termination. Only the sandbox adapter's termination observation or synchronous whole-sandbox kill contract is authoritative.
+- Discard staging on every cancelled attempt and close the output receiver. If termination or staging cleanup cannot be confirmed, surface the cleanup failure and quarantine the workspace; never return output receipts.
+- Cancellation is observed at protocol-frame boundaries. A currently executing bounded host-side sink operation is not forcibly interrupted; keep receiver/sink operations bounded and do not claim arbitrary callback preemption.
+- The no-signal overload remains source-compatible and delegates to a never-cancelled signal. Provider execution remains disabled until a real OS/container backend and adversarial lifecycle tests exist.
+## Wayang Error Management registry rules
+
+- The canonical WEM registry is `contracts/errors/registry.json`; its contract is `contracts/errors/schema/error-registry.schema.json`.
+- Allocate Wayang-owned identifiers only by adding an entry to the registry in the same change that introduces its behavior. Never reuse or silently change a code's meaning; retired identifiers remain reserved.
+- Keep the identifier's domain segment equal to the registry entry's `domain`. Declare domains before use and assign a responsible owner.
+- Keep Java, Dart, localization and documentation artifacts generated from this registry once generators are introduced; do not maintain parallel handwritten catalogs.
+- Run `python3 tools/wem/validate_registry.py` after registry edits. The validator is dependency-free and rejects duplicate JSON keys, invalid identifiers, undeclared domains, duplicate localization keys, malformed metadata and invalid deprecation replacements.
+- A registry entry's default HTTP status is transport guidance only. It does not make HTTP status the canonical error identity or authorize retries.
+- Extension publishers must not allocate `WYG` identifiers. Their namespace and ownership contract is separate from this core registry.
+
+## WEM generated catalog rules
+
+- Treat `contracts/errors/registry.json` as the sole source of truth for registered WEM definitions.
+- Regenerate Java and Flutter catalogs with `python3 tools/wem/generate_catalogs.py`; never edit generated files by hand.
+- Run `python3 tools/wem/validate_registry.py` and `python3 tools/wem/generate_catalogs.py --check` before submitting WEM changes.
+- The generated catalogs are metadata projections, not permission to change transport contracts or retry ownership. HTTP defaults remain transport guidance; Gamelan/Andalus/connector owners decide retry execution.
+- Keep generated Java and Dart output deterministic and committed. A registry change without regenerated artifacts must fail CI.

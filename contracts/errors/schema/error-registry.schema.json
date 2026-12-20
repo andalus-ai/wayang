@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://wayang.dev/schemas/wem/error-registry.schema.json",
+  "title": "Wayang Error Management Registry",
+  "description": "Canonical registry for stable Wayang-owned WEM error identifiers. A code's meaning is immutable; retired codes remain reserved.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["registryVersion", "codeFormat", "domains", "codes"],
+  "properties": {
+    "registryVersion": { "type": "integer", "minimum": 1 },
+    "codeFormat": { "const": "WYG-{DOMAIN}-{NUMBER}" },
+    "domains": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": { "pattern": "^[A-Z]{3,8}$" },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["description", "owner"],
+        "properties": {
+          "description": { "type": "string", "minLength": 8, "maxLength": 240 },
+          "owner": { "type": "string", "minLength": 3, "maxLength": 80 }
+        }
+      }
+    },
+    "codes": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": { "pattern": "^WYG-[A-Z]{3,8}-[0-9]{3,6}$" },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["domain", "meaning", "category", "defaultSeverity", "defaultRetryable", "defaultHttpStatus", "messageKey", "owner", "status"],
+        "properties": {
+          "domain": { "type": "string", "pattern": "^[A-Z]{3,8}$" },
+          "meaning": { "type": "string", "minLength": 12, "maxLength": 240 },
+          "category": { "enum": ["VALIDATION", "AUTHENTICATION", "AUTHORIZATION", "NOT_FOUND", "CONFLICT", "BUSINESS", "INTEGRATION", "EXECUTION", "INFRASTRUCTURE", "INTERNAL"] },
+          "defaultSeverity": { "enum": ["INFO", "WARNING", "ERROR", "CRITICAL"] },
+          "defaultRetryable": { "type": "boolean" },
+          "defaultHttpStatus": { "type": "integer", "minimum": 400, "maximum": 599 },
+          "messageKey": { "type": "string", "pattern": "^errors\\.[a-zA-Z0-9_.-]+$" },
+          "owner": { "type": "string", "minLength": 3, "maxLength": 80 },
+          "status": { "enum": ["ACTIVE", "DEPRECATED", "RETIRED"] },
+          "legacyAdapter": { "type": "boolean" },
+          "deprecationReplacement": { "type": "string", "pattern": "^WYG-[A-Z]{3,8}-[0-9]{3,6}$" }
+        }
+      }
+    }
+  }
+}

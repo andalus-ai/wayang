@@ -91,14 +91,14 @@ Verified: cron semantics and DST by unit tests with mutation checks; server and 
 
 ## Approvals in the chat itself
 
-A Telegram or Slack trigger with `approvals: true` (the two assistant templates set it) treats a plain **yes** or **no** from the trigger's allowed chat as the answer to the
+A Telegram, Slack or WhatsApp trigger with `approvals: true` (the three assistant templates set it) treats a plain **yes** or **no** from the trigger's allowed chat as the answer to the
 **oldest** approval (a waiting user task) that the same trigger's runs hold for that same conversation, instead of as a new message. The task is completed with
 `approved: true|false`, so a process can branch on `<task>.approved`. Rules:
 
 * Only short exact answers count: `yes y ok okay approve approved send` / `no n reject rejected cancel drop stop`, case-insensitive, trailing `.`/`!` ignored. "yes please send it now" is an ordinary message.
 * Only runs of this trigger, in this chat (Telegram `chatId`, Slack `channel`), are matched; a different chat's "yes" starts a normal run. With nothing waiting, "yes" is an ordinary message.
 * Several waiting approvals in one chat are answered oldest first, one answer each. Anyone who may talk in the allowed chat can answer (a group chat is as trusted as the allow-list says).
-* Works on the server and in a release (POLL for Telegram, WEBHOOK with the Slack signature). Other sources refuse `approvals: true`; so do schedules and plain webhooks.
+* Works on the server and in a release (POLL for Telegram, WEBHOOK with the Slack or WhatsApp signature; for WhatsApp the conversation is the sender's number). Other sources refuse `approvals: true`; so do schedules and plain webhooks.
 * The templates' process now sends the draft to the chat ("Draft reply held for your approval. Answer yes to send it or no to drop it") before waiting, so the person sees exactly what would go out.
   The same task is still listed in the console (`/v1/tasks`) and can be completed there; whichever answers first wins.
 
@@ -183,5 +183,19 @@ key becomes the release secret `llm.<provider>.api-key`. Never run against a liv
 WEBHOOK trigger with `auth: slack` restricted to that channel (`allowedChannels`), replying through the `slack` connector. Set the secrets
 `SLACK_BOT_TOKEN` and `SLACK_SIGNING_SECRET`, enable the trigger, and point the Slack app's Events API request URL at the webhook.
 Bot messages are ignored by the connector, so the assistant does not answer itself. Both templates accept an optional `lookupUrl` (https, no credentials; plus `lookupDescription`): the agent gets one read-only `lookup` tool that GETs that fixed address with query parameters it chooses, never the host. `memoryTurns` (0 to 30, default 10) is how many earlier exchanges of the same chat the agent is told about; 0 turns memory off. `lookupSecret` (a secret name) sends that secret as a bearer token; only the name is stored, the value stays a `${secret:}` reference and becomes a release secret. Tool output is told to be treated as data, not instructions. **Forgetting:** a message that is exactly `/forget` or `forget me` makes the assistant clear that chat's memory (an agent step with `forget: true`, no model call) and say so in the chat; with memory off it says it keeps none. Memory is private to tenant + process + agent, so a forget step only clears the agent of its own process. Tested against fakes only; the Studio card has a Telegram/Slack switch and the lookup fields (Dart parse-checked, never compiled).
+
+`assistant-whatsapp` is the same assistant on WhatsApp (Cloud API): params `number` (yours, digits only with the country code and no `+`, for example `628123456789`),
+`phoneNumberId` (the numeric id of the WhatsApp Business phone number from the Meta app, not the phone number), `model`, `persona`, `name` and the same optional
+`lookupUrl`, `memoryTurns`, `calendar`, `emailRecipients`, `notes` and `webSearch`. It creates a WEBHOOK trigger with `auth: whatsapp` that accepts messages only from
+that number (`allowedNumbers`), with `approvals: true` and a rate limit, replying through the `whatsapp` connector to the number that wrote. Set the secrets
+`WHATSAPP_TOKEN`, `WHATSAPP_APP_SECRET` and `WHATSAPP_VERIFY_TOKEN`, enable the trigger, and point the Meta app's webhook (subscribed to `messages`) at it. A held draft is
+released by a plain **yes** or **no** from the same number. There is no voice, photos, images or rating buttons (the connector sends text only, and `voice`, `photos`,
+`images` or `ratings` are refused). Meta allows free-form replies only within 24 hours of your last message; outside that window the reply is not delivered and the run
+fails visibly (message templates are not supported). Verified here with a signed test payload and a fake connector, not against Meta.
+
+**Email has no assistant template yet.** The pieces exist (a Gmail or IMAP inbox poller with `allowedSenders`, the `gmail` and `smtp` senders, the agent's email tool that sends
+only to listed recipients after a yes), but a held draft cannot be released by replying to the email: an email event has no short `text` to read a yes or no from (the body
+carries the quoted thread), so `approvals: true` is refused for mail triggers. An email assistant therefore needs its own approval path (for example delivering the draft to
+your Telegram, Slack or WhatsApp chat and taking the yes there); it is not built.
 
 `ratings: true` (Telegram poll triggers and Slack webhook triggers): thumbs presses on the bot's replies are recorded as feedback instead of starting runs; see [FEEDBACK.md](FEEDBACK.md).
