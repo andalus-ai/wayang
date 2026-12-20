@@ -302,3 +302,12 @@ This is deliberately not an authorization mechanism: `requiredScopes` describes 
 The reference run engine now captures each published agent definition's `studio.projectId` while loading the tenant's stored agent registry. The direct LLM path receives that project id only when the agent was resolved by stored registry id; inline workflow agent maps do not inherit project ownership. The approved-action connector resolves the declaring agent id from the stored approval declaration and looks up its project id in the same trusted per-run map. It ignores `wayang.project` supplied in workflow node configuration. A bound action without a stored project mapping fails closed.
 
 This closes the project-context spoofing gap for the reference engine's two call paths. It does **not** itself wire the REST host's live authorizer or implement operation policy; bound/OAuth execution remains blocked until that adapter is configured.
+
+
+### Trusted actor context for agent tool authorization — 2026-12-20
+
+- The reference run engine injects the authenticated `userId` as the reserved `wayang.user` run variable after copying caller input, so workflow input cannot spoof the actor.
+- Direct agent calls receive the actor as an internal `wayang.actor` field, separate from model-visible workflow variables.
+- Approved-action execution reads the actor only from the engine-injected run context and fails closed when it is absent.
+- `AgentToolInvocationAuthorizer.Request` now carries the actor id so the REST authorization adapter can resolve current permissions for the actual caller.
+- This is identity propagation, not the policy implementation itself; live role/project permission checks remain a separate required layer.
