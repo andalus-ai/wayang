@@ -87,7 +87,7 @@ public class RuntimeManagementCommandPoller {
             consecutiveFailures = 0;
             nextAttemptNanos = 0L;
             for (CommandView command : page.commands()) {
-                if (closed.get()) break;
+                if (closed.get() || credentialRejectionGuard.isRejected(tokenUsed)) break;
                 process(client, tokenUsed, command, byType);
             }
         } catch (ManagementApiException failure) {
@@ -127,7 +127,13 @@ public class RuntimeManagementCommandPoller {
                 return;
             }
         } catch (IOException | RuntimeException acknowledgementFailure) {
-            LOG.warning("Unable to acknowledge command start; execution skipped for " + commandId);
+            if (recordCredentialRejection(acknowledgementFailure, token)) {
+                ManagementApiException rejected = (ManagementApiException) acknowledgementFailure;
+                LOG.severe("Runtime management credential rejected while acknowledging command start (HTTP "
+                        + rejected.statusCode() + "); further management operations paused until credential rotation");
+            } else {
+                LOG.warning("Unable to acknowledge command start; execution skipped for " + commandId);
+            }
             return;
         }
 
