@@ -146,7 +146,6 @@ public final class ReferenceRunEngine implements RunEngine {
         Map<String, Object> input = new LinkedHashMap<>(callerInput == null ? Map.of() : callerInput);
         input.put(tech.kayys.wayang.runtime.SecretResolver.TENANT_VARIABLE, tenantId); // never caller-controlled
         input.put(tech.kayys.wayang.runtime.SecretResolver.PROCESS_VARIABLE, processId); // likewise
-        input.put(tech.kayys.wayang.runtime.SecretResolver.USER_VARIABLE, userId); // trusted run actor; always overwrites caller-supplied workflow input
         Map<String, DecisionModel> decisions = new LinkedHashMap<>();
         for (DefinitionSummary s : store.list(tenantId, DefinitionKind.DECISION)) {
             store.getLatest(tenantId, DefinitionKind.DECISION, s.id())
@@ -179,10 +178,10 @@ public final class ReferenceRunEngine implements RunEngine {
                     "The agents of this tenant cannot run: " + e.getMessage());
         }
         Map<String, ServiceHandler.Connector> runConnectors = tech.kayys.wayang.embed.AgentActions.with(
-                connectors, secrets, config, agents.values(), null, agentProjectIds);
+                connectors, secrets, config, agents.values(), null, agentProjectIds, userId);
         NodeRunner runner = new NodeRunner(List.of(new ControlHandler(waits, clock), new HumanHandler(waits),
                 new DmnHandler(decisions), new EipHandler(idempotency, runConnectors, claims, aggregation, eipState),
-                new AgentHandler(agentsOfThisRun, agents, agentProjectIds).withMemory(memory),
+                new AgentHandler(agentsOfThisRun, agents, agentProjectIds, userId).withMemory(memory),
                 new ServiceHandler(runConnectors)));
         runner.withProfile(tech.kayys.wayang.runtime.Profile.fromEnvironment());
         if (secrets != null) {
