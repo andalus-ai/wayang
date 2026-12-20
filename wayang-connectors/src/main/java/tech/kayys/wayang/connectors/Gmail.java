@@ -283,7 +283,9 @@ public final class Gmail {
         Map<String, Object> send = schema(Map.of(
                 "to", Map.of("type", "string", "format", "email"),
                 "subject", Map.of("type", "string", "minLength", 1, "maxLength", 300),
-                "text", Map.of("type", "string", "minLength", 1, "maxLength", MAX_TEXT_OUT)));
+                "text", Map.of("type", "string", "minLength", 1, "maxLength", MAX_TEXT_OUT),
+                "threadId", Map.of("type", "string", "pattern", "^[A-Za-z0-9_-]{1,64}$"),
+                "inReplyTo", Map.of("type", "string", "maxLength", 300, "pattern", "^<[^<>\\s]+>$")));
         String readScope = "https://www.googleapis.com/auth/gmail.readonly";
         String sendScope = "https://www.googleapis.com/auth/gmail.send";
         return List.of(
