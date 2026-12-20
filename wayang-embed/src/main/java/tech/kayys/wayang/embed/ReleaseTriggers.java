@@ -275,14 +275,18 @@ public final class ReleaseTriggers implements AutoCloseable {
             return false;
         }
         String field = tech.kayys.wayang.runtime.ChatApproval.conversationField(t.config());
+        String target = tech.kayys.wayang.runtime.ChatApproval.target(t.config());
+        boolean approver = target != null; // an approver chat only answers: nothing said in it starts a run
         var decision = tech.kayys.wayang.runtime.ChatApproval.decision(ev.get("text"));
         if (field == null || decision.isEmpty()) {
-            return false;
+            return approver;
         }
         ReleaseEngine.RunInfo oldest = null;
         String token = null;
         for (ReleaseEngine.RunInfo r : rt.list(t.processId(), 200)) {
-            if (!"WAITING".equals(r.status()) || !tech.kayys.wayang.runtime.ChatApproval.sameConversation(r.variables(), t.id(), field, ev.get(field))) {
+            boolean mine = approver ? target.equals(r.variables().get("trigger"))
+                    : tech.kayys.wayang.runtime.ChatApproval.sameConversation(r.variables(), t.id(), field, ev.get(field));
+            if (!"WAITING".equals(r.status()) || !mine) {
                 continue;
             }
             for (Map<String, Object> w : r.waiting()) {
@@ -292,7 +296,7 @@ public final class ReleaseTriggers implements AutoCloseable {
                 }
             }
         }
-        return token != null && rt.completeWait(token, Map.of("approved", decision.get()));
+        return token != null ? rt.completeWait(token, Map.of("approved", decision.get())) || approver : approver;
     }
 
     private final Map<String, tech.kayys.wayang.runtime.RateLimiter> limiters = new HashMap<>();

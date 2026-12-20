@@ -46,6 +46,15 @@ public final class ChatApproval {
         };
     }
 
+    /**
+     * The trigger whose runs this chat answers for ({@code approvalsFor}), or null when the chat answers its own conversation. An approver chat is
+     * where the person decides drafts held by another trigger (an email assistant, say): it answers the oldest waiting approval of that
+     * trigger's runs and never starts a run of its own, whatever else is said in it.
+     */
+    public static String target(Map<String, Object> triggerConfig) {
+        return triggerConfig.get("approvalsFor") instanceof String s && !s.isBlank() ? s : null;
+    }
+
     /** True when {@code run} (its variables) belongs to this trigger and conversation. */
     public static boolean sameConversation(Map<String, Object> runVariables, String triggerId, String field, Object conversation) {
         if (conversation == null || !triggerId.equals(runVariables.get("trigger"))

@@ -746,6 +746,59 @@ class TriggerServiceTest {
     }
 
     @Test
+    @SuppressWarnings("unchecked")
+    void anApproverChatAnswersTheWaitingApprovalsOfOneOtherTriggerAndStartsNoRunOfItsOwn() {
+        publishProcess(admin);
+        List<Map<String, Object>> mail = new ArrayList<>();
+        List<Map<String, Object>> other = new ArrayList<>();
+        Poller inbox = (c, cur) -> {
+            var out = List.copyOf(mail);
+            mail.clear();
+            return new Poller.Result(out, "m");
+        };
+        Poller elsewhere = (c, cur) -> {
+            var out = List.copyOf(other);
+            other.clear();
+            return new Poller.Result(out, "o");
+        };
+        var t = service(Map.of("telegram", fake, "gmail", inbox, "other", elsewhere));
+        t.create(admin, "mail", Trigger.Kind.POLL, "inbox", Map.of("source", "gmail"));
+        t.create(admin, "side", Trigger.Kind.POLL, "inbox", Map.of("source", "other"));
+        t.create(admin, "owner", Trigger.Kind.POLL, "inbox", Map.of("source", "telegram", "approvals", true, "approvalsFor", "mail"));
+        mail.add(Map.of("from", "boss@example.com", "subject", "first"));
+        other.add(Map.of("from", "someone", "subject", "unrelated"));
+        assertEquals(2, tickWith(t), "both inboxes start a run");
+        mail.add(Map.of("from", "boss@example.com", "subject", "second"));
+        assertEquals(1, tickWith(t));
+        assertEquals(3, runCount());
+        assertEquals(0, tickWith(t, msg(7, "what is this?")), "an ordinary message in the approver chat starts no run: nothing there is a request");
+        assertEquals(3, runCount());
+        assertEquals(0, tickWith(t, msg(7, "Yes")), "answers the OLDEST waiting approval of the mail trigger");
+        var runs = api.listRuns(admin, "inbox", 100);
+        var done = runs.stream().filter(r -> r.status() == RunStatus.COMPLETED).toList();
+        assertEquals(1, done.size());
+        assertEquals("mail", done.get(0).variables().get("trigger"));
+        assertEquals("first", ((Map<?, ?>) done.get(0).variables().get("event")).get("subject"));
+        assertTrue(runs.stream().filter(r -> "side".equals(r.variables().get("trigger"))).allMatch(r -> r.status() == RunStatus.WAITING),
+                "another trigger's waiting approval is never answered from here");
+        assertEquals(0, tickWith(t, msg(7, "no")));
+        assertTrue(api.listRuns(admin, "inbox", 100).stream().anyMatch(r -> String.valueOf(r.variables()).contains("approved=false")));
+        assertEquals(0, tickWith(t, msg(7, "yes")), "nothing of the mail trigger waits any more: swallowed, never a run");
+        assertEquals(3, runCount());
+    }
+
+    @Test
+    void approvalsForNamesAnotherTriggerAndNeedsApprovals() {
+        publishProcess(admin);
+        var t = service(Map.of("telegram", fake));
+        assertThrows(ApiException.class, () -> t.create(admin, "a", Trigger.Kind.POLL, "inbox", Map.of("source", "telegram", "approvalsFor", "mail")), "needs approvals: true");
+        assertThrows(ApiException.class, () -> t.create(admin, "b", Trigger.Kind.POLL, "inbox", Map.of("source", "telegram", "approvals", true, "approvalsFor", "a b")));
+        assertThrows(ApiException.class, () -> t.create(admin, "c", Trigger.Kind.POLL, "inbox", Map.of("source", "telegram", "approvals", true, "approvalsFor", 5)));
+        assertThrows(ApiException.class, () -> t.create(admin, "d", Trigger.Kind.POLL, "inbox", Map.of("source", "telegram", "approvals", true, "approvalsFor", "")));
+        t.create(admin, "e", Trigger.Kind.POLL, "inbox", Map.of("source", "telegram", "approvals", true, "approvalsFor", "mail"));
+    }
+
+    @Test
     void approvalsAreOffUnlessAskedForAndOnlyForChatTriggers() {
         publishProcess(admin);
         var t = service(Map.of("telegram", fake, "other", fake));
