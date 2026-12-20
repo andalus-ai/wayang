@@ -980,3 +980,6 @@ Flutter analyzer/tests and GitHub Actions are not claimed as passing by this inc
 - Migrated the Configuration add/edit dialog to map server field errors independently to setting key and value inputs using explicit aliases.
 - Preserved local validation and added form-level feedback for unmatched server errors.
 - Added tests for configuration key/value alias mapping. Backend WEM field-error emission and successful Flutter CI verification remain pending.
+
+
+- Hardened shared form mapping so unmatched field errors remain visible at form level even when another server field maps to an inline input.
