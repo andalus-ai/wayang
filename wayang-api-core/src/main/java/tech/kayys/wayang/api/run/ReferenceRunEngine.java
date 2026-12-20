@@ -71,6 +71,7 @@ public final class ReferenceRunEngine implements RunEngine {
     private final WaitRegistry waits;
     private final Map<String, ServiceHandler.Connector> connectors;
     private volatile tech.kayys.wayang.agent.AgentRuntime agentRuntime;
+    private volatile tech.kayys.wayang.agent.AgentToolInvocationAuthorizer invocationAuthorizer;
     private final EventBus bus;
     private final Clock clock;
     private IdempotencyStore idempotency;
@@ -106,6 +107,12 @@ public final class ReferenceRunEngine implements RunEngine {
      */
     public ReferenceRunEngine withAgentRuntime(tech.kayys.wayang.agent.AgentRuntime runtime) {
         this.agentRuntime = java.util.Objects.requireNonNull(runtime, "runtime");
+        return this;
+    }
+
+    /** Installs the REST host's live per-invocation tool authorization boundary. */
+    public ReferenceRunEngine withInvocationAuthorizer(tech.kayys.wayang.agent.AgentToolInvocationAuthorizer authorizer) {
+        this.invocationAuthorizer = java.util.Objects.requireNonNull(authorizer, "authorizer");
         return this;
     }
 
@@ -178,7 +185,7 @@ public final class ReferenceRunEngine implements RunEngine {
                     "The agents of this tenant cannot run: " + e.getMessage());
         }
         Map<String, ServiceHandler.Connector> runConnectors = tech.kayys.wayang.embed.AgentActions.with(
-                connectors, secrets, config, agents.values(), null, agentProjectIds, userId);
+                connectors, secrets, config, agents.values(), invocationAuthorizer, agentProjectIds, userId);
         NodeRunner runner = new NodeRunner(List.of(new ControlHandler(waits, clock), new HumanHandler(waits),
                 new DmnHandler(decisions), new EipHandler(idempotency, runConnectors, claims, aggregation, eipState),
                 new AgentHandler(agentsOfThisRun, agents, agentProjectIds, userId).withMemory(memory),
