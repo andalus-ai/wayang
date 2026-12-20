@@ -15,6 +15,7 @@ import 'package:wds/show_toast.dart';
 
 import '../../../providers/repository_provider.dart';
 import '../../api/api_client.dart';
+import '../../api/wem_error_presentation.dart';
 import '../../projects/provider/project_provider.dart';
 import '../models/config_item.dart';
 import '../provider/config_provider.dart';
@@ -151,7 +152,8 @@ class ConfigScreen extends ConsumerWidget {
     final key = TextEditingController(text: existing?.key ?? '');
     final value = TextEditingController(text: existing?.value ?? '');
     String? keyError;
-    String? error;
+    String? valueError;
+    String? generalError;
     var saving = false; // a second press must not send the request twice
     await showDialog<void>(
       context: context,
@@ -162,14 +164,19 @@ class ConfigScreen extends ConsumerWidget {
             final name = key.text.trim();
             final nameProblem = configProblem(name, '');
             if (nameProblem != null) {
-              setState(() => keyError = nameProblem);
+              setState(() {
+                keyError = nameProblem;
+                valueError = null;
+                generalError = null;
+              });
               return;
             }
             final problem = configProblem(name, value.text);
             if (problem != null) {
               setState(() {
                 keyError = null;
-                error = problem;
+                valueError = problem;
+                generalError = null;
               });
               return;
             }
@@ -180,7 +187,8 @@ class ConfigScreen extends ConsumerWidget {
             setState(() {
               saving = true;
               keyError = null;
-              error = null;
+              valueError = null;
+              generalError = null;
             });
             try {
               await ref
@@ -190,9 +198,22 @@ class ConfigScreen extends ConsumerWidget {
               if (ctx.mounted) Navigator.pop(ctx);
             } catch (e) {
               if (ctx.mounted) {
+                final presentation = e is WayangApiException
+                    ? WemErrorPresentation.fromException(e)
+                    : null;
+                final serverKeyError = presentation?.messageForField(
+                    const ['key', 'name', 'config.key']);
+                final serverValueError = presentation?.messageForField(
+                    const ['value', 'config.value']);
                 setState(() {
                   saving = false;
-                  error = errText(e);
+                  keyError = serverKeyError;
+                  valueError = serverValueError;
+                  generalError = presentation == null
+                      ? errText(e)
+                      : (serverKeyError == null && serverValueError == null
+                          ? presentation.displayMessage
+                          : null);
                 });
               }
             }
@@ -218,10 +239,14 @@ class ConfigScreen extends ConsumerWidget {
                   maxLines: 6,
                   autofocus: existing != null,
                   decoration:
-                      InputDecoration(labelText: 'Value', errorText: error),
+                      InputDecoration(labelText: 'Value', errorText: valueError),
                 ),
               ]),
             ),
+            if (generalError != null) ...[
+              const SizedBox(height: 8),
+              Text(generalError!, style: TextStyle(color: Theme.of(ctx).colorScheme.error)),
+            ],
             actions: [
               WdsButton(
                   label: 'Cancel',
