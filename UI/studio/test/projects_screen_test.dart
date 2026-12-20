@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -8,6 +10,7 @@ import 'package:wds/wds.dart';
 import 'package:wy_schema/wy_schema.dart';
 import 'package:wayang_studio/providers/repository_provider.dart';
 import 'package:wayang_studio/features/projects/provider/project_provider.dart';
+import 'package:wy_bpmn_plugin/provider/bpmn_provider.dart';
 import 'package:wayang_studio/providers/navigation_provider.dart';
 import 'package:wayang_studio/features/studio/studio_provider.dart';
 
@@ -38,6 +41,18 @@ class _FakeRepo extends WayangRepository {
     final p = Project(id: 'p${created.length}', name: name);
     projects.add(p);
     return p;
+  }
+}
+
+class _DelayedDeleteRepo extends _FakeRepo {
+  _DelayedDeleteRepo(super.projects);
+
+  final deleteCompleter = Completer<void>();
+
+  @override
+  Future<void> deleteProject(String id) async {
+    await deleteCompleter.future;
+    projects.removeWhere((project) => project.id == id);
   }
 }
 
@@ -200,6 +215,36 @@ void main() {
     expect(c.read(selectedNavKeyProvider), 'agents');
     expect(c.read(studioModeProvider), isNull,
         reason: 'the mode is untouched when it already shows the section');
+  });
+
+  testWidgets(
+      'deleting a project clears it if it becomes active while deletion is pending',
+      (tester) async {
+    final repo = _DelayedDeleteRepo([
+      const Project(id: 'alpha', name: 'Alpha'),
+      const Project(id: 'beta', name: 'Beta'),
+    ]);
+    await _pump(tester, repo);
+    final container =
+        ProviderScope.containerOf(tester.element(find.byType(ProjectsScreen)));
+    container.read(activeProjectIdProvider.notifier).state = 'beta';
+    container.read(activeBpmnDiagramIdProvider.notifier).state = 'beta-process';
+    await tester.pump();
+
+    await tester.tap(find.byTooltip('Delete project').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete').last);
+    await tester.pump();
+
+    // Simulate a separate scope change while the repository request is pending.
+    container.read(activeProjectIdProvider.notifier).state = 'alpha';
+    container.read(activeBpmnDiagramIdProvider.notifier).state = 'alpha-process';
+    repo.deleteCompleter.complete();
+    await tester.pumpAndSettle();
+
+    expect(container.read(activeProjectIdProvider), isNull);
+    expect(container.read(activeBpmnDiagramIdProvider), isNull);
+    expect(repo.projects.map((project) => project.id), ['beta']);
   });
 
   testWidgets('"From a template" opens the workspace gallery', (tester) async {

@@ -43,7 +43,10 @@ jobs:
           repository: andalus-ai/gamelan
           path: deps/gamelan
       - name: Install Gamelan
-        run: mvn -B -q -f deps/gamelan/pom.xml install -DskipTests # Compile test sources so Maven can attach the test JAR consumed by reactor modules; skip executing Gamelan tests here
+        # -DskipTests, not -Dmaven.test.skip: gamelan-engine and gamelan-runtime-core depend on the test-jars of gamelan-engine-spi and
+        # gamelan-engine, and maven.test.skip leaves those unbuilt ("Could not find artifact gamelan-engine-spi:jar:tests"). Tests are
+        # compiled but not run here; Gamelan's own CI runs them.
+        run: mvn -B -q -f deps/gamelan/pom.xml install -DskipTests
       - name: Build and test Wayang
         env:
           WAYANG_TEST_JDBC_URL: jdbc:postgresql://localhost/wayang?user=postgres&password=pw

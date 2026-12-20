@@ -208,7 +208,7 @@ Required invariants:
 - Discover operation metadata at design time from the connected connector and its granted scopes. Discovery visibility is not authorization and must not widen the agent allow-list.
 - Skills provide reusable instructions and capability requirements; the project author explicitly binds required tools and connection references. Skills never contain credential values or grant permissions by themselves.
 - The model sees only the agent's explicitly allowed tool names, descriptions and schemas. Agent definition publication must call the publish-time operation/connection binding check before creating an immutable version; the REST host supplies the enabled operation catalog and live project-connection resolver, while unconfigured embedded deployments fail closed for OAuth-backed or explicitly-bound tools.
-- Publish-time validation is not invocation authorization. The runtime tool broker must independently re-resolve tenant/project connection state and enforce exact operation/version, provider, scopes and policy immediately before every call; do not claim this invocation gate is complete until its call path and tests prove it.
+- Publish-time validation is not invocation authorization. Both the direct LLM tool loop and approved-action path must pass through `AgentToolInvocationAuthorizer` before connector execution. OAuth-backed tools without explicit bindings, and bound tools without a configured authorizer plus trusted tenant/project context, fail closed. Resolve OAuth tokens only from the connection id returned by that authorizer; never trust an authored `accessToken` reference for a bound OAuth tool. The REST host still must wire a live descriptor/connection/policy implementation and trusted project context before these tools can execute.
 - Resolve secret/config references at invocation or deployment time. Never package secret values or place them in prompts, skill documents, release archives or logs.
 - A release must pin selected skills, tool bindings, connector operation/schema versions and transitive runtime dependencies by immutable version/digest. Generated runtimes include only the selected capability closure and do not depend on Studio or marketplace availability.
 - Keep the current implementation/target gap honest: registered connector-type catalog, agent/skill tool definitions, skill expansion and release carrying AGENT/SKILL definitions exist; connected-account operation discovery, operation-level lock resolution and minimal connector dependency pruning remain planned until tested.
@@ -648,6 +648,15 @@ Preserve the audited boundaries:
 - Contract changes require schema/compatibility fixtures, backend and frontend parser tests, sanitization/security tests, documentation and roadmap updates. Do not claim WEM is implemented merely because this policy or a type exists.
 
 
+## Generator host cancellation integration (WPF-004E6G)
+
+- Host cancellation is an explicit, thread-safe, non-blocking `CancellationSignal`; never depend on interrupting an arbitrary protocol `InputStream` to cancel a worker.
+- The coordinator polls cancellation while awaiting each framed protocol read. Polling is bounded (25 ms maximum observation interval) and remains inside the overall attempt deadline.
+- On cancellation, stop waiting for the current read, send a correlated bounded CANCEL request, then use the sandbox cancellation controller's cooperative → graceful termination → whole-sandbox kill escalation.
+- A Java future cancellation or worker CANCEL acknowledgement is not proof of process termination. Only the sandbox adapter's termination observation or synchronous whole-sandbox kill contract is authoritative.
+- Discard staging on every cancelled attempt and close the output receiver. If termination or staging cleanup cannot be confirmed, surface the cleanup failure and quarantine the workspace; never return output receipts.
+- Cancellation is observed at protocol-frame boundaries. A currently executing bounded host-side sink operation is not forcibly interrupted; keep receiver/sink operations bounded and do not claim arbitrary callback preemption.
+- The no-signal overload remains source-compatible and delegates to a never-cancelled signal. Provider execution remains disabled until a real OS/container backend and adversarial lifecycle tests exist.
 ## Wayang Error Management registry rules
 
 - The canonical WEM registry is `contracts/errors/registry.json`; its contract is `contracts/errors/schema/error-registry.schema.json`.
@@ -658,6 +667,15 @@ Preserve the audited boundaries:
 - A registry entry's default HTTP status is transport guidance only. It does not make HTTP status the canonical error identity or authorize retries.
 - Extension publishers must not allocate `WYG` identifiers. Their namespace and ownership contract is separate from this core registry.
 
+
+## Immutable agent definition recovery
+
+- Wayang owns the authoring, publication, tenant scoping, retention and revocation policy for Wayang-authored agent definitions. Andalus Runtime consumes a host-resolved immutable revision; do not create a competing Runtime definition repository.
+- During recovery, resolve the exact `(tenantId, DefinitionKind.AGENT, definitionId, publishedVersion)` coordinate with `DefinitionStore.getVersion`. Never use `getLatest`, a mutable draft revision, a generated ResourceId, or a display version as a recovery fallback.
+- Bind the host namespace, tenant, kind, ID, published version, canonical document SHA-256 and mapper compatibility version into the continuation identity. Canonicalize JSON deterministically; never hash `Map.toString()` or depend on insertion order.
+- A stored tenant ID is not authorization. Re-check current tenant access, execution permissions and revocation policy before model/tool execution. Missing, revoked, incompatible or digest-mismatched revisions fail closed.
+- Keep provider/model configuration and tool implementation/schema revision pinning separate from agent-definition history. A definition-only resolver does not make durable continuation safe or complete.
+- Update [Agent definition revision resolution](docs/architecture/AGENT-DEFINITION-REVISION-RESOLUTION.md) and the roadmap whenever this contract or its verification status changes.
 ## WEM generated catalog rules
 
 - Treat `contracts/errors/registry.json` as the sole source of truth for registered WEM definitions.
@@ -665,3 +683,11 @@ Preserve the audited boundaries:
 - Run `python3 tools/wem/validate_registry.py` and `python3 tools/wem/generate_catalogs.py --check` before submitting WEM changes.
 - The generated catalogs are metadata projections, not permission to change transport contracts or retry ownership. HTTP defaults remain transport guidance; Gamelan/Andalus/connector owners decide retry execution.
 - Keep generated Java and Dart output deterministic and committed. A registry change without regenerated artifacts must fail CI.
+
+
+## Linux generator sandbox backend
+- The first production backend direction is rootless Podman on Linux with cgroup v2; follow `docs/architecture/GENERATOR-LINUX-SANDBOX-BACKEND.md`.
+- `PodmanRuntimePreflight` is a prerequisite check only. It does not prove Podman rootless configuration, cgroup delegation, container isolation, or an effective security policy. Never treat preflight success as launch authorization or isolation attestation.
+- Keep provider execution disabled until the concrete launcher, host-owned package/staging resource binding, whole-container lifecycle, and real-backend adversarial suite are implemented and verified.
+- Never use mutable image tags, privileged containers, host namespaces/devices/sockets, inherited credentials, or fallback to an ordinary process. Enforce network denial, read-only root and package mounts, dedicated staging, cgroup resource limits, bounded streams, and synchronous whole-container kill.
+- Sandbox launch requests and worker payloads must not contain host paths, arbitrary commands, environment maps, credentials, or secret values. Resolve host resources through private attempt-scoped host registries only.
