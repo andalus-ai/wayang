@@ -86,6 +86,26 @@ class AttemptResourceRegistryTest {
     }
 
     @Test
+    void leaseCannotBeReleasedWhilePackageStreamIsStillOpen() throws Exception {
+        byte[] bytes = "provider".getBytes(StandardCharsets.UTF_8);
+        VerificationReceipt receipt = receipt(bytes);
+        FileSystemVerifiedPackageStore store = store();
+        store.store(receipt, new ByteArrayInputStream(bytes));
+        UUID attempt = UUID.randomUUID();
+
+        try (var registry = new AttemptResourceRegistry(store)) {
+            registry.register(attempt, List.of(receipt), workspace());
+            var lease = registry.acquire(attempt, List.of(raw(receipt)));
+            var stream = lease.packages().getFirst().openStream();
+            assertThrows(IOException.class, lease::close);
+            assertThrows(IOException.class, () -> registry.closeAttempt(attempt));
+            stream.close();
+            lease.close();
+            registry.closeAttempt(attempt);
+        }
+    }
+
+    @Test
     void rejectsUnknownAndClosedAttempts() throws Exception {
         try (var registry = new AttemptResourceRegistry(store())) {
             assertThrows(IOException.class, () -> registry.acquire(UUID.randomUUID(), List.of("0".repeat(64))));
