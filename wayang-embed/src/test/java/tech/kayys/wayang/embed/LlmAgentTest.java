@@ -171,6 +171,7 @@ class LlmAgentTest {
         script.add(ok(openAiText("Found mail.")));
         var tool = new AgentSpec.Tool("search_mail", "gmail", "Search mail",
                 Map.of("binding", Map.of("operationId", "search", "operationVersion", "1", "connectionRef", "project.mail"),
+                        "operation", "delete",
                         "accessToken", "${secret:oauth.untrusted}",
                         "parameters", Map.of("type", "object", "properties", Map.of())));
         var agent = new AgentSpec("mail-agent", "Mail", "openai/gpt-4o", "", "Search",
@@ -206,6 +207,7 @@ class LlmAgentTest {
         assertEquals("operator-1", requests.get(0).actorId());
         assertEquals("live-token", toolConfigs.get(0).get("accessToken"));
         assertFalse(toolConfigs.get(0).containsKey("binding"), "binding metadata must not reach connector configuration");
+        assertFalse(toolConfigs.get(0).containsKey("operation"), "authored operation selectors must not reach connector configuration");
         assertEquals(List.of("search@1"), operationDispatches);
         assertFalse(Json.write(out).contains("live-token"));
     }
