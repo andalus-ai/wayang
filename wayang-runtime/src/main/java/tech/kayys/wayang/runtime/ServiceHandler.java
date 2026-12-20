@@ -46,6 +46,19 @@ public final class ServiceHandler implements DomainHandler {
         }
     }
 
+    /**
+     * Connector contract for version-pinned agent tool operations.
+     *
+     * <p>Bound agent tools are dispatched only through this method. The operation identity is
+     * supplied out-of-band from the immutable agent binding, never read from mutable connector
+     * config or model arguments. Implementations must reject unknown ids/versions and must not
+     * fall back to a generic operation selector.</p>
+     */
+    public interface OperationConnector extends Connector {
+        Map<String, Object> callOperation(String operationId, String operationVersion,
+                Map<String, Object> config, Map<String, Object> inputs) throws Exception;
+    }
+
     /** Thrown by connectors to say whether trying again can help (e.g. 503 yes, 404 no). */
     public static final class ConnectorException extends Exception {
         private static final long serialVersionUID = 1L;
