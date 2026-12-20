@@ -164,6 +164,12 @@ public class RuntimeManagementCommandPoller {
                 LOG.warning("Console rejected " + request.status() + " acknowledgement for command " + commandId);
             }
         } catch (IOException | RuntimeException failure) {
+            if (failure instanceof ManagementApiException rejected && rejected.credentialRejected()) {
+                credentialRejectionGuard.reject(token);
+                LOG.severe("Runtime management credential rejected while acknowledging command (HTTP "
+                        + rejected.statusCode() + "); further management operations paused until credential rotation");
+                return;
+            }
             LOG.warning("Unable to send " + request.status() + " acknowledgement for command " + commandId
                     + "; a later delivery may repeat it");
         }
@@ -219,15 +225,6 @@ public class RuntimeManagementCommandPoller {
         if (value == null || value.isBlank()) return fallback;
         String normalized = value.replaceAll("[\\r\\n\\t]+", " ").trim();
         return normalized.length() <= 900 ? normalized : normalized.substring(0, 900);
-    }
-
-    private static String fingerprint(String token) {
-        try {
-            return java.util.HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
-                    .digest(token.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
-        } catch (NoSuchAlgorithmException impossible) {
-            throw new IllegalStateException("SHA-256 is unavailable", impossible);
-        }
     }
 
     @PreDestroy
