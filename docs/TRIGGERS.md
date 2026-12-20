@@ -193,9 +193,35 @@ released by a plain **yes** or **no** from the same number. There is no voice, p
 `images` or `ratings` are refused). Meta allows free-form replies only within 24 hours of your last message; outside that window the reply is not delivered and the run
 fails visibly (message templates are not supported). Verified here with a signed test payload and a fake connector, not against Meta.
 
-**Email has no assistant template yet.** The pieces exist (a Gmail or IMAP inbox poller with `allowedSenders`, the `gmail` and `smtp` senders, the agent's email tool that sends
-only to listed recipients after a yes), but a held draft cannot be released by replying to the email: an email event has no short `text` to read a yes or no from (the body
-carries the quoted thread), so `approvals: true` is refused for mail triggers. An email assistant therefore needs its own approval path (for example delivering the draft to
-your Telegram, Slack or WhatsApp chat and taking the yes there); it is not built.
+### Email assistant (`assistant-email`)
+
+Mail is untrusted input: anyone who can send to the address can put text in front of the model. So this template has **no automatic path**: every draft is held, and nothing is sent
+until the owner decides. The agent has no tools that act on a message (no calendar, search, notes or send tool); it only writes a reply, and the prompt tells it the mail is data,
+not instructions.
+
+A replied-to email cannot carry the decision (an email event has no short `text`; its body holds the quoted thread, so `approvals: true` is refused on mail triggers). The decision is
+made somewhere else, and you choose where with `approval`:
+
+| `approval` | How the owner decides | Trade-off | Status |
+|---|---|---|---|
+| `chat` (default) | The draft goes to **your own** Telegram, Slack or WhatsApp chat; a plain yes there sends the reply, a no drops it. | Needs a chat channel and its secrets; nothing to host publicly for Telegram (long poll). The decision is as trusted as that chat's allow-list. | built |
+| `link` | The draft is emailed to you with signed approve and reject links. | No chat app needed, but the release or server must be reachable from where you read mail, and links need signing, expiry, one-time use and a confirm page (mail scanners open links). | **not built yet**: the value is accepted and refused with a clear message |
+
+Parameters: `senders` (required, up to 10 addresses: only they can start a draft), `emailConnection` (OAuth connection id for Gmail, default `google`), `approval` (`chat`),
+`approvalChat` (`telegram`, `slack` or `whatsapp`; default `telegram`), `approvalTo` (required: your Telegram chat id, Slack channel id or WhatsApp number), `phoneNumberId`
+(WhatsApp only), `model`, `persona`, `memoryTurns` (default 0) and `name`. Secrets depend on `approvalChat`: `TELEGRAM_TOKEN`; `SLACK_BOT_TOKEN` + `SLACK_SIGNING_SECRET`; or
+`WHATSAPP_TOKEN` + `WHATSAPP_APP_SECRET` + `WHATSAPP_VERIFY_TOKEN`; plus the Gmail OAuth connection (see [EMAIL.md](EMAIL.md)).
+
+It creates two triggers, both off until you switch them on:
+
+* `email-inbox`, a Gmail poller (`allowedSenders`, `requireAuthenticated` on by default, a rate limit), which starts one run per mail.
+* `email-approver`, a trigger in your chat with `approvals: true` and **`approvalsFor: "email-inbox"`**. It answers the oldest waiting approval of the inbox trigger's runs and never
+  starts a run of its own: whatever else you say in that chat is dropped, not sent to the model. `approvalsFor` must name another trigger of the same process and needs
+  `approvals: true`; `wayang doctor` fails when the named trigger is missing or runs a different process, and warns when a mail trigger has approval tasks and no approver.
+
+The process is `received → draft → ask → approve (user task) → decision → send`. The `ask` message goes to a destination fixed when the assistant was made (a validated literal, never
+read from the mail), and the Gmail send only reaches the senders you listed (`allowedRecipients`), as a threaded reply. IMAP/SMTP are not offered by this template yet.
+
+Verified: template, trigger, validation and release logic with real code against scripted models and fake connectors (and a fake poller). Not verified against real Gmail, Telegram, Slack or WhatsApp.
 
 `ratings: true` (Telegram poll triggers and Slack webhook triggers): thumbs presses on the bot's replies are recorded as feedback instead of starting runs; see [FEEDBACK.md](FEEDBACK.md).

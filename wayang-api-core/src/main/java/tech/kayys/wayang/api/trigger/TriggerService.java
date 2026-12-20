@@ -385,6 +385,9 @@ public final class TriggerService {
     public static void validateApprovals(Trigger.Kind kind, Map<String, Object> cfg) {
         Object a = cfg.get("approvals");
         if (a == null) {
+            if (cfg.get("approvalsFor") != null) {
+                throw ApiException.badRequest("approvalsFor must be the id of another trigger (letters, digits, - and _) and needs approvals: true");
+            }
             return;
         }
         if (!(a instanceof Boolean b)) {
@@ -392,6 +395,10 @@ public final class TriggerService {
         }
         if (b && (kind == Trigger.Kind.SCHEDULE || tech.kayys.wayang.runtime.ChatApproval.conversationField(cfg) == null)) {
             throw ApiException.badRequest("approvals is for Telegram, Slack and WhatsApp triggers only");
+        }
+        Object target = cfg.get("approvalsFor");
+        if (target != null && (!(target instanceof String id) || !ID.matcher(id).matches() || !Boolean.TRUE.equals(a))) {
+            throw ApiException.badRequest("approvalsFor must be the id of another trigger (letters, digits, - and _) and needs approvals: true");
         }
     }
 
@@ -421,14 +428,18 @@ public final class TriggerService {
             return false;
         }
         String field = tech.kayys.wayang.runtime.ChatApproval.conversationField(t.config());
+        String target = tech.kayys.wayang.runtime.ChatApproval.target(t.config());
+        boolean approver = target != null; // an approver chat only answers: nothing said in it starts a run
         var decision = tech.kayys.wayang.runtime.ChatApproval.decision(ev.get("text"));
         if (field == null || decision.isEmpty()) {
-            return false;
+            return approver;
         }
         RunView oldest = null;
         TaskView task = null;
         for (RunView r : api.listRuns(runner, t.processId(), 200)) {
-            if (r.status() != RunStatus.WAITING || !tech.kayys.wayang.runtime.ChatApproval.sameConversation(r.variables(), t.id(), field, ev.get(field))) {
+            boolean mine = approver ? target.equals(r.variables().get("trigger"))
+                    : tech.kayys.wayang.runtime.ChatApproval.sameConversation(r.variables(), t.id(), field, ev.get(field));
+            if (r.status() != RunStatus.WAITING || !mine) {
                 continue;
             }
             for (TaskView w : r.waiting()) {
@@ -439,13 +450,13 @@ public final class TriggerService {
             }
         }
         if (task == null) {
-            return false;
+            return approver;
         }
         try {
             api.completeTask(runner, task.token(), Map.of("approved", decision.get()));
             return true;
         } catch (ApiException e) {
-            return false; // answered meanwhile (a second device, the console): an ordinary message
+            return approver; // answered meanwhile (a second device, the console): an ordinary message, which an approver chat drops
         }
     }
 

@@ -22,17 +22,28 @@ public final class AgentHandler implements DomainHandler {
 
     private final AgentInvoker invoker;
     private final java.util.function.Function<String, AgentSpec> registry;
+    private final Map<String, String> trustedProjectIds;
 
     public AgentHandler(AgentInvoker invoker, Map<String, AgentSpec> registry) {
+        this(invoker, registry, Map.of());
+    }
+
+    /**
+     * Creates a handler with project ownership captured from the trusted definition store.
+     * Inline workflow agent maps deliberately receive no project ownership.
+     */
+    public AgentHandler(AgentInvoker invoker, Map<String, AgentSpec> registry, Map<String, String> trustedProjectIds) {
         this.invoker = invoker;
         Map<String, AgentSpec> copy = Map.copyOf(registry);
         this.registry = copy::get;
+        this.trustedProjectIds = trustedProjectIds == null ? Map.of() : Map.copyOf(trustedProjectIds);
     }
 
     /** Resolves agent specs on demand; may return null. */
     public AgentHandler(AgentInvoker invoker, java.util.function.Function<String, AgentSpec> lookup) {
         this.invoker = invoker;
         this.registry = lookup;
+        this.trustedProjectIds = Map.of();
     }
 
     private volatile tech.kayys.wayang.agent.ConversationMemory memory;
@@ -53,12 +64,14 @@ public final class AgentHandler implements DomainHandler {
         try {
             Object a = node.config().get("agent");
             AgentSpec spec;
+            boolean fromTrustedRegistry = false;
             if (a instanceof Map<?, ?> m) {
                 Map<String, Object> mm = new LinkedHashMap<>();
                 m.forEach((k, v) -> mm.put(String.valueOf(k), v));
                 spec = AgentSpecLoader.fromMap(mm);
             } else if (a != null && registry.apply(String.valueOf(a)) != null) {
                 spec = registry.apply(String.valueOf(a));
+                fromTrustedRegistry = true;
             } else {
                 return new NodeOutcome.Failed("Unknown agent '" + a + "' in node " + node.id(), false);
             }
@@ -71,6 +84,14 @@ public final class AgentHandler implements DomainHandler {
             input.put("variables", FlowRuntime.nest(vars));
             // lets the invoker give tenant-scoped tools (knowledge, files) the run's tenant
             input.put("tenant", vars.get(SecretResolver.TENANT_VARIABLE) instanceof String tn ? tn : "");
+            // Never derive project ownership from workflow variables or model arguments.
+            // Only a spec resolved by its stored definition id can receive this trusted context.
+            if (fromTrustedRegistry) {
+                String projectId = trustedProjectIds.get(spec.id());
+                if (projectId != null && !projectId.isBlank()) {
+                    input.put("wayang.project", projectId);
+                }
+            }
             tech.kayys.wayang.agent.AgentMemory mem = memory == null ? null : tech.kayys.wayang.agent.AgentMemory.of(spec);
             String convKey = null;
             String ns = null;
