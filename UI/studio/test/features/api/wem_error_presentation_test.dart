@@ -10,7 +10,7 @@ void main() {
         422,
         'WYG-VALD-002',
         'Validation failed',
-        const [],
+        details: const [],
         wemError: WemApiError.fromMap({
           'code': 'WYG-VALD-002',
           'severity': 'WARNING',
@@ -51,7 +51,7 @@ void main() {
         422,
         'VALIDATION_FAILED',
         'Invalid workflow',
-        ['Node name is required'],
+        details: ['Node name is required'],
       );
 
       final presentation = WemErrorPresentation.fromException(error);
@@ -66,7 +66,7 @@ void main() {
         422,
         'WYG-VALD-002',
         'Validation failed',
-        const [],
+        details: const [],
         wemError: WemApiError.fromMap({
           'code': 'WYG-VALD-002',
           'fieldErrors': [
@@ -85,7 +85,7 @@ void main() {
     });
 
     test('uses a generic message when the legacy message is empty', () {
-      const error = WayangApiException(500, 'INTERNAL', '', []);
+      const error = WayangApiException(500, 'INTERNAL', '');
       final presentation = WemErrorPresentation.fromException(error);
       expect(presentation.message, 'Request failed');
     });
