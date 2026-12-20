@@ -29,6 +29,8 @@ class LlmAgentTest {
     private final List<String> toolCalls = new ArrayList<>();
     private final List<Map<String, Object>> toolConfigs = new ArrayList<>();
     private final List<String> operationDispatches = new ArrayList<>();
+    private final java.util.Set<ServiceHandler.OperationKey> supportedOperations =
+            java.util.Set.of(new ServiceHandler.OperationKey("search", "1"));
 
     @SuppressWarnings("unchecked")
     private final LlmAgentInvoker.Transport fake = (url, headers, body, timeout) -> {
@@ -130,6 +132,7 @@ class LlmAgentTest {
                         toolConfigs.add(config);
                         return Map.of("temp", 21);
                     }
+                    @Override public java.util.Set<ServiceHandler.OperationKey> operations() { return supportedOperations; }
                     @Override public Map<String, Object> callOperation(String operationId, String operationVersion,
                             Map<String, Object> config, Map<String, Object> in) {
                         operationDispatches.add(operationId + "@" + operationVersion);
