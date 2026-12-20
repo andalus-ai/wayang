@@ -38,6 +38,7 @@ Rules for contributors: a definition means the same across Studio product modes 
 - Keep error identity, HTTP status, category, severity, retry guidance, localization keys and presentation separate.
 - Do not expose stack traces, SQL, secrets, tokens, internal hostnames/paths or sensitive workflow payloads in user-facing errors.
 - In Studio forms, map server field errors only through explicit field-name aliases. Do not attach nested/unknown server fields to a similarly named input; keep unmatched failures visible in the general form error.
+- Configuration forms with multiple inputs must map each server field through explicit aliases and keep unmatched server errors visible as form-level feedback. Do not overload one field's inline error slot with unrelated server failures.
 - Retry metadata is advisory; Gamelan/Andalus/connectors retain ownership of actual execution retries.
 
 
