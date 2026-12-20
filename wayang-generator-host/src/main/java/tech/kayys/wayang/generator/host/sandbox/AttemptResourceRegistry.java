@@ -117,12 +117,13 @@ public final class AttemptResourceRegistry implements AutoCloseable {
         }
         Path stagingRoot = entry.workspace.rootForHostInspection();
         entry.leased = true;
+        LeaseGuard guard = new LeaseGuard();
         List<PackageResource> resources = new ArrayList<>();
         for (int i = 0; i < entry.snapshots.size(); i++) {
             VerifiedPackageSnapshot snapshot = entry.snapshots.get(i);
-            resources.add(new PackageResource(entry.digests.get(i), snapshot.sizeBytes(), snapshot));
+            resources.add(new PackageResource(entry.digests.get(i), snapshot.sizeBytes(), snapshot, guard));
         }
-        return new AttemptResourceLease(this, attemptId, List.copyOf(resources), stagingRoot);
+        return new AttemptResourceLease(this, attemptId, List.copyOf(resources), stagingRoot, guard);
     }
 
     /**
@@ -232,19 +233,22 @@ public final class AttemptResourceRegistry implements AutoCloseable {
         private final String sha256;
         private final long sizeBytes;
         private final VerifiedPackageSnapshot snapshot;
+        private final LeaseGuard guard;
 
-        private PackageResource(String sha256, long sizeBytes, VerifiedPackageSnapshot snapshot) {
+        private PackageResource(String sha256, long sizeBytes, VerifiedPackageSnapshot snapshot,
+                                LeaseGuard guard) {
             this.sha256 = sha256;
             this.sizeBytes = sizeBytes;
             this.snapshot = snapshot;
+            this.guard = guard;
         }
 
-        public String sha256() { return sha256; }
-        public long sizeBytes() { return sizeBytes; }
+        public String sha256() { guard.requireOpen(); return sha256; }
+        public long sizeBytes() { guard.requireOpen(); return sizeBytes; }
 
-        /** Opens the verified snapshot once. The trusted launcher must close the stream. */
+        /** Opens the verified snapshot once. The trusted launcher must close the stream before lease release. */
         public InputStream openStream() throws IOException {
-            return snapshot.openStream();
+            return guard.open(snapshot);
         }
     }
 
@@ -257,14 +261,16 @@ public final class AttemptResourceRegistry implements AutoCloseable {
         private final UUID attemptId;
         private final List<PackageResource> packages;
         private final Path stagingDirectory;
-        private boolean closed;
+        private final LeaseGuard guard;
 
         private AttemptResourceLease(AttemptResourceRegistry owner, UUID attemptId,
-                                     List<PackageResource> packages, Path stagingDirectory) {
+                                     List<PackageResource> packages, Path stagingDirectory,
+                                     LeaseGuard guard) {
             this.owner = owner;
             this.attemptId = attemptId;
             this.packages = packages;
             this.stagingDirectory = stagingDirectory;
+            this.guard = guard;
         }
 
         public UUID attemptId() { ensureOpen(); return attemptId; }
@@ -273,15 +279,60 @@ public final class AttemptResourceRegistry implements AutoCloseable {
         public Path stagingDirectory() { ensureOpen(); return stagingDirectory; }
 
         private void ensureOpen() {
-            if (closed) throw new IllegalStateException("Attempt resource lease is closed");
+            guard.requireOpen();
         }
 
         @Override
         public void close() throws IOException {
-            if (!closed) {
-                owner.release(attemptId);
-                closed = true;
+            guard.release(() -> owner.release(attemptId));
+        }
+    }
+
+    @FunctionalInterface
+    private interface ReleaseAction {
+        void release() throws IOException;
+    }
+
+    /** Shared guard prevents retained package handles or open streams outliving the lease. */
+    private static final class LeaseGuard {
+        private boolean closed;
+        private int openStreams;
+
+        private synchronized void requireOpen() {
+            if (closed) throw new IllegalStateException("Attempt resource lease is closed");
+        }
+
+        private synchronized InputStream open(VerifiedPackageSnapshot snapshot) throws IOException {
+            if (closed) throw new IOException("Attempt resource lease is closed");
+            InputStream input = snapshot.openStream();
+            openStreams++;
+            return new java.io.FilterInputStream(input) {
+                private boolean streamClosed;
+
+                @Override
+                public void close() throws IOException {
+                    if (streamClosed) return;
+                    streamClosed = true;
+                    try {
+                        super.close();
+                    } finally {
+                        streamClosed();
+                    }
+                }
+            };
+        }
+
+        private synchronized void streamClosed() {
+            if (openStreams > 0) openStreams--;
+        }
+
+        private synchronized void release(ReleaseAction action) throws IOException {
+            if (closed) return;
+            if (openStreams != 0) {
+                throw new IOException("Cannot release attempt lease while package streams remain open");
             }
+            action.release();
+            closed = true;
         }
     }
 }
