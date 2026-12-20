@@ -67,7 +67,7 @@ public final class PodmanRuntimePreflight {
 
     private static long effectiveUid() throws IOException {
         try {
-            Object uid = Files.getAttribute(DEFAULT_PROC_SELF, "unix:uid", LinkOption.NOFOLLOW_LINKS);
+            Object uid = Files.getAttribute(DEFAULT_PROC_SELF, "unix:uid");
             if (uid instanceof Number number) return number.longValue();
             throw new IOException("Unable to determine the current Linux UID");
         } catch (UnsupportedOperationException | IllegalArgumentException failure) {
