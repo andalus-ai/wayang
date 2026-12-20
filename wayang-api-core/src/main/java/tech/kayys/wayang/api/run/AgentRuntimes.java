@@ -23,10 +23,17 @@ public final class AgentRuntimes {
      */
     public static Optional<AgentRuntime> select(String kind, Map<String, ServiceHandler.Connector> connectors, SecretResolver secrets,
             ConfigResolver config, Function<String, String> env) {
+        return select(kind, connectors, secrets, config, env, null);
+    }
+
+    /** Selects the reference runtime with the host's live tool authorization boundary. */
+    public static Optional<AgentRuntime> select(String kind, Map<String, ServiceHandler.Connector> connectors, SecretResolver secrets,
+            ConfigResolver config, Function<String, String> env,
+            tech.kayys.wayang.agent.AgentToolInvocationAuthorizer authorizer) {
         String k = kind == null || kind.isBlank() ? "none" : kind.strip();
         return switch (k) {
             case "none" -> Optional.empty();
-            case "llm" -> Optional.of(new LlmAgentRuntime(connectors, secrets, config, env));
+            case "llm" -> Optional.of(new LlmAgentRuntime(connectors, secrets, config, env, authorizer));
             default -> throw new IllegalStateException("wayang.agents must be none or llm, not '" + k + "'");
         };
     }

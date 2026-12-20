@@ -31,6 +31,16 @@ Rules for contributors: a definition means the same across Studio product modes 
 - Runtime execution must continue safely if Wayang Console is unavailable. Management is optional and must not become an execution dependency.
 - Keep management protocol contracts independent from Console server implementation details.
 
+## Wayang Error Management (WEM)
+
+- Treat `contracts/errors/registry.json` as the canonical source for core error IDs; never hand-allocate or reuse a `WYG` code.
+- Preserve the legacy API `{code,message,details}` contract unless an additive/versioned transport change is explicitly approved and contract-tested.
+- Keep error identity, HTTP status, category, severity, retry guidance, localization keys and presentation separate.
+- Do not expose stack traces, SQL, secrets, tokens, internal hostnames/paths or sensitive workflow payloads in user-facing errors.
+- In Studio forms, map server field errors only through explicit field-name aliases. Do not attach nested/unknown server fields to a similarly named input; keep unmatched failures visible in the general form error.
+- Retry metadata is advisory; Gamelan/Andalus/connectors retain ownership of actual execution retries.
+
+
 ## Implementation workflow
 
 1. Inspect the relevant module, tests, Maven POMs, and existing documentation before editing.
@@ -209,6 +219,7 @@ Required invariants:
 - Skills provide reusable instructions and capability requirements; the project author explicitly binds required tools and connection references. Skills never contain credential values or grant permissions by themselves.
 - The model sees only the agent's explicitly allowed tool names, descriptions and schemas. Agent definition publication must call the publish-time operation/connection binding check before creating an immutable version; the REST host supplies the enabled operation catalog and live project-connection resolver, while unconfigured embedded deployments fail closed for OAuth-backed or explicitly-bound tools.
 - Publish-time validation is not invocation authorization. Both the direct LLM tool loop and approved-action path must pass through `AgentToolInvocationAuthorizer` before connector execution. OAuth-backed tools without explicit bindings, and bound tools without a configured authorizer plus trusted tenant/project context, fail closed. Resolve OAuth tokens only from the connection id returned by that authorizer; never trust an authored `accessToken` reference for a bound OAuth tool. The REST host still must wire a live descriptor/connection/policy implementation and trusted project context before these tools can execute.
+- Project ownership is trusted only when captured from the stored AGENT definition (`studio.projectId`) in the tenant's per-run registry snapshot. The direct path may receive it only for a registry-resolved agent; inline workflow agent maps receive no project context. Approved actions must derive the declaring agent from the stored approval declaration and resolve its project through that same trusted map. Never authorize from `wayang.project` in workflow variables, node config, model arguments or pending-call payloads.
 - Resolve secret/config references at invocation or deployment time. Never package secret values or place them in prompts, skill documents, release archives or logs.
 - A release must pin selected skills, tool bindings, connector operation/schema versions and transitive runtime dependencies by immutable version/digest. Generated runtimes include only the selected capability closure and do not depend on Studio or marketplace availability.
 - Keep the current implementation/target gap honest: registered connector-type catalog, agent/skill tool definitions, skill expansion and release carrying AGENT/SKILL definitions exist; connected-account operation discovery, operation-level lock resolution and minimal connector dependency pruning remain planned until tested.
@@ -648,6 +659,15 @@ Preserve the audited boundaries:
 - Contract changes require schema/compatibility fixtures, backend and frontend parser tests, sanitization/security tests, documentation and roadmap updates. Do not claim WEM is implemented merely because this policy or a type exists.
 
 
+## Generator host cancellation integration (WPF-004E6G)
+
+- Host cancellation is an explicit, thread-safe, non-blocking `CancellationSignal`; never depend on interrupting an arbitrary protocol `InputStream` to cancel a worker.
+- The coordinator polls cancellation while awaiting each framed protocol read. Polling is bounded (25 ms maximum observation interval) and remains inside the overall attempt deadline.
+- On cancellation, stop waiting for the current read, send a correlated bounded CANCEL request, then use the sandbox cancellation controller's cooperative → graceful termination → whole-sandbox kill escalation.
+- A Java future cancellation or worker CANCEL acknowledgement is not proof of process termination. Only the sandbox adapter's termination observation or synchronous whole-sandbox kill contract is authoritative.
+- Discard staging on every cancelled attempt and close the output receiver. If termination or staging cleanup cannot be confirmed, surface the cleanup failure and quarantine the workspace; never return output receipts.
+- Cancellation is observed at protocol-frame boundaries. A currently executing bounded host-side sink operation is not forcibly interrupted; keep receiver/sink operations bounded and do not claim arbitrary callback preemption.
+- The no-signal overload remains source-compatible and delegates to a never-cancelled signal. Provider execution remains disabled until a real OS/container backend and adversarial lifecycle tests exist.
 ## Wayang Error Management registry rules
 
 - The canonical WEM registry is `contracts/errors/registry.json`; its contract is `contracts/errors/schema/error-registry.schema.json`.
@@ -657,3 +677,85 @@ Preserve the audited boundaries:
 - Run `python3 tools/wem/validate_registry.py` after registry edits. The validator is dependency-free and rejects duplicate JSON keys, invalid identifiers, undeclared domains, duplicate localization keys, malformed metadata and invalid deprecation replacements.
 - A registry entry's default HTTP status is transport guidance only. It does not make HTTP status the canonical error identity or authorize retries.
 - Extension publishers must not allocate `WYG` identifiers. Their namespace and ownership contract is separate from this core registry.
+
+
+## Immutable agent definition recovery
+
+- Wayang owns the authoring, publication, tenant scoping, retention and revocation policy for Wayang-authored agent definitions. Andalus Runtime consumes a host-resolved immutable revision; do not create a competing Runtime definition repository.
+- During recovery, resolve the exact `(tenantId, DefinitionKind.AGENT, definitionId, publishedVersion)` coordinate with `DefinitionStore.getVersion`. Never use `getLatest`, a mutable draft revision, a generated ResourceId, or a display version as a recovery fallback.
+- Bind the host namespace, tenant, kind, ID, published version, canonical document SHA-256 and mapper compatibility version into the continuation identity. Canonicalize JSON deterministically; never hash `Map.toString()` or depend on insertion order.
+- A stored tenant ID is not authorization. Re-check current tenant access, execution permissions and revocation policy before model/tool execution. Missing, revoked, incompatible or digest-mismatched revisions fail closed.
+- Keep provider/model configuration and tool implementation/schema revision pinning separate from agent-definition history. A definition-only resolver does not make durable continuation safe or complete.
+- Update [Agent definition revision resolution](docs/architecture/AGENT-DEFINITION-REVISION-RESOLUTION.md) and the roadmap whenever this contract or its verification status changes.
+## WEM generated catalog rules
+
+- Treat `contracts/errors/registry.json` as the sole source of truth for registered WEM definitions.
+- Regenerate Java and Flutter catalogs with `python3 tools/wem/generate_catalogs.py`; never edit generated files by hand.
+- Run `python3 tools/wem/validate_registry.py` and `python3 tools/wem/generate_catalogs.py --check` before submitting WEM changes.
+- The generated catalogs are metadata projections, not permission to change transport contracts or retry ownership. HTTP defaults remain transport guidance; Gamelan/Andalus/connector owners decide retry execution.
+- Keep generated Java and Dart output deterministic and committed. A registry change without regenerated artifacts must fail CI.
+
+
+## Linux generator sandbox backend
+- The first production backend direction is rootless Podman on Linux with cgroup v2; follow `docs/architecture/GENERATOR-LINUX-SANDBOX-BACKEND.md`.
+- `PodmanRuntimePreflight` is a prerequisite check only. It does not prove Podman rootless configuration, cgroup delegation, container isolation, or an effective security policy. Never treat preflight success as launch authorization or isolation attestation.
+- Keep provider execution disabled until the concrete launcher, host-owned package/staging resource binding, whole-container lifecycle, and real-backend adversarial suite are implemented and verified.
+- Never use mutable image tags, privileged containers, host namespaces/devices/sockets, inherited credentials, or fallback to an ordinary process. Enforce network denial, read-only root and package mounts, dedicated staging, cgroup resource limits, bounded streams, and synchronous whole-container kill.
+- Sandbox launch requests and worker payloads must not contain host paths, arbitrary commands, environment maps, credentials, or secret values. Resolve host resources through private attempt-scoped host registries only.
+
+
+### Attempt-scoped generator resources (WPF-004H2)
+- Bind each generation attempt UUID to host-verified package receipts/snapshots and exactly one private staging workspace through `AttemptResourceRegistry`.
+- Acquire resources only through an exclusive host-side lease; package digest order must exactly match the registered attempt. Never resolve resources from worker-supplied paths or arbitrary package locations.
+- Expose package bytes through one-shot streams and staging paths only to the trusted sandbox adapter. Never serialize host paths into `SandboxLaunchRequest`, protocol payloads, provider configuration, logs or diagnostics.
+- Release the lease only after the adapter has stopped using package streams and mounts. Call `closeAttempt` only after sandbox termination is confirmed.
+- If registration or teardown cleanup fails, retain the attempt as quarantined; do not reuse it or silently ignore cleanup errors. A Java lease release is not proof of process/container termination.
+- Keep the registry host-local and in-memory. It is not a distributed resource registry, durable recovery mechanism, or OS isolation boundary.
+
+
+## Generator sandbox policy and attestation contract
+- SandboxPolicy must express a finite writable-storage ceiling in addition to CPU, memory, process, descriptor, wall-clock and protocol limits. Its canonical SHA-256 must cover every policy field; do not omit newly added controls from the digest.
+- IsolationAttestation must carry runtime-derived identity and effective resource ceilings (including the immutable worker image digest and runtime container identity). requireSatisfies rejects absent or weaker evidence; compatibility constructors may preserve source compatibility but must never turn unknown evidence into authorization.
+- A launcher must not copy requested values into an attestation and call that proof. Obtain effective values from the configured runtime and fail closed when a value cannot be inspected or independently established.
+- Contract tests are not container tests. Do not enable provider execution until a real backend verifies the attested controls and the Linux adversarial suite passes.
+### Flutter WEM parser rules
+
+- Keep `WayangApiException` source-compatible: preserve its existing positional constructor, legacy fields, predicates and helpers when adding structured metadata.
+- Parse legacy `{code,message,details}` and structured WEM/Problem Details payloads additively. Unknown codes and malformed bodies must not crash error handling.
+- Use the generated Dart catalog only as metadata enrichment; never infer an HTTP response status or automatic retry from catalog defaults.
+- Bound and validate server-provided field diagnostics and correlation metadata. Do not treat message keys as localized display strings; localization belongs to the presentation layer.
+- Add Flutter tests for legacy, structured, unknown-code and malformed-payload behavior whenever parser semantics change.
+
+
+### Flutter WEM presentation rules
+
+- Keep the API parser transport-focused. Use `WemErrorPresentation` or an equivalent view model for locale-aware display; do not add widget dependencies to the API client.
+- Resolve registry message keys through the application's active localization callback. Never display an untranslated message key.
+- Preserve legacy server messages as a compatibility fallback until server-side message-key coverage and localization are deployed together.
+- For missing field-message translations, use safe generic field copy; do not display arbitrary raw field payloads.
+- Keep retryability advisory. Presentation must not trigger retries or change Gamelan/Andalus/connector execution ownership.
+- Do not expose trace details or Error Inspector data beyond the current user's authorization. A trace/correlation reference is not a permission grant.
+
+
+- Runtime tool authorization requests must carry the authenticated run actor identity. The reference engine passes the authenticated `userId` through immutable per-run host context to both direct agent invocation and approved-action execution. It is never inserted into workflow variables, node configuration, pending-call payloads, or model-visible inputs. Missing actor identity fails closed. Embedded deployments that inject an invocation authorizer must provide an equivalent trusted identity source; never trust caller-controlled workflow input for actor identity.
+
+
+- REST-hosted bound agent tools must use `RestAgentToolInvocationAuthorizer` on every invocation. It resolves exact operation versions and live project OAuth connections, verifies provider/scopes, and delegates actor permissions to `AgentToolOperationPolicy`. Missing/ambiguous policy providers deny by default. Never interpret descriptor `access` or `requiredScopes` as authorization grants; never expose token values to the authorizer. The `humanApproved` flag is not proof of consent. Remote Gamelan workers require their own equivalent enforcement before enabling bound tools there.
+
+- Do not treat a successful descriptor authorization as proof that the connector executed the bound operation/version. `ToolOperationDescriptor` is metadata today; generic connector dispatch still needs an exact operation executor/binding that cannot be overridden by authored config. Keep this as a production blocker until separately implemented and tested.
+
+- Bound agent tools must execute only through `ServiceHandler.OperationConnector`. The connector declares its exact supported `OperationKey(operationId, operationVersion)` values; direct and approved-action paths check exact membership and dispatch the identity out-of-band. Generic `Connector.call(config, inputs)` is never a fallback for a bound tool. Remove binding metadata and top-level operation selector fields from connector config before dispatch. Implementations must not re-read operation identity from mutable config or model arguments.
+
+
+### Version-pinned built-in Gmail operations
+
+- The built-in Gmail connector is registered as an operation-aware connector for bound agent tools. Its exact supported identities are `search@1.0.0`, `read@1.0.0`, and `send@1.0.0`.
+- Gmail descriptors are included in REST publication and live-authorization catalogs. Read operations require the Gmail readonly OAuth scope; send requires Gmail send scope.
+- Bound calls use `callOperation`; the connector discards the authored legacy `operation` selector and uses only the id/version supplied by the immutable binding.
+- Ordinary unbound workflow connector calls remain backward compatible. Do not add descriptors without matching executable identities and dispatch tests.
+### WEM Studio adoption rules
+
+- Migrate existing operation-error surfaces incrementally through `WemErrorPresentation`; preserve their current inline/snackbar/dialog interaction unless a separate UX change is explicitly planned.
+- For non-WEM exceptions, preserve the existing safe fallback formatter.
+- Include details, hints and trace/correlation references only through the presentation model's bounded/sanitized fields. Do not append raw exception stack traces or arbitrary response bodies.
+- Keep locale resolution injectable until the Studio localization provider is established; do not invent a parallel localization system.

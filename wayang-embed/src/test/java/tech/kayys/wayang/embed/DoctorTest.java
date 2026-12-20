@@ -26,6 +26,22 @@ class DoctorTest {
 
     @SuppressWarnings("unchecked")
     private static ReleaseBundle bundle(Map<String, Object> telegramConfig) {
+        Map<String, Object> trig = new LinkedHashMap<>();
+        trig.put("id", "chat");
+        trig.put("kind", "POLL");
+        trig.put("processId", "hello");
+        trig.put("enabled", true);
+        Map<String, Object> cfg = new LinkedHashMap<>(Map.of("source", "telegram", "botToken", "${secret:TELEGRAM_TOKEN}"));
+        cfg.putAll(telegramConfig);
+        trig.put("config", cfg);
+        return bundleWith(trig);
+    }
+
+    private static ReleaseBundle bundleWith(Map<String, Object> trig) {
+        return bundleWith(List.of(trig));
+    }
+
+    private static ReleaseBundle bundleWith(List<Map<String, Object>> trigs) {
         Map<String, Object> b = (Map<String, Object>) Json.read(EmbedTest.bundle(true, SECRETS));
         List<Object> defs = new ArrayList<>((List<Object>) b.get("definitions"));
         Map<String, Object> agent = new LinkedHashMap<>();
@@ -38,15 +54,7 @@ class DoctorTest {
         agent.put("timeoutSeconds", 30);
         defs.add(Map.of("kind", "AGENT", "id", "replier", "publishedVersion", 1, "document", agent));
         b.put("definitions", defs);
-        Map<String, Object> trig = new LinkedHashMap<>();
-        trig.put("id", "chat");
-        trig.put("kind", "POLL");
-        trig.put("processId", "hello");
-        trig.put("enabled", true);
-        Map<String, Object> cfg = new LinkedHashMap<>(Map.of("source", "telegram", "botToken", "${secret:TELEGRAM_TOKEN}"));
-        cfg.putAll(telegramConfig);
-        trig.put("config", cfg);
-        b.put("triggers", List.of(trig));
+        b.put("triggers", trigs);
         return ReleaseBundle.parse(Json.write(b));
     }
 
@@ -114,6 +122,58 @@ class DoctorTest {
             assertFalse(text.contains(secret), "no secret value in the report");
         }
         assertTrue(text.contains("problem(s) to fix"));
+    }
+
+    @Test
+    void aWhatsappTriggerWithoutAllowedNumbersIsAFailureAndTheChatWarningsApplyToIt() {
+        Map<String, Object> trig = new LinkedHashMap<>();
+        trig.put("id", "wa");
+        trig.put("kind", "WEBHOOK");
+        trig.put("processId", "hello");
+        trig.put("enabled", true);
+        trig.put("config", new LinkedHashMap<>(Map.of("auth", "whatsapp", "appSecret", "${secret:WA_APP}", "verifyToken", "${secret:WA_VERIFY}")));
+        var f = doctor(bundleWith(trig), Map.of("WAYANG_API_KEY", "k", "WAYANG_STATE_DIR", System.getProperty("java.io.tmpdir")), false);
+        String text = Doctor.text(f);
+        assertTrue(has(f, Doctor.Level.FAIL, "trigger:wa"), "no allowedNumbers: " + text);
+        assertTrue(f.stream().filter(x -> x.id().equals("trigger:wa") && x.level() == Doctor.Level.WARN).count() == 2, "no rate limit, no approvals: " + text);
+        @SuppressWarnings("unchecked")
+        var cfg = (Map<String, Object>) trig.get("config");
+        cfg.put("allowedNumbers", List.of("628123456789"));
+        cfg.put("approvals", true);
+        cfg.put("rateLimit", Map.of("perHour", 60));
+        var ok = doctor(bundleWith(trig), Map.of("WAYANG_API_KEY", "k", "WAYANG_STATE_DIR", System.getProperty("java.io.tmpdir")), false);
+        assertFalse(ok.stream().anyMatch(x -> x.id().equals("trigger:wa") && x.level() != Doctor.Level.OK), Doctor.text(ok));
+    }
+
+    private static Map<String, Object> mailTrigger(String id, String process, Map<String, Object> extra) {
+        Map<String, Object> t = new LinkedHashMap<>();
+        t.put("id", id);
+        t.put("kind", "POLL");
+        t.put("processId", process);
+        t.put("enabled", true);
+        Map<String, Object> cfg = new LinkedHashMap<>(Map.of("source", "telegram", "botToken", "${secret:TELEGRAM_TOKEN}", "allowedChatIds", List.of(1),
+                "rateLimit", Map.of("perHour", 60)));
+        cfg.putAll(extra);
+        t.put("config", cfg);
+        return t;
+    }
+
+    @Test
+    void anApproverTriggerMustNameAnotherTriggerOfTheSameRelease() {
+        var env = Map.of("WAYANG_API_KEY", "k", "WAYANG_STATE_DIR", System.getProperty("java.io.tmpdir"));
+        var inbox = mailTrigger("mail", "hello", Map.of("source", "gmail", "accessToken", "${secret:oauth.google}", "allowedSenders", List.of("a@b.co")));
+        var missing = doctor(bundleWith(List.of(inbox, mailTrigger("owner", "hello", Map.of("approvals", true, "approvalsFor", "nope")))), env, false);
+        assertTrue(missing.stream().anyMatch(x -> x.id().equals("trigger:owner") && x.level() == Doctor.Level.FAIL && x.message().contains("not a trigger of this release")),
+                Doctor.text(missing));
+        var other = doctor(bundleWith(List.of(inbox, mailTrigger("owner", "simple", Map.of("approvals", true, "approvalsFor", "mail")))), env, false);
+        assertTrue(other.stream().anyMatch(x -> x.id().equals("trigger:owner") && x.level() == Doctor.Level.FAIL && x.message().contains("different process")),
+                Doctor.text(other));
+        var ok = doctor(bundleWith(List.of(inbox, mailTrigger("owner", "hello", Map.of("approvals", true, "approvalsFor", "mail")))), env, false);
+        assertFalse(ok.stream().anyMatch(x -> x.id().equals("trigger:owner") && x.level() == Doctor.Level.FAIL), Doctor.text(ok));
+        assertFalse(ok.stream().anyMatch(x -> x.id().equals("trigger:mail") && x.message().contains("no chat trigger has approvalsFor")), Doctor.text(ok));
+        var alone = doctor(bundleWith(List.of(inbox)), env, false);
+        assertTrue(alone.stream().anyMatch(x -> x.id().equals("trigger:mail") && x.level() == Doctor.Level.WARN && x.message().contains("no chat trigger has approvalsFor")),
+                "a mail trigger with approval tasks and no approver waits for the HTTP API: " + Doctor.text(alone));
     }
 
     @Test

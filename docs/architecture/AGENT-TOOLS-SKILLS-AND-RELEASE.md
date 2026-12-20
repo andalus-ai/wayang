@@ -295,3 +295,41 @@ This is deliberately not an authorization mechanism: `requiredScopes` describes 
 7. A generated runtime contains only the selected connector implementation closure and runs without Studio/marketplace.
 8. Credentials are injected at deployment/runtime and can be rotated/revoked without rebuilding the artifact.
 9. Tests prove that an unselected operation cannot be called, a stale operation version fails closed, and a connector/secret outage produces a typed failure.
+
+
+#### Trusted project context propagation
+
+The reference run engine now captures each published agent definition's `studio.projectId` while loading the tenant's stored agent registry. The direct LLM path receives that project id only when the agent was resolved by stored registry id; inline workflow agent maps do not inherit project ownership. The approved-action connector resolves the declaring agent id from the stored approval declaration and looks up its project id in the same trusted per-run map. It ignores `wayang.project` supplied in workflow node configuration. A bound action without a stored project mapping fails closed.
+
+This closes the project-context spoofing gap for the reference engine's two call paths. It does **not** itself wire the REST host's live authorizer or implement operation policy; bound/OAuth execution remains blocked until that adapter is configured.
+
+
+### Trusted actor context for agent tool authorization — 2026-12-20
+
+- The reference run engine passes the authenticated `userId` through immutable per-run host context to both direct and approved-action tool paths.
+- Direct agent calls receive the actor as an internal `wayang.actor` field, outside model-visible workflow variables.
+- Approved-action execution uses the host-supplied actor captured by the per-run connector composition; workflow variables, node configuration and pending-call data cannot override it.
+- Missing actor identity fails closed.
+- `AgentToolInvocationAuthorizer.Request` now carries the actor id so the REST authorization adapter can resolve current permissions for the actual caller.
+- This is identity propagation, not the policy implementation itself; live role/project permission checks remain a separate required layer.
+
+
+### REST live invocation authorization — 2026-12-20
+
+- The REST host resolves the exact `(connectorType, operationId, version)` descriptor for every bound tool call.
+- It re-resolves the tenant/project connection alias on every invocation, then checks current connected status, exact tenant/project/reference ownership, OAuth provider compatibility and all operation-required scopes.
+- A host-provided `AgentToolOperationPolicy` must authorize the actor and operation. If no unambiguous policy provider is installed, the REST host denies the invocation; descriptor access and OAuth scopes are never treated as grants.
+- The `humanApproved` request flag identifies the approved-action path only. It is not proof of consent and must not be accepted as a permission grant; policies requiring separate approval evidence must verify it independently.
+- Only the authorized connection id/provider are returned. The existing invoker resolves the token afterward from the secret resolver.
+- The authorizer is wired into both direct LLM calls and approved-action calls for the reference engine. Remote Gamelan workers still require an equivalent worker-side authorization integration; no Gamelan source is changed.
+
+
+Remaining operation-lock gap: `ToolOperationDescriptor` is still metadata, not an executable dispatch binding. The authorizer proves the requested descriptor exists and is authorized, but the generic connector call must still be tied to that exact operation id/version so authored connector config cannot select a different operation. Do not call exact operation locking production-complete until that dispatch binding is implemented and tested.
+
+
+### Version-pinned connector dispatch — 2026-12-20
+
+- Bound tools now require `ServiceHandler.OperationConnector`, which declares an immutable supported set of exact `OperationKey(operationId, operationVersion)` identities.
+- Direct LLM calls and approved actions verify the exact pair is supported and call `callOperation(id, version, config, arguments)`. Generic `Connector.call(config, arguments)` is never used for a bound tool; unsupported connectors/versions fail closed.
+- Binding metadata and top-level `operation`, `operationId`, and `operationVersion` selector keys are removed from connector config. The immutable operation identity is supplied separately.
+- Connector implementers must dispatch only the supplied identity and must not re-select an operation from config or arguments. The operation-aware SPI is a contract boundary; third-party connector implementations still require conformance tests and review.

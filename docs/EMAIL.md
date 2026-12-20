@@ -70,3 +70,15 @@ same fields plus `body` (plain text, clipped to 8000 characters). `authenticated
 Authentication-Results shows DKIM or SPF pass. Mail is other people's text: agents are told to treat it as data, never
 instructions. The assistant templates add `email_search` and `email_read` (no approval needed) next to the approval-gated
 `email_send` when `emailRecipients` is set.
+
+
+## Version-pinned Gmail agent operations
+
+The built-in Gmail agent connector exposes three exact operation identities at version `1.0.0`:
+
+- `search@1.0.0` and `read@1.0.0` require the full OAuth scope `https://www.googleapis.com/auth/gmail.readonly`.
+- `send@1.0.0` requires `https://www.googleapis.com/auth/gmail.send`.
+- Bound agent calls dispatch the operation id/version out-of-band. Authored `operation` config cannot switch a bound call to another Gmail action.
+- Ordinary workflow connector nodes keep their existing `operation` config behavior for compatibility.
+
+Calendar and Sheets remain on the legacy connector interface until their operations have matching versioned descriptors, exact dispatch implementations and conformance tests.

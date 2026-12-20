@@ -804,6 +804,15 @@ The adapter's generic `CORE` and `SYST` identities are a compatibility bridge, n
 **Next:** establish the canonical registry/schema and validation rules, then add transport projections without changing legacy output by default.
 
 
+### WPF-004E6G — Active coordinator cancellation integration
+
+- Added a thread-safe `CancellationSignal` contract and a source-compatible coordinator overload accepting the signal and bounded cancellation policy.
+- Coordinator protocol reads now poll cancellation while awaiting a frame instead of relying on thread interruption to unblock an arbitrary stream.
+- Cancellation stops the pending read wait, sends a correlated CANCEL frame, and escalates through cooperative wait, graceful termination request and whole-sandbox kill.
+- Cancelled attempts close the output receiver and discard staging; failures to confirm termination or cleanup are surfaced for quarantine. No receipts are returned.
+- Added a blocked-read cancellation test asserting CANCEL correlation, forced whole-sandbox kill and staging cleanup.
+- Cancellation is observed at protocol-frame boundaries; an already-running host-side sink callback is not preempted. Keep such operations bounded.
+- No local Maven result or CI success is claimed. Production process/container integration and adversarial backend race tests remain open; provider execution remains disabled.
 ### WEM canonical registry — 2026-12-20
 
 **Status: registry v1, schema, dependency-free validator and CI hook committed.**
@@ -816,6 +825,12 @@ The adapter's generic `CORE` and `SYST` identities are a compatibility bridge, n
 
 The validator is designed to enforce structural and cross-field invariants; it does not infer historical immutability from Git history. Meaning changes remain prohibited by registry governance and review: allocate a new code instead. Java/Dart generation, localization resource generation, and runtime registry consumption are not implemented yet. CI has been updated but has not run in this environment; no validator or build pass is claimed until Actions executes.
 
+
+## Immutable Wayang agent definition revisions
+
+The first host-side revision-resolution slice is implemented in `wayang-adapter-andalus`: it captures published tenant-scoped AGENT revisions, resolves exact versions (never latest), verifies a canonical JSON SHA-256 digest and mapper compatibility, and maps through the existing AgentSpec pipeline. See [Agent definition revision resolution](architecture/AGENT-DEFINITION-REVISION-RESOLUTION.md).
+
+**Verification boundary:** resolver tests are added but CI execution is pending. This does not yet persist the reference in Andalus continuation snapshots, enforce host authorization/revocation, pin provider/model or tool revisions, or wire recovery into `AgentExecutionService.resume`. Durable agent continuation remains incomplete.
 ### Agent Builder — per-invocation tool authorization
 
 The direct LLM tool loop and the approved-action connector path now expose and enforce a fail-closed `AgentToolInvocationAuthorizer` boundary. OAuth-backed tools without an explicit operation/connection binding are refused. Explicitly-bound tools are refused unless the authorizer is installed and trusted tenant/project context is present. For authorized OAuth calls, the runtime resolves the access token using the connection id returned by the authorizer rather than the tool-authored token reference.
@@ -828,3 +843,133 @@ The direct LLM tool loop and the approved-action connector path now expose and e
 - [ ] Wire the REST runtime to a live operation catalog, project-connection resolver and explicit access policy.
 - [ ] Propagate trusted agent project ownership to direct and approved-action invocations; never accept it from model arguments or pending-call payloads.
 - [ ] Add integration tests for operation-version mismatch, deleted/revoked connection, provider mismatch, insufficient scopes, policy denial, and connection rebinding between calls.
+### WEM generated catalog increment — 2026-12-20
+
+**Status: deterministic generator and drift-check integration committed; execution evidence pending.**
+
+- Added `tools/wem/generate_catalogs.py`, which validates the canonical registry before rendering sorted Java and Dart catalog projections.
+- Added generated `WemErrorCatalog.java` in `wayang-api-core` and `wem_error_catalog.g.dart` in Flutter Studio. Both expose the registered code metadata without changing the existing transport contracts.
+- Updated `LegacyApiExceptionAdapter` to retain its exhaustive legacy-code selection while sourcing category, severity, retryability and message key from the generated Java catalog.
+- Added the generator `--check` drift mode to the Java CI job and documented the no-manual-edits rule in `AGENTS.md`.
+
+The Flutter catalog is not yet consumed by the API parser, and localization resources are not generated. Added Java catalog lookup/immutability tests and standard-library Python renderer tests; CI is configured to run the Python suite, registry validation and drift check. Two local renderer smoke tests passed, but the checked-in Python unittest suite, full generator `--check`, Maven/Flutter tests and Actions have not been executed. Next, integrate the Dart catalog through a compatibility-preserving parser, without changing server response behavior.
+
+
+### WPF-004H1 — Linux sandbox host preflight — 2026-12-20
+
+**Status: prerequisite preflight foundation added; no production launcher or isolation proof.**
+
+- Added `PodmanRuntimePreflight` in `wayang-generator-host`. It fails closed unless the host is Linux, the effective UID is non-root, the configured Podman executable is a regular executable non-symlink file, and the configured cgroup v2 hierarchy exposes `cgroup.controllers`.
+- Added focused tests for the accepted host shape and rejection of non-Linux, root identity, missing cgroup v2, symlinked and non-executable runtime paths.
+- Added [Linux generator sandbox backend](architecture/GENERATOR-LINUX-SANDBOX-BACKEND.md) with the rootless Podman/cgroup-v2 direction, required controls, attestation expectations, resource-binding gap and delivery sequence.
+- Updated repository agent instructions to make the preflight limitation and provider-execution gate explicit.
+
+**Not implemented by this increment:** Podman invocation, worker image pinning, package/staging mount binding, cgroup configuration, network/filesystem isolation, seccomp/LSM enforcement, process-tree termination, stderr redaction, effective isolation attestation, or real-container adversarial tests. A successful preflight is not evidence that Podman is configured securely. Provider execution remains disabled.
+
+**Verification:** tests are authored but no Maven or GitHub Actions result is claimed in this change. WPF-004H2 now provides the host-owned attempt-scoped resolver; see the section below.
+
+
+### WPF-004H2 — Attempt-scoped host resource binding — 2026-12-20
+
+**Status: implemented as an in-process host registry; not yet integrated with a production launcher.**
+
+- Added `AttemptResourceRegistry` in `wayang-generator-host`. It binds a unique attempt UUID to exact verified package receipts/snapshots and one `GenerationStagingWorkspace`.
+- Registration opens package snapshots through `VerifiedPackageStore`, which revalidates stored bytes against the verification receipt. Duplicate package digests and duplicate attempt IDs are rejected.
+- Added an exclusive `AttemptResourceLease`. Acquisition requires the exact ordered digest list registered for that attempt; concurrent/repeated leases fail. The lease exposes one-shot package streams and the staging directory only to trusted host-side adapter code.
+- Host paths are not added to `SandboxLaunchRequest` or worker protocol payloads. No worker-controlled field can choose a filesystem path or package source.
+- Added lifecycle tests for package/staging binding, digest mismatch, duplicate registration and digests, exclusive lease behavior, and cleanup after confirmed teardown.
+- Added [attempt-scoped resource binding](architecture/GENERATOR-ATTEMPT-RESOURCE-BINDING.md) and updated `AGENTS.md`.
+
+**Failure semantics:** registration cleans up partially opened resources; if cleanup is incomplete, the attempt is retained in a quarantined state. Teardown rejects an active lease. Cleanup errors prevent reuse. The caller must release the lease and invoke `closeAttempt` only after the sandbox is confirmed terminated and mounts are detached.
+
+**Not implemented:** Podman invocation, actual read-only package mounts, staging mount setup, network/filesystem isolation, cgroup limits, OS-level process termination, durable recovery, or integration into a production `SandboxLauncher`. The registry is an in-memory host ownership mechanism, not a sandbox or a distributed registry. Provider execution remains disabled.
+
+**Verification:** focused tests are authored; no local Maven build or GitHub Actions result is claimed. Next is WPF-004H3, the concrete rootless Podman launcher, using only these host-owned leases and fixed host configuration.
+
+
+### WPF-004H3A — Sandbox policy and attestation hardening — 2026-12-20
+
+**Status: contract and unit-test increment implemented on the H3 working branch; production launcher remains unimplemented.**
+
+- Added an explicit maxWritableBytes ceiling to SandboxPolicy; the canonical policy digest now includes it. The source-compatible constructor applies a conservative 64 MiB default rather than an unbounded value.
+- Extended IsolationAttestation with runtime container identity, immutable image SHA-256 and effective CPU-time, memory, process, open-file and writable-storage ceilings.
+- Tightened requireSatisfies so missing runtime evidence and any reported ceiling above the requested limit fail closed. The legacy attestation constructor remains source-compatible but intentionally cannot authorize a session because its runtime evidence is unknown.
+- Updated the Linux backend architecture and repository agent rules to distinguish contract evidence from proof of actual Podman enforcement.
+- Added/updated tests for policy digest coverage, missing evidence, malformed image digests and resource ceilings.
+
+**Not implemented:** Podman invocation, runtime inspection, worker image selection/pinning, package/staging mounts, cgroup enforcement, seccomp/LSM verification, bounded process streams, whole-container termination or real-container tests. No Maven/CI result is claimed. Provider execution remains disabled.
+
+**Next:** implement a host-configured Podman command builder and runtime evidence collector; keep launch disabled until evidence is collected from the actual container and all required controls can be verified.
+**Verification:** tests are authored but no Maven or GitHub Actions result is claimed in this change. Next is WPF-004H2, the host-owned attempt-scoped resolver for verified package receipts and staging workspaces; it must not add host paths to worker-controlled protocol data.
+
+### WEM Flutter compatibility parser — 2026-12-20
+
+**Status: additive parser and focused tests committed; Flutter execution evidence pending.**
+
+- Added `WemApiError` / `WemApiFieldError` as a typed Studio-side representation of structured WEM metadata.
+- Extended `WayangApiException` with optional WEM metadata and convenience getters while preserving its existing constructor's positional arguments, legacy fields, status predicates, hints and rendering helpers.
+- The HTTP parser accepts legacy `code/message/details` and RFC 9457-inspired `detail/title` with WEM extensions. It enriches registered codes from the generated Dart catalog when optional metadata is absent.
+- Unknown codes and malformed bodies remain safe parse outcomes; field errors are bounded. HTTP response status remains authoritative and retry metadata remains advisory.
+- Added Flutter tests for legacy compatibility, structured envelopes, catalog enrichment and malformed payloads. Existing Studio CI already runs analyzer and Flutter tests.
+
+No server response format has changed. Localization resolution and UI-specific inline/dialog/inspector presentation remain future work. Flutter analyzer/tests and GitHub Actions have not been executed in this editing environment.
+
+
+### WEM Flutter presentation adapter — 2026-12-20
+
+**Status: locale-resolver seam and UI-neutral presentation model added; Studio-wide localization and widget migration remain pending.**
+
+- Added `WemErrorPresentation`, which converts a typed `WayangApiException` into a safe presentation model without putting Flutter widgets or localization-package dependencies in the API client.
+- Registered top-level and field-level message keys are resolved through an injected locale callback. The legacy server message remains the compatibility fallback; an untranslated field key is replaced with a generic validation sentence rather than shown to the user.
+- The model exposes severity, advisory retryability, immutable field diagnostics, legacy detail lines, recovery hint and trace/correlation reference for the existing UI to place in inline feedback, snackbars or dialogs.
+- Repository inspection found no configured `gen-l10n` resources or localization setup. This increment therefore adds an integration seam, not a new localization framework or completed translations.
+- No snackbar/dialog migration, permission-gated Error Inspector or server envelope change is included.
+
+Focused Flutter tests were added for locale resolution, legacy fallback, untranslated-key safety and empty-message fallback. Flutter analyzer/tests and GitHub Actions have not been executed in this editing environment. Next: connect the resolver to the Studio's chosen localization system and migrate the highest-value form/operation error surfaces incrementally, preserving their current interaction behavior.
+
+
+### Agent Builder trusted project-context increment — 2026-12-20
+
+- The reference run engine captures `studio.projectId` from each stored AGENT definition alongside its parsed AgentSpec.
+- Direct LLM invocation receives project context only for an agent resolved from the trusted stored-agent registry; inline workflow agent maps do not receive project ownership.
+- Approved actions resolve the declaring agent from the stored approval declaration and use its stored project mapping. Workflow-supplied `wayang.project` is ignored for authorization.
+- Missing trusted project ownership fails closed for explicitly-bound approved actions.
+- Added regression coverage proving a workflow node's forged project value cannot override the stored agent project.
+
+This increment does not supply the concrete REST authorizer or enable bound/OAuth calls. Operation/version, live connection, provider/scope and access-policy checks remain required before production enablement. CI execution is pending.
+
+
+### Agent Builder — version-pinned operation dispatch (2026-12-20)
+
+- [x] Add operation-aware connector SPI with exact supported operation/version keys.
+- [x] Require exact operation support and explicit dispatch for bound direct and approved tool calls; no generic connector fallback.
+- [x] Strip binding metadata and top-level operation selector fields from connector config before dispatch.
+- [x] Add regression coverage for operation dispatch and generic-connector fail-closed behavior.
+- [ ] Require every OAuth connector extension that advertises tool operations to implement and test the operation-aware SPI before enabling those operations for bound agent tools.
+- [ ] Add connector conformance tests proving an operation handler cannot be selected/overridden through model arguments or config.
+
+
+### Agent Builder — built-in Gmail operation dispatch — 2026-12-20
+
+- [x] Register Gmail as an operation-aware connector while preserving the legacy unbound workflow call path.
+- [x] Pin Gmail `search`, `read`, and `send` to operation version `1.0.0`; reject unknown ids and versions before network access.
+- [x] Add built-in Gmail descriptors to REST publication validation and live invocation authorization, including readonly/send OAuth scopes.
+- [x] Add regression coverage proving an authored legacy selector cannot override the bound operation.
+- [ ] Migrate Calendar and Sheets through the same version-pinned contract before enabling them as bound agent tools.
+- [ ] Add connector-wide conformance tests and migrate external OAuth extensions before production enablement.
+### WEM first Studio surface migration — 2026-12-20
+
+- Workspace import/export/release operations now route caught `WayangApiException` instances through `WemErrorPresentation` instead of formatting them directly with the legacy helper.
+- Existing inline operation-error placement and non-WEM fallback behavior are preserved. Structured details, actionable hints and a trace/correlation reference are included in the formatted diagnostic message when present.
+- Added a regression assertion for the formatted legacy operation message. The locale resolver remains injectable; no application-wide locale provider exists yet, so these call sites currently use the compatibility fallback.
+- Other screens and field-level form binding remain future migration work. No server wire format or retry behavior changed.
+
+Flutter analyzer/tests and GitHub Actions are not claimed as passing by this increment.
+
+
+### WEM Studio form validation — 2026-12-20
+
+- Added exact, allowlisted field-name matching to the shared Flutter WEM presentation model.
+- Migrated the Projects create/rename dialog to show recognized server-side name errors inline while preserving its existing local validation and generic operation-error fallback.
+- Nested or unknown field names are not attached to the name control. This is a client-side integration; backend WEM field-error emission remains unimplemented/unverified.
+- Added presentation-model tests for exact aliases and nested/unknown-field behavior. Flutter tests/analyzer and CI remain pending until a run reports a terminal result.

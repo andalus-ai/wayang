@@ -231,3 +231,62 @@ The first additive core types now exist in `wayang-api-core` under `tech.kayys.w
 The legacy adapter uses `CORE` identifiers for generic not-found/conflict cases where the old exception does not contain enough domain context, and `SYST` for system/infrastructure cases. These IDs are provisional compatibility allocations and must be checked into the canonical registry before being treated as permanent public catalog entries. The old exception API and all transport payloads remain unchanged.
 
 `WemErrorModelTest` adds unit coverage for syntax validation, bounded immutable metadata, complete legacy enum mapping and advisory retry metadata. Tests have been committed but not executed in this environment. Registry generation, transport serialization, localization resources and Flutter parsing remain future work.
+
+
+## 14. Canonical registry v1
+
+The canonical machine-readable registry is now contracts/errors/registry.json, governed by contracts/errors/schema/error-registry.schema.json. Registry v1 records the nine provisional identifiers used by LegacyApiExceptionAdapter, plus the initial domain ownership inventory. Codes are object keys so their identity is explicit and JSON duplicate keys can be rejected by the validator.
+
+Run python3 tools/wem/validate_registry.py to validate the registry using only the Python standard library. The validator rejects duplicate JSON object keys, malformed code syntax, mismatched or undeclared domains, invalid category/severity/status values, duplicate localization keys, invalid status/retry metadata and malformed deprecation replacements. The same command is now part of the Java CI job.
+
+The JSON Schema describes the structural contract for tooling. The validator enforces cross-field rules that ordinary JSON Schema constraints cannot conveniently guarantee here. Neither the schema nor the validator can independently prove that a code's historical meaning was not changed in a later commit: reviewers must treat existing meanings as immutable and require a new identifier for changed semantics. Retired identifiers remain present and reserved. Registry v1 does not yet generate Java/Dart constants or localization files; those remain a follow-up increment.
+
+The defaultHttpStatus and defaultRetryable fields are defaults for boundary guidance, not universal transport behavior or authorization to retry. Extension publishers cannot allocate WYG identifiers.
+
+## Registry-driven Java and Dart catalogs
+
+The canonical registry now generates two committed metadata projections:
+
+- Java: `wayang-api-core/.../error/WemErrorCatalog.java`
+- Flutter: `UI/studio/lib/features/api/generated/wem_error_catalog.g.dart`
+
+Run `python3 tools/wem/generate_catalogs.py` after editing the registry. The generator first invokes the registry validator, sorts codes deterministically, and writes both projections. Use `python3 tools/wem/generate_catalogs.py --check` to perform a non-mutating drift check. CI runs the validator and drift check before the Java build.
+
+The Java `LegacyApiExceptionAdapter` now selects the existing legacy-to-WEM code mapping and resolves category, severity, retryability and localization key from the generated catalog. This removes duplicated metadata from the adapter without changing its public method signatures or any REST, WebSocket, gRPC or Flutter wire format.
+
+The Flutter catalog is consumed by the additive `WayangApiException` parser for metadata enrichment. Registry HTTP status and retryability remain advisory metadata, not a retry policy.
+
+Added Java catalog lookup/immutability coverage in `WemErrorCatalogTest` and standard-library Python renderer tests in `tools/wem/test_generate_catalogs.py`. CI now runs those Python tests as well as registry validation and generated-file drift checking.
+
+**Verification status:** GitHub source inspection is complete. Two local smoke tests against the deterministic renderer logic passed (ordering/repeatability and Dart metadata projection); this did not execute the checked-in script against the repository files. Maven tests, the checked-in Python unittest suite, Flutter analyzer/tests and GitHub Actions have not been executed in this editing environment; do not treat the CI integration as a passing result.
+
+## Flutter compatibility parser
+
+Studio now has an additive typed model in `UI/studio/lib/features/api/wem_api_error.dart`. `WayangApiException` retains its existing positional constructor, status/code/message/details fields, predicates, hints and legacy parsing behavior, while exposing optional structured metadata through `wemError` and convenience getters.
+
+The parser accepts both the existing `{code,message,details}` response and an RFC 9457-inspired response using `detail` or `title`, plus WEM `category`, `severity`, `retryable`, `messageKey`, `traceId`, `correlationId`, `timestamp` and bounded `fieldErrors`. When a registered code omits optional metadata, it enriches the error from the generated Dart catalog. The actual HTTP response status remains authoritative; registry defaults do not trigger automatic retries.
+
+Unknown codes remain representable and do not fail parsing. Malformed/non-JSON bodies retain the status-based fallback. Field diagnostics are limited to 50 entries and validated before exposure. The parser remains presentation-neutral. `WemErrorPresentation` provides a locale-callback seam: registered message keys are resolved first, then the legacy server message is retained as a compatibility fallback. Field errors use translated keys or a generic safe sentence; untranslated keys are never displayed. The view model exposes severity, retryability, bounded field messages, legacy detail lines and a trace/correlation reference without choosing a snackbar, dialog or inspector widget.
+
+Flutter tests cover legacy compatibility, structured metadata, catalog enrichment and malformed bodies. CI already runs `flutter analyze` and `flutter test` for Studio; this increment does not claim those commands have run locally.
+
+
+## Flutter WEM presentation adapter
+
+`UI/studio/lib/features/api/wem_error_presentation.dart` adds a UI-neutral presentation model. It accepts a `WemMessageResolver` callback so the Studio shell can bind the current locale without introducing a second localization framework or coupling the API layer to generated localization classes. Repository inspection for this increment found no configured Flutter `gen-l10n` setup or localization resource files, so no locale catalog is claimed.
+
+Resolution order is:
+
+1. Resolve the registered top-level `messageKey` through the supplied locale callback.
+2. If unavailable, retain the existing legacy/server message for compatibility.
+3. If both are empty, use a generic safe title/message.
+4. Resolve each field message key; if unavailable, show a generic field validation sentence, never the raw key.
+
+The adapter exposes a title, message, severity, advisory retryability, immutable field errors, legacy detail lines, actionable hint and trace/correlation reference. Its `displayMessage` formats the message, details, hint and support reference for existing operation-error surfaces. The Workspace import/export/release operations now use this model for caught API errors, preserving their current inline error placement while adding structured diagnostic context. It does not expose a privileged Error Inspector. Callers retain responsibility for choosing presentation based on interaction context and authorization.
+
+Tests cover translated top-level and field messages, legacy fallback, untranslated-key safety, empty-message fallback and formatted operation output. The Workspace operation surfaces are the first consumers; other screens remain on their existing helpers. The locale callback is an integration seam, not evidence that Studio-wide localization or all existing error surfaces have been migrated.
+
+
+## 10. Studio form field mapping (incremental)
+
+The Flutter presentation model exposes exact field-name matching for form integrations. A form must declare the aliases it owns (including any supported JSON Pointer form); it must not attach a nested or unknown server field to a similarly named control. Unmatched errors remain available through the general error presentation. The Projects create/rename dialog is the first migrated form: local name checks remain authoritative for immediate feedback, and server field errors are displayed beside the name input when the server uses an accepted name alias. This is a client integration only; it does not imply that the backend currently emits WEM field errors.

@@ -5,6 +5,7 @@ import 'package:wy_core/wy_core.dart';
 import 'package:wy_schema/wy_schema.dart';
 import 'package:wds/wds.dart';
 import '../api/api_client.dart';
+import '../api/wem_error_presentation.dart';
 import 'project_contents.dart';
 import 'project_edit.dart';
 import 'project_scope_transition.dart';
@@ -265,7 +266,11 @@ class _ProjectsScreenState extends ConsumerState<ProjectsScreen> {
     }
     try {
       await ref.read(repositoryProvider).deleteProject(project.id);
-      if (isActiveProject) applyWorkspaceProjectScope(ref, null);
+      // The delete request may complete after the user has switched scopes.
+      // Clear the selection only when the deleted project is still active.
+      if (ref.read(activeProjectIdProvider) == project.id) {
+        applyWorkspaceProjectScope(ref, null);
+      }
       ref.invalidate(projectsProvider);
     } catch (error) {
       if (context.mounted) showToast(context, errText(error), isError: true);
@@ -359,9 +364,19 @@ class _ProjectEditDialogState extends State<_ProjectEditDialog> {
       if (mounted) Navigator.pop(context, true);
     } catch (exception) {
       if (mounted) {
+        final presentation = exception is WayangApiException
+            ? WemErrorPresentation.fromException(exception)
+            : null;
         setState(() {
           _busy = false;
-          _error = errText(exception);
+          // Map only explicitly supported server field aliases. Unknown or
+          // nested fields remain in the general error presentation.
+          _error = presentation?.messageForField(const [
+                'name',
+                '/name',
+                'project.name',
+              ]) ??
+              (presentation?.displayMessage ?? errText(exception));
         });
       }
     }

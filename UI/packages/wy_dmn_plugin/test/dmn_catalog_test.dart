@@ -1,4 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:wy_dmn_plugin/dmn.dart';
+import 'package:wy_dmn_plugin/dmn.dart';
 import 'package:wy_dmn_plugin/dmn_catalog.dart';
 
 class _FakeCatalog implements DmnCatalogPort {
@@ -62,16 +64,16 @@ void main() {
     expect(published.isPublished, isTrue);
   });
 
-  test('catalog port supports project-scoped listing and draft deletion', () async {
-    final catalog = _FakeCatalog(const [
-      DmnTableSummary(
+  test('catalog port supports listing and draft deletion', () async {
+    final catalog = _FakeCatalog([
+      const DmnTableSummary(
         id: 'one',
         name: 'One',
         hasDraft: true,
         latestVersion: 0,
         projectId: 'p1',
       ),
-      DmnTableSummary(
+      const DmnTableSummary(
         id: 'two',
         name: 'Two',
         hasDraft: false,

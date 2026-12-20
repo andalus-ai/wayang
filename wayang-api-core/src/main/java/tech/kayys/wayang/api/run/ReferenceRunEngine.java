@@ -71,6 +71,7 @@ public final class ReferenceRunEngine implements RunEngine {
     private final WaitRegistry waits;
     private final Map<String, ServiceHandler.Connector> connectors;
     private volatile tech.kayys.wayang.agent.AgentRuntime agentRuntime;
+    private volatile tech.kayys.wayang.agent.AgentToolInvocationAuthorizer invocationAuthorizer;
     private final EventBus bus;
     private final Clock clock;
     private IdempotencyStore idempotency;
@@ -83,8 +84,7 @@ public final class ReferenceRunEngine implements RunEngine {
             AgentInvoker invoker, EventBus bus, Clock clock) {
         this.store = store;
         this.waits = waits;
-        // the actions an agent proposed run only in a release; here the step exists so a process that has it still runs (no agent runtime here records any)
-        this.connectors = Map.copyOf(tech.kayys.wayang.embed.AgentActions.with(connectors, null, null));
+        this.connectors = Map.copyOf(connectors);
         this.agentRuntime = tech.kayys.wayang.agent.AgentRuntime.fixed(invoker);
         this.bus = bus;
         this.clock = clock;
@@ -107,6 +107,12 @@ public final class ReferenceRunEngine implements RunEngine {
      */
     public ReferenceRunEngine withAgentRuntime(tech.kayys.wayang.agent.AgentRuntime runtime) {
         this.agentRuntime = java.util.Objects.requireNonNull(runtime, "runtime");
+        return this;
+    }
+
+    /** Installs the REST host's live per-invocation tool authorization boundary. */
+    public ReferenceRunEngine withInvocationAuthorizer(tech.kayys.wayang.agent.AgentToolInvocationAuthorizer authorizer) {
+        this.invocationAuthorizer = java.util.Objects.requireNonNull(authorizer, "authorizer");
         return this;
     }
 
@@ -153,11 +159,18 @@ public final class ReferenceRunEngine implements RunEngine {
                     .ifPresent(d -> decisions.put(s.id(), DmnLoader.load(Studio.executable(d.document()))));
         }
         Map<String, AgentSpec> agents = new LinkedHashMap<>();
+        Map<String, String> agentProjectIds = new LinkedHashMap<>();
         for (DefinitionSummary s : store.list(tenantId, DefinitionKind.AGENT)) {
             store.getLatest(tenantId, DefinitionKind.AGENT, s.id()).ifPresent(d -> {
                 try {
-                    agents.put(s.id(), AgentSpecLoader.fromMap(Studio.executable(d.document()), skill ->
-                            store.getLatest(tenantId, DefinitionKind.SKILL, skill).map(k -> Studio.executable(k.document())).orElse(null)));
+                    AgentSpec loaded = AgentSpecLoader.fromMap(Studio.executable(d.document()), skill ->
+                            store.getLatest(tenantId, DefinitionKind.SKILL, skill).map(k -> Studio.executable(k.document())).orElse(null));
+                    agents.put(s.id(), loaded);
+                    String projectId = Studio.projectId(d.document());
+                    // AgentSpec.id is used by both invocation paths; do not bind ownership if the document id disagrees with its registry key.
+                    if (s.id().equals(loaded.id()) && projectId != null && !projectId.isBlank()) {
+                        agentProjectIds.put(loaded.id(), projectId);
+                    }
                 } catch (tech.kayys.wayang.agent.SkillExpander.MissingSkillException e) {
                     // this agent cannot load; the run fails only if it uses it ("agent not found"), not every run of the tenant
                 }
@@ -171,9 +184,12 @@ public final class ReferenceRunEngine implements RunEngine {
             throw new tech.kayys.wayang.api.ApiException(tech.kayys.wayang.api.ApiException.Code.VALIDATION_FAILED,
                     "The agents of this tenant cannot run: " + e.getMessage());
         }
+        Map<String, ServiceHandler.Connector> runConnectors = tech.kayys.wayang.embed.AgentActions.with(
+                connectors, secrets, config, agents.values(), invocationAuthorizer, agentProjectIds, userId);
         NodeRunner runner = new NodeRunner(List.of(new ControlHandler(waits, clock), new HumanHandler(waits),
-                new DmnHandler(decisions), new EipHandler(idempotency, connectors, claims, aggregation, eipState), new AgentHandler(agentsOfThisRun, agents).withMemory(memory),
-                new ServiceHandler(connectors)));
+                new DmnHandler(decisions), new EipHandler(idempotency, runConnectors, claims, aggregation, eipState),
+                new AgentHandler(agentsOfThisRun, agents, agentProjectIds, userId).withMemory(memory),
+                new ServiceHandler(runConnectors)));
         runner.withProfile(tech.kayys.wayang.runtime.Profile.fromEnvironment());
         if (secrets != null) {
             runner.withSecrets(secrets);
