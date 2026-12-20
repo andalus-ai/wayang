@@ -99,6 +99,32 @@ class GmailTest {
     private static final String PASS = "mx.google.com; dkim=pass header.i=@boss.example; spf=pass";
 
     @Test
+    void agentToolsDispatchOnlyThePinnedOperationAndVersion() throws Exception {
+        var tools = new Gmail.AgentTools(new UrlGuard(true, Set.of()));
+        assertEquals(Set.of(new ServiceHandler.OperationKey("search", "1.0.0"),
+                new ServiceHandler.OperationKey("read", "1.0.0"),
+                new ServiceHandler.OperationKey("send", "1.0.0")), tools.operations());
+        tools.callOperation("search", "1.0.0", cfg("operation", "send"), Map.of("q", "in:inbox"));
+        assertTrue(seen.getFirst().startsWith("GET /gmail/v1/users/me/messages?"), seen.getFirst());
+        assertFalse(seen.getFirst().startsWith("POST "), seen.getFirst());
+        seen.clear();
+        assertThrows(ServiceHandler.ConnectorException.class,
+                () -> tools.callOperation("search", "2.0.0", cfg(), Map.of("q", "in:inbox")));
+        assertThrows(ServiceHandler.ConnectorException.class,
+                () -> tools.callOperation("archive", "1.0.0", cfg(), Map.of()));
+        assertTrue(seen.isEmpty(), "unsupported identities must be rejected before network access");
+    }
+
+    @Test
+    void builtInOperationDescriptorsMatchTheExecutableGmailContract() {
+        var descriptors = Gmail.toolOperations();
+        assertEquals(List.of("search", "read", "send"), descriptors.stream().map(d -> d.operationId()).toList());
+        assertTrue(descriptors.stream().allMatch(d -> d.connectorType().equals("gmail") && d.version().equals("1.0.0")));
+        assertEquals(Set.of("https://www.googleapis.com/auth/gmail.send"), descriptors.get(2).requiredScopes());
+        assertEquals(tech.kayys.wayang.runtime.ToolOperationDescriptor.Access.WRITE, descriptors.get(2).access());
+    }
+
+    @Test
     void addressParsingIsStrict() {
         assertEquals("boss@x.com", Gmail.address("Big Boss <Boss@X.com>"));
         assertEquals("boss@x.com", Gmail.address("boss@x.com"));
