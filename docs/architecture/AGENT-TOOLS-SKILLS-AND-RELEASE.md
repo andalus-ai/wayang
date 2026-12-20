@@ -295,3 +295,10 @@ This is deliberately not an authorization mechanism: `requiredScopes` describes 
 7. A generated runtime contains only the selected connector implementation closure and runs without Studio/marketplace.
 8. Credentials are injected at deployment/runtime and can be rotated/revoked without rebuilding the artifact.
 9. Tests prove that an unselected operation cannot be called, a stale operation version fails closed, and a connector/secret outage produces a typed failure.
+
+
+#### Trusted project context propagation
+
+The reference run engine now captures each published agent definition's `studio.projectId` while loading the tenant's stored agent registry. The direct LLM path receives that project id only when the agent was resolved by stored registry id; inline workflow agent maps do not inherit project ownership. The approved-action connector resolves the declaring agent id from the stored approval declaration and looks up its project id in the same trusted per-run map. It ignores `wayang.project` supplied in workflow node configuration. A bound action without a stored project mapping fails closed.
+
+This closes the project-context spoofing gap for the reference engine's two call paths. It does **not** itself wire the REST host's live authorizer or implement operation policy; bound/OAuth execution remains blocked until that adapter is configured.
