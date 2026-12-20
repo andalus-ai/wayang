@@ -15,9 +15,10 @@ class AgentActionsTest {
 
     private final List<Map<String, Object>> configs = new ArrayList<>();
     private final List<Map<String, Object>> inputs = new ArrayList<>();
+    private final List<String> operationDispatches = new ArrayList<>();
 
     private ServiceHandler.Connector calendarConnector() {
-        return new ServiceHandler.Connector() {
+        return new ServiceHandler.OperationConnector() {
         @Override
         public Map<String, Object> call(Map<String, Object> in) {
             return call(Map.of(), in);
@@ -31,6 +32,13 @@ class AgentActionsTest {
                 throw new IllegalStateException("rejected token-abcdef");
             }
             return Map.of("id", "ev1");
+        }
+
+        @Override
+        public Map<String, Object> callOperation(String operationId, String operationVersion,
+                Map<String, Object> config, Map<String, Object> in) {
+            operationDispatches.add(operationId + "@" + operationVersion);
+            return call(config, in);
         }
 
         };
@@ -84,11 +92,35 @@ class AgentActionsTest {
                         Map.of("summary", "Lunch")))));
         assertEquals(1, out.get("done"), String.valueOf(out));
         assertEquals("live-token", configs.get(configs.size() - 1).get("accessToken"));
+        assertFalse(configs.get(configs.size() - 1).containsKey("binding"), "binding metadata must not reach connector configuration");
+        assertEquals(List.of("create@1"), operationDispatches);
         assertEquals("calendar-agent", requests.get(0).agentId());
         assertTrue(requests.get(0).humanApproved());
         assertEquals("calendar-project", requests.get(0).projectId(), "workflow node config cannot override stored agent ownership");
         assertEquals("operator-1", requests.get(0).actorId(), "workflow inputs cannot override the host-authenticated actor");
         assertFalse(String.valueOf(out).contains("live-token"));
+    }
+
+    @Test
+    void boundApprovedActionFailsClosedForGenericConnector() {
+        var binding = Map.of("operationId", "create", "operationVersion", "1", "connectionRef", "project.calendar");
+        var schema = Map.<String, Object>of("type", "object", "properties", Map.of("summary", Map.of("type", "string")));
+        var spec = new AgentSpec("calendar-agent", "Calendar", "openai/m", "", "x",
+                List.of(new AgentSpec.Tool("calendar_create", "gcal", "Create",
+                        Map.of("binding", binding, "parameters", schema))),
+                3, 60, List.of("calendar_create"), List.of(), Map.of());
+        var generic = (ServiceHandler.Connector) in -> {
+            throw new AssertionError("generic connector must not be called for a bound operation");
+        };
+        var authorizer = (tech.kayys.wayang.agent.AgentToolInvocationAuthorizer) request ->
+                new tech.kayys.wayang.agent.AgentToolInvocationAuthorizer.AuthorizedConnection("oauth-live", "google");
+        var secured = new AgentActions(Map.of("gcal", generic), (tenant, name) -> "live-token", null,
+                List.of(spec), authorizer, Map.of("calendar-agent", "calendar-project"), "operator-1");
+        var out = secured.call(Map.of("wayang.tenant", "acme"),
+                Map.of("calls", List.of(call("calendar_create", "gcal",
+                        Map.of("binding", binding), Map.of("summary", "Lunch")))));
+        assertEquals(0, out.get("done"));
+        assertTrue(String.valueOf(results(out).get(0).get("error")).contains("version-pinned operation dispatch"));
     }
 
     @Test
