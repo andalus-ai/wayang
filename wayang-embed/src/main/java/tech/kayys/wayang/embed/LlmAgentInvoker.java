@@ -536,6 +536,11 @@ public final class LlmAgentInvoker implements AgentInvoker {
                 used.add(accessToken);
                 cfg.put("accessToken", accessToken);
             }
+            if (binding.isPresent()) {
+                cfg.remove("operation");
+                cfg.remove("operationId");
+                cfg.remove("operationVersion");
+            }
             cfg.remove(SubAgents.RUN_CONFIG); // whatever the author wrote
             if (tech.kayys.wayang.agent.SubAgentGraph.TOOL_TYPE.equals(t.type()) && agentRun != null) {
                 cfg.put(SubAgents.RUN_CONFIG, agentRun); // which agent call this tool belongs to, set by the guard
