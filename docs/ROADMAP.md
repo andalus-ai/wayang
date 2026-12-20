@@ -902,3 +902,11 @@ Focused Flutter tests were added for locale resolution, legacy fallback, untrans
 - Other screens and field-level form binding remain future migration work. No server wire format or retry behavior changed.
 
 Flutter analyzer/tests and GitHub Actions are not claimed as passing by this increment.
+
+
+### WEM Studio form validation — 2026-12-20
+
+- Added exact, allowlisted field-name matching to the shared Flutter WEM presentation model.
+- Migrated the Projects create/rename dialog to show recognized server-side name errors inline while preserving its existing local validation and generic operation-error fallback.
+- Nested or unknown field names are not attached to the name control. This is a client-side integration; backend WEM field-error emission remains unimplemented/unverified.
+- Added presentation-model tests for exact aliases and nested/unknown-field behavior. Flutter tests/analyzer and CI remain pending until a run reports a terminal result.
