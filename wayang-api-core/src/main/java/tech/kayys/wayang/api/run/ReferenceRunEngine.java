@@ -146,7 +146,7 @@ public final class ReferenceRunEngine implements RunEngine {
         Map<String, Object> input = new LinkedHashMap<>(callerInput == null ? Map.of() : callerInput);
         input.put(tech.kayys.wayang.runtime.SecretResolver.TENANT_VARIABLE, tenantId); // never caller-controlled
         input.put(tech.kayys.wayang.runtime.SecretResolver.PROCESS_VARIABLE, processId); // likewise
-        input.put("wayang.user", userId); // trusted run actor; always overwrites caller-supplied workflow input
+        input.put(tech.kayys.wayang.runtime.SecretResolver.USER_VARIABLE, userId); // trusted run actor; always overwrites caller-supplied workflow input
         Map<String, DecisionModel> decisions = new LinkedHashMap<>();
         for (DefinitionSummary s : store.list(tenantId, DefinitionKind.DECISION)) {
             store.getLatest(tenantId, DefinitionKind.DECISION, s.id())
