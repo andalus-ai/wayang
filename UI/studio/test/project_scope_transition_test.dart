@@ -112,7 +112,7 @@ void main() {
     expect(saveCalls, 1);
   });
 
-  testWidgets('DMN save failure cancels the editor confirmation', (tester) async {
+  testWidgets('failed editor save cancels the confirmation', (tester) async {
     var saveCalls = 0;
     final result = await showConfirmation(
       tester,
