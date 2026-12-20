@@ -775,6 +775,39 @@ class TriggerServiceTest {
         assertEquals(1, s.receive("acme", "sl", "POST", Map.of(), slackHeaders(again), again.getBytes(StandardCharsets.UTF_8)).runs(), "nothing waits any more");
     }
 
+    private String whatsappBody(String messageId, String from, String text) {
+        return "{\"entry\":[{\"changes\":[{\"value\":{\"messages\":[{\"from\":\"" + from + "\",\"id\":\"" + messageId
+                + "\",\"timestamp\":\"1\",\"type\":\"text\",\"text\":{\"body\":\"" + text + "\"}}]}}]}]}";
+    }
+
+    private int whatsappReceive(TriggerService s, String body) {
+        Map<String, String> h = Map.of("X-Hub-Signature-256", "sha256=" + hmac("app-secret", body));
+        return s.receive("acme", "wa", "POST", Map.of(), h, body.getBytes(StandardCharsets.UTF_8)).runs();
+    }
+
+    @Test
+    void aYesOnWhatsappAnswersTheWaitingApprovalOfThatNumberOnly() {
+        publishProcess(admin);
+        secretValues.put("acme/WA_APP", "app-secret");
+        TriggerService s = providerService();
+        s.create(admin, "wa", Trigger.Kind.WEBHOOK, "inbox", Map.of("auth", "whatsapp", "appSecret", "${secret:WA_APP}",
+                "allowedNumbers", List.of("628123", "628999"), "approvals", true));
+        assertEquals(1, whatsappReceive(s, whatsappBody("wamid.1", "628123", "draft something")));
+        assertEquals(RunStatus.WAITING, run0().status());
+        assertEquals(1, whatsappReceive(s, whatsappBody("wamid.2", "628999", "yes")), "another number's yes answers nothing: it is an ordinary message");
+        assertEquals(2, runCount());
+        assertEquals(2, api.listRuns(admin, "inbox", 100).stream().filter(r -> r.status() == RunStatus.WAITING).count(),
+                "the first number's run is still waiting; the other number's yes only started a run of its own");
+        // the first number answers: its own approval completes and no run starts
+        assertEquals(0, whatsappReceive(s, whatsappBody("wamid.3", "628123", "yes")), "an answer starts no run");
+        assertEquals(2, runCount());
+        var done = api.listRuns(admin, "inbox", 100).stream().filter(r -> r.status() == RunStatus.COMPLETED).toList();
+        assertEquals(1, done.size());
+        assertEquals("628123", ((Map<?, ?>) done.get(0).variables().get("event")).get("from"), "the answer completed that number's own run");
+        assertEquals(1, api.listRuns(admin, "inbox", 100).stream().filter(r -> r.status() == RunStatus.WAITING).count(), "the other number's run still waits");
+        assertEquals(1, whatsappReceive(s, whatsappBody("wamid.4", "628123", "yes")), "nothing of that number waits any more");
+    }
+
     @Test
     @SuppressWarnings("unchecked")
     void aThumbsPressIsRecordedAsFeedbackAndNeverStartsARun() {

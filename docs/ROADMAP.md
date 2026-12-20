@@ -804,6 +804,15 @@ The adapter's generic `CORE` and `SYST` identities are a compatibility bridge, n
 **Next:** establish the canonical registry/schema and validation rules, then add transport projections without changing legacy output by default.
 
 
+### WPF-004E6G — Active coordinator cancellation integration
+
+- Added a thread-safe `CancellationSignal` contract and a source-compatible coordinator overload accepting the signal and bounded cancellation policy.
+- Coordinator protocol reads now poll cancellation while awaiting a frame instead of relying on thread interruption to unblock an arbitrary stream.
+- Cancellation stops the pending read wait, sends a correlated CANCEL frame, and escalates through cooperative wait, graceful termination request and whole-sandbox kill.
+- Cancelled attempts close the output receiver and discard staging; failures to confirm termination or cleanup are surfaced for quarantine. No receipts are returned.
+- Added a blocked-read cancellation test asserting CANCEL correlation, forced whole-sandbox kill and staging cleanup.
+- Cancellation is observed at protocol-frame boundaries; an already-running host-side sink callback is not preempted. Keep such operations bounded.
+- No local Maven result or CI success is claimed. Production process/container integration and adversarial backend race tests remain open; provider execution remains disabled.
 ### WEM canonical registry — 2026-12-20
 
 **Status: registry v1, schema, dependency-free validator and CI hook committed.**
@@ -822,3 +831,25 @@ The validator is designed to enforce structural and cross-field invariants; it d
 The first host-side revision-resolution slice is implemented in `wayang-adapter-andalus`: it captures published tenant-scoped AGENT revisions, resolves exact versions (never latest), verifies a canonical JSON SHA-256 digest and mapper compatibility, and maps through the existing AgentSpec pipeline. See [Agent definition revision resolution](architecture/AGENT-DEFINITION-REVISION-RESOLUTION.md).
 
 **Verification boundary:** resolver tests are added but CI execution is pending. This does not yet persist the reference in Andalus continuation snapshots, enforce host authorization/revocation, pin provider/model or tool revisions, or wire recovery into `AgentExecutionService.resume`. Durable agent continuation remains incomplete.
+### Agent Builder — per-invocation tool authorization
+
+The direct LLM tool loop and the approved-action connector path now expose and enforce a fail-closed `AgentToolInvocationAuthorizer` boundary. OAuth-backed tools without an explicit operation/connection binding are refused. Explicitly-bound tools are refused unless the authorizer is installed and trusted tenant/project context is present. For authorized OAuth calls, the runtime resolves the access token using the connection id returned by the authorizer rather than the tool-authored token reference.
+
+**This is a security gate, not a completed production authorization integration.** The REST host still needs to supply a concrete authorizer that re-resolves the exact operation/version and project connection, checks provider and granted scopes, applies operation-level policy, and propagates the agent's trusted project context into both direct and approved-action execution. Until that wiring and its contract tests exist, OAuth/bound tool calls remain blocked.
+
+- [x] Define a transport-neutral per-invocation authorization SPI.
+- [x] Gate direct LLM tool calls and approved-action calls before connector invocation.
+- [x] Resolve OAuth access tokens only after authorization and from the authorized connection id.
+- [ ] Wire the REST runtime to a live operation catalog, project-connection resolver and explicit access policy.
+- [ ] Propagate trusted agent project ownership to direct and approved-action invocations; never accept it from model arguments or pending-call payloads.
+- [ ] Add integration tests for operation-version mismatch, deleted/revoked connection, provider mismatch, insufficient scopes, policy denial, and connection rebinding between calls.
+### WEM generated catalog increment — 2026-12-20
+
+**Status: deterministic generator and drift-check integration committed; execution evidence pending.**
+
+- Added `tools/wem/generate_catalogs.py`, which validates the canonical registry before rendering sorted Java and Dart catalog projections.
+- Added generated `WemErrorCatalog.java` in `wayang-api-core` and `wem_error_catalog.g.dart` in Flutter Studio. Both expose the registered code metadata without changing the existing transport contracts.
+- Updated `LegacyApiExceptionAdapter` to retain its exhaustive legacy-code selection while sourcing category, severity, retryability and message key from the generated Java catalog.
+- Added the generator `--check` drift mode to the Java CI job and documented the no-manual-edits rule in `AGENTS.md`.
+
+The Flutter catalog is not yet consumed by the API parser, and localization resources are not generated. Added Java catalog lookup/immutability tests and standard-library Python renderer tests; CI is configured to run the Python suite, registry validation and drift check. Two local renderer smoke tests passed, but the checked-in Python unittest suite, full generator `--check`, Maven/Flutter tests and Actions have not been executed. Next, integrate the Dart catalog through a compatibility-preserving parser, without changing server response behavior.

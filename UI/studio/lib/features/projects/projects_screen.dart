@@ -265,7 +265,11 @@ class _ProjectsScreenState extends ConsumerState<ProjectsScreen> {
     }
     try {
       await ref.read(repositoryProvider).deleteProject(project.id);
-      if (isActiveProject) applyWorkspaceProjectScope(ref, null);
+      // The delete request may complete after the user has switched scopes.
+      // Clear the selection only when the deleted project is still active.
+      if (ref.read(activeProjectIdProvider) == project.id) {
+        applyWorkspaceProjectScope(ref, null);
+      }
       ref.invalidate(projectsProvider);
     } catch (error) {
       if (context.mounted) showToast(context, errText(error), isError: true);

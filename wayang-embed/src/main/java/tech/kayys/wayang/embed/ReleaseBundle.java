@@ -239,7 +239,7 @@ public final class ReleaseBundle {
                 }
                 Map<String, Object> tc = t.get("config") instanceof Map<?, ?> c ? castMap(c) : Map.of();
                 if (tc.get("approvals") != null && !(tc.get("approvals") instanceof Boolean ab && (!ab || tech.kayys.wayang.runtime.ChatApproval.conversationField(tc) != null))) {
-                    throw new IllegalArgumentException("Trigger " + id + ": approvals must be true or false, and true is for Telegram and Slack triggers only");
+                    throw new IllegalArgumentException("Trigger " + id + ": approvals must be true or false, and true is for Telegram, Slack and WhatsApp triggers only");
                 }
                 try {
                     tech.kayys.wayang.runtime.RateLimiter.fromTriggerConfig(tc);

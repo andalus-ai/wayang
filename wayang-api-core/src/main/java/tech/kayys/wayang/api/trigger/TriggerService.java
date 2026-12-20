@@ -381,7 +381,7 @@ public final class TriggerService {
 
     // --------------------------------------------------------------- approvals
 
-    /** {@code approvals: true} is for chat triggers (Telegram, Slack): a plain yes or no from the chat answers a waiting approval. */
+    /** {@code approvals: true} is for chat triggers (Telegram, Slack, WhatsApp): a plain yes or no from the chat answers a waiting approval. */
     public static void validateApprovals(Trigger.Kind kind, Map<String, Object> cfg) {
         Object a = cfg.get("approvals");
         if (a == null) {
@@ -391,7 +391,7 @@ public final class TriggerService {
             throw ApiException.badRequest("approvals must be true or false");
         }
         if (b && (kind == Trigger.Kind.SCHEDULE || tech.kayys.wayang.runtime.ChatApproval.conversationField(cfg) == null)) {
-            throw ApiException.badRequest("approvals is for Telegram and Slack triggers only");
+            throw ApiException.badRequest("approvals is for Telegram, Slack and WhatsApp triggers only");
         }
     }
 
