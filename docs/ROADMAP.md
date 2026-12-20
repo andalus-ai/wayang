@@ -885,6 +885,21 @@ The Flutter catalog is not yet consumed by the API parser, and localization reso
 **Not implemented:** Podman invocation, actual read-only package mounts, staging mount setup, network/filesystem isolation, cgroup limits, OS-level process termination, durable recovery, or integration into a production `SandboxLauncher`. The registry is an in-memory host ownership mechanism, not a sandbox or a distributed registry. Provider execution remains disabled.
 
 **Verification:** focused tests are authored; no local Maven build or GitHub Actions result is claimed. Next is WPF-004H3, the concrete rootless Podman launcher, using only these host-owned leases and fixed host configuration.
+
+
+### WPF-004H3A — Sandbox policy and attestation hardening — 2026-12-20
+
+**Status: contract and unit-test increment implemented on the H3 working branch; production launcher remains unimplemented.**
+
+- Added an explicit maxWritableBytes ceiling to SandboxPolicy; the canonical policy digest now includes it. The source-compatible constructor applies a conservative 64 MiB default rather than an unbounded value.
+- Extended IsolationAttestation with runtime container identity, immutable image SHA-256 and effective CPU-time, memory, process, open-file and writable-storage ceilings.
+- Tightened requireSatisfies so missing runtime evidence and any reported ceiling above the requested limit fail closed. The legacy attestation constructor remains source-compatible but intentionally cannot authorize a session because its runtime evidence is unknown.
+- Updated the Linux backend architecture and repository agent rules to distinguish contract evidence from proof of actual Podman enforcement.
+- Added/updated tests for policy digest coverage, missing evidence, malformed image digests and resource ceilings.
+
+**Not implemented:** Podman invocation, runtime inspection, worker image selection/pinning, package/staging mounts, cgroup enforcement, seccomp/LSM verification, bounded process streams, whole-container termination or real-container tests. No Maven/CI result is claimed. Provider execution remains disabled.
+
+**Next:** implement a host-configured Podman command builder and runtime evidence collector; keep launch disabled until evidence is collected from the actual container and all required controls can be verified.
 **Verification:** tests are authored but no Maven or GitHub Actions result is claimed in this change. Next is WPF-004H2, the host-owned attempt-scoped resolver for verified package receipts and staging workspaces; it must not add host paths to worker-controlled protocol data.
 
 ### WEM Flutter compatibility parser — 2026-12-20
