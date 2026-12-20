@@ -511,7 +511,8 @@ public final class LlmAgentInvoker implements AgentInvoker {
                 AgentToolBinding b = binding.get();
                 authorized = invocationAuthorizer.authorize(new AgentToolInvocationAuthorizer.Request(
                         tenant, projectId, spec.id(), t.name(), b.connectorType(), b.operationId(),
-                        b.operationVersion(), b.connectionRef(), c.args, false));
+                        b.operationVersion(), b.connectionRef(), c.args, false,
+                        input.get("wayang.actor") instanceof String actorId ? actorId : null));
                 if (oauthProvider.isPresent() && !oauthProvider.get().equals(authorized.provider())) {
                     return "Error: the authorized connection provider does not match the connector; the tool was not called";
                 }
