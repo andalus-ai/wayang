@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:wayang_studio/features/projects/project_scope_transition.dart';
 
 void main() {
-  Future<Future<bool>> showConfirmation(
+  Future<Completer<bool>> showConfirmation(
     WidgetTester tester, {
     required Future<bool> Function() save,
   }) async {
@@ -35,12 +35,12 @@ void main() {
     expect(find.text('Unsaved changes'), findsOneWidget);
     expect(find.text('Save your changes to process "Billing" before leaving?'),
         findsOneWidget);
-    return result.future;
+    return result;
   }
 
   testWidgets('discard confirms the transition without saving', (tester) async {
     var saveCalls = 0;
-    final pending = await showConfirmation(
+    final result = await showConfirmation(
       tester,
       save: () async {
         saveCalls++;
@@ -51,14 +51,14 @@ void main() {
     await tester.tap(find.text('Discard'));
     await tester.pumpAndSettle();
 
-    expect(await pending, isTrue);
+    expect(await result.future, isTrue);
     expect(saveCalls, 0);
   });
 
   testWidgets('stay here cancels the transition without saving',
       (tester) async {
     var saveCalls = 0;
-    final pending = await showConfirmation(
+    final result = await showConfirmation(
       tester,
       save: () async {
         saveCalls++;
@@ -69,13 +69,13 @@ void main() {
     await tester.tap(find.text('Stay here'));
     await tester.pumpAndSettle();
 
-    expect(await pending, isFalse);
+    expect(await result.future, isFalse);
     expect(saveCalls, 0);
   });
 
   testWidgets('save confirms only after persistence succeeds', (tester) async {
     var saveCalls = 0;
-    final pending = await showConfirmation(
+    final result = await showConfirmation(
       tester,
       save: () async {
         saveCalls++;
@@ -86,13 +86,13 @@ void main() {
     await tester.tap(find.text('Save changes'));
     await tester.pumpAndSettle();
 
-    expect(await pending, isTrue);
+    expect(await result.future, isTrue);
     expect(saveCalls, 1);
   });
 
   testWidgets('failed save cancels the transition', (tester) async {
     var saveCalls = 0;
-    final pending = await showConfirmation(
+    final result = await showConfirmation(
       tester,
       save: () async {
         saveCalls++;
@@ -103,7 +103,7 @@ void main() {
     await tester.tap(find.text('Save changes'));
     await tester.pumpAndSettle();
 
-    expect(await pending, isFalse);
+    expect(await result.future, isFalse);
     expect(saveCalls, 1);
   });
 }
