@@ -146,7 +146,7 @@ class LlmAgentTest {
                 "wayang.project", "mail-project", "wayang.actor", "operator-1"));
         assertEquals("The operation was blocked.", out.get("output"));
         assertTrue(toolCalls.isEmpty(), "a binding cannot execute without live authorization");
-        assertTrue(Json.write(sent.get(1).body()).contains("trusted run actor identity is missing"));
+        assertTrue(Json.write(sent.get(1).body()).contains("per-invocation authorization is not configured"));
     }
 
     @Test
