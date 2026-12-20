@@ -203,17 +203,26 @@ class ConfigScreen extends ConsumerWidget {
                     : null;
                 final serverKeyError = presentation?.messageForField(
                     const ['key', 'name', 'config.key']);
-                final serverValueError = presentation?.messageForField(
-                    const ['value', 'config.value']);
+                const keyAliases = ['key', 'name', 'config.key'];
+                const valueAliases = ['value', 'config.value'];
+                final serverValueError =
+                    presentation?.messageForField(valueAliases);
+                final unmatched = presentation?.unmatchedFieldMessages([
+                      ...keyAliases,
+                      ...valueAliases,
+                    ]) ??
+                    const <String>[];
                 setState(() {
                   saving = false;
-                  keyError = serverKeyError;
+                  keyError = presentation?.messageForField(keyAliases);
                   valueError = serverValueError;
                   generalError = presentation == null
                       ? errText(e)
-                      : (serverKeyError == null && serverValueError == null
-                          ? presentation.displayMessage
-                          : null);
+                      : (unmatched.isNotEmpty
+                          ? unmatched.join('\\n')
+                          : (keyError == null && serverValueError == null
+                              ? presentation.displayMessage
+                              : null));
                 });
               }
             }
