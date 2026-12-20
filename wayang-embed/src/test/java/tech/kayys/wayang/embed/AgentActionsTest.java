@@ -90,6 +90,31 @@ class AgentActionsTest {
     }
 
     @Test
+    void boundApprovedActionCannotTrustProjectFromWorkflowNodeConfig() {
+        var schema = Map.<String, Object>of("type", "object", "properties", Map.of("summary", Map.of("type", "string")));
+        var binding = Map.of("operationId", "create", "operationVersion", "1", "connectionRef", "project.calendar");
+        var toolConfig = Map.<String, Object>of("operation", "create", "accessToken", "${secret:oauth.untrusted}",
+                "binding", binding, "parameters", schema);
+        var spec = new AgentSpec("calendar-agent", "Calendar", "openai/m", "", "x",
+                List.of(new AgentSpec.Tool("calendar_create", "gcal", "Create", toolConfig)),
+                3, 60, List.of("calendar_create"), List.of(), Map.of());
+        List<tech.kayys.wayang.agent.AgentToolInvocationAuthorizer.Request> requests = new ArrayList<>();
+        var authorizer = (tech.kayys.wayang.agent.AgentToolInvocationAuthorizer) request -> {
+            requests.add(request);
+            return new tech.kayys.wayang.agent.AgentToolInvocationAuthorizer.AuthorizedConnection("oauth-live", "google");
+        };
+        var secured = new AgentActions(connectors, (tenant, name) -> "live-token", null, List.of(spec), authorizer);
+        var out = secured.call(Map.of("wayang.tenant", "acme", "wayang.project", "attacker-project"),
+                Map.of("calls", List.of(call("calendar_create", "gcal",
+                        Map.of("operation", "create", "accessToken", "${secret:oauth.untrusted}", "binding", binding),
+                        Map.of("summary", "Lunch")))));
+        assertEquals(0, out.get("done"));
+        assertTrue(requests.isEmpty(), "authorization must not run without trusted project ownership");
+        assertTrue(configs.isEmpty(), "the connector must not be called");
+        assertTrue(String.valueOf(results(out).get(0).get("error")).contains("trusted project ownership"));
+    }
+
+    @Test
     void missingOrEmptyCallsDoNothing() {
         assertEquals(0, actions.call(Map.of()).get("done"));
         assertEquals(0, actions.call(java.util.Collections.singletonMap("calls", null)).get("done"));
