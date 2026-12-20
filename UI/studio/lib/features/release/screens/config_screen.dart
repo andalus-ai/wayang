@@ -224,29 +224,42 @@ class ConfigScreen extends ConsumerWidget {
                 Text(existing == null ? 'Add setting' : 'Edit ${existing.key}'),
             content: SizedBox(
               width: 460,
-              child: WdsFieldGroup(children: [
-                TextField(
-                  controller: key,
-                  enabled: existing == null && !saving,
-                  autofocus: existing == null,
-                  decoration: InputDecoration(
-                      labelText: 'Name (e.g. BASE_URL)', errorText: keyError),
-                ),
-                TextField(
-                  controller: value,
-                  enabled: !saving,
-                  minLines: 1,
-                  maxLines: 6,
-                  autofocus: existing != null,
-                  decoration:
-                      InputDecoration(labelText: 'Value', errorText: valueError),
-                ),
-              ]),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  WdsFieldGroup(children: [
+                    TextField(
+                      controller: key,
+                      enabled: existing == null && !saving,
+                      autofocus: existing == null,
+                      decoration: InputDecoration(
+                          labelText: 'Name (e.g. BASE_URL)',
+                          errorText: keyError),
+                    ),
+                    TextField(
+                      controller: value,
+                      enabled: !saving,
+                      minLines: 1,
+                      maxLines: 6,
+                      autofocus: existing != null,
+                      decoration: InputDecoration(
+                          labelText: 'Value', errorText: valueError),
+                    ),
+                  ]),
+                  if (generalError != null) ...[
+                    const SizedBox(height: 8),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        generalError!,
+                        style: TextStyle(
+                            color: Theme.of(ctx).colorScheme.error),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
             ),
-            if (generalError != null) ...[
-              const SizedBox(height: 8),
-              Text(generalError!, style: TextStyle(color: Theme.of(ctx).colorScheme.error)),
-            ],
             actions: [
               WdsButton(
                   label: 'Cancel',
