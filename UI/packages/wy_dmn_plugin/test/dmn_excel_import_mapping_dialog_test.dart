@@ -102,6 +102,10 @@ void main() {
 
     await tester.tap(find.text('Open mapping'));
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('dmn-excel-worksheet')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Rules · 1 rows').last);
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('dmn-excel-column-age')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Not mapped · use default').last);
