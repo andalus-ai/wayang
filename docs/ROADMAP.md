@@ -892,3 +892,13 @@ No server response format has changed. Localization resolution and UI-specific i
 - No snackbar/dialog migration, permission-gated Error Inspector or server envelope change is included.
 
 Focused Flutter tests were added for locale resolution, legacy fallback, untranslated-key safety and empty-message fallback. Flutter analyzer/tests and GitHub Actions have not been executed in this editing environment. Next: connect the resolver to the Studio's chosen localization system and migrate the highest-value form/operation error surfaces incrementally, preserving their current interaction behavior.
+
+
+### WEM first Studio surface migration — 2026-12-20
+
+- Workspace import/export/release operations now route caught `WayangApiException` instances through `WemErrorPresentation` instead of formatting them directly with the legacy helper.
+- Existing inline operation-error placement and non-WEM fallback behavior are preserved. Structured details, actionable hints and a trace/correlation reference are included in the formatted diagnostic message when present.
+- Added a regression assertion for the formatted legacy operation message. The locale resolver remains injectable; no application-wide locale provider exists yet, so these call sites currently use the compatibility fallback.
+- Other screens and field-level form binding remain future migration work. No server wire format or retry behavior changed.
+
+Flutter analyzer/tests and GitHub Actions are not claimed as passing by this increment.
