@@ -58,7 +58,7 @@ void main() {
 
       expect(presentation.message, 'Invalid workflow');
       expect(presentation.details, ['Node name is required']);
-      expect(presentation.displayMessage, 'Invalid workflow\\nNode name is required');
+      expect(presentation.displayMessage, 'Invalid workflow\nNode name is required');
       expect(presentation.fieldErrors, isEmpty);
     });
 
