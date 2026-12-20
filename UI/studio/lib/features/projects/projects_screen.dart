@@ -377,7 +377,7 @@ class _ProjectEditDialogState extends State<_ProjectEditDialog> {
           // project name also has a recognized server-side validation error.
           _error = fieldMessage ??
               (unmatched.isNotEmpty
-                  ? unmatched.join('\\n')
+                  ? unmatched.join('\n')
                   : (presentation?.displayMessage ?? errText(exception)));
         });
       }
