@@ -23,9 +23,10 @@ public final class AgentHandler implements DomainHandler {
     private final AgentInvoker invoker;
     private final java.util.function.Function<String, AgentSpec> registry;
     private final Map<String, String> trustedProjectIds;
+    private final String trustedActorId;
 
     public AgentHandler(AgentInvoker invoker, Map<String, AgentSpec> registry) {
-        this(invoker, registry, Map.of());
+        this(invoker, registry, Map.of(), null);
     }
 
     /**
@@ -33,10 +34,17 @@ public final class AgentHandler implements DomainHandler {
      * Inline workflow agent maps deliberately receive no project ownership.
      */
     public AgentHandler(AgentInvoker invoker, Map<String, AgentSpec> registry, Map<String, String> trustedProjectIds) {
+        this(invoker, registry, trustedProjectIds, null);
+    }
+
+    /** Per-run actor identity is supplied by the hosting engine, never by workflow variables. */
+    public AgentHandler(AgentInvoker invoker, Map<String, AgentSpec> registry, Map<String, String> trustedProjectIds,
+            String trustedActorId) {
         this.invoker = invoker;
         Map<String, AgentSpec> copy = Map.copyOf(registry);
         this.registry = copy::get;
         this.trustedProjectIds = trustedProjectIds == null ? Map.of() : Map.copyOf(trustedProjectIds);
+        this.trustedActorId = trustedActorId == null || trustedActorId.isBlank() ? null : trustedActorId;
     }
 
     /** Resolves agent specs on demand; may return null. */
@@ -44,6 +52,7 @@ public final class AgentHandler implements DomainHandler {
         this.invoker = invoker;
         this.registry = lookup;
         this.trustedProjectIds = Map.of();
+        this.trustedActorId = null;
     }
 
     private volatile tech.kayys.wayang.agent.ConversationMemory memory;
@@ -81,12 +90,10 @@ public final class AgentHandler implements DomainHandler {
             var persona = tech.kayys.wayang.agent.AgentPersona.of(spec);
             input.put("system", persona == null ? system : persona.compose(system));
             input.put("prompt", PromptTemplate.render(spec.inputTemplate(), scope));
-            Map<String, Object> modelVariables = new LinkedHashMap<>(vars);
-            Object trustedActor = modelVariables.remove(SecretResolver.USER_VARIABLE);
-            input.put("variables", FlowRuntime.nest(modelVariables));
-            // Internal authorization context is kept outside model-visible workflow variables.
-            if (trustedActor instanceof String actorId && !actorId.isBlank()) {
-                input.put(tech.kayys.wayang.agent.AgentToolInvocationAuthorizer.ACTOR_CONTEXT_VARIABLE, actorId);
+            input.put("variables", FlowRuntime.nest(vars));
+            // Internal authorization context comes from the host's immutable per-run context, never workflow variables.
+            if (trustedActorId != null) {
+                input.put(tech.kayys.wayang.agent.AgentToolInvocationAuthorizer.ACTOR_CONTEXT_VARIABLE, trustedActorId);
             }
             // lets the invoker give tenant-scoped tools (knowledge, files) the run's tenant
             input.put("tenant", vars.get(SecretResolver.TENANT_VARIABLE) instanceof String tn ? tn : "");
