@@ -108,7 +108,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('dmn-excel-column-age')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Not mapped · use default').last);
+    await tester.tap(find.text('Not mapped · use default').first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Preview import'));
     await tester.pumpAndSettle();

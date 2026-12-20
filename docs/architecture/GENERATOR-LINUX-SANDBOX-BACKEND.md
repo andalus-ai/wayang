@@ -1,6 +1,6 @@
 # Linux generator sandbox backend
 
-> Status: WPF-004H1 preflight foundation. This document does not claim a production launcher, container isolation, or provider execution support.
+> Status: WPF-004H3 policy/attestation contract hardening is implemented on this branch; no production launcher, container isolation, or provider execution support is claimed.
 
 ## Backend direction
 
@@ -39,13 +39,15 @@ The launch request intentionally contains no host paths or arbitrary commands. T
 
 The launcher must report the exact requested policy digest and effective controls only after the container runtime confirms the configuration. A boolean copied from the request is not evidence. The host trusts this attestation only because the configured backend executable, host configuration and operating-system boundary are trusted; Java cannot cryptographically prove a compromised local runtime truthful.
 
-The attestation should identify the backend and version, policy digest, image digest, container identity, and effective controls. Any missing, weaker, unknown or mismatched control fails closed before protocol bytes are exchanged.
+The attestation contract now carries backend/version, canonical requested-policy digest, immutable image SHA-256, runtime container identity, and effective CPU-time, memory, process, open-file and writable-storage ceilings. IsolationAttestation.requireSatisfies rejects missing runtime identity/image evidence and any effective ceiling that is absent or weaker than requested. The legacy constructor remains source-compatible but produces explicitly unknown evidence and therefore cannot authorize a session. SandboxPolicy.sha256() now includes the writable-storage ceiling; the compatibility policy constructor supplies a conservative 64 MiB ceiling.
+
+These are contract-level checks, not proof that Podman actually applied the values. A future launcher must obtain each value from trusted host configuration plus runtime inspection and must not construct an attestation by copying request values. The image digest must identify the actual image used, not merely a requested image reference. A container ID must be runtime-generated and tied to the exact launched attempt.
 
 ## Delivery sequence
 
 - **WPF-004H1 — Host preflight:** implemented as a narrow prerequisite check; unit tests authored. It is not a production backend.
 - **WPF-004H2 — Trusted resource binding:** introduce attempt-scoped host resource resolution for verified package receipts and staging workspaces without adding host paths to worker payloads.
-- **WPF-004H3 — Podman launch adapter:** fixed argument construction, pinned worker image, rootless container creation, read-only package mounts, isolated staging mount, bounded protocol streams and attestation.
+- **WPF-004H3 — Podman launch adapter:** in progress. Policy/attestation contract hardening is implemented; fixed argument construction, pinned worker image, rootless container creation, read-only package mounts, isolated staging mount, bounded protocol streams and runtime-derived evidence remain open.
 - **WPF-004H4 — Session lifecycle:** reliable inspect/wait/stop/kill semantics, process-tree cleanup, deadline enforcement, diagnostic pump and idempotent close.
 - **WPF-004H5 — Real-backend adversarial suite:** network denial, filesystem escape, read-only mount, resource exhaustion, PID/fd limits, timeout, cancellation races, kill confirmation, cleanup failure and host restart recovery.
 - **Enablement gate:** provider execution remains disabled until H2–H5 are implemented and the real-backend suite runs in a controlled Linux CI environment. A passing preflight or fake-session test is insufficient.

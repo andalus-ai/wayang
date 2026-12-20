@@ -282,6 +282,11 @@ Resolution order is:
 3. If both are empty, use a generic safe title/message.
 4. Resolve each field message key; if unavailable, show a generic field validation sentence, never the raw key.
 
-The adapter exposes a title, message, severity, advisory retryability, immutable field errors, legacy detail lines, actionable hint and trace/correlation reference. It deliberately does not select snackbar/dialog/inline placement or expose a privileged Error Inspector. Callers retain responsibility for choosing presentation based on interaction context and authorization.
+The adapter exposes a title, message, severity, advisory retryability, immutable field errors, legacy detail lines, actionable hint and trace/correlation reference. Its `displayMessage` formats the message, details, hint and support reference for existing operation-error surfaces. The Workspace import/export/release operations now use this model for caught API errors, preserving their current inline error placement while adding structured diagnostic context. It does not expose a privileged Error Inspector. Callers retain responsibility for choosing presentation based on interaction context and authorization.
 
-Tests cover translated top-level and field messages, legacy fallback, untranslated-key safety and empty-message fallback. The locale callback is an integration seam, not evidence that Studio-wide localization or all existing error surfaces have been migrated.
+Tests cover translated top-level and field messages, legacy fallback, untranslated-key safety, empty-message fallback and formatted operation output. The Workspace operation surfaces are the first consumers; other screens remain on their existing helpers. The locale callback is an integration seam, not evidence that Studio-wide localization or all existing error surfaces have been migrated.
+
+
+## 10. Studio form field mapping (incremental)
+
+The Flutter presentation model exposes exact field-name matching for form integrations. A form must declare the aliases it owns (including any supported JSON Pointer form); it must not attach a nested or unknown server field to a similarly named control. Unmatched errors remain available through the general error presentation. The Projects create/rename dialog is the first migrated form: local name checks remain authoritative for immediate feedback, and server field errors are displayed beside the name input when the server uses an accepted name alias. This is a client integration only; it does not imply that the backend currently emits WEM field errors.

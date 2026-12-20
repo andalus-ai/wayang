@@ -31,6 +31,16 @@ Rules for contributors: a definition means the same across Studio product modes 
 - Runtime execution must continue safely if Wayang Console is unavailable. Management is optional and must not become an execution dependency.
 - Keep management protocol contracts independent from Console server implementation details.
 
+## Wayang Error Management (WEM)
+
+- Treat `contracts/errors/registry.json` as the canonical source for core error IDs; never hand-allocate or reuse a `WYG` code.
+- Preserve the legacy API `{code,message,details}` contract unless an additive/versioned transport change is explicitly approved and contract-tested.
+- Keep error identity, HTTP status, category, severity, retry guidance, localization keys and presentation separate.
+- Do not expose stack traces, SQL, secrets, tokens, internal hostnames/paths or sensitive workflow payloads in user-facing errors.
+- In Studio forms, map server field errors only through explicit field-name aliases. Do not attach nested/unknown server fields to a similarly named input; keep unmatched failures visible in the general form error.
+- Retry metadata is advisory; Gamelan/Andalus/connectors retain ownership of actual execution retries.
+
+
 ## Implementation workflow
 
 1. Inspect the relevant module, tests, Maven POMs, and existing documentation before editing.
@@ -693,6 +703,21 @@ Preserve the audited boundaries:
 - Never use mutable image tags, privileged containers, host namespaces/devices/sockets, inherited credentials, or fallback to an ordinary process. Enforce network denial, read-only root and package mounts, dedicated staging, cgroup resource limits, bounded streams, and synchronous whole-container kill.
 - Sandbox launch requests and worker payloads must not contain host paths, arbitrary commands, environment maps, credentials, or secret values. Resolve host resources through private attempt-scoped host registries only.
 
+
+### Attempt-scoped generator resources (WPF-004H2)
+- Bind each generation attempt UUID to host-verified package receipts/snapshots and exactly one private staging workspace through `AttemptResourceRegistry`.
+- Acquire resources only through an exclusive host-side lease; package digest order must exactly match the registered attempt. Never resolve resources from worker-supplied paths or arbitrary package locations.
+- Expose package bytes through one-shot streams and staging paths only to the trusted sandbox adapter. Never serialize host paths into `SandboxLaunchRequest`, protocol payloads, provider configuration, logs or diagnostics.
+- Release the lease only after the adapter has stopped using package streams and mounts. Call `closeAttempt` only after sandbox termination is confirmed.
+- If registration or teardown cleanup fails, retain the attempt as quarantined; do not reuse it or silently ignore cleanup errors. A Java lease release is not proof of process/container termination.
+- Keep the registry host-local and in-memory. It is not a distributed resource registry, durable recovery mechanism, or OS isolation boundary.
+
+
+## Generator sandbox policy and attestation contract
+- SandboxPolicy must express a finite writable-storage ceiling in addition to CPU, memory, process, descriptor, wall-clock and protocol limits. Its canonical SHA-256 must cover every policy field; do not omit newly added controls from the digest.
+- IsolationAttestation must carry runtime-derived identity and effective resource ceilings (including the immutable worker image digest and runtime container identity). requireSatisfies rejects absent or weaker evidence; compatibility constructors may preserve source compatibility but must never turn unknown evidence into authorization.
+- A launcher must not copy requested values into an attestation and call that proof. Obtain effective values from the configured runtime and fail closed when a value cannot be inspected or independently established.
+- Contract tests are not container tests. Do not enable provider execution until a real backend verifies the attested controls and the Linux adversarial suite passes.
 ### Flutter WEM parser rules
 
 - Keep `WayangApiException` source-compatible: preserve its existing positional constructor, legacy fields, predicates and helpers when adding structured metadata.
@@ -728,3 +753,9 @@ Preserve the audited boundaries:
 - Gmail descriptors are included in REST publication and live-authorization catalogs. Read operations require the Gmail readonly OAuth scope; send requires Gmail send scope.
 - Bound calls use `callOperation`; the connector discards the authored legacy `operation` selector and uses only the id/version supplied by the immutable binding.
 - Ordinary unbound workflow connector calls remain backward compatible. Do not add descriptors without matching executable identities and dispatch tests.
+### WEM Studio adoption rules
+
+- Migrate existing operation-error surfaces incrementally through `WemErrorPresentation`; preserve their current inline/snackbar/dialog interaction unless a separate UX change is explicitly planned.
+- For non-WEM exceptions, preserve the existing safe fallback formatter.
+- Include details, hints and trace/correlation references only through the presentation model's bounded/sanitized fields. Do not append raw exception stack traces or arbitrary response bodies.
+- Keep locale resolution injectable until the Studio localization provider is established; do not invent a parallel localization system.

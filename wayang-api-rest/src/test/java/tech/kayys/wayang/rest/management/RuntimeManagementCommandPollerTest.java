@@ -4,6 +4,9 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import java.util.List;
 import java.util.Set;
+import java.lang.reflect.Field;
+
+import tech.kayys.wayang.management.client.ManagementApiException;
 
 import org.junit.jupiter.api.Test;
 
@@ -27,6 +30,24 @@ class RuntimeManagementCommandPollerTest {
                 () -> RuntimeManagementCommandPoller.indexHandlers(List.of(first, second)));
         assertThrows(IllegalStateException.class,
                 () -> RuntimeManagementCommandPoller.indexHandlers(List.of(handler(Set.of()))));
+    }
+
+    @Test
+    void credentialRejectionDuringAcknowledgementSuppressesTheBearer() throws Exception {
+        RuntimeManagementCredentialRejectionGuard guard = new RuntimeManagementCredentialRejectionGuard();
+        RuntimeManagementCommandPoller poller = new RuntimeManagementCommandPoller();
+        Field guardField = RuntimeManagementCommandPoller.class.getDeclaredField("credentialRejectionGuard");
+        guardField.setAccessible(true);
+        guardField.set(poller, guard);
+
+        assertTrue(poller.recordCredentialRejection(
+                new ManagementApiException(401, "unauthorized", "rejected"), "old-registration-token"));
+        assertTrue(guard.isRejected("old-registration-token"));
+
+        assertFalse(poller.recordCredentialRejection(
+                new ManagementApiException(503, "unavailable", "retry later"), "old-registration-token"));
+        assertTrue(guard.isRejected("old-registration-token"),
+                "transient failures must not clear or replace a rejected credential fingerprint");
     }
 
     @Test
