@@ -306,8 +306,9 @@ This closes the project-context spoofing gap for the reference engine's two call
 
 ### Trusted actor context for agent tool authorization — 2026-12-20
 
-- The reference run engine injects the authenticated `userId` as the reserved `wayang.user` run variable after copying caller input, so workflow input cannot spoof the actor.
-- Direct agent calls receive the actor as an internal `wayang.actor` field, separate from model-visible workflow variables.
-- Approved-action execution reads the actor only from the engine-injected run context and fails closed when it is absent.
+- The reference run engine passes the authenticated `userId` through immutable per-run host context to both direct and approved-action tool paths.
+- Direct agent calls receive the actor as an internal `wayang.actor` field, outside model-visible workflow variables.
+- Approved-action execution uses the host-supplied actor captured by the per-run connector composition; workflow variables, node configuration and pending-call data cannot override it.
+- Missing actor identity fails closed.
 - `AgentToolInvocationAuthorizer.Request` now carries the actor id so the REST authorization adapter can resolve current permissions for the actual caller.
 - This is identity propagation, not the policy implementation itself; live role/project permission checks remain a separate required layer.
