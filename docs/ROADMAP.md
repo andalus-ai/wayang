@@ -866,6 +866,25 @@ The Flutter catalog is not yet consumed by the API parser, and localization reso
 
 **Not implemented by this increment:** Podman invocation, worker image pinning, package/staging mount binding, cgroup configuration, network/filesystem isolation, seccomp/LSM enforcement, process-tree termination, stderr redaction, effective isolation attestation, or real-container adversarial tests. A successful preflight is not evidence that Podman is configured securely. Provider execution remains disabled.
 
+**Verification:** tests are authored but no Maven or GitHub Actions result is claimed in this change. WPF-004H2 now provides the host-owned attempt-scoped resolver; see the section below.
+
+
+### WPF-004H2 — Attempt-scoped host resource binding — 2026-12-20
+
+**Status: implemented as an in-process host registry; not yet integrated with a production launcher.**
+
+- Added `AttemptResourceRegistry` in `wayang-generator-host`. It binds a unique attempt UUID to exact verified package receipts/snapshots and one `GenerationStagingWorkspace`.
+- Registration opens package snapshots through `VerifiedPackageStore`, which revalidates stored bytes against the verification receipt. Duplicate package digests and duplicate attempt IDs are rejected.
+- Added an exclusive `AttemptResourceLease`. Acquisition requires the exact ordered digest list registered for that attempt; concurrent/repeated leases fail. The lease exposes one-shot package streams and the staging directory only to trusted host-side adapter code.
+- Host paths are not added to `SandboxLaunchRequest` or worker protocol payloads. No worker-controlled field can choose a filesystem path or package source.
+- Added lifecycle tests for package/staging binding, digest mismatch, duplicate registration and digests, exclusive lease behavior, and cleanup after confirmed teardown.
+- Added [attempt-scoped resource binding](architecture/GENERATOR-ATTEMPT-RESOURCE-BINDING.md) and updated `AGENTS.md`.
+
+**Failure semantics:** registration cleans up partially opened resources; if cleanup is incomplete, the attempt is retained in a quarantined state. Teardown rejects an active lease. Cleanup errors prevent reuse. The caller must release the lease and invoke `closeAttempt` only after the sandbox is confirmed terminated and mounts are detached.
+
+**Not implemented:** Podman invocation, actual read-only package mounts, staging mount setup, network/filesystem isolation, cgroup limits, OS-level process termination, durable recovery, or integration into a production `SandboxLauncher`. The registry is an in-memory host ownership mechanism, not a sandbox or a distributed registry. Provider execution remains disabled.
+
+**Verification:** focused tests are authored; no local Maven build or GitHub Actions result is claimed. Next is WPF-004H3, the concrete rootless Podman launcher, using only these host-owned leases and fixed host configuration.
 **Verification:** tests are authored but no Maven or GitHub Actions result is claimed in this change. Next is WPF-004H2, the host-owned attempt-scoped resolver for verified package receipts and staging workspaces; it must not add host paths to worker-controlled protocol data.
 
 ### WEM Flutter compatibility parser — 2026-12-20
