@@ -27,11 +27,15 @@ class RestAgentToolInvocationAuthorizerTest {
     }
 
     private Fixture fixture(List<String> grantedScopes) {
+        return fixture("google", grantedScopes);
+    }
+
+    private Fixture fixture(String provider, List<String> grantedScopes) {
         Instant now = Instant.now();
         var projects = new ProjectStore.InMemory();
         projects.create("tenant-a", "project-a", "Project", "", "operator-a", now);
         var oauth = new OAuthStore.InMemory();
-        oauth.create(new OAuthConnection("tenant-a", "mail-account", "google", "client", "oauth.mail",
+        oauth.create(new OAuthConnection("tenant-a", "mail-account", provider, "client", "oauth.mail",
                 grantedScopes, OAuthConnection.Status.CONNECTED, "operator-a", now, now));
         var connections = new ProjectConnectionService(new ProjectConnectionStore.InMemory(), projects, oauth, Clock.systemUTC());
         var principal = new Principal("tenant-a", "operator-a", Set.of(), Set.of(),
@@ -113,6 +117,16 @@ class RestAgentToolInvocationAuthorizerTest {
 
         assertThrows(SecurityException.class, () -> authorizer.authorize(request("1", "operator-a")));
         assertThrows(SecurityException.class, () -> authorizer.authorize(request("1", null)));
+    }
+
+    @Test
+    void rejectsConnectionProviderMismatch() {
+        var fixture = fixture("microsoft", List.of("gmail.readonly"));
+        var authorizer = new RestAgentToolInvocationAuthorizer(
+                List.of(descriptor(ToolOperationDescriptor.Access.READ, Set.of("gmail.readonly"))),
+                fixture.connections(), (request, operation) -> true);
+
+        assertThrows(SecurityException.class, () -> authorizer.authorize(request("1", "operator-a")));
     }
 
     @Test
