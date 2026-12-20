@@ -157,6 +157,14 @@ public class RuntimeManagementCommandPoller {
         }
     }
 
+    boolean recordCredentialRejection(RuntimeException failure, String token) {
+        if (!(failure instanceof ManagementApiException rejected) || !rejected.credentialRejected()) {
+            return false;
+        }
+        credentialRejectionGuard.reject(token);
+        return true;
+    }
+
     private void acknowledge(ManagementClient client, String token, UUID commandId, AckRequest request) {
         try {
             AckResponse response = client.acknowledge(token, commandId, request);
@@ -164,8 +172,8 @@ public class RuntimeManagementCommandPoller {
                 LOG.warning("Console rejected " + request.status() + " acknowledgement for command " + commandId);
             }
         } catch (IOException | RuntimeException failure) {
-            if (failure instanceof ManagementApiException rejected && rejected.credentialRejected()) {
-                credentialRejectionGuard.reject(token);
+            if (recordCredentialRejection(failure, token)) {
+                ManagementApiException rejected = (ManagementApiException) failure;
                 LOG.severe("Runtime management credential rejected while acknowledging command (HTTP "
                         + rejected.statusCode() + "); further management operations paused until credential rotation");
                 return;
