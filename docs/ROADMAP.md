@@ -867,3 +867,15 @@ The Flutter catalog is not yet consumed by the API parser, and localization reso
 **Not implemented by this increment:** Podman invocation, worker image pinning, package/staging mount binding, cgroup configuration, network/filesystem isolation, seccomp/LSM enforcement, process-tree termination, stderr redaction, effective isolation attestation, or real-container adversarial tests. A successful preflight is not evidence that Podman is configured securely. Provider execution remains disabled.
 
 **Verification:** tests are authored but no Maven or GitHub Actions result is claimed in this change. Next is WPF-004H2, the host-owned attempt-scoped resolver for verified package receipts and staging workspaces; it must not add host paths to worker-controlled protocol data.
+
+### WEM Flutter compatibility parser — 2026-12-20
+
+**Status: additive parser and focused tests committed; Flutter execution evidence pending.**
+
+- Added `WemApiError` / `WemApiFieldError` as a typed Studio-side representation of structured WEM metadata.
+- Extended `WayangApiException` with optional WEM metadata and convenience getters while preserving its existing constructor's positional arguments, legacy fields, status predicates, hints and rendering helpers.
+- The HTTP parser accepts legacy `code/message/details` and RFC 9457-inspired `detail/title` with WEM extensions. It enriches registered codes from the generated Dart catalog when optional metadata is absent.
+- Unknown codes and malformed bodies remain safe parse outcomes; field errors are bounded. HTTP response status remains authoritative and retry metadata remains advisory.
+- Added Flutter tests for legacy compatibility, structured envelopes, catalog enrichment and malformed payloads. Existing Studio CI already runs analyzer and Flutter tests.
+
+No server response format has changed. Localization resolution and UI-specific inline/dialog/inspector presentation remain future work. Flutter analyzer/tests and GitHub Actions have not been executed in this editing environment.
