@@ -699,3 +699,13 @@ Preserve the audited boundaries:
 - Use the generated Dart catalog only as metadata enrichment; never infer an HTTP response status or automatic retry from catalog defaults.
 - Bound and validate server-provided field diagnostics and correlation metadata. Do not treat message keys as localized display strings; localization belongs to the presentation layer.
 - Add Flutter tests for legacy, structured, unknown-code and malformed-payload behavior whenever parser semantics change.
+
+
+### Flutter WEM presentation rules
+
+- Keep the API parser transport-focused. Use `WemErrorPresentation` or an equivalent view model for locale-aware display; do not add widget dependencies to the API client.
+- Resolve registry message keys through the application's active localization callback. Never display an untranslated message key.
+- Preserve legacy server messages as a compatibility fallback until server-side message-key coverage and localization are deployed together.
+- For missing field-message translations, use safe generic field copy; do not display arbitrary raw field payloads.
+- Keep retryability advisory. Presentation must not trigger retries or change Gamelan/Andalus/connector execution ownership.
+- Do not expose trace details or Error Inspector data beyond the current user's authorization. A trace/correlation reference is not a permission grant.
