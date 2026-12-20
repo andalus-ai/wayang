@@ -78,7 +78,7 @@ class AgentActionsTest {
                 (tenant, name) -> name.equals("oauth.oauth-live") ? "live-token" : null,
                 (tenant, project, name) -> "cfg-" + name, List.of(spec), authorizer, Map.of("calendar-agent", "calendar-project"));
         var out = secured.call(Map.of("wayang.tenant", "acme", "wayang.project", "attacker-project"),
-                Map.of("calls", List.of(call("calendar_create", "gcal",
+                Map.of("wayang.user", "operator-1", "calls", List.of(call("calendar_create", "gcal",
                         Map.of("operation", "create", "accessToken", "${secret:oauth.untrusted}", "binding", binding),
                         Map.of("summary", "Lunch")))));
         assertEquals(1, out.get("done"), String.valueOf(out));
