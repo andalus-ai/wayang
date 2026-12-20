@@ -892,3 +892,14 @@ No server response format has changed. Localization resolution and UI-specific i
 - No snackbar/dialog migration, permission-gated Error Inspector or server envelope change is included.
 
 Focused Flutter tests were added for locale resolution, legacy fallback, untranslated-key safety and empty-message fallback. Flutter analyzer/tests and GitHub Actions have not been executed in this editing environment. Next: connect the resolver to the Studio's chosen localization system and migrate the highest-value form/operation error surfaces incrementally, preserving their current interaction behavior.
+
+
+### Agent Builder trusted project-context increment — 2026-12-20
+
+- The reference run engine captures `studio.projectId` from each stored AGENT definition alongside its parsed AgentSpec.
+- Direct LLM invocation receives project context only for an agent resolved from the trusted stored-agent registry; inline workflow agent maps do not receive project ownership.
+- Approved actions resolve the declaring agent from the stored approval declaration and use its stored project mapping. Workflow-supplied `wayang.project` is ignored for authorization.
+- Missing trusted project ownership fails closed for explicitly-bound approved actions.
+- Added regression coverage proving a workflow node's forged project value cannot override the stored agent project.
+
+This increment does not supply the concrete REST authorizer or enable bound/OAuth calls. Operation/version, live connection, provider/scope and access-policy checks remain required before production enablement. CI execution is pending.
