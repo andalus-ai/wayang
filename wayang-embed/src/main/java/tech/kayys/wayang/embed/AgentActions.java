@@ -202,6 +202,19 @@ public final class AgentActions implements ServiceHandler.Connector {
                         continue;
                     }
                 }
+                if (binding.isPresent()) {
+                    if (!(connector instanceof ServiceHandler.OperationConnector operationConnector)) {
+                        r.put("ok", false);
+                        r.put("error", "connector does not implement version-pinned operation dispatch");
+                        continue;
+                    }
+                    AgentToolBinding b = binding.get();
+                    if (!operationConnector.supportsOperation(b.operationId(), b.operationVersion())) {
+                        r.put("ok", false);
+                        r.put("error", "connector does not support the bound operation version");
+                        continue;
+                    }
+                }
                 Map<String, Object> unresolvedConfig = castConfig(cfg0);
                 // Binding metadata is control-plane data and must never be passed to connector config.
                 unresolvedConfig.remove("binding");
@@ -229,18 +242,8 @@ public final class AgentActions implements ServiceHandler.Connector {
                 }
                 Map<String, Object> out;
                 if (binding.isPresent()) {
-                    if (!(connector instanceof ServiceHandler.OperationConnector operationConnector)) {
-                        r.put("ok", false);
-                        r.put("error", "connector does not implement version-pinned operation dispatch");
-                        continue;
-                    }
                     AgentToolBinding b = binding.get();
-                    if (!operationConnector.supportsOperation(b.operationId(), b.operationVersion())) {
-                        r.put("ok", false);
-                        r.put("error", "connector does not support the bound operation version");
-                        continue;
-                    }
-                    out = operationConnector.callOperation(b.operationId(), b.operationVersion(), cfg, a);
+                    out = ((ServiceHandler.OperationConnector) connector).callOperation(b.operationId(), b.operationVersion(), cfg, a);
                 } else {
                     out = connector.call(cfg, a);
                 }
