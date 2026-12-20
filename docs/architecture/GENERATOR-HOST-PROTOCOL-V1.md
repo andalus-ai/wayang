@@ -136,7 +136,7 @@ The pure-Java `HostPayloadCodec` defines bounded v1 PLAN and GENERATE payloads. 
 
 The coordinator is intentionally not a launcher and cannot prove isolation itself. The `SandboxSession` implementation must provide a real isolated backend, truthful attestation, bounded raw diagnostic stream, and whole-sandbox kill semantics. Cleanup failure must be surfaced/quarantined by the caller; no source project tree is modified by this coordinator.
 
-Current limits: cancellation during active protocol reads/transfers is not integrated; diagnostics from stderr are byte-bounded and drained but not yet structured/redacted as separate stderr records; no production OS/container backend or adversarial isolation tests exist. The fake-session tests prove orchestration logic only, not OS/container isolation. Provider execution remains disabled.
+Current limits: cancellation is observed at protocol-frame boundaries; a currently executing host-side sink callback is not forcibly preempted. Diagnostics from stderr are byte-bounded and drained but not yet structured/redacted as separate stderr records; no production OS/container backend or adversarial isolation tests exist. Fake-session tests prove orchestration logic only, not OS/container isolation. Provider execution remains disabled.
 
 
 ## 10. Lifecycle payload contracts (WPF-004E6C)
@@ -151,7 +151,7 @@ Current limits: cancellation during active protocol reads/transfers is not integ
 
 All payloads carry an explicit version byte, bounded length-prefixed UTF-8 fields, and reject unsupported versions, malformed/truncated data, invalid identifiers, oversized documents and trailing bytes. Validation diagnostic severity is restricted to `info`, `warning` or `error`; a result marked valid cannot contain an error diagnostic. Validation request bytes are defensively copied.
 
-These are serialization contracts. WPF-004E6D added explicit host lifecycle states and cancellation escalation primitives; WPF-004E6E wired VALIDATE/VALIDATION_RESULT into the host coordinator. WPF-004E6F adds a worker-side validation exchange adapter. Cancellation during active reads/transfers and production backend integration remain open. Callers must never interpret generation COMPLETE alone as validated or apply staged output. Cleanup failure continues to require workspace quarantine. Provider execution remains disabled.
+These are serialization contracts. WPF-004E6D added explicit host lifecycle states and cancellation escalation primitives; WPF-004E6E wired VALIDATE/VALIDATION_RESULT into the host coordinator. WPF-004E6F adds a worker-side validation exchange adapter. Cancellation polling and sandbox escalation are integrated at protocol-frame boundaries in WPF-004E6G; preemption of a host-side sink callback and production backend integration remain open. Callers must never interpret generation COMPLETE alone as validated or apply staged output. Cleanup failure continues to require workspace quarantine. Provider execution remains disabled.
 
 
 ## 11. Host lifecycle state and cancellation escalation (WPF-004E6D)
@@ -201,3 +201,20 @@ staging input only; it is not authorization to apply generated files to a develo
 Malformed, mis-correlated, wrong-target and wrong-version requests produce no response and never invoke the callback. An invalid source result is a normal validation outcome (`valid=false`), not a transport exception.
 
 This class does not load providers, execute generation, inspect arbitrary host paths, or implement a production worker process. The callback is not trusted merely because it runs behind this adapter. A real worker must provide a validator appropriate to its target while remaining inside the sandbox; the host must independently validate staged bytes before preview or apply. Tests establish protocol behavior only, not isolation. Active-read/transfer cancellation, a production OS/container launcher, adversarial backend tests and provider execution enablement remain open.
+
+
+## 13. Active coordinator cancellation (WPF-004E6G)
+
+The coordinator accepts a thread-safe, non-blocking `CancellationSignal`. While waiting for a protocol frame, it polls the signal at a maximum 25 ms interval while preserving the attempt's overall deadline. This avoids relying on `Future.cancel(true)` to interrupt an arbitrary stream implementation.
+
+When cancellation is observed, the coordinator stops waiting for the pending read and enters the existing cancellation escalation path:
+1. Send a bounded, attempt-correlated CANCEL frame with the stable reason code `host.cancelled`.
+2. Wait for the configured cooperative grace period.
+3. Request graceful termination of the complete sandbox and wait the configured termination grace.
+4. Invoke whole-sandbox kill if termination is not observed.
+
+The session adapter remains responsible for making `kill()` synchronous with complete process/container termination and closing its channels. Future cancellation alone is not a termination guarantee. Every cancelled attempt closes the output receiver and discards staging; if termination or cleanup cannot be confirmed, the failure is surfaced so the caller can quarantine the workspace. No output receipts are returned.
+
+Cancellation is observed at protocol-frame boundaries. The coordinator does not claim to preempt a host-side sink callback already processing a bounded output chunk or completing a sink write. Such operations must remain bounded. The original execute overload remains source-compatible and uses a never-cancelled signal.
+
+The focused cancellation test uses a deliberately blocked fake protocol stream to prove host cancellation observation, correlated CANCEL emission, forced escalation and staging cleanup. It does not prove a real process/container adapter's kill semantics. Production backend implementation and adversarial process-tree race tests remain prerequisites; provider execution remains disabled.

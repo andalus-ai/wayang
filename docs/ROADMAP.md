@@ -804,6 +804,15 @@ The adapter's generic `CORE` and `SYST` identities are a compatibility bridge, n
 **Next:** establish the canonical registry/schema and validation rules, then add transport projections without changing legacy output by default.
 
 
+### WPF-004E6G — Active coordinator cancellation integration
+
+- Added a thread-safe `CancellationSignal` contract and a source-compatible coordinator overload accepting the signal and bounded cancellation policy.
+- Coordinator protocol reads now poll cancellation while awaiting a frame instead of relying on thread interruption to unblock an arbitrary stream.
+- Cancellation stops the pending read wait, sends a correlated CANCEL frame, and escalates through cooperative wait, graceful termination request and whole-sandbox kill.
+- Cancelled attempts close the output receiver and discard staging; failures to confirm termination or cleanup are surfaced for quarantine. No receipts are returned.
+- Added a blocked-read cancellation test asserting CANCEL correlation, forced whole-sandbox kill and staging cleanup.
+- Cancellation is observed at protocol-frame boundaries; an already-running host-side sink callback is not preempted. Keep such operations bounded.
+- No local Maven result or CI success is claimed. Production process/container integration and adversarial backend race tests remain open; provider execution remains disabled.
 ### WEM canonical registry — 2026-12-20
 
 **Status: registry v1, schema, dependency-free validator and CI hook committed.**
