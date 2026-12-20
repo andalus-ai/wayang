@@ -64,19 +64,19 @@ public final class JdbcProjectConnectionStore implements ProjectConnectionStore 
 
     @Override
     public boolean delete(String tenantId, String projectId, String reference) {
-        return delete("DELETE FROM wayang_project_oauth_reference WHERE tenant_id = ? AND project_id = ? AND reference_id = ?",
+        return executeDelete("DELETE FROM wayang_project_oauth_reference WHERE tenant_id = ? AND project_id = ? AND reference_id = ?",
                 tenantId, projectId, reference) > 0;
     }
 
     @Override
     public int deleteProject(String tenantId, String projectId) {
-        return delete("DELETE FROM wayang_project_oauth_reference WHERE tenant_id = ? AND project_id = ?",
+        return executeDelete("DELETE FROM wayang_project_oauth_reference WHERE tenant_id = ? AND project_id = ?",
                 tenantId, projectId);
     }
 
     @Override
     public int deleteConnection(String tenantId, String connectionId) {
-        return delete("DELETE FROM wayang_project_oauth_reference WHERE tenant_id = ? AND connection_id = ?",
+        return executeDelete("DELETE FROM wayang_project_oauth_reference WHERE tenant_id = ? AND connection_id = ?",
                 tenantId, connectionId);
     }
 
@@ -97,7 +97,8 @@ public final class JdbcProjectConnectionStore implements ProjectConnectionStore 
         }
     }
 
-    private int delete(String sql, String... args) {
+    /** Not named delete: with three string arguments a call would bind to the public delete(tenant, project, reference) and return a boolean. */
+    private int executeDelete(String sql, String... args) {
         try (Connection c = ds.getConnection(); PreparedStatement ps = c.prepareStatement(sql)) {
             for (int i = 0; i < args.length; i++) ps.setString(i + 1, args[i]);
             return ps.executeUpdate();
