@@ -82,7 +82,7 @@ Uint8List rulesToExcel(DmnDecisionTable table) {
   sheet.appendRow([
     for (final column in table.inputs) TextCellValue(column.label),
     for (final column in table.outputs) TextCellValue(column.label),
-    const TextCellValue('Note'),
+    TextCellValue('Note'),
   ]);
   for (final rule in table.rules) {
     sheet.appendRow([

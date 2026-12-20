@@ -20,16 +20,16 @@ DmnDecisionTable _table() => const DmnDecisionTable(
 
 Uint8List _workbook() {
   final workbook = Excel.createExcel();
-  workbook['Overview'].appendRow([const TextCellValue('Read me')]);
+  workbook['Overview'].appendRow([TextCellValue('Read me')]);
   workbook['Rules'].appendRow([
-    const TextCellValue('Age'),
-    const TextCellValue('Tier'),
-    const TextCellValue('Note'),
+    TextCellValue('Age'),
+    TextCellValue('Tier'),
+    TextCellValue('Note'),
   ]);
   workbook['Rules'].appendRow([
-    const TextCellValue('>= 18'),
-    const TextCellValue('"adult"'),
-    const TextCellValue('adult applicants'),
+    TextCellValue('>= 18'),
+    TextCellValue('"adult"'),
+    TextCellValue('adult applicants'),
   ]);
   return Uint8List.fromList(workbook.encode()!);
 }

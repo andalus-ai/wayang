@@ -97,6 +97,7 @@ public final class JdbcProjectConnectionStore implements ProjectConnectionStore 
         }
     }
 
+    /** Not named delete: with three string arguments a call would bind to the public delete(tenant, project, reference) and return a boolean. */
     private int executeDelete(String sql, String... args) {
         try (Connection c = ds.getConnection(); PreparedStatement ps = c.prepareStatement(sql)) {
             for (int i = 0; i < args.length; i++) ps.setString(i + 1, args[i]);

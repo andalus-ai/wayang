@@ -41,6 +41,7 @@ public final class ChatApproval {
         return switch (String.valueOf(src)) {
             case "telegram" -> "chatId";
             case "slack" -> "channel";
+            case "whatsapp" -> "from";
             default -> null;
         };
     }
