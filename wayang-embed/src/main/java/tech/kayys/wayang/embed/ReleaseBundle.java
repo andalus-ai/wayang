@@ -241,6 +241,9 @@ public final class ReleaseBundle {
                 if (tc.get("approvals") != null && !(tc.get("approvals") instanceof Boolean ab && (!ab || tech.kayys.wayang.runtime.ChatApproval.conversationField(tc) != null))) {
                     throw new IllegalArgumentException("Trigger " + id + ": approvals must be true or false, and true is for Telegram, Slack and WhatsApp triggers only");
                 }
+                if (tc.get("approvalsFor") != null && !(tc.get("approvalsFor") instanceof String af && af.matches("[A-Za-z0-9_-]{1,64}") && Boolean.TRUE.equals(tc.get("approvals")))) {
+                    throw new IllegalArgumentException("Trigger " + id + ": approvalsFor must be the id of another trigger (letters, digits, - and _) and needs approvals: true");
+                }
                 try {
                     tech.kayys.wayang.runtime.RateLimiter.fromTriggerConfig(tc);
                 } catch (IllegalArgumentException e) {

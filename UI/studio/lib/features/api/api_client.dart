@@ -4,6 +4,8 @@ import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
+import 'wem_api_error.dart';
+
 /// Where the Wayang API lives and how to authenticate. The tenant is **not** configured here: the server takes it
 /// from the verified token, never from the client.
 class ApiConfig {
@@ -26,12 +28,22 @@ class ApiConfig {
 
 /// A non-2xx answer, in the server's error envelope `{code, message, details}`.
 class WayangApiException implements Exception {
-  const WayangApiException(this.status, this.code, this.message, [this.details = const []]);
+  const WayangApiException(this.status, this.code, this.message, {this.details = const [], this.wemError});
 
   final int status;
   final String code;
   final String message;
   final List<String> details;
+
+  /// Present when the server supplied a structured WEM envelope.
+  final WemApiError? wemError;
+
+  String? get category => wemError?.category;
+  String? get severity => wemError?.severity;
+  bool? get retryable => wemError?.retryable;
+  String? get traceId => wemError?.traceId;
+  String? get correlationId => wemError?.correlationId;
+  List<WemApiFieldError> get fieldErrors => wemError?.fieldErrors ?? const [];
 
   bool get isConflict => status == 409;
   bool get isNotFound => status == 404;
@@ -156,17 +168,43 @@ class ApiClient {
     String code = 'HTTP_${r.statusCode}';
     String message = 'Request failed (HTTP ${r.statusCode})';
     var details = <String>[];
+    WemApiError? wemError;
     try {
       final body = jsonDecode(utf8.decode(r.bodyBytes));
       if (body is Map) {
-        if (body['code'] is String) code = body['code'] as String;
-        if (body['message'] is String) message = body['message'] as String;
-        if (body['details'] is List) details = [for (final d in body['details'] as List) '$d'];
+        final candidate = body['code'];
+        if (candidate is String && candidate.isNotEmpty) code = candidate;
+        final legacyMessage = body['message'];
+        final problemDetail = body['detail'];
+        final problemTitle = body['title'];
+        if (legacyMessage is String) {
+          message = legacyMessage;
+        } else if (problemDetail is String) {
+          message = problemDetail;
+        } else if (problemTitle is String) {
+          message = problemTitle;
+        }
+        if (body['details'] is List) {
+          details = [
+            for (final value in (body['details'] as List).take(50))
+              if (value is String) value,
+          ];
+        }
+        if (code.startsWith('WYG-') ||
+            body['category'] is String ||
+            body['severity'] is String ||
+            body['retryable'] is bool ||
+            body['messageKey'] is String ||
+            body['fieldErrors'] is List ||
+            body['traceId'] is String ||
+            body['correlationId'] is String) {
+          wemError = WemApiError.fromMap(body);
+        }
       }
     } catch (_) {
-      // not JSON: keep the generic message
+      // Non-JSON or malformed payload: retain a safe status-based fallback.
     }
-    throw WayangApiException(r.statusCode, code, message, details);
+    throw WayangApiException(r.statusCode, code, message, details: details, wemError: wemError);
   }
 }
 

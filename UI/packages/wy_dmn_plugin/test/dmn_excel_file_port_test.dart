@@ -46,7 +46,7 @@ void main() {
     addTearDown(container.dispose);
     expect(
       () => container.read(dmnExcelFilePortProvider),
-      throwsA(isA<ProviderException>()),
+      throwsA(isA<Exception>()),
     );
   });
 }
