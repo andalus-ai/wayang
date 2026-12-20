@@ -691,3 +691,12 @@ Preserve the audited boundaries:
 - Keep provider execution disabled until the concrete launcher, host-owned package/staging resource binding, whole-container lifecycle, and real-backend adversarial suite are implemented and verified.
 - Never use mutable image tags, privileged containers, host namespaces/devices/sockets, inherited credentials, or fallback to an ordinary process. Enforce network denial, read-only root and package mounts, dedicated staging, cgroup resource limits, bounded streams, and synchronous whole-container kill.
 - Sandbox launch requests and worker payloads must not contain host paths, arbitrary commands, environment maps, credentials, or secret values. Resolve host resources through private attempt-scoped host registries only.
+
+
+### Attempt-scoped generator resources (WPF-004H2)
+- Bind each generation attempt UUID to host-verified package receipts/snapshots and exactly one private staging workspace through `AttemptResourceRegistry`.
+- Acquire resources only through an exclusive host-side lease; package digest order must exactly match the registered attempt. Never resolve resources from worker-supplied paths or arbitrary package locations.
+- Expose package bytes through one-shot streams and staging paths only to the trusted sandbox adapter. Never serialize host paths into `SandboxLaunchRequest`, protocol payloads, provider configuration, logs or diagnostics.
+- Release the lease only after the adapter has stopped using package streams and mounts. Call `closeAttempt` only after sandbox termination is confirmed.
+- If registration or teardown cleanup fails, retain the attempt as quarantined; do not reuse it or silently ignore cleanup errors. A Java lease release is not proof of process/container termination.
+- Keep the registry host-local and in-memory. It is not a distributed resource registry, durable recovery mechanism, or OS isolation boundary.
