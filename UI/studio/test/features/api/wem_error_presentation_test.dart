@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wayang_studio/features/api/api_client.dart';
 import 'package:wayang_studio/features/api/wem_error_presentation.dart';
+import 'package:wayang_studio/features/api/wem_api_error.dart';
 
 void main() {
   group('WemErrorPresentation', () {
