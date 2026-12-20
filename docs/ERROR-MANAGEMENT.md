@@ -295,3 +295,6 @@ The Flutter presentation model exposes exact field-name matching for form integr
 ### Configuration form integration
 
 The Configuration dialog now uses the shared exact field matcher for its key and value inputs. It accepts explicit aliases for the setting key (key, name, config.key) and value (value, config.value), keeps local validation intact, and displays unmatched server errors at form level. This is a Studio-only integration; it does not assert that current backend endpoints emit WEM field errors.
+
+
+Forms must preserve unclaimed field errors as form-level feedback even when other fields were mapped successfully. The shared presentation model exposes unmatched field messages for this purpose. The Projects dialog and Configuration dialog use this behavior; the latter maps key and value errors independently.
