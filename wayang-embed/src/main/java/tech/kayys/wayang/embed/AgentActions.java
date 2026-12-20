@@ -166,15 +166,21 @@ public final class AgentActions implements ServiceHandler.Connector {
                     }
                     String agentId = declaringAgentId(declaredTool.name(), type, cfg0, a);
                     String projectId = agentId == null ? null : trustedAgentProjects.get(agentId);
+                    Object actor = inputs.get("wayang.user");
                     if (agentId == null || projectId == null || projectId.isBlank()) {
                         r.put("ok", false);
                         r.put("error", "the approved action has no trusted project ownership from its stored agent definition");
                         continue;
                     }
+                    if (!(actor instanceof String actorId) || actorId.isBlank()) {
+                        r.put("ok", false);
+                        r.put("error", "the approved action has no trusted run actor identity");
+                        continue;
+                    }
                     AgentToolBinding b = binding.get();
                     authorized = invocationAuthorizer.authorize(new AgentToolInvocationAuthorizer.Request(
                             tenantId, projectId, agentId, declaredTool.name(), b.connectorType(), b.operationId(),
-                            b.operationVersion(), b.connectionRef(), a, true));
+                            b.operationVersion(), b.connectionRef(), a, true, actorId));
                     if (oauthProvider.isPresent() && !oauthProvider.get().equals(authorized.provider())) {
                         r.put("ok", false);
                         r.put("error", "authorized connection provider does not match the connector");
