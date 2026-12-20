@@ -3,6 +3,10 @@ package tech.kayys.wayang.generator.host.sandbox;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
+import java.io.IOException;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -60,6 +64,9 @@ public final class PodmanCommandBuilder {
             Objects.requireNonNull(workerArguments, "workerArguments");
             podmanExecutable = validateExecutable(podmanExecutable);
             seccompProfile = validateRegularFile(seccompProfile, "seccomp profile");
+            if (!fileSha256(seccompProfile).equals(seccompProfileSha256)) {
+                throw new IllegalArgumentException("Seccomp profile bytes do not match the configured SHA-256 digest");
+            }
             if (!workerImage.matches("[a-zA-Z0-9._/:-]+@sha256:[a-f0-9]{64}")) {
                 throw new IllegalArgumentException("Worker image must be pinned by an immutable SHA-256 digest");
             }
@@ -147,6 +154,18 @@ public final class PodmanCommandBuilder {
             throw new IllegalArgumentException("Podman executable must be a regular executable non-symlink file");
         }
         return normalized;
+    }
+
+    private static String fileSha256(Path path) {
+        try (var input = Files.newInputStream(path)) {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            byte[] buffer = new byte[8192];
+            int read;
+            while ((read = input.read(buffer)) != -1) digest.update(buffer, 0, read);
+            return HexFormat.of().formatHex(digest.digest());
+        } catch (IOException | NoSuchAlgorithmException failure) {
+            throw new IllegalArgumentException("Unable to verify " + path.getFileName() + " digest", failure);
+        }
     }
 
     private static Path validateRegularFile(Path path, String label) {
