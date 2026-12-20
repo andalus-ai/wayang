@@ -254,7 +254,7 @@ Run `python3 tools/wem/generate_catalogs.py` after editing the registry. The gen
 
 The Java `LegacyApiExceptionAdapter` now selects the existing legacy-to-WEM code mapping and resolves category, severity, retryability and localization key from the generated catalog. This removes duplicated metadata from the adapter without changing its public method signatures or any REST, WebSocket, gRPC or Flutter wire format.
 
-The Flutter catalog is deliberately additive and is not yet wired into `WayangApiException` parsing or user-facing localization. Registry HTTP status and retryability remain advisory metadata, not a retry policy.
+The Flutter catalog is consumed by the additive `WayangApiException` parser for metadata enrichment. Registry HTTP status and retryability remain advisory metadata, not a retry policy.
 
 Added Java catalog lookup/immutability coverage in `WemErrorCatalogTest` and standard-library Python renderer tests in `tools/wem/test_generate_catalogs.py`. CI now runs those Python tests as well as registry validation and generated-file drift checking.
 
@@ -266,6 +266,22 @@ Studio now has an additive typed model in `UI/studio/lib/features/api/wem_api_er
 
 The parser accepts both the existing `{code,message,details}` response and an RFC 9457-inspired response using `detail` or `title`, plus WEM `category`, `severity`, `retryable`, `messageKey`, `traceId`, `correlationId`, `timestamp` and bounded `fieldErrors`. When a registered code omits optional metadata, it enriches the error from the generated Dart catalog. The actual HTTP response status remains authoritative; registry defaults do not trigger automatic retries.
 
-Unknown codes remain representable and do not fail parsing. Malformed/non-JSON bodies retain the status-based fallback. Field diagnostics are limited to 50 entries and validated before exposure. The parser does not yet resolve localization keys or change UI presentation; existing message rendering remains intact.
+Unknown codes remain representable and do not fail parsing. Malformed/non-JSON bodies retain the status-based fallback. Field diagnostics are limited to 50 entries and validated before exposure. The parser remains presentation-neutral. `WemErrorPresentation` provides a locale-callback seam: registered message keys are resolved first, then the legacy server message is retained as a compatibility fallback. Field errors use translated keys or a generic safe sentence; untranslated keys are never displayed. The view model exposes severity, retryability, bounded field messages, legacy detail lines and a trace/correlation reference without choosing a snackbar, dialog or inspector widget.
 
 Flutter tests cover legacy compatibility, structured metadata, catalog enrichment and malformed bodies. CI already runs `flutter analyze` and `flutter test` for Studio; this increment does not claim those commands have run locally.
+
+
+## Flutter WEM presentation adapter
+
+`UI/studio/lib/features/api/wem_error_presentation.dart` adds a UI-neutral presentation model. It accepts a `WemMessageResolver` callback so the Studio shell can bind the current locale without introducing a second localization framework or coupling the API layer to generated localization classes. Repository inspection for this increment found no configured Flutter `gen-l10n` setup or localization resource files, so no locale catalog is claimed.
+
+Resolution order is:
+
+1. Resolve the registered top-level `messageKey` through the supplied locale callback.
+2. If unavailable, retain the existing legacy/server message for compatibility.
+3. If both are empty, use a generic safe title/message.
+4. Resolve each field message key; if unavailable, show a generic field validation sentence, never the raw key.
+
+The adapter exposes a title, message, severity, advisory retryability, immutable field errors, legacy detail lines, actionable hint and trace/correlation reference. It deliberately does not select snackbar/dialog/inline placement or expose a privileged Error Inspector. Callers retain responsibility for choosing presentation based on interaction context and authorization.
+
+Tests cover translated top-level and field messages, legacy fallback, untranslated-key safety and empty-message fallback. The locale callback is an integration seam, not evidence that Studio-wide localization or all existing error surfaces have been migrated.
