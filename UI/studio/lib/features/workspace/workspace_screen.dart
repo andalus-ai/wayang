@@ -11,6 +11,7 @@ import 'package:wds/wds.dart';
 import '../../providers/api_config_provider.dart';
 import '../../providers/repository_provider.dart';
 import '../api/api_client.dart';
+import '../api/wem_error_presentation.dart';
 import 'package:wy_schema/wy_schema.dart';
 import '../projects/provider/project_provider.dart';
 import '../release/models/import_export.dart';
@@ -53,6 +54,13 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
     _bundleText.dispose();
     _only.dispose();
     super.dispose();
+  }
+
+  String _presentError(Object error) {
+    if (error is WayangApiException) {
+      return WemErrorPresentation.fromException(error).displayMessage;
+    }
+    return errText(error);
   }
 
   Future<void> _export() async {
@@ -105,7 +113,7 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
         ),
       );
     } catch (e) {
-      if (mounted) showToast(context, errText(e), isError: true);
+      if (mounted) showToast(context, _presentError(e), isError: true);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
