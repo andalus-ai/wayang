@@ -141,7 +141,7 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
       if (mounted) {
         setState(() {
           _plan = null;
-          _planError = errText(e);
+          _planError = _presentError(e);
         });
       }
     } finally {
@@ -231,7 +231,7 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
       );
     } catch (e) {
       if (mounted) {
-        setState(() => _planError = errText(e));
+        setState(() => _planError = _presentError(e));
       }
     } finally {
       if (mounted) setState(() => _downloadBusy = false);
@@ -309,7 +309,7 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
         }
       }
     } catch (e) {
-      if (mounted) setState(() => _error = errText(e));
+      if (mounted) setState(() => _error = _presentError(e));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -588,7 +588,7 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
       }
     } catch (e) {
       if (mounted) setState(() => _tplReport = null);
-      if (mounted) showToast(context, errText(e), isError: true);
+      if (mounted) showToast(context, _presentError(e), isError: true);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
