@@ -325,3 +325,11 @@ This closes the project-context spoofing gap for the reference engine's two call
 
 
 Remaining operation-lock gap: `ToolOperationDescriptor` is still metadata, not an executable dispatch binding. The authorizer proves the requested descriptor exists and is authorized, but the generic connector call must still be tied to that exact operation id/version so authored connector config cannot select a different operation. Do not call exact operation locking production-complete until that dispatch binding is implemented and tested.
+
+
+### Version-pinned connector dispatch — 2026-12-20
+
+- Bound tools now require `ServiceHandler.OperationConnector`, which declares an immutable supported set of exact `OperationKey(operationId, operationVersion)` identities.
+- Direct LLM calls and approved actions verify the exact pair is supported and call `callOperation(id, version, config, arguments)`. Generic `Connector.call(config, arguments)` is never used for a bound tool; unsupported connectors/versions fail closed.
+- Binding metadata and top-level `operation`, `operationId`, and `operationVersion` selector keys are removed from connector config. The immutable operation identity is supplied separately.
+- Connector implementers must dispatch only the supplied identity and must not re-select an operation from config or arguments. The operation-aware SPI is a contract boundary; third-party connector implementations still require conformance tests and review.
