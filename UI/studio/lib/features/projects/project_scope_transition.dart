@@ -2,38 +2,64 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wy_bpmn_plugin/provider/bpmn_provider.dart';
+import 'package:wy_core/core/unsaved_edits.dart';
+import 'package:wy_dmn_plugin/provider/dmn_provider.dart';
 
 import 'provider/project_provider.dart';
 
-/// Confirms that the active BPMN editor can leave its current project scope.
+/// Confirms that active BPMN and DMN editors can leave their current project scope.
 Future<bool> confirmWorkspaceProjectScopeChange(
   BuildContext context,
   WidgetRef ref,
 ) async {
-  if (!ref.read(unsavedEditorsProvider).contains('bpmn')) return true;
+  final unsaved = ref.read(unsavedEditorsProvider);
 
-  final editor = ref.read(bpmnControllerProvider);
-  if (!editor.dirty) return true;
+  if (unsaved.contains('bpmn')) {
+    final editor = ref.read(bpmnControllerProvider);
+    if (editor.dirty) {
+      final canLeave = await confirmBpmnDiscardEdits(
+        context,
+        what: 'process "${editor.diagram.name}"',
+        save: () => ref.read(bpmnControllerProvider.notifier).save(),
+      );
+      if (!canLeave || !context.mounted) return false;
+    }
+  }
 
-  final canLeave = await confirmBpmnDiscardEdits(
-    context,
-    what: 'process "${editor.diagram.name}"',
-    save: () => ref.read(bpmnControllerProvider.notifier).save(),
-  );
-  return canLeave && context.mounted;
+  // DMN dirty registrations are keyed by table id because the plugin can keep
+  // multiple table controllers alive. Only the currently selected table owns
+  // the visible editor and therefore participates in this project transition.
+  final decisionTableId = ref.read(activeDecisionTableIdProvider);
+  if (decisionTableId != null &&
+      unsaved.contains('dmn:$decisionTableId')) {
+    final editor = ref.read(dmnControllerProvider(decisionTableId));
+    if (editor.dirty) {
+      final canLeave = await confirmBpmnDiscardEdits(
+        context,
+        what: 'decision table "${editor.table?.name ?? decisionTableId}"',
+        save: () => ref
+            .read(dmnControllerProvider(decisionTableId).notifier)
+            .save(),
+      );
+      if (!canLeave || !context.mounted) return false;
+    }
+  }
+
+  return true;
 }
 
-/// Applies a project scope and clears the process selected in the old scope.
+/// Applies a project scope and clears selections from the previous scope.
 void applyWorkspaceProjectScope(WidgetRef ref, String? projectId) {
   ref.read(activeProjectIdProvider.notifier).state = projectId;
   ref.read(activeBpmnDiagramIdProvider.notifier).state = null;
+  ref.read(activeDecisionTableIdProvider.notifier).state = null;
 }
 
-/// Changes the Studio project scope without abandoning an unsaved BPMN draft.
+/// Changes the Studio project scope without abandoning unsaved BPMN or DMN drafts.
 ///
-/// The active process is cleared only after the existing save/discard guard
-/// accepts the transition. The project-scoped catalog can then select a
-/// process from the new scope.
+/// Active selections are cleared only after all dirty-editor confirmations
+/// accept the transition. A failed save or a user cancellation leaves the
+/// current project scope and selections unchanged.
 Future<bool> changeWorkspaceProjectScope(
   BuildContext context,
   WidgetRef ref,
@@ -41,12 +67,13 @@ Future<bool> changeWorkspaceProjectScope(
 ) async {
   if (ref.read(activeProjectIdProvider) == projectId) return true;
   if (!await confirmWorkspaceProjectScopeChange(context, ref)) return false;
+  if (!context.mounted) return false;
   applyWorkspaceProjectScope(ref, projectId);
   return true;
 }
 
 
-/// Prompts before abandoning unsaved BPMN changes in a project-scoped editor.
+/// Prompts before abandoning unsaved editor changes in a project-scoped editor.
 ///
 /// Saving only allows the transition when the controller confirms persistence;
 /// a failed save leaves the current project scope active. Discarding explicitly
