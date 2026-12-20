@@ -847,3 +847,17 @@ The direct LLM tool loop and the approved-action connector path now expose and e
 - Added the generator `--check` drift mode to the Java CI job and documented the no-manual-edits rule in `AGENTS.md`.
 
 The Flutter catalog is not yet consumed by the API parser, and localization resources are not generated. Added Java catalog lookup/immutability tests and standard-library Python renderer tests; CI is configured to run the Python suite, registry validation and drift check. Two local renderer smoke tests passed, but the checked-in Python unittest suite, full generator `--check`, Maven/Flutter tests and Actions have not been executed. Next, integrate the Dart catalog through a compatibility-preserving parser, without changing server response behavior.
+
+
+### WPF-004H1 — Linux sandbox host preflight — 2026-12-20
+
+**Status: prerequisite preflight foundation added; no production launcher or isolation proof.**
+
+- Added `PodmanRuntimePreflight` in `wayang-generator-host`. It fails closed unless the host is Linux, the effective UID is non-root, the configured Podman executable is a regular executable non-symlink file, and the configured cgroup v2 hierarchy exposes `cgroup.controllers`.
+- Added focused tests for the accepted host shape and rejection of non-Linux, root identity, missing cgroup v2, symlinked and non-executable runtime paths.
+- Added [Linux generator sandbox backend](architecture/GENERATOR-LINUX-SANDBOX-BACKEND.md) with the rootless Podman/cgroup-v2 direction, required controls, attestation expectations, resource-binding gap and delivery sequence.
+- Updated repository agent instructions to make the preflight limitation and provider-execution gate explicit.
+
+**Not implemented by this increment:** Podman invocation, worker image pinning, package/staging mount binding, cgroup configuration, network/filesystem isolation, seccomp/LSM enforcement, process-tree termination, stderr redaction, effective isolation attestation, or real-container adversarial tests. A successful preflight is not evidence that Podman is configured securely. Provider execution remains disabled.
+
+**Verification:** tests are authored but no Maven or GitHub Actions result is claimed in this change. Next is WPF-004H2, the host-owned attempt-scoped resolver for verified package receipts and staging workspaces; it must not add host paths to worker-controlled protocol data.

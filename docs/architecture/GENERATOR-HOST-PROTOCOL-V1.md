@@ -1,6 +1,6 @@
 # Generator Host Process Protocol v1
 
-> Status: framing, launcher/session contracts, state-machine/output-receiver primitives, strict payload codecs, output authorization, host-selected HELLO verification, bounded diagnostic redaction, host-side validation coordination, and a worker-side validation exchange adapter are implemented as pure-Java primitives. There is still no production sandbox launcher or process/container adapter.
+> Status: framing, launcher/session contracts, state-machine/output-receiver primitives, strict payload codecs, output authorization, host-selected HELLO verification, bounded diagnostic redaction, host-side validation coordination, and a worker-side validation exchange adapter are implemented as pure-Java primitives. A Linux rootless-Podman host preflight exists, but there is still no production sandbox launcher or process/container adapter.
 
 ## 1. Trust boundary
 
