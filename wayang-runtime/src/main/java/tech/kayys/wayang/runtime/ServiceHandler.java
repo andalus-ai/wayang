@@ -55,8 +55,28 @@ public final class ServiceHandler implements DomainHandler {
      * fall back to a generic operation selector.</p>
      */
     public interface OperationConnector extends Connector {
+        /** Immutable set of exact operation id/version pairs this connector can execute. */
+        java.util.Set<OperationKey> operations();
+
+        /** Dispatches the supplied identity; implementations must not re-read it from config or inputs. */
         Map<String, Object> callOperation(String operationId, String operationVersion,
                 Map<String, Object> config, Map<String, Object> inputs) throws Exception;
+
+        default boolean supportsOperation(String operationId, String operationVersion) {
+            return operations() != null && operations().contains(new OperationKey(operationId, operationVersion));
+        }
+    }
+
+    /** Stable identity used by operation-aware connector implementations. */
+    public record OperationKey(String operationId, String operationVersion) {
+        public OperationKey {
+            if (operationId == null || operationId.isBlank() || !operationId.equals(operationId.trim())) {
+                throw new IllegalArgumentException("operationId must be non-blank and trimmed");
+            }
+            if (operationVersion == null || operationVersion.isBlank() || !operationVersion.equals(operationVersion.trim())) {
+                throw new IllegalArgumentException("operationVersion must be non-blank and trimmed");
+            }
+        }
     }
 
     /** Thrown by connectors to say whether trying again can help (e.g. 503 yes, 404 no). */
