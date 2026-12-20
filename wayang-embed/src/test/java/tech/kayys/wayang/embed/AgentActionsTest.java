@@ -79,7 +79,7 @@ class AgentActionsTest {
     void boundApprovedActionUsesOnlyTheConnectionReturnedByTheAuthorizer() {
         var schema = Map.<String, Object>of("type", "object", "properties", Map.of("summary", Map.of("type", "string")));
         var binding = Map.of("operationId", "create", "operationVersion", "1", "connectionRef", "project.calendar");
-        var toolConfig = Map.<String, Object>of("operation", "create", "accessToken", "${secret:oauth.untrusted}",
+        var toolConfig = Map.<String, Object>of("operation", "delete", "accessToken", "${secret:oauth.untrusted}",
                 "binding", binding, "parameters", schema);
         var spec = new AgentSpec("calendar-agent", "Calendar", "openai/m", "", "x",
                 List.of(new AgentSpec.Tool("calendar_create", "gcal", "Create", toolConfig)),
@@ -100,6 +100,7 @@ class AgentActionsTest {
         assertEquals(1, out.get("done"), String.valueOf(out));
         assertEquals("live-token", configs.get(configs.size() - 1).get("accessToken"));
         assertFalse(configs.get(configs.size() - 1).containsKey("binding"), "binding metadata must not reach connector configuration");
+        assertFalse(configs.get(configs.size() - 1).containsKey("operation"), "authored operation selectors must not reach connector configuration");
         assertEquals(List.of("create@1"), operationDispatches);
         assertEquals("calendar-agent", requests.get(0).agentId());
         assertTrue(requests.get(0).humanApproved());
