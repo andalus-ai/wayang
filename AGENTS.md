@@ -667,6 +667,15 @@ Preserve the audited boundaries:
 - A registry entry's default HTTP status is transport guidance only. It does not make HTTP status the canonical error identity or authorize retries.
 - Extension publishers must not allocate `WYG` identifiers. Their namespace and ownership contract is separate from this core registry.
 
+
+## Immutable agent definition recovery
+
+- Wayang owns the authoring, publication, tenant scoping, retention and revocation policy for Wayang-authored agent definitions. Andalus Runtime consumes a host-resolved immutable revision; do not create a competing Runtime definition repository.
+- During recovery, resolve the exact `(tenantId, DefinitionKind.AGENT, definitionId, publishedVersion)` coordinate with `DefinitionStore.getVersion`. Never use `getLatest`, a mutable draft revision, a generated ResourceId, or a display version as a recovery fallback.
+- Bind the host namespace, tenant, kind, ID, published version, canonical document SHA-256 and mapper compatibility version into the continuation identity. Canonicalize JSON deterministically; never hash `Map.toString()` or depend on insertion order.
+- A stored tenant ID is not authorization. Re-check current tenant access, execution permissions and revocation policy before model/tool execution. Missing, revoked, incompatible or digest-mismatched revisions fail closed.
+- Keep provider/model configuration and tool implementation/schema revision pinning separate from agent-definition history. A definition-only resolver does not make durable continuation safe or complete.
+- Update [Agent definition revision resolution](docs/architecture/AGENT-DEFINITION-REVISION-RESOLUTION.md) and the roadmap whenever this contract or its verification status changes.
 ## WEM generated catalog rules
 
 - Treat `contracts/errors/registry.json` as the sole source of truth for registered WEM definitions.

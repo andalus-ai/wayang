@@ -16,6 +16,12 @@
             <artifactId>wayang-runtime</artifactId>
             <version>${project.version}</version>
         </dependency>
+        <!-- Published definition history is owned by Wayang's host API. -->
+        <dependency>
+            <groupId>tech.kayys.wayang</groupId>
+            <artifactId>wayang-api-core</artifactId>
+            <version>${project.version}</version>
+        </dependency>
         <dependency>
             <groupId>tech.kayys.andalus</groupId>
             <artifactId>andalus-engine</artifactId>
