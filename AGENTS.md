@@ -31,6 +31,16 @@ Rules for contributors: a definition means the same across Studio product modes 
 - Runtime execution must continue safely if Wayang Console is unavailable. Management is optional and must not become an execution dependency.
 - Keep management protocol contracts independent from Console server implementation details.
 
+## Wayang Error Management (WEM)
+
+- Treat `contracts/errors/registry.json` as the canonical source for core error IDs; never hand-allocate or reuse a `WYG` code.
+- Preserve the legacy API `{code,message,details}` contract unless an additive/versioned transport change is explicitly approved and contract-tested.
+- Keep error identity, HTTP status, category, severity, retry guidance, localization keys and presentation separate.
+- Do not expose stack traces, SQL, secrets, tokens, internal hostnames/paths or sensitive workflow payloads in user-facing errors.
+- In Studio forms, map server field errors only through explicit field-name aliases. Do not attach nested/unknown server fields to a similarly named input; keep unmatched failures visible in the general form error.
+- Retry metadata is advisory; Gamelan/Andalus/connectors retain ownership of actual execution retries.
+
+
 ## Implementation workflow
 
 1. Inspect the relevant module, tests, Maven POMs, and existing documentation before editing.
@@ -700,3 +710,28 @@ Preserve the audited boundaries:
 - Release the lease only after the adapter has stopped using package streams and mounts. Call `closeAttempt` only after sandbox termination is confirmed.
 - If registration or teardown cleanup fails, retain the attempt as quarantined; do not reuse it or silently ignore cleanup errors. A Java lease release is not proof of process/container termination.
 - Keep the registry host-local and in-memory. It is not a distributed resource registry, durable recovery mechanism, or OS isolation boundary.
+### Flutter WEM parser rules
+
+- Keep `WayangApiException` source-compatible: preserve its existing positional constructor, legacy fields, predicates and helpers when adding structured metadata.
+- Parse legacy `{code,message,details}` and structured WEM/Problem Details payloads additively. Unknown codes and malformed bodies must not crash error handling.
+- Use the generated Dart catalog only as metadata enrichment; never infer an HTTP response status or automatic retry from catalog defaults.
+- Bound and validate server-provided field diagnostics and correlation metadata. Do not treat message keys as localized display strings; localization belongs to the presentation layer.
+- Add Flutter tests for legacy, structured, unknown-code and malformed-payload behavior whenever parser semantics change.
+
+
+### Flutter WEM presentation rules
+
+- Keep the API parser transport-focused. Use `WemErrorPresentation` or an equivalent view model for locale-aware display; do not add widget dependencies to the API client.
+- Resolve registry message keys through the application's active localization callback. Never display an untranslated message key.
+- Preserve legacy server messages as a compatibility fallback until server-side message-key coverage and localization are deployed together.
+- For missing field-message translations, use safe generic field copy; do not display arbitrary raw field payloads.
+- Keep retryability advisory. Presentation must not trigger retries or change Gamelan/Andalus/connector execution ownership.
+- Do not expose trace details or Error Inspector data beyond the current user's authorization. A trace/correlation reference is not a permission grant.
+
+
+### WEM Studio adoption rules
+
+- Migrate existing operation-error surfaces incrementally through `WemErrorPresentation`; preserve their current inline/snackbar/dialog interaction unless a separate UX change is explicitly planned.
+- For non-WEM exceptions, preserve the existing safe fallback formatter.
+- Include details, hints and trace/correlation references only through the presentation model's bounded/sanitized fields. Do not append raw exception stack traces or arbitrary response bodies.
+- Keep locale resolution injectable until the Studio localization provider is established; do not invent a parallel localization system.
