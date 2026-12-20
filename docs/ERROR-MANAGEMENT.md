@@ -259,3 +259,13 @@ The Flutter catalog is deliberately additive and is not yet wired into `WayangAp
 Added Java catalog lookup/immutability coverage in `WemErrorCatalogTest` and standard-library Python renderer tests in `tools/wem/test_generate_catalogs.py`. CI now runs those Python tests as well as registry validation and generated-file drift checking.
 
 **Verification status:** GitHub source inspection is complete. Two local smoke tests against the deterministic renderer logic passed (ordering/repeatability and Dart metadata projection); this did not execute the checked-in script against the repository files. Maven tests, the checked-in Python unittest suite, Flutter analyzer/tests and GitHub Actions have not been executed in this editing environment; do not treat the CI integration as a passing result.
+
+## Flutter compatibility parser
+
+Studio now has an additive typed model in `UI/studio/lib/features/api/wem_api_error.dart`. `WayangApiException` retains its existing positional constructor, status/code/message/details fields, predicates, hints and legacy parsing behavior, while exposing optional structured metadata through `wemError` and convenience getters.
+
+The parser accepts both the existing `{code,message,details}` response and an RFC 9457-inspired response using `detail` or `title`, plus WEM `category`, `severity`, `retryable`, `messageKey`, `traceId`, `correlationId`, `timestamp` and bounded `fieldErrors`. When a registered code omits optional metadata, it enriches the error from the generated Dart catalog. The actual HTTP response status remains authoritative; registry defaults do not trigger automatic retries.
+
+Unknown codes remain representable and do not fail parsing. Malformed/non-JSON bodies retain the status-based fallback. Field diagnostics are limited to 50 entries and validated before exposure. The parser does not yet resolve localization keys or change UI presentation; existing message rendering remains intact.
+
+Flutter tests cover legacy compatibility, structured metadata, catalog enrichment and malformed bodies. CI already runs `flutter analyze` and `flutter test` for Studio; this increment does not claim those commands have run locally.
