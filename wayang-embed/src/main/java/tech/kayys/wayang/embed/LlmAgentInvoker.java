@@ -550,6 +550,9 @@ public final class LlmAgentInvoker implements AgentInvoker {
                     return "Error: this connector does not implement version-pinned operation dispatch; the tool was not called";
                 }
                 AgentToolBinding b = binding.get();
+                if (!operationConnector.supportsOperation(b.operationId(), b.operationVersion())) {
+                    return "Error: this connector does not support the bound operation version; the tool was not called";
+                }
                 out = operationConnector.callOperation(b.operationId(), b.operationVersion(), cfg, c.args);
             } else {
                 out = connector.call(cfg, c.args);
