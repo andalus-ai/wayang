@@ -1,0 +1,92 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:wayang_studio/features/api/api_client.dart';
+import 'package:wayang_studio/features/api/wem_error_presentation.dart';
+
+void main() {
+  group('WemErrorPresentation', () {
+    test('resolves top-level and field message keys through the locale callback', () {
+      final error = WayangApiException(
+        422,
+        'WYG-VALD-002',
+        'Validation failed',
+        const [],
+        wemError: WemApiError.fromMap({
+          'code': 'WYG-VALD-002',
+          'severity': 'WARNING',
+          'retryable': false,
+          'messageKey': 'errors.legacy.validationFailed',
+          'traceId': 'trace-123',
+          'correlationId': 'corr-456',
+          'fieldErrors': [
+            {
+              'field': 'nodes[0].name',
+              'code': 'WYG-VALD-002',
+              'messageKey': 'errors.node.name.required',
+            },
+          ],
+        }),
+      );
+
+      final presentation = WemErrorPresentation.fromException(
+        error,
+        resolveMessage: (key) => switch (key) {
+          'errors.legacy.validationFailed' => 'Please correct the workflow.',
+          'errors.node.name.required' => 'Enter a node name.',
+          _ => null,
+        },
+      );
+
+      expect(presentation.message, 'Please correct the workflow.');
+      expect(presentation.severity, 'WARNING');
+      expect(presentation.retryable, isFalse);
+      expect(presentation.fieldErrors.single.field, 'nodes[0].name');
+      expect(presentation.fieldErrors.single.message, 'Enter a node name.');
+      expect(presentation.traceReference, 'trace-123');
+      expect(presentation.correlationId, 'corr-456');
+    });
+
+    test('preserves legacy message and details when no translation is available', () {
+      const error = WayangApiException(
+        422,
+        'VALIDATION_FAILED',
+        'Invalid workflow',
+        ['Node name is required'],
+      );
+
+      final presentation = WemErrorPresentation.fromException(error);
+
+      expect(presentation.message, 'Invalid workflow');
+      expect(presentation.details, ['Node name is required']);
+      expect(presentation.fieldErrors, isEmpty);
+    });
+
+    test('does not display untranslated keys as field messages', () {
+      final error = WayangApiException(
+        422,
+        'WYG-VALD-002',
+        'Validation failed',
+        const [],
+        wemError: WemApiError.fromMap({
+          'code': 'WYG-VALD-002',
+          'fieldErrors': [
+            {'field': 'name', 'messageKey': 'errors.unknown'},
+          ],
+        }),
+      );
+
+      final presentation = WemErrorPresentation.fromException(
+        error,
+        resolveMessage: (_) => null,
+      );
+
+      expect(presentation.fieldErrors.single.message, 'This field is invalid.');
+      expect(presentation.fieldErrors.single.message, isNot(contains('errors.')));
+    });
+
+    test('uses a generic message when the legacy message is empty', () {
+      const error = WayangApiException(500, 'INTERNAL', '', []);
+      final presentation = WemErrorPresentation.fromException(error);
+      expect(presentation.message, 'Request failed');
+    });
+  });
+}
