@@ -111,4 +111,54 @@ void main() {
     expect(await result.future, isFalse);
     expect(saveCalls, 1);
   });
+
+  testWidgets('DMN save failure cancels the editor confirmation', (tester) async {
+    var saveCalls = 0;
+    final result = await showConfirmation(
+      tester,
+      save: () async {
+        saveCalls++;
+        return false;
+      },
+    );
+
+    await tester.tap(find.text('Save changes'));
+    await tester.pumpAndSettle();
+
+    expect(await result.future, isFalse);
+    expect(saveCalls, 1);
+  });
+
+  testWidgets('applying a project scope clears BPMN and DMN selections',
+      (tester) async {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    container.read(activeProjectIdProvider.notifier).state = 'project-a';
+    container.read(activeBpmnDiagramIdProvider.notifier).state = 'process-a';
+    container.read(activeDecisionTableIdProvider.notifier).state = 'decision-a';
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          home: Consumer(
+            builder: (context, ref, _) => Scaffold(
+              body: TextButton(
+                onPressed: () => applyWorkspaceProjectScope(ref, 'project-b'),
+                child: const Text('Switch project'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Switch project'));
+    await tester.pump();
+
+    expect(container.read(activeProjectIdProvider), 'project-b');
+    expect(container.read(activeBpmnDiagramIdProvider), isNull);
+    expect(container.read(activeDecisionTableIdProvider), isNull);
+  });
+
 }
