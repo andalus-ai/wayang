@@ -903,3 +903,13 @@ Focused Flutter tests were added for locale resolution, legacy fallback, untrans
 - Added regression coverage proving a workflow node's forged project value cannot override the stored agent project.
 
 This increment does not supply the concrete REST authorizer or enable bound/OAuth calls. Operation/version, live connection, provider/scope and access-policy checks remain required before production enablement. CI execution is pending.
+
+
+### Agent Builder — version-pinned operation dispatch (2026-12-20)
+
+- [x] Add operation-aware connector SPI with exact supported operation/version keys.
+- [x] Require exact operation support and explicit dispatch for bound direct and approved tool calls; no generic connector fallback.
+- [x] Strip binding metadata and top-level operation selector fields from connector config before dispatch.
+- [x] Add regression coverage for operation dispatch and generic-connector fail-closed behavior.
+- [ ] Require every OAuth connector extension that advertises tool operations to implement and test the operation-aware SPI before enabling those operations for bound agent tools.
+- [ ] Add connector conformance tests proving an operation handler cannot be selected/overridden through model arguments or config.
