@@ -34,6 +34,8 @@ public final class TemplateService {
     private static final Pattern LOOKUP_URL = Pattern.compile("https://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~%!$&'()*+,;=:/-]*)?");
     private static final Pattern SECRET_NAME = Pattern.compile("[A-Za-z][A-Za-z0-9_]{0,63}");
     private static final Pattern CHAT_ID = Pattern.compile("-?[0-9]{1,18}");
+    /** A WhatsApp number (country code first, no plus sign) and the numeric id of the business phone number; the connector checks the same shape. */
+    private static final Pattern WHATSAPP_DIGITS = Pattern.compile("[0-9]{5,20}");
 
     private final WorkspaceService workspace;
 
@@ -52,7 +54,7 @@ public final class TemplateService {
     public List<Info> list() {
         List<Info> out = new ArrayList<>();
         if (profile.has(tech.kayys.wayang.runtime.Profile.Feature.AGENT)) {
-            out.addAll(all());
+            out.addAll(withWhatsapp(all()));
             if (profile.has(tech.kayys.wayang.runtime.Profile.Feature.KNOWLEDGE)) {
                 out.add(knowledgeInfo());
             }
@@ -125,6 +127,36 @@ public final class TemplateService {
                 brief("daily-brief-telegram", "Daily brief on Telegram", "chatId", "Your Telegram chat id: the brief is sent here", List.of("TELEGRAM_TOKEN")),
                 brief("daily-brief-slack", "Daily brief on Slack", "channelId", "The Slack channel or DM id (starts with C, D or G) the brief is sent to",
                         List.of("SLACK_BOT_TOKEN")));
+    }
+
+    /**
+     * The WhatsApp assistant has the Slack assistant's tools (memory, lookup, calendar, email, notes, web search) and the same approval policy;
+     * it has no pictures, voice, photos or rating buttons, because the WhatsApp connector sends text only.
+     */
+    private static List<Info> withWhatsapp(List<Info> infos) {
+        List<Info> out = new ArrayList<>();
+        for (Info i : infos) {
+            out.add(i);
+            if (i.id().equals("assistant-slack")) {
+                out.add(whatsappInfo(i));
+            }
+        }
+        return out;
+    }
+
+    private static Info whatsappInfo(Info slack) {
+        List<Param> params = new ArrayList<>(List.of(
+                new Param("number", "Your WhatsApp number as digits only, with the country code and no plus sign (for example 628123456789): only this number can talk to the assistant", true, null),
+                new Param("phoneNumberId", "The numeric phone number id of your WhatsApp Business (Cloud API) number, from the Meta app dashboard; it is not the phone number", true, null)));
+        for (Param q : slack.params()) {
+            if (!java.util.Set.of("channelId", "images", "imageModel").contains(q.name())) {
+                params.add(q);
+            }
+        }
+        return new Info("assistant-whatsapp", "Personal assistant on WhatsApp",
+                "The same assistant answering one WhatsApp number (Cloud API webhook, verified by Meta's signature). The same approval policy applies, answered by a plain "
+                        + "yes or no in the same chat. Free-form replies work within 24 hours of your last message (a Meta rule); text messages only.",
+                List.copyOf(params), List.of("WHATSAPP_TOKEN", "WHATSAPP_APP_SECRET", "WHATSAPP_VERIFY_TOKEN"));
     }
 
     private static Info knowledgeInfo() {
@@ -327,13 +359,21 @@ public final class TemplateService {
             return instantiateBrief(p, id, params, dryRun);
         }
         boolean slack = "assistant-slack".equals(id);
-        if (!slack && !"assistant-telegram".equals(id)) {
+        boolean whatsapp = "assistant-whatsapp".equals(id);
+        if (!slack && !whatsapp && !"assistant-telegram".equals(id)) {
             throw ApiException.badRequest("Unknown template '" + id + "'");
         }
         Map<String, Object> in = params == null ? Map.of() : params;
-        String chat = slack ? text(in, "channelId", null) : text(in, "chatId", null);
-        if (slack ? chat == null || !SLACK_CHANNEL.matcher(chat).matches() : chat == null || !CHAT_ID.matcher(chat).matches()) {
-            throw ApiException.badRequest(slack ? "channelId must be a Slack channel id such as D0123ABCD" : "chatId must be your Telegram chat id (a number)");
+        String chat = slack ? text(in, "channelId", null) : whatsapp ? text(in, "number", null) : text(in, "chatId", null);
+        Pattern chatShape = slack ? SLACK_CHANNEL : whatsapp ? WHATSAPP_DIGITS : CHAT_ID;
+        if (chat == null || !chatShape.matcher(chat).matches()) {
+            throw ApiException.badRequest(slack ? "channelId must be a Slack channel id such as D0123ABCD"
+                    : whatsapp ? "number must be your WhatsApp number as digits only, with the country code and no plus sign, for example 628123456789"
+                    : "chatId must be your Telegram chat id (a number)");
+        }
+        String phoneNumberId = whatsapp ? text(in, "phoneNumberId", null) : null;
+        if (whatsapp && (phoneNumberId == null || !WHATSAPP_DIGITS.matcher(phoneNumberId).matches())) {
+            throw ApiException.badRequest("phoneNumberId must be the numeric phone number id from the Meta app dashboard (not the phone number itself)");
         }
         String model = text(in, "model", "openai/gpt-4o-mini");
         if (!MODEL.matcher(model).matches()) {
@@ -402,6 +442,9 @@ public final class TemplateService {
             if (!iv.equalsIgnoreCase("true") && !iv.equalsIgnoreCase("false")) {
                 throw ApiException.badRequest("images must be true or false");
             }
+            if (iv.equalsIgnoreCase("true") && whatsapp) {
+                throw ApiException.badRequest("images is only available for the Telegram and Slack assistants");
+            }
             if (iv.equalsIgnoreCase("true")) {
                 String im = text(in, "imageModel", "gpt-image-1");
                 if (!im.matches("[A-Za-z0-9._:/-]{1,100}")) {
@@ -417,7 +460,7 @@ public final class TemplateService {
                 throw ApiException.badRequest("voice must be true or false");
             }
             voice = vv.equalsIgnoreCase("true");
-            if (voice && slack) {
+            if (voice && (slack || whatsapp)) {
                 throw ApiException.badRequest("voice is only available for the Telegram assistant");
             }
             if (voice && !profile.has(tech.kayys.wayang.runtime.Profile.Feature.MEDIA)) {
@@ -443,7 +486,7 @@ public final class TemplateService {
                 throw ApiException.badRequest("photos must be true or false");
             }
             photos = pv.equalsIgnoreCase("true");
-            if (photos && slack) {
+            if (photos && (slack || whatsapp)) {
                 throw ApiException.badRequest("photos is only available for the Telegram assistant");
             }
             if (photos && !profile.has(tech.kayys.wayang.runtime.Profile.Feature.MEDIA)) {
@@ -461,6 +504,9 @@ public final class TemplateService {
                 throw ApiException.badRequest("ratings must be true or false");
             }
             ratings = rv.equalsIgnoreCase("true");
+            if (ratings && whatsapp) {
+                throw ApiException.badRequest("ratings is only available for the Telegram and Slack assistants");
+            }
         }
         Email email = null;
         String emailTo = text(in, "emailRecipients", "");
@@ -482,7 +528,8 @@ public final class TemplateService {
             }
             email = new Email(conn, List.copyOf(addrs));
         }
-        Map<String, Object> bundle = slack ? assistantSlack(name, chat, model, persona, lookupUrl, lookupDesc, lookupSecret, memoryTurns, calendar, webSearch, email, notes, images, ratings)
+        Map<String, Object> bundle = whatsapp ? assistantWhatsapp(name, chat, phoneNumberId, model, persona, lookupUrl, lookupDesc, lookupSecret, memoryTurns, calendar, webSearch, email, notes)
+                : slack ? assistantSlack(name, chat, model, persona, lookupUrl, lookupDesc, lookupSecret, memoryTurns, calendar, webSearch, email, notes, images, ratings)
                 : assistantTelegram(name, Long.parseLong(chat), model, persona, lookupUrl, lookupDesc, lookupSecret, memoryTurns, calendar, webSearch, email, notes, images, voice, speak, photos ? visionModel : null, ratings);
         Map<String, Object> o = new LinkedHashMap<>();
         o.put("dryRun", dryRun);
@@ -756,6 +803,25 @@ public final class TemplateService {
     /** @param images adds image generation and sharing in the channel (secret IMAGE_API_KEY; the Slack app needs files:write), or null */
     static Map<String, Object> assistantSlack(String projectName, String channelId, String model, String persona, String lookupUrl, String lookupDesc, String lookupSecret, int memoryTurns, String calendar, boolean webSearch, Email email, boolean notes, Images images) {
         return assistantSlack(projectName, channelId, model, persona, lookupUrl, lookupDesc, lookupSecret, memoryTurns, calendar, webSearch, email, notes, images, false);
+    }
+
+    /**
+     * The assistant on WhatsApp: a webhook from the Cloud API, verified by Meta's signature and open to one number only, off until switched on.
+     * The yes or no that releases a held draft is read from the same chat ({@code approvals: true}, conversation = the sender).
+     */
+    static Map<String, Object> assistantWhatsapp(String projectName, String number, String phoneNumberId, String model, String persona, String lookupUrl,
+            String lookupDesc, String lookupSecret, int memoryTurns, String calendar, boolean webSearch, Email email, boolean notes) {
+        Map<String, Object> cfg = new LinkedHashMap<>(Map.of("auth", "whatsapp", "appSecret", "${secret:WHATSAPP_APP_SECRET}",
+                "verifyToken", "${secret:WHATSAPP_VERIFY_TOKEN}", "allowedNumbers", List.of(number), "approvals", true,
+                "rateLimit", Map.of("perHour", 60, "perDay", 300)));
+        Map<String, Object> trigger = new LinkedHashMap<>();
+        trigger.put("id", "assistant-inbox");
+        trigger.put("kind", "WEBHOOK");
+        trigger.put("processId", "personal-assistant");
+        trigger.put("enabled", false);
+        trigger.put("config", cfg);
+        return bundle(projectName, "WhatsApp assistant with an approval policy (from a template)", model, persona, lookupUrl, lookupDesc, lookupSecret, "{{ event.from }}",
+                memoryTurns, calendar, webSearch, email, notes, null, process(Channel.whatsapp(phoneNumberId), false, null, false), trigger);
     }
 
     /** @param ratings the reply has thumbs up/down buttons; the trigger records presses (the Slack app needs Interactivity pointed at the webhook URL) */
@@ -1071,9 +1137,31 @@ public final class TemplateService {
 
     /** @param ratings Telegram only: the reply carries thumbs up/down buttons ({@code rate: true} on the send step) */
     static ProcessModel process(boolean slack, boolean voice, String visionModel, boolean ratings) {
+        return process(slack ? Channel.SLACK : Channel.TELEGRAM, voice, visionModel, ratings);
+    }
+
+    /**
+     * Where an assistant lives: how it answers the conversation an event came from. The process is the same on every channel; only the send
+     * steps differ, and the secrets they need are named here and nowhere else.
+     */
+    record Channel(String name, java.util.function.BiFunction<String, Boolean, Map<String, Object>> reply) {
+        static final Channel TELEGRAM = new Channel("telegram", (text, rate) -> Map.of("connector", "telegram", "botToken", "${secret:TELEGRAM_TOKEN}",
+                "inputs", rate ? Map.of("chatId", "event.chatId", "text", text, "rate", "true") : Map.of("chatId", "event.chatId", "text", text)));
+        static final Channel SLACK = new Channel("slack", (text, rate) -> Map.of("connector", "slack", "botToken", "${secret:SLACK_BOT_TOKEN}",
+                "inputs", rate ? Map.of("channel", "event.channel", "text", text, "rate", "true") : Map.of("channel", "event.channel", "text", text)));
+
+        /** WhatsApp Cloud API: the answer goes to the number that wrote ({@code event.from}); there are no rating buttons. */
+        static Channel whatsapp(String phoneNumberId) {
+            return new Channel("whatsapp", (text, rate) -> Map.of("connector", "whatsapp", "accessToken", "${secret:WHATSAPP_TOKEN}",
+                    "phoneNumberId", phoneNumberId, "inputs", Map.of("to", "event.from", "text", text)));
+        }
+    }
+
+    static ProcessModel process(Channel ch, boolean voice, String visionModel, boolean ratings) {
         boolean photos = visionModel != null;
+        boolean telegram = ch == Channel.TELEGRAM;
         // Telegram shows "typing..." while the agent works; a failure of that step never fails the run
-        String intoDraft = slack ? "draft" : "typing";
+        String intoDraft = telegram ? "typing" : "draft";
         ProcessModel.Builder b = ProcessModel.builder("personal-assistant").name("Personal assistant").start("received");
         if (voice || photos) {
             b.exclusive("kind");
@@ -1094,31 +1182,17 @@ public final class TemplateService {
         b
                 .exclusive("command")
                 .task("forget", ElementType.AGENT_TASK, Map.of("agent", "replier", "forget", true))
-                .task("confirm", ElementType.SERVICE_TASK, slack
-                        ? Map.of("connector", "slack", "botToken", "${secret:SLACK_BOT_TOKEN}",
-                                "inputs", Map.of("channel", "event.channel", "text", "forget.output"))
-                        : Map.of("connector", "telegram", "botToken", "${secret:TELEGRAM_TOKEN}",
-                                "inputs", Map.of("chatId", "event.chatId", "text", "forget.output")))
+                .task("confirm", ElementType.SERVICE_TASK, ch.reply().apply("forget.output", false))
                 .end("forgotten")
                 .task("draft", ElementType.AGENT_TASK, Map.of("agent", "replier"))
                 .task("policy", ElementType.BUSINESS_RULE_TASK, Map.of("model", "assistant"))
                 .exclusive("route")
-                .task("ask", ElementType.SERVICE_TASK, slack
-                        ? Map.of("connector", "slack", "botToken", "${secret:SLACK_BOT_TOKEN}",
-                                "inputs", Map.of("channel", "event.channel", "text", ASK))
-                        : Map.of("connector", "telegram", "botToken", "${secret:TELEGRAM_TOKEN}",
-                                "inputs", Map.of("chatId", "event.chatId", "text", ASK)))
+                .task("ask", ElementType.SERVICE_TASK, ch.reply().apply(ASK, false))
                 .task("approve", ElementType.USER_TASK, Map.of("title", "Send this reply? {{ draft.output }}"))
                 .exclusive("decision")
                 .exclusive("join")
                 .task("actions", ElementType.SERVICE_TASK, Map.of("connector", "agent-actions", "inputs", Map.of("calls", "draft.pendingCalls")))
-                .task("send", ElementType.SERVICE_TASK, slack
-                        ? Map.of("connector", "slack", "botToken", "${secret:SLACK_BOT_TOKEN}",
-                                "inputs", ratings ? Map.of("channel", "event.channel", "text", "draft.output", "rate", "true")
-                                        : Map.of("channel", "event.channel", "text", "draft.output"))
-                        : Map.of("connector", "telegram", "botToken", "${secret:TELEGRAM_TOKEN}",
-                                "inputs", ratings ? Map.of("chatId", "event.chatId", "text", "draft.output", "rate", "true")
-                                        : Map.of("chatId", "event.chatId", "text", "draft.output")))
+                .task("send", ElementType.SERVICE_TASK, ch.reply().apply("draft.output", ratings))
                 .end("sent").end("dropped")
                 .flow("received", voice || photos ? "kind" : "command").flow("command", "forget", "event.text = \"/forget\" or event.text = \"forget me\"").defaultFlow("command", intoDraft)
                 .flow("forget", "confirm").flow("confirm", "forgotten")
@@ -1136,7 +1210,7 @@ public final class TemplateService {
         if (voice || photos) {
             b.defaultFlow("kind", "command");
         }
-        if (!slack) {
+        if (telegram) {
             b.task("typing", ElementType.SERVICE_TASK, Map.of("connector", "telegram", "operation", "chatAction", "botToken", "${secret:TELEGRAM_TOKEN}",
                     "onError", "continue", "inputs", Map.of("chatId", "event.chatId"))).flow("typing", "draft");
         }

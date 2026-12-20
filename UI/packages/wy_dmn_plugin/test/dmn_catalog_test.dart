@@ -8,8 +8,34 @@ class _FakeCatalog implements DmnCatalogPort {
   String? deletedId;
 
   @override
-  Future<List<DmnTableSummary>> listTables({String? projectId}) async =>
-      tables.where((table) => projectId == null || table.projectId == projectId).toList();
+  Future<List<DmnTableSummary>> listTables() async => tables;
+
+  @override
+  Future<DmnTableSummary> createTable(String name) async {
+    final table = DmnTableSummary(
+      id: 'created-${tables.length}',
+      name: name,
+      hasDraft: true,
+      latestVersion: 0,
+    );
+    tables.add(table);
+    return table;
+  }
+
+  @override
+  Future<DmnTableSummary> duplicateTable(DmnDecisionTable source) async {
+    final table = DmnTableSummary(
+      id: 'duplicate-${source.id}',
+      name: '${source.name} copy',
+      hasDraft: true,
+      latestVersion: 0,
+    );
+    tables.add(table);
+    return table;
+  }
+
+  @override
+  Future<void> renameTable(DmnDecisionTable table, String newName) async {}
 
   @override
   Future<void> deleteDraft(String id) async {
@@ -55,8 +81,8 @@ void main() {
     ]);
 
     expect(
-      (await catalog.listTables(projectId: 'p1')).map((table) => table.id),
-      ['one'],
+      (await catalog.listTables()).map((table) => table.id),
+      ['one', 'two'],
     );
     await catalog.deleteDraft('one');
     expect(catalog.deletedId, 'one');
