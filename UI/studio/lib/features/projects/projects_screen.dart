@@ -367,16 +367,18 @@ class _ProjectEditDialogState extends State<_ProjectEditDialog> {
         final presentation = exception is WayangApiException
             ? WemErrorPresentation.fromException(exception)
             : null;
+        const nameAliases = ['name', '/name', 'project.name'];
+        final unmatched =
+            presentation?.unmatchedFieldMessages(nameAliases) ?? const [];
+        final fieldMessage = presentation?.messageForField(nameAliases);
         setState(() {
           _busy = false;
-          // Map only explicitly supported server field aliases. Unknown or
-          // nested fields remain in the general error presentation.
-          _error = presentation?.messageForField(const [
-                'name',
-                '/name',
-                'project.name',
-              ]) ??
-              (presentation?.displayMessage ?? errText(exception));
+          // Unmatched fields remain visible instead of disappearing when the
+          // project name also has a recognized server-side validation error.
+          _error = fieldMessage ??
+              (unmatched.isNotEmpty
+                  ? unmatched.join('\\n')
+                  : (presentation?.displayMessage ?? errText(exception)));
         });
       }
     }
