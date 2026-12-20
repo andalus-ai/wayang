@@ -700,3 +700,10 @@ Preserve the audited boundaries:
 - Release the lease only after the adapter has stopped using package streams and mounts. Call `closeAttempt` only after sandbox termination is confirmed.
 - If registration or teardown cleanup fails, retain the attempt as quarantined; do not reuse it or silently ignore cleanup errors. A Java lease release is not proof of process/container termination.
 - Keep the registry host-local and in-memory. It is not a distributed resource registry, durable recovery mechanism, or OS isolation boundary.
+
+
+## Generator sandbox policy and attestation contract
+- SandboxPolicy must express a finite writable-storage ceiling in addition to CPU, memory, process, descriptor, wall-clock and protocol limits. Its canonical SHA-256 must cover every policy field; do not omit newly added controls from the digest.
+- IsolationAttestation must carry runtime-derived identity and effective resource ceilings (including the immutable worker image digest and runtime container identity). requireSatisfies rejects absent or weaker evidence; compatibility constructors may preserve source compatibility but must never turn unknown evidence into authorization.
+- A launcher must not copy requested values into an attestation and call that proof. Obtain effective values from the configured runtime and fail closed when a value cannot be inspected or independently established.
+- Contract tests are not container tests. Do not enable provider execution until a real backend verifies the attested controls and the Linux adversarial suite passes.
