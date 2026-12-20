@@ -716,3 +716,5 @@ Preserve the audited boundaries:
 
 
 - REST-hosted bound agent tools must use `RestAgentToolInvocationAuthorizer` on every invocation. It resolves exact operation versions and live project OAuth connections, verifies provider/scopes, and delegates actor permissions to `AgentToolOperationPolicy`. Missing/ambiguous policy providers deny by default. Never interpret descriptor `access` or `requiredScopes` as authorization grants; never expose token values to the authorizer. The `humanApproved` flag is not proof of consent. Remote Gamelan workers require their own equivalent enforcement before enabling bound tools there.
+
+- Do not treat a successful descriptor authorization as proof that the connector executed the bound operation/version. `ToolOperationDescriptor` is metadata today; generic connector dispatch still needs an exact operation executor/binding that cannot be overridden by authored config. Keep this as a production blocker until separately implemented and tested.
