@@ -25,6 +25,7 @@ import tech.kayys.wayang.api.run.ReferenceRunEngine;
 import tech.kayys.wayang.api.run.RunEngine;
 import tech.kayys.wayang.api.WayangApi;
 import tech.kayys.wayang.api.AgentToolBindingPublicationCheck;
+import tech.kayys.wayang.agent.AgentToolInvocationAuthorizer;
 import tech.kayys.wayang.runtime.AgentToolBindingValidator;
 import tech.kayys.wayang.runtime.Extensions;
 import tech.kayys.wayang.runtime.Profile;
@@ -67,6 +68,8 @@ public class WayangBeans {
     Instance<DataSource> dataSource;
     @Inject
     Instance<WayangRuntime> runtime;
+    @Inject
+    Instance<AgentToolOperationPolicy> agentToolOperationPolicy;
 
     private volatile boolean schemaReady;
 
@@ -126,8 +129,29 @@ public class WayangBeans {
 
     @Produces
     @ApplicationScoped
+    AgentToolInvocationAuthorizer agentToolInvocationAuthorizer(ProjectStore projects, OAuthConfig oauth,
+            ConnectorsConfig connectors) {
+        var extensions = Extensions.load(Profile.fromEnvironment());
+        var registeredConnectors = extensions.mergeConnectors(connectors.all()).keySet();
+        var operations = ToolOperationCatalog.build(registeredConnectors, java.util.List.of(), extensions);
+        var projectConnections = oauth.projectConnections(projects);
+        if (projectConnections.isEmpty()) {
+            return request -> {
+                throw new SecurityException("OAuth project connection service is unavailable");
+            };
+        }
+        // An absent or ambiguous host policy is a hard deny, never an implicit allow.
+        AgentToolOperationPolicy policy = agentToolOperationPolicy.isResolvable()
+                ? agentToolOperationPolicy.get()
+                : (request, operation) -> false;
+        return new RestAgentToolInvocationAuthorizer(operations, projectConnections.get(), policy);
+    }
+
+    @Produces
+    @ApplicationScoped
     RunEngine engine(DefinitionStore store, WaitRegistry waits, EventBus bus, Clock clock, OAuthConfig secrets,
-            ConnectorsConfig connectors, EipConfig eip, ConfigsConfig configs, AuditConfig audit) {
+            ConnectorsConfig connectors, EipConfig eip, ConfigsConfig configs, AuditConfig audit,
+            AgentToolInvocationAuthorizer invocationAuthorizer) {
         return switch (engineKind) {
             case "reference" -> {
                 ReferenceRunEngine e = new ReferenceRunEngine(store, waits, connectors.all(), (spec, input) -> {
@@ -135,6 +159,7 @@ public class WayangBeans {
                 }, bus, clock);
                 e.withEip(eip.idempotency(), eip.claims(), eip.aggregation());
                 e.withMemory(eip.memory());
+                e.withInvocationAuthorizer(invocationAuthorizer);
                 if (secrets.resolver() != null) {
                     e.withSecrets(secrets.resolver());
                 }
@@ -143,7 +168,8 @@ public class WayangBeans {
                     e.withSecretAccessListener(audit.secretReadListener());
                 }
                 // agent tasks (and agents calling agents) on the in-memory engine: off unless the operator turns it on; see docs/architecture/SERVER-AGENT-RUNTIME.md
-                AgentRuntimes.select(agentsKind, connectors.all(), secrets.resolver(), configs.service(), System::getenv).ifPresent(e::withAgentRuntime);
+                AgentRuntimes.select(agentsKind, connectors.all(), secrets.resolver(), configs.service(), System::getenv,
+                        invocationAuthorizer).ifPresent(e::withAgentRuntime);
                 yield e;
             }
             case "gamelan" -> {
