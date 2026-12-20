@@ -16,6 +16,8 @@ class AgentActionsTest {
     private final List<Map<String, Object>> configs = new ArrayList<>();
     private final List<Map<String, Object>> inputs = new ArrayList<>();
     private final List<String> operationDispatches = new ArrayList<>();
+    private final java.util.Set<ServiceHandler.OperationKey> supportedOperations =
+            java.util.Set.of(new ServiceHandler.OperationKey("create", "1"));
 
     private ServiceHandler.Connector calendarConnector() {
         return new ServiceHandler.OperationConnector() {
@@ -32,6 +34,11 @@ class AgentActionsTest {
                 throw new IllegalStateException("rejected token-abcdef");
             }
             return Map.of("id", "ev1");
+        }
+
+        @Override
+        public java.util.Set<ServiceHandler.OperationKey> operations() {
+            return supportedOperations;
         }
 
         @Override
