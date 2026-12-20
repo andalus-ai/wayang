@@ -1,12 +1,16 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:wds/wds.dart';
+import 'package:wds/components/icon_button.dart';
+import 'package:wds/components/page_header.dart';
+import 'package:wds/components/wds_button.dart';
+import 'package:wds/components/wds_surface.dart';
+import 'package:wds/inspector.dart';
+import 'package:wayang_studio/features/release/screens/config_screen.dart';
+import 'package:wy_schema/wy_schema.dart';
 import 'package:wayang_studio/features/release/models/config_item.dart';
 import 'package:wayang_studio/features/release/provider/config_provider.dart';
-import 'package:wayang_studio/features/release/screens/config_screen.dart';
 import 'package:wayang_studio/features/projects/provider/project_provider.dart';
-import 'package:wy_schema/wy_schema.dart' show Project;
 
 void main() {
   testWidgets(
