@@ -879,3 +879,16 @@ The Flutter catalog is not yet consumed by the API parser, and localization reso
 - Added Flutter tests for legacy compatibility, structured envelopes, catalog enrichment and malformed payloads. Existing Studio CI already runs analyzer and Flutter tests.
 
 No server response format has changed. Localization resolution and UI-specific inline/dialog/inspector presentation remain future work. Flutter analyzer/tests and GitHub Actions have not been executed in this editing environment.
+
+
+### WEM Flutter presentation adapter — 2026-12-20
+
+**Status: locale-resolver seam and UI-neutral presentation model added; Studio-wide localization and widget migration remain pending.**
+
+- Added `WemErrorPresentation`, which converts a typed `WayangApiException` into a safe presentation model without putting Flutter widgets or localization-package dependencies in the API client.
+- Registered top-level and field-level message keys are resolved through an injected locale callback. The legacy server message remains the compatibility fallback; an untranslated field key is replaced with a generic validation sentence rather than shown to the user.
+- The model exposes severity, advisory retryability, immutable field diagnostics, legacy detail lines, recovery hint and trace/correlation reference for the existing UI to place in inline feedback, snackbars or dialogs.
+- Repository inspection found no configured `gen-l10n` resources or localization setup. This increment therefore adds an integration seam, not a new localization framework or completed translations.
+- No snackbar/dialog migration, permission-gated Error Inspector or server envelope change is included.
+
+Focused Flutter tests were added for locale resolution, legacy fallback, untranslated-key safety and empty-message fallback. Flutter analyzer/tests and GitHub Actions have not been executed in this editing environment. Next: connect the resolver to the Studio's chosen localization system and migrate the highest-value form/operation error surfaces incrementally, preserving their current interaction behavior.
