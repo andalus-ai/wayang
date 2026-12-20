@@ -709,3 +709,11 @@ Preserve the audited boundaries:
 - For missing field-message translations, use safe generic field copy; do not display arbitrary raw field payloads.
 - Keep retryability advisory. Presentation must not trigger retries or change Gamelan/Andalus/connector execution ownership.
 - Do not expose trace details or Error Inspector data beyond the current user's authorization. A trace/correlation reference is not a permission grant.
+
+
+### WEM Studio adoption rules
+
+- Migrate existing operation-error surfaces incrementally through `WemErrorPresentation`; preserve their current inline/snackbar/dialog interaction unless a separate UX change is explicitly planned.
+- For non-WEM exceptions, preserve the existing safe fallback formatter.
+- Include details, hints and trace/correlation references only through the presentation model's bounded/sanitized fields. Do not append raw exception stack traces or arbitrary response bodies.
+- Keep locale resolution injectable until the Studio localization provider is established; do not invent a parallel localization system.
