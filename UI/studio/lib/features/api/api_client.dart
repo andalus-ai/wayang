@@ -190,7 +190,8 @@ class ApiClient {
               if (value is String) value,
           ];
         }
-        if (body['category'] is String ||
+        if (code.startsWith('WYG-') ||
+            body['category'] is String ||
             body['severity'] is String ||
             body['retryable'] is bool ||
             body['messageKey'] is String ||
