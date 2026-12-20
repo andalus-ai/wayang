@@ -143,7 +143,7 @@ class LlmAgentTest {
         var secured = new LlmAgentInvoker(Map.of("gmail", connectors.get("http")),
                 (tenant, name) -> "legacy-token", null, env, fake);
         var out = secured.invoke(agent, Map.of("system", "Be brief", "prompt", "Search", "tenant", "acme",
-                "wayang.project", "mail-project"));
+                "wayang.project", "mail-project", "wayang.actor", "operator-1"));
         assertEquals("The operation was blocked.", out.get("output"));
         assertTrue(toolCalls.isEmpty(), "a binding cannot execute without live authorization");
         assertTrue(Json.write(sent.get(1).body()).contains("per-invocation authorization is not configured"));
