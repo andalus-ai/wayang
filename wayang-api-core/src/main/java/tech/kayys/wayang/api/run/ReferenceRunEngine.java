@@ -156,11 +156,13 @@ public final class ReferenceRunEngine implements RunEngine {
         for (DefinitionSummary s : store.list(tenantId, DefinitionKind.AGENT)) {
             store.getLatest(tenantId, DefinitionKind.AGENT, s.id()).ifPresent(d -> {
                 try {
-                    agents.put(s.id(), AgentSpecLoader.fromMap(Studio.executable(d.document()), skill ->
-                            store.getLatest(tenantId, DefinitionKind.SKILL, skill).map(k -> Studio.executable(k.document())).orElse(null)));
+                    AgentSpec loaded = AgentSpecLoader.fromMap(Studio.executable(d.document()), skill ->
+                            store.getLatest(tenantId, DefinitionKind.SKILL, skill).map(k -> Studio.executable(k.document())).orElse(null));
+                    agents.put(s.id(), loaded);
                     String projectId = Studio.projectId(d.document());
-                    if (projectId != null && !projectId.isBlank()) {
-                        agentProjectIds.put(s.id(), projectId);
+                    // AgentSpec.id is used by both invocation paths; do not bind ownership if the document id disagrees with its registry key.
+                    if (s.id().equals(loaded.id()) && projectId != null && !projectId.isBlank()) {
+                        agentProjectIds.put(loaded.id(), projectId);
                     }
                 } catch (tech.kayys.wayang.agent.SkillExpander.MissingSkillException e) {
                     // this agent cannot load; the run fails only if it uses it ("agent not found"), not every run of the tenant
