@@ -522,6 +522,8 @@ public final class LlmAgentInvoker implements AgentInvoker {
                 }
             }
             Map<String, Object> unresolvedConfig = new LinkedHashMap<>(t.config());
+            // Binding metadata is control-plane data and must never be passed to connector config.
+            unresolvedConfig.remove("binding");
             if (authorized != null && oauthProvider.isPresent()) unresolvedConfig.remove("accessToken");
             @SuppressWarnings("unchecked")
             Map<String, Object> cfg = (Map<String, Object>) resolve(unresolvedConfig, used);
@@ -542,7 +544,16 @@ public final class LlmAgentInvoker implements AgentInvoker {
                 // same rule as a service node: the run's tenant replaces anything the author wrote
                 cfg.put(SecretResolver.TENANT_VARIABLE, tenant);
             }
-            Map<String, Object> out = connector.call(cfg, c.args);
+            Map<String, Object> out;
+            if (binding.isPresent()) {
+                if (!(connector instanceof ServiceHandler.OperationConnector operationConnector)) {
+                    return "Error: this connector does not implement version-pinned operation dispatch; the tool was not called";
+                }
+                AgentToolBinding b = binding.get();
+                out = operationConnector.callOperation(b.operationId(), b.operationVersion(), cfg, c.args);
+            } else {
+                out = connector.call(cfg, c.args);
+            }
             return untrusted(cut(Json.write(out == null ? Map.of() : out), used));
         } catch (Exception e) {
             secretValues.addAll(used);
