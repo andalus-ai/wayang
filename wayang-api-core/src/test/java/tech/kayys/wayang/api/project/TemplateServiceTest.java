@@ -214,7 +214,7 @@ class TemplateServiceTest {
 
     @Test
     void theSlackAssistantUsesASignedWebhookRestrictedToOneChannel() {
-        assertEquals(7, templates.list().size());
+        assertEquals(8, templates.list().size());
         var r = templates.instantiate(acme, "assistant-slack", Map.of("channelId", "D0123ABCD", "model", "ollama/llama3.1"), false);
         assertTrue(r.ok(), r.problems().toString());
         var t = triggers.list(acme).get(0);
@@ -230,6 +230,50 @@ class TemplateServiceTest {
             assertThrows(ApiException.class, () -> templates.instantiate(acme, "assistant-slack", Map.of("channelId", bad), false), bad);
         }
         assertThrows(ApiException.class, () -> templates.instantiate(acme, "assistant-slack", Map.of("chatId", "1"), false));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void theWhatsappAssistantUsesASignedWebhookRestrictedToOneNumberAndAnswersOnWhatsapp() {
+        var info = templates.list().stream().filter(i -> i.id().equals("assistant-whatsapp")).findFirst().orElseThrow();
+        assertEquals(List.of("WHATSAPP_TOKEN", "WHATSAPP_APP_SECRET", "WHATSAPP_VERIFY_TOKEN"), info.secrets());
+        var names = info.params().stream().map(TemplateService.Param::name).toList();
+        assertTrue(names.containsAll(List.of("number", "phoneNumberId", "calendar", "emailRecipients", "notes", "webSearch", "memoryTurns")), names.toString());
+        assertFalse(names.contains("images") || names.contains("channelId"), "WhatsApp has no pictures here and no Slack channel");
+        var r = templates.instantiate(acme, "assistant-whatsapp", Map.of("number", "628123456789", "phoneNumberId", "109876543210", "model", "ollama/llama3.1"), false);
+        assertTrue(r.ok(), r.problems().toString());
+        var t = triggers.list(acme).get(0);
+        assertEquals(Trigger.Kind.WEBHOOK, t.kind());
+        assertFalse(t.enabled(), "off until the person switches it on");
+        assertEquals("whatsapp", t.config().get("auth"));
+        assertEquals(List.of("628123456789"), t.config().get("allowedNumbers"));
+        assertEquals(Boolean.TRUE, t.config().get("approvals"));
+        assertTrue(r.missingSecrets().containsAll(List.of("WHATSAPP_TOKEN", "WHATSAPP_APP_SECRET", "WHATSAPP_VERIFY_TOKEN")), r.missingSecrets().toString());
+        var rel = new ReleaseService(ws, api, "0.0.1").release(acme, r.project(), Map.of());
+        assertTrue(rel.plan().connectors().contains("whatsapp"));
+        assertFalse(rel.plan().connectors().contains("telegram") || rel.plan().connectors().contains("slack"), "every reply goes out on WhatsApp");
+        // the same process as the other channels; only the send steps differ, and they answer the number that wrote
+        var steps = TemplateService.process(TemplateService.Channel.whatsapp("109876543210"), false, null, false);
+        for (String id : List.of("confirm", "ask", "send")) {
+            var cfg = (Map<String, Object>) steps.elements().get(id).config();
+            assertEquals("whatsapp", cfg.get("connector"), id);
+            assertEquals("${secret:WHATSAPP_TOKEN}", cfg.get("accessToken"), id);
+            assertEquals("109876543210", cfg.get("phoneNumberId"), id);
+            assertEquals("event.from", ((Map<String, Object>) cfg.get("inputs")).get("to"), id);
+        }
+        assertNull(steps.elements().get("typing"), "there is no typing indicator on WhatsApp");
+        for (String bad : List.of("", "+628123456789", "62812-345", "1234", "62812345678901234567890")) {
+            assertThrows(ApiException.class, () -> templates.instantiate(acme, "assistant-whatsapp", Map.of("number", bad, "phoneNumberId", "109876543210"), false), bad);
+        }
+        for (String bad : List.of("", "abc", "12 34")) {
+            assertThrows(ApiException.class, () -> templates.instantiate(acme, "assistant-whatsapp", Map.of("number", "628123456789", "phoneNumberId", bad), false), bad);
+        }
+        assertThrows(ApiException.class, () -> templates.instantiate(acme, "assistant-whatsapp", Map.of("chatId", "1", "phoneNumberId", "109876543210"), false));
+        for (String unsupported : List.of("voice", "photos", "images", "ratings")) {
+            var e = assertThrows(ApiException.class, () -> templates.instantiate(acme, "assistant-whatsapp",
+                    Map.of("number", "628123456789", "phoneNumberId", "109876543210", unsupported, "true"), false), unsupported);
+            assertTrue(e.getMessage().contains(unsupported), e.getMessage());
+        }
     }
 
     @Test
@@ -610,7 +654,7 @@ class TemplateServiceTest {
                 "an integration-only profile still offers the agent-free alerts");
         assertThrows(ApiException.class, () -> none.instantiate(new Principal("acme", "ann", java.util.Set.of(Role.ADMIN)), "assistant-telegram",
                 Map.of("chatId", "123"), true));
-        assertEquals(7, new TemplateService(ws).withProfile(tech.kayys.wayang.runtime.Profile.AGENTIC).list().size());
+        assertEquals(8, new TemplateService(ws).withProfile(tech.kayys.wayang.runtime.Profile.AGENTIC).list().size());
     }
 
     @Test
