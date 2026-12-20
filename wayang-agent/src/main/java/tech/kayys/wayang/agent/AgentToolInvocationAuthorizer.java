@@ -9,6 +9,9 @@ import java.util.Map;
 @FunctionalInterface
 public interface AgentToolInvocationAuthorizer {
 
+    /** Internal invoker context key; excluded from model-visible variables and prompt payloads. */
+    String ACTOR_CONTEXT_VARIABLE = "wayang.actor";
+
     record Request(String tenantId, String projectId, String agentId, String toolName,
             String connectorType, String operationId, String operationVersion, String connectionRef,
             Map<String, Object> arguments, boolean humanApproved, String actorId) {
