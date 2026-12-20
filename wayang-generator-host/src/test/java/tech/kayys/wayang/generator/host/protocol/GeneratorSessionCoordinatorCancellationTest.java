@@ -78,9 +78,9 @@ class GeneratorSessionCoordinatorCancellationTest {
     private static class FakeSession implements SandboxSession {
         private final InputStream protocolOutput;
         private final IsolationAttestation attestation;
-        private final ByteArrayOutputStream written = new ByteArrayOutputStream();
-        private final AtomicBoolean killed = new AtomicBoolean();
-        private final AtomicBoolean closed = new AtomicBoolean();
+        final ByteArrayOutputStream written = new ByteArrayOutputStream();
+        final AtomicBoolean killed = new AtomicBoolean();
+        final AtomicBoolean closed = new AtomicBoolean();
 
         private FakeSession(InputStream protocolOutput, IsolationAttestation attestation) {
             this.protocolOutput = protocolOutput;

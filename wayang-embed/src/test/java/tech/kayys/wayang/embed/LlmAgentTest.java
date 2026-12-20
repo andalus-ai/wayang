@@ -165,6 +165,9 @@ class LlmAgentTest {
             return new tech.kayys.wayang.agent.AgentToolInvocationAuthorizer.AuthorizedConnection("live-connection", "google");
         };
         var secured = new LlmAgentInvoker(Map.of("gmail", connectors.get("http")),
+                (tenant, name) -> name.equals("llm.openai.api-key") ? "sk-secret-1"
+                        : name.equals("oauth.live-connection") ? "live-token" : null,
+                null, env, fake)
                 (tenant, name) -> name.equals("oauth.live-connection") ? "live-token"
                         : name.equals("llm.openai.api-key") ? "test-openai-key" : null, null, env, fake)
                 .withInvocationAuthorizer(authorizer);

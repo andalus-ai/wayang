@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wy_dmn_plugin/dmn.dart';
+import 'package:wy_dmn_plugin/dmn.dart';
 import 'package:wy_dmn_plugin/dmn_catalog.dart';
 
 class _FakeCatalog implements DmnCatalogPort {
