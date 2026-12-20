@@ -168,7 +168,7 @@ public final class GeneratorSessionCoordinator {
             while (state.state() == ProtocolStateMachine.State.RUNNING) {
                 IOException stderrFailure = diagnosticFailure.get();
                 if (stderrFailure != null) throw stderrFailure;
-                ProtocolFrame frame = readFrame(reader, protocolOutput, request, deadlineNanos);
+                ProtocolFrame frame = readFrame(reader, protocolOutput, request, deadlineNanos, cancellation);
                 switch (frame.type()) {
                     case OUTPUT_BEGIN -> {
                         requireTransferPayload(frame);
@@ -216,7 +216,7 @@ public final class GeneratorSessionCoordinator {
             writeFrame(protocolInput, request, ProtocolFrameType.VALIDATE,
                     LifecyclePayloadCodec.encodeValidate(new LifecyclePayloadCodec.Validate(
                             request.targetId(), request.validationRequest())));
-            ProtocolFrame validationFrame = readFrame(reader, protocolOutput, request, deadlineNanos);
+            ProtocolFrame validationFrame = readFrame(reader, protocolOutput, request, deadlineNanos, cancellation);
             requireAttemptCorrelation(validationFrame, request.attemptId());
             if (validationFrame.type() != ProtocolFrameType.VALIDATION_RESULT) {
                 throw new IOException("Worker did not return VALIDATION_RESULT after VALIDATE");

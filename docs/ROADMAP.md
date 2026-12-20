@@ -866,4 +866,66 @@ The Flutter catalog is not yet consumed by the API parser, and localization reso
 
 **Not implemented by this increment:** Podman invocation, worker image pinning, package/staging mount binding, cgroup configuration, network/filesystem isolation, seccomp/LSM enforcement, process-tree termination, stderr redaction, effective isolation attestation, or real-container adversarial tests. A successful preflight is not evidence that Podman is configured securely. Provider execution remains disabled.
 
+**Verification:** tests are authored but no Maven or GitHub Actions result is claimed in this change. WPF-004H2 now provides the host-owned attempt-scoped resolver; see the section below.
+
+
+### WPF-004H2 — Attempt-scoped host resource binding — 2026-12-20
+
+**Status: implemented as an in-process host registry; not yet integrated with a production launcher.**
+
+- Added `AttemptResourceRegistry` in `wayang-generator-host`. It binds a unique attempt UUID to exact verified package receipts/snapshots and one `GenerationStagingWorkspace`.
+- Registration opens package snapshots through `VerifiedPackageStore`, which revalidates stored bytes against the verification receipt. Duplicate package digests and duplicate attempt IDs are rejected.
+- Added an exclusive `AttemptResourceLease`. Acquisition requires the exact ordered digest list registered for that attempt; concurrent/repeated leases fail. The lease exposes one-shot package streams and the staging directory only to trusted host-side adapter code.
+- Host paths are not added to `SandboxLaunchRequest` or worker protocol payloads. No worker-controlled field can choose a filesystem path or package source.
+- Added lifecycle tests for package/staging binding, digest mismatch, duplicate registration and digests, exclusive lease behavior, and cleanup after confirmed teardown.
+- Added [attempt-scoped resource binding](architecture/GENERATOR-ATTEMPT-RESOURCE-BINDING.md) and updated `AGENTS.md`.
+
+**Failure semantics:** registration cleans up partially opened resources; if cleanup is incomplete, the attempt is retained in a quarantined state. Teardown rejects an active lease. Cleanup errors prevent reuse. The caller must release the lease and invoke `closeAttempt` only after the sandbox is confirmed terminated and mounts are detached.
+
+**Not implemented:** Podman invocation, actual read-only package mounts, staging mount setup, network/filesystem isolation, cgroup limits, OS-level process termination, durable recovery, or integration into a production `SandboxLauncher`. The registry is an in-memory host ownership mechanism, not a sandbox or a distributed registry. Provider execution remains disabled.
+
+**Verification:** focused tests are authored; no local Maven build or GitHub Actions result is claimed. Next is WPF-004H3, the concrete rootless Podman launcher, using only these host-owned leases and fixed host configuration.
 **Verification:** tests are authored but no Maven or GitHub Actions result is claimed in this change. Next is WPF-004H2, the host-owned attempt-scoped resolver for verified package receipts and staging workspaces; it must not add host paths to worker-controlled protocol data.
+
+### WEM Flutter compatibility parser — 2026-12-20
+
+**Status: additive parser and focused tests committed; Flutter execution evidence pending.**
+
+- Added `WemApiError` / `WemApiFieldError` as a typed Studio-side representation of structured WEM metadata.
+- Extended `WayangApiException` with optional WEM metadata and convenience getters while preserving its existing constructor's positional arguments, legacy fields, status predicates, hints and rendering helpers.
+- The HTTP parser accepts legacy `code/message/details` and RFC 9457-inspired `detail/title` with WEM extensions. It enriches registered codes from the generated Dart catalog when optional metadata is absent.
+- Unknown codes and malformed bodies remain safe parse outcomes; field errors are bounded. HTTP response status remains authoritative and retry metadata remains advisory.
+- Added Flutter tests for legacy compatibility, structured envelopes, catalog enrichment and malformed payloads. Existing Studio CI already runs analyzer and Flutter tests.
+
+No server response format has changed. Localization resolution and UI-specific inline/dialog/inspector presentation remain future work. Flutter analyzer/tests and GitHub Actions have not been executed in this editing environment.
+
+
+### WEM Flutter presentation adapter — 2026-12-20
+
+**Status: locale-resolver seam and UI-neutral presentation model added; Studio-wide localization and widget migration remain pending.**
+
+- Added `WemErrorPresentation`, which converts a typed `WayangApiException` into a safe presentation model without putting Flutter widgets or localization-package dependencies in the API client.
+- Registered top-level and field-level message keys are resolved through an injected locale callback. The legacy server message remains the compatibility fallback; an untranslated field key is replaced with a generic validation sentence rather than shown to the user.
+- The model exposes severity, advisory retryability, immutable field diagnostics, legacy detail lines, recovery hint and trace/correlation reference for the existing UI to place in inline feedback, snackbars or dialogs.
+- Repository inspection found no configured `gen-l10n` resources or localization setup. This increment therefore adds an integration seam, not a new localization framework or completed translations.
+- No snackbar/dialog migration, permission-gated Error Inspector or server envelope change is included.
+
+Focused Flutter tests were added for locale resolution, legacy fallback, untranslated-key safety and empty-message fallback. Flutter analyzer/tests and GitHub Actions have not been executed in this editing environment. Next: connect the resolver to the Studio's chosen localization system and migrate the highest-value form/operation error surfaces incrementally, preserving their current interaction behavior.
+
+
+### WEM first Studio surface migration — 2026-12-20
+
+- Workspace import/export/release operations now route caught `WayangApiException` instances through `WemErrorPresentation` instead of formatting them directly with the legacy helper.
+- Existing inline operation-error placement and non-WEM fallback behavior are preserved. Structured details, actionable hints and a trace/correlation reference are included in the formatted diagnostic message when present.
+- Added a regression assertion for the formatted legacy operation message. The locale resolver remains injectable; no application-wide locale provider exists yet, so these call sites currently use the compatibility fallback.
+- Other screens and field-level form binding remain future migration work. No server wire format or retry behavior changed.
+
+Flutter analyzer/tests and GitHub Actions are not claimed as passing by this increment.
+
+
+### WEM Studio form validation — 2026-12-20
+
+- Added exact, allowlisted field-name matching to the shared Flutter WEM presentation model.
+- Migrated the Projects create/rename dialog to show recognized server-side name errors inline while preserving its existing local validation and generic operation-error fallback.
+- Nested or unknown field names are not attached to the name control. This is a client-side integration; backend WEM field-error emission remains unimplemented/unverified.
+- Added presentation-model tests for exact aliases and nested/unknown-field behavior. Flutter tests/analyzer and CI remain pending until a run reports a terminal result.

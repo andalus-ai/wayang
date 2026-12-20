@@ -1,8 +1,7 @@
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wy_bpmn_plugin/provider/bpmn_provider.dart';
-import 'package:wy_core/wy_core.dart';
 
 import 'provider/project_provider.dart';
 
@@ -16,7 +15,7 @@ Future<bool> confirmWorkspaceProjectScopeChange(
   final editor = ref.read(bpmnControllerProvider);
   if (!editor.dirty) return true;
 
-  final canLeave = await confirmDiscardEdits(
+  final canLeave = await _confirmWorkspaceDiscard(
     context,
     what: 'process "${editor.diagram.name}"',
     save: () => ref.read(bpmnControllerProvider.notifier).save(),
