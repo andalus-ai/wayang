@@ -219,6 +219,11 @@ public final class AgentActions implements ServiceHandler.Connector {
                     used.add(accessToken);
                     cfg.put("accessToken", accessToken);
                 }
+                if (binding.isPresent()) {
+                    cfg.remove("operation");
+                    cfg.remove("operationId");
+                    cfg.remove("operationVersion");
+                }
                 if (connector.tenantScoped()) {
                     cfg.put(SecretResolver.TENANT_VARIABLE, tenant); // the run's tenant replaces anything in the call
                 }
