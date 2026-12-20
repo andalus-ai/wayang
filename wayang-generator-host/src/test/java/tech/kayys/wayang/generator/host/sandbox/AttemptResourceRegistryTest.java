@@ -34,6 +34,7 @@ class AttemptResourceRegistryTest {
         var workspace = workspace();
         UUID attempt = UUID.randomUUID();
 
+        Path stagingRoot = workspace.rootForHostInspection();
         try (var registry = new AttemptResourceRegistry(store)) {
             registry.register(attempt, List.of(receipt), workspace);
             try (var lease = registry.acquire(attempt, List.of(raw(receipt)))) {
@@ -41,14 +42,16 @@ class AttemptResourceRegistryTest {
                 assertEquals(1, lease.packages().size());
                 assertEquals(raw(receipt), lease.packages().getFirst().sha256());
                 assertEquals(bytes.length, lease.packages().getFirst().sizeBytes());
-                assertArrayEquals(bytes, lease.packages().getFirst().openStream().readAllBytes());
+                try (var packageStream = lease.packages().getFirst().openStream()) {
+                    assertArrayEquals(bytes, packageStream.readAllBytes());
+                }
                 assertTrue(Files.isDirectory(lease.stagingDirectory()));
                 assertThrows(IOException.class, () -> registry.closeAttempt(attempt));
                 assertThrows(IOException.class, () -> registry.acquire(attempt, List.of(raw(receipt))));
             }
             registry.closeAttempt(attempt);
             assertEquals(0, registry.registeredAttemptCount());
-            assertFalse(Files.exists(workspace.rootForHostInspection()));
+            assertFalse(Files.exists(stagingRoot));
         }
     }
 
@@ -74,10 +77,11 @@ class AttemptResourceRegistryTest {
         byte[] bytes = "provider".getBytes(StandardCharsets.UTF_8);
         VerificationReceipt receipt = receipt(bytes);
         var workspace = workspace();
+        Path stagingRoot = workspace.rootForHostInspection();
         try (var registry = new AttemptResourceRegistry(store())) {
             assertThrows(IOException.class,
                     () -> registry.register(UUID.randomUUID(), List.of(receipt, receipt), workspace));
-            assertFalse(Files.exists(workspace.rootForHostInspection()));
+            assertFalse(Files.exists(stagingRoot));
         }
     }
 
