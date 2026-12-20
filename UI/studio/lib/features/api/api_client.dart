@@ -28,7 +28,25 @@ class ApiConfig {
 
 /// A non-2xx answer, in the server's error envelope `{code, message, details}`.
 class WayangApiException implements Exception {
-  const WayangApiException(this.status, this.code, this.message, {this.details = const [], this.wemError});
+  /// Creates an exception using the legacy status/code/message/details shape.
+  ///
+  /// Keep this positional constructor for existing callers that provide
+  /// [details] as the fourth argument.
+  const WayangApiException(
+    this.status,
+    this.code,
+    this.message, [
+    this.details = const [],
+  ]) : wemError = null;
+
+  /// Creates an exception that also carries structured WEM metadata.
+  const WayangApiException.withWemError(
+    this.status,
+    this.code,
+    this.message, {
+    this.details = const [],
+    required this.wemError,
+  });
 
   final int status;
   final String code;
@@ -204,7 +222,17 @@ class ApiClient {
     } catch (_) {
       // Non-JSON or malformed payload: retain a safe status-based fallback.
     }
-    throw WayangApiException(r.statusCode, code, message, details: details, wemError: wemError);
+    final structuredError = wemError;
+    if (structuredError == null) {
+      throw WayangApiException(r.statusCode, code, message, details);
+    }
+    throw WayangApiException.withWemError(
+      r.statusCode,
+      code,
+      message,
+      details: details,
+      wemError: structuredError,
+    );
   }
 }
 
