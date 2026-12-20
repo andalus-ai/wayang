@@ -117,6 +117,35 @@ void main() {
           'Owner name is required.');
     });
 
+    test('supports separate configuration key and value aliases', () {
+      final error = WayangApiException(
+        422,
+        'WYG-VALD-002',
+        'Configuration is invalid',
+        details: const [],
+        wemError: WemApiError.fromMap({
+          'code': 'WYG-VALD-002',
+          'fieldErrors': [
+            {'field': 'config.key', 'messageKey': 'errors.config.key'},
+            {'field': 'value', 'messageKey': 'errors.config.value'},
+          ],
+        }),
+      );
+      final presentation = WemErrorPresentation.fromException(
+        error,
+        resolveMessage: (key) => switch (key) {
+          'errors.config.key' => 'Use a valid setting name.',
+          'errors.config.value' => 'Enter a setting value.',
+          _ => null,
+        },
+      );
+
+      expect(presentation.messageForField(const ['key', 'name', 'config.key']),
+          'Use a valid setting name.');
+      expect(presentation.messageForField(const ['value', 'config.value']),
+          'Enter a setting value.');
+    });
+
     test('uses a generic message when the legacy message is empty', () {
       const error = WayangApiException(500, 'INTERNAL', '');
       final presentation = WemErrorPresentation.fromException(error);
