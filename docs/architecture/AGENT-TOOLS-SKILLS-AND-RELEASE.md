@@ -312,3 +312,13 @@ This closes the project-context spoofing gap for the reference engine's two call
 - Missing actor identity fails closed.
 - `AgentToolInvocationAuthorizer.Request` now carries the actor id so the REST authorization adapter can resolve current permissions for the actual caller.
 - This is identity propagation, not the policy implementation itself; live role/project permission checks remain a separate required layer.
+
+
+### REST live invocation authorization — 2026-12-20
+
+- The REST host resolves the exact `(connectorType, operationId, version)` descriptor for every bound tool call.
+- It re-resolves the tenant/project connection alias on every invocation, then checks current connected status, exact tenant/project/reference ownership, OAuth provider compatibility and all operation-required scopes.
+- A host-provided `AgentToolOperationPolicy` must authorize the actor and operation. If no unambiguous policy provider is installed, the REST host denies the invocation; descriptor access and OAuth scopes are never treated as grants.
+- The `humanApproved` request flag identifies the approved-action path only. It is not proof of consent and must not be accepted as a permission grant; policies requiring separate approval evidence must verify it independently.
+- Only the authorized connection id/provider are returned. The existing invoker resolves the token afterward from the secret resolver.
+- The authorizer is wired into both direct LLM calls and approved-action calls for the reference engine. Remote Gamelan workers still require an equivalent worker-side authorization integration; no Gamelan source is changed.
