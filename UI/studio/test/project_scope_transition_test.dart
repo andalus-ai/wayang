@@ -1,5 +1,10 @@
 import 'dart:async';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:wy_bpmn_plugin/provider/bpmn_provider.dart';
+import 'package:wy_dmn_plugin/provider/dmn_provider.dart';
+import 'package:wayang_studio/features/projects/provider/project_provider.dart';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wayang_studio/features/projects/project_scope_transition.dart';
