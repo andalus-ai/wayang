@@ -720,3 +720,11 @@ Preserve the audited boundaries:
 - Do not treat a successful descriptor authorization as proof that the connector executed the bound operation/version. `ToolOperationDescriptor` is metadata today; generic connector dispatch still needs an exact operation executor/binding that cannot be overridden by authored config. Keep this as a production blocker until separately implemented and tested.
 
 - Bound agent tools must execute only through `ServiceHandler.OperationConnector`. The connector declares its exact supported `OperationKey(operationId, operationVersion)` values; direct and approved-action paths check exact membership and dispatch the identity out-of-band. Generic `Connector.call(config, inputs)` is never a fallback for a bound tool. Remove binding metadata and top-level operation selector fields from connector config before dispatch. Implementations must not re-read operation identity from mutable config or model arguments.
+
+
+### Version-pinned built-in Gmail operations
+
+- The built-in Gmail connector is registered as an operation-aware connector for bound agent tools. Its exact supported identities are `search@1.0.0`, `read@1.0.0`, and `send@1.0.0`.
+- Gmail descriptors are included in REST publication and live-authorization catalogs. Read operations require the Gmail readonly OAuth scope; send requires Gmail send scope.
+- Bound calls use `callOperation`; the connector discards the authored legacy `operation` selector and uses only the id/version supplied by the immutable binding.
+- Ordinary unbound workflow connector calls remain backward compatible. Do not add descriptors without matching executable identities and dispatch tests.
