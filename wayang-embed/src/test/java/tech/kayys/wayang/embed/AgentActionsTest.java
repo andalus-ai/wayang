@@ -86,6 +86,7 @@ class AgentActionsTest {
         assertEquals("calendar-agent", requests.get(0).agentId());
         assertTrue(requests.get(0).humanApproved());
         assertEquals("calendar-project", requests.get(0).projectId(), "workflow node config cannot override stored agent ownership");
+        assertEquals("operator-1", requests.get(0).actorId(), "the authorizer receives the trusted run actor");
         assertFalse(String.valueOf(out).contains("live-token"));
     }
 
