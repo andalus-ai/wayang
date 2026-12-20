@@ -230,6 +230,11 @@ public final class AgentActions implements ServiceHandler.Connector {
                         continue;
                     }
                     AgentToolBinding b = binding.get();
+                    if (!operationConnector.supportsOperation(b.operationId(), b.operationVersion())) {
+                        r.put("ok", false);
+                        r.put("error", "connector does not support the bound operation version");
+                        continue;
+                    }
                     out = operationConnector.callOperation(b.operationId(), b.operationVersion(), cfg, a);
                 } else {
                     out = connector.call(cfg, a);
