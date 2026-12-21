@@ -31,6 +31,7 @@ import 'workspace_project_switcher.dart';
 import 'package:wy_agent_plugin/mcp/mcp_screen.dart';
 import '../secrets/secrets_screen.dart';
 import '../release/screens/config_screen.dart';
+import '../release/screens/release_screen.dart';
 import '../workspace/workspace_screen.dart';
 import '../settings/settings_screen.dart';
 import '../surfaces/surfaces_screen.dart';
@@ -65,6 +66,7 @@ const _platformScreenBuilders = <String, WidgetBuilder>{
   'mcp': _mcpBuilder,
   'secrets': _secretsBuilder,
   'config': _configBuilder,
+  'release': _releaseBuilder,
   'workspace': _workspaceBuilder,
   'surfaces': _surfacesBuilder,
   'feedback': _feedbackBuilder,
@@ -82,6 +84,7 @@ Widget _mcpBuilder(BuildContext context) => const McpScreen();
 Widget _channelsBuilder(BuildContext context) => const ChannelsScreen();
 Widget _secretsBuilder(BuildContext context) => const SecretsScreen();
 Widget _configBuilder(BuildContext context) => const ConfigScreen();
+Widget _releaseBuilder(BuildContext context) => const ReleaseScreen();
 Widget _workspaceBuilder(BuildContext context) => const WorkspaceScreen();
 Widget _surfacesBuilder(BuildContext context) => const SurfacesScreen();
 Widget _feedbackBuilder(BuildContext context) => const FeedbackScreen();
