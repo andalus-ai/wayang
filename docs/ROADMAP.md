@@ -1071,6 +1071,16 @@ Flutter analyzer/tests and GitHub Actions are not claimed as passing by this inc
 
 **Remaining:** verify the Flutter analyzer and test suite in CI, add coverage for successful archive saving and project/form state transitions, and verify save behavior on each supported platform. This workflow generates and saves an archive; it does not deploy or activate the application.
 
+### Offline release package staged-input hardening — 2026-12-21
+
+- [x] Stage caller-supplied release archives from a single no-follow opened stream before verification.
+- [x] Enforce a 2 GiB + 128 MiB compressed-input limit during staging.
+- [x] Verify and extract the same staged artifact; do not reopen the caller-controlled source path between stages.
+- [x] Clean package-input and extraction staging directories on success and failure while preserving atomic installation publication.
+- [x] Add regression tests for symlink rejection and temporary staging cleanup.
+- [ ] Run focused Maven tests and repository CI before marking this implementation verified.
+
+**Security boundary:** the copy may reflect source bytes from different moments if another process mutates the source during copying. The staged result is independently verified and then used consistently for extraction. Temporary-directory isolation assumes untrusted writers do not share the service OS identity. The direct `ReleaseOfflinePackageVerifier.verify(Path, ...)` API remains an in-place verifier, not a snapshot API.
 
 ### WPF-004H3E — strict Podman inspect JSON projection — 2026-12-21
 **Status: bounded typed parser and focused adversarial contract tests authored; no runtime evidence integration.**

@@ -73,3 +73,11 @@ Before changing Flutter Studio plugin manifests, Java definition/node/capability
 - Keep fast composition tests independent of a database. The opt-in `AgentPackagePublicationRuntimeJdbcTest` must exercise schema initialization and signed publication through the REST-host composition against a disposable PostgreSQL database configured by `WAYANG_TEST_JDBC_URL`; never use a production database.
 - Verify both the JDBC coordinate and filesystem object bytes after publication. Keep package IDs unique per integration-test execution so shared test databases do not collide.
 - Do not expose publication over HTTP until an authenticated, bounded upload contract and storage/catalog failure behavior are reviewed. Do not enable automatic artifact GC as part of publication wiring.
+
+## Offline release package installation
+
+- `ReleaseOfflinePackageInstaller.install(...)` must copy the caller-supplied archive from one no-follow opened stream into a unique service-owned staging directory before verification. Enforce a compressed-byte ceiling during the copy.
+- Verify and extract only that staged artifact; never reopen the caller-controlled source path between verification and extraction. Treat the staged bytes—not the potentially changing source—as the artifact of record, and require the complete signed-package verification to succeed.
+- Clean the package-input staging directory on success and failure. Keep it separate from the extraction staging tree, and preserve atomic destination publication.
+- The lower-level `ReleaseOfflinePackageVerifier.verify(Path, ...)` is an in-place verifier, not an immutable-snapshot API. Do not describe its returned path as stable for later consumption.
+- A temporary directory protects against other OS principals only when the deployment's temp-directory permissions and service identity enforce that boundary. Do not claim isolation from processes running as the same service identity.
