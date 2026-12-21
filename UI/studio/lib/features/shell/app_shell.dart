@@ -224,11 +224,8 @@ class AppShell extends ConsumerWidget {
     ];
     void openGoTo() => showGoTo(context, ref, goTo);
 
-    return CallbackShortcuts(
-      bindings: {
-        const SingleActivator(LogicalKeyboardKey.keyK, control: true): openGoTo,
-        const SingleActivator(LogicalKeyboardKey.keyK, meta: true): openGoTo,
-      },
+    return withGoToShortcuts(
+      onOpen: openGoTo,
       child: Focus(
         autofocus: true,
         child: Scaffold(
