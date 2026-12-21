@@ -298,3 +298,10 @@ The Configuration dialog now uses the shared exact field matcher for its key and
 
 
 Forms must preserve unclaimed field errors as form-level feedback even when other fields were mapped successfully. The shared presentation model exposes unmatched field messages for this purpose. The Projects dialog and Configuration dialog use this behavior; the latter maps key and value errors independently.
+
+
+## 11. Release preview error presentation (incremental)
+
+The Studio release-center preview surface accepts an optional `WemErrorPresentation` alongside its legacy plain-text error. When supplied, the panel labels the failure explicitly as **Release preview failed**, presents the safe message, severity, field diagnostics and trace/correlation reference, and displays retryability as server metadata only. It does not start a retry and does not imply that deployment or activation was attempted.
+
+The existing `error` string remains supported for callers that have not migrated. The structured `failure` input is an additive view seam; the current repository audit did not find a release-plan controller wiring this widget to a typed API exception. Therefore this change does not claim end-to-end WEM propagation from the preview endpoint. Deployment failures must use a separate operation state and presentation surface when a deployment workflow is introduced or integrated.
