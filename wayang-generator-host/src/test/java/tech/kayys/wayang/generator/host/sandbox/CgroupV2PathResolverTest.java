@@ -27,8 +27,8 @@ class CgroupV2PathResolverTest {
 
     @Test
     void decodesProcMountinfoEscapes() {
-        String mountInfo = "29 23 0:26 / /sys/fs/cgroup\040root rw - cgroup2 cgroup rw\n";
-        var result = resolver.resolve(mountInfo, "0::/worker\040scope\n");
+        String mountInfo = "29 23 0:26 / /sys/fs/cgroup\\040root rw - cgroup2 cgroup rw\n";
+        var result = resolver.resolve(mountInfo, "0::/worker\\040scope\n");
         assertEquals("/sys/fs/cgroup root/worker scope", result.resolvedCgroupPath().toString());
     }
 
