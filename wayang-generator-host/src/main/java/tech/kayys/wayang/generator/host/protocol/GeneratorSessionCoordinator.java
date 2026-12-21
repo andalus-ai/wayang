@@ -229,6 +229,9 @@ public final class GeneratorSessionCoordinator {
                         request.diagnosticSink());
             }
             lifecycle.validationCompleted(request.attemptId(), validation);
+            if (!validation.valid()) {
+                throw new IOException("Generator validation rejected the generated output");
+            }
             lifecycle.requireValidated();
             Optional<SandboxExit> exit = awaitTermination(session, deadlineNanos, cancellation);
             if (exit.isEmpty() || !exit.get().successful()) {

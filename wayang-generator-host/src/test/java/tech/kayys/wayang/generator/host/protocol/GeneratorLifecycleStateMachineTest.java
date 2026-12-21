@@ -16,7 +16,12 @@ class GeneratorLifecycleStateMachineTest {
         machine.startGeneration();
         machine.generationCompleted(attempt);
         assertEquals(GeneratorLifecycleStateMachine.State.GENERATED, machine.state());
-        assertThrows(IllegalStateException.class, machine::requireValidated);
+        GeneratorLifecycleStateMachine unvalidated = new GeneratorLifecycleStateMachine();
+        unvalidated.acceptHello(attempt);
+        unvalidated.startGeneration();
+        unvalidated.generationCompleted(attempt);
+        assertThrows(IllegalStateException.class, unvalidated::requireValidated);
+        assertEquals(GeneratorLifecycleStateMachine.State.FAILED, unvalidated.state());
         machine.startValidation();
         machine.validationCompleted(attempt, new LifecyclePayloadCodec.ValidationResult(true, List.of()));
         machine.requireValidated();
