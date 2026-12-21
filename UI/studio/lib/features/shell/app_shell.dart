@@ -253,6 +253,7 @@ class AppShell extends ConsumerWidget {
                   children: [
                     _TopBar(
                       title: navItems[effectiveIndex].label,
+                      selectedKey: navItems[effectiveIndex].key,
                       onGoTo: openGoTo,
                       compact: compact,
                       sidebarExpanded: sidebarExpanded,
@@ -310,6 +311,7 @@ List<String> compactKeys(StudioMode mode) => compactNavigationKeys(mode);
 class _TopBar extends ConsumerWidget {
   const _TopBar({
     required this.title,
+    required this.selectedKey,
     required this.onGoTo,
     required this.compact,
     required this.sidebarExpanded,
@@ -318,6 +320,7 @@ class _TopBar extends ConsumerWidget {
     required this.onToggleSidebar,
   });
   final String title;
+  final String selectedKey;
   final VoidCallback onGoTo;
   final bool compact;
   final bool sidebarExpanded;
@@ -357,11 +360,16 @@ class _TopBar extends ConsumerWidget {
                 for (final item in navigationItems)
                   PopupMenuItem<String>(
                     value: item.key,
-                    child: Row(children: [
-                      Icon(item.icon, size: 18),
-                      const SizedBox(width: 12),
-                      Expanded(child: Text(item.label)),
-                    ]),
+                    child: Semantics(
+                      selected: item.key == selectedKey,
+                      child: Row(children: [
+                        Icon(item.icon, size: 18),
+                        const SizedBox(width: 12),
+                        Expanded(child: Text(item.label)),
+                        if (item.key == selectedKey)
+                          const Icon(Icons.check_rounded, size: 16),
+                      ]),
+                    ),
                   ),
               ],
             ),
