@@ -236,35 +236,57 @@ Priority meanings: **P0** foundational correctness; **P1** production/distribute
 
 ### Phase 1 — Component and plugin contracts (P0)
 
-- [ ] Define stable component, node, connector, trigger, provider, and extension descriptors.
-- [ ] Define plugin manifest, semantic versioning, API compatibility, dependency and permission metadata.
-- [ ] Define configuration and typed input/output schema rules.
-- [ ] Preserve existing `WayangExtension` compatibility through an adapter/deprecation path.
-- [ ] Add contract fixtures and compatibility tests.
+**Status: partial foundation implemented; the package-level contribution model is not complete.** See
+[Profiles and extensions](PROFILES.md), [Extension and Release Contract Audit](architecture/EXTENSION-RELEASE-CONTRACT-AUDIT.md)
+and [Studio-to-Release Implementation Audit](architecture/STUDIO-TO-RELEASE-IMPLEMENTATION-AUDIT.md).
 
-**Exit criteria:** Built-in and third-party components can be described and validated without depending on a specific runtime engine.
+Implemented baseline:
+- [x] Component/node descriptors, the current component-only `PluginManifest`, validation and version/permission metadata exist.
+- [x] Configuration schemas and typed component metadata are used by catalog and release validation.
+- [x] `WayangExtension` remains the build-time `ServiceLoader` extension seam; focused contract tests cover current registry behavior.
+
+Remaining work:
+- [ ] Evolve the manifest compatibly to describe typed, independently addressable UI, schema, connector, provider, worker and runtime contributions (not only components).
+- [ ] Connect Studio contribution identities to trusted Java definitions, capability packs, node descriptors and engine adapters through a versioned mapping.
+- [ ] Add the missing compatibility adapter/deprecation policy and end-to-end Studio-to-release contract fixtures.
+
+**Exit criteria:** Built-in and third-party contributions can be described, attributed and validated without depending on a specific runtime engine; package identity and contribution identity remain distinct.
 
 ### Phase 2 — Registry, profiles, and embedded execution (P0)
 
-- [ ] Unify built-in and extension discovery behind a local component registry.
-- [ ] Enforce deterministic duplicate-ID and version-conflict handling.
-- [ ] Integrate registry filtering with existing `WAYANG_PROFILE` behavior.
-- [ ] Keep embedded Java execution as the default low-overhead path.
-- [ ] Ensure disabled or unavailable components fail validation before deployment.
-- [ ] Expose catalog metadata for Studio without leaking implementation classes.
+**Status: core pieces implemented; discovery and package resolution are still adjacent rather than unified.**
 
-**Exit criteria:** Existing built-in components and ServiceLoader extensions resolve deterministically, and profiles/catalog/validation agree.
+Implemented baseline:
+- [x] Built-in component catalog and extension discovery exist through the current registries and `ServiceLoader` seam.
+- [x] Duplicate component/extension identities and current dependency/version conflicts are validated by the existing registries.
+- [x] `WAYANG_PROFILE` filtering is applied to the design-time engine, embedded runtime, Gamelan worker runner and release validation.
+- [x] Embedded Java execution is the current default path for standalone/service releases.
+- [x] Disabled or unavailable components are rejected by catalog/validation/release checks.
+- [x] Studio receives component catalog metadata without implementation classes.
+
+Remaining work:
+- [ ] Unify package-level `PluginRegistry` resolution with component selection and the publisher's package-to-artifact resolution path.
+- [ ] Exclude disabled `@Executor` implementations from Gamelan worker registration and prove profile-specific claim isolation against a live Gamelan.
+
+**Exit criteria:** Package, component, profile, catalog and validation resolution agree deterministically, with live worker routing evidence for distributed profiles.
 
 ### Phase 3 — Reproducible deployment compiler (P0)
 
-- [ ] Extend component lock into a full resolved dependency/artifact lock where feasible.
-- [ ] Resolve transitive dependencies and detect version conflicts.
-- [ ] Generate minimal standalone, service, and Gamelan packages.
-- [ ] Emit immutable workflow digest, manifest, SBOM, provenance, and package checksums.
-- [ ] Validate secrets/configuration by reference; never package secret values.
-- [ ] Add package reproducibility and compatibility tests.
+**Status: release pipeline and multiple deterministic locks are implemented; a complete package-to-artifact closure and minimal runtime are not.**
 
-**Exit criteria:** A published workflow produces a repeatable, minimal package with a verifiable dependency and component inventory.
+Implemented baseline:
+- [x] Published definitions are compiled into deterministic `STANDALONE`, `SERVICE` and `GAMELAN` release targets.
+- [x] Component roots, definition attribution and the internal Wayang Maven artifact graph are recorded in separate component, project-dependency and artifact locks.
+- [x] Generated POM/SBOM consistency checks, release provenance, package digest and optional HMAC/Ed25519 archive signatures exist.
+- [x] Secret/configuration values remain external references; secret values are not packaged.
+
+Remaining work:
+- [ ] Resolve exact extension package versions/digests and bind a package lock into release provenance.
+- [ ] Extend artifact metadata beyond the manually curated internal Wayang Maven graph; verify external dependency provenance and target artifact closure.
+- [ ] Reduce fixed runtime roots only after dependency-safe runtime boundaries are proven; do not claim generated artifacts are minimal today.
+- [ ] Add end-to-end package reproducibility and compatibility tests across representative atomic/composite contributions and generated targets.
+
+**Exit criteria:** A published workflow produces a repeatable package with a verifiable package, contribution, component and artifact inventory, and a dependency closure proven minimal for the selected target.
 
 ### Phase 4 — Execution placement and local isolation (P1)
 
@@ -1041,7 +1063,7 @@ Flutter analyzer/tests and GitHub Actions are not claimed as passing by this inc
 **Status: screen/controller and shell navigation implemented; focused widget tests authored; CI verification pending.**
 
 - Added `ReleaseScreen` as the Studio-owned controller for project selection, release form state, preview requests and archive generation.
-- Registered the Release destination in the platform section catalog and shell screen-builder map.
+- Registered the Release destination in the platform section catalog and shell screen-builder map, ordered alongside Configuration and retained as a common destination in every Studio authoring mode.
 - Connected `WayangRepository.planRelease` to the existing panel; structured preview exceptions are converted with `WemErrorPresentation`.
 - Project/form changes invalidate the old preview and its diagnostics so a stale plan cannot be downloaded for changed inputs.
 - Connected `downloadRelease` to `FilePicker.platform.saveFile`; archive-generation/save failures have their own panel feedback and are not labelled preview failures. Cancelling the save dialog does not report success.
@@ -1061,3 +1083,11 @@ Flutter analyzer/tests and GitHub Actions are not claimed as passing by this inc
 **Not implemented:** cgroup/namespace/LSM/credential/quota inspectors, effective mount verification, conversion to `RuntimeObservation`, integration with `PodmanRuntimeEvidenceVerifier`, launcher/session lifecycle, or real-container tests. Parsed host configuration remains requested/configured state, not proof of enforcement. Focused tests are authored; Maven and GitHub Actions have not been run or verified. Provider execution remains disabled.
 
 **Next:** implement independent runtime-state inspectors for cgroup limits, namespaces, security profile, credential exposure and quota-enforced staging; preserve unknown/unavailable values as failures rather than filling them from launch policy.
+### Operation connector test kit — 2026-12-21
+
+- Added `wayang-operation-testkit` as a dedicated Maven reactor module, with a public JUnit 5 contract helper and only the runtime SPI plus JUnit API as compile dependencies.
+- Added the test-kit dependency to `wayang-connectors` with Maven `test` scope; the artifact is not a production dependency of the connector module.
+- Migrated the built-in Google Calendar/Sheets and Gmail conformance tests to the shared package and removed the former module-local helper.
+- Added extension-author documentation covering Maven coordinates, descriptor parity, pinned dispatch, conflicting selectors, request probes, multi-request operations, fail-before-I/O behavior and required provider-specific companion assertions.
+- The artifact is available in the reactor; remote Maven publication is not implemented by this change.
+- GitHub Actions verification has not yet completed; no Maven or CI pass is claimed.

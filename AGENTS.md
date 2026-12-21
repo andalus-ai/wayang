@@ -36,6 +36,7 @@ Read only the relevant guides for the task, plus any more specific `AGENTS.md` f
 | Error codes, API/frontend mapping, validation and feedback | [Errors and feedback](docs/agent-guidance/40-errors-and-feedback.md), [Error Management](docs/ERROR-MANAGEMENT.md) |
 | Plugin trust, isolation, sandboxing, runtime lifecycle and security | [Security and runtime](docs/agent-guidance/50-security-and-runtime.md), [Security](docs/SECURITY.md) |
 | Coding conventions, implementation workflow, tests and documentation quality | [Development and quality](docs/agent-guidance/60-development-and-quality.md) |
+| Operation-aware connector extension tests | [Operation Connector Test Kit](docs/OPERATION-CONNECTOR-TESTKIT.md) |
 | General repository principles and remaining cross-cutting rules | [Repository principles](docs/agent-guidance/00-repository-principles.md) |
 
 ## Documentation ownership and maintenance

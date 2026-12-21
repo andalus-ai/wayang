@@ -1,0 +1,67 @@
+# Operation Connector Test Kit
+
+`wayang-operation-testkit` provides reusable JUnit 5 assertions for implementations of `ServiceHandler.OperationConnector`, without depending on the implementation module `wayang-connectors`.
+
+The artifact is test support only. Consumers must declare it with Maven `test` scope; it must never become a runtime dependency of Wayang, generated applications or published connector production dependency graphs.
+
+## Maven dependency
+
+```xml
+<dependency>
+    <groupId>tech.kayys.wayang</groupId>
+    <artifactId>wayang-operation-testkit</artifactId>
+    <version>${project.version}</version>
+    <scope>test</scope>
+</dependency>
+```
+
+Use the same Wayang version as the runtime SPI. The test kit depends on `wayang-runtime` for the operation SPI and `junit-jupiter-api` for assertions. The test-scope declaration keeps these dependencies out of the connector's production graph.
+
+## Minimal contract test
+
+```java
+import java.util.Map;
+import org.junit.jupiter.api.Test;
+import tech.kayys.wayang.testkit.OperationConnectorContract;
+
+class ExampleConnectorContractTest {
+    @Test
+    void advertisedOperationIsPinnedAndObservable() throws Exception {
+        var connector = new ExampleConnector(fakeTransport);
+        var descriptors = ExampleConnector.toolOperations();
+        OperationConnectorContract.assertDescriptorParity("example", connector, descriptors);
+        Map<String, Object> config = Map.of(
+                "baseUrl", fakeServer.baseUrl(),
+                "operation", "delete"); // deliberately conflicts with requested operation
+        OperationConnectorContract.assertPinnedDispatch(
+                connector, "read", "1.0.0", config, Map.of("resourceId", "sample-1"),
+                "GET", "/resources/sample-1", requestCounter::get,
+                () -> new OperationConnectorContract.Request(lastRequest.method(), lastRequest.uri()));
+    }
+}
+```
+
+Replace the illustrative connector, inputs, expected route and request probe with the real connector fixture. The example is not a substitute for a working fake transport or payload assertions.
+
+For operations that legitimately issue multiple requests, use the overload with `expectedRequestDelta`. It verifies the final observed request; connector-specific tests should also assert important earlier requests such as search parameters or pagination calls.
+
+## Required companion assertions
+
+The shared kit intentionally keeps provider-specific policy out of its API. A production-ready connector suite must also:
+
+1. Verify every advertised id/version has exactly one descriptor and vice versa.
+2. Exercise every operation with a deliberately conflicting mutable selector.
+3. Assert request count and expected API method/route; assert relevant intermediate requests for multi-request operations.
+4. Prove unsupported ids and versions fail before external I/O.
+5. Review OAuth scopes, access classification, side-effect classification and idempotency against actual provider semantics.
+6. Test request validation, payload mapping, error handling, timeout behavior and secret redaction.
+7. Preserve legacy `call(config, inputs)` behavior where ordinary workflow-node invocation is supported.
+
+The kit does not grant authorization, validate OAuth token ownership, or replace the host's live invocation authorization policy.
+
+## Current adoption
+
+- Google Calendar and Sheets conformance tests use the contract.
+- Gmail search, read and send conformance tests use the contract, including the two-request search path.
+- The helper is a public class in a dedicated Maven artifact, not a package-private helper under `wayang-connectors/src/test`.
+- External extension adoption and remote Maven publication remain separate release/distribution tasks. A reactor build does not prove remote publication.

@@ -55,7 +55,7 @@ and no retry/restart behavior is implied.
 
 ## Deployment modes
 
-The layers above are assembled in two ways (`docs/EDITIONS.md`): all-in-one for Community and development (Studio, design server and execution in one runtime), or separated for Pro and Enterprise (a design-time Studio, generated standalone runtimes for agents and workflows, and the separate Wayang Console for fleet management). Only the assembly differs; plans, handlers and the release pipeline are shared. `WAYANG_MODE=design` makes the design server refuse to execute; the all-in-one distribution is proposed, not built.
+The layers above are assembled in two ways (`docs/EDITIONS.md`): all-in-one for Community and development (Studio, design server and execution in one runtime), or separated for Pro and Enterprise (a design-time Studio, generated standalone runtimes for agents and workflows, and the separate Wayang Console for fleet management). Only the assembly differs; plans, handlers and the release pipeline are shared. `WAYANG_MODE=design` makes the design server refuse to execute. The all-in-one distribution is partially assembled in source (local auth, Studio static-file serving and container recipes); the end-to-end recipe and container image have not yet been built or run, so do not describe the distribution as delivered.
 
 ## Process semantics
 

@@ -1,8 +1,8 @@
-package tech.kayys.wayang.connectors;
+package tech.kayys.wayang.testkit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.HashSet;
 import java.util.List;
@@ -13,34 +13,37 @@ import java.util.function.IntSupplier;
 import tech.kayys.wayang.runtime.ServiceHandler;
 import tech.kayys.wayang.runtime.ToolOperationDescriptor;
 
-/**
- * Reusable contract assertions for connectors exposed as version-pinned agent tools.
- *
- * <p>Each connector test supplies concrete, valid inputs and an observable request probe.
- * This keeps the suite independent of HTTP clients while requiring real dispatch to occur.
- */
-final class OperationConnectorContract {
-
-    record Request(String method, String uri) { }
+/** Reusable JUnit 5 assertions for version-pinned agent-tool connector implementations. */
+public final class OperationConnectorContract {
+    /** Minimal transport observation used by connector-specific fake-server tests. */
+    public record Request(String method, String uri) { }
 
     @FunctionalInterface
-    interface RequestProbe {
+    public interface RequestProbe {
         Request last();
     }
 
     private OperationConnectorContract() { }
 
-    static void assertDescriptorParity(String connectorType,
-            ServiceHandler.OperationConnector connector,
-            List<ToolOperationDescriptor> descriptors) {
+    /** Ensures executable operation identities and published descriptors match exactly. */
+    public static void assertDescriptorParity(String connectorType,
+            ServiceHandler.OperationConnector connector, List<ToolOperationDescriptor> descriptors) {
+        if (connectorType == null || connectorType.isBlank()) {
+            throw new IllegalArgumentException("connectorType must not be blank");
+        }
+        if (connector == null || descriptors == null) {
+            throw new IllegalArgumentException("connector and descriptors are required");
+        }
         Set<ServiceHandler.OperationKey> advertised = connector.operations();
         assertTrue(advertised != null && !advertised.isEmpty(), "connector must advertise operations");
-        assertEquals(advertised.size(), new HashSet<>(advertised).size(), "operation identities must be unique");
-
         Set<ServiceHandler.OperationKey> described = new HashSet<>();
         for (ToolOperationDescriptor descriptor : descriptors) {
+            if (descriptor == null) {
+                throw new AssertionError("operation descriptors must not contain null");
+            }
             if (connectorType.equals(descriptor.connectorType())) {
-                assertTrue(described.add(new ServiceHandler.OperationKey(descriptor.operationId(), descriptor.version())),
+                assertTrue(described.add(new ServiceHandler.OperationKey(
+                                descriptor.operationId(), descriptor.version())),
                         "duplicate descriptor: " + descriptor.operationId() + "@" + descriptor.version());
             }
         }
@@ -48,7 +51,8 @@ final class OperationConnectorContract {
                 "every executable operation must have exactly one descriptor, and vice versa");
     }
 
-    static void assertPinnedDispatch(ServiceHandler.OperationConnector connector,
+    /** Exercises one pinned operation and verifies its observable request count and route. */
+    public static void assertPinnedDispatch(ServiceHandler.OperationConnector connector,
             String operationId, String version, Map<String, Object> config, Map<String, Object> inputs,
             String expectedMethod, String expectedUriFragment, IntSupplier requestCount, RequestProbe requestProbe)
             throws Exception {
@@ -56,10 +60,15 @@ final class OperationConnectorContract {
                 expectedMethod, expectedUriFragment, requestCount, requestProbe);
     }
 
-    static void assertPinnedDispatch(ServiceHandler.OperationConnector connector,
+    /** Supports valid multi-request operations while checking the final observed request. */
+    public static void assertPinnedDispatch(ServiceHandler.OperationConnector connector,
             String operationId, String version, Map<String, Object> config, Map<String, Object> inputs,
             int expectedRequestDelta, String expectedMethod, String expectedUriFragment,
             IntSupplier requestCount, RequestProbe requestProbe) throws Exception {
+        if (connector == null || requestCount == null || requestProbe == null) {
+            throw new IllegalArgumentException("connector and request probes are required");
+        }
+        assertTrue(expectedRequestDelta > 0, "expectedRequestDelta must be positive");
         assertTrue(connector.supportsOperation(operationId, version),
                 "operation must be explicitly advertised: " + operationId + "@" + version);
         int before = requestCount.getAsInt();
@@ -67,13 +76,18 @@ final class OperationConnectorContract {
         assertEquals(before + expectedRequestDelta, requestCount.getAsInt(),
                 "successful operation must issue the expected number of requests");
         Request request = requestProbe.last();
+        assertTrue(request != null, "request probe must return the last observed request");
         assertEquals(expectedMethod, request.method());
         assertTrue(request.uri().contains(expectedUriFragment), request.uri());
     }
 
-    static void assertUnsupportedBeforeRequest(ServiceHandler.OperationConnector connector,
+    /** Verifies unsupported operation ids or versions fail before any transport request. */
+    public static void assertUnsupportedBeforeRequest(ServiceHandler.OperationConnector connector,
             String operationId, String version, Map<String, Object> config, Map<String, Object> inputs,
             IntSupplier requestCount) {
+        if (connector == null || requestCount == null) {
+            throw new IllegalArgumentException("connector and request counter are required");
+        }
         int before = requestCount.getAsInt();
         assertThrows(ServiceHandler.ConnectorException.class,
                 () -> connector.callOperation(operationId, version, config, inputs));
