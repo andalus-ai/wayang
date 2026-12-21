@@ -793,7 +793,7 @@ Preserve the audited boundaries:
 - Keep release-plan preview failures distinct from deployment, activation and runtime failures. A preview success proves only that a plan was produced; a ZIP download does not deploy or activate the application.
 - Preserve legacy plain-text error inputs when adding structured `WemErrorPresentation` support. Structured preview UI may show safe message, severity, bounded field diagnostics and trace/correlation references.
 - Treat retryability as advisory metadata. Do not add automatic retries or imply a retry action unless the operation owner provides an idempotency-safe retry contract.
-- Do not claim end-to-end WEM propagation until the actual request owner maps `WayangApiException` and passes the structured presentation model to the view.
+- Verify request-boundary metadata propagation separately from widget wiring. Do not claim end-to-end WEM propagation until the actual request owner maps `WayangApiException` and passes the structured presentation model to the view.
 
 ### Operation-aware connector conformance
 - Every `ServiceHandler.OperationConnector` must advertise exact immutable operation id/version pairs and have exactly one matching `ToolOperationDescriptor` per pair; descriptors must not advertise non-executable identities.
