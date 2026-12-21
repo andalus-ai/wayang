@@ -54,3 +54,12 @@ Rules for contributors: a definition means the same across Studio product modes 
 - When changing a public contract, update its documentation and compatibility/conformance fixtures.
 - Keep `docs/guide/` (architecture, sequences, features, developer guide; Mermaid diagrams) in step with the code: a change to node types, execution flow, extension points or release behavior updates the matching guide page.
 - Keep root README concise and link to focused documents such as `docs/ROADMAP.md`, `docs/ARCHITECTURE.md`, and `docs/PROFILES.md`.
+
+
+## Operation connector extension conformance
+
+- Use `wayang-operation-testkit` for JUnit 5 conformance assertions; add it with Maven `test` scope only. Do not add it to production/runtime dependency graphs.
+- Every advertised operation id/version must be exercised through `callOperation` using concrete valid inputs and an observable request probe. Deliberately set a conflicting legacy selector in mutable config to prove dispatch is pinned by the supplied id/version.
+- Assert exact descriptor/executable parity, expected transport method and route, request-count delta, and rejection of unsupported ids/versions before I/O. Use the explicit request-count overload for operations that make multiple requests.
+- Preserve separate tests for operation payload semantics, OAuth scopes/access/side-effect/idempotency metadata, and legacy `call(config, inputs)` behavior where supported. The shared kit deliberately does not guess connector-specific metadata or payload correctness.
+- See [Operation Connector Test Kit](../OPERATION-CONNECTOR-TESTKIT.md) for artifact coordinates and a complete usage example.
