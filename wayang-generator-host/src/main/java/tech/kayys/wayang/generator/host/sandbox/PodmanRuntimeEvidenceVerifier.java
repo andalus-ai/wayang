@@ -121,24 +121,27 @@ public final class PodmanRuntimeEvidenceVerifier {
                 || observed.size() != packages.size() + 1) {
             throw new SecurityException("Runtime mount set does not exactly match the authorized package/staging set");
         }
-        Set<String> destinations = new HashSet<>();
-        for (int i = 0; i < packages.size(); i++) {
-            PodmanCommandBuilder.PackageMount expected = packages.get(i);
-            MountObservation actual = observed.get(i);
-            String destination = PodmanCommandBuilder.WORKER_IMAGE_PATH + "/packages/" + i;
-            if (!expected.sha256().equals(request.verifiedPackageSha256().get(i))
-                    || !actual.source().equals(expected.hostPath())
-                    || !actual.destination().equals(destination)
-                    || !actual.readOnly()
-                    || !destinations.add(actual.destination())) {
-                throw new SecurityException("Runtime provider-package mount is missing, reordered, writable or unexpected");
+        java.util.Map<String, MountObservation> byDestination = new java.util.HashMap<>();
+        for (MountObservation mount : observed) {
+            if (byDestination.putIfAbsent(mount.destination(), mount) != null) {
+                throw new SecurityException("Runtime reports duplicate container mount destinations");
             }
         }
-        MountObservation writable = observed.get(observed.size() - 1);
-        if (!writable.source().equals(staging.hostPath())
-                || !writable.destination().equals(PodmanCommandBuilder.STAGING_CONTAINER_PATH)
-                || writable.readOnly()
-                || !destinations.add(writable.destination())) {
+        for (int i = 0; i < packages.size(); i++) {
+            PodmanCommandBuilder.PackageMount expected = packages.get(i);
+            String destination = PodmanCommandBuilder.WORKER_IMAGE_PATH + "/packages/" + i;
+            MountObservation actual = byDestination.get(destination);
+            if (!expected.sha256().equals(request.verifiedPackageSha256().get(i))
+                    || actual == null
+                    || !actual.source().equals(expected.hostPath())
+                    || !actual.readOnly()) {
+                throw new SecurityException("Runtime provider-package mount is missing, writable or unexpected");
+            }
+        }
+        MountObservation writable = byDestination.get(PodmanCommandBuilder.STAGING_CONTAINER_PATH);
+        if (writable == null
+                || !writable.source().equals(staging.hostPath())
+                || writable.readOnly()) {
             throw new SecurityException("Runtime staging mount is missing or does not match the authorized workspace");
         }
     }
