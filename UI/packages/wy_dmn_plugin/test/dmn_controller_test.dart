@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wy_dmn_plugin/dmn.dart';
 import 'package:wy_dmn_plugin/dmn_controller.dart';
@@ -170,4 +172,36 @@ void main() {
     c.undo();
     expect(c.state.table!.rules.length, 2);
   });
+
+  test('save completion does not overwrite edits made while saving', () async {
+    final repository = _DelayedSaveDmnRepository();
+    final controller = DmnController(repository, '');
+    controller.seed(_table());
+
+    final saveFuture = controller.save();
+    expect(controller.state.saving, isTrue);
+    expect(repository.submittedTable!.name, 'Risk');
+
+    controller.renameTable('Risk - updated');
+    expect(controller.state.dirty, isTrue);
+
+    repository.completion.complete(repository.submittedTable!);
+    expect(await saveFuture, isFalse);
+
+    expect(controller.state.table!.name, 'Risk - updated');
+    expect(controller.state.dirty, isTrue);
+    expect(controller.state.saving, isFalse);
+  });
+}
+
+class _DelayedSaveDmnRepository extends FakeDmnRepository {
+  final Completer<DmnDecisionTable> completion =
+      Completer<DmnDecisionTable>();
+  DmnDecisionTable? submittedTable;
+
+  @override
+  Future<DmnDecisionTable> saveTable(DmnDecisionTable table) {
+    submittedTable = table;
+    return completion.future;
+  }
 }
