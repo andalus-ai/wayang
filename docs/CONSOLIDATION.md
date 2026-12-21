@@ -43,10 +43,14 @@ engine overwrites, never from caller input), collaboration rooms, REST for catal
 - Rooms are single-node (no cross-node fan-out); Flutter web cannot send an Authorization header on WebSocket (use a short-lived ticket or cookie).
 - Call activity / sub-process, triggers (schedule, webhook, message start), message buffer is not tenant-namespaced.
 
-## Studio and Console (Flutter) — `studio/`
+## Legacy Flutter UI consolidation — `studio/`
 
-The two Flutter apps (`wayang_studio`: BPMN/DMN/EIP designers; `wayang_console`: platform admin) were Malacca-era
-and talked to a different backend. They are consolidated into **one app, `studio/`**, over the Wayang API.
+The two Malacca-era Flutter apps (`wayang_studio`: BPMN/DMN/EIP designers; `wayang_console`: platform admin)
+used a different backend and were consolidated into the current Wayang Studio app, `studio/`, over the Wayang API.
+This describes a historical UI migration only: `studio/` is Wayang Studio, not the separate Wayang Console
+product or its fleet-management plane. Selected single-instance operational screens were carried forward;
+fleet registry, deployment orchestration, digital twin and cross-runtime governance remain responsibilities
+of `andalus-ai/wayang-console` and are not implemented by this Flutter app.
 
 | From | Verdict |
 |---|---|
@@ -55,8 +59,8 @@ and talked to a different backend. They are consolidated into **one app, `studio
 | Studio: save/validate/test/publish/BPMN XML | **Now server-side** (`WayangRepository`, optimistic `If-Match` drafts); no local XML writer or validator |
 | Studio: boundary events, sub-process, script task, text annotation, DMN DRD and extra hit policies | **Dropped** (no engine support; shown as unsupported rather than silently converted) |
 | Studio: EIP graph canvas, schema registry, connectors screen | **Not ported**; agents and pipelines get a validated JSON editor |
-| Console: executions, tasks, projects, secrets, settings, dashboard | **Ported** as Runs (polling, cancel, path highlight on the canvas), Task inbox (+ send message), Projects, Secrets (write-only), Settings, Overview |
-| Console: IAM, organizations, billing, usage, audit, guardrails, deployments, evaluation, webhooks, tools, policies, system | **Not ported**: Wayang has no such API; belongs to the platform around it (identity/billing) or is future work |
+| Legacy Console UI (single-instance): executions, tasks, projects, secrets, settings, dashboard | **Ported into Wayang Studio** as Runs (polling, cancel, path highlight on the canvas), Task inbox (+ send message), Projects, Secrets (write-only), Settings, Overview; these screens do not make the app Wayang Console |
+| Legacy Console UI: IAM, organizations, billing, usage, audit, guardrails, deployments, evaluation, webhooks, tools, policies, system | **Not ported**: identity/billing belongs to the surrounding platform; fleet management belongs to the separate Wayang Console product; remaining surfaces are future work |
 
 Contract: `docs/contract/*.json` are what the Dart mappers must produce; the Java side executes them
 (`ContractFixturesTest`). `studio/test/mapper_test.dart` checks the Dart side.
