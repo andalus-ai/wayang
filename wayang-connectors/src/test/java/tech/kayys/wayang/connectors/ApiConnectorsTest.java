@@ -182,6 +182,73 @@ class ApiConnectorsTest {
         assertThrows(ServiceHandler.ConnectorException.class, () -> new Teams.Sender(local, true).call(m("webhookUrl", base()), m("text", "x".repeat(10_001))));
     }
 
+    // ---------------------------------------------------------------- Gmail agent operations
+
+    @Test
+    void gmailAgentOperationsSatisfyReusableOperationConnectorContract() throws Exception {
+        answer = "{\\"id\\":\\"msg_123\\",\\"threadId\\":\\"thread_456\\","
+                + "\\"messages\\":[{\\"id\\":\\"msg_123\\"}],\\"snippet\\":\\"hello\\","
+                + "\\"internalDate\\":\\"1760000000000\\","
+                + "\\"payload\\":{\\"headers\\":[{\\"name\\":\\"From\\",\\"value\\":\\"Sender <sender@example.org>\\"},"
+                + "{\\"name\\":\\"Subject\\",\\"value\\":\\"Hello\\"}],"
+                + "\\"mimeType\\":\\"text/plain\\",\\"body\\":{\\"data\\":\\"SGVsbG8=\\"}}}";
+        var gmail = new Gmail.AgentTools(local);
+        var descriptors = Gmail.toolOperations();
+        OperationConnectorContract.assertDescriptorParity("gmail", gmail, descriptors);
+        assertTrue(Connectors.toolOperations().containsAll(descriptors),
+                "Gmail operation metadata must be present in the built-in catalog");
+
+        java.util.function.Supplier<OperationConnectorContract.Request> lastRequest = () -> {
+            Req request = reqs.get(reqs.size() - 1);
+            return new OperationConnectorContract.Request(request.method(), request.uri());
+        };
+        Map<String, Object> searchConfig = m("accessToken", "ya29.gmail-token", "baseUrl", base(), "operation", "send");
+        OperationConnectorContract.assertPinnedDispatch(gmail, "search", "1.0.0", searchConfig,
+                m("q", "from:sender@example.org", "max", 3), 2,
+                "GET", "/messages/msg_123", reqs::size, lastRequest::get);
+        assertTrue(reqs.get(0).uri().contains("q=from%3Asender"), reqs.get(0).uri());
+
+        reqs.clear();
+        Map<String, Object> readConfig = m("accessToken", "ya29.gmail-token", "baseUrl", base(), "operation", "send");
+        OperationConnectorContract.assertPinnedDispatch(gmail, "read", "1.0.0", readConfig,
+                m("messageId", "msg_123"), "GET", "/messages/msg_123", reqs::size, lastRequest::get);
+
+        reqs.clear();
+        Map<String, Object> sendConfig = m("accessToken", "ya29.gmail-token", "baseUrl", base(), "operation", "read",
+                "allowedRecipients", List.of("recipient@example.org"));
+        OperationConnectorContract.assertPinnedDispatch(gmail, "send", "1.0.0", sendConfig,
+                m("to", "recipient@example.org", "subject", "Pinned send", "text", "Hello from Wayang"),
+                "POST", "/messages/send", reqs::size, lastRequest::get);
+        assertTrue(reqs.get(0).body().contains("\\"raw\\""), reqs.get(0).body());
+
+        int beforeUnsupported = reqs.size();
+        OperationConnectorContract.assertUnsupportedBeforeRequest(gmail, "send", "9.9.9",
+                sendConfig, Map.of(), reqs::size);
+        OperationConnectorContract.assertUnsupportedBeforeRequest(gmail, "unknown", "1.0.0",
+                sendConfig, Map.of(), reqs::size);
+        assertEquals(beforeUnsupported, reqs.size());
+
+        var searchDescriptor = descriptors.stream().filter(d -> d.operationId().equals("search")).findFirst().orElseThrow();
+        var readDescriptor = descriptors.stream().filter(d -> d.operationId().equals("read")).findFirst().orElseThrow();
+        var sendDescriptor = descriptors.stream().filter(d -> d.operationId().equals("send")).findFirst().orElseThrow();
+        assertEquals(tech.kayys.wayang.runtime.ToolOperationDescriptor.Access.READ, searchDescriptor.access());
+        assertEquals(tech.kayys.wayang.runtime.ToolOperationDescriptor.Access.READ, readDescriptor.access());
+        assertEquals(tech.kayys.wayang.runtime.ToolOperationDescriptor.Access.WRITE, sendDescriptor.access());
+        assertEquals(Set.of("https://www.googleapis.com/auth/gmail.readonly"), searchDescriptor.requiredScopes());
+        assertEquals(searchDescriptor.requiredScopes(), readDescriptor.requiredScopes());
+        assertEquals(Set.of("https://www.googleapis.com/auth/gmail.send"), sendDescriptor.requiredScopes());
+        assertEquals(tech.kayys.wayang.runtime.ToolOperationDescriptor.SideEffect.NONE, searchDescriptor.sideEffect());
+        assertEquals(tech.kayys.wayang.runtime.ToolOperationDescriptor.SideEffect.NONE, readDescriptor.sideEffect());
+        assertEquals(tech.kayys.wayang.runtime.ToolOperationDescriptor.SideEffect.EXTERNAL, sendDescriptor.sideEffect());
+        assertFalse(sendDescriptor.idempotent(), "sending mail is externally visible and must not be marked idempotent");
+
+        reqs.clear();
+        gmail.call(m("accessToken", "ya29.gmail-token", "baseUrl", base(), "operation", "read"),
+                m("messageId", "msg_123"));
+        assertEquals(1, reqs.size(), "legacy workflow call(config, inputs) remains supported");
+        assertEquals("GET", reqs.get(0).method());
+    }
+
     // ---------------------------------------------------------------- Calendar
 
     private Map<String, Object> cal(String op, Map<String, Object> inputs, Object... cfg) throws Exception {
