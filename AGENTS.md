@@ -61,3 +61,10 @@ Focused guidance supplements this file; it does not override the mandatory owner
 - Require exactly one inspect-array entry, a full hexadecimal container ID, and correctly typed `State`, `HostConfig` and `Mounts` sections. Reject malformed security-relevant field types, invalid mount entries, trailing JSON and multiple containers.
 - Treat parsed `HostConfig` values as configured settings, not effective kernel state. Do not construct `RuntimeObservation` from this parser alone.
 - Unknown non-projected Podman metadata may be ignored for forward compatibility; only the explicitly projected fields are exposed. Re-audit the projection when supporting a new Podman API/version.
+
+### Cgroup v2 resource-value parsing (WPF-004H3F1)
+- Keep cgroup file-value parsing separate from host filesystem/path resolution and runtime attestation. Parsed strings are not trusted evidence until a host-owned inspector establishes their source and ties them to the exact container/process.
+- Parse `cpu.max` as exactly two fields; represent `max` as explicitly unlimited. Convert finite quota/period to milli-CPUs with conservative rounding up.
+- Parse `memory.max` and `pids.max` as one positive unsigned decimal value or explicit `max`; reject zero, negatives, overflow, malformed whitespace and extra fields.
+- Never replace an unlimited or unavailable value with the requested policy value. A policy requiring a finite ceiling must fail closed when the observed cgroup value is unlimited or missing.
+- Do not use this parser alone to construct `RuntimeObservation` or `IsolationAttestation`; cgroup mount/path provenance, process/container identity and effective enforcement remain separate requirements.
