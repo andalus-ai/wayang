@@ -415,7 +415,9 @@ class DmnController extends StateNotifier<DmnEditorState> {
     } catch (e) {
       state = state.copyWith(
         saving: false,
-        error: e is DmnRepositoryException ? e.message : '$e',
+        error: _revision == revision
+            ? (e is DmnRepositoryException ? e.message : '$e')
+            : state.error,
       );
     }
   }
