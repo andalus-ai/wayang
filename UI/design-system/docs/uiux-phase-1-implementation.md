@@ -14,7 +14,7 @@ The repository already contains substantial Phase 1 foundations. Extend these in
 |---|---|---|
 | Application shell | `UI/studio/lib/features/shell/app_shell.dart` | Host owns composition, responsive breakpoints and navigation |
 | Mode selection | `mode_picker.dart` and `StudioMode` | Preserve mode projection and start destinations |
-| Project scope | `workspace_project_switcher.dart` and project providers | Preserve unsaved-edit transition guards |
+| Project scope | `workspace_project_switcher.dart` and project providers | Full selector on wider layouts; icon-only selector with active-scope semantics below 680px; preserve unsaved-edit transition guards |
 | Command palette | `go_to.dart` backed by WDS `WdsCommandPalette` | Currently a navigation "Go to" surface, not global resource search |
 | Navigation | WDS rail and compact bottom navigation | Preserve plugin-contributed destinations and stable keys |
 | Theme | `wy_core` semantic colors, ThemeData and tokens | Extend semantic tokens; no screen-local palette |
@@ -59,7 +59,7 @@ The first scoped code change passes existing navigation groups into the shared G
 
 ### UX3 — Workspace context and shell ergonomics
 
-- [ ] Review workspace/project/mode context visibility at compact widths; do not hide the active project context without an accessible alternative.
+- [x] Keep project scope available at compact widths through an icon-only selector whose accessible label includes the active project; retain the full labelled selector at wider widths.
 - [ ] Ensure top-bar actions have stable tooltips, semantic labels and keyboard focus.
 - [ ] Standardize header spacing, control sizing and overflow behavior using existing WDS tokens.
 - [ ] Preserve preference persistence and browser-safe behavior.

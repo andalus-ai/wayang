@@ -23,7 +23,7 @@ The same definitions work in both: a project built in the all-in-one mode is rel
    - **Agent runtime**: a service generated from an agent definition (an agent, its tools, memory and knowledge, served over HTTP). Today an agent service is a release whose workflow has an agent step (the `knowledge-assistant` template is the worked example, see `docs/RAG.md`).
    - **Workflow runtime**: a service generated from BPMN, DMN, EIP or common workflow definitions. Targets (`docs/RELEASE.md`): `STANDALONE` (command line), `SERVICE` (HTTP microservice, embedded engine), `GAMELAN` (Quarkus service with durable runs on Gamelan).
    - Profiles (`docs/PROFILES.md`) limit what a runtime can serve, so an agent runtime can refuse BPMN-only nodes and the reverse.
-3. **Wayang Console** (management plane, `andalus-ai/wayang-console`). Registers runtimes, deploys and rolls back, shows desired versus observed state, collects metrics, logs and audit, governs plugins and approvals. Each runtime carries a local Management Agent (opt-in, off by default) that reports and takes commands. The Console is optional at run time: a runtime keeps executing if it is unreachable.
+3. **Wayang Console** (management plane, `andalus-ai/wayang-console`). The target Console registers runtimes, deploys and rolls back, shows desired versus observed state, collects metrics, logs and audit, and governs plugins and approvals. A runtime may include a local Management Agent (opt-in, off by default) to report inventory and receive permitted commands. The Console is optional at run time: a runtime must keep executing if it is unreachable.
 
 ```
   all-in-one (Community)                    separated (Pro / Enterprise)
@@ -43,11 +43,11 @@ The same definitions work in both: a project built in the all-in-one mode is rel
 |---|---|
 | Studio (Flutter) and design server (definitions, validation, versions, runs, tasks, secrets, RBAC, WebSocket) | implemented in this repository; the REST shell is not compiled against real Quarkus here (`docs/API.md`) |
 | Execution inside the design server (reference engine; Gamelan adapter) | implemented; the Gamelan path has not been run against a live Gamelan from here |
-| Release pipeline: published versions only, no secret values, deterministic zip, component lock, `STANDALONE` / `SERVICE` / `GAMELAN` targets, Dockerfile and Kubernetes manifest | implemented (`docs/RELEASE.md`) |
+| Release pipeline: published versions only, no secret values, deterministic zip, component lock, project dependency graph, internal Maven artifact lock, release provenance, generated POM/SBOM checks, `STANDALONE` / `SERVICE` / `GAMELAN` targets, Dockerfile and Kubernetes manifest | implemented with documented limits (`docs/RELEASE.md`): the artifact lock covers the internal Wayang coordinate graph, not a complete external repository/artifact provenance closure or minimal runtime per contribution |
 | Agent steps in a release (`LlmAgentInvoker`, tools, knowledge connectors, tenant isolation, file API) | implemented; nothing run against a live model or deployed release |
 | Profiles and extensions (`WAYANG_PROFILE`, `WayangExtension`) | implemented (`docs/PROFILES.md`) |
 | Deployment lifecycle ledger, reconciliation, receipts | implemented as engine-neutral modules (`docs/deployment/`) |
-| Management Agent: heartbeat, inventory, command polling with handler gating, artifact download | implemented in `wayang-management-client` (`docs/architecture/`); opt-in; verified only against test servers |
+| Management Agent: heartbeat, inventory, command polling with handler gating, artifact download | implemented in `wayang-management-client` (`docs/architecture/`); opt-in; verified only against test servers; no claim of production Console integration |
 | Wayang Console (fleet registry, orchestration, digital twin, UI) | **separate repository**, not part of this one |
 | **Mode switch** `WAYANG_MODE=community|design` on the design server (`Mode`, `WayangApi`) | implemented and unit-tested in `wayang-api-core`; see below. Not exercised through the Quarkus REST shell (it compiles against stubs only) |
 | One all-in-one distribution (one image or jar that serves Studio, API and execution) | **partly**: `wayang.auth.mode=local` lets the API run with no identity service (`docs/IDENTITY.md`); `wayang.studio.dir` serves the Studio web build from the API process (`StudioFiles` unit-tested; the Quarkus route compiles on CI but was never started, and Studio was not built here); `deploy/Dockerfile.all-in-one` and `deploy/docker-compose.all-in-one.yml` exist but were **never built or run** (no Docker daemon, Flutter SDK or Maven Central here); data is in memory unless a database is configured |
@@ -79,7 +79,7 @@ Any other value is an error at start-up (never a silent fall-back to executing).
 1. All-in-one packaging so Community is one command; document it as the quick start.
 2. ~~Test that a production release has no route back to the design server.~~ Done: `PublishTest.aReleaseCarriesNoCodeOrRouteBackToTheDesignServer` checks, for every target, that the pom and artifact lock hold none of the design modules (api, stores, identity and management adapters, publisher, REST shell, OIDC, database) and that no generated file references the design API package, `WAYANG_MODE`/`WAYANG_STUDIO` or `/api/v1`.
 3. ~~An agent-runtime generator~~ Done as an agent-only release with a chat endpoint (`docs/RELEASE.md`); a dedicated agent-oriented profile remains open.
-4. Release signing and an artifact registry hand-off the Console can pull from (`docs/architecture/release-artifact-resolution.md`).
+4. ~~Release signing~~ Done: optional HMAC and Ed25519 archive signatures are implemented (`docs/RELEASE.md`). **Still open:** artifact-registry publication/pull and the Console hand-off (`docs/architecture/release-artifact-resolution.md`).
 5. Console integration tests against a real Console once it publishes a stable management protocol (`wayang-core`).
 
 ## All-in-one on one machine
