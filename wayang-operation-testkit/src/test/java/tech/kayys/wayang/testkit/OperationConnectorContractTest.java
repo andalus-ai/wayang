@@ -2,8 +2,6 @@ package tech.kayys.wayang.testkit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -132,50 +130,46 @@ class OperationConnectorContractTest {
     @Test
     void pinnedDispatchChecksExpectedRequestAndRoute() throws Exception {
         var connector = new FakeConnector();
-        var requests = new AtomicInteger();
         OperationConnectorContract.assertPinnedDispatch(connector, "read", "1.0.0",
                 Map.of("operation", "delete"), Map.of("id", "42"), "GET", "/items/42",
-                requests::get, connector::lastRequest);
-        assertEquals(1, requests.get());
+                connector::requestCount, connector::lastRequest);
+        assertEquals(1, connector.requestCount());
     }
 
     @Test
     void pinnedDispatchRejectsWrongCountMethodAndRoute() {
         var connector = new FakeConnector();
-        var requests = new AtomicInteger();
         assertThrows(AssertionError.class, () -> OperationConnectorContract.assertPinnedDispatch(
                 connector, "read", "1.0.0", Map.of(), Map.of(), 2, "GET", "/items/42",
-                requests::get, connector::lastRequest));
+                connector::requestCount, connector::lastRequest));
         assertThrows(AssertionError.class, () -> OperationConnectorContract.assertPinnedDispatch(
                 connector, "read", "1.0.0", Map.of(), Map.of(), "POST", "/items/42",
-                requests::get, connector::lastRequest));
+                connector::requestCount, connector::lastRequest));
         assertThrows(AssertionError.class, () -> OperationConnectorContract.assertPinnedDispatch(
                 connector, "read", "1.0.0", Map.of(), Map.of(), "GET", "/wrong",
-                requests::get, connector::lastRequest));
+                connector::requestCount, connector::lastRequest));
     }
 
     @Test
     void pinnedDispatchRejectsUnsupportedIdentityAndInvalidProbeArguments() {
         var connector = new FakeConnector();
-        var requests = new AtomicInteger();
         assertThrows(AssertionError.class, () -> OperationConnectorContract.assertPinnedDispatch(
                 connector, "read", "2.0.0", Map.of(), Map.of(), "GET", "/items/42",
-                requests::get, connector::lastRequest));
+                connector::requestCount, connector::lastRequest));
         assertThrows(IllegalArgumentException.class, () -> OperationConnectorContract.assertPinnedDispatch(
                 connector, "read", "1.0.0", Map.of(), Map.of(), 0, "GET", "/items/42",
-                requests::get, connector::lastRequest));
+                connector::requestCount, connector::lastRequest));
         assertThrows(IllegalArgumentException.class, () -> OperationConnectorContract.assertPinnedDispatch(
-                connector, "read", "1.0.0", Map.of(), Map.of(), "GET", "/items/42", requests::get, null));
-        assertEquals(0, requests.get());
+                connector, "read", "1.0.0", Map.of(), Map.of(), "GET", "/items/42", connector::requestCount, null));
+        assertEquals(0, connector.requestCount());
     }
 
     @Test
     void unsupportedOperationMustFailBeforeAnyRequest() {
         var connector = new FakeConnector();
-        var requests = new AtomicInteger();
         OperationConnectorContract.assertUnsupportedBeforeRequest(connector, "read", "2.0.0",
-                Map.of(), Map.of(), requests::get);
-        assertEquals(0, requests.get());
+                Map.of(), Map.of(), connector::requestCount);
+        assertEquals(0, connector.requestCount());
         assertThrows(IllegalArgumentException.class,
                 () -> OperationConnectorContract.assertUnsupportedBeforeRequest(
                         connector, "read", "1.0.0", Map.of(), Map.of(), null));
@@ -221,6 +215,10 @@ class OperationConnectorContractTest {
         @Override
         public Map<String, Object> call(Map<String, Object> inputs) {
             return Map.of();
+        }
+
+        int requestCount() {
+            return requests.get();
         }
 
         OperationConnectorContract.Request lastRequest() {
