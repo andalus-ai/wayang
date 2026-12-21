@@ -283,7 +283,11 @@ class AppShell extends ConsumerWidget {
           bottomNavigationBar: compact
               ? WdsCompactNavigationBar(
                   items: [
-                    for (final key in compactNavigationKeys(mode))
+                    for (final key in compactNavigationKeys(
+                        mode,
+                        activeKey: navItems[effectiveIndex].key,
+                        availableKeys: navItems.map((item) => item.key),
+                      ))
                       for (final item
                           in navItems.where((item) => item.key == key))
                         WdsNavigationItem(
