@@ -236,9 +236,9 @@ class ReleaseCenterPanel extends StatelessWidget {
                 ),
                 const SizedBox(width: 12),
                 WdsButton(
-                  label: busy ? 'Preparing…' : 'Preview release',
+                  label: busy && !downloading ? 'Preparing…' : 'Preview release',
                   icon: Icons.fact_check_outlined,
-                  isLoading: busy,
+                  isLoading: busy && !downloading,
                   onPressed: busy ||
                           selectedProjectId == null ||
                           problem != null
