@@ -80,6 +80,9 @@ class WdsCommandPalette extends StatefulWidget {
 class _WdsCommandPaletteState extends State<WdsCommandPalette> {
   String _query = '';
   String? _selectedId;
+  List<WdsCommandItem> _enabledResults = const [];
+  late final FocusNode _searchFocusNode =
+      FocusNode(onKeyEvent: _handleKeyEvent);
 
   List<WdsCommandItem> _enabled(List<WdsCommandItem> items) =>
       items.where((item) => item.enabled).toList();
@@ -98,8 +101,8 @@ class _WdsCommandPaletteState extends State<WdsCommandPalette> {
   KeyEventResult _handleKeyEvent(
     FocusNode node,
     KeyEvent event,
-    List<WdsCommandItem> enabledItems,
   ) {
+    final enabledItems = _enabledResults;
     if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
       return KeyEventResult.ignored;
     }
@@ -142,10 +145,17 @@ class _WdsCommandPaletteState extends State<WdsCommandPalette> {
   }
 
   @override
+  void dispose() {
+    _searchFocusNode.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final results = filterWdsCommands(widget.items, _query);
     final enabledItems = _enabled(results);
+    _enabledResults = enabledItems;
     if (_selectedId != null &&
         !enabledItems.any((item) => item.id == _selectedId)) {
       _selectedId = null;
@@ -157,16 +167,14 @@ class _WdsCommandPaletteState extends State<WdsCommandPalette> {
       grouped.putIfAbsent(item.group ?? '', () => []).add(item);
     }
 
-    return Focus(
-      onKeyEvent: (node, event) =>
-          _handleKeyEvent(node, event, enabledItems),
-      child: SizedBox(
+    return SizedBox(
         width: 520,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             TextField(
+              focusNode: _searchFocusNode,
               autofocus: widget.autofocus,
               onChanged: _updateQuery,
               onSubmitted: (_) {
@@ -263,8 +271,7 @@ class _WdsCommandPaletteState extends State<WdsCommandPalette> {
               ),
           ],
         ),
-      ),
-    );
+      );
   }
 }
 
