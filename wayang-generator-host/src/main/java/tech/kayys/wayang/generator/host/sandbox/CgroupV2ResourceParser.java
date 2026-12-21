@@ -99,9 +99,11 @@ public final class CgroupV2ResourceParser {
 
     private static String normalized(String content, String file) {
         Objects.requireNonNull(content, file + " content");
-        String value = content.trim();
+        String value = content.endsWith("\\n")
+                ? content.substring(0, content.length() - 1)
+                : content;
         if (value.isEmpty() || value.indexOf('\\n') >= 0 || value.indexOf('\\r') >= 0
-                || value.indexOf('\\t') >= 0) {
+                || value.indexOf('\\t') >= 0 || value.startsWith(" ") || value.endsWith(" ")) {
             throw invalid(file + " is empty or contains unexpected whitespace");
         }
         return value;
