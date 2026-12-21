@@ -133,3 +133,8 @@ Alhambra is the upstream candidate for generic tokens, adaptive layouts,
 widgets and extension contracts. Wayang-specific Studio modes and capability
 manifests remain in Wayang. See [the adoption assessment](ALHAMBRA_ADOPTION.md)
 before introducing a new shared abstraction or Alhambra dependency.
+
+
+## Global UI/UX implementation
+
+The verified baseline and incremental Phase 1 implementation sequence for the application shell, navigation, workspace context, command experience and design-system consolidation are tracked in [UI/UX Phase 1 — Global application foundation](design-system/docs/uiux-phase-1-implementation.md). Extend the existing shell, WDS, `wy_core` and `StudioPluginCatalog` contracts; do not introduce parallel foundations.
