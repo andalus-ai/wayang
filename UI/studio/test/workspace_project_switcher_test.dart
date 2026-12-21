@@ -51,6 +51,37 @@ void main() {
     expect(find.text('Alpha workspace'), findsOneWidget);
   });
 
+  testWidgets('compact switcher keeps project scope available as an icon', (tester) async {
+    final container = ProviderContainer(overrides: [
+      repositoryProvider.overrideWithValue(_Repository()),
+    ]);
+    addTearDown(container.dispose);
+    final semantics = tester.ensureSemantics();
+    addTearDown(semantics.dispose);
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(
+          home: Scaffold(body: WorkspaceProjectSwitcher(compact: true)),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byIcon(Icons.folder_open_outlined), findsOneWidget);
+    expect(find.bySemanticsLabel('Project scope: All projects'), findsOneWidget);
+    expect(find.text('All projects'), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('workspace-project-switcher')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Beta workspace').last);
+    await tester.pumpAndSettle();
+
+    expect(container.read(activeProjectIdProvider), 'beta');
+    expect(find.bySemanticsLabel('Project scope: Beta workspace'), findsOneWidget);
+  });
+
   testWidgets('manage projects navigates to the projects section',
       (tester) async {
     final container = ProviderContainer(overrides: [
