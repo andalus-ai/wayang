@@ -19,6 +19,7 @@ import java.util.TreeMap;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -38,6 +39,8 @@ class ReleaseOfflinePackageInstallerTest {
         assertTrue(Files.isRegularFile(destination.resolve("release/bom.cdx.json")));
         assertEquals(fixture.lock().artifacts().size() * 2, result.artifactDigests().size());
         for (String name : result.artifactDigests().keySet()) assertTrue(Files.isRegularFile(destination.resolve(name)));
+        assertNoTemporaryPackageDirectories();
+        assertNoTemporaryInstallDirectories();
     }
 
     @Test
@@ -58,6 +61,32 @@ class ReleaseOfflinePackageInstallerTest {
         Files.writeString(tampered, "not a zip");
         assertThrows(IOException.class, () -> ReleaseOfflinePackageInstaller.install(
                 tampered, fixture.signer().getPublic(), destination));
+        assertNoTemporaryPackageDirectories();
+        assertNoTemporaryInstallDirectories();
+    }
+
+    @Test
+    void rejectsSymbolicLinkPackageSource() throws Exception {
+        Fixture fixture = fixture();
+        Path link = temp.resolve("release-link.zip");
+        try {
+            Files.createSymbolicLink(link, fixture.packageFile().getFileName());
+        } catch (UnsupportedOperationException | SecurityException | IOException unavailable) {
+            Assumptions.abort("Symbolic links are unavailable to this test process: " + unavailable.getMessage());
+        }
+        assertThrows(IOException.class, () -> ReleaseOfflinePackageInstaller.install(
+                link, fixture.signer().getPublic(), temp.resolve("symlink-install")));
+        assertNoTemporaryPackageDirectories();
+        assertNoTemporaryInstallDirectories();
+    }
+
+    private void assertNoTemporaryPackageDirectories() throws IOException {
+        try (var files = Files.list(temp)) {
+            assertFalse(files.anyMatch(path -> path.getFileName().toString().startsWith(".wayang-package-")));
+        }
+    }
+
+    private void assertNoTemporaryInstallDirectories() throws IOException {
         try (var files = Files.list(temp)) {
             assertFalse(files.anyMatch(path -> path.getFileName().toString().startsWith(".wayang-install-")));
         }
