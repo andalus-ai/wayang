@@ -25,6 +25,7 @@ class ReleaseCenterPanel extends StatelessWidget {
     required this.plan,
     required this.error,
     this.failure,
+    this.downloadError,
     required this.baseUrl,
   });
 
@@ -43,6 +44,8 @@ class ReleaseCenterPanel extends StatelessWidget {
   /// that a deployment operation has run.
   final WemErrorPresentation? failure;
   final String? error;
+  /// Archive generation/save failure; deliberately separate from preview errors.
+  final String? downloadError;
   final String baseUrl;
 
   @override
@@ -435,6 +438,11 @@ class ReleaseCenterPanel extends StatelessWidget {
               isLoading: downloading,
               onPressed: busy || downloading ? null : onDownload,
             ),
+            if (downloadError != null) ...[
+              const SizedBox(height: 10),
+              _inlineMessage(context, downloadError!, Icons.error_outline,
+                  colors.error),
+            ],
             const SizedBox(height: 12),
             Text('Automated download',
                 style: Theme.of(context).textTheme.labelLarge?.copyWith(
