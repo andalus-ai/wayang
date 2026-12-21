@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -71,4 +73,63 @@ void main() {
     await tester.pumpAndSettle();
     expect(container.read(selectedNavKeyProvider), 'projects');
   });
+
+  testWidgets('switcher exposes a loading state while projects are fetched',
+      (tester) async {
+    final pending = Completer<List<Project>>();
+    final container = ProviderContainer(overrides: [
+      projectsProvider.overrideWith((ref) => pending.future),
+    ]);
+    addTearDown(container.dispose);
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(
+          home: Scaffold(body: WorkspaceProjectSwitcher()),
+        ),
+      ),
+    );
+
+    expect(find.text('Loading projects…'), findsOneWidget);
+    expect(find.byKey(const ValueKey('workspace-project-switcher')),
+        findsNothing);
+
+    pending.complete(const []);
+    await tester.pumpAndSettle();
+    expect(find.text('All projects'), findsOneWidget);
+  });
+
+  testWidgets('switcher exposes a retry action when project loading fails',
+      (tester) async {
+    var attempts = 0;
+    final container = ProviderContainer(overrides: [
+      projectsProvider.overrideWith((ref) async {
+        attempts++;
+        if (attempts == 1) throw StateError('temporary failure');
+        return const <Project>[];
+      }),
+    ]);
+    addTearDown(container.dispose);
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(
+          home: Scaffold(body: WorkspaceProjectSwitcher()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Projects unavailable'), findsOneWidget);
+    expect(find.byType(OutlinedButton), findsOneWidget);
+
+    await tester.tap(find.byType(OutlinedButton));
+    await tester.pumpAndSettle();
+
+    expect(attempts, 2);
+    expect(find.text('All projects'), findsOneWidget);
+  });
+
 }
