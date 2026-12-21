@@ -1107,3 +1107,9 @@ Flutter analyzer/tests and GitHub Actions are not claimed as passing by this inc
 **Implemented as source and test coverage (execution not verified):** strict parsers for `cpu.max`, `memory.max` and `pids.max`. Unlimited values remain explicitly unlimited; finite CPU quota is converted to milli-CPUs with conservative rounding. Invalid formats, non-positive values and overflow are rejected.
 
 **Still open:** trusted cgroup mount and process-path resolution; host-side reads tied to the launched container PID/identity; effective resource observation; CPU/memory/PID/fd/storage evidence integration; concrete Podman launcher and real Linux adversarial verification. These parsers are not an isolation inspector and do not enable provider execution.
+
+### WPF-004H3F2 — cgroup v2 procfs path mapping
+
+**Implemented as source and focused test coverage (execution not verified):** a pure parser for /proc/self/mountinfo and /proc/<pid>/cgroup, including mountinfo escape decoding, unified-hierarchy selection, mount-root-aware path mapping, and fail-closed handling of missing or ambiguous cgroup2 mounts and traversal paths.
+
+**Still open:** trusted procfs acquisition, PID/container identity binding, mount-namespace validation, no-symlink filesystem component validation and race handling, host reads of effective cgroup controls, and conversion to trusted runtime observations. The mapper returns only a lexical path candidate; it is not a cgroup inspector or isolation attestation. Provider execution remains disabled.
