@@ -1,0 +1,99 @@
+# UI/UX Phase 1 — Global application foundation
+
+> Status: implementation baseline audited; incremental implementation is in progress. This document records verified existing capabilities and the next scoped changes. It is not a claim that the entire Phase 1 roadmap is complete.
+
+## Goal
+
+Deliver one coherent, accessible, responsive Wayang Studio application experience across all Studio modes without replacing existing navigation, project-scope, plugin-composition, theme, or capability contracts.
+
+## Verified baseline on `main`
+
+The repository already contains substantial Phase 1 foundations. Extend these instead of introducing parallel implementations.
+
+| Area | Existing implementation | Boundary / remaining work |
+|---|---|---|
+| Application shell | `UI/studio/lib/features/shell/app_shell.dart` | Host owns composition, responsive breakpoints and navigation |
+| Mode selection | `mode_picker.dart` and `StudioMode` | Preserve mode projection and start destinations |
+| Project scope | `workspace_project_switcher.dart` and project providers | Preserve unsaved-edit transition guards |
+| Command palette | `go_to.dart` backed by WDS `WdsCommandPalette` | Currently a navigation "Go to" surface, not global resource search |
+| Navigation | WDS rail and compact bottom navigation | Preserve plugin-contributed destinations and stable keys |
+| Theme | `wy_core` semantic colors, ThemeData and tokens | Extend semantic tokens; no screen-local palette |
+| Shared presentation | `wds` package and public barrel | WDS remains presentation-only |
+| Capability composition | `StudioPluginCatalog` | One validated catalog; no parallel plugin inventory |
+| Responsive behavior | Existing compact/desktop shell breakpoints | Add viewport and interaction regression coverage before changing thresholds |
+
+The current package ownership and dependency direction are documented in [UI workspace architecture](../README.md), [WDS](../README.md#shared-foundation-alhambra), and [Alhambra adoption](../../ALHAMBRA_ADOPTION.md).
+
+## Non-negotiable architecture
+
+1. Studio host owns routes, navigation policy, project/mode scope, authorization-aware visibility, providers, API access and global feedback policy.
+2. WDS owns reusable presentation and interaction mechanics only. It must not depend on Riverpod, API clients, persistence, plugin activation or workflow semantics.
+3. `wy_core` owns theme, semantic tokens and neutral Flutter foundations.
+4. Capability packages own their domain-specific screens and semantics. Agent, BPMN, DMN and EIP must not be flattened into a generic editor.
+5. Build navigation from the validated `StudioPluginCatalog`; preserve plugin keys, builders, groups and ordering.
+6. Keep Wayang-specific mode/capability contracts in Wayang. Alhambra adoption is selective and compatibility-gated; do not add a duplicate generic command/navigation/runtime framework.
+7. A UI mode or hidden destination is not an authorization boundary. Server-side authorization remains authoritative.
+8. Keep existing user preferences, project transitions and unsaved-edit protections intact.
+
+## Implementation sequence
+
+### UX1 — Shell characterization and regression baseline
+
+- [x] Locate and document current shell, mode picker, project switcher, command palette, WDS and theme ownership.
+- [ ] Add/complete widget tests for desktop expanded/collapsed rail, medium viewport, compact bottom navigation and all-sections menu.
+- [ ] Verify mode filtering and plugin-contributed navigation retain stable keys/builders.
+- [ ] Verify project switcher loading, error, all-projects and project-specific states.
+- [ ] Verify unsaved BPMN/DMN drafts cannot be silently abandoned during project changes.
+- [ ] Verify keyboard shortcut behavior on macOS (Meta+K) and other desktop platforms (Control+K).
+
+### UX2 — Navigation and command experience
+
+- [ ] Keep "Go to" explicitly scoped to destinations until resource search has a real host-owned search provider.
+- [ ] Add command metadata (description, keywords and group) without coupling WDS to feature providers.
+- [ ] Add deterministic keyboard focus/selection behavior, Escape handling and accessible result announcements.
+- [ ] Keep unavailable/unauthorized destinations out of the host-provided command list.
+- [ ] Do not imply that command palette search covers projects, workflows, nodes or executions until those sources are implemented.
+
+### UX3 — Workspace context and shell ergonomics
+
+- [ ] Review workspace/project/mode context visibility at compact widths; do not hide the active project context without an accessible alternative.
+- [ ] Ensure top-bar actions have stable tooltips, semantic labels and keyboard focus.
+- [ ] Standardize header spacing, control sizing and overflow behavior using existing WDS tokens.
+- [ ] Preserve preference persistence and browser-safe behavior.
+
+### UX4 — Design-system consolidation
+
+- [ ] Inventory existing tokens and semantic theme roles before adding any.
+- [ ] Add missing tokens only when multiple consumers need the same semantic value.
+- [ ] Add WDS widget tests for light/dark themes, compact constraints, semantics and focus states.
+- [ ] Keep compatibility facades additive while consumers migrate.
+- [ ] Validate Alhambra package compatibility against the Studio SDK constraint before adding dependencies.
+
+## Acceptance criteria
+
+- One shell and one navigation composition path serve every Studio mode.
+- Plugin-contributed navigation remains discoverable and does not require WDS to know plugin implementation details.
+- Desktop, medium and compact layouts remain usable without horizontal overflow or inaccessible hidden actions.
+- Command palette shortcuts work on supported desktop platforms; the palette is correctly described as navigation-only until resource search is implemented.
+- Project and mode switching preserve active-scope correctness and unsaved editor protections.
+- All shared visuals use WDS and semantic theme roles rather than duplicated screen-local components or literal colors.
+- Existing screens and plugin contracts remain behaviorally compatible.
+
+## Verification
+
+Run from `UI/studio/`:
+
+```sh
+flutter analyze
+flutter test
+```
+
+For focused changes, run the relevant shell, navigation, mode-picker, project-switcher and command-palette tests first. Record exact commands and results. If Flutter tooling or dependencies are unavailable, report that limitation; source inspection is not a passing test.
+
+## Explicit non-goals for UX1
+
+- Do not introduce a second router, navigation registry, command registry, design token system or plugin catalog.
+- Do not move Wayang Console fleet-management UI into Studio; Console remains a separate repository/product.
+- Do not implement global cross-resource search by filtering only the current navigation labels.
+- Do not redesign capability editors in this slice.
+- Do not claim mobile authoring parity for complex graph editors; responsive shell behavior and editor-specific responsive behavior are separate acceptance scopes.
