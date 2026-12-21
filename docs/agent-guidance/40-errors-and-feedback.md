@@ -44,3 +44,8 @@
 - Run `python3 tools/wem/validate_registry.py` and `python3 tools/wem/generate_catalogs.py --check` before submitting WEM changes.
 - The generated catalogs are metadata projections, not permission to change transport contracts or retry ownership. HTTP defaults remain transport guidance; Gamelan/Andalus/connector owners decide retry execution.
 - Keep generated Java and Dart output deterministic and committed. A registry change without regenerated artifacts must fail CI.
+
+
+## Release-preview integration boundary
+
+Do not describe the release-center widget as an active Studio flow until it is mounted from the navigation and a real request owner calls `WayangRepository.planRelease`, maps `WayangApiException` to `WemErrorPresentation`, and passes the result to the widget. Keep preview-plan failures separate from archive-generation failures; archive generation is not deployment. Preserve the legacy widget error input while migrating callers, and test the mounted screen/controller path rather than only the repository boundary.
