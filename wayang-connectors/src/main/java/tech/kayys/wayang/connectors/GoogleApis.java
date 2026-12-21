@@ -103,8 +103,7 @@ public final class GoogleApis {
 
     public static final class Calendar implements ServiceHandler.OperationConnector {
         private static final String VERSION = "1.0.0";
-        private static final Set<ServiceHandler.OperationKey> OPERATIONS = Set.of(
-                new ServiceHandler.OperationKey("list", VERSION),
+        private static final Set<ServiceHandler.OperationKey> OPERATIONS = Set.of(new ServiceHandler.OperationKey("list", VERSION),
                 new ServiceHandler.OperationKey("create", VERSION),
                 new ServiceHandler.OperationKey("delete", VERSION));
         private static final String BASE = "https://www.googleapis.com/calendar/v3";
@@ -121,24 +120,6 @@ public final class GoogleApis {
 
         @Override
         public Map<String, Object> call(Map<String, Object> config, Map<String, Object> inputs) throws Exception {
-            String operation = config.get("operation") instanceof String value ? value : "";
-            return execute(config, inputs, operation);
-        }
-
-        @Override
-        public Set<ServiceHandler.OperationKey> operations() { return OPERATIONS; }
-
-        @Override
-        public Map<String, Object> callOperation(String operationId, String operationVersion,
-                Map<String, Object> config, Map<String, Object> inputs) throws Exception {
-            if (!supportsOperation(operationId, operationVersion)) {
-                throw new ServiceHandler.ConnectorException("Unsupported Google Sheets operation/version", false);
-            }
-            return execute(config, inputs, operationId);
-        }
-
-        private Map<String, Object> execute(Map<String, Object> config, Map<String, Object> inputs,
-                String operation) throws Exception {
             String operation = config.get("operation") instanceof String value ? value : "";
             return execute(config, inputs, operation);
         }
@@ -269,8 +250,7 @@ public final class GoogleApis {
 
     public static final class Sheets implements ServiceHandler.OperationConnector {
         private static final String VERSION = "1.0.0";
-        private static final Set<ServiceHandler.OperationKey> OPERATIONS = Set.of(
-                new ServiceHandler.OperationKey("read", VERSION),
+        private static final Set<ServiceHandler.OperationKey> OPERATIONS = Set.of(new ServiceHandler.OperationKey("read", VERSION),
                 new ServiceHandler.OperationKey("append", VERSION));
         private static final String BASE = "https://sheets.googleapis.com/v4";
         private final HttpConnector http;
@@ -286,6 +266,24 @@ public final class GoogleApis {
 
         @Override
         public Map<String, Object> call(Map<String, Object> config, Map<String, Object> inputs) throws Exception {
+            String operation = config.get("operation") instanceof String value ? value : "";
+            return execute(config, inputs, operation);
+        }
+
+        @Override
+        public Set<ServiceHandler.OperationKey> operations() { return OPERATIONS; }
+
+        @Override
+        public Map<String, Object> callOperation(String operationId, String operationVersion,
+                Map<String, Object> config, Map<String, Object> inputs) throws Exception {
+            if (!supportsOperation(operationId, operationVersion)) {
+                throw new ServiceHandler.ConnectorException("Unsupported Google Sheets operation/version", false);
+            }
+            return execute(config, inputs, operationId);
+        }
+
+        private Map<String, Object> execute(Map<String, Object> config, Map<String, Object> inputs,
+                String operation) throws Exception {
             Map<String, String> h = Map.of("Authorization", "Bearer " + Rest.secret(config, "accessToken", "gsheets", 10));
             String id = Rest.segment(inputs.get("spreadsheetId"), SHEET, "spreadsheetId");
             Rest.allowed(config.get("allowedSpreadsheets"), id, "spreadsheet");
