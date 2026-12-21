@@ -16,6 +16,7 @@ import org.junit.jupiter.api.Test;
 import com.sun.net.httpserver.HttpServer;
 
 import tech.kayys.wayang.runtime.ServiceHandler;
+import tech.kayys.wayang.testkit.OperationConnectorContract;
 
 /** GitHub, Notion, Teams, Google Calendar and Sheets against one fake HTTP server that records what it receives. */
 class ApiConnectorsTest {

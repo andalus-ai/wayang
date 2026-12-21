@@ -36,6 +36,7 @@ Read only the relevant guides for the task, plus any more specific `AGENTS.md` f
 | Error codes, API/frontend mapping, validation and feedback | [Errors and feedback](docs/agent-guidance/40-errors-and-feedback.md), [Error Management](docs/ERROR-MANAGEMENT.md) |
 | Plugin trust, isolation, sandboxing, runtime lifecycle and security | [Security and runtime](docs/agent-guidance/50-security-and-runtime.md), [Security](docs/SECURITY.md) |
 | Coding conventions, implementation workflow, tests and documentation quality | [Development and quality](docs/agent-guidance/60-development-and-quality.md) |
+| Operation-aware connector extension tests | [Operation Connector Test Kit](docs/OPERATION-CONNECTOR-TESTKIT.md) |
 | General repository principles and remaining cross-cutting rules | [Repository principles](docs/agent-guidance/00-repository-principles.md) |
 
 ## Documentation ownership and maintenance
@@ -52,3 +53,11 @@ Read only the relevant guides for the task, plus any more specific `AGENTS.md` f
 ## Status and conflict resolution
 
 Focused guidance supplements this file; it does not override the mandatory ownership boundaries or safety requirements above. If instructions conflict, follow the more restrictive safety rule and raise the conflict rather than silently choosing an interpretation. Mark target architecture and planned behavior as proposed/planned until implementation and verification establish otherwise.
+
+
+### Strict Podman inspect parsing (WPF-004H3E)
+- Parse only bounded raw bytes returned by `PodmanInspectClient`; never accept JSON from the worker process as runtime evidence.
+- Enable duplicate-field detection across the entire JSON document and enforce document byte, nesting, string and number limits before mapping fields.
+- Require exactly one inspect-array entry, a full hexadecimal container ID, and correctly typed `State`, `HostConfig` and `Mounts` sections. Reject malformed security-relevant field types, invalid mount entries, trailing JSON and multiple containers.
+- Treat parsed `HostConfig` values as configured settings, not effective kernel state. Do not construct `RuntimeObservation` from this parser alone.
+- Unknown non-projected Podman metadata may be ignored for forward compatibility; only the explicitly projected fields are exposed. Re-audit the projection when supporting a new Podman API/version.
