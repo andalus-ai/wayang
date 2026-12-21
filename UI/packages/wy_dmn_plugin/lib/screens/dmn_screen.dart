@@ -78,9 +78,11 @@ class DmnScreen extends ConsumerWidget {
                             save: () => ref
                                 .read(dmnControllerProvider(current).notifier)
                                 .save(),
-                          ))
+                          )) {
                             return;
+                          }
                         }
+                        if (!context.mounted) return;
                         ref.read(activeDecisionTableIdProvider.notifier).state =
                             v;
                       },
