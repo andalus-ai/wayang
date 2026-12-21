@@ -1016,7 +1016,10 @@ Flutter analyzer/tests and GitHub Actions are not claimed as passing by this inc
 - Added reusable `OperationConnectorContract` assertions for descriptor/executable identity parity, actual pinned dispatch, conflicting legacy selector resistance, and rejection of unsupported ids/versions before network access.
 - Applied the contract to all five built-in Google Calendar and Sheets operations using the fake HTTP server; each case asserts exactly one request with the expected HTTP method and endpoint fragment.
 - Existing focused connector tests remain in place for payload semantics and legacy workflow-node compatibility.
-- This is the first consumer of the reusable contract. External OAuth extensions still need to adopt it before being treated as production-ready operation-aware connectors.
+- Applied the contract to Gmail `search@1.0.0`, `read@1.0.0`, and `send@1.0.0`, including multi-request search behavior, mutable selector resistance, unsupported-version rejection, and legacy `call(config, inputs)` compatibility.
+- Verified Gmail metadata: search/read require `gmail.readonly`; send requires `gmail.send`, is a WRITE, has EXTERNAL side effects, and is non-idempotent.
+- Extension-facing conformance requirements are now documented in `AGENTS.md`. The helper remains test-source-local; no shared external test-kit artifact is claimed.
+- External OAuth extensions still need to adopt equivalent conformance suites before being treated as production-ready operation-aware connectors.
 - CI status is pending at the time this entry was authored; no test pass is claimed.
 
 

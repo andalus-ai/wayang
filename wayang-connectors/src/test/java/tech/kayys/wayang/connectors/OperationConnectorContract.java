@@ -52,11 +52,20 @@ final class OperationConnectorContract {
             String operationId, String version, Map<String, Object> config, Map<String, Object> inputs,
             String expectedMethod, String expectedUriFragment, IntSupplier requestCount, RequestProbe requestProbe)
             throws Exception {
+        assertPinnedDispatch(connector, operationId, version, config, inputs, 1,
+                expectedMethod, expectedUriFragment, requestCount, requestProbe);
+    }
+
+    static void assertPinnedDispatch(ServiceHandler.OperationConnector connector,
+            String operationId, String version, Map<String, Object> config, Map<String, Object> inputs,
+            int expectedRequestDelta, String expectedMethod, String expectedUriFragment,
+            IntSupplier requestCount, RequestProbe requestProbe) throws Exception {
         assertTrue(connector.supportsOperation(operationId, version),
                 "operation must be explicitly advertised: " + operationId + "@" + version);
         int before = requestCount.getAsInt();
         connector.callOperation(operationId, version, config, inputs);
-        assertEquals(before + 1, requestCount.getAsInt(), "one successful operation must issue exactly one request");
+        assertEquals(before + expectedRequestDelta, requestCount.getAsInt(),
+                "successful operation must issue the expected number of requests");
         Request request = requestProbe.last();
         assertEquals(expectedMethod, request.method());
         assertTrue(request.uri().contains(expectedUriFragment), request.uri());
