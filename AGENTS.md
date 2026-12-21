@@ -40,9 +40,11 @@ Read only the relevant guides for the task, plus any more specific `AGENTS.md` f
 
 ## Documentation ownership and maintenance
 
+- Follow [Agent Guidance and Documentation Governance](docs/agent-guidance/GOVERNANCE.md) for document ownership, root/nested instruction boundaries, line budgets, deduplication and review criteria.
+
 - Put detailed, durable rules in the focused guidance file for their concern; put product/technical explanations in the existing canonical docs listed above.
 - Do not copy the same rule into multiple documents. Keep one authoritative home and link to it.
-- If a rule applies only to a subtree, prefer a narrowly scoped nested `AGENTS.md` in that subtree rather than expanding this root file.
+- Add a nested `AGENTS.md` only when the subtree meets the criteria in the governance guide; do not create one per module by default.
 - Update this index when a guide is added, renamed or retired.
 - Keep `docs/ROADMAP.md` as a plan, not proof. Record implementation and verification evidence separately.
 - Keep root `README.md` concise and link to focused documentation.
