@@ -1009,3 +1009,11 @@ Flutter analyzer/tests and GitHub Actions are not claimed as passing by this inc
 - [ ] Add a separate deployment operation model and failure surface only when the deployment workflow is integrated; do not reuse preview state for deployment outcomes.
 
 **Verification boundary:** this is a presentation seam only. The current tree audit did not identify an active controller using `ReleaseCenterPanel`, so no endpoint-to-widget propagation is claimed. No Flutter analyzer/test result is claimed for this increment.
+
+### Operation-aware connector conformance — 2026-12-21
+
+- Added reusable `OperationConnectorContract` assertions for descriptor/executable identity parity, actual pinned dispatch, conflicting legacy selector resistance, and rejection of unsupported ids/versions before network access.
+- Applied the contract to all five built-in Google Calendar and Sheets operations using the fake HTTP server; each case asserts exactly one request with the expected HTTP method and endpoint fragment.
+- Existing focused connector tests remain in place for payload semantics and legacy workflow-node compatibility.
+- This is the first consumer of the reusable contract. External OAuth extensions still need to adopt it before being treated as production-ready operation-aware connectors.
+- CI status is pending at the time this entry was authored; no test pass is claimed.

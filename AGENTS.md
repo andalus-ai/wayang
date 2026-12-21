@@ -794,3 +794,10 @@ Preserve the audited boundaries:
 - Preserve legacy plain-text error inputs when adding structured `WemErrorPresentation` support. Structured preview UI may show safe message, severity, bounded field diagnostics and trace/correlation references.
 - Treat retryability as advisory metadata. Do not add automatic retries or imply a retry action unless the operation owner provides an idempotency-safe retry contract.
 - Do not claim end-to-end WEM propagation until the actual request owner maps `WayangApiException` and passes the structured presentation model to the view.
+
+### Operation-aware connector conformance
+- Every `ServiceHandler.OperationConnector` must advertise exact immutable operation id/version pairs and have exactly one matching `ToolOperationDescriptor` per pair; descriptors must not advertise non-executable identities.
+- Bound dispatch must use the supplied id/version out-of-band, never a mutable config or model-input selector. Unsupported ids and versions must fail before any external request.
+- Connector tests should reuse `OperationConnectorContract` with real valid inputs, a request-count probe, and expected HTTP method/path assertions. Metadata-only assertions are insufficient: each advertised operation must be exercised through `callOperation`.
+- Preserve legacy `call(config, inputs)` behavior for ordinary workflow nodes; operation conformance tests must not replace legacy compatibility tests.
+- For every descriptor, review required OAuth scopes, access classification, and side-effect classification against the actual endpoint behavior.
