@@ -244,9 +244,7 @@ class _DelayedSaveDmnRepository extends FakeDmnRepository {
     submittedTable = table;
     return completion.future;
   }
-
-
-
+}
 
 class _DelayedPublishDmnRepository extends FakeDmnRepository {
   final Completer<int> publishCompletion = Completer<int>();
