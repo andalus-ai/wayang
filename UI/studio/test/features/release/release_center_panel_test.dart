@@ -56,7 +56,7 @@ void main() {
     expect(
       find.byWidgetPredicate((widget) =>
           widget is SelectableText &&
-          widget.data == 'The selected definition is invalid.\\nReference: trace-preview-123'),
+          widget.data == 'The selected definition is invalid.\nReference: trace-preview-123'),
       findsOneWidget,
     );
     expect(find.text(
