@@ -153,6 +153,7 @@ List<_NavItem> _buildNavItems(StudioPluginCatalog catalog, StudioMode mode) {
     'runs',
     'tasks',
     'config',
+    'release',
     'workspace',
     'surfaces',
     'feedback',
