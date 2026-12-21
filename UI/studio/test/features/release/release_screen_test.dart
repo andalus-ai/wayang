@@ -46,7 +46,7 @@ void main() {
         'fieldErrors': [
           {
             'field': 'definitions[0].version',
-            'message': 'Publish the definition before releasing.',
+            'messageKey': 'release.definition.notPublished',
           }
         ],
       });
@@ -66,7 +66,7 @@ void main() {
         findsOneWidget);
     expect(
       find.text(
-        'definitions[0].version: Publish the definition before releasing.',
+        'definitions[0].version: This field is invalid.',
       ),
       findsOneWidget,
     );
