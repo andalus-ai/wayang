@@ -100,9 +100,14 @@ class DmnController extends StateNotifier<DmnEditorState> {
   }
 
   Future<void> _load(String tableId) async {
+    // A load may finish after the editor has already been seeded or otherwise
+    // changed. Its response belongs to the initial revision only; never let it
+    // replace a newer edit buffer or surface an obsolete load error.
+    final revision = _revision;
     state = state.copyWith(loading: true, clearError: true);
     try {
       final table = await _repo.loadTable(tableId);
+      if (_revision != revision) return;
       _undo.clear();
       _redo.clear();
       state = state.copyWith(
@@ -113,6 +118,7 @@ class DmnController extends StateNotifier<DmnEditorState> {
         canRedo: false,
       );
     } catch (e) {
+      if (_revision != revision) return;
       state = state.copyWith(loading: false, error: '$e');
     }
   }
