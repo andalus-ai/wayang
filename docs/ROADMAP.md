@@ -1034,3 +1034,16 @@ Flutter analyzer/tests and GitHub Actions are not claimed as passing by this inc
 **Not implemented:** strict JSON parser, duplicate/unknown-field rejection, security-field extraction, cgroup/LSM/host-credential/quota inspectors, resource-limit proof, verifier integration, lease/mount adapter, concrete `SandboxLauncher`/`SandboxSession`, or real-container adversarial tests. Focused tests are authored; Maven and GitHub Actions have not been run or verified. Provider execution remains disabled.
 
 **Next:** add a strict, bounded Podman inspect JSON parser with an explicit supported schema and malformed/duplicate-field rejection. Keep effective resource and host-isolation claims unavailable until separate inspectors prove them.
+
+
+### WEM — release-center integration audit — 2026-12-21
+
+**Status: integration gap confirmed; no screen/controller implementation claimed.**
+
+- Audited the complete `UI/studio/lib` Dart path inventory and the shell's platform navigation composition.
+- Confirmed `ReleaseCenterPanel` has no active caller; it is not registered as a navigation destination or mounted by another screen.
+- Confirmed `WayangRepository.planRelease` and `downloadRelease` exist, but no screen/controller currently connects either operation to the panel.
+- Confirmed the previous repository test proves API-client/repository metadata propagation only; it does not prove endpoint-to-widget behavior.
+- Updated the error-management guidance to require a real mounted screen/controller, distinct preview and archive-generation states, and a supported save/download implementation before claiming end-to-end integration.
+
+**Next:** implement and register the release screen/controller, connect preview failures through `WemErrorPresentation`, and add mounted-flow tests. Implement archive saving with a supported cross-platform mechanism; do not label archive generation as deployment. No Flutter analyzer/test result is claimed for this audit.
