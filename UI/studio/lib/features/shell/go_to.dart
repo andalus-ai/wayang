@@ -18,7 +18,7 @@ class GoToEntry {
 List<GoToEntry> filterGoTo(List<GoToEntry> entries, String query) {
   final words = query
       .toLowerCase()
-      .split(RegExp(r'\\s+'))
+      .split(RegExp(r'\s+'))
       .where((w) => w.isNotEmpty)
       .toList();
   if (words.isEmpty) return entries;
