@@ -20,9 +20,9 @@ The repository already contains substantial Phase 1 foundations. Extend these in
 | Theme | `wy_core` semantic colors, ThemeData and tokens | Extend semantic tokens; no screen-local palette |
 | Shared presentation | `wds` package and public barrel | WDS remains presentation-only |
 | Capability composition | `StudioPluginCatalog` | One validated catalog; no parallel plugin inventory |
-| Responsive behavior | Existing compact/desktop shell breakpoints | Add viewport and interaction regression coverage before changing thresholds |
+| Responsive behavior | `shell_layout.dart` centralizes the existing 820/680/480/1200px policies | Boundary tests cover compact/medium/desktop decisions; full shell widget characterization remains open |
 
-The first scoped code change passes existing navigation groups into the shared Go to palette; searching for a group such as `Build` now returns its destinations while preserving destination IDs and source order for equal-ranked results. Focused tests were added but have not yet been run in this environment. The current package ownership and dependency direction are documented in [UI workspace architecture](../README.md), [WDS](../README.md#shared-foundation-alhambra), and [Alhambra adoption](../../ALHAMBRA_ADOPTION.md).
+The first scoped code change passes existing navigation groups into the shared Go to palette; searching for a group such as `Build` now returns its destinations while preserving destination IDs and source order for equal-ranked results. The responsive shell policy is now centralized in `shell_layout.dart`, and `app_shell.dart` consumes it for rail, compact navigation, project-switcher and top-bar decisions. Focused policy tests cover breakpoint boundaries, mode/plugin visibility, execution gating and compact destinations. These tests have not yet been run in this environment. The current package ownership and dependency direction are documented in [UI workspace architecture](../README.md), [WDS](../README.md#shared-foundation-alhambra), and [Alhambra adoption](../../ALHAMBRA_ADOPTION.md).
 
 ## Non-negotiable architecture
 
@@ -40,10 +40,11 @@ The first scoped code change passes existing navigation groups into the shared G
 ### UX1 — Shell characterization and regression baseline
 
 - [x] Locate and document current shell, mode picker, project switcher, command palette, WDS and theme ownership.
-- [ ] Add/complete widget tests for desktop expanded/collapsed rail, medium viewport, compact bottom navigation and all-sections menu.
-- [ ] Verify mode filtering and plugin-contributed navigation retain stable keys/builders.
-- [ ] Verify project switcher loading, error, all-projects and project-specific states.
-- [ ] Verify unsaved BPMN/DMN drafts cannot be silently abandoned during project changes.
+- [ ] Add/complete widget tests for desktop expanded/collapsed rail, medium viewport, compact bottom navigation and all-sections menu. Pure responsive-policy boundary tests now exist; they do not replace shell widget tests.
+- [x] Characterize built-in mode filtering, mode-scoped plugin-contribution visibility and execution-capability gating in `shell_layout_test.dart`.
+- [ ] Verify the assembled catalog retains stable plugin navigation keys/builders across mode changes.
+- [x] Cover project switcher loading, error/retry, all-projects and project-specific selection in `workspace_project_switcher_test.dart`.
+- [x] Cover unsaved BPMN/DMN project-scope transitions, stay/discard/save outcomes and failed-save retention in `project_scope_transition_test.dart`.
 - [ ] Verify keyboard shortcut behavior on macOS (Meta+K) and other desktop platforms (Control+K).
 
 ### UX2 — Navigation and command experience
@@ -89,7 +90,7 @@ flutter analyze
 flutter test
 ```
 
-For focused changes, run the relevant shell, navigation, mode-picker, project-switcher and command-palette tests first. Record exact commands and results. If Flutter tooling or dependencies are unavailable, report that limitation; source inspection is not a passing test.
+For focused changes, run `flutter test test/shell_layout_test.dart`, `flutter test test/workspace_project_switcher_test.dart`, `flutter test test/project_scope_transition_test.dart`, and the relevant navigation, mode-picker and command-palette tests first. Record exact commands and results. If Flutter tooling or dependencies are unavailable, report that limitation; source inspection is not a passing test.
 
 ## Explicit non-goals for UX1
 

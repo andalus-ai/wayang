@@ -25,6 +25,7 @@ import 'package:wy_internal_plugin/channels/channels_screen.dart';
 import '../mapper/mapper_screen.dart';
 import 'go_to.dart';
 import 'studio_page_host.dart';
+import 'shell_layout.dart';
 import 'mode_picker.dart';
 import 'workspace_project_switcher.dart';
 import 'package:wy_agent_plugin/mcp/mcp_screen.dart';
@@ -85,8 +86,6 @@ Widget _workspaceBuilder(BuildContext context) => const WorkspaceScreen();
 Widget _surfacesBuilder(BuildContext context) => const SurfacesScreen();
 Widget _feedbackBuilder(BuildContext context) => const FeedbackScreen();
 Widget _settingsBuilder(BuildContext context) => const SettingsScreen();
-
-const _executionKeys = {'runs', 'tasks'};
 
 String _navGroup(String key) => switch (key) {
       'dashboard' || 'projects' => 'Workspace',
@@ -190,18 +189,22 @@ class AppShell extends ConsumerWidget {
       for (final entry in catalog.navigationEntriesForMode(mode.name)) entry.key,
     };
     final navItems = _buildNavItems(catalog, mode)
-        .where((n) =>
-            (executes || !_executionKeys.contains(n.key)) &&
-            (pluginNavKeys.contains(n.key) || mode.shows(n.key)))
+        .where((n) => shouldShowStudioNavigationEntry(
+              mode: mode,
+              executes: executes,
+              key: n.key,
+              pluginContributed: pluginNavKeys.contains(n.key),
+            ))
         .toList();
     final selectedKey = ref.watch(selectedNavKeyProvider);
     final selectedIndex = navItems.indexWhere((n) => n.key == selectedKey);
     final effectiveIndex = selectedIndex >= 0 ? selectedIndex : 0;
 
     final width = MediaQuery.sizeOf(context).width;
-    final compact = width < 820;
+    final compact = StudioShellLayout.isCompact(width);
     final sidebarExpanded = ref.watch(sidebarExpandedProvider);
-    final extended = width >= 1200 && sidebarExpanded;
+    final extended =
+        StudioShellLayout.extendsNavigationRail(width, sidebarExpanded);
 
     ref.listen<StudioMode?>(studioModeProvider,
         (_, next) => writePreference(studioModePreferenceKey, next?.name));
@@ -280,7 +283,7 @@ class AppShell extends ConsumerWidget {
           bottomNavigationBar: compact
               ? WdsCompactNavigationBar(
                   items: [
-                    for (final key in compactKeys(mode))
+                    for (final key in compactNavigationKeys(mode))
                       for (final item
                           in navItems.where((item) => item.key == key))
                         WdsNavigationItem(
@@ -297,9 +300,8 @@ class AppShell extends ConsumerWidget {
   }
 }
 
-/// The sections on the compact bottom bar: the mode's own first section in place of the process designer.
-List<String> compactKeys(StudioMode mode) =>
-    ['dashboard', mode.startKey ?? 'bpmn', 'runs', 'tasks', 'settings'];
+/// Backward-compatible alias for the compact bottom navigation destinations.
+List<String> compactKeys(StudioMode mode) => compactNavigationKeys(mode);
 
 class _TopBar extends ConsumerWidget {
   const _TopBar({
@@ -333,7 +335,8 @@ class _TopBar extends ConsumerWidget {
       ),
       child: Row(
         children: [
-          if (!compact && MediaQuery.sizeOf(context).width >= 1200)
+          if (StudioShellLayout.showsSidebarToggle(
+              MediaQuery.sizeOf(context).width))
             IconButton(
               tooltip: sidebarExpanded ? 'Collapse sidebar' : 'Expand sidebar',
               icon: Icon(sidebarExpanded
@@ -367,9 +370,14 @@ class _TopBar extends ConsumerWidget {
             ),
           ),
           const SizedBox(width: 10),
-          ModeMenuButton(compact: MediaQuery.sizeOf(context).width < 480),
+          ModeMenuButton(
+            compact: StudioShellLayout.usesCompactModePicker(
+              MediaQuery.sizeOf(context).width,
+            ),
+          ),
           const SizedBox(width: 10),
-          if (MediaQuery.sizeOf(context).width >= 680)
+          if (StudioShellLayout.showsProjectSwitcher(
+              MediaQuery.sizeOf(context).width))
             Flexible(
               child: ConstrainedBox(
                 constraints: BoxConstraints(maxWidth: 240),
@@ -381,7 +389,8 @@ class _TopBar extends ConsumerWidget {
               tooltip: 'Go to… (Ctrl/Cmd+K)',
               onPressed: onGoTo,
               icon: const Icon(Icons.search_rounded)),
-          if (MediaQuery.sizeOf(context).width < 480)
+          if (StudioShellLayout.usesCompactModePicker(
+              MediaQuery.sizeOf(context).width))
             PopupMenuButton<String>(
               tooltip: 'More options',
               icon: const Icon(Icons.more_horiz_rounded),
