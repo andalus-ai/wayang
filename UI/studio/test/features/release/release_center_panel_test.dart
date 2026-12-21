@@ -53,8 +53,12 @@ void main() {
 
     expect(find.text('Release preview failed'), findsOneWidget);
     expect(find.text('ERROR'), findsOneWidget);
-    expect(find.text('The selected definition is invalid.\nReference: trace-preview-123'),
-        findsOneWidget);
+    expect(
+      find.byWidgetPredicate((widget) =>
+          widget is SelectableText &&
+          widget.data == 'The selected definition is invalid.\\nReference: trace-preview-123'),
+      findsOneWidget,
+    );
     expect(find.text(
       'definitions[0].version: Publish a valid definition version.',
     ), findsOneWidget);
