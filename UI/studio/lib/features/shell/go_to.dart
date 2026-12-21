@@ -6,27 +6,31 @@ import 'package:wds/wds.dart';
 
 /// One place the "Go to" palette can jump to.
 class GoToEntry {
-  const GoToEntry(this.key, this.label, this.icon);
+  const GoToEntry(this.key, this.label, this.icon, {this.group = 'Navigate'});
   final String key;
   final String label;
   final IconData icon;
+  final String group;
 }
 
-/// Entries whose label contains every word of [query] (case-insensitive); the best matches (label starts with the first word) come first.
-/// An empty query keeps the given order.
+/// Entries whose label or group contains every query word (case-insensitive).
+/// Label-prefix matches are ranked first; remaining matches retain source order.
 List<GoToEntry> filterGoTo(List<GoToEntry> entries, String query) {
   final words = query
       .toLowerCase()
-      .split(RegExp(r'\s+'))
+      .split(RegExp(r'\\s+'))
       .where((w) => w.isNotEmpty)
       .toList();
   if (words.isEmpty) return entries;
-  final hits = entries.where((e) {
-    final l = e.label.toLowerCase();
-    return words.every(l.contains);
+  final hits = entries.where((entry) {
+    final searchable = '${entry.label} ${entry.group}'.toLowerCase();
+    return words.every(searchable.contains);
   }).toList();
-  hits.sort((a, b) => (a.label.toLowerCase().startsWith(words.first) ? 0 : 1)
-      .compareTo(b.label.toLowerCase().startsWith(words.first) ? 0 : 1));
+  hits.sort((a, b) {
+    final aPrefix = a.label.toLowerCase().startsWith(words.first) ? 0 : 1;
+    final bPrefix = b.label.toLowerCase().startsWith(words.first) ? 0 : 1;
+    return aPrefix.compareTo(bPrefix);
+  });
   return hits;
 }
 
@@ -36,14 +40,14 @@ Future<void> showGoTo(
   await showWdsCommandPalette<void>(
     context: context,
     title: 'Go to',
-    hintText: 'Type a section name',
+    hintText: 'Search destinations and groups',
     items: [
       for (final entry in entries)
         WdsCommandItem(
           id: entry.key,
           label: entry.label,
           icon: entry.icon,
-          group: 'Navigate',
+          group: entry.group,
         ),
     ],
     onSelected: (item) {
