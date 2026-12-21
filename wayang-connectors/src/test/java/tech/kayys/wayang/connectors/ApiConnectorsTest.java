@@ -299,6 +299,48 @@ class ApiConnectorsTest {
         assertTrue(Connectors.toolOperations().containsAll(GoogleApis.toolOperations()));
     }
 
+    @Test
+    void googleConnectorsSatisfyReusableOperationConnectorContract() throws Exception {
+        answer = "{}";
+        var calendar = new GoogleApis.Calendar(local);
+        var sheets = new GoogleApis.Sheets(local);
+        var calendarDescriptors = GoogleApis.toolOperations().stream()
+                .filter(d -> d.connectorType().equals("gcal")).toList();
+        var sheetDescriptors = GoogleApis.toolOperations().stream()
+                .filter(d -> d.connectorType().equals("gsheets")).toList();
+        OperationConnectorContract.assertDescriptorParity("gcal", calendar, calendarDescriptors);
+        OperationConnectorContract.assertDescriptorParity("gsheets", sheets, sheetDescriptors);
+
+        java.util.function.Supplier<OperationConnectorContract.Request> lastRequest = () -> {
+            Req request = reqs.get(reqs.size() - 1);
+            return new OperationConnectorContract.Request(request.method(), request.uri());
+        };
+        Map<String, Object> calendarConfig = m("accessToken", "ya29.token-token", "baseUrl", base(),
+                "allowedCalendars", List.of("primary"), "operation", "delete");
+        OperationConnectorContract.assertPinnedDispatch(calendar, "list", "1.0.0", calendarConfig,
+                m("timeMin", "2026-10-25T00:00:00+07:00"), "GET", "/events", reqs::size, lastRequest::get);
+        OperationConnectorContract.assertPinnedDispatch(calendar, "create", "1.0.0", calendarConfig,
+                m("summary", "Lunch", "start", "2026-10-26", "end", "2026-10-27"),
+                "POST", "/events", reqs::size, lastRequest::get);
+        OperationConnectorContract.assertPinnedDispatch(calendar, "delete", "1.0.0",
+                Map.of("accessToken", "ya29.token-token", "baseUrl", base(), "allowedCalendars", List.of("primary"), "operation", "list"),
+                m("eventId", "abc123def456"), "DELETE", "/events/abc123def456", reqs::size, lastRequest::get);
+
+        Map<String, Object> sheetConfig = m("accessToken", "ya29.token-token", "baseUrl", base(),
+                "allowedSpreadsheets", List.of(SHEET), "operation", "append");
+        OperationConnectorContract.assertPinnedDispatch(sheets, "read", "1.0.0", sheetConfig,
+                m("spreadsheetId", SHEET, "range", "Sheet1!A1:B2"), "GET", "/values/", reqs::size, lastRequest::get);
+        OperationConnectorContract.assertPinnedDispatch(sheets, "append", "1.0.0",
+                Map.of("accessToken", "ya29.token-token", "baseUrl", base(), "allowedSpreadsheets", List.of(SHEET), "operation", "read"),
+                m("spreadsheetId", SHEET, "range", "Sheet1!A:B", "values", List.of(List.of("safe"))),
+                "POST", ":append", reqs::size, lastRequest::get);
+
+        OperationConnectorContract.assertUnsupportedBeforeRequest(calendar, "list", "9.9.9",
+                calendarConfig, Map.of(), reqs::size);
+        OperationConnectorContract.assertUnsupportedBeforeRequest(sheets, "unknown", "1.0.0",
+                sheetConfig, Map.of(), reqs::size);
+    }
+
     // ---------------------------------------------------------------- Sheets
 
     private static final String SHEET = "1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789";
