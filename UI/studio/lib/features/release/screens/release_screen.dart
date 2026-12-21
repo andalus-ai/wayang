@@ -59,7 +59,7 @@ class _ReleaseScreenState extends ConsumerState<ReleaseScreen> {
 
   Future<void> _preview() async {
     final projectId = _selectedProjectId;
-    if (projectId == null || _previewBusy || _form.problem != null) return;
+    if (projectId == null || _previewBusy || _downloading || _form.problem != null) return;
     setState(() {
       _previewBusy = true;
       _plan = null;
@@ -89,7 +89,7 @@ class _ReleaseScreenState extends ConsumerState<ReleaseScreen> {
   Future<void> _download() async {
     final projectId = _selectedProjectId;
     final plan = _plan;
-    if (projectId == null || plan == null || _downloading) return;
+    if (projectId == null || plan == null || _downloading || _previewBusy) return;
     setState(() {
       _downloading = true;
       _downloadError = null;
@@ -180,7 +180,7 @@ class _ReleaseScreenState extends ConsumerState<ReleaseScreen> {
             onPlan: _preview,
             onDownload: _download,
             downloading: _downloading,
-            busy: _previewBusy,
+            busy: _previewBusy || _downloading,
             plan: _plan,
             error: _previewError,
             failure: _previewFailure,
