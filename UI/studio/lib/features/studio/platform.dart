@@ -25,6 +25,8 @@ const platformSectionsAfterPlugins = [
   PlatformSection(
       key: 'config', label: 'Configuration', icon: Icons.tune_rounded),
   PlatformSection(
+      key: 'release', label: 'Release', icon: Icons.rocket_launch_outlined),
+  PlatformSection(
       key: 'workspace', label: 'Workspace', icon: Icons.inventory_2_outlined),
   PlatformSection(
       key: 'surfaces',
