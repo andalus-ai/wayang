@@ -87,8 +87,6 @@ Widget _surfacesBuilder(BuildContext context) => const SurfacesScreen();
 Widget _feedbackBuilder(BuildContext context) => const FeedbackScreen();
 Widget _settingsBuilder(BuildContext context) => const SettingsScreen();
 
-const _executionKeys = {'runs', 'tasks'};
-
 String _navGroup(String key) => switch (key) {
       'dashboard' || 'projects' => 'Workspace',
       'agents' ||
