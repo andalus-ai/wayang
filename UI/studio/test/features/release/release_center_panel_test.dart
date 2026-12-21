@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wayang_studio/features/api/wem_error_presentation.dart';
 import 'package:wayang_studio/features/release/models/release_form.dart';
+import 'package:wayang_studio/features/release/models/release_plan.dart';
 import 'package:wayang_studio/features/release/widgets/release_center_panel.dart';
 
 void main() {
@@ -62,7 +63,6 @@ void main() {
   });
 
   testWidgets('shows archive-generation errors separately from preview failures', (tester) async {
-    await tester.pumpWidget(buildPanel());
     // The archive error belongs to the download section, not the preview state.
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(
