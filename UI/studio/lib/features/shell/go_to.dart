@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../providers/navigation_provider.dart';
@@ -33,6 +34,22 @@ List<GoToEntry> filterGoTo(List<GoToEntry> entries, String query) {
   });
   return hits;
 }
+
+/// Wraps the shell in the supported Go to keyboard shortcuts.
+///
+/// Keep both platform conventions available: Ctrl+K for Windows/Linux and
+/// Cmd+K for macOS. The host remains responsible for opening the palette.
+Widget withGoToShortcuts({
+  required Widget child,
+  required VoidCallback onOpen,
+}) =>
+    CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.keyK, control: true): onOpen,
+        const SingleActivator(LogicalKeyboardKey.keyK, meta: true): onOpen,
+      },
+      child: child,
+    );
 
 /// Opens the shared WDS command palette for application navigation.
 Future<void> showGoTo(
