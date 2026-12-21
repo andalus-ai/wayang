@@ -119,6 +119,54 @@ void main() {
       );
     });
 
+
+    test('active all-sections destination replaces the mode primary tab', () {
+      expect(
+        compactNavigationKeys(
+          StudioMode.agent,
+          activeKey: 'components',
+          availableKeys: const [
+            'dashboard',
+            'agents',
+            'components',
+            'runs',
+            'tasks',
+            'settings',
+          ],
+        ),
+        ['dashboard', 'components', 'runs', 'tasks', 'settings'],
+      );
+    });
+
+    test('active standard destinations do not create duplicate tabs', () {
+      expect(
+        compactNavigationKeys(
+          StudioMode.process,
+          activeKey: 'runs',
+          availableKeys: const [
+            'dashboard',
+            'bpmn',
+            'runs',
+            'tasks',
+            'settings',
+          ],
+        ),
+        ['dashboard', 'runs', 'tasks', 'settings'],
+      );
+    });
+
+    test('unavailable active destinations fall back to the mode primary tab',
+        () {
+      expect(
+        compactNavigationKeys(
+          StudioMode.agent,
+          activeKey: 'runs',
+          availableKeys: const ['dashboard', 'agents', 'settings'],
+        ),
+        ['dashboard', 'agents', 'runs', 'tasks', 'settings'],
+      );
+    });
+
     test('compact navigation follows each mode primary destination', () {
       expect(compactNavigationKeys(StudioMode.all),
           ['dashboard', 'bpmn', 'runs', 'tasks', 'settings']);
