@@ -1041,7 +1041,7 @@ Flutter analyzer/tests and GitHub Actions are not claimed as passing by this inc
 **Status: screen/controller and shell navigation implemented; focused widget tests authored; CI verification pending.**
 
 - Added `ReleaseScreen` as the Studio-owned controller for project selection, release form state, preview requests and archive generation.
-- Registered the Release destination in the platform section catalog and shell screen-builder map.
+- Registered the Release destination in the platform section catalog and shell screen-builder map, ordered alongside Configuration and retained as a common destination in every Studio authoring mode.
 - Connected `WayangRepository.planRelease` to the existing panel; structured preview exceptions are converted with `WemErrorPresentation`.
 - Project/form changes invalidate the old preview and its diagnostics so a stale plan cannot be downloaded for changed inputs.
 - Connected `downloadRelease` to `FilePicker.platform.saveFile`; archive-generation/save failures have their own panel feedback and are not labelled preview failures. Cancelling the save dialog does not report success.
