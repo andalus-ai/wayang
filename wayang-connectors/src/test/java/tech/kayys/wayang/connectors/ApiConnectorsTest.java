@@ -186,12 +186,12 @@ class ApiConnectorsTest {
 
     @Test
     void gmailAgentOperationsSatisfyReusableOperationConnectorContract() throws Exception {
-        answer = "{\\"id\\":\\"msg_123\\",\\"threadId\\":\\"thread_456\\","
-                + "\\"messages\\":[{\\"id\\":\\"msg_123\\"}],\\"snippet\\":\\"hello\\","
-                + "\\"internalDate\\":\\"1760000000000\\","
-                + "\\"payload\\":{\\"headers\\":[{\\"name\\":\\"From\\",\\"value\\":\\"Sender <sender@example.org>\\"},"
-                + "{\\"name\\":\\"Subject\\",\\"value\\":\\"Hello\\"}],"
-                + "\\"mimeType\\":\\"text/plain\\",\\"body\\":{\\"data\\":\\"SGVsbG8=\\"}}}";
+        answer = """
+                {"id":"msg_123","threadId":"thread_456","messages":[{"id":"msg_123"}],"snippet":"hello",
+                 "internalDate":"1760000000000","payload":{"headers":[
+                   {"name":"From","value":"Sender <sender@example.org>"},
+                   {"name":"Subject","value":"Hello"}],"mimeType":"text/plain","body":{"data":"SGVsbG8="}}}
+                """;
         var gmail = new Gmail.AgentTools(local);
         var descriptors = Gmail.toolOperations();
         OperationConnectorContract.assertDescriptorParity("gmail", gmail, descriptors);
