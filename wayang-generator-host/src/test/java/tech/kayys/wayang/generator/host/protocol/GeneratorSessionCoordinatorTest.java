@@ -100,8 +100,8 @@ class GeneratorSessionCoordinatorTest {
         IOException failure = assertThrows(IOException.class, () -> new GeneratorSessionCoordinator()
                 .execute(session, request(attempt, policy, planned, receiver), () -> stagingClosed.set(true)));
 
-        assertInstanceOf(IllegalStateException.class, failure.getCause());
-        assertEquals("Generator protocol reader failed", failure.getMessage());
+        assertNull(failure.getCause());
+        assertEquals("Generator validation rejected the generated output", failure.getMessage());
         assertTrue(session.killed.get());
         assertTrue(stagingClosed.get());
         assertTrue(session.closed.get());

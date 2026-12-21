@@ -82,6 +82,9 @@ class DmnController extends StateNotifier<DmnEditorState> {
   final DmnRepositoryPort _repo;
   final DateTime Function() _now;
 
+  /// Monotonically identifies the edit buffer version across async operations.
+  int _revision = 0;
+
   static const _maxHistory = 100;
   static const _coalesceWindow = Duration(milliseconds: 1000);
   final List<DmnDecisionTable> _undo = [];
@@ -91,8 +94,10 @@ class DmnController extends StateNotifier<DmnEditorState> {
 
   /// Puts [table] in the editor without touching the server (tests only).
   @visibleForTesting
-  void seed(DmnDecisionTable table) =>
-      state = state.copyWith(loading: false, table: table, dirty: false);
+  void seed(DmnDecisionTable table) {
+    _revision++;
+    state = state.copyWith(loading: false, table: table, dirty: false);
+  }
 
   Future<void> _load(String tableId) async {
     state = state.copyWith(loading: true, clearError: true);
@@ -117,6 +122,7 @@ class DmnController extends StateNotifier<DmnEditorState> {
   /// Each edit is one undo step, except that typing into the same cell (same [coalesce] key) within a second is one step, so undo does not
   /// walk back letter by letter.
   void _edit(DmnDecisionTable next, {String? coalesce}) {
+    _revision++;
     final before = state.table;
     final at = _now();
     final merge =
@@ -144,6 +150,7 @@ class DmnController extends StateNotifier<DmnEditorState> {
   void undo() {
     final t = state.table;
     if (t == null || _undo.isEmpty) return;
+    _revision++;
     _redo.add(t);
     _lastKey = null;
     state = state.copyWith(
@@ -160,6 +167,7 @@ class DmnController extends StateNotifier<DmnEditorState> {
   void redo() {
     final t = state.table;
     if (t == null || _redo.isEmpty) return;
+    _revision++;
     _undo.add(t);
     _lastKey = null;
     state = state.copyWith(
@@ -327,11 +335,26 @@ class DmnController extends StateNotifier<DmnEditorState> {
 
   Future<bool> save() async {
     final t = state.table;
-    if (t == null) return false;
+    if (t == null || state.saving) return false;
+
+    // Persist an immutable snapshot. Edits remain enabled while the request is
+    // in flight, so its completion must not replace a newer editor revision.
+    final revision = _revision;
     state = state.copyWith(saving: true, clearError: true);
     try {
       final saved = await _repo.saveTable(t);
-      state = state.copyWith(saving: false, dirty: false, table: saved);
+      if (_revision == revision) {
+        state = state.copyWith(
+          saving: false,
+          dirty: false,
+          table: saved,
+        );
+      } else {
+        // The persisted snapshot is older than the current draft. Keep the
+        // newer table and its dirty flag so the user can save it next.
+        state = state.copyWith(saving: false);
+        return false;
+      }
       return true;
     } catch (e) {
       state = state.copyWith(

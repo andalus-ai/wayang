@@ -90,6 +90,7 @@ public final class Doctor {
         Map<String, AgentSpec> agents = agents(b);
         modelCheck(agents);
         triggerCheck(b);
+        approvalLinksCheck(b);
         schedulesInfo(b);
         if (live) {
             liveChecks(b, agents);
@@ -206,6 +207,33 @@ public final class Doctor {
 
     private static List<String> providers(Map<String, AgentSpec> agents) {
         return new ArrayList<>(new TreeSet<>(agents.values().stream().map(a -> LlmAgentInvoker.provider(a.model())).filter(p -> p != null).toList()));
+    }
+
+    /** Signed approval links (see {@link ApprovalLinks}): the secret must be long enough, the public URL usable, and every run must get a key. */
+    private void approvalLinksCheck(ReleaseBundle b) {
+        boolean uses = b.definitions().stream().anyMatch(d -> d.kind().equals("PROCESS") && String.valueOf(d.document().get("elements")).contains(ApprovalLinks.NAME));
+        boolean keyed = b.triggers().stream().anyMatch(t -> Boolean.TRUE.equals(t.config().get("approvalLinks")));
+        if (!uses && !keyed) {
+            return;
+        }
+        if (uses && !keyed) {
+            add(Level.FAIL, "approval-links", "A process uses approval links but no trigger has approvalLinks: true, so its runs have no approval key.");
+        }
+        String secret = secrets == null ? null : secrets.resolve(ReleaseEngine.TENANT, ApprovalLinks.SECRET);
+        if (secret != null && secret.length() < ApprovalLinks.MIN_SECRET) {
+            add(Level.FAIL, "approval-links", ApprovalLinks.SECRET + " must be at least " + ApprovalLinks.MIN_SECRET + " characters (for example `openssl rand -base64 48`).");
+        }
+        String base = secrets == null ? null : secrets.resolve(ReleaseEngine.TENANT, ApprovalLinks.BASE_URL);
+        if (base != null) {
+            try {
+                String u = ApprovalLinks.checkedBase(base);
+                if (u.startsWith("http://")) {
+                    add(Level.WARN, "approval-links", ApprovalLinks.BASE_URL + " is a loopback address: the links only open on this machine.");
+                }
+            } catch (IllegalArgumentException e) {
+                add(Level.FAIL, "approval-links", e.getMessage());
+            }
+        }
     }
 
     private void triggerCheck(ReleaseBundle b) {

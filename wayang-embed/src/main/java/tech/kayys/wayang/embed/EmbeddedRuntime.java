@@ -137,7 +137,8 @@ public final class EmbeddedRuntime implements ReleaseEngine {
             toolConnectors = new LinkedHashMap<>(withExtensions);
             toolConnectors.put(tech.kayys.wayang.agent.SubAgentGraph.TOOL_TYPE, subAgents.connector());
         }
-        Map<String, ServiceHandler.Connector> all = AgentActions.with(toolConnectors, secrets, config, agents.values());
+        Map<String, ServiceHandler.Connector> all = new LinkedHashMap<>(AgentActions.with(toolConnectors, secrets, config, agents.values()));
+        all.put(ApprovalLinks.NAME, ApprovalLinks.connector(clock)); // the release's own links: never offered to an agent as a tool
         this.allConnectors = all;
         // An agent's tools run through the release's connectors, extension ones (rag-search...) included; the invoker was built without them.
         if (invoker instanceof LlmAgentInvoker llm) {

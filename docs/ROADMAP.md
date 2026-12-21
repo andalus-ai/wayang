@@ -1005,7 +1005,8 @@ Flutter analyzer/tests and GitHub Actions are not claimed as passing by this inc
 - [x] Add an optional structured WEM failure input to the release-center preview panel while preserving its legacy string error input.
 - [x] Present preview failures with a distinct heading, safe message, severity, field diagnostics and trace/correlation reference.
 - [x] Treat retryability as advisory metadata; the panel does not retry automatically.
-- [ ] Wire the release-plan request owner to convert `WayangApiException` into `WemErrorPresentation` and pass it to the panel.
+- [x] Verify `WayangRepository.planRelease` preserves structured publisher WEM metadata through the API/repository boundary.
+- [ ] Connect the release-plan request owner to convert `WayangApiException` into `WemErrorPresentation` and pass it to the panel.
 - [ ] Add a separate deployment operation model and failure surface only when the deployment workflow is integrated; do not reuse preview state for deployment outcomes.
 
 **Verification boundary:** this is a presentation seam only. The current tree audit did not identify an active controller using `ReleaseCenterPanel`, so no endpoint-to-widget propagation is claimed. No Flutter analyzer/test result is claimed for this increment.
@@ -1020,3 +1021,16 @@ Flutter analyzer/tests and GitHub Actions are not claimed as passing by this inc
 - Extension-facing conformance requirements are now documented in `AGENTS.md`. The helper remains test-source-local; no shared external test-kit artifact is claimed.
 - External OAuth extensions still need to adopt equivalent conformance suites before being treated as production-ready operation-aware connectors.
 - CI status is pending at the time this entry was authored; no test pass is claimed.
+
+
+### WPF-004H3D — bounded Podman inspection process — 2026-12-21
+**Status: concrete bounded inspect process client and focused contract tests authored; no JSON parser or runtime attestation integration.**
+
+- Added `PodmanInspectClient`, which invokes only the fixed `podman --log-level=error inspect --format=json <container-id>` argument vector through `ProcessBuilder`; it never invokes a shell and rejects non-hexadecimal or short container identifiers.
+- Clears inherited environment and allows only host-configured absolute `HOME`, `XDG_RUNTIME_DIR` and `TMPDIR` values. Credential, proxy, PATH and arbitrary environment forwarding are not accepted.
+- Enforces a maximum 60-second deadline, independently bounded stdout (up to 4 MiB) and stderr (up to 64 KiB), concurrent stream draining, bounded memory retention, and process-tree termination on timeout. Stderr content is deliberately discarded; nonzero exit diagnostics expose only the exit code.
+- Returns defensive-copy raw inspect bytes. Those bytes are untrusted and are not converted into `RuntimeObservation`.
+
+**Not implemented:** strict JSON parser, duplicate/unknown-field rejection, security-field extraction, cgroup/LSM/host-credential/quota inspectors, resource-limit proof, verifier integration, lease/mount adapter, concrete `SandboxLauncher`/`SandboxSession`, or real-container adversarial tests. Focused tests are authored; Maven and GitHub Actions have not been run or verified. Provider execution remains disabled.
+
+**Next:** add a strict, bounded Podman inspect JSON parser with an explicit supported schema and malformed/duplicate-field rejection. Keep effective resource and host-isolation claims unavailable until separate inspectors prove them.

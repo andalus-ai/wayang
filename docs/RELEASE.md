@@ -65,6 +65,7 @@ carried. Vault, cloud (`aws.`, `gcp.`, `azure.`) and `file.` secret names are no
 ### The HTTP service
 
 ```
+GET|POST /approve                      a signed approval link from an email (GET shows a confirm page, POST answers once); no API key, the signature is the credential (docs/TRIGGERS.md)
 GET  /healthz   GET /readyz            probes, no auth (readyz: 503 while a required secret is missing; counts only)
 GET  /v1/openapi.json                  the OpenAPI 3.0 description of this release (needs the API key): its own process and agent ids as enums, file and webhook routes only if it serves them; a test fails when a documented route stops existing
 GET  /v1/release                       project, processes + versions, agents, bundle hash, missing secret names, and the release identity (target, Wayang version, components, connectors, component/artifact lock digests) for an inventory such as the Console's
