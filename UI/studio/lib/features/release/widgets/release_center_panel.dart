@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wds/wds.dart';
 
+import 'package:wayang_studio/features/api/wem_error_presentation.dart';
 import '../models/release_form.dart';
 import '../models/release_plan.dart';
 import '../services/release_helper.dart';
@@ -23,6 +24,7 @@ class ReleaseCenterPanel extends StatelessWidget {
     required this.busy,
     required this.plan,
     required this.error,
+    this.failure,
     required this.baseUrl,
   });
 
@@ -36,6 +38,10 @@ class ReleaseCenterPanel extends StatelessWidget {
   final bool downloading;
   final bool busy;
   final ReleasePlan? plan;
+  /// Structured failure from the release-plan preview request, when available.
+  /// This is deliberately separate from deployment errors and does not imply
+  /// that a deployment operation has run.
+  final WemErrorPresentation? failure;
   final String? error;
   final String baseUrl;
 
@@ -238,10 +244,9 @@ class ReleaseCenterPanel extends StatelessWidget {
                 ),
               ],
             ),
-            if (error != null) ...[
+            if (error != null || failure != null) ...[
               const SizedBox(height: 12),
-              _inlineMessage(
-                  context, error!, Icons.error_outline, colors.error),
+              _previewFailure(context),
             ],
             if (plan != null) ...[
               const SizedBox(height: 22),
@@ -528,6 +533,63 @@ class ReleaseCenterPanel extends StatelessWidget {
     );
   }
 
+  /// Keeps plan-generation failures visibly separate from deployment status.
+  /// Retryability is informational only; this panel does not initiate retries.
+  Widget _previewFailure(BuildContext context) {
+    final structured = failure;
+    if (structured == null) {
+      return _inlineMessage(
+          context, error ?? 'Release preview could not be generated.',
+          Icons.error_outline, Theme.of(context).colorScheme.error);
+    }
+
+    final colors = Theme.of(context).colorScheme;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: colors.errorContainer.withValues(alpha: 0.35),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: colors.error.withValues(alpha: 0.35)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.error_outline, size: 18, color: colors.error),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text('Release preview failed',
+                    style: TextStyle(
+                        color: colors.error, fontWeight: FontWeight.w700)),
+              ),
+              if (structured.severity != null)
+                Text(structured.severity!.toUpperCase(),
+                    style: Theme.of(context).textTheme.labelSmall),
+            ],
+          ),
+          const SizedBox(height: 6),
+          SelectableText(structured.displayMessage),
+          for (final field in structured.fieldErrors)
+            Padding(
+              padding: const EdgeInsets.only(top: 5),
+              child: Text('${field.field}: ${field.message}',
+                  style: Theme.of(context).textTheme.bodySmall),
+            ),
+          if (structured.retryable != null) ...[
+            const SizedBox(height: 6),
+            Text(
+              structured.retryable!
+                  ? 'The server marks this operation as retryable.'
+                  : 'The server marks this operation as non-retryable.',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
   Widget _inlineMessage(
       BuildContext context, String message, IconData icon, Color color) {
     return Container(
