@@ -44,10 +44,24 @@ bool shouldShowStudioNavigationEntry({
 
 /// The compact bottom bar keeps the overview, the mode's primary destination,
 /// and the three common operational destinations.
-List<String> compactNavigationKeys(StudioMode mode) => [
-      'dashboard',
-      mode.startKey ?? 'bpmn',
-      'runs',
-      'tasks',
-      'settings',
-    ];
+List<String> compactNavigationKeys(
+  StudioMode mode, {
+  String? activeKey,
+  Iterable<String>? availableKeys,
+}) {
+  final available = availableKeys == null ? null : availableKeys.toSet();
+  final activeIsAvailable =
+      activeKey != null && (available == null || available.contains(activeKey));
+  final primaryKey = activeIsAvailable ? activeKey! : (mode.startKey ?? 'bpmn');
+  final keys = <String>[
+    'dashboard',
+    primaryKey,
+    'runs',
+    'tasks',
+    'settings',
+  ];
+  // A destination opened from "All sections" must remain represented in the
+  // compact bar. Replace the mode's default primary destination rather than
+  // adding a sixth item or showing a misleading dashboard selection.
+  return keys.toSet().toList();
+}
