@@ -1110,3 +1110,11 @@ Flutter analyzer/tests and GitHub Actions are not claimed as passing by this inc
 - Migrated Gmail, Google Calendar and Google Sheets metadata assertions to the shared contract; provider-specific expected values remain authored and reviewed in the connector tests rather than inferred by the test kit.
 - Kept payload, request mapping, legacy workflow behavior and authorization-policy tests in their existing focused suites; descriptor metadata assertions do not replace those tests.
 - GitHub Actions verification is pending; no Maven or CI pass is claimed.
+
+
+### Operation connector test-kit self-tests — 2026-12-22
+
+- Added dedicated JUnit tests for descriptor parity, descriptor metadata expectations, defensive scope copying, pinned dispatch probes, and fail-before-I/O behavior.
+- Covered missing, extra, duplicate and null descriptors; invalid or empty inputs; metadata mismatches across access, scopes, idempotency and side-effect classification; incorrect request count/method/route; and unsupported operation versions.
+- Added the JUnit Jupiter test engine in test scope for the test-kit module; the public helper's JUnit API dependency remains available to downstream test consumers.
+- Maven and GitHub Actions have not yet been run or verified for this increment.
