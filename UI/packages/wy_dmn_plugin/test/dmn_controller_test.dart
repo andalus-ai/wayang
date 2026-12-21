@@ -173,6 +173,21 @@ void main() {
     expect(c.state.table!.rules.length, 2);
   });
 
+  test('initial load does not overwrite a newer seeded editor buffer', () async {
+    final repository = _DelayedLoadDmnRepository();
+    final controller = DmnController(repository, 't');
+    await repository.loadStarted.future;
+
+    controller.seed(_table().copyWith(name: 'Newer editor buffer'));
+    repository.loadCompletion.complete(_table().copyWith(name: 'Stale server load'));
+    await Future<void>.delayed(Duration.zero);
+
+    expect(controller.state.table!.name, 'Newer editor buffer');
+    expect(controller.state.loading, isFalse);
+    expect(controller.state.error, isNull);
+    expect(controller.state.dirty, isFalse);
+  });
+
   test('save completion does not overwrite edits made while saving', () async {
     final repository = _DelayedSaveDmnRepository();
     final controller = DmnController(repository, '');
@@ -254,5 +269,17 @@ class _DelayedPublishDmnRepository extends FakeDmnRepository {
   Future<int> publishTable(String id) {
     publishStarted = true;
     return publishCompletion.future;
+  }
+}
+
+class _DelayedLoadDmnRepository extends FakeDmnRepository {
+  final Completer<void> loadStarted = Completer<void>();
+  final Completer<DmnDecisionTable> loadCompletion =
+      Completer<DmnDecisionTable>();
+
+  @override
+  Future<DmnDecisionTable> loadTable(String id) {
+    if (!loadStarted.isCompleted) loadStarted.complete();
+    return loadCompletion.future;
   }
 }
