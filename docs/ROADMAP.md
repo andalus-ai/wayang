@@ -165,7 +165,7 @@ Define a versioned Wayang Plugin Package (WPP) with, at minimum:
 
 Manifest declarations are claims to validate, not authority to execute. The runtime must verify signatures, compatibility, dependency resolution, and policy before activation.
 
-### 5.5 Local registry and lifecycle
+### 5.4.1 Current Core package-validator integration status\n\nThe [Core Plugin Package Ingestion Boundary Audit](architecture/CORE-PLUGIN-PACKAGE-INGESTION-BOUNDARY-AUDIT.md) confirms that Wayang runtime does not yet consume the Core archive validator. `PluginManifestValidator` checks metadata/component consistency and `PluginRegistry` resolves already-constructed metadata packages; neither validates, stores, installs or activates an archive. `WayangExtension`/`ServiceLoader` remains startup classpath discovery. Do not claim third-party archive ingestion or build an adapter until a host-owned staging, trust, digest, install and activation lifecycle is specified. This is a source audit only; no runtime integration is implemented by this increment.\n\n### 5.5 Local registry and lifecycle
 
 The local plugin manager should support discovery, validation, signature verification, dependency resolution, install, activation, health, deactivation, draining, upgrade, rollback, and uninstall.
 
