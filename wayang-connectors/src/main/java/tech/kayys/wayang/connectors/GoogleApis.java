@@ -7,9 +7,11 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 import tech.kayys.wayang.runtime.ServiceHandler;
+import tech.kayys.wayang.runtime.ToolOperationDescriptor;
 
 /**
  * Google Calendar and Sheets with an OAuth2 connection ({@code accessToken: ${secret:oauth.CONNECTION}}, see EMAIL.md; request
@@ -36,7 +38,74 @@ public final class GoogleApis {
     private GoogleApis() {
     }
 
-    public static final class Calendar implements ServiceHandler.Connector {
+    private static Map<String, Object> schema(List<String> required, Map<String, Object> properties) {
+        Map<String, Object> schema = new LinkedHashMap<>();
+        schema.put("type", "object");
+        schema.put("properties", properties);
+        schema.put("additionalProperties", false);
+        if (!required.isEmpty()) schema.put("required", List.copyOf(required));
+        return schema;
+    }
+
+    private static Map<String, Object> objectOutput() {
+        return Map.of("type", "object", "additionalProperties", true);
+    }
+
+    /** Built-in, versioned Calendar and Sheets operations exposed to the agent-tool catalog. */
+    public static List<ToolOperationDescriptor> toolOperations() {
+        String calendarRead = "https://www.googleapis.com/auth/calendar.readonly";
+        String calendarEvents = "https://www.googleapis.com/auth/calendar.events";
+        String sheetsScope = "https://www.googleapis.com/auth/spreadsheets";
+        Map<String, Object> calendarId = Map.of("type", "string", "maxLength", 200);
+        Map<String, Object> time = Map.of("type", "string", "format", "date-time");
+        Map<String, Object> eventId = Map.of("type", "string", "pattern", "^[a-v0-9]{5,1024}$");
+        Map<String, Object> spreadsheetId = Map.of("type", "string", "pattern", "^[A-Za-z0-9_-]{20,100}$");
+        Map<String, Object> range = Map.of("type", "string", "maxLength", 100);
+        Map<String, Object> output = objectOutput();
+        return List.of(
+                new ToolOperationDescriptor("gcal", "list", "1.0.0", "List calendar events",
+                        "List events in an allowed Google Calendar.", schema(List.of(), Map.of(
+                                "calendarId", calendarId, "timeMin", time, "timeMax", time,
+                                "q", Map.of("type", "string", "maxLength", 200),
+                                "limit", Map.of("type", "integer", "minimum", 1, "maximum", 50))),
+                        output, ToolOperationDescriptor.Access.READ, Set.of(calendarRead), true,
+                        ToolOperationDescriptor.SideEffect.NONE, "built-in"),
+                new ToolOperationDescriptor("gcal", "create", "1.0.0", "Create calendar event",
+                        "Create an event in an allowed Google Calendar.", schema(List.of("summary", "start", "end"), Map.of(
+                                "calendarId", calendarId,
+                                "summary", Map.of("type", "string", "minLength", 1, "maxLength", 1024),
+                                "start", Map.of("type", "string", "maxLength", 64),
+                                "end", Map.of("type", "string", "maxLength", 64),
+                                "description", Map.of("type", "string", "maxLength", 8000),
+                                "location", Map.of("type", "string", "maxLength", 500),
+                                "attendees", Map.of("type", "array", "maxItems", 50, "items", Map.of("type", "string", "format", "email")),
+                                "timeZone", Map.of("type", "string", "maxLength", 64))),
+                        output, ToolOperationDescriptor.Access.WRITE, Set.of(calendarEvents), false,
+                        ToolOperationDescriptor.SideEffect.EXTERNAL, "built-in"),
+                new ToolOperationDescriptor("gcal", "delete", "1.0.0", "Delete calendar event",
+                        "Delete an event from an allowed Google Calendar.", schema(List.of("eventId"), Map.of(
+                                "calendarId", calendarId, "eventId", eventId)),
+                        output, ToolOperationDescriptor.Access.DELETE, Set.of(calendarEvents), true,
+                        ToolOperationDescriptor.SideEffect.DESTRUCTIVE, "built-in"),
+                new ToolOperationDescriptor("gsheets", "read", "1.0.0", "Read spreadsheet range",
+                        "Read values from an allowed Google spreadsheet range.", schema(List.of("spreadsheetId", "range"), Map.of(
+                                "spreadsheetId", spreadsheetId, "range", range)),
+                        output, ToolOperationDescriptor.Access.READ, Set.of(sheetsScope), true,
+                        ToolOperationDescriptor.SideEffect.NONE, "built-in"),
+                new ToolOperationDescriptor("gsheets", "append", "1.0.0", "Append spreadsheet rows",
+                        "Append RAW values to an allowed Google spreadsheet range.", schema(List.of("spreadsheetId", "range", "values"), Map.of(
+                                "spreadsheetId", spreadsheetId, "range", range,
+                                "values", Map.of("type", "array", "minItems", 1, "items",
+                                        Map.of("type", "array", "items", Map.of())))),
+                        output, ToolOperationDescriptor.Access.WRITE, Set.of(sheetsScope), false,
+                        ToolOperationDescriptor.SideEffect.EXTERNAL, "built-in"));
+    }
+
+    public static final class Calendar implements ServiceHandler.OperationConnector {
+        private static final String VERSION = "1.0.0";
+        private static final Set<ServiceHandler.OperationKey> OPERATIONS = Set.of(new ServiceHandler.OperationKey("list", VERSION),
+                new ServiceHandler.OperationKey("create", VERSION),
+                new ServiceHandler.OperationKey("delete", VERSION));
         private static final String BASE = "https://www.googleapis.com/calendar/v3";
         private final HttpConnector http;
 
@@ -51,14 +120,31 @@ public final class GoogleApis {
 
         @Override
         public Map<String, Object> call(Map<String, Object> config, Map<String, Object> inputs) throws Exception {
+            String operation = config.get("operation") instanceof String value ? value : "";
+            return execute(config, inputs, operation);
+        }
+
+        @Override
+        public Set<ServiceHandler.OperationKey> operations() { return OPERATIONS; }
+
+        @Override
+        public Map<String, Object> callOperation(String operationId, String operationVersion,
+                Map<String, Object> config, Map<String, Object> inputs) throws Exception {
+            if (!supportsOperation(operationId, operationVersion)) {
+                throw new ServiceHandler.ConnectorException("Unsupported Google Calendar operation/version", false);
+            }
+            return execute(config, inputs, operationId);
+        }
+
+        private Map<String, Object> execute(Map<String, Object> config, Map<String, Object> inputs,
+                String operation) throws Exception {
             Map<String, String> h = Map.of("Authorization", "Bearer " + Rest.secret(config, "accessToken", "gcal", 10));
             String cal = inputs.get("calendarId") == null ? "primary" : Rest.segment(inputs.get("calendarId"), CAL, "calendarId");
             if (config.get("allowedCalendars") != null) {
                 Rest.allowed(config.get("allowedCalendars"), cal, "calendar");
             }
             String path = Rest.base(config, BASE) + "/calendars/" + java.net.URLEncoder.encode(cal, java.nio.charset.StandardCharsets.UTF_8) + "/events";
-            String op = config.get("operation") instanceof String o ? o : "";
-            switch (op) {
+            switch (operation) {
                 case "list" -> {
                     Map<String, Object> q = new LinkedHashMap<>();
                     q.put("singleEvents", "true");
@@ -162,7 +248,10 @@ public final class GoogleApis {
         }
     }
 
-    public static final class Sheets implements ServiceHandler.Connector {
+    public static final class Sheets implements ServiceHandler.OperationConnector {
+        private static final String VERSION = "1.0.0";
+        private static final Set<ServiceHandler.OperationKey> OPERATIONS = Set.of(new ServiceHandler.OperationKey("read", VERSION),
+                new ServiceHandler.OperationKey("append", VERSION));
         private static final String BASE = "https://sheets.googleapis.com/v4";
         private final HttpConnector http;
 
@@ -177,14 +266,31 @@ public final class GoogleApis {
 
         @Override
         public Map<String, Object> call(Map<String, Object> config, Map<String, Object> inputs) throws Exception {
+            String operation = config.get("operation") instanceof String value ? value : "";
+            return execute(config, inputs, operation);
+        }
+
+        @Override
+        public Set<ServiceHandler.OperationKey> operations() { return OPERATIONS; }
+
+        @Override
+        public Map<String, Object> callOperation(String operationId, String operationVersion,
+                Map<String, Object> config, Map<String, Object> inputs) throws Exception {
+            if (!supportsOperation(operationId, operationVersion)) {
+                throw new ServiceHandler.ConnectorException("Unsupported Google Sheets operation/version", false);
+            }
+            return execute(config, inputs, operationId);
+        }
+
+        private Map<String, Object> execute(Map<String, Object> config, Map<String, Object> inputs,
+                String operation) throws Exception {
             Map<String, String> h = Map.of("Authorization", "Bearer " + Rest.secret(config, "accessToken", "gsheets", 10));
             String id = Rest.segment(inputs.get("spreadsheetId"), SHEET, "spreadsheetId");
             Rest.allowed(config.get("allowedSpreadsheets"), id, "spreadsheet");
             String range = Rest.segment(inputs.get("range"), RANGE, "range");
             String url = Rest.base(config, BASE) + "/spreadsheets/" + id + "/values/"
                     + java.net.URLEncoder.encode(range, java.nio.charset.StandardCharsets.UTF_8).replace("+", "%20");
-            String op = config.get("operation") instanceof String o ? o : "";
-            switch (op) {
+            switch (operation) {
                 case "read" -> {
                     Map<String, Object> r = Rest.call(http, url, "GET", h, Map.of("majorDimension", "ROWS"), null);
                     List<?> values = r.get("values") instanceof List<?> l ? l : List.of();

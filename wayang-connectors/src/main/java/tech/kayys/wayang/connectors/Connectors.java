@@ -60,7 +60,7 @@ public final class Connectors {
 
     /** Built-in versioned operation descriptors exposed by connector implementations. */
     public static java.util.List<tech.kayys.wayang.runtime.ToolOperationDescriptor> toolOperations() {
-        return Gmail.toolOperations();
+        return java.util.stream.Stream.concat(Gmail.toolOperations().stream(), GoogleApis.toolOperations().stream()).toList();
     }
 
     /** The tool types for the registered connectors: built-in metadata plus what the extensions contribute (see {@link tech.kayys.wayang.runtime.ToolCatalog}). */
