@@ -72,7 +72,7 @@ class DmnScreen extends ConsumerWidget {
                                   .table
                                   ?.name ??
                               'this table';
-                          if (!await _confirmDiscardEdits(
+                          if (!await confirmDmnEditorDiscardEdits(
                             context,
                             what: 'decision table "$name"',
                             save: () => ref
@@ -285,39 +285,6 @@ class DmnScreen extends ConsumerWidget {
   }
 }
 
-
-Future<bool> _confirmDiscardEdits(
-  BuildContext context, {
-  required String what,
-  required Future<void> Function() save,
-}) async {
-  final choice = await showDialog<String>(
-    context: context,
-    builder: (dialogContext) => AlertDialog(
-      title: const Text('Unsaved changes'),
-      content: Text('Save changes to $what before switching?'),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(dialogContext, 'cancel'),
-          child: const Text('Cancel'),
-        ),
-        TextButton(
-          onPressed: () => Navigator.pop(dialogContext, 'discard'),
-          child: const Text('Discard'),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.pop(dialogContext, 'save'),
-          child: const Text('Save'),
-        ),
-      ],
-    ),
-  );
-  if (choice == 'save') {
-    await save();
-    return true;
-  }
-  return choice == 'discard';
-}
 
 Future<bool> _confirmDeleteDraft(
   BuildContext context, {
