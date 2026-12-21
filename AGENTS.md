@@ -8,7 +8,7 @@ These instructions apply to the entire `andalus-ai/wayang` repository. Keep this
 2. Inspect the owning module, tests, Maven POMs, contracts and existing documentation before editing.
 3. Preserve existing class/method structure and public contracts unless a change is explicitly required; explain additions, removals, moves and compatibility impacts.
 4. Make the smallest coherent change. Reuse existing abstractions and compatibility seams; do not introduce duplicate modules, APIs, dependency graphs or execution engines.
-5. Add or update tests for behavior, compatibility, security and failure paths.
+5. Add or update tests for behavior, compatibility, security and failure paths. Studio shell changes must include real `AppShell` widget coverage at compact, medium and desktop widths; keyboard shortcuts must be tested through the focused shell rather than only through shortcut-policy helpers.
 6. Update the authoritative documentation for every changed contract or supported behavior.
 7. Report exact verification commands and outcomes. Never describe an unrun build/test as passing or a planned feature as implemented.
 
