@@ -1048,3 +1048,14 @@ Flutter analyzer/tests and GitHub Actions are not claimed as passing by this inc
 - Added mounted widget tests for structured preview failure and distinct archive-generation failure.
 
 **Remaining:** verify the Flutter analyzer and test suite in CI, add coverage for successful archive saving and project/form state transitions, and verify save behavior on each supported platform. This workflow generates and saves an archive; it does not deploy or activate the application.
+
+### Offline release package staged-input hardening — 2026-12-21
+
+- [x] Change `ReleaseOfflinePackageInstaller.install` to open the supplied package as a no-follow stream and copy it once into a unique temporary directory beside the destination.
+- [x] Enforce a 2 GiB + 128 MiB compressed-input limit while copying; the copied bytes become the artifact of record.
+- [x] Verify and extract only the staged copy; stop reopening the caller-controlled source path between verification and extraction.
+- [x] Clean both package-input and extraction staging directories through try-with-resources on success and failure; retain atomic destination publication.
+- [x] Add regression tests for no-follow symbolic-link rejection and temporary staging cleanup.
+- [ ] Run focused Maven tests and repository CI before marking the implementation verified.
+
+**Security boundary:** the copy may reflect source bytes from different moments if another process mutates the source during copying. The staged result is independently verified and then used consistently for extraction. Temporary-directory isolation assumes untrusted writers do not share the service OS identity. The direct `ReleaseOfflinePackageVerifier.verify(Path, ...)` API remains an in-place verifier, not a snapshot API.
