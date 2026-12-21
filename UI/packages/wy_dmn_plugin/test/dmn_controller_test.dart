@@ -192,6 +192,7 @@ void main() {
     expect(controller.state.dirty, isTrue);
     expect(controller.state.saving, isFalse);
   });
+
   test('validation result is ignored after the draft changes', () async {
     final completion = Completer<ValidationReport>();
     final repository = FakeDmnRepository(
