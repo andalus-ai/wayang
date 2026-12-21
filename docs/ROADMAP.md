@@ -1101,3 +1101,9 @@ Flutter analyzer/tests and GitHub Actions are not claimed as passing by this inc
 - Added extension-author documentation covering Maven coordinates, descriptor parity, pinned dispatch, conflicting selectors, request probes, multi-request operations, fail-before-I/O behavior and required provider-specific companion assertions.
 - The artifact is available in the reactor; remote Maven publication is not implemented by this change.
 - GitHub Actions verification has not yet completed; no Maven or CI pass is claimed.
+
+### WPF-004H3F1 — cgroup v2 resource-value parsers
+
+**Implemented as source and test coverage (execution not verified):** strict parsers for `cpu.max`, `memory.max` and `pids.max`. Unlimited values remain explicitly unlimited; finite CPU quota is converted to milli-CPUs with conservative rounding. Invalid formats, non-positive values and overflow are rejected.
+
+**Still open:** trusted cgroup mount and process-path resolution; host-side reads tied to the launched container PID/identity; effective resource observation; CPU/memory/PID/fd/storage evidence integration; concrete Podman launcher and real Linux adversarial verification. These parsers are not an isolation inspector and do not enable provider execution.

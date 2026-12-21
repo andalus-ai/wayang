@@ -69,3 +69,15 @@ These are contract-level checks, not proof that Podman actually applied the valu
 `PodmanInspectParser` parses the bounded raw output of `PodmanInspectClient` into an immutable, typed projection of container identity, image metadata, state, selected host configuration and mount records. It uses Jackson duplicate-field detection and parser constraints (nesting depth, string length and numeric length), applies an additional 4 MiB document limit, and requires exactly one container in the inspect array. Required sections and the container ID are validated; projected booleans, integers, strings and string arrays are type-checked; malformed mount entries, trailing JSON, multiple containers and duplicate fields fail closed. Unknown non-projected Podman metadata is ignored to tolerate compatible Podman additions.
 
 **Security boundary:** parsed `HostConfig` fields are configuration values, not proof of effective kernel enforcement. The parser does not inspect cgroups, LSM state, credentials, quota, effective mounts or runtime namespace state, and it does not construct `RuntimeObservation` or `IsolationAttestation`. The next adapter must combine this projection with independent runtime inspectors and must preserve missing values as missing—not fill them from launch policy. Provider execution remains disabled.
+
+## WPF-004H3F1 — strict cgroup v2 resource-value parsers
+
+`CgroupV2ResourceParser` adds pure, bounded-format parsing for the three primary cgroup v2 resource control files:
+
+- `cpu.max`: requires exactly quota and period fields; supports the literal `max` quota as explicitly unlimited; converts finite quota/period into milli-CPUs with conservative rounding up.
+- `memory.max`: accepts one positive unsigned byte value or the literal `max`.
+- `pids.max`: accepts one positive unsigned process-count value or the literal `max`.
+
+The immutable `Limit` result keeps unlimited distinct from finite numeric ceilings. Malformed field counts, unexpected whitespace, zero/negative values, non-decimal values and integer overflow are rejected. The parser does not read files, resolve a process cgroup, inspect mount topology, or establish provenance. It therefore cannot prove that a value belongs to the target container and cannot produce `RuntimeObservation` or `IsolationAttestation`.
+
+**Not implemented by H3F1:** safe cgroup-v2 mount discovery, parsing `/proc/<pid>/cgroup` and `mountinfo`, resolving the target process's cgroup beneath a trusted mount root, checking PID/container identity, reading effective values from the host, checking cgroup delegation, or integrating resource evidence with the runtime verifier. These remain separate host-inspector work. Provider execution remains disabled.
