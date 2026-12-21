@@ -1005,7 +1005,8 @@ Flutter analyzer/tests and GitHub Actions are not claimed as passing by this inc
 - [x] Add an optional structured WEM failure input to the release-center preview panel while preserving its legacy string error input.
 - [x] Present preview failures with a distinct heading, safe message, severity, field diagnostics and trace/correlation reference.
 - [x] Treat retryability as advisory metadata; the panel does not retry automatically.
-- [ ] Wire the release-plan request owner to convert `WayangApiException` into `WemErrorPresentation` and pass it to the panel.
+- [x] Verify `WayangRepository.planRelease` preserves structured publisher WEM metadata through the API/repository boundary.
+- [ ] Connect the release-plan request owner to convert `WayangApiException` into `WemErrorPresentation` and pass it to the panel.
 - [ ] Add a separate deployment operation model and failure surface only when the deployment workflow is integrated; do not reuse preview state for deployment outcomes.
 
 **Verification boundary:** this is a presentation seam only. The current tree audit did not identify an active controller using `ReleaseCenterPanel`, so no endpoint-to-widget propagation is claimed. No Flutter analyzer/test result is claimed for this increment.
