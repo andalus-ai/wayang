@@ -801,3 +801,11 @@ Preserve the audited boundaries:
 - Connector tests should reuse `OperationConnectorContract` with real valid inputs, a request-count probe, and expected HTTP method/path assertions. Metadata-only assertions are insufficient: each advertised operation must be exercised through `callOperation`.
 - Preserve legacy `call(config, inputs)` behavior for ordinary workflow nodes; operation conformance tests must not replace legacy compatibility tests.
 - For every descriptor, review required OAuth scopes, access classification, and side-effect classification against the actual endpoint behavior.
+
+
+### Bounded Podman inspection (WPF-004H3D)
+- Invoke Podman only with a fixed argument vector and an absolute, host-configured executable; never invoke a shell or accept inspect flags/container IDs from worker protocol data.
+- Clear the inherited process environment. Pass only explicitly configured rootless-runtime path variables (`HOME`, `XDG_RUNTIME_DIR`, `TMPDIR`); do not forward credentials, tokens, proxy settings, arbitrary PATH values or caller-controlled environment maps.
+- Bound inspection wall time, stdout and stderr independently. Drain both streams concurrently, retain only bounded stdout, discard stderr content, and terminate the process tree on timeout or unsafe stream behavior.
+- Treat inspect output as untrusted bytes. Do not deserialize it into `RuntimeObservation` or `IsolationAttestation` until a strict parser rejects duplicate/unknown or malformed security-relevant fields and independent cgroup/LSM/credential/quota inspectors establish effective controls.
+- The inspection client is not a launcher and does not authorize provider execution. Keep the execution gate closed until parser, effective-state inspectors, lease/mount integration, session lifecycle and real-container adversarial tests are complete.
