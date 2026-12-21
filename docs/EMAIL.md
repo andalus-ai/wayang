@@ -81,7 +81,6 @@ The built-in Gmail agent connector exposes three exact operation identities at v
 - Bound agent calls dispatch the operation id/version out-of-band. Authored `operation` config cannot switch a bound call to another Gmail action.
 - Ordinary workflow connector nodes keep their existing `operation` config behavior for compatibility.
 
-Calendar and Sheets remain on the legacy connector interface until their operations have matching versioned descriptors, exact dispatch implementations and conformance tests.
 
 
 ## Google Calendar and Sheets agent operations
