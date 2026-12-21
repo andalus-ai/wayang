@@ -347,8 +347,13 @@ class TemplateServiceTest {
         }
         assertThrows(ApiException.class, () -> templates.instantiate(acme, "assistant-email", Map.of("senders", "a@b.co", "approvalTo", "1", "approvalChat", "sms"), false));
         assertThrows(ApiException.class, () -> templates.instantiate(acme, "assistant-email", Map.of("senders", "a@b.co", "approvalTo", "1", "approval", "auto"), false));
-        var link = assertThrows(ApiException.class, () -> templates.instantiate(acme, "assistant-email", Map.of("senders", "a@b.co", "approvalTo", "1", "approval", "link"), false));
-        assertTrue(link.getMessage().contains("not available yet"), link.getMessage());
+        // the two ways do not mix: link takes approvalEmail, chat takes approvalChat and approvalTo
+        assertThrows(ApiException.class, () -> templates.instantiate(acme, "assistant-email", Map.of("senders", "a@b.co", "approvalTo", "1", "approval", "link"), false));
+        assertThrows(ApiException.class, () -> templates.instantiate(acme, "assistant-email", Map.of("senders", "a@b.co", "approval", "link"), false), "link needs approvalEmail");
+        assertThrows(ApiException.class, () -> templates.instantiate(acme, "assistant-email", Map.of("senders", "a@b.co", "approvalTo", "1", "approvalEmail", "me@b.co"), false));
+        for (String bad : List.of("", "me", "me@", "a@b.co", "A@B.CO", "me@b.co, x@y.co")) {
+            assertThrows(ApiException.class, () -> templates.instantiate(acme, "assistant-email", Map.of("senders", "a@b.co", "approval", "link", "approvalEmail", bad), false), bad);
+        }
     }
 
     @Test
@@ -465,6 +470,64 @@ class TemplateServiceTest {
         api2.completeTask(acme, second.waiting().get(0).token(), Map.of("approved", false));
         assertEquals(3, sent.size(), "refused: only the question went out, nothing more");
         assertEquals(RunStatus.COMPLETED, api2.getRun(acme, second.id()).status());
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void theEmailAssistantCanAskByASignedLinkInAnEmailInstead() throws Exception {
+        var r = templates.instantiate(acme, "assistant-email", Map.of("senders", "boss@example.com", "approval", "link", "approvalEmail", "Me@Example.com"), false);
+        assertTrue(r.ok(), r.problems().toString());
+        var all = triggers.list(acme);
+        assertEquals(1, all.size(), "no chat trigger: the decision comes back through the link");
+        assertEquals("email-inbox", all.get(0).id());
+        assertEquals(Boolean.TRUE, all.get(0).config().get("approvalLinks"));
+        assertNull(all.get(0).config().get("approvals"));
+        assertTrue(r.missingSecrets().containsAll(List.of("APPROVAL_LINK_SECRET", "APPROVAL_BASE_URL")), r.missingSecrets().toString());
+        var rel = new ReleaseService(ws, api, "0.0.1").release(acme, r.project(), Map.of());
+        assertTrue(rel.plan().connectors().contains("gmail"), rel.plan().connectors().toString());
+        assertTrue(rel.plan().requiredSecrets().containsAll(List.of("APPROVAL_LINK_SECRET", "APPROVAL_BASE_URL")), rel.plan().requiredSecrets().toString());
+        assertFalse(rel.plan().connectors().contains("telegram"));
+        // the run: the draft is mailed to the owner with two links; only the owner's answer sends the reply
+        String secret = "k".repeat(40);
+        List<Map<String, Object>> mail = new java.util.ArrayList<>();
+        var real = tech.kayys.wayang.embed.ApprovalLinks.connector(clock);
+        var connectors = Map.<String, tech.kayys.wayang.runtime.ServiceHandler.Connector>of(
+                "approval-link", in -> real.call(Map.of("secret", secret, "baseUrl", "https://assistant.example.com", "ttlMinutes", 60), in),
+                "gmail", in -> {
+                    mail.add(in);
+                    return Map.of("messageId", "m" + mail.size());
+                });
+        var eng = new ReferenceRunEngine(store, waits, connectors, (spec, in) -> Map.of("output", "Thanks, Friday works."), bus, clock);
+        var api2 = new WayangApi(store, projects, eng, waits, bus, clock);
+        String key = tech.kayys.wayang.embed.ApprovalLinks.newKey();
+        Map<String, Object> event = Map.of("from", "boss@example.com", "subject", "Meeting?", "threadId", "t1", "rfcMessageId", "<abc@mail.example.com>", "body", "hi");
+        var run = api2.startRun(acme, "personal-assistant", null, Map.of("event", event, "trigger", "email-inbox", "approvalKey", key));
+        assertEquals(RunStatus.WAITING, run.status(), String.valueOf(run.error()));
+        assertEquals(1, mail.size(), "one mail, to the owner, before anything is decided");
+        assertEquals("me@example.com", mail.get(0).get("to"));
+        String text = String.valueOf(mail.get(0).get("text"));
+        assertTrue(text.contains("Thanks, Friday works.") && text.contains("boss@example.com"), text);
+        var m = java.util.regex.Pattern.compile("(https://assistant\\.example\\.com/approve\\?\\S+)").matcher(text);
+        assertTrue(m.find(), text);
+        Map<String, String> q = new java.util.HashMap<>();
+        for (String kv : m.group(1).substring(m.group(1).indexOf('?') + 1).split("&")) {
+            q.put(kv.substring(0, kv.indexOf('=')), kv.substring(kv.indexOf('=') + 1));
+        }
+        var verdict = tech.kayys.wayang.embed.ApprovalLinks.verify(secret, q, clock.instant()).orElseThrow();
+        assertEquals(key, verdict.key(), "the link names this run's key, never its id");
+        assertFalse(text.contains(run.id()), "and nothing about the run itself");
+        api2.completeTask(acme, run.waiting().get(0).token(), Map.of("approved", true));
+        assertEquals(2, mail.size(), "approved: the reply goes out");
+        assertEquals("boss@example.com", mail.get(1).get("to"));
+        assertEquals("Re: Meeting?", mail.get(1).get("subject"));
+        assertEquals("t1", mail.get(1).get("threadId"));
+    }
+
+    @Test
+    void theEmailAssistantByLinkRefusesTheOwnersAddressAmongTheSenders() {
+        var e = assertThrows(ApiException.class, () -> templates.instantiate(acme, "assistant-email",
+                Map.of("senders", "boss@example.com, me@example.com", "approval", "link", "approvalEmail", "me@example.com"), false));
+        assertTrue(e.getMessage().contains("must not be one of senders"), e.getMessage());
     }
 
     @Test

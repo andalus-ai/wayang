@@ -205,14 +205,15 @@ made somewhere else, and you choose where with `approval`:
 | `approval` | How the owner decides | Trade-off | Status |
 |---|---|---|---|
 | `chat` (default) | The draft goes to **your own** Telegram, Slack or WhatsApp chat; a plain yes there sends the reply, a no drops it. | Needs a chat channel and its secrets; nothing to host publicly for Telegram (long poll). The decision is as trusted as that chat's allow-list. | built |
-| `link` | The draft is emailed to you with signed approve and reject links. | No chat app needed, but the release or server must be reachable from where you read mail, and links need signing, expiry, one-time use and a confirm page (mail scanners open links). | **not built yet**: the value is accepted and refused with a clear message |
+| `link` | The draft is emailed to `approvalEmail` with signed approve and reject links. | No chat app needed, but the **release** must be reachable from where you read mail (public https URL), and whoever can read that mailbox can approve. | built, **in releases only** (see below) |
 
-Parameters: `senders` (required, up to 10 addresses: only they can start a draft), `emailConnection` (OAuth connection id for Gmail, default `google`), `approval` (`chat`),
-`approvalChat` (`telegram`, `slack` or `whatsapp`; default `telegram`), `approvalTo` (required: your Telegram chat id, Slack channel id or WhatsApp number), `phoneNumberId`
-(WhatsApp only), `model`, `persona`, `memoryTurns` (default 0) and `name`. Secrets depend on `approvalChat`: `TELEGRAM_TOKEN`; `SLACK_BOT_TOKEN` + `SLACK_SIGNING_SECRET`; or
-`WHATSAPP_TOKEN` + `WHATSAPP_APP_SECRET` + `WHATSAPP_VERIFY_TOKEN`; plus the Gmail OAuth connection (see [EMAIL.md](EMAIL.md)).
+Parameters: `senders` (required, up to 10 addresses: only they can start a draft), `emailConnection` (OAuth connection id for Gmail, default `google`), `approval` (`chat` or `link`),
+with `approval: chat` `approvalChat` (`telegram`, `slack` or `whatsapp`; default `telegram`), `approvalTo` (required: your Telegram chat id, Slack channel id or WhatsApp number) and
+`phoneNumberId` (WhatsApp only); with `approval: link` `approvalEmail` (required, and not one of `senders`: the assistant would answer its own approval mail); and `model`, `persona`,
+`memoryTurns` (default 0) and `name`. The two ways do not mix: a parameter of the other way is refused. Secrets depend on `approvalChat`: `TELEGRAM_TOKEN`; `SLACK_BOT_TOKEN` + `SLACK_SIGNING_SECRET`; or
+`WHATSAPP_TOKEN` + `WHATSAPP_APP_SECRET` + `WHATSAPP_VERIFY_TOKEN`; with `approval: link` `APPROVAL_LINK_SECRET` and `APPROVAL_BASE_URL`; plus the Gmail OAuth connection (see [EMAIL.md](EMAIL.md)).
 
-It creates two triggers, both off until you switch them on:
+With `approval: chat` it creates two triggers, both off until you switch them on:
 
 * `email-inbox`, a Gmail poller (`allowedSenders`, `requireAuthenticated` on by default, a rate limit), which starts one run per mail.
 * `email-approver`, a trigger in your chat with `approvals: true` and **`approvalsFor: "email-inbox"`**. It answers the oldest waiting approval of the inbox trigger's runs and never
@@ -222,6 +223,27 @@ It creates two triggers, both off until you switch them on:
 The process is `received → draft → ask → approve (user task) → decision → send`. The `ask` message goes to a destination fixed when the assistant was made (a validated literal, never
 read from the mail), and the Gmail send only reaches the senders you listed (`allowedRecipients`), as a threaded reply. IMAP/SMTP are not offered by this template yet.
 
-Verified: template, trigger, validation and release logic with real code against scripted models and fake connectors (and a fake poller). Not verified against real Gmail, Telegram, Slack or WhatsApp.
+#### Approving by signed link (`approval: link`)
+
+Only the `email-inbox` trigger is created, with `approvalLinks: true`: each run gets its own random approval key (192 bits, a run variable `approvalKey`, never the run id). The process is
+`received → draft → link → ask → approve → decision → send`: the built-in connector `approval-link` turns the key into two URLs,
+`<APPROVAL_BASE_URL>/approve?k=<key>&d=yes|no&e=<expiry>&s=<signature>`, and a Gmail send mails them with the draft to `approvalEmail` (a literal chosen at creation, and the only
+address that node may send to).
+
+* **The signature** is an HMAC-SHA256 (key `APPROVAL_LINK_SECRET`, at least 32 characters) over the key, the decision and the expiry, so a link cannot be turned from no into yes or
+  given a longer life, and a link from one release means nothing to another. Links expire after 24 hours (`ttlMinutes` on the node, 1 to 10080).
+* **A GET never decides anything.** Mail scanners and link previews open links, so `GET /approve` shows the held draft and one button; the button POSTs the same signed values, and
+  only that POST answers the waiting approval. After it, nothing is waiting: the same link, or the other one of the pair, answers "already answered" (single use).
+* Anything wrong with a link (changed, expired, unknown) gets the same plain "not valid or expired" page. More than 30 such requests in a minute get a 429; a good link still works.
+  Pages are sent with `Cache-Control: no-store`, `Referrer-Policy: no-referrer`, a frame ban and a strict CSP, and the key lives in the query string, which the access log never records.
+* `/approve` needs no API key (the signature is the credential) and is served by every release host. `wayang doctor` fails when `APPROVAL_LINK_SECRET` is shorter than 32 characters or
+  `APPROVAL_BASE_URL` is not an https URL (http is accepted for `localhost` only, as a warning: the links then open only on that machine).
+* **Releases only.** The studio server does not serve `/approve` yet and does not register the connector, so running this project on the server fails at the `link` step with an unknown
+  connector instead of mailing links that cannot work. Use `approval: chat` there, or release the project.
+* **Trade-off.** Anyone who can read the owner's mailbox (or a forwarded copy) can approve until the link expires; the chat way is only as open as your chat account. Use the chat way
+  when the mailbox is shared.
+
+Verified: template, trigger, validation, link signing/verification, the `/approve` page over HTTP and release logic, with real code against scripted models, fake connectors and a fake poller. Not verified against real Gmail, Telegram, Slack or WhatsApp, nor in a browser or a mail client.
+
 
 `ratings: true` (Telegram poll triggers and Slack webhook triggers): thumbs presses on the bot's replies are recorded as feedback instead of starting runs; see [FEEDBACK.md](FEEDBACK.md).
