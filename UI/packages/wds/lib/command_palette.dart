@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:wy_core/theme/tokens.dart';
 
 /// A command offered by a host application to the WDS command palette.
@@ -118,14 +119,14 @@ class _WdsCommandPaletteState extends State<WdsCommandPalette> {
     if (event.logicalKey == LogicalKeyboardKey.arrowDown) {
       final nextIndex = currentIndex < 0
           ? 0
-          : (currentIndex + 1).clamp(0, enabledItems.length - 1);
+          : (currentIndex + 1).clamp(0, enabledItems.length - 1).toInt();
       setState(() => _selectedId = enabledItems[nextIndex].id);
       return KeyEventResult.handled;
     }
     if (event.logicalKey == LogicalKeyboardKey.arrowUp) {
       final nextIndex = currentIndex < 0
           ? enabledItems.length - 1
-          : (currentIndex - 1).clamp(0, enabledItems.length - 1);
+          : (currentIndex - 1).clamp(0, enabledItems.length - 1).toInt();
       setState(() => _selectedId = enabledItems[nextIndex].id);
       return KeyEventResult.handled;
     }
@@ -149,7 +150,8 @@ class _WdsCommandPaletteState extends State<WdsCommandPalette> {
         !enabledItems.any((item) => item.id == _selectedId)) {
       _selectedId = null;
     }
-    final selectedId = _selectedId ?? enabledItems.firstOrNull?.id;
+    final selectedId = _selectedId ??
+        (enabledItems.isEmpty ? null : enabledItems.first.id);
     final grouped = <String, List<WdsCommandItem>>{};
     for (final item in results) {
       grouped.putIfAbsent(item.group ?? '', () => []).add(item);
