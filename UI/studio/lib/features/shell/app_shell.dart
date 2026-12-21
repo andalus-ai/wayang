@@ -211,7 +211,10 @@ class AppShell extends ConsumerWidget {
             sidebarExpandedPreferenceKey, next ? 'true' : 'false'));
     ref.listen<Set<String>>(unsavedEditorsProvider,
         (_, next) => setBrowserCloseGuard(hasUnsaved(next)));
-    final goTo = [for (final n in navItems) GoToEntry(n.key, n.label, n.icon)];
+    final goTo = [
+      for (final n in navItems)
+        GoToEntry(n.key, n.label, n.icon, group: n.group),
+    ];
     void openGoTo() => showGoTo(context, ref, goTo);
 
     return CallbackShortcuts(
