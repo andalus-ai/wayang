@@ -65,7 +65,7 @@ void main() {
     expect(
       find.byWidgetPredicate((widget) =>
           widget is SelectableText &&
-          widget.data == 'Preview validation failed.\\nReference: trace-screen-preview'),
+          widget.data == 'Preview validation failed.\nReference: trace-screen-preview'),
       findsOneWidget,
     );
     expect(
