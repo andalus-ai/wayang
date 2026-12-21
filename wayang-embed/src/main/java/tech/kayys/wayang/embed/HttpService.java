@@ -334,7 +334,7 @@ public final class HttpService implements AutoCloseable {
             throw new Http(404, "Not found");
         }
         byte[] raw = ex.getRequestBody().readNBytes(4096);
-        ReleaseTriggers.Page page = triggers.approvalPage(m, query(ex), raw);
+        ApprovalEndpoint.Page page = triggers.approvalPage(m, query(ex), raw);
         byte[] b = page.html().getBytes(StandardCharsets.UTF_8);
         ApprovalPages.HEADERS.forEach((k, v) -> ex.getResponseHeaders().set(k, v));
         ex.sendResponseHeaders(page.status(), b.length);

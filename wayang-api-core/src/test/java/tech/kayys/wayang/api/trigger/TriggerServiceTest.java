@@ -788,6 +788,68 @@ class TriggerServiceTest {
     }
 
     @Test
+    void anApprovalLinkOnTheServerAnswersOnlyItsOwnTriggerOfItsOwnTenantAndOnlyAfterAPost() throws Exception {
+        publishProcess(admin);
+        String secret = "s".repeat(40);
+        secretValues.put(admin.tenantId() + "/APPROVAL_LINK_SECRET", secret);
+        List<Map<String, Object>> mail = new ArrayList<>();
+        Poller inbox = (c, cur) -> {
+            var out = List.copyOf(mail);
+            mail.clear();
+            return new Poller.Result(out, "m");
+        };
+        var t = service(Map.of("telegram", fake, "gmail", inbox));
+        t.create(admin, "mail", Trigger.Kind.POLL, "inbox", Map.of("source", "gmail", "approvalLinks", true));
+        t.create(admin, "side", Trigger.Kind.POLL, "inbox", Map.of("source", "telegram", "approvalLinks", true));
+        t.create(admin, "plain", Trigger.Kind.POLL, "inbox", Map.of("source", "telegram"));
+        mail.add(Map.of("from", "boss@example.com", "subject", "x"));
+        assertEquals(1, tickWith(t));
+        var run = api.listRuns(admin, "inbox", 10).get(0);
+        assertEquals(RunStatus.WAITING, run.status());
+        String key = (String) run.variables().get("approvalKey");
+        assertTrue(tech.kayys.wayang.embed.ApprovalLinks.validKey(key));
+        assertEquals(admin.tenantId() + "/mail", run.variables().get("approvalScope"));
+        String url = (String) tech.kayys.wayang.embed.ApprovalLinks.connector(clock)
+                .call(Map.of("secret", secret, "baseUrl", "https://wayang.example.com", "ttlMinutes", 60), Map.of("key", key, "scope", run.variables().get("approvalScope"))).get("approveUrl");
+        Map<String, String> q = new java.util.HashMap<>();
+        for (String kv : url.substring(url.indexOf('?') + 1).split("&")) {
+            q.put(kv.substring(0, kv.indexOf('=')), kv.substring(kv.indexOf('=') + 1));
+        }
+        byte[] form = q.entrySet().stream().map(e -> e.getKey() + "=" + e.getValue()).collect(java.util.stream.Collectors.joining("&")).getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        String tenant = admin.tenantId();
+        // a GET shows the held draft and a button; nothing is decided
+        var seen = t.approvalPage(tenant, "mail", "GET", q, null);
+        assertEquals(200, seen.status());
+        assertTrue(seen.html().contains("action=\"/approve/" + tenant + "/mail\""), seen.html());
+        assertEquals(RunStatus.WAITING, api.listRuns(admin, "inbox", 10).get(0).status());
+        // the same signed values at another trigger, another tenant, a trigger without links, or with no secret: a plain no
+        assertEquals(404, t.approvalPage(tenant, "side", "POST", Map.of(), form).status(), "signed for the mail trigger only");
+        assertEquals(404, t.approvalPage(tenant, "plain", "POST", Map.of(), form).status());
+        assertEquals(404, t.approvalPage(tenant, "nope", "POST", Map.of(), form).status());
+        assertEquals(404, t.approvalPage("other-tenant", "mail", "POST", Map.of(), form).status());
+        secretValues.remove(tenant + "/APPROVAL_LINK_SECRET");
+        assertEquals(404, t.approvalPage(tenant, "mail", "POST", Map.of(), form).status(), "no secret, no page");
+        secretValues.put(tenant + "/APPROVAL_LINK_SECRET", secret);
+        assertEquals(RunStatus.WAITING, api.listRuns(admin, "inbox", 10).get(0).status());
+        // the POST answers, once
+        var done = t.approvalPage(tenant, "mail", "POST", Map.of(), form);
+        assertEquals(200, done.status());
+        assertTrue(done.html().contains("Approved"), done.html());
+        assertEquals(RunStatus.COMPLETED, api.listRuns(admin, "inbox", 10).get(0).status());
+        assertEquals(410, t.approvalPage(tenant, "mail", "POST", Map.of(), form).status());
+        assertEquals(410, t.approvalPage(tenant, "mail", "GET", q, null).status());
+    }
+
+    @Test
+    void approvalLinksMustBeABooleanAndTheTenantAndTriggerMustFitALink() {
+        publishProcess(admin);
+        var t = service(Map.of("telegram", fake));
+        assertThrows(ApiException.class, () -> t.create(admin, "a", Trigger.Kind.POLL, "inbox", Map.of("source", "telegram", "approvalLinks", "yes")));
+        t.create(admin, "b", Trigger.Kind.POLL, "inbox", Map.of("source", "telegram", "approvalLinks", true));
+        t.create(admin, "c", Trigger.Kind.POLL, "inbox", Map.of("source", "telegram", "approvalLinks", false));
+    }
+
+    @Test
     void approvalsForNamesAnotherTriggerAndNeedsApprovals() {
         publishProcess(admin);
         var t = service(Map.of("telegram", fake));

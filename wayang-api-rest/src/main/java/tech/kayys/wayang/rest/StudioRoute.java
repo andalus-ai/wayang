@@ -23,7 +23,7 @@ import tech.kayys.wayang.api.StudioFiles;
 @ApplicationScoped
 public class StudioRoute {
 
-    private static final String[] RESERVED = {"/api/", "/ws/", "/hooks/", "/oauth/", "/admin/", "/openapi", "/q/"};
+    private static final String[] RESERVED = {"/api/", "/ws/", "/hooks/", "/approve/", "/oauth/", "/admin/", "/openapi", "/q/"};
 
     @ConfigProperty(name = "wayang.studio.dir")
     Optional<String> dir;

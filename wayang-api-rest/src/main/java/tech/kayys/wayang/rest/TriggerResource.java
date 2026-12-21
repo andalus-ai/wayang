@@ -101,6 +101,31 @@ public class TriggerResource {
         return answer(triggers.receive(tenant, id, "GET", query(uri), flat(headers), null));
     }
 
+    /**
+     * A signed approval link from an email (see docs/TRIGGERS.md). No sign-in: the signature in the link is the credential. A GET only shows a
+     * confirmation page (mail scanners open links); the POST of that page answers, once.
+     */
+    @GET
+    @Path("approve/{tenant}/{id}")
+    @Produces(MediaType.TEXT_HTML)
+    public Response approveGet(@PathParam("tenant") String tenant, @PathParam("id") String id, @Context UriInfo uri) {
+        return page(triggers.approvalPage(tenant, id, "GET", query(uri), null));
+    }
+
+    @POST
+    @Path("approve/{tenant}/{id}")
+    @Consumes(MediaType.WILDCARD)
+    @Produces(MediaType.TEXT_HTML)
+    public Response approvePost(@PathParam("tenant") String tenant, @PathParam("id") String id, byte[] body) {
+        return page(triggers.approvalPage(tenant, id, "POST", Map.of(), body));
+    }
+
+    private static Response page(tech.kayys.wayang.embed.ApprovalEndpoint.Page p) {
+        Response.ResponseBuilder b = Response.status(p.status()).entity(p.html());
+        tech.kayys.wayang.embed.ApprovalPages.HEADERS.forEach(b::header);
+        return b.build();
+    }
+
     private static Response answer(TriggerService.Reception r) {
         return Response.status(r.status()).entity(r.body()).type(r.json() ? MediaType.APPLICATION_JSON : MediaType.TEXT_PLAIN).build();
     }

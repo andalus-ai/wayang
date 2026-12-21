@@ -82,6 +82,7 @@ public final class TriggerService {
         this.providers = Map.copyOf(providers);
         this.secrets = secrets;
         this.clock = clock;
+        this.approvalLinks = new tech.kayys.wayang.embed.ApprovalEndpoint(clock);
     }
 
     /** Result of creating a trigger; {@code webhookSecret} is non-null only for webhooks and never shown again. */
@@ -108,6 +109,7 @@ public final class TriggerService {
         Map<String, Object> cfg = config == null ? Map.of() : config;
         requireSecretRefs(cfg);
         validateApprovals(kind, cfg);
+        validateApprovalLinks(p.tenantId(), id, cfg);
         validateRatings(kind, cfg);
         try {
             tech.kayys.wayang.runtime.RateLimiter.fromTriggerConfig(cfg);
@@ -194,7 +196,7 @@ public final class TriggerService {
         if (!withinRateLimit(t, Map.of())) {
             throw new ApiException(ApiException.Code.TOO_MANY_REQUESTS, "Too many calls to this webhook: try again later");
         }
-        return api.startRun(runner(t), t.processId(), null, Map.of("event", event, "trigger", t.id()));
+        return api.startRun(runner(t), t.processId(), null, startVars(t, event));
     }
 
     /** What to answer the caller of a webhook. */
@@ -264,7 +266,7 @@ public final class TriggerService {
                 }
                 boolean answer = answeredApproval(t, runner, ev.data()) || !withinRateLimit(t, ev.data());
                 if (!answer) {
-                    api.startRun(runner, t.processId(), null, Map.of("event", ev.data(), "trigger", t.id()));
+                    api.startRun(runner, t.processId(), null, startVars(t, ev.data()));
                 }
                 remember(t, ev.id());
                 started += answer ? 0 : 1;
@@ -381,6 +383,20 @@ public final class TriggerService {
 
     // --------------------------------------------------------------- approvals
 
+    /** {@code approvalLinks: true} gives each run a key for signed approval links; the links name {@code tenant/trigger}, so both must fit a link. */
+    static void validateApprovalLinks(String tenant, String id, Map<String, Object> cfg) {
+        Object v = cfg.get("approvalLinks");
+        if (v == null) {
+            return;
+        }
+        if (!(v instanceof Boolean b)) {
+            throw ApiException.badRequest("approvalLinks must be true or false");
+        }
+        if (b && !tech.kayys.wayang.embed.ApprovalLinks.validScope(tenant + "/" + id)) {
+            throw ApiException.badRequest("approvalLinks needs a tenant id of letters, digits, . - and _ (up to 64 characters) to name in a link");
+        }
+    }
+
     /** {@code approvals: true} is for chat triggers (Telegram, Slack, WhatsApp): a plain yes or no from the chat answers a waiting approval. */
     public static void validateApprovals(Trigger.Kind kind, Map<String, Object> cfg) {
         Object a = cfg.get("approvals");
@@ -460,6 +476,72 @@ public final class TriggerService {
         }
     }
 
+    // ---------------------------------------------------------------- approval links
+
+    private final tech.kayys.wayang.embed.ApprovalEndpoint approvalLinks;
+
+    /** The variables of a run: the event and the trigger, plus a random approval key and the link scope when the trigger has {@code approvalLinks: true}. */
+    private static Map<String, Object> startVars(Trigger t, Object event) {
+        Map<String, Object> vars = new java.util.HashMap<>();
+        vars.put("event", event);
+        vars.put("trigger", t.id());
+        if (Boolean.TRUE.equals(t.config().get("approvalLinks"))) {
+            vars.put(tech.kayys.wayang.embed.ApprovalLinks.KEY_VARIABLE, tech.kayys.wayang.embed.ApprovalLinks.newKey());
+            vars.put(tech.kayys.wayang.embed.ApprovalLinks.SCOPE_VARIABLE, t.tenant() + "/" + t.id());
+        }
+        return vars;
+    }
+
+    /**
+     * The page behind a signed approval link, {@code /approve/<tenant>/<trigger>} (see {@link tech.kayys.wayang.embed.ApprovalEndpoint}). The tenant's
+     * {@code APPROVAL_LINK_SECRET} signs its links; the link names the trigger, whose runs are searched for the key. No sign-in: the signature is
+     * the credential, and a link of one tenant or trigger verifies for no other.
+     */
+    public tech.kayys.wayang.embed.ApprovalEndpoint.Page approvalPage(String tenant, String id, String method, Map<String, String> query, byte[] body) {
+        Trigger t = tenant == null || id == null ? null : store.get(tenant, id).orElse(null);
+        String secret = null;
+        if (t != null && Boolean.TRUE.equals(t.config().get("approvalLinks")) && gate.active(tenant) && tech.kayys.wayang.embed.ApprovalLinks.validScope(tenant + "/" + id)) {
+            secret = secrets == null ? null : secrets.resolve(tenant, tech.kayys.wayang.embed.ApprovalLinks.SECRET);
+        }
+        final Trigger trig = t;
+        return approvalLinks.handle(secret, tenant + "/" + id, new tech.kayys.wayang.embed.ApprovalEndpoint.Backend() {
+            @Override
+            public java.util.Optional<tech.kayys.wayang.embed.ApprovalEndpoint.Waiting> find(String key) {
+                Principal runner = runner(trig);
+                RunView oldest = null;
+                TaskView task = null;
+                for (RunView r : api.listRuns(runner, trig.processId(), 200)) {
+                    if (r.status() != RunStatus.WAITING || !tech.kayys.wayang.embed.ApprovalEndpoint.sameKey(r.variables().get(tech.kayys.wayang.embed.ApprovalLinks.KEY_VARIABLE), key)
+                            || !trig.id().equals(r.variables().get("trigger"))) {
+                        continue;
+                    }
+                    for (TaskView w : r.waiting()) {
+                        if ("human".equals(w.kind()) && (oldest == null || r.startedAt().isBefore(oldest.startedAt()))) {
+                            oldest = r;
+                            task = w;
+                        }
+                    }
+                }
+                return task == null ? java.util.Optional.empty() : java.util.Optional.of(new tech.kayys.wayang.embed.ApprovalEndpoint.Waiting(task.token(), task.title()));
+            }
+
+            @Override
+            public boolean complete(String token, boolean approved) {
+                try {
+                    api.completeTask(runner(trig), token, Map.of("approved", approved));
+                    return true;
+                } catch (ApiException e) {
+                    return false; // answered meanwhile (the console, the API)
+                }
+            }
+
+            @Override
+            public boolean restoring(String token) {
+                return false;
+            }
+        }, method, query, body);
+    }
+
     // ---------------------------------------------------------------- schedule
 
     private static final java.util.Set<String> SCHEDULE_KEYS = java.util.Set.of("cron", "timezone", "graceSeconds", "input");
@@ -520,7 +602,7 @@ public final class TriggerService {
             ev.put("scheduledFor", due.toString());
             ev.put("firedAt", now.toString());
             ev.put("timezone", cs.zone().getId());
-            api.startRun(runner(t), t.processId(), null, Map.of("event", ev, "trigger", t.id()));
+            api.startRun(runner(t), t.processId(), null, startVars(t, ev));
             store.update(t.with(true, t.cursor(), now, null, 0));
             return 1;
         } catch (Exception e) {
@@ -589,7 +671,7 @@ public final class TriggerService {
                     continue;
                 }
                 if (!answeredApproval(t, runner, ev) && withinRateLimit(t, ev)) {
-                    api.startRun(runner, t.processId(), null, Map.of("event", ev, "trigger", t.id()));
+                    api.startRun(runner, t.processId(), null, startVars(t, ev));
                     n++;
                 }
             }

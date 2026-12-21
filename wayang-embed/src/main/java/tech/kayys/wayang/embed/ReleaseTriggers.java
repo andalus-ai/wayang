@@ -103,6 +103,7 @@ public final class ReleaseTriggers implements AutoCloseable {
         this.pollers = pollers == null ? Map.of() : Map.copyOf(pollers);
         this.providers = providers == null ? Map.of() : Map.copyOf(providers);
         this.clock = clock;
+        this.approvals = new ApprovalEndpoint(clock);
         this.stateDir = stateDir;
         this.ratings = new RatingTally(stateDir);
         this.rateJournal = stateDir == null ? null : new FileRateJournal(stateDir);
@@ -264,6 +265,7 @@ public final class ReleaseTriggers implements AutoCloseable {
             Map<String, Object> vars = new HashMap<>(Map.of("event", event, "trigger", t.id()));
             if (Boolean.TRUE.equals(t.config().get("approvalLinks"))) {
                 vars.put(ApprovalLinks.KEY_VARIABLE, ApprovalLinks.newKey()); // one random key per run: the signed links name it, never the run id
+                vars.put(ApprovalLinks.SCOPE_VARIABLE, ""); // a release has one tenant: its links have no scope
             }
             return rt.start(t.processId(), vars);
         } catch (ReleaseEngine.Unavailable e) {
@@ -303,30 +305,12 @@ public final class ReleaseTriggers implements AutoCloseable {
         return token != null ? rt.completeWait(token, Map.of("approved", decision.get())) || approver : approver;
     }
 
-    /** What an approval link's page answers: a status and HTML (see {@link ApprovalLinks}). */
-    public record Page(int status, String html) {
-    }
-
-    private static final int MAX_LINK_FORM = 2048;
-    private static final int BAD_LINKS_PER_MINUTE = 30;
-    private final java.util.concurrent.atomic.AtomicInteger badLinks = new java.util.concurrent.atomic.AtomicInteger();
-    private volatile long badLinkWindow;
-
-    /** True once more than a few invalid links arrive within a minute: a guess is never cheap, an answer to a good link always works. */
-    private boolean tooManyBadLinks() {
-        long minute = clock.instant().getEpochSecond() / 60;
-        if (minute != badLinkWindow) {
-            badLinkWindow = minute;
-            badLinks.set(0);
-        }
-        return badLinks.incrementAndGet() > BAD_LINKS_PER_MINUTE;
-    }
+    private final ApprovalEndpoint approvals;
 
     /**
-     * The page behind a signed approval link, GET and POST of {@code /approve}. A GET only shows what is held and a button (mail scanners
-     * and link previews open links); the approval is completed by the POST, once. Anything wrong with a link gets the same plain page.
+     * The page behind a signed approval link, GET and POST of {@code /approve} (see {@link ApprovalEndpoint} and {@link ApprovalLinks}).
      */
-    public Page approvalPage(String method, Map<String, String> query, byte[] body) {
+    public ApprovalEndpoint.Page approvalPage(String method, Map<String, String> query, byte[] body) {
         Set<String> processes = new HashSet<>();
         for (ReleaseBundle.Trigger t : byId.values()) {
             if (Boolean.TRUE.equals(t.config().get("approvalLinks"))) {
@@ -334,63 +318,36 @@ public final class ReleaseTriggers implements AutoCloseable {
             }
         }
         String secret = secrets == null ? null : secrets.resolve(ReleaseEngine.TENANT, ApprovalLinks.SECRET);
-        if (processes.isEmpty() || secret == null || secret.length() < ApprovalLinks.MIN_SECRET) {
-            return new Page(404, ApprovalPages.message("Not found", "There is nothing here."));
+        if (processes.isEmpty()) {
+            secret = null;
         }
-        boolean post = "POST".equals(method);
-        if (!post && !"GET".equals(method)) {
-            return new Page(405, ApprovalPages.message("Not allowed", "Use the link from your email."));
-        }
-        Map<String, String> p = new HashMap<>();
-        if (post) {
-            if (body == null || body.length > MAX_LINK_FORM) {
-                return new Page(413, ApprovalPages.message("Too large", "This request is too large."));
-            }
-            for (String kv : new String(body, java.nio.charset.StandardCharsets.UTF_8).split("&")) {
-                int i = kv.indexOf('=');
-                if (i > 0) {
-                    p.put(java.net.URLDecoder.decode(kv.substring(0, i), java.nio.charset.StandardCharsets.UTF_8),
-                            java.net.URLDecoder.decode(kv.substring(i + 1), java.nio.charset.StandardCharsets.UTF_8));
-                }
-            }
-        } else {
-            p.putAll(query);
-        }
-        var decision = ApprovalLinks.verify(secret, p, clock.instant());
-        if (decision.isEmpty()) {
-            return tooManyBadLinks() ? new Page(429, ApprovalPages.message("Slow down", "Too many attempts. Try again in a minute."))
-                    : new Page(404, ApprovalPages.message("Link not valid", "This link is not valid or has expired."));
-        }
-        ReleaseEngine.RunInfo run = null;
-        String token = null;
-        String title = "";
-        for (String proc : processes) {
-            for (ReleaseEngine.RunInfo r : rt.list(proc, 200)) {
-                if (!"WAITING".equals(r.status()) || !(r.variables().get(ApprovalLinks.KEY_VARIABLE) instanceof String k)
-                        || !java.security.MessageDigest.isEqual(k.getBytes(java.nio.charset.StandardCharsets.UTF_8),
-                                decision.get().key().getBytes(java.nio.charset.StandardCharsets.UTF_8))) {
-                    continue;
-                }
-                for (Map<String, Object> w : r.waiting()) {
-                    if (run == null && "human".equals(w.get("kind"))) {
-                        run = r;
-                        token = String.valueOf(w.get("token"));
-                        title = w.get("title") == null ? "" : String.valueOf(w.get("title"));
+        return approvals.handle(secret, null, new ApprovalEndpoint.Backend() {
+            @Override
+            public java.util.Optional<ApprovalEndpoint.Waiting> find(String key) {
+                for (String proc : processes) {
+                    for (ReleaseEngine.RunInfo r : rt.list(proc, 200)) {
+                        if ("WAITING".equals(r.status()) && ApprovalEndpoint.sameKey(r.variables().get(ApprovalLinks.KEY_VARIABLE), key)) {
+                            for (Map<String, Object> w : r.waiting()) {
+                                if ("human".equals(w.get("kind"))) {
+                                    return java.util.Optional.of(new ApprovalEndpoint.Waiting(String.valueOf(w.get("token")), w.get("title") == null ? "" : String.valueOf(w.get("title"))));
+                                }
+                            }
+                        }
                     }
                 }
+                return java.util.Optional.empty();
             }
-        }
-        if (run == null) {
-            return new Page(410, ApprovalPages.message("Already answered", "Nothing is waiting for this link any more: it was answered, or the run is over."));
-        }
-        if (!post) {
-            return new Page(200, ApprovalPages.confirm(title.length() > 4000 ? title.substring(0, 4000) : title, decision.get().approved(), p.get("k"), p.get("d"), p.get("e"), p.get("s")));
-        }
-        if (!rt.completeWait(token, Map.of("approved", decision.get().approved()))) {
-            return rt.isRestoring(token) ? new Page(503, ApprovalPages.message("Try again", "The release is starting up. Press the button again in a moment."))
-                    : new Page(410, ApprovalPages.message("Already answered", "Nothing is waiting for this link any more: it was answered, or the run is over."));
-        }
-        return new Page(200, ApprovalPages.message(decision.get().approved() ? "Approved" : "Rejected", "Your answer was recorded."));
+
+            @Override
+            public boolean complete(String token, boolean approved) {
+                return rt.completeWait(token, Map.of("approved", approved));
+            }
+
+            @Override
+            public boolean restoring(String token) {
+                return rt.isRestoring(token);
+            }
+        }, method, query, body);
     }
 
     private final Map<String, tech.kayys.wayang.runtime.RateLimiter> limiters = new HashMap<>();

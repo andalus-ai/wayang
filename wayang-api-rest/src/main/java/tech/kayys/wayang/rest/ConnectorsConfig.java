@@ -53,6 +53,21 @@ public class ConnectorsConfig {
         return Connectors.toolTypes(all(), extensions());
     }
 
+    private Map<String, ServiceHandler.Connector> run;
+
+    /**
+     * What runs execute: every connector plus {@code approval-link}, which mints signed approval links for the run's own approval. It is kept out of
+     * {@link #all()} so it is never listed as a tool an agent can be given.
+     */
+    public synchronized Map<String, ServiceHandler.Connector> runConnectors() {
+        if (run == null) {
+            Map<String, ServiceHandler.Connector> m = new java.util.LinkedHashMap<>(all());
+            m.put(tech.kayys.wayang.embed.ApprovalLinks.NAME, tech.kayys.wayang.embed.ApprovalLinks.connector(java.time.Clock.systemUTC()));
+            run = java.util.Collections.unmodifiableMap(m);
+        }
+        return run;
+    }
+
     public Map<String, ServiceHandler.Connector> all() {
         Map<String, ServiceHandler.Connector> a = all;
         if (a == null) {
