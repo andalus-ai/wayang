@@ -765,3 +765,11 @@ Preserve the audited boundaries:
 
 ### Podman command construction (WPF-004H3B)
 - Build Podman invocations only as immutable argument vectors; never concatenate a shell command or invoke a shell. Do not accept executable paths, worker commands, environment maps, image names or host paths from provider/worker payloads.\n- Require a digest-pinned worker image, a non-root numeric container identity, a readable regular seccomp profile whose bytes match the configured SHA-256, and exact ordered package digest-to-mount correspondence.\n- Package mounts must be read-only; staging is the only writable bind mount and must come from a trusted host quota adapter that has already enforced a finite ceiling no greater than SandboxPolicy.maxWritableBytes. A boolean supplied by a caller is not runtime proof; the production launcher must independently verify the quota and attest the effective ceiling.\n- Reject symlinked mount paths and Podman mount-option delimiters. Keep host paths inside the trusted launcher boundary; never serialize them into SandboxLaunchRequest or worker frames.\n- PodmanCommandBuilder is argument construction only. It does not invoke Podman, enforce runtime controls, establish rootless mode, or produce IsolationAttestation. Provider execution remains disabled until runtime inspection, lifecycle and real-container adversarial tests pass.\n
+
+### Version-pinned Google Calendar and Sheets operations
+
+- Built-in `gcal` exposes `list@1.0.0`, `create@1.0.0`, and `delete@1.0.0`; `gsheets` exposes `read@1.0.0` and `append@1.0.0`.
+- Both connectors implement `ServiceHandler.OperationConnector`. Bound dispatch uses the operation identity supplied by the immutable binding, never the authored `operation` config selector. Unknown ids/versions fail before network access.
+- Calendar list requires `calendar.readonly`; create/delete require `calendar.events`. Sheets read/append require the configured `spreadsheets` OAuth scope. Descriptors are included in REST publication and live authorization catalogs.
+- Calendar delete is classified as destructive; create and Sheets append are writes. Host policy must authorize the actor independently of descriptor metadata.
+- Legacy workflow nodes continue selecting operations through their existing `operation` config. Do not advertise new descriptors without exact executable dispatch and tests.
