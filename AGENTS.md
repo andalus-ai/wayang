@@ -786,3 +786,11 @@ Preserve the audited boundaries:
 - Calendar list requires `calendar.readonly`; create/delete require `calendar.events`. Sheets read/append require the configured `spreadsheets` OAuth scope. Descriptors are included in REST publication and live authorization catalogs.
 - Calendar delete is classified as destructive; create and Sheets append are writes. Host policy must authorize the actor independently of descriptor metadata.
 - Legacy workflow nodes continue selecting operations through their existing `operation` config. Do not advertise new descriptors without exact executable dispatch and tests.
+
+
+### Release preview and deployment error separation
+
+- Keep release-plan preview failures distinct from deployment, activation and runtime failures. A preview success proves only that a plan was produced; a ZIP download does not deploy or activate the application.
+- Preserve legacy plain-text error inputs when adding structured `WemErrorPresentation` support. Structured preview UI may show safe message, severity, bounded field diagnostics and trace/correlation references.
+- Treat retryability as advisory metadata. Do not add automatic retries or imply a retry action unless the operation owner provides an idempotency-safe retry contract.
+- Do not claim end-to-end WEM propagation until the actual request owner maps `WayangApiException` and passes the structured presentation model to the view.
