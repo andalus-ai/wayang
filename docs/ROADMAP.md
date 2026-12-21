@@ -22,7 +22,7 @@ The platform has three planes and three corresponding product experiences:
 | Execution plane | Wayang Runtime | Execute published definitions using a selected engine and selected components |
 | Management plane | Wayang Console (separate repository) | Register, discover, deploy, observe, govern, and manage runtime fleets |
 
-These planes are assembled in two editions (`docs/EDITIONS.md`): **Community/development** runs design and execution all-in-one in a single runtime; **Pro/Enterprise** separates a production Studio, generated runtimes (agent or workflow services) and the Console. Edition mapping and next steps (mode switch, all-in-one packaging, design-only server, agent-runtime generator) are tracked there as proposed.
+These planes are assembled in two editions (`docs/EDITIONS.md`): **Community/development** runs design and execution all-in-one in a single runtime; **Pro/Enterprise** separates a production Studio, generated runtimes (agent or workflow services) and the Console. `docs/EDITIONS.md` records implementation status separately from the agreed topology: the mode switch, design-only mode and agent-only release are implemented at their documented verification levels; one-command all-in-one packaging remains open.
 
 These experiences may be deployed independently. A local installation may combine them, but no runtime may require the central Console to continue executing.
 
@@ -48,7 +48,7 @@ The following capabilities are present in the repository documentation and sourc
 - Runtime profiles: `full`, `automation`, `integration`, `agentic`, and custom feature lists.
 - `WayangExtension` discovered with Java `ServiceLoader`, currently contributing connectors, trigger pollers, webhook providers, and custom executor handlers.
 - Release generation for standalone, HTTP service, and Gamelan targets, with profile filtering and a component dependency lock.
-- A Flutter `studio/` app currently described by consolidation docs as combining former Studio and Console screens.
+- The Flutter `studio/` app is Wayang Studio. It retains selected single-instance operational screens migrated from a legacy Console UI, but it is not the separate fleet-management Console (`andalus-ai/wayang-console`).
 - Optional Numu identity/tenancy/authz adapter; the real Numu gRPC integration is not yet verified as described in [Identity](IDENTITY.md).
 
 Important gaps and constraints:
@@ -58,7 +58,7 @@ Important gaps and constraints:
 - Existing `ServiceLoader` extensions are startup/build classpath extensions, not a general hot-install/hot-uninstall system.
 - Standalone/service reference-engine runs are in-memory and single-replica; durable releases should use the Gamelan target.
 - Existing distributed Gamelan executor types provide a starting point for worker-pool separation, but live Gamelan routing has not been verified.
-- The current consolidated Flutter app and API do not yet constitute the proposed independent fleet-management Console.
+- The current Flutter Studio app and Wayang API do not implement the independent fleet-management Console; that remains a separate product/repository.
 
 ## 4. Target architecture
 
