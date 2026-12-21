@@ -22,6 +22,7 @@
         <module>wayang-agent</module>
         <module>wayang-agent-store-s3</module>
         <module>wayang-runtime</module>
+        <module>wayang-operation-testkit</module>
         <module>wayang-observability</module>
         <module>wayang-observability-otel</module>
         <module>wayang-management-client</module>

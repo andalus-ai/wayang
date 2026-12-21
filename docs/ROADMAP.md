@@ -1048,3 +1048,13 @@ Flutter analyzer/tests and GitHub Actions are not claimed as passing by this inc
 - Added mounted widget tests for structured preview failure and distinct archive-generation failure.
 
 **Remaining:** verify the Flutter analyzer and test suite in CI, add coverage for successful archive saving and project/form state transitions, and verify save behavior on each supported platform. This workflow generates and saves an archive; it does not deploy or activate the application.
+
+
+### Operation connector test kit — 2026-12-21
+
+- Added `wayang-operation-testkit` as a dedicated Maven reactor module, with a public JUnit 5 contract helper and only the runtime SPI plus JUnit API as compile dependencies.
+- Added the test-kit dependency to `wayang-connectors` with Maven `test` scope; the artifact is not a production dependency of the connector module.
+- Migrated the built-in Google Calendar/Sheets and Gmail conformance tests to the shared package and removed the former module-local helper.
+- Added extension-author documentation covering Maven coordinates, descriptor parity, pinned dispatch, conflicting selectors, request probes, multi-request operations, fail-before-I/O behavior and required provider-specific companion assertions.
+- The artifact is available in the reactor; remote Maven publication is not implemented by this change.
+- GitHub Actions verification has not yet completed; no Maven or CI pass is claimed.
