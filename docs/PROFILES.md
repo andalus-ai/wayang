@@ -31,18 +31,17 @@ A typo is an error, never "everything enabled".
   (`/node-catalog`), reports them as validation errors (so they cannot be published) and offers no starter
   templates without the agent feature. Studio needs no change: it renders whatever the catalog returns.
 
-Not yet: and dropping the
-disabled `@Executor` classes from the Gamelan worker's registration (today a disabled type fails at run time
-instead of never being claimed by that worker). The enforcement points above are the hooks for these.
+Remaining gap: disabled `@Executor` classes are still registered with the Gamelan worker. A disabled type is rejected by the runner at execution time rather than being excluded from worker registration and claim routing. The profile checks above do not prove that a worker pool is isolated to a profile.
 
 ## Deployment shapes
 
 - **All-in-one, local:** `WAYANG_PROFILE=full`, STANDALONE release (or the server) on one machine.
 - **Integration-only / automation-only:** same binaries, narrower profile; also the right base for slimmer images.
-- **Distributed:** on the GAMELAN target each feature is a separate executor type
-  (`wayang-agent`, `wayang-eip`, `wayang-dmn`, `wayang-human`, `wayang-service`, `wayang-bpmn`), so a worker
-  pool per profile (`agentic` workers scaled for model calls, `integration` workers for pipelines) is the scaling
-  unit; Gamelan routes by executor type. Verify claim routing against a real Gamelan before relying on it.
+- **Distributed target (not yet live-verified):** the GAMELAN worker exposes feature-specific executor types
+  (`wayang-agent`, `wayang-eip`, `wayang-dmn`, `wayang-human`, `wayang-service`, `wayang-bpmn`). Separate
+  profile-specific worker pools are a target deployment shape, not a verified routing guarantee. Disabled
+  executor registration and claim isolation still need implementation and a live-Gamelan test before relying
+  on independent pool scaling.
 
 ## Extensions (`WayangExtension`, `ServiceLoader`)
 
