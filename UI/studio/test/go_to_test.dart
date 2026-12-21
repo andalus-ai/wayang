@@ -1,8 +1,51 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wayang_studio/features/shell/go_to.dart';
 
 void main() {
+  testWidgets('Ctrl+K opens Go to from the shell focus scope', (tester) async {
+    var opened = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: withGoToShortcuts(
+          onOpen: () => opened++,
+          child: const Focus(
+            autofocus: true,
+            child: Scaffold(body: Text('Studio')),
+          ),
+        ),
+      ),
+    );
+
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+
+    expect(opened, 1);
+  });
+
+  testWidgets('Cmd+K opens Go to from the shell focus scope', (tester) async {
+    var opened = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: withGoToShortcuts(
+          onOpen: () => opened++,
+          child: const Focus(
+            autofocus: true,
+            child: Scaffold(body: Text('Studio')),
+          ),
+        ),
+      ),
+    );
+
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+
+    expect(opened, 1);
+  });
+
   const all = [
     GoToEntry('dashboard', 'Overview', Icons.home, group: 'Workspace'),
     GoToEntry('bpmn', 'Process Designer', Icons.account_tree, group: 'Build'),
