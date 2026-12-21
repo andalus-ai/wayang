@@ -305,6 +305,54 @@ class TriggerTest {
     }
 
     @Test
+    void theServiceServesApprovalLinksWithoutTheApiKeyAndNeverLogsOrCachesThem() throws Exception {
+        Tick c = new Tick();
+        String secret = "s".repeat(40);
+        Map<String, String> env = new HashMap<>(ENV);
+        env.put("WAYANG_SECRET_APPROVAL_LINK_SECRET", secret);
+        ReleaseBundle b = ReleaseBundle.parse(withTriggers(List.of(
+                trig("mail", "POLL", "hello", Map.of("source", "telegram", "everySeconds", 5, "approvalLinks", true), true))));
+        var rt = rt(b, env, c);
+        var t = new ReleaseTriggers(b, rt, ReleaseSecrets.secrets(null, env::get), Map.of("telegram", poller), Map.of(), c, null);
+        toEmit.clear();
+        toEmit.add(Map.of("chatId", 7L, "text", "hello"));
+        c.now = c.now.plusSeconds(10);
+        assertEquals(1, t.tick());
+        String key = (String) rt.list("hello", 10).get(0).variables().get("approvalKey");
+        String url = (String) ApprovalLinks.connector(c).call(Map.of("secret", secret, "baseUrl", "http://localhost", "ttlMinutes", 30), Map.of("key", key)).get("approveUrl");
+        String query = url.substring(url.indexOf('?'));
+        try (var s = new HttpService(rt, "api-key", new InetSocketAddress("127.0.0.1", 0), 4096).withTriggers(t).start()) {
+            HttpClient http = HttpClient.newHttpClient();
+            String base = "http://127.0.0.1:" + s.port();
+            var get = http.send(HttpRequest.newBuilder(URI.create(base + "/approve" + query)).GET().build(), HttpResponse.BodyHandlers.ofString());
+            assertEquals(200, get.statusCode(), "no API key needed: the signed link is the credential");
+            assertTrue(get.headers().firstValue("Content-Type").orElse("").startsWith("text/html"));
+            assertEquals("no-store", get.headers().firstValue("Cache-Control").orElse(""));
+            assertEquals("no-referrer", get.headers().firstValue("Referrer-Policy").orElse(""));
+            assertEquals("DENY", get.headers().firstValue("X-Frame-Options").orElse(""));
+            assertTrue(get.headers().firstValue("Content-Security-Policy").orElse("").contains("default-src 'none'"));
+            assertEquals("WAITING", rt.list("hello", 10).get(0).status(), "a GET changes nothing");
+            var post = http.send(HttpRequest.newBuilder(URI.create(base + "/approve")).header("Content-Type", "application/x-www-form-urlencoded")
+                    .POST(HttpRequest.BodyPublishers.ofString(query.substring(1))).build(), HttpResponse.BodyHandlers.ofString());
+            assertEquals(200, post.statusCode(), post.body());
+            assertEquals("COMPLETED", rt.list("hello", 10).get(0).status());
+            assertEquals(410, http.send(HttpRequest.newBuilder(URI.create(base + "/approve")).POST(HttpRequest.BodyPublishers.ofString(query.substring(1))).build(),
+                    HttpResponse.BodyHandlers.ofString()).statusCode());
+            assertEquals("/approve", HttpService.logPath("/approve"), "the key is in the query, which is never logged");
+            assertEquals("approve", ServiceMetrics.route("/approve"));
+        }
+        // a release without approval links has no such page
+        ReleaseBundle plain = ReleaseBundle.parse(withTriggers(STANDARD));
+        var rt2 = rt(plain, ENV, c);
+        try (var t2 = triggers(plain, rt2, ENV, c, null);
+                var s = new HttpService(rt2, "api-key", new InetSocketAddress("127.0.0.1", 0), 4096).withTriggers(t2).start()) {
+            var r = HttpClient.newHttpClient().send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + s.port() + "/approve" + query)).GET().build(),
+                    HttpResponse.BodyHandlers.ofString());
+            assertEquals(404, r.statusCode());
+        }
+    }
+
+    @Test
     void theServiceServesHooksWithoutTheApiKeyAndListsTriggersBehindIt() throws Exception {
         Tick c = new Tick();
         ReleaseBundle b = ReleaseBundle.parse(withTriggers(STANDARD));
@@ -460,6 +508,99 @@ class TriggerTest {
         toEmit.add(Map.of("chatId", 7L, "text", "hello"));
         c.now = c.now.plusSeconds(10);
         assertEquals(1, t.tick(), "ordinary messages still run");
+    }
+
+    @Test
+    void anApprovalLinkShowsAPageOnGetAndAnswersOnlyOnPostAndOnlyOnce() {
+        Tick c = new Tick();
+        String secret = "s".repeat(40);
+        Map<String, String> env = new HashMap<>(ENV);
+        env.put("WAYANG_SECRET_APPROVAL_LINK_SECRET", secret);
+        ReleaseBundle b = ReleaseBundle.parse(withTriggers(List.of(
+                trig("mail", "POLL", "hello", Map.of("source", "telegram", "everySeconds", 5, "approvalLinks", true), true))));
+        var rt = rt(b, env, c);
+        var t = new ReleaseTriggers(b, rt, ReleaseSecrets.secrets(null, env::get), Map.of("telegram", poller), Map.of(), c, null);
+        java.util.function.Supplier<ReleaseEngine.RunInfo> newRun = () -> {
+            toEmit.clear();
+            toEmit.add(Map.of("chatId", 7L, "text", "hello"));
+            c.now = c.now.plusSeconds(10);
+            assertEquals(1, t.tick());
+            return rt.list("hello", 50).get(0);
+        };
+        java.util.function.BiFunction<ReleaseEngine.RunInfo, String, String> link = (run, which) -> {
+            try {
+                var out = ApprovalLinks.connector(c).call(Map.of("secret", secret, "baseUrl", "https://x.example.com", "ttlMinutes", 60),
+                        Map.of("key", run.variables().get("approvalKey")));
+                return (String) out.get(which);
+            } catch (Exception e) {
+                throw new IllegalStateException(e);
+            }
+        };
+        java.util.function.Function<String, Map<String, String>> params = url -> {
+            Map<String, String> m = new HashMap<>();
+            for (String kv : url.substring(url.indexOf('?') + 1).split("&")) {
+                m.put(kv.substring(0, kv.indexOf('=')), kv.substring(kv.indexOf('=') + 1));
+            }
+            return m;
+        };
+        java.util.function.Function<Map<String, String>, byte[]> form = m -> m.entrySet().stream().map(e -> e.getKey() + "=" + e.getValue())
+                .collect(java.util.stream.Collectors.joining("&")).getBytes(java.nio.charset.StandardCharsets.UTF_8);
+
+        var run = newRun.get();
+        assertEquals("WAITING", run.status());
+        assertTrue(ApprovalLinks.validKey(run.variables().get("approvalKey")), "each run of the trigger has its own key");
+        String yes = link.apply(run, "approveUrl");
+        // a GET (a mail scanner, a link preview) shows a page and changes nothing
+        var seen = t.approvalPage("GET", params.apply(yes), null);
+        assertEquals(200, seen.status());
+        assertTrue(seen.html().contains("method=\"post\"") && seen.html().contains("Nothing happens until you press the button"), seen.html());
+        assertEquals("WAITING", rt.list("hello", 50).get(0).status());
+        // a link that was changed, or is expired, or has no secret behind it, is the same plain page and changes nothing
+        Map<String, String> flipped = new HashMap<>(params.apply(yes));
+        flipped.put("d", "no");
+        assertEquals(404, t.approvalPage("POST", Map.of(), form.apply(flipped)).status());
+        assertEquals(404, t.approvalPage("GET", Map.of("k", "x"), null).status());
+        assertEquals("WAITING", rt.list("hello", 50).get(0).status());
+        // the POST answers, once
+        var done = t.approvalPage("POST", Map.of(), form.apply(params.apply(yes)));
+        assertEquals(200, done.status());
+        assertTrue(done.html().contains("Approved"), done.html());
+        assertEquals("COMPLETED", rt.list("hello", 50).get(0).status());
+        assertEquals(410, t.approvalPage("POST", Map.of(), form.apply(params.apply(yes))).status(), "a link works once");
+        assertEquals(410, t.approvalPage("GET", params.apply(yes), null).status());
+        assertEquals(410, t.approvalPage("POST", Map.of(), form.apply(params.apply(link.apply(run, "rejectUrl")))).status(), "and its other link is gone with it");
+        // a reject link says no
+        var second = newRun.get();
+        assertEquals(200, t.approvalPage("POST", Map.of(), form.apply(params.apply(link.apply(second, "rejectUrl")))).status());
+        assertTrue(String.valueOf(rt.list("hello", 50).get(0).variables()).contains("approved=false"));
+        // one run's link never answers another run
+        var third = newRun.get();
+        var fourth = newRun.get();
+        assertEquals(200, t.approvalPage("POST", Map.of(), form.apply(params.apply(link.apply(third, "approveUrl")))).status());
+        assertEquals("WAITING", rt.list("hello", 50).stream().filter(r -> r.id().equals(fourth.id())).findFirst().orElseThrow().status());
+        // expired
+        String stale = link.apply(fourth, "approveUrl");
+        c.now = c.now.plusSeconds(3601);
+        assertEquals(404, t.approvalPage("POST", Map.of(), form.apply(params.apply(stale))).status());
+        assertEquals("WAITING", rt.list("hello", 50).stream().filter(r -> r.id().equals(fourth.id())).findFirst().orElseThrow().status());
+        // guesses are throttled, a good link still works
+        var fifth = newRun.get();
+        int last = 0;
+        for (int i = 0; i < 40; i++) {
+            last = t.approvalPage("GET", Map.of("k", "guess" + i), null).status();
+        }
+        assertEquals(429, last);
+        assertEquals(200, t.approvalPage("POST", Map.of(), form.apply(params.apply(link.apply(fifth, "approveUrl")))).status());
+        // no secret in this release: nothing is served
+        Map<String, String> bare = new HashMap<>(ENV);
+        var t2 = new ReleaseTriggers(b, rt, ReleaseSecrets.secrets(null, bare::get), Map.of("telegram", poller), Map.of(), c, null);
+        assertEquals(404, t2.approvalPage("GET", params.apply(yes), null).status());
+        // a short secret is as good as none
+        bare.put("WAYANG_SECRET_APPROVAL_LINK_SECRET", "short");
+        assertEquals(404, t2.approvalPage("GET", params.apply(yes), null).status());
+        assertEquals(405, t.approvalPage("PUT", Map.of(), null).status());
+        // the page escapes what the process put in it
+        assertEquals("&lt;b&gt;&amp;&quot;x&#39;", ApprovalPages.escape("<b>&\"x'"));
     }
 
     @Test

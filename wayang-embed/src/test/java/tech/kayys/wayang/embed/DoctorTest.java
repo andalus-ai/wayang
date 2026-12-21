@@ -177,6 +177,34 @@ class DoctorTest {
     }
 
     @Test
+    void approvalLinksNeedALongSecretAndAUsablePublicUrl() {
+        var inbox = mailTrigger("mail", "hello", Map.of("approvalLinks", true));
+        var b = bundleWith(List.of(inbox));
+        java.util.function.BiFunction<String, String, List<Doctor.Finding>> run = (secret, base) -> {
+            secretValues.remove("APPROVAL_LINK_SECRET");
+            secretValues.remove("APPROVAL_BASE_URL");
+            if (secret != null) {
+                secretValues.put("APPROVAL_LINK_SECRET", secret);
+            }
+            if (base != null) {
+                secretValues.put("APPROVAL_BASE_URL", base);
+            }
+            return doctor(b, Map.of("WAYANG_API_KEY", "k", "WAYANG_STATE_DIR", System.getProperty("java.io.tmpdir")), false);
+        };
+        var short1 = run.apply("short", "https://x.example.com");
+        assertTrue(short1.stream().anyMatch(x -> x.id().equals("approval-links") && x.level() == Doctor.Level.FAIL && x.message().contains("at least 32")), Doctor.text(short1));
+        assertFalse(Doctor.text(short1).contains("short"), "the secret itself is never printed");
+        var badUrl = run.apply("s".repeat(40), "http://example.com");
+        assertTrue(badUrl.stream().anyMatch(x -> x.id().equals("approval-links") && x.level() == Doctor.Level.FAIL && x.message().contains("APPROVAL_BASE_URL")), Doctor.text(badUrl));
+        var local = run.apply("s".repeat(40), "http://localhost:8080");
+        assertTrue(local.stream().anyMatch(x -> x.id().equals("approval-links") && x.level() == Doctor.Level.WARN && x.message().contains("only open on this machine")), Doctor.text(local));
+        var good = run.apply("s".repeat(40), "https://assistant.example.com");
+        assertFalse(good.stream().anyMatch(x -> x.id().equals("approval-links")), Doctor.text(good));
+        var none = doctor(bundleWith(List.of(mailTrigger("plain", "hello", Map.of()))), Map.of("WAYANG_API_KEY", "k", "WAYANG_STATE_DIR", System.getProperty("java.io.tmpdir")), false);
+        assertFalse(none.stream().anyMatch(x -> x.id().equals("approval-links")), "nothing is said about links when the release has none");
+    }
+
+    @Test
     void withoutAnyTokenCapTheSpendIsAWarning() {
         var f = doctor(bundle(GOOD), Map.of("WAYANG_API_KEY", "k", "WAYANG_STATE_DIR", System.getProperty("java.io.tmpdir")), false);
         assertTrue(has(f, Doctor.Level.WARN, "spend"), Doctor.text(f));

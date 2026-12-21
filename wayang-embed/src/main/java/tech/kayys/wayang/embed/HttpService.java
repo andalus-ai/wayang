@@ -35,6 +35,7 @@ import tech.kayys.wayang.runtime.json.Json;
  * GET  /v1/triggers                  what each trigger is doing (no configuration)
  * GET  /v1/ratings                   thumbs up and down on chat replies, counted per trigger (no chat ids, no text)
  * GET|POST /hooks/{id}               a webhook trigger; no API key: authenticated by its shared secret or provider signature
+ * GET|POST /approve                  a signed approval link from an email (GET shows a confirm page, POST answers once); no API key: the signature is the authentication
  * POST /v1/files?name=..[&ttlDays=..]  the raw bytes (at most 8 MiB) -> {fileId, ...}; only when the release has file storage
  * GET  /v1/files                     the files of this release
  * GET  /v1/files/{id}                the bytes (at most 8 MiB), as an attachment
@@ -238,7 +239,7 @@ public final class HttpService implements AutoCloseable {
             }
         }
         try {
-            if (draining && (path.startsWith("/v1/") || path.startsWith("/hooks/"))) {
+            if (draining && (path.startsWith("/v1/") || path.startsWith("/hooks/") || path.equals("/approve"))) {
                 ex.getResponseHeaders().set("Retry-After", "1");
                 throw new Http(503, "Shutting down");
             }
@@ -268,6 +269,8 @@ public final class HttpService implements AutoCloseable {
                 }
             } else if (path.startsWith("/hooks/")) {
                 hook(ex, m, path.substring(7));
+            } else if (path.equals("/approve")) {
+                approve(ex, m);
             } else if (path.startsWith("/v1/")) {
                 if (!authorised(ex)) {
                     ex.getResponseHeaders().set("WWW-Authenticate", "Bearer");
@@ -323,6 +326,21 @@ public final class HttpService implements AutoCloseable {
         info.put("target", String.valueOf(id.getOrDefault("target", "standalone")).toLowerCase());
         info.put("wayang_version", String.valueOf(id.getOrDefault("wayangVersion", "unknown")));
         return info;
+    }
+
+    /** A signed approval link (see {@link ApprovalLinks}): the signature in the link is the authentication, not the API key. */
+    private void approve(HttpExchange ex, String m) throws IOException {
+        if (triggers == null) {
+            throw new Http(404, "Not found");
+        }
+        byte[] raw = ex.getRequestBody().readNBytes(4096);
+        ReleaseTriggers.Page page = triggers.approvalPage(m, query(ex), raw);
+        byte[] b = page.html().getBytes(StandardCharsets.UTF_8);
+        ApprovalPages.HEADERS.forEach((k, v) -> ex.getResponseHeaders().set(k, v));
+        ex.sendResponseHeaders(page.status(), b.length);
+        try (OutputStream o = ex.getResponseBody()) {
+            o.write(b);
+        }
     }
 
     /** Webhooks carry their own authentication (shared secret or provider signature), not the API key. */

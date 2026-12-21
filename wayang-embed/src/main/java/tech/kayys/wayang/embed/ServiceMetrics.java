@@ -35,6 +35,9 @@ final class ServiceMetrics {
         if (path.startsWith("/hooks/")) {
             return "hooks";
         }
+        if (path.equals("/approve")) {
+            return "approve";
+        }
         if (path.startsWith("/v1/")) {
             String seg = path.substring(4);
             int slash = seg.indexOf('/');

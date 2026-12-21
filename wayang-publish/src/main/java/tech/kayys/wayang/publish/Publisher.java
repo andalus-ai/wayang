@@ -93,6 +93,7 @@ public final class Publisher {
         Set<String> known = Connectors.defaults(new tech.kayys.wayang.connectors.UrlGuard(false, Set.of()), extensions).keySet();
         addAgentToolConnectors(bundle, used, known);
         used.remove(tech.kayys.wayang.embed.AgentActions.NAME); // built in: it only needs the other connectors and the secrets
+        used.remove(tech.kayys.wayang.embed.ApprovalLinks.NAME); // built in: the release signs links with its own secret and serves /approve
         String subAgents = subAgentNote(bundle, o);
         List<String> unknown = used.stream().filter(c -> !known.contains(c)).toList();
         if (!unknown.isEmpty()) {

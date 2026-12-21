@@ -149,19 +149,22 @@ public final class TemplateService {
         return new Info("assistant-email", "Personal assistant on email",
                 "Reads mail from the senders you name (Gmail), drafts a reply with the same agent, and sends nothing until you approve it: every draft goes to a Telegram, Slack or "
                         + "WhatsApp chat of yours and a plain yes there sends it, a no drops it (approval: chat). Mail is untrusted input, so there is no automatic send and no "
-                        + "tool that acts on a message. The signed-link way of approving (approval: link) is not available yet.",
+                        + "tool that acts on a message. Or approve by email (approval: link): the draft is mailed to you with signed approve and reject links that open a "
+                        + "confirmation page (links work in a release, which needs APPROVAL_LINK_SECRET and APPROVAL_BASE_URL).",
                 List.of(
                         new Param("senders", "Comma-separated email addresses that may write to the assistant (required); mail from anyone else is ignored", true, null),
                         new Param("emailConnection", "The OAuth connection id for Gmail (reading and replying)", false, "google"),
-                        new Param("approval", "How you decide each draft: chat (default). link is reserved and refused for now", false, "chat"),
-                        new Param("approvalChat", "Where the draft is sent for your yes or no: telegram, slack or whatsapp", false, "telegram"),
-                        new Param("approvalTo", "Your Telegram chat id (a number), Slack channel id (D…, C… or G…) or WhatsApp number (digits, country code first)", true, null),
+                        new Param("approval", "How you decide each draft: chat (default; a yes in your own chat) or link (signed links in an email to approvalEmail)", false, "chat"),
+                        new Param("approvalChat", "approval: chat only. Where the draft is sent for your yes or no: telegram, slack or whatsapp", false, "telegram"),
+                        new Param("approvalTo", "approval: chat only (required then). Your Telegram chat id (a number), Slack channel id (D…, C… or G…) or WhatsApp number (digits, country code first)", false, null),
+                        new Param("approvalEmail", "approval: link only (required then). The address the approve and reject links are mailed to; it must not be one of senders", false, null),
                         new Param("phoneNumberId", "WhatsApp only: the numeric phone number id of your WhatsApp Business number", false, null),
                         new Param("model", "The model, provider/name", false, "openai/gpt-4o-mini"),
                         new Param("persona", "How the assistant writes (one short paragraph)", false, null),
                         new Param("memoryTurns", "How many earlier exchanges with the same sender the agent is told about (0 to 30)", false, "0"),
                         new Param("name", "The project name", false, "Email assistant")),
-                List.of("TELEGRAM_TOKEN | SLACK_BOT_TOKEN + SLACK_SIGNING_SECRET | WHATSAPP_TOKEN + WHATSAPP_APP_SECRET + WHATSAPP_VERIFY_TOKEN, by approvalChat"));
+                List.of("approval chat: TELEGRAM_TOKEN | SLACK_BOT_TOKEN + SLACK_SIGNING_SECRET | WHATSAPP_TOKEN + WHATSAPP_APP_SECRET + WHATSAPP_VERIFY_TOKEN, by approvalChat",
+                        "approval link: APPROVAL_LINK_SECRET (32+ characters) + APPROVAL_BASE_URL (the release's public https URL)"));
     }
 
     private static Info whatsappInfo(Info slack) {
@@ -590,11 +593,24 @@ public final class TemplateService {
             throw ApiException.badRequest("emailConnection must be an OAuth connection id (letters, digits, - and _)");
         }
         String approval = text(in, "approval", "chat");
-        if ("link".equals(approval)) {
-            throw ApiException.badRequest("approval: link is not available yet; use approval: chat (the draft goes to your Telegram, Slack or WhatsApp and a yes there sends it)");
+        if (!"chat".equals(approval) && !"link".equals(approval)) {
+            throw ApiException.badRequest("approval must be chat or link");
         }
-        if (!"chat".equals(approval)) {
-            throw ApiException.badRequest("approval must be chat");
+        if ("link".equals(approval)) {
+            if (!text(in, "approvalChat", "").isEmpty() || !text(in, "approvalTo", "").isEmpty() || !text(in, "phoneNumberId", "").isEmpty()) {
+                throw ApiException.badRequest("approvalChat, approvalTo and phoneNumberId are for approval: chat; with approval: link give approvalEmail");
+            }
+            String owner = text(in, "approvalEmail", "").strip().toLowerCase(java.util.Locale.ROOT);
+            if (!EMAIL.matcher(owner).matches()) {
+                throw ApiException.badRequest("approvalEmail must be the email address the approval links are mailed to");
+            }
+            if (senders.contains(owner)) {
+                throw ApiException.badRequest("approvalEmail must not be one of senders: the assistant would answer its own approval mail");
+            }
+            return finishEmail(p, in, dryRun, conn, senders, null, null, null, owner);
+        }
+        if (!text(in, "approvalEmail", "").isEmpty()) {
+            throw ApiException.badRequest("approvalEmail is for approval: link");
         }
         String via = text(in, "approvalChat", "telegram");
         if (!java.util.Set.of("telegram", "slack", "whatsapp").contains(via)) {
@@ -610,6 +626,12 @@ public final class TemplateService {
         if ("whatsapp".equals(via) && (phoneNumberId == null || !WHATSAPP_DIGITS.matcher(phoneNumberId).matches())) {
             throw ApiException.badRequest("phoneNumberId must be the numeric phone number id of your WhatsApp Business number");
         }
+        return finishEmail(p, in, dryRun, conn, senders, via, to, phoneNumberId, null);
+    }
+
+    /** The parameters both approval ways share; {@code ownerEmail} is set for approval: link, {@code via}/{@code to} for approval: chat. */
+    private WorkspaceService.Report finishEmail(Principal p, Map<String, Object> in, boolean dryRun, String conn, List<String> senders, String via, String to,
+            String phoneNumberId, String ownerEmail) {
         String model = text(in, "model", "openai/gpt-4o-mini");
         if (!model.matches("[A-Za-z0-9._:/@-]{1,120}")) {
             throw ApiException.badRequest("model must look like provider/name");
@@ -633,7 +655,8 @@ public final class TemplateService {
         if (name.isBlank() || name.length() > 80) {
             throw ApiException.badRequest("name must be 1..80 characters");
         }
-        Map<String, Object> bundle = assistantEmail(name, conn, senders, via, to, phoneNumberId, model, persona, memoryTurns);
+        Map<String, Object> bundle = ownerEmail != null ? assistantEmailLink(name, conn, senders, ownerEmail, model, persona, memoryTurns)
+                : assistantEmail(name, conn, senders, via, to, phoneNumberId, model, persona, memoryTurns);
         Map<String, Object> o = new LinkedHashMap<>();
         o.put("dryRun", dryRun);
         o.put("publish", true);
@@ -693,6 +716,50 @@ public final class TemplateService {
         Map<String, Object> bundle = bundle(projectName, "Email assistant: every draft is held for your approval in a chat of yours (from a template)", model, persona,
                 "", "", "", "{{ event.from }}", memoryTurns, null, false, null, false, null, emailProcess(ch, connection, senders), List.of(inbox, approver));
         return withEmailPrompt(bundle);
+    }
+
+    /**
+     * The email assistant with approval by signed link: the inbox trigger gives each run an approval key, the draft is mailed to the owner with
+     * approve and reject links (see {@code ApprovalLinks}), and the reply goes out only after the owner's POST on the confirmation page.
+     */
+    static Map<String, Object> assistantEmailLink(String projectName, String connection, List<String> senders, String ownerEmail, String model, String persona,
+            int memoryTurns) {
+        String token = "${secret:oauth." + connection + "}";
+        Map<String, Object> inbox = new LinkedHashMap<>();
+        inbox.put("id", "email-inbox");
+        inbox.put("kind", "POLL");
+        inbox.put("processId", "personal-assistant");
+        inbox.put("enabled", false);
+        inbox.put("config", new LinkedHashMap<>(Map.of("source", "gmail", "accessToken", token, "allowedSenders", List.copyOf(senders), "includeBody", true,
+                "everySeconds", 60, "approvalLinks", true, "rateLimit", Map.of("perHour", 20, "perDay", 100))));
+        Map<String, Object> bundle = bundle(projectName, "Email assistant: every draft is held until you approve it by a signed link (from a template)", model, persona,
+                "", "", "", "{{ event.from }}", memoryTurns, null, false, null, false, null, emailLinkProcess(connection, senders, ownerEmail), List.of(inbox));
+        return withEmailPrompt(bundle);
+    }
+
+    /** received, draft, mint the links, mail them to the owner, wait for the confirmed answer, then reply to the sender (only to the listed senders). */
+    static ProcessModel emailLinkProcess(String connection, List<String> senders, String ownerEmail) {
+        String sendToSender = "substring(\"Re: \" + coalesce(event.subject, \"(no subject)\"), 1, 300)";
+        String mailText = "\"Draft reply to \" + event.from + \":\\n\\n\" + draft.output + \"\\n\\nSend it: \" + link.approveUrl + \"\\nDrop it: \" + link.rejectUrl"
+                + " + \"\\n\\nThe links open a page that asks you to confirm. They expire at \" + link.expiresAt + \".\"";
+        return ProcessModel.builder("personal-assistant").name("Email assistant").start("received")
+                .task("draft", ElementType.AGENT_TASK, Map.of("agent", "replier"))
+                .task("link", ElementType.SERVICE_TASK, Map.of("connector", "approval-link", "secret", "${secret:APPROVAL_LINK_SECRET}",
+                        "baseUrl", "${secret:APPROVAL_BASE_URL}", "ttlMinutes", 1440, "inputs", Map.of("key", "approvalKey")))
+                .task("ask", ElementType.SERVICE_TASK, Map.of("connector", "gmail", "operation", "send", "accessToken", "${secret:oauth." + connection + "}",
+                        "allowedRecipients", List.of(ownerEmail),
+                        "inputs", Map.of("to", "\"" + ownerEmail + "\"",
+                                "subject", "\"Approve this reply: \" + substring(coalesce(event.subject, \"(no subject)\"), 1, 120)", "text", mailText)))
+                .task("approve", ElementType.USER_TASK, Map.of("title", "Send this reply to {{ event.from }}? {{ draft.output }}"))
+                .exclusive("decision")
+                .task("send", ElementType.SERVICE_TASK, Map.of("connector", "gmail", "operation", "send", "accessToken", "${secret:oauth." + connection + "}",
+                        "allowedRecipients", List.copyOf(senders),
+                        "inputs", Map.of("to", "event.from", "subject", sendToSender, "text", "draft.output", "threadId", "event.threadId", "inReplyTo", "event.rfcMessageId")))
+                .end("sent").end("dropped")
+                .flow("received", "draft").flow("draft", "link").flow("link", "ask").flow("ask", "approve").flow("approve", "decision")
+                .flow("decision", "send", "approve.approved = true").defaultFlow("decision", "dropped")
+                .flow("send", "sent")
+                .build();
     }
 
     /** received, draft, ask the owner in their chat, wait for a yes or no, then send the reply to the sender (and only to the listed senders). */
