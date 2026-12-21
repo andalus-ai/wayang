@@ -20,9 +20,9 @@ The repository already contains substantial Phase 1 foundations. Extend these in
 | Theme | `wy_core` semantic colors, ThemeData and tokens | Extend semantic tokens; no screen-local palette |
 | Shared presentation | `wds` package and public barrel | WDS remains presentation-only |
 | Capability composition | `StudioPluginCatalog` | One validated catalog; no parallel plugin inventory |
-| Responsive behavior | `shell_layout.dart` centralizes the existing 820/680/480/1200px policies | Boundary tests cover compact/medium/desktop decisions; full shell widget characterization remains open |
+| Responsive behavior | `shell_layout.dart` centralizes the existing 820/680/480/1200px policies | Boundary tests cover compact/medium/desktop decisions; compact active-destination selection is now explicit; full shell widget characterization remains open |
 
-The first scoped code change passes existing navigation groups into the shared Go to palette; searching for a group such as `Build` now returns its destinations while preserving destination IDs and source order for equal-ranked results. The responsive shell policy is now centralized in `shell_layout.dart`, and `app_shell.dart` consumes it for rail, compact navigation, project-switcher and top-bar decisions. Focused policy tests cover breakpoint boundaries, mode/plugin visibility, execution gating and compact destinations. These tests have not yet been run in this environment. The current package ownership and dependency direction are documented in [UI workspace architecture](../README.md), [WDS](../README.md#shared-foundation-alhambra), and [Alhambra adoption](../../ALHAMBRA_ADOPTION.md).
+The first scoped code change passes existing navigation groups into the shared Go to palette; searching for a group such as `Build` now returns its destinations while preserving destination IDs and source order for equal-ranked results. The responsive shell policy is centralized in `shell_layout.dart`, and `app_shell.dart` consumes it for rail, compact navigation, project-switcher and top-bar decisions. The compact bar now promotes the active destination selected from All sections into its five-slot navigation set (replacing the mode's default primary tab), avoiding a false Dashboard selection; unavailable active destinations fall back to the mode primary destination. The compact All sections menu also exposes the active destination through selected semantics and a check indicator. Focused policy tests cover breakpoint boundaries, mode/plugin visibility, execution gating and active compact destinations. These tests have not yet been run in this environment. The current package ownership and dependency direction are documented in [UI workspace architecture](../README.md), [WDS](../README.md#shared-foundation-alhambra), and [Alhambra adoption](../../ALHAMBRA_ADOPTION.md).
 
 ## Non-negotiable architecture
 
@@ -41,6 +41,7 @@ The first scoped code change passes existing navigation groups into the shared G
 
 - [x] Locate and document current shell, mode picker, project switcher, command palette, WDS and theme ownership.
 - [ ] Add/complete widget tests for desktop expanded/collapsed rail, medium viewport, compact bottom navigation and all-sections menu. Pure responsive-policy boundary tests now exist; they do not replace shell widget tests.
+- [x] Ensure a destination opened from compact All sections remains the selected bottom-navigation destination without adding a sixth tab or falsely highlighting Dashboard.
 - [x] Characterize built-in mode filtering, mode-scoped plugin-contribution visibility and execution-capability gating in `shell_layout_test.dart`.
 - [ ] Verify the assembled catalog retains stable plugin navigation keys/builders across mode changes.
 - [x] Cover project switcher loading, error/retry, all-projects and project-specific selection in `workspace_project_switcher_test.dart`.
