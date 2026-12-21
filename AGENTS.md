@@ -68,3 +68,10 @@ Focused guidance supplements this file; it does not override the mandatory owner
 - Parse `memory.max` and `pids.max` as one positive unsigned decimal value or explicit `max`; reject zero, negatives, overflow, malformed whitespace and extra fields.
 - Never replace an unlimited or unavailable value with the requested policy value. A policy requiring a finite ceiling must fail closed when the observed cgroup value is unlimited or missing.
 - Do not use this parser alone to construct `RuntimeObservation` or `IsolationAttestation`; cgroup mount/path provenance, process/container identity and effective enforcement remain separate requirements.
+
+### Cgroup v2 procfs path mapping (WPF-004H3F2)
+- Parse /proc/<pid>/cgroup only for the single unified 0::/path record; ignore v1 controller records and reject missing or duplicate unified records.
+- Parse /proc/self/mountinfo using its - separator and decode only the documented octal escapes (\\040, \\011, \\012, \\134); reject malformed escapes and records.
+- Map a process cgroup path only when it is segment-wise beneath a cgroup2 mount's root. Require exactly one matching mount; do not guess between bind/subtree mounts.
+- Keep lexical path mapping separate from filesystem verification. A Path result is not proof of a real directory, trusted procfs provenance, PID/container identity, or race-free no-symlink access.
+- Do not read resource-control files or construct runtime evidence until the host inspector independently binds the procfs data to the launched container and validates filesystem path components beneath the trusted mount.
