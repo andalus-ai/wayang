@@ -1055,7 +1055,7 @@ Flutter analyzer/tests and GitHub Actions are not claimed as passing by this inc
 
 **Not implemented:** strict JSON parser, duplicate/unknown-field rejection, security-field extraction, cgroup/LSM/host-credential/quota inspectors, resource-limit proof, verifier integration, lease/mount adapter, concrete `SandboxLauncher`/`SandboxSession`, or real-container adversarial tests. Focused tests are authored; Maven and GitHub Actions have not been run or verified. Provider execution remains disabled.
 
-**Next:** add a strict, bounded Podman inspect JSON parser with an explicit supported schema and malformed/duplicate-field rejection. Keep effective resource and host-isolation claims unavailable until separate inspectors prove them.
+**Next:** derive effective runtime facts using independent cgroup, namespace, LSM, credential and quota inspectors; only then connect normalized facts to the H3C verifier.
 
 
 ### WEM — release-center integration audit — 2026-12-21
@@ -1072,6 +1072,17 @@ Flutter analyzer/tests and GitHub Actions are not claimed as passing by this inc
 **Remaining:** verify the Flutter analyzer and test suite in CI, add coverage for successful archive saving and project/form state transitions, and verify save behavior on each supported platform. This workflow generates and saves an archive; it does not deploy or activate the application.
 
 
+### WPF-004H3E — strict Podman inspect JSON projection — 2026-12-21
+**Status: bounded typed parser and focused adversarial contract tests authored; no runtime evidence integration.**
+
+- Added Jackson Databind to the framework-neutral generator-host module, using the parent Quarkus BOM for dependency management.
+- Added `PodmanInspectParser` with strict duplicate-field detection, maximum document size, nesting depth, string length and numeric length.
+- Requires exactly one inspect-array entry, a valid full hexadecimal container ID, and required `State`, `HostConfig` and `Mounts` sections. Validates types for projected booleans, integers, strings, string arrays and mount records; rejects trailing JSON, multiple containers and malformed fields.
+- Produces immutable typed records for container state, selected host configuration and mounts. Unknown non-projected metadata is ignored for compatible Podman additions.
+
+**Not implemented:** cgroup/namespace/LSM/credential/quota inspectors, effective mount verification, conversion to `RuntimeObservation`, integration with `PodmanRuntimeEvidenceVerifier`, launcher/session lifecycle, or real-container tests. Parsed host configuration remains requested/configured state, not proof of enforcement. Focused tests are authored; Maven and GitHub Actions have not been run or verified. Provider execution remains disabled.
+
+**Next:** implement independent runtime-state inspectors for cgroup limits, namespaces, security profile, credential exposure and quota-enforced staging; preserve unknown/unavailable values as failures rather than filling them from launch policy.
 ### Operation connector test kit — 2026-12-21
 
 - Added `wayang-operation-testkit` as a dedicated Maven reactor module, with a public JUnit 5 contract helper and only the runtime SPI plus JUnit API as compile dependencies.

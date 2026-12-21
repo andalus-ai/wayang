@@ -53,3 +53,11 @@ Read only the relevant guides for the task, plus any more specific `AGENTS.md` f
 ## Status and conflict resolution
 
 Focused guidance supplements this file; it does not override the mandatory ownership boundaries or safety requirements above. If instructions conflict, follow the more restrictive safety rule and raise the conflict rather than silently choosing an interpretation. Mark target architecture and planned behavior as proposed/planned until implementation and verification establish otherwise.
+
+
+### Strict Podman inspect parsing (WPF-004H3E)
+- Parse only bounded raw bytes returned by `PodmanInspectClient`; never accept JSON from the worker process as runtime evidence.
+- Enable duplicate-field detection across the entire JSON document and enforce document byte, nesting, string and number limits before mapping fields.
+- Require exactly one inspect-array entry, a full hexadecimal container ID, and correctly typed `State`, `HostConfig` and `Mounts` sections. Reject malformed security-relevant field types, invalid mount entries, trailing JSON and multiple containers.
+- Treat parsed `HostConfig` values as configured settings, not effective kernel state. Do not construct `RuntimeObservation` from this parser alone.
+- Unknown non-projected Podman metadata may be ignored for forward compatibility; only the explicitly projected fields are exposed. Re-audit the projection when supporting a new Podman API/version.
