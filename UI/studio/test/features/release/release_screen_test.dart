@@ -62,7 +62,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Release preview failed'), findsOneWidget);
-    expect(find.text('Preview validation failed. Reference: trace-screen-preview'),
+    expect(find.text('Preview validation failed.\nReference: trace-screen-preview'),
         findsOneWidget);
     expect(
       find.text(
