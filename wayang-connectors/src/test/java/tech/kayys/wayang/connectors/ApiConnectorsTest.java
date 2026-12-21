@@ -242,6 +242,63 @@ class ApiConnectorsTest {
         assertEquals("DELETE", reqs.get(1).method());
     }
 
+    @Test
+    void calendarBoundOperationsIgnoreMutableLegacySelectors() throws Exception {
+        answer = "{}";
+        var calendar = new GoogleApis.Calendar(local);
+        Map<String, Object> config = m("accessToken", "ya29.token-token", "baseUrl", base(),
+                "allowedCalendars", List.of("primary"), "operation", "delete");
+        calendar.callOperation("list", "1.0.0", config, m("timeMin", "2026-10-25T00:00:00+07:00"));
+        assertEquals("GET", reqs.get(0).method());
+        assertTrue(reqs.get(0).uri().contains("/calendars/primary/events"), reqs.get(0).uri());
+
+        reqs.clear();
+        calendar.callOperation("create", "1.0.0", config,
+                m("summary", "Lunch", "start", "2026-10-26", "end", "2026-10-27"));
+        assertEquals("POST", reqs.get(0).method());
+
+        reqs.clear();
+        calendar.callOperation("delete", "1.0.0", config, m("eventId", "abc123def456"));
+        assertEquals("DELETE", reqs.get(0).method());
+        assertThrows(ServiceHandler.ConnectorException.class,
+                () -> calendar.callOperation("create", "2.0.0", config, Map.of()));
+        assertThrows(ServiceHandler.ConnectorException.class,
+                () -> calendar.callOperation("unknown", "1.0.0", config, Map.of()));
+        assertEquals(1, reqs.size(), "unsupported operation identities must not make requests");
+    }
+
+    @Test
+    void sheetsBoundOperationsIgnoreMutableLegacySelectors() throws Exception {
+        answer = "{}";
+        var sheets = new GoogleApis.Sheets(local);
+        Map<String, Object> config = m("accessToken", "ya29.token-token", "baseUrl", base(),
+                "allowedSpreadsheets", List.of(SHEET), "operation", "append");
+        sheets.callOperation("read", "1.0.0", config, m("spreadsheetId", SHEET, "range", "Sheet1!A1:B2"));
+        assertEquals("GET", reqs.get(0).method());
+
+        reqs.clear();
+        sheets.callOperation("append", "1.0.0", config,
+                m("spreadsheetId", SHEET, "range", "Sheet1!A:B", "values", List.of(List.of("safe"))));
+        assertEquals("POST", reqs.get(0).method());
+        assertTrue(reqs.get(0).uri().contains(":append"), reqs.get(0).uri());
+        assertThrows(ServiceHandler.ConnectorException.class,
+                () -> sheets.callOperation("append", "2.0.0", config, Map.of()));
+        assertEquals(1, reqs.size(), "unsupported operation versions must not make requests");
+    }
+
+    @Test
+    void googleOperationDescriptorsMatchOAuthScopesAndExecutableIdentities() {
+        var descriptors = GoogleApis.toolOperations();
+        assertEquals(Set.of("gcal:list", "gcal:create", "gcal:delete", "gsheets:read", "gsheets:append"),
+                descriptors.stream().map(d -> d.connectorType() + ":" + d.operationId()).collect(java.util.stream.Collectors.toSet()));
+        assertTrue(descriptors.stream().allMatch(d -> d.version().equals("1.0.0")));
+        var delete = descriptors.stream().filter(d -> d.operationId().equals("delete")).findFirst().orElseThrow();
+        assertEquals(tech.kayys.wayang.runtime.ToolOperationDescriptor.Access.DELETE, delete.access());
+        assertEquals(tech.kayys.wayang.runtime.ToolOperationDescriptor.SideEffect.DESTRUCTIVE, delete.sideEffect());
+        assertEquals(Set.of("https://www.googleapis.com/auth/calendar.events"), delete.requiredScopes());
+        assertTrue(Connectors.toolOperations().containsAll(GoogleApis.toolOperations()));
+    }
+
     // ---------------------------------------------------------------- Sheets
 
     private static final String SHEET = "1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789";
