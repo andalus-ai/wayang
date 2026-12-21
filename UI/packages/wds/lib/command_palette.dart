@@ -60,6 +60,7 @@ class WdsCommandPalette extends StatefulWidget {
     this.emptyDescription = 'Try another search term.',
     this.autofocus = true,
     this.maxResultsHeight = 360,
+    this.onDismiss,
   });
 
   final List<WdsCommandItem> items;
@@ -69,6 +70,7 @@ class WdsCommandPalette extends StatefulWidget {
   final String emptyDescription;
   final bool autofocus;
   final double maxResultsHeight;
+  final VoidCallback? onDismiss;
 
   @override
   State<WdsCommandPalette> createState() => _WdsCommandPaletteState();
@@ -76,111 +78,189 @@ class WdsCommandPalette extends StatefulWidget {
 
 class _WdsCommandPaletteState extends State<WdsCommandPalette> {
   String _query = '';
+  String? _selectedId;
+
+  List<WdsCommandItem> _enabled(List<WdsCommandItem> items) =>
+      items.where((item) => item.enabled).toList();
+
+  void _updateQuery(String value) {
+    setState(() {
+      _query = value;
+      _selectedId = null;
+    });
+  }
+
+  void _select(WdsCommandItem item) {
+    if (item.enabled) widget.onSelected(item);
+  }
+
+  KeyEventResult _handleKeyEvent(
+    FocusNode node,
+    KeyEvent event,
+    List<WdsCommandItem> enabledItems,
+  ) {
+    if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
+      return KeyEventResult.ignored;
+    }
+
+    if (event.logicalKey == LogicalKeyboardKey.escape) {
+      widget.onDismiss?.call();
+      return widget.onDismiss == null
+          ? KeyEventResult.ignored
+          : KeyEventResult.handled;
+    }
+
+    if (enabledItems.isEmpty) return KeyEventResult.ignored;
+
+    final currentIndex = enabledItems.indexWhere(
+      (item) => item.id == _selectedId,
+    );
+    if (event.logicalKey == LogicalKeyboardKey.arrowDown) {
+      final nextIndex = currentIndex < 0
+          ? 0
+          : (currentIndex + 1).clamp(0, enabledItems.length - 1);
+      setState(() => _selectedId = enabledItems[nextIndex].id);
+      return KeyEventResult.handled;
+    }
+    if (event.logicalKey == LogicalKeyboardKey.arrowUp) {
+      final nextIndex = currentIndex < 0
+          ? enabledItems.length - 1
+          : (currentIndex - 1).clamp(0, enabledItems.length - 1);
+      setState(() => _selectedId = enabledItems[nextIndex].id);
+      return KeyEventResult.handled;
+    }
+    if (event.logicalKey == LogicalKeyboardKey.enter) {
+      final selected = enabledItems.firstWhere(
+        (item) => item.id == _selectedId,
+        orElse: () => enabledItems.first,
+      );
+      _select(selected);
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final results = filterWdsCommands(widget.items, _query);
+    final enabledItems = _enabled(results);
+    if (_selectedId != null &&
+        !enabledItems.any((item) => item.id == _selectedId)) {
+      _selectedId = null;
+    }
+    final selectedId = _selectedId ?? enabledItems.firstOrNull?.id;
     final grouped = <String, List<WdsCommandItem>>{};
     for (final item in results) {
       grouped.putIfAbsent(item.group ?? '', () => []).add(item);
     }
 
-    return SizedBox(
-      width: 520,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          TextField(
-            autofocus: widget.autofocus,
-            onChanged: (value) => setState(() => _query = value),
-            onSubmitted: (_) {
-              final firstEnabled = results.where((item) => item.enabled);
-              if (firstEnabled.isNotEmpty) {
-                widget.onSelected(firstEnabled.first);
-              }
-            },
-            decoration: InputDecoration(
-              hintText: widget.hintText,
-              prefixIcon: const Icon(Icons.search_rounded),
-              suffixIcon: const Padding(
-                padding: EdgeInsets.all(WdsSpacing.md),
-                child: Text(
-                  'ESC',
-                  style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700),
+    return Focus(
+      onKeyEvent: (node, event) =>
+          _handleKeyEvent(node, event, enabledItems),
+      child: SizedBox(
+        width: 520,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            TextField(
+              autofocus: widget.autofocus,
+              onChanged: _updateQuery,
+              onSubmitted: (_) {
+                if (enabledItems.isNotEmpty) {
+                  final selected = enabledItems.firstWhere(
+                    (item) => item.id == selectedId,
+                    orElse: () => enabledItems.first,
+                  );
+                  _select(selected);
+                }
+              },
+              decoration: InputDecoration(
+                hintText: widget.hintText,
+                prefixIcon: const Icon(Icons.search_rounded),
+                suffixIcon: const Padding(
+                  padding: EdgeInsets.all(WdsSpacing.md),
+                  child: Text(
+                    'ESC',
+                    style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700),
+                  ),
                 ),
+                border: const OutlineInputBorder(),
               ),
-              border: const OutlineInputBorder(),
             ),
-          ),
-          const SizedBox(height: WdsSpacing.sm),
-          if (results.isEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: WdsSpacing.xl),
-              child: Column(
-                children: [
-                  Icon(
-                    Icons.search_off_rounded,
-                    size: 26,
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                  const SizedBox(height: WdsSpacing.sm),
-                  Text(widget.emptyTitle, style: theme.textTheme.titleSmall),
-                  const SizedBox(height: WdsSpacing.xs),
-                  Text(
-                    widget.emptyDescription,
-                    style: theme.textTheme.bodySmall,
-                  ),
-                ],
-              ),
-            )
-          else
-            ConstrainedBox(
-              constraints: BoxConstraints(maxHeight: widget.maxResultsHeight),
-              child: ListView(
-                shrinkWrap: true,
-                children: [
-                  for (final entry in grouped.entries) ...[
-                    if (entry.key.isNotEmpty)
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(
-                          WdsSpacing.md,
-                          WdsSpacing.md,
-                          WdsSpacing.md,
-                          WdsSpacing.xs,
-                        ),
-                        child: Text(
-                          entry.key.toUpperCase(),
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
-                            letterSpacing: 1,
-                            fontWeight: FontWeight.w800,
+            const SizedBox(height: WdsSpacing.sm),
+            if (results.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: WdsSpacing.xl),
+                child: Column(
+                  children: [
+                    Icon(
+                      Icons.search_off_rounded,
+                      size: 26,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                    const SizedBox(height: WdsSpacing.sm),
+                    Text(widget.emptyTitle, style: theme.textTheme.titleSmall),
+                    const SizedBox(height: WdsSpacing.xs),
+                    Text(
+                      widget.emptyDescription,
+                      style: theme.textTheme.bodySmall,
+                    ),
+                  ],
+                ),
+              )
+            else
+              ConstrainedBox(
+                constraints: BoxConstraints(maxHeight: widget.maxResultsHeight),
+                child: ListView(
+                  shrinkWrap: true,
+                  children: [
+                    for (final entry in grouped.entries) ...[
+                      if (entry.key.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(
+                            WdsSpacing.md,
+                            WdsSpacing.md,
+                            WdsSpacing.md,
+                            WdsSpacing.xs,
+                          ),
+                          child: Text(
+                            entry.key.toUpperCase(),
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                              letterSpacing: 1,
+                              fontWeight: FontWeight.w800,
+                            ),
                           ),
                         ),
-                      ),
-                    for (final item in entry.value)
-                      Semantics(
-                        button: true,
-                        enabled: item.enabled,
-                        child: ListTile(
-                          dense: true,
+                      for (final item in entry.value)
+                        Semantics(
+                          button: true,
                           enabled: item.enabled,
-                          leading: Icon(item.icon, size: 19),
-                          title: Text(item.label),
-                          subtitle: item.description == null
-                              ? null
-                              : Text(item.description!),
-                          onTap: item.enabled
-                              ? () => widget.onSelected(item)
-                              : null,
+                          selected: item.enabled && item.id == selectedId,
+                          liveRegion: item.enabled && item.id == selectedId,
+                          label: item.description == null
+                              ? item.label
+                              : '${item.label}, ${item.description}',
+                          child: ListTile(
+                            dense: true,
+                            enabled: item.enabled,
+                            selected: item.enabled && item.id == selectedId,
+                            leading: Icon(item.icon, size: 19),
+                            title: Text(item.label),
+                            subtitle: item.description == null
+                                ? null
+                                : Text(item.description!),
+                            onTap: item.enabled ? () => _select(item) : null,
+                          ),
                         ),
-                      ),
+                    ],
                   ],
-                ],
+                ),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -205,6 +285,7 @@ Future<T?> showWdsCommandPalette<T>({
           onSelected(item);
           Navigator.of(dialogContext).pop();
         },
+        onDismiss: () => Navigator.of(dialogContext).maybePop(),
       ),
     ),
   );
