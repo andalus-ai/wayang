@@ -1,0 +1,126 @@
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:wayang_studio/features/api/api_client.dart';
+import 'package:wayang_studio/features/release/screens/release_screen.dart';
+import 'package:wayang_studio/features/projects/provider/project_provider.dart';
+import 'package:wayang_studio/features/studio/wayang_repository.dart';
+import 'package:wayang_studio/providers/repository_provider.dart';
+import 'package:wy_schema/wy_schema.dart';
+
+http.Response jsonResponse(int status, Object body) => http.Response(
+      jsonEncode(body),
+      status,
+      headers: {'content-type': 'application/json'},
+    );
+
+Widget releaseApp(WayangRepository repository) => ProviderScope(
+      overrides: [
+        projectsProvider.overrideWith(
+          (ref) async => const [Project(id: 'project-1', name: 'Demo project')],
+        ),
+        repositoryProvider.overrideWith((ref) => repository),
+      ],
+      child: const MaterialApp(
+        home: Scaffold(body: ReleaseScreen()),
+      ),
+    );
+
+void main() {
+  testWidgets('mounted release screen maps preview WEM failures to the panel',
+      (tester) async {
+    final client = MockClient((request) async {
+      expect(request.method, 'POST');
+      expect(request.url.path, '/api/v1/projects/project-1/release/plan');
+      return jsonResponse(422, {
+        'code': 'WYG-PUBL-001',
+        'message': 'Preview validation failed.',
+        'category': 'VALIDATION',
+        'severity': 'ERROR',
+        'retryable': false,
+        'traceId': 'trace-screen-preview',
+        'fieldErrors': [
+          {
+            'field': 'definitions[0].version',
+            'message': 'Publish the definition before releasing.',
+          }
+        ],
+      });
+    });
+    final repository = WayangRepository(
+      ApiClient(const ApiConfig(baseUrl: 'http://localhost:8080'),
+          client: client),
+    );
+
+    await tester.pumpWidget(releaseApp(repository));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Preview release'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Release preview failed'), findsOneWidget);
+    expect(find.text('Preview validation failed. Reference: trace-screen-preview'),
+        findsOneWidget);
+    expect(
+      find.text(
+        'definitions[0].version: Publish the definition before releasing.',
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('archive-generation failure is separate from preview failure',
+      (tester) async {
+    var previewRequested = false;
+    final client = MockClient((request) async {
+      if (request.url.path.endsWith('/release/plan')) {
+        previewRequested = true;
+        return jsonResponse(200, {
+          'target': 'SERVICE',
+          'artifactId': 'demo-project',
+          'version': '1.0.0',
+          'processes': <String>[],
+          'components': <String>[],
+          'connectors': <String>[],
+          'usesAgents': false,
+          'requiredSecrets': <String>[],
+          'requiredConfig': <String>[],
+          'files': <String>[],
+          'notes': <String>[],
+          'bundleSha256': '',
+          'dependencyGraph': <String, Object>{},
+        });
+      }
+      expect(previewRequested, isTrue);
+      expect(request.url.path, '/api/v1/projects/project-1/release');
+      return jsonResponse(503, {
+        'code': 'WYG-PUBL-002',
+        'message': 'Archive generation is temporarily unavailable.',
+        'category': 'INFRASTRUCTURE',
+        'severity': 'ERROR',
+        'retryable': true,
+        'traceId': 'trace-archive',
+      });
+    });
+    final repository = WayangRepository(
+      ApiClient(const ApiConfig(baseUrl: 'http://localhost:8080'),
+          client: client),
+    );
+
+    await tester.pumpWidget(releaseApp(repository));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Preview release'));
+    await tester.pumpAndSettle();
+    expect(find.text('Release plan is ready'), findsOneWidget);
+
+    await tester.tap(find.text('Download release ZIP'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Release preview failed'), findsNothing);
+    expect(find.textContaining('Archive generation is temporarily unavailable.'),
+        findsOneWidget);
+  });
+}
