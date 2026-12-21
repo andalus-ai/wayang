@@ -353,6 +353,7 @@ class DmnController extends StateNotifier<DmnEditorState> {
         // The persisted snapshot is older than the current draft. Keep the
         // newer table and its dirty flag so the user can save it next.
         state = state.copyWith(saving: false);
+        return false;
       }
       return true;
     } catch (e) {
