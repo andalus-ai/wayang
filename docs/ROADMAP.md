@@ -1038,12 +1038,13 @@ Flutter analyzer/tests and GitHub Actions are not claimed as passing by this inc
 
 ### WEM — release-center integration audit — 2026-12-21
 
-**Status: integration gap confirmed; no screen/controller implementation claimed.**
+**Status: screen/controller and shell navigation implemented; focused widget tests authored; CI verification pending.**
 
-- Audited the complete `UI/studio/lib` Dart path inventory and the shell's platform navigation composition.
-- Confirmed `ReleaseCenterPanel` has no active caller; it is not registered as a navigation destination or mounted by another screen.
-- Confirmed `WayangRepository.planRelease` and `downloadRelease` exist, but no screen/controller currently connects either operation to the panel.
-- Confirmed the previous repository test proves API-client/repository metadata propagation only; it does not prove endpoint-to-widget behavior.
-- Updated the error-management guidance to require a real mounted screen/controller, distinct preview and archive-generation states, and a supported save/download implementation before claiming end-to-end integration.
+- Added `ReleaseScreen` as the Studio-owned controller for project selection, release form state, preview requests and archive generation.
+- Registered the Release destination in the platform section catalog and shell screen-builder map.
+- Connected `WayangRepository.planRelease` to the existing panel; structured preview exceptions are converted with `WemErrorPresentation`.
+- Project/form changes invalidate the old preview and its diagnostics so a stale plan cannot be downloaded for changed inputs.
+- Connected `downloadRelease` to `FilePicker.platform.saveFile`; archive-generation/save failures have their own panel feedback and are not labelled preview failures. Cancelling the save dialog does not report success.
+- Added mounted widget tests for structured preview failure and distinct archive-generation failure.
 
-**Next:** implement and register the release screen/controller, connect preview failures through `WemErrorPresentation`, and add mounted-flow tests. Implement archive saving with a supported cross-platform mechanism; do not label archive generation as deployment. No Flutter analyzer/test result is claimed for this audit.
+**Remaining:** verify the Flutter analyzer and test suite in CI, add coverage for successful archive saving and project/form state transitions, and verify save behavior on each supported platform. This workflow generates and saves an archive; it does not deploy or activate the application.
