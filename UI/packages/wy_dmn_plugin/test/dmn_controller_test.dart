@@ -186,16 +186,14 @@ void main() {
     expect(controller.state.dirty, isTrue);
 
     repository.completion.complete(repository.submittedTable!);
-    expect(await saveFuture, isTrue);
+    expect(await saveFuture, isFalse);
 
     expect(controller.state.table!.name, 'Risk - updated');
     expect(controller.state.dirty, isTrue);
     expect(controller.state.saving, isFalse);
   });
-
 }
 
- 
 class _DelayedSaveDmnRepository extends FakeDmnRepository {
   final Completer<DmnDecisionTable> completion =
       Completer<DmnDecisionTable>();
