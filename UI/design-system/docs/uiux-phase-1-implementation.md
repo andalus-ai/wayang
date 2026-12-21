@@ -22,7 +22,7 @@ The repository already contains substantial Phase 1 foundations. Extend these in
 | Capability composition | `StudioPluginCatalog` | One validated catalog; no parallel plugin inventory |
 | Responsive behavior | Existing compact/desktop shell breakpoints | Add viewport and interaction regression coverage before changing thresholds |
 
-The current package ownership and dependency direction are documented in [UI workspace architecture](../README.md), [WDS](../README.md#shared-foundation-alhambra), and [Alhambra adoption](../../ALHAMBRA_ADOPTION.md).
+The first scoped code change passes existing navigation groups into the shared Go to palette; searching for a group such as `Build` now returns its destinations while preserving destination IDs and source order for equal-ranked results. Focused tests were added but have not yet been run in this environment. The current package ownership and dependency direction are documented in [UI workspace architecture](../README.md), [WDS](../README.md#shared-foundation-alhambra), and [Alhambra adoption](../../ALHAMBRA_ADOPTION.md).
 
 ## Non-negotiable architecture
 
@@ -49,7 +49,8 @@ The current package ownership and dependency direction are documented in [UI wor
 ### UX2 — Navigation and command experience
 
 - [ ] Keep "Go to" explicitly scoped to destinations until resource search has a real host-owned search provider.
-- [ ] Add command metadata (description, keywords and group) without coupling WDS to feature providers.
+- [x] Pass the existing host-owned navigation group into WDS command items and allow group-aware destination filtering without coupling WDS to feature providers.
+- [ ] Add optional descriptions and keywords when the host has reliable metadata.
 - [ ] Add deterministic keyboard focus/selection behavior, Escape handling and accessible result announcements.
 - [ ] Keep unavailable/unauthorized destinations out of the host-provided command list.
 - [ ] Do not imply that command palette search covers projects, workflows, nodes or executions until those sources are implemented.
