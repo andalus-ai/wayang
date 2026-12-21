@@ -1047,3 +1047,13 @@ Flutter analyzer/tests and GitHub Actions are not claimed as passing by this inc
 - Updated the error-management guidance to require a real mounted screen/controller, distinct preview and archive-generation states, and a supported save/download implementation before claiming end-to-end integration.
 
 **Next:** implement and register the release screen/controller, connect preview failures through `WemErrorPresentation`, and add mounted-flow tests. Implement archive saving with a supported cross-platform mechanism; do not label archive generation as deployment. No Flutter analyzer/test result is claimed for this audit.
+
+
+### Operation connector test kit — 2026-12-21
+
+- Added `wayang-operation-testkit` as a dedicated Maven reactor module, with a public JUnit 5 contract helper and only the runtime SPI plus JUnit API as compile dependencies.
+- Added the test-kit dependency to `wayang-connectors` with Maven `test` scope; the artifact is not a production dependency of the connector module.
+- Migrated the built-in Google Calendar/Sheets and Gmail conformance tests to the shared package and removed the former module-local helper.
+- Added extension-author documentation covering Maven coordinates, descriptor parity, pinned dispatch, conflicting selectors, request probes, multi-request operations, fail-before-I/O behavior and required provider-specific companion assertions.
+- The artifact is available in the reactor; remote Maven publication is not implemented by this change.
+- GitHub Actions verification has not yet completed; no Maven or CI pass is claimed.
