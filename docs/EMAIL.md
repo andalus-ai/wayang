@@ -82,3 +82,13 @@ The built-in Gmail agent connector exposes three exact operation identities at v
 - Ordinary workflow connector nodes keep their existing `operation` config behavior for compatibility.
 
 Calendar and Sheets remain on the legacy connector interface until their operations have matching versioned descriptors, exact dispatch implementations and conformance tests.
+
+
+## Google Calendar and Sheets agent operations
+
+The built-in Google API connectors expose version-pinned operations for bound agent tools:
+
+- Calendar: `list@1.0.0` (`calendar.readonly`), `create@1.0.0` and `delete@1.0.0` (`calendar.events`).
+- Sheets: `read@1.0.0` and `append@1.0.0` (the configured `spreadsheets` OAuth scope).
+- Calendar delete is marked destructive; create and Sheets append are writes. Host policy must authorize the actor independently of descriptor metadata.
+- Bound calls dispatch exact operation id/version out-of-band. Ordinary workflow nodes retain their legacy config-selected operation behavior.
