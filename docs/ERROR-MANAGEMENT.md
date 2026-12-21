@@ -302,6 +302,9 @@ Forms must preserve unclaimed field errors as form-level feedback even when othe
 
 ## 11. Release preview error presentation (incremental)
 
+The repository's `WayangRepository.planRelease` remains the owner of `POST /api/v1/projects/{id}/release/plan`. A focused Studio repository test now verifies that structured publisher validation metadata (including WEM code, trace/correlation IDs, retryability and field errors) survives this request boundary as `WayangApiException`. This proves API-client/repository propagation, not widget wiring: the current tree still has no identified caller connecting `planRelease` to `ReleaseCenterPanel`.
+
+
 The Studio release-center preview surface accepts an optional `WemErrorPresentation` alongside its legacy plain-text error. When supplied, the panel labels the failure explicitly as **Release preview failed**, presents the safe message, severity, field diagnostics and trace/correlation reference, and displays retryability as server metadata only. It does not start a retry and does not imply that deployment or activation was attempted.
 
 The existing `error` string remains supported for callers that have not migrated. The structured `failure` input is an additive view seam; the current repository audit did not find a release-plan controller wiring this widget to a typed API exception. Therefore this change does not claim end-to-end WEM propagation from the preview endpoint. Deployment failures must use a separate operation state and presentation surface when a deployment workflow is introduced or integrated.
