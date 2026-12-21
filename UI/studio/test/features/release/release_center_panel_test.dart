@@ -52,13 +52,45 @@ void main() {
 
     expect(find.text('Release preview failed'), findsOneWidget);
     expect(find.text('ERROR'), findsOneWidget);
-    expect(find.text('The selected definition is invalid. Reference: trace-preview-123'),
+    expect(find.text('The selected definition is invalid.\nReference: trace-preview-123'),
         findsOneWidget);
     expect(find.text(
       'definitions[0].version: Publish a valid definition version.',
     ), findsOneWidget);
     expect(find.text('The server marks this operation as non-retryable.'),
         findsOneWidget);
+  });
+
+  testWidgets('shows archive-generation errors separately from preview failures', (tester) async {
+    await tester.pumpWidget(buildPanel());
+    // The archive error belongs to the download section, not the preview state.
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: SingleChildScrollView(
+          child: ReleaseCenterPanel(
+            projectItems: const [],
+            selectedProjectId: null,
+            onProjectChanged: (_) {},
+            form: const ReleaseForm(),
+            onFormChanged: (_) {},
+            onPlan: () {},
+            onDownload: () async {},
+            downloading: false,
+            busy: false,
+            plan: const ReleasePlan(
+              target: 'SERVICE', artifactId: 'demo', version: '1.0.0',
+              processes: [], components: [], connectors: [], usesAgents: false,
+              requiredSecrets: [], requiredConfig: [], files: [], notes: [],
+              bundleSha256: ''),
+            error: null,
+            downloadError: 'Archive generation failed.',
+            baseUrl: 'http://localhost:8080',
+          ),
+        ),
+      ),
+    ));
+    expect(find.text('Archive generation failed.'), findsOneWidget);
+    expect(find.text('Release preview failed'), findsNothing);
   });
 
   testWidgets('keeps the legacy plain-text preview error path', (tester) async {
