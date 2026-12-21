@@ -192,19 +192,6 @@ void main() {
     expect(controller.state.dirty, isTrue);
     expect(controller.state.saving, isFalse);
   });
-}
-
-class _DelayedSaveDmnRepository extends FakeDmnRepository {
-  final Completer<DmnDecisionTable> completion =
-      Completer<DmnDecisionTable>();
-  DmnDecisionTable? submittedTable;
-
-  @override
-  Future<DmnDecisionTable> saveTable(DmnDecisionTable table) {
-    submittedTable = table;
-    return completion.future;
-  }
-
   test('validation result is ignored after the draft changes', () async {
     final completion = Completer<ValidationReport>();
     final repository = FakeDmnRepository(
@@ -244,8 +231,20 @@ class _DelayedSaveDmnRepository extends FakeDmnRepository {
     expect(controller.state.publishedVersion, isNull);
     expect(controller.state.saving, isFalse);
   });
-
 }
+
+class _DelayedSaveDmnRepository extends FakeDmnRepository {
+  final Completer<DmnDecisionTable> completion =
+      Completer<DmnDecisionTable>();
+  DmnDecisionTable? submittedTable;
+
+  @override
+  Future<DmnDecisionTable> saveTable(DmnDecisionTable table) {
+    submittedTable = table;
+    return completion.future;
+  }
+
+
 
 
 class _DelayedPublishDmnRepository extends FakeDmnRepository {
