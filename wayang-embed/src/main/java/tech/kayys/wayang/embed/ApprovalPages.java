@@ -1,10 +1,10 @@
 package tech.kayys.wayang.embed;
 
 /** The few HTML pages behind an approval link. No scripts, no external resources; every dynamic value is escaped. */
-final class ApprovalPages {
+public final class ApprovalPages {
 
     /** Headers for every page: a link carries a bearer key in its URL, so nothing may cache it, frame it or send it on as a referrer. */
-    static final java.util.Map<String, String> HEADERS = java.util.Map.of(
+    public static final java.util.Map<String, String> HEADERS = java.util.Map.of(
             "Content-Type", "text/html; charset=utf-8",
             "Cache-Control", "no-store",
             "Referrer-Policy", "no-referrer",
@@ -15,7 +15,7 @@ final class ApprovalPages {
     private ApprovalPages() {
     }
 
-    static String escape(String s) {
+    public static String escape(String s) {
         StringBuilder b = new StringBuilder(s.length() + 16);
         for (int i = 0; i < s.length(); i++) {
             char c = s.charAt(i);
@@ -42,15 +42,15 @@ final class ApprovalPages {
                 + body + "</body></html>";
     }
 
-    static String message(String title, String text) {
+    public static String message(String title, String text) {
         return shell(title, "<h1>" + escape(title) + "</h1><p>" + escape(text) + "</p>");
     }
 
     /** The confirmation a GET shows: the held text and one button that POSTs the same signed link. */
-    static String confirm(String task, boolean approve, String k, String d, String e, String s) {
+    public static String confirm(String task, boolean approve, String k, String d, String e, String s, String scope) {
         String verb = approve ? "Approve" : "Reject";
         return shell(verb + "?", "<h1>" + verb + " this?</h1><pre>" + escape(task) + "</pre>"
-                + "<form method=\"post\" action=\"/approve\">"
+                + "<form method=\"post\" action=\"/approve" + (scope == null ? "" : "/" + escape(scope)) + "\">"
                 + "<input type=\"hidden\" name=\"k\" value=\"" + escape(k) + "\"><input type=\"hidden\" name=\"d\" value=\"" + escape(d) + "\">"
                 + "<input type=\"hidden\" name=\"e\" value=\"" + escape(e) + "\"><input type=\"hidden\" name=\"s\" value=\"" + escape(s) + "\">"
                 + "<button class=\"go\" type=\"submit\">" + verb + "</button></form>"

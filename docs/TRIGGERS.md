@@ -205,7 +205,7 @@ made somewhere else, and you choose where with `approval`:
 | `approval` | How the owner decides | Trade-off | Status |
 |---|---|---|---|
 | `chat` (default) | The draft goes to **your own** Telegram, Slack or WhatsApp chat; a plain yes there sends the reply, a no drops it. | Needs a chat channel and its secrets; nothing to host publicly for Telegram (long poll). The decision is as trusted as that chat's allow-list. | built |
-| `link` | The draft is emailed to `approvalEmail` with signed approve and reject links. | No chat app needed, but the **release** must be reachable from where you read mail (public https URL), and whoever can read that mailbox can approve. | built, **in releases only** (see below) |
+| `link` | The draft is emailed to `approvalEmail` with signed approve and reject links. | No chat app needed, but the **release** must be reachable from where you read mail (public https URL), and whoever can read that mailbox can approve. | built, in releases and on the studio server (see below) |
 
 Parameters: `senders` (required, up to 10 addresses: only they can start a draft), `emailConnection` (OAuth connection id for Gmail, default `google`), `approval` (`chat` or `link`),
 with `approval: chat` `approvalChat` (`telegram`, `slack` or `whatsapp`; default `telegram`), `approvalTo` (required: your Telegram chat id, Slack channel id or WhatsApp number) and
@@ -238,8 +238,10 @@ address that node may send to).
   Pages are sent with `Cache-Control: no-store`, `Referrer-Policy: no-referrer`, a frame ban and a strict CSP, and the key lives in the query string, which the access log never records.
 * `/approve` needs no API key (the signature is the credential) and is served by every release host. `wayang doctor` fails when `APPROVAL_LINK_SECRET` is shorter than 32 characters or
   `APPROVAL_BASE_URL` is not an https URL (http is accepted for `localhost` only, as a warning: the links then open only on that machine).
-* **Releases only.** The studio server does not serve `/approve` yet and does not register the connector, so running this project on the server fails at the `link` step with an unknown
-  connector instead of mailing links that cannot work. Use `approval: chat` there, or release the project.
+* **On the studio server** (reference engine) the same links work with the tenant and trigger named in the path, `<base>/approve/<tenant>/<trigger>?...`, and in the signature (a link of one
+  tenant or trigger verifies for no other, and a release's link never verifies on a server or the other way round). The tenant's own secrets `APPROVAL_LINK_SECRET` and
+  `APPROVAL_BASE_URL` apply, the tenant id must be letters, digits, `.`, `-` and `_` (up to 64 characters; a trigger with `approvalLinks: true` is refused otherwise), and the page needs no
+  sign-in, like `/hooks/`. Not offered with `wayang.engine=gamelan` (the connector runs in the Wayang process, not in the Gamelan worker).
 * **Trade-off.** Anyone who can read the owner's mailbox (or a forwarded copy) can approve until the link expires; the chat way is only as open as your chat account. Use the chat way
   when the mailbox is shared.
 

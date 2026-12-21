@@ -549,6 +549,7 @@ class TriggerTest {
         var run = newRun.get();
         assertEquals("WAITING", run.status());
         assertTrue(ApprovalLinks.validKey(run.variables().get("approvalKey")), "each run of the trigger has its own key");
+        assertEquals("", run.variables().get("approvalScope"), "a release has one tenant: no scope in its links");
         String yes = link.apply(run, "approveUrl");
         // a GET (a mail scanner, a link preview) shows a page and changes nothing
         var seen = t.approvalPage("GET", params.apply(yes), null);

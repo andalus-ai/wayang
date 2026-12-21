@@ -111,4 +111,27 @@ class ApprovalLinksTest {
             assertTrue(e.getMessage().contains("approvalLinks"), e.getMessage());
         }
     }
+
+    @Test
+    void aServerLinkNamesItsTenantAndTriggerAndTheSignatureCoversThem() throws Exception {
+        String key = ApprovalLinks.newKey();
+        Map<String, Object> cfg = Map.of("secret", SECRET, "baseUrl", "https://wayang.example.com", "ttlMinutes", 60);
+        var out = ApprovalLinks.connector(clock).call(cfg, Map.of("key", key, "scope", "acme/mail"));
+        String yes = (String) out.get("approveUrl");
+        assertTrue(yes.startsWith("https://wayang.example.com/approve/acme/mail?k=" + key + "&d=yes&e="), yes);
+        var q = params(yes);
+        assertTrue(ApprovalLinks.verify(SECRET, "acme/mail", q, NOW).isPresent());
+        assertTrue(ApprovalLinks.verify(SECRET, "acme/other", q, NOW).isEmpty(), "another trigger of the same tenant");
+        assertTrue(ApprovalLinks.verify(SECRET, "evil/mail", q, NOW).isEmpty(), "another tenant");
+        assertTrue(ApprovalLinks.verify(SECRET, null, q, NOW).isEmpty(), "a release does not honour a server's link");
+        var release = params((String) ApprovalLinks.connector(clock).call(cfg, Map.of("key", key)).get("approveUrl"));
+        assertTrue(ApprovalLinks.verify(SECRET, "acme/mail", release, NOW).isEmpty(), "and a server does not honour a release's link");
+        assertTrue(ApprovalLinks.verify(SECRET, release, NOW).isPresent());
+        // a blank scope (a release stamps an empty one) is no scope
+        assertTrue(((String) ApprovalLinks.connector(clock).call(cfg, Map.of("key", key, "scope", "")).get("approveUrl")).contains("/approve?k="));
+        for (String bad : new String[] {"acme", "acme/", "/mail", "a/b/c", "acme/ma il", "acme/mail?x=1", "../x/y", "a".repeat(65) + "/m"}) {
+            assertThrows(IllegalArgumentException.class, () -> ApprovalLinks.connector(clock).call(cfg, Map.of("key", key, "scope", bad)), bad);
+        }
+        assertTrue(ApprovalLinks.validScope("acme.eu-1/mail_inbox"));
+    }
 }

@@ -25,6 +25,9 @@ import tech.kayys.wayang.runtime.ServiceHandler;
  * verifies a link, shows a confirmation page on GET (mail scanners and link previews open links, so a GET never changes anything) and
  * completes the waiting approval only on a POST. A link works once: the task it answers is done afterwards.
  *
+ * <p>On a studio server one process serves many tenants, so a link also names its {@code scope} (<code>tenant/trigger</code>) in the path,
+ * {@code <base>/approve/<tenant>/<trigger>?...}, and the signature covers it. A release has one tenant and no scope.
+ *
  * <p>Errors name configuration keys, never values.
  */
 public final class ApprovalLinks {
@@ -35,11 +38,14 @@ public final class ApprovalLinks {
     public static final String BASE_URL = "APPROVAL_BASE_URL";
     /** The variable a trigger with {@code approvalLinks: true} adds to each run. */
     public static final String KEY_VARIABLE = "approvalKey";
+    /** The variable that carries the scope (<code>tenant/trigger</code>) on a server; empty in a release. */
+    public static final String SCOPE_VARIABLE = "approvalScope";
 
     static final int MIN_SECRET = 32;
     static final int DEFAULT_TTL_MINUTES = 24 * 60;
     static final int MAX_TTL_MINUTES = 7 * 24 * 60;
     private static final Pattern KEY = Pattern.compile("[A-Za-z0-9_-]{32}");
+    private static final Pattern SCOPE = Pattern.compile("[A-Za-z0-9_.-]{1,64}/[A-Za-z0-9_-]{1,64}");
     private static final Pattern SIGNATURE = Pattern.compile("[A-Za-z0-9_-]{43}");
     private static final SecureRandom RANDOM = new SecureRandom();
 
@@ -79,11 +85,18 @@ public final class ApprovalLinks {
         return s.endsWith("/") ? s.substring(0, s.length() - 1) : s;
     }
 
-    static String sign(String secret, String key, String decision, long expiresAt) {
+    public static boolean validScope(String scope) {
+        return scope != null && SCOPE.matcher(scope).matches();
+    }
+
+    static String sign(String secret, String scope, String key, String decision, long expiresAt) {
         try {
             Mac mac = Mac.getInstance("HmacSHA256");
             mac.init(new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
-            byte[] out = mac.doFinal(("wayang-approval-v1|" + key + "|" + decision + "|" + expiresAt).getBytes(StandardCharsets.UTF_8));
+            // a scoped link (a server) signs the scope too, under its own prefix, so a release link is never valid on a server or the other way round
+            String msg = scope == null ? "wayang-approval-v1|" + key + "|" + decision + "|" + expiresAt
+                    : "wayang-approval-v1s|" + scope + "|" + key + "|" + decision + "|" + expiresAt;
+            byte[] out = mac.doFinal(msg.getBytes(StandardCharsets.UTF_8));
             return Base64.getUrlEncoder().withoutPadding().encodeToString(out);
         } catch (java.security.GeneralSecurityException e) {
             throw new IllegalStateException("HMAC-SHA256 is not available");
@@ -99,6 +112,11 @@ public final class ApprovalLinks {
      *         "not valid or expired": no detail about which part was wrong)
      */
     public static Optional<Decision> verify(String secret, Map<String, String> params, Instant now) {
+        return verify(secret, null, params, now);
+    }
+
+    /** As {@link #verify(String, Map, Instant)} for a link of a server, which names its {@code scope} (<code>tenant/trigger</code>) in the path. */
+    public static Optional<Decision> verify(String secret, String scope, Map<String, String> params, Instant now) {
         if (secret == null || secret.length() < MIN_SECRET || params == null) {
             return Optional.empty();
         }
@@ -115,7 +133,7 @@ public final class ApprovalLinks {
         } catch (NumberFormatException x) {
             return Optional.empty();
         }
-        boolean same = MessageDigest.isEqual(sign(secret, k, d, exp).getBytes(StandardCharsets.UTF_8), s.getBytes(StandardCharsets.UTF_8));
+        boolean same = MessageDigest.isEqual(sign(secret, scope, k, d, exp).getBytes(StandardCharsets.UTF_8), s.getBytes(StandardCharsets.UTF_8));
         if (!same || now.getEpochSecond() > exp) {
             return Optional.empty();
         }
@@ -124,8 +142,8 @@ public final class ApprovalLinks {
 
     /**
      * The connector. Node configuration: {@code secret} (the signing secret, {@code ${secret:APPROVAL_LINK_SECRET}}), {@code baseUrl}
-     * ({@code ${secret:APPROVAL_BASE_URL}}) and optional {@code ttlMinutes} (1 to 10080, default 1440); input: {@code key} (the run's
-     * {@code approvalKey}). Outputs {@code approveUrl}, {@code rejectUrl} and {@code expiresAt}.
+     * ({@code ${secret:APPROVAL_BASE_URL}}) and optional {@code ttlMinutes} (1 to 10080, default 1440); inputs: {@code key} (the run's
+     * {@code approvalKey}) and, on a server, {@code scope} (the run's {@code approvalScope}). Outputs {@code approveUrl}, {@code rejectUrl} and {@code expiresAt}.
      */
     public static ServiceHandler.Connector connector(Clock clock) {
         return new ServiceHandler.Connector() {
@@ -156,17 +174,22 @@ public final class ApprovalLinks {
                 if (!validKey(key)) {
                     throw new IllegalArgumentException("approval-link: no approval key on this run (the trigger needs approvalLinks: true)");
                 }
+                Object sc = inputs.get("scope");
+                String scope = sc == null || (sc instanceof String t0 && t0.isBlank()) ? null : sc instanceof String t1 && validScope(t1) ? t1 : "";
+                if ("".equals(scope)) {
+                    throw new IllegalArgumentException("approval-link: the scope on this run is not valid");
+                }
                 long exp = clock.instant().plusSeconds(ttl * 60L).getEpochSecond();
                 Map<String, Object> out = new java.util.LinkedHashMap<>();
-                out.put("approveUrl", url(base, s, (String) key, "yes", exp));
-                out.put("rejectUrl", url(base, s, (String) key, "no", exp));
+                out.put("approveUrl", url(base, s, scope, (String) key, "yes", exp));
+                out.put("rejectUrl", url(base, s, scope, (String) key, "no", exp));
                 out.put("expiresAt", Instant.ofEpochSecond(exp).toString());
                 return out;
             }
         };
     }
 
-    private static String url(String base, String secret, String key, String decision, long exp) {
-        return base + "/approve?k=" + key + "&d=" + decision + "&e=" + exp + "&s=" + sign(secret, key, decision, exp);
+    private static String url(String base, String secret, String scope, String key, String decision, long exp) {
+        return base + "/approve" + (scope == null ? "" : "/" + scope) + "?k=" + key + "&d=" + decision + "&e=" + exp + "&s=" + sign(secret, scope, key, decision, exp);
     }
 }

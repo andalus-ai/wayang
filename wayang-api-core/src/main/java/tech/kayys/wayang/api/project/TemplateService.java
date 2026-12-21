@@ -745,7 +745,7 @@ public final class TemplateService {
         return ProcessModel.builder("personal-assistant").name("Email assistant").start("received")
                 .task("draft", ElementType.AGENT_TASK, Map.of("agent", "replier"))
                 .task("link", ElementType.SERVICE_TASK, Map.of("connector", "approval-link", "secret", "${secret:APPROVAL_LINK_SECRET}",
-                        "baseUrl", "${secret:APPROVAL_BASE_URL}", "ttlMinutes", 1440, "inputs", Map.of("key", "approvalKey")))
+                        "baseUrl", "${secret:APPROVAL_BASE_URL}", "ttlMinutes", 1440, "inputs", Map.of("key", "approvalKey", "scope", "approvalScope")))
                 .task("ask", ElementType.SERVICE_TASK, Map.of("connector", "gmail", "operation", "send", "accessToken", "${secret:oauth." + connection + "}",
                         "allowedRecipients", List.of(ownerEmail),
                         "inputs", Map.of("to", "\"" + ownerEmail + "\"",

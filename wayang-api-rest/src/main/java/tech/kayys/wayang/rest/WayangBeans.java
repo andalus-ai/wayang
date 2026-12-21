@@ -155,7 +155,7 @@ public class WayangBeans {
             AgentToolInvocationAuthorizer invocationAuthorizer) {
         return switch (engineKind) {
             case "reference" -> {
-                ReferenceRunEngine e = new ReferenceRunEngine(store, waits, connectors.all(), (spec, input) -> {
+                ReferenceRunEngine e = new ReferenceRunEngine(store, waits, connectors.runConnectors(), (spec, input) -> {
                     throw new IllegalStateException("No agent runtime configured: wire AndalusAgentInvoker");
                 }, bus, clock);
                 e.withEip(eip.idempotency(), eip.claims(), eip.aggregation());
