@@ -14,7 +14,7 @@ The repository already contains substantial Phase 1 foundations. Extend these in
 |---|---|---|
 | Application shell | `UI/studio/lib/features/shell/app_shell.dart` | Host owns composition, responsive breakpoints and navigation |
 | Mode selection | `mode_picker.dart` and `StudioMode` | Preserve mode projection and start destinations |
-| Project scope | `workspace_project_switcher.dart` and project providers | Preserve unsaved-edit transition guards |
+| Project scope | `workspace_project_switcher.dart` and project providers | Full selector on wider layouts; icon-only selector with active-scope semantics below 680px; preserve unsaved-edit transition guards |
 | Command palette | `go_to.dart` backed by WDS `WdsCommandPalette` | Currently a navigation "Go to" surface, not global resource search |
 | Navigation | WDS rail and compact bottom navigation | Preserve plugin-contributed destinations and stable keys |
 | Theme | `wy_core` semantic colors, ThemeData and tokens | Extend semantic tokens; no screen-local palette |
@@ -22,7 +22,7 @@ The repository already contains substantial Phase 1 foundations. Extend these in
 | Capability composition | `StudioPluginCatalog` | One validated catalog; no parallel plugin inventory |
 | Responsive behavior | `shell_layout.dart` centralizes the existing 820/680/480/1200px policies | Boundary tests cover compact/medium/desktop decisions; compact active-destination selection is now explicit; full shell widget characterization remains open |
 
-The first scoped code change passes existing navigation groups into the shared Go to palette; searching for a group such as `Build` now returns its destinations while preserving destination IDs and source order for equal-ranked results. The responsive shell policy is centralized in `shell_layout.dart`, and `app_shell.dart` consumes it for rail, compact navigation, project-switcher and top-bar decisions. The compact bar now promotes the active destination selected from All sections into its five-slot navigation set (replacing the mode's default primary tab), avoiding a false Dashboard selection; unavailable active destinations fall back to the mode primary destination. The compact All sections menu also exposes the active destination through selected semantics and a check indicator. Focused policy tests cover breakpoint boundaries, mode/plugin visibility, execution gating and active compact destinations. These tests have not yet been run in this environment. The current package ownership and dependency direction are documented in [UI workspace architecture](../README.md), [WDS](../README.md#shared-foundation-alhambra), and [Alhambra adoption](../../ALHAMBRA_ADOPTION.md).
+The project-scope selector now remains available below the 680px project-switcher breakpoint as an icon-only, tooltip/semantics-labelled control; its loading and retry states also use compact controls. The active project name is included in the accessible label, and the same checked project menu and guarded scope-transition flow are reused. A focused widget test covers compact discovery and switching. The first scoped code change passes existing navigation groups into the shared Go to palette; searching for a group such as `Build` now returns its destinations while preserving destination IDs and source order for equal-ranked results. The responsive shell policy is centralized in `shell_layout.dart`, and `app_shell.dart` consumes it for rail, compact navigation, project-switcher and top-bar decisions. The compact bar now promotes the active destination selected from All sections into its five-slot navigation set (replacing the mode's default primary tab), avoiding a false Dashboard selection; unavailable active destinations fall back to the mode primary destination. The compact All sections menu also exposes the active destination through selected semantics and a check indicator. Focused policy tests cover breakpoint boundaries, mode/plugin visibility, execution gating and active compact destinations. These tests have not yet been run in this environment. The current package ownership and dependency direction are documented in [UI workspace architecture](../README.md), [WDS](../README.md#shared-foundation-alhambra), and [Alhambra adoption](../../ALHAMBRA_ADOPTION.md).
 
 ## Non-negotiable architecture
 
@@ -59,7 +59,7 @@ The first scoped code change passes existing navigation groups into the shared G
 
 ### UX3 — Workspace context and shell ergonomics
 
-- [ ] Review workspace/project/mode context visibility at compact widths; do not hide the active project context without an accessible alternative.
+- [x] Keep project scope available at compact widths through an icon-only selector whose accessible label includes the active project; retain the full labelled selector at wider widths.
 - [ ] Ensure top-bar actions have stable tooltips, semantic labels and keyboard focus.
 - [ ] Standardize header spacing, control sizing and overflow behavior using existing WDS tokens.
 - [ ] Preserve preference persistence and browser-safe behavior.

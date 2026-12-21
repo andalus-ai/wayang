@@ -392,14 +392,16 @@ class _TopBar extends ConsumerWidget {
             ),
           ),
           const SizedBox(width: 10),
-          if (StudioShellLayout.showsProjectSwitcher(
-              MediaQuery.sizeOf(context).width))
-            Flexible(
-              child: ConstrainedBox(
-                constraints: BoxConstraints(maxWidth: 240),
-                child: WorkspaceProjectSwitcher(),
+          Flexible(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 240),
+              child: WorkspaceProjectSwitcher(
+                compact: !StudioShellLayout.showsProjectSwitcher(
+                  MediaQuery.sizeOf(context).width,
+                ),
               ),
             ),
+          ),
           const Spacer(),
           IconButton(
               tooltip: 'Go to… (Ctrl/Cmd+K)',
