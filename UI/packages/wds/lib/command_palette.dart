@@ -116,9 +116,9 @@ class _WdsCommandPaletteState extends State<WdsCommandPalette> {
 
     if (enabledItems.isEmpty) return KeyEventResult.ignored;
 
-    final currentIndex = enabledItems.indexWhere(
-      (item) => item.id == _selectedId,
-    );
+    final currentIndex = _selectedId == null
+        ? (enabledItems.isEmpty ? -1 : 0)
+        : enabledItems.indexWhere((item) => item.id == _selectedId);
     if (event.logicalKey == LogicalKeyboardKey.arrowDown) {
       final nextIndex = currentIndex < 0
           ? 0
