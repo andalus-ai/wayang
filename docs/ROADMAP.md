@@ -1068,8 +1068,10 @@ Flutter analyzer/tests and GitHub Actions are not claimed as passing by this inc
 - Project/form changes invalidate the old preview and its diagnostics so a stale plan cannot be downloaded for changed inputs.
 - Connected `downloadRelease` to `FilePicker.platform.saveFile`; archive-generation/save failures have their own panel feedback and are not labelled preview failures. Cancelling the save dialog does not report success.
 - Added mounted widget tests for structured preview failure and distinct archive-generation failure.
+- Added an explicit empty-project state so release preparation cannot appear available without a project.
+- Added an injectable archive-save boundary while retaining `FilePicker.platform.saveFile` as the production default; a cancellation regression test verifies no success notification is emitted.
 
-**Remaining:** verify the Flutter analyzer and test suite in CI, add coverage for successful archive saving and project/form state transitions, and verify save behavior on each supported platform. This workflow generates and saves an archive; it does not deploy or activate the application.
+**Remaining:** verify the Flutter analyzer and test suite in CI, add project/form transition coverage, and verify save behavior on each supported platform. This workflow generates and saves an archive; it does not deploy or activate the application.
 
 ### Offline release package staged-input hardening — 2026-12-21
 
