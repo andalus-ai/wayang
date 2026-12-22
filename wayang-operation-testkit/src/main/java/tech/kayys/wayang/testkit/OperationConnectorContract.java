@@ -126,7 +126,9 @@ public final class OperationConnectorContract {
         if (connector == null || requestCount == null || requestProbe == null) {
             throw new IllegalArgumentException("connector and request probes are required");
         }
-        assertTrue(expectedRequestDelta > 0, "expectedRequestDelta must be positive");
+        if (expectedRequestDelta <= 0) {
+            throw new IllegalArgumentException("expectedRequestDelta must be positive");
+        }
         assertTrue(connector.supportsOperation(operationId, version),
                 "operation must be explicitly advertised: " + operationId + "@" + version);
         int before = requestCount.getAsInt();
