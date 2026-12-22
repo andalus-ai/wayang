@@ -4,8 +4,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.IntSupplier;
@@ -49,6 +51,49 @@ public final class OperationConnectorContract {
         }
         assertEquals(advertised, described,
                 "every executable operation must have exactly one descriptor, and vice versa");
+    }
+
+    /** Expected security and side-effect metadata for one exact operation identity. */
+    public record ExpectedMetadata(ToolOperationDescriptor.Access access, Set<String> requiredScopes,
+            boolean idempotent, ToolOperationDescriptor.SideEffect sideEffect) {
+        public ExpectedMetadata {
+            Objects.requireNonNull(access, "access");
+            requiredScopes = Set.copyOf(Objects.requireNonNull(requiredScopes, "requiredScopes"));
+            Objects.requireNonNull(sideEffect, "sideEffect");
+        }
+    }
+
+    /**
+     * Verifies that the descriptor set contains exactly the expected operation identities and
+     * that every operation's access, OAuth scopes, idempotency and side-effect metadata match
+     * the connector author's reviewed contract.
+     */
+    public static void assertDescriptorMetadata(List<ToolOperationDescriptor> descriptors,
+            Map<ServiceHandler.OperationKey, ExpectedMetadata> expected) {
+        if (descriptors == null || expected == null || expected.isEmpty()) {
+            throw new IllegalArgumentException("descriptors and non-empty expected metadata are required");
+        }
+        Map<ServiceHandler.OperationKey, ToolOperationDescriptor> actual = new HashMap<>();
+        for (ToolOperationDescriptor descriptor : descriptors) {
+            if (descriptor == null) {
+                throw new AssertionError("operation descriptors must not contain null");
+            }
+            ServiceHandler.OperationKey key =
+                    new ServiceHandler.OperationKey(descriptor.operationId(), descriptor.version());
+            assertTrue(actual.putIfAbsent(key, descriptor) == null,
+                    "duplicate operation descriptor: " + key.operationId() + "@" + key.operationVersion());
+        }
+        assertEquals(expected.keySet(), actual.keySet(),
+                "metadata expectations must cover every descriptor exactly once");
+        expected.forEach((key, metadata) -> {
+            ToolOperationDescriptor descriptor = actual.get(key);
+            assertTrue(metadata != null, "expected metadata must not be null for " + key);
+            String identity = key.operationId() + "@" + key.operationVersion();
+            assertEquals(metadata.access(), descriptor.access(), identity + " access");
+            assertEquals(metadata.requiredScopes(), descriptor.requiredScopes(), identity + " OAuth scopes");
+            assertEquals(metadata.idempotent(), descriptor.idempotent(), identity + " idempotency");
+            assertEquals(metadata.sideEffect(), descriptor.sideEffect(), identity + " side effect");
+        });
     }
 
     /** Exercises one pinned operation and verifies its observable request count and route. */

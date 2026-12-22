@@ -15,7 +15,7 @@ The artifact is test support only. Consumers must declare it with Maven `test` s
 </dependency>
 ```
 
-Use the same Wayang version as the runtime SPI. The test kit depends on `wayang-runtime` for the operation SPI and `junit-jupiter-api` for assertions. The test-scope declaration keeps these dependencies out of the connector's production graph.
+Use the same Wayang version as the runtime SPI. The test kit depends on `wayang-runtime` for the operation SPI and `junit-jupiter-api` for assertions. The module also declares `junit-jupiter` with Maven `test` scope so its own conformance-helper tests have a test engine. The test-scope declaration keeps the test kit and its dependencies out of the connector's production graph.
 
 ## Minimal contract test
 
@@ -47,13 +47,13 @@ For operations that legitimately issue multiple requests, use the overload with 
 
 ## Required companion assertions
 
-The shared kit intentionally keeps provider-specific policy out of its API. A production-ready connector suite must also:
+The shared kit keeps provider-specific expected values under the connector author's control, while standardizing how they are asserted. Use `assertDescriptorMetadata` with an exact map keyed by operation id/version to verify access level, required OAuth scopes, idempotency and side-effect classification. The expected map must cover every descriptor exactly once. A production-ready connector suite must also:
 
 1. Verify every advertised id/version has exactly one descriptor and vice versa.
 2. Exercise every operation with a deliberately conflicting mutable selector.
 3. Assert request count and expected API method/route; assert relevant intermediate requests for multi-request operations.
 4. Prove unsupported ids and versions fail before external I/O.
-5. Review OAuth scopes, access classification, side-effect classification and idempotency against actual provider semantics.
+5. Review expected OAuth scopes, access classification, side-effect classification and idempotency against actual provider semantics, then assert the reviewed values with `assertDescriptorMetadata`.
 6. Test request validation, payload mapping, error handling, timeout behavior and secret redaction.
 7. Preserve legacy `call(config, inputs)` behavior where ordinary workflow-node invocation is supported.
 
@@ -63,5 +63,7 @@ The kit does not grant authorization, validate OAuth token ownership, or replace
 
 - Google Calendar and Sheets conformance tests use the contract.
 - Gmail search, read and send conformance tests use the contract, including the two-request search path.
+- Gmail, Calendar and Sheets metadata expectations are asserted through `assertDescriptorMetadata`, which checks exact operation coverage and the access/scope/idempotency/side-effect tuple.
 - The helper is a public class in a dedicated Maven artifact, not a package-private helper under `wayang-connectors/src/test`.
+- The test-kit module has its own negative and edge-case JUnit coverage for descriptor parity, metadata matching, dispatch probes, invalid inputs and fail-before-I/O behavior.
 - External extension adoption and remote Maven publication remain separate release/distribution tasks. A reactor build does not prove remote publication.

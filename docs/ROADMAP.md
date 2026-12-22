@@ -1040,8 +1040,8 @@ Flutter analyzer/tests and GitHub Actions are not claimed as passing by this inc
 - Existing focused connector tests remain in place for payload semantics and legacy workflow-node compatibility.
 - Applied the contract to Gmail `search@1.0.0`, `read@1.0.0`, and `send@1.0.0`, including multi-request search behavior, mutable selector resistance, unsupported-version rejection, and legacy `call(config, inputs)` compatibility.
 - Verified Gmail metadata: search/read require `gmail.readonly`; send requires `gmail.send`, is a WRITE, has EXTERNAL side effects, and is non-idempotent.
-- Extension-facing conformance requirements are now documented in `AGENTS.md`. The helper remains test-source-local; no shared external test-kit artifact is claimed.
-- External OAuth extensions still need to adopt equivalent conformance suites before being treated as production-ready operation-aware connectors.
+- Extension-facing conformance requirements are documented in `AGENTS.md` and `docs/OPERATION-CONNECTOR-TESTKIT.md`. The shared helper was subsequently extracted into the `wayang-operation-testkit` artifact by PR #1542.
+- External OAuth extensions still need to adopt the shared conformance suite before being treated as production-ready operation-aware connectors.
 - CI status is pending at the time this entry was authored; no test pass is claimed.
 
 
@@ -1102,6 +1102,22 @@ Flutter analyzer/tests and GitHub Actions are not claimed as passing by this inc
 - The artifact is available in the reactor; remote Maven publication is not implemented by this change.
 - GitHub Actions verification has not yet completed; no Maven or CI pass is claimed.
 
+
+### Operation connector descriptor metadata contract — 2026-12-21
+
+- Added `ExpectedMetadata` and `assertDescriptorMetadata` to the shared `wayang-operation-testkit` API.
+- The assertion checks exact operation id/version coverage and validates the reviewed access level, required OAuth scopes, idempotency and side-effect classification for each descriptor. Duplicate or missing identities fail the contract.
+- Migrated Gmail, Google Calendar and Google Sheets metadata assertions to the shared contract; provider-specific expected values remain authored and reviewed in the connector tests rather than inferred by the test kit.
+- Kept payload, request mapping, legacy workflow behavior and authorization-policy tests in their existing focused suites; descriptor metadata assertions do not replace those tests.
+- GitHub Actions verification is pending; no Maven or CI pass is claimed.
+
+
+### Operation connector test-kit self-tests — 2026-12-22
+
+- Added dedicated JUnit tests for descriptor parity, descriptor metadata expectations, defensive scope copying, pinned dispatch probes, and fail-before-I/O behavior.
+- Covered missing, extra, duplicate and null descriptors; invalid or empty inputs; metadata mismatches across access, scopes, idempotency and side-effect classification; incorrect request count/method/route; and unsupported operation versions.
+- Added the JUnit Jupiter test engine in test scope for the test-kit module; the public helper's JUnit API dependency remains available to downstream test consumers.
+- Maven and GitHub Actions have not yet been run or verified for this increment.
 ### WPF-004H3F1 — cgroup v2 resource-value parsers
 
 **Implemented as source and test coverage (execution not verified):** strict parsers for `cpu.max`, `memory.max` and `pids.max`. Unlimited values remain explicitly unlimited; finite CPU quota is converted to milli-CPUs with conservative rounding. Invalid formats, non-positive values and overflow are rejected.
