@@ -6,7 +6,7 @@ import 'package:wayang_studio/features/api/wem_api_error.dart';
 void main() {
   group('WemErrorPresentation', () {
     test('resolves top-level and field message keys through the locale callback', () {
-      final error = WayangApiException(
+      final error = WayangApiException.withWemError(
         422,
         'WYG-VALD-002',
         'Validation failed',
@@ -63,7 +63,7 @@ void main() {
     });
 
     test('does not display untranslated keys as field messages', () {
-      final error = WayangApiException(
+      final error = WayangApiException.withWemError(
         422,
         'WYG-VALD-002',
         'Validation failed',
@@ -86,7 +86,7 @@ void main() {
     });
 
     test('matches only explicit field aliases and ignores nested fields', () {
-      final error = WayangApiException(
+      final error = WayangApiException.withWemError(
         422,
         'WYG-VALD-002',
         'Validation failed',
@@ -118,7 +118,7 @@ void main() {
     });
 
     test('supports separate configuration key and value aliases', () {
-      final error = WayangApiException(
+      final error = WayangApiException.withWemError(
         422,
         'WYG-VALD-002',
         'Configuration is invalid',
@@ -147,7 +147,7 @@ void main() {
     });
 
     test('retains unmatched field messages for form-level feedback', () {
-      final error = WayangApiException(
+      final error = WayangApiException.withWemError(
         422,
         'WYG-VALD-002',
         'Validation failed',

@@ -42,14 +42,26 @@ List<GoToEntry> filterGoTo(List<GoToEntry> entries, String query) {
 Widget withGoToShortcuts({
   required Widget child,
   required VoidCallback onOpen,
-}) =>
-    CallbackShortcuts(
-      bindings: {
-        const SingleActivator(LogicalKeyboardKey.keyK, control: true): onOpen,
-        const SingleActivator(LogicalKeyboardKey.keyK, meta: true): onOpen,
-      },
-      child: child,
-    );
+}) {
+  void openUnlessEditing() {
+    final focusedContext = FocusManager.instance.primaryFocus?.context;
+    final isEditingText = focusedContext != null &&
+        (focusedContext.widget is EditableText ||
+            focusedContext.findAncestorWidgetOfExactType<EditableText>() !=
+                null);
+    if (!isEditingText) onOpen();
+  }
+
+  return CallbackShortcuts(
+    bindings: {
+      const SingleActivator(LogicalKeyboardKey.keyK, control: true):
+          openUnlessEditing,
+      const SingleActivator(LogicalKeyboardKey.keyK, meta: true):
+          openUnlessEditing,
+    },
+    child: child,
+  );
+}
 
 /// Opens the shared WDS command palette for application navigation.
 Future<void> showGoTo(

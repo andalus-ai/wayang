@@ -52,3 +52,8 @@ Do not describe the release-center widget as an active Studio flow until it is m
 
 
 The Release destination is now mounted by the Studio shell and is a common navigation section retained in every authoring mode. Its screen owns project selection, preview state, and archive-generation state; preview `WayangApiException` values are mapped through `WemErrorPresentation`. Keep archive-generation/save errors in the separate download feedback slot. A user cancellation in the native/browser save dialog is not a successful save and must not produce a success notification. The panel's legacy preview `error` input remains supported.
+
+
+- Keep the production archive-save implementation behind the `ReleaseArchiveSaver` boundary so cancellation and platform outcomes can be tested without invoking native dialogs. Preserve `FilePicker.platform.saveFile` as the default implementation unless a platform-specific adapter is intentionally selected.
+- Render a clear empty-project state and do not expose a disabled-looking release form when no projects exist.
+- Test cancellation separately from generation failure; cancellation is neutral and must not emit success or failure feedback.

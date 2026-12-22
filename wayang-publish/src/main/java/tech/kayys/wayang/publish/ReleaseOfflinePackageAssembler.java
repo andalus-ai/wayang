@@ -104,8 +104,45 @@ public final class ReleaseOfflinePackageAssembler {
 
     private static void addFile(ZipOutputStream zip, Payload payload) throws IOException {
         ZipEntry entry = new ZipEntry(payload.archivePath()); entry.setTime(0L); zip.putNextEntry(entry);
-        try (InputStream input = Files.newInputStream(payload.source())) { input.transferTo(zip); }
+        try (InputStream input = Files.newInputStream(payload.source())) {
+            copyVerified(input, zip, payload.expectedSha256(), payload.archivePath());
+        }
         zip.closeEntry();
+    }
+
+    /**
+     * Hashes the exact bytes written to the archive. The earlier file preflight is
+     * intentionally retained, but cannot be the final integrity check because a
+     * cached artifact may change between preflight and this copy.
+     *
+     * <p>The caller owns both streams. A mismatch aborts assembly; the surrounding
+     * transaction discards the temporary archive rather than publishing it.</p>
+     */
+    static void copyVerified(InputStream input, OutputStream output, String expectedSha256,
+            String artifactPath) throws IOException {
+        Objects.requireNonNull(input, "input");
+        Objects.requireNonNull(output, "output");
+        Objects.requireNonNull(expectedSha256, "expectedSha256");
+        Objects.requireNonNull(artifactPath, "artifactPath");
+        if (!expectedSha256.matches("[0-9a-f]{64}")) {
+            throw new IllegalArgumentException("Expected artifact SHA-256 must be 64 lowercase hexadecimal characters");
+        }
+        try {
+            MessageDigest sha = MessageDigest.getInstance("SHA-256");
+            byte[] buffer = new byte[8192];
+            int read;
+            while ((read = input.read(buffer)) != -1) {
+                sha.update(buffer, 0, read);
+                output.write(buffer, 0, read);
+            }
+            String actual = HexFormat.of().formatHex(sha.digest());
+            if (!MessageDigest.isEqual(actual.getBytes(java.nio.charset.StandardCharsets.US_ASCII),
+                    expectedSha256.getBytes(java.nio.charset.StandardCharsets.US_ASCII))) {
+                throw new IOException("Offline package input changed during archive assembly: " + artifactPath);
+            }
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 is unavailable", e);
+        }
     }
 
     private static void verifyFile(Path file, String expected) throws IOException {

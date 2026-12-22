@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -12,10 +14,17 @@ import '../models/release_form.dart';
 import '../models/release_plan.dart';
 import '../widgets/release_center_panel.dart';
 
+/// Testable boundary for the platform-specific archive save dialog.
+typedef ReleaseArchiveSaver = Future<String?> Function(
+    String fileName, Uint8List bytes);
+
 /// Studio-owned release workflow: preview a publisher-owned plan, then
 /// generate and save the archive as a distinct operation.
 class ReleaseScreen extends ConsumerStatefulWidget {
-  const ReleaseScreen({super.key});
+  const ReleaseScreen({super.key, this.saveArchive});
+
+  /// Optional platform adapter; production uses FilePicker by default.
+  final ReleaseArchiveSaver? saveArchive;
 
   @override
   ConsumerState<ReleaseScreen> createState() => _ReleaseScreenState();
@@ -86,6 +95,18 @@ class _ReleaseScreenState extends ConsumerState<ReleaseScreen> {
     }
   }
 
+  Future<String?> _saveArchive(String fileName, Uint8List bytes) async {
+    final customSaver = widget.saveArchive;
+    if (customSaver != null) return customSaver(fileName, bytes);
+
+    final savedLocation = await FilePicker.saveFile(
+      dialogTitle: 'Save generated Wayang release',
+      fileName: fileName,
+      bytes: bytes,
+    );
+    return savedLocation?.toString();
+  }
+
   Future<void> _download() async {
     final projectId = _selectedProjectId;
     final plan = _plan;
@@ -105,11 +126,7 @@ class _ReleaseScreenState extends ConsumerState<ReleaseScreen> {
         });
         return;
       }
-      final savedPath = await FilePicker.platform.saveFile(
-        dialogTitle: 'Save generated Wayang release',
-        fileName: plan.zipName,
-        bytes: archive.bytes,
-      );
+      final savedPath = await _saveArchive(plan.zipName, archive.bytes);
       if (!mounted) return;
       if (savedPath == null) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -150,6 +167,31 @@ class _ReleaseScreenState extends ConsumerState<ReleaseScreen> {
         ),
       ),
       data: (items) {
+        if (items.isEmpty) {
+          return Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 480),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.inventory_2_outlined, size: 40),
+                    const SizedBox(height: 12),
+                    Text('Create a project before preparing a release',
+                        style: Theme.of(context).textTheme.titleMedium,
+                        textAlign: TextAlign.center),
+                    const SizedBox(height: 8),
+                    const Text(
+                      'Release preparation starts from a Wayang project. Create or import a project, then return here to preview its published definitions.',
+                      textAlign: TextAlign.center,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        }
         final selected = items.any((project) => project.id == _selectedProjectId)
             ? _selectedProjectId
             : items.any((project) =>

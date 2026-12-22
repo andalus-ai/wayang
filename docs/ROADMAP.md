@@ -1068,8 +1068,10 @@ Flutter analyzer/tests and GitHub Actions are not claimed as passing by this inc
 - Project/form changes invalidate the old preview and its diagnostics so a stale plan cannot be downloaded for changed inputs.
 - Connected `downloadRelease` to `FilePicker.platform.saveFile`; archive-generation/save failures have their own panel feedback and are not labelled preview failures. Cancelling the save dialog does not report success.
 - Added mounted widget tests for structured preview failure and distinct archive-generation failure.
+- Added an explicit empty-project state so release preparation cannot appear available without a project.
+- Added an injectable archive-save boundary while retaining `FilePicker.platform.saveFile` as the production default; a cancellation regression test verifies no success notification is emitted.
 
-**Remaining:** verify the Flutter analyzer and test suite in CI, add coverage for successful archive saving and project/form state transitions, and verify save behavior on each supported platform. This workflow generates and saves an archive; it does not deploy or activate the application.
+**Remaining:** verify the Flutter analyzer and test suite in CI, add project/form transition coverage, and verify save behavior on each supported platform. This workflow generates and saves an archive; it does not deploy or activate the application.
 
 ### Offline release package staged-input hardening — 2026-12-21
 
@@ -1148,3 +1150,10 @@ Flutter analyzer/tests and GitHub Actions are not claimed as passing by this inc
 - Added extension-author documentation covering Maven coordinates, descriptor parity, pinned dispatch, conflicting selectors, request probes, multi-request operations, fail-before-I/O behavior and required provider-specific companion assertions.
 - The artifact is available in the reactor; remote Maven publication is not implemented by this change.
 - GitHub Actions verification has not yet completed; no Maven or CI pass is claimed.
+
+
+### WPF-004H3F3 — secure cgroup v2 control-file access
+
+**Implemented as source and focused test coverage (execution not verified):** `SecureCgroupV2Reader` requires `SecureDirectoryStream`, starts from the filesystem root, traverses mount-point and cgroup components using handle-relative no-follow directory opens, and reads only `cpu.max`, `memory.max` and `pids.max` through bounded no-follow file opens. Tests cover ordinary reads, symlinked directory/control-file rejection and resolution outside the declared mount point.
+
+**Still open:** trusted procfs acquisition; binding the inspected PID and its lifetime to the exact Podman container ID; mount-ID and namespace verification; independent cgroup delegation and effective resource enforcement checks; integration into trusted runtime observations; concrete Podman launch/session lifecycle; and real Linux adversarial CI. SecureDirectoryStream availability is required and unsupported providers fail closed. This reader is not a complete race-free inspector and does not enable provider execution. Maven and GitHub Actions are not claimed as passing.

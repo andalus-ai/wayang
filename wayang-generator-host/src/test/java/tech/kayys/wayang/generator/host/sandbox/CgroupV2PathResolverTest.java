@@ -44,8 +44,9 @@ class CgroupV2PathResolverTest {
     void rejectsTraversalAndAmbiguousOrMissingMounts() {
         assertThrows(IllegalArgumentException.class,
                 () -> resolver.parseUnifiedCgroup("0::/a/../b\n"));
+        String scopedMount = "29 23 0:26 /user.slice /sys/fs/cgroup rw - cgroup2 cgroup rw\n";
         assertThrows(IllegalArgumentException.class,
-                () -> resolver.resolve(MOUNT_INFO, "0::/outside/path\n"));
+                () -> resolver.resolve(scopedMount, "0::/outside/path\n"));
         String duplicateMounts = MOUNT_INFO + MOUNT_INFO.replace("29 23", "30 23");
         assertThrows(IllegalArgumentException.class,
                 () -> resolver.resolve(duplicateMounts, "0::/worker\n"));
