@@ -105,3 +105,15 @@ CgroupV2PathResolver adds a pure parser and lexical mapper for the two procfs re
 **Security boundary:** handle-relative traversal prevents symlink traversal through the checked directory components and avoids reopening a resolved absolute path. It does not authenticate the procfs records, prove that the opened mount is the mount ID selected by mountinfo, bind the target PID to the exact Podman container, establish cgroup delegation, or prove effective kernel enforcement. The reader cannot make values atomic against privileged host reconfiguration. It must not be treated as a complete race-free host inspector and does not create `RuntimeObservation` or `IsolationAttestation`. Provider execution remains disabled.
 
 **Not implemented by H3F3:** trusted procfs acquisition, container/PID identity binding and PID-reuse protection, mount-ID and namespace verification, effective CPU/memory/PID/FD/storage evidence integration, and a concrete Podman launcher/session. These remain explicit enablement gates.
+
+
+## WPF-004H3F4 — Podman container and process identity binding
+The identity layer adds three components:
+
+- `LinuxProcStatParser` parses one bounded Linux `/proc/<pid>/stat` record. It locates the final closing parenthesis because the process command name can contain spaces and parentheses, validates the record PID, and extracts field 22 (start-time ticks) as a positive decimal value.
+- `ProcfsProcessIdentityReader` opens `/`, `proc` and the numeric PID directory through `SecureDirectoryStream` handles with `NOFOLLOW_LINKS`, then reads the `stat` entry with a 16 KiB bound. Unsupported providers fail closed. `verifyUnchanged` recaptures PID + start-time ticks.
+- `PodmanContainerIdentityVerifier` requires an exact normalized match between the requested full container ID and inspect document ID, a running state and a positive inspect host PID. It binds that PID to the captured proc start-time identity; the final check requires a fresh inspect snapshot with the same ID/running PID and unchanged process start time.
+
+**Required caller protocol:** obtain a fresh Podman inspect snapshot; bind its PID; perform cgroup/procfs/resource inspection; obtain a fresh inspect snapshot; call `verifyStillBound`; discard all evidence on any failure. The verifier is a building block and is not yet wired into a concrete launcher/inspector transaction.
+
+**Security boundary:** start-time ticks distinguish PID reuse/replacement observed across the inspection interval, but this is not a pidfd and does not pin the process. It does not prove that the process is in the expected cgroup, validate mount namespace relationships, authenticate the Podman daemon/inspect response, or establish kernel enforcement. No runtime observation or isolation attestation is constructed by this step. Provider execution remains disabled.
