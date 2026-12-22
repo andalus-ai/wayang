@@ -1,7 +1,7 @@
 package tech.kayys.wayang.publish;
 
 import static org.junit.jupiter.api.Assertions.*;
-import java.nio.charset.StandardCharsets;
+import java.io.ByteArrayInputStream;\nimport java.io.ByteArrayOutputStream;\nimport java.io.IOException;\nimport java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.KeyPair;
@@ -57,7 +57,20 @@ class ReleaseOfflinePackageAssemblerTest {
                 manifest, signer.getPublic(), Map.of(), temp.resolve("incomplete.zip")));
     }
 
-    private static String signedManifest(ReleaseArtifactResolver.VerifiedLock lock, KeyPair signer) throws Exception {
+
+    @Test void rejectsArtifactBytesChangedAfterPreflightDuringArchiveCopy() throws Exception {
+        byte[] changed = "tampered-after-preflight".getBytes(StandardCharsets.UTF_8);
+        ByteArrayOutputStream archived = new ByteArrayOutputStream();
+
+        IOException failure = assertThrows(IOException.class, () ->
+                ReleaseOfflinePackageAssembler.copyVerified(
+                        new ByteArrayInputStream(changed), archived,
+                        sha("original-verified-content"), "repository/example/artifact/1.0/artifact-1.0.jar"));
+
+        assertTrue(failure.getMessage().contains("changed during archive assembly"));
+        assertArrayEquals(changed, archived.toByteArray());
+    }
+\n    private static String signedManifest(ReleaseArtifactResolver.VerifiedLock lock, KeyPair signer) throws Exception {
         List<Map<String, Object>> entries = new ArrayList<>();
         for (var artifact : lock.artifacts()) {
             var c = artifact.coordinate();
