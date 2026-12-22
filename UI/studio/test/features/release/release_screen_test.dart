@@ -18,7 +18,7 @@ http.Response jsonResponse(int status, Object body) => http.Response(
       headers: {'content-type': 'application/json'},
     );
 
-Widget releaseApp(WayangRepository repository) => ProviderScope(
+Widget releaseApp(WayangRepository repository, {ReleaseArchiveSaver? saveArchive}) => ProviderScope(
       overrides: [
         projectsProvider.overrideWith(
           (ref) async => const [Project(id: 'project-1', name: 'Demo project')],
@@ -26,7 +26,7 @@ Widget releaseApp(WayangRepository repository) => ProviderScope(
         repositoryProvider.overrideWith((ref) => repository),
       ],
       child: const MaterialApp(
-        home: Scaffold(body: ReleaseScreen()),
+        home: Scaffold(body: ReleaseScreen(saveArchive: saveArchive)),
       ),
     );
 
@@ -127,4 +127,71 @@ void main() {
     expect(find.textContaining('Archive generation is temporarily unavailable.'),
         findsOneWidget);
   });
+  testWidgets('empty project list explains how to begin release preparation',
+      (tester) async {
+    final repository = WayangRepository(
+      ApiClient(const ApiConfig(baseUrl: 'http://localhost:8080'),
+          client: MockClient((_) async => jsonResponse(200, []))),
+    );
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        projectsProvider.overrideWith((ref) async => const <Project>[]),
+        repositoryProvider.overrideWith((ref) => repository),
+      ],
+      child: const MaterialApp(home: Scaffold(body: ReleaseScreen())),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Create a project before preparing a release'),
+        findsOneWidget);
+    expect(find.text('Preview release'), findsNothing);
+  });
+
+  testWidgets('cancelled archive save is not reported as a successful download',
+      (tester) async {
+    var saveDialogOpened = false;
+    final client = MockClient((request) async {
+      if (request.url.path.endsWith('/release/plan')) {
+        return jsonResponse(200, {
+          'target': 'SERVICE',
+          'artifactId': 'demo-project',
+          'version': '1.0.0',
+          'processes': <String>[],
+          'components': <String>[],
+          'connectors': <String>[],
+          'usesAgents': false,
+          'requiredSecrets': <String>[],
+          'requiredConfig': <String>[],
+          'files': <String>[],
+          'notes': <String>[],
+          'bundleSha256': '',
+          'dependencyGraph': <String, Object>{},
+        });
+      }
+      expect(request.url.path, '/api/v1/projects/project-1/release');
+      return http.Response.bytes([1, 2, 3], 200,
+          headers: {'content-type': 'application/zip'});
+    });
+    final repository = WayangRepository(
+      ApiClient(const ApiConfig(baseUrl: 'http://localhost:8080'),
+          client: client),
+    );
+
+    await tester.pumpWidget(releaseApp(repository, saveArchive: (name, bytes) {
+      saveDialogOpened = true;
+      expect(name, 'demo-project-1.0.0.zip');
+      expect(bytes, [1, 2, 3]);
+      return Future<String?>.value(null);
+    }));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Preview release'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Download release ZIP'));
+    await tester.pumpAndSettle();
+
+    expect(saveDialogOpened, isTrue);
+    expect(find.textContaining('Release archive saved:'), findsNothing);
+    expect(find.textContaining('could not be generated or saved'), findsNothing);
+  });
+
 }
