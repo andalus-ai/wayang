@@ -92,3 +92,16 @@ CgroupV2PathResolver adds a pure parser and lexical mapper for the two procfs re
 - Rejects malformed records, unsupported escapes, non-absolute or non-normalized paths, traversal components and metadata over the parser size bound.
 
 **Important boundary:** the returned Resolution is a lexical candidate, not a trusted filesystem handle. This code does not read procfs, authenticate the PID against the Podman container ID, validate mount namespace relationships, inspect actual directories, reject symlink components on disk, or protect against concurrent filesystem replacement. It does not read cpu.max, memory.max or pids.max, and it does not create runtime evidence. A subsequent host inspector must establish trusted procfs provenance, bind the process identity to the inspected container, validate every filesystem component beneath the trusted cgroup2 mount, and handle filesystem races before reading controls. Provider execution remains disabled.
+
+
+## WPF-004H3F3 — secure cgroup v2 control-file access
+`SecureCgroupV2Reader` consumes the lexical `CgroupV2PathResolver.Resolution` and reads `cpu.max`, `memory.max` and `pids.max` through secure relative directory operations:
+
+- Opens the filesystem root as a `SecureDirectoryStream`; if the provider does not expose secure directory streams, it fails closed and never falls back to path-based file reads.
+- Walks every mount-point and cgroup path component relative to the already-open directory handle, checking directory attributes without following links and opening child directories with `NOFOLLOW_LINKS`.
+- Opens only the three allowlisted control files relative to the final cgroup directory handle, with `NOFOLLOW_LINKS`; rejects symlinks/non-regular files, non-ASCII/NUL data, empty values and reads exceeding 4 KiB per control.
+- Returns immutable raw control values. Parsing remains the responsibility of `CgroupV2ResourceParser`; the reader does not silently fill missing/unlimited values from requested policy.
+
+**Security boundary:** handle-relative traversal prevents symlink traversal through the checked directory components and avoids reopening a resolved absolute path. It does not authenticate the procfs records, prove that the opened mount is the mount ID selected by mountinfo, bind the target PID to the exact Podman container, establish cgroup delegation, or prove effective kernel enforcement. The reader cannot make values atomic against privileged host reconfiguration. It must not be treated as a complete race-free host inspector and does not create `RuntimeObservation` or `IsolationAttestation`. Provider execution remains disabled.
+
+**Not implemented by H3F3:** trusted procfs acquisition, container/PID identity binding and PID-reuse protection, mount-ID and namespace verification, effective CPU/memory/PID/FD/storage evidence integration, and a concrete Podman launcher/session. These remain explicit enablement gates.
