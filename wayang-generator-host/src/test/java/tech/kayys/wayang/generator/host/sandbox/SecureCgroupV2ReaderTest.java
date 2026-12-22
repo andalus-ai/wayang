@@ -38,7 +38,7 @@ class SecureCgroupV2ReaderTest {
         Files.createSymbolicLink(mount.resolve("redirect"), outside.getParent());
 
         var resolution = resolution(mount, mount.resolve("redirect/container.scope"));
-        assertThrows(IOException.class, () -> reader.read(resolution));
+        assertThrows(IllegalArgumentException.class, () -> reader.read(resolution));
     }
 
     @Test
