@@ -62,7 +62,7 @@ class WayangRepository {
         409,
         'STUDIO_CONTRACT_CATALOG_UNAVAILABLE',
         'The connected Wayang server does not expose the trusted definition-type catalog required by this Studio version.',
-        details: ['Upgrade the server before saving or publishing definitions.'],
+        ['Upgrade the server before saving or publishing definitions.'],
       );
     } on FormatException catch (error) {
       throw WayangApiException(

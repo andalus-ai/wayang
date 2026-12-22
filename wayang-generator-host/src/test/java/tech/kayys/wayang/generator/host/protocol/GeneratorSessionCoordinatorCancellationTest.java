@@ -72,7 +72,10 @@ class GeneratorSessionCoordinatorCancellationTest {
 
     private static IsolationAttestation attestation(SandboxPolicy policy) {
         return new IsolationAttestation("test.sandbox", "test-1", policy.sha256(),
-                true, true, true, true, true);
+                true, true, true, true, true,
+                "test-container", "a".repeat(64),
+                policy.maxCpuMillis(), policy.maxMemoryBytes(), policy.maxProcesses(),
+                policy.maxOpenFiles(), policy.maxWritableBytes());
     }
 
     private static class FakeSession implements SandboxSession {

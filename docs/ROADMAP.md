@@ -1158,3 +1158,8 @@ Flutter analyzer/tests and GitHub Actions are not claimed as passing by this inc
 - Tightened the regression test to assert the exception type and diagnostic message.
 - The merged PR #1549 CI run exposed this test failure in `OperationConnectorContractTest.pinnedDispatchRejectsUnsupportedIdentityAndInvalidProbeArguments`; this follow-up addresses that exact failure.
 - Other CI failures in the same run included the Andalus adapter build, Studio analyzer, and Gamelan install step; those are separate from this test-kit correction. No green full-workflow result is claimed.
+### WPF-004H3F3 — secure cgroup v2 control-file access
+
+**Implemented as source and focused test coverage (execution not verified):** `SecureCgroupV2Reader` requires `SecureDirectoryStream`, starts from the filesystem root, traverses mount-point and cgroup components using handle-relative no-follow directory opens, and reads only `cpu.max`, `memory.max` and `pids.max` through bounded no-follow file opens. Tests cover ordinary reads, symlinked directory/control-file rejection and resolution outside the declared mount point.
+
+**Still open:** trusted procfs acquisition; binding the inspected PID and its lifetime to the exact Podman container ID; mount-ID and namespace verification; independent cgroup delegation and effective resource enforcement checks; integration into trusted runtime observations; concrete Podman launch/session lifecycle; and real Linux adversarial CI. SecureDirectoryStream availability is required and unsupported providers fail closed. This reader is not a complete race-free inspector and does not enable provider execution. Maven and GitHub Actions are not claimed as passing.

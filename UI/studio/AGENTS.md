@@ -38,6 +38,9 @@ the repository-root AGENTS.md and [UI workspace guide](../README.md) as well.
 - Keep domain-specific UI in its owning capability package. BPMN, DMN, EIP and
   agent editors may share primitives but must preserve their domain semantics.
 
+- Global navigation shortcuts must not override an active text-editing control. Add regression coverage for Ctrl/Cmd shortcuts while a TextField/EditableText owns focus, and preserve the editor's native key handling.
+- Modal command palettes should rely on the platform route focus scope to restore focus to the invoking control after dismissal. Add a widget regression test for focus restoration when changing the shared modal presentation.
+
 ## Plugin host composition
 
 - Keep `studio_host_composition.dart` as the single registration point for feature-owned host adapters.

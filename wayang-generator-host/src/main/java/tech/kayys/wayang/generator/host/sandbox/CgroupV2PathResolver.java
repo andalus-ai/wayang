@@ -63,8 +63,8 @@ public final class CgroupV2PathResolver {
             }
             if (!"cgroup2".equals(fields[separator + 1])) continue;
             int mountId = positiveInt(fields[0], "mount ID");
-            Path root = absoluteProcPath(decodeMountField(fields[3]), "mount root");
-            Path mountPoint = absoluteProcPath(decodeMountField(fields[4]), "mount point");
+            Path root = absoluteProcPath(decodeProcfsEscapes(fields[3]), "mount root");
+            Path mountPoint = absoluteProcPath(decodeProcfsEscapes(fields[4]), "mount point");
             mounts.add(new Cgroup2Mount(mountId, root, mountPoint));
         }
         return List.copyOf(mounts);
@@ -90,7 +90,7 @@ public final class CgroupV2PathResolver {
             String path = line.substring(second + 1);
             if ("0".equals(hierarchy) && controllers.isEmpty()) {
                 if (unified != null) throw invalid("Duplicate unified cgroup record");
-                unified = absoluteProcPath(path, "process cgroup path");
+                unified = absoluteProcPath(decodeProcfsEscapes(path), "process cgroup path");
             }
         }
         if (unified == null) {
@@ -132,7 +132,7 @@ public final class CgroupV2PathResolver {
         return -1;
     }
 
-    private static String decodeMountField(String value) {
+    private static String decodeProcfsEscapes(String value) {
         StringBuilder decoded = new StringBuilder(value.length());
         for (int i = 0; i < value.length(); i++) {
             char current = value.charAt(i);

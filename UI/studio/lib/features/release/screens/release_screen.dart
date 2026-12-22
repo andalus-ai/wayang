@@ -95,13 +95,17 @@ class _ReleaseScreenState extends ConsumerState<ReleaseScreen> {
     }
   }
 
-  Future<String?> _saveArchive(String fileName, Uint8List bytes) =>
-      widget.saveArchive?.call(fileName, bytes) ??
-      FilePicker.platform.saveFile(
-        dialogTitle: 'Save generated Wayang release',
-        fileName: fileName,
-        bytes: bytes,
-      );
+  Future<String?> _saveArchive(String fileName, Uint8List bytes) async {
+    final customSaver = widget.saveArchive;
+    if (customSaver != null) return customSaver(fileName, bytes);
+
+    final savedLocation = await FilePicker.saveFile(
+      dialogTitle: 'Save generated Wayang release',
+      fileName: fileName,
+      bytes: bytes,
+    );
+    return savedLocation?.toString();
+  }
 
   Future<void> _download() async {
     final projectId = _selectedProjectId;
