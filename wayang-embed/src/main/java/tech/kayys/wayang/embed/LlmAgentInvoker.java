@@ -331,7 +331,7 @@ public final class LlmAgentInvoker implements AgentInvoker {
                             + "' was not called. Answer with what you have."));
                     continue;
                 }
-                results.add(runTool(spec, tools, c, secretValues, pending, tenant, agentRun, input.get("wayang.project") instanceof String p ? p : null));
+                results.add(runTool(spec, tools, c, secretValues, pending, tenant, agentRun, input, input.get("wayang.project") instanceof String p ? p : null));
             }
             if (anthropic) {
                 List<Object> blocks = new ArrayList<>();
@@ -466,7 +466,7 @@ public final class LlmAgentInvoker implements AgentInvoker {
     // ------------------------------------------------------------------ tools
 
     /** The text handed back to the model: the result, or the reason the call was not made. */
-    private String runTool(AgentSpec spec, Map<String, AgentSpec.Tool> tools, Call c, Set<String> secretValues, List<Map<String, Object>> pending, String tenant, String agentRun, String projectId) {
+    private String runTool(AgentSpec spec, Map<String, AgentSpec.Tool> tools, Call c, Set<String> secretValues, List<Map<String, Object>> pending, String tenant, String agentRun, Map<String, Object> input, String projectId) {
         AgentSpec.Tool t = tools.get(c.name);
         if (t == null) {
             return cut("Error: no such tool '" + c.name + "'");
