@@ -304,6 +304,33 @@ class SmtpTest {
     }
 
     @Test
+    void allowedRecipientsLimitToCcAndBccAsWellAsToAndAcceptADomain() throws Exception {
+        smtp.start();
+        var c = cfg("security", "none", "allowedRecipients", List.of("Boss@Example.org", "@corp.example"));
+        Map<String, Object> ok = new Smtp.Sender(local).call(c, Map.of("to", "boss@example.org", "cc", "anyone@corp.example", "text", "t"));
+        assertEquals(2, ok.get("recipients"));
+        for (String field : List.of("to", "cc", "bcc")) {
+            Map<String, Object> in = new java.util.LinkedHashMap<>(Map.of("to", "boss@example.org", "text", "t"));
+            in.put(field, List.of("eve@evil.example"));
+            var e = assertThrows(ServiceHandler.ConnectorException.class, () -> new Smtp.Sender(local).call(c, in), field);
+            assertFalse(e.retryable());
+            assertFalse(e.getMessage().contains("evil"), "the error does not echo the address");
+        }
+        assertThrows(ServiceHandler.ConnectorException.class,
+                () -> new Smtp.Sender(local).call(c, Map.of("to", "x@evilcorp.example", "text", "t")), "a suffix that is not the domain");
+    }
+
+    @Test
+    void aMalformedAllowedRecipientsListIsAnErrorNeverAllowAll() throws Exception {
+        for (Object bad : new Object[] {"boss@example.org", List.of(), List.of("*"), List.of("example.org"), List.of("boss@example.org", 7)}) {
+            var e = assertThrows(ServiceHandler.ConnectorException.class, () -> new Smtp.Sender(local).call(
+                    cfg("security", "none", "allowedRecipients", bad), Map.of("to", "boss@example.org", "text", "t")), String.valueOf(bad));
+            assertFalse(e.retryable());
+        }
+        assertTrue(smtp.commands.isEmpty(), "nothing is sent to the server when the list is rejected");
+    }
+
+    @Test
     void temporaryAndPermanentRejections() throws Exception {
         smtp.rcptCode = 451;
         smtp.start();
