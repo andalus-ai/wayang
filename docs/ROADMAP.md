@@ -1150,3 +1150,10 @@ Flutter analyzer/tests and GitHub Actions are not claimed as passing by this inc
 - Added extension-author documentation covering Maven coordinates, descriptor parity, pinned dispatch, conflicting selectors, request probes, multi-request operations, fail-before-I/O behavior and required provider-specific companion assertions.
 - The artifact is available in the reactor; remote Maven publication is not implemented by this change.
 - GitHub Actions verification has not yet completed; no Maven or CI pass is claimed.
+
+
+### WPF-004H3F3 — secure cgroup v2 control-file access
+
+**Implemented as source and focused test coverage (execution not verified):** `SecureCgroupV2Reader` requires `SecureDirectoryStream`, starts from the filesystem root, traverses mount-point and cgroup components using handle-relative no-follow directory opens, and reads only `cpu.max`, `memory.max` and `pids.max` through bounded no-follow file opens. Tests cover ordinary reads, symlinked directory/control-file rejection and resolution outside the declared mount point.
+
+**Still open:** trusted procfs acquisition; binding the inspected PID and its lifetime to the exact Podman container ID; mount-ID and namespace verification; independent cgroup delegation and effective resource enforcement checks; integration into trusted runtime observations; concrete Podman launch/session lifecycle; and real Linux adversarial CI. SecureDirectoryStream availability is required and unsupported providers fail closed. This reader is not a complete race-free inspector and does not enable provider execution. Maven and GitHub Actions are not claimed as passing.
