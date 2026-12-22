@@ -499,4 +499,5 @@ class _TopBar extends ConsumerWidget {
         );
       },
     );
-  }}
+  }
+}
