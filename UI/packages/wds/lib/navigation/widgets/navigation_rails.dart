@@ -29,7 +29,10 @@ class WdsNavigationRail extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    return Container(
+    return Semantics(
+      container: true,
+      label: sectionLabel ?? '$brand navigation',
+      child: Container(
       width: extended
           ? WdsLayout.sidebarExpandedWidth
           : WdsLayout.sidebarCompactWidth,
@@ -102,7 +105,9 @@ class WdsNavigationRail extends StatelessWidget {
                 ),
               ),
             Expanded(
-              child: ListView(
+              child: FocusTraversalGroup(
+                policy: ReadingOrderTraversalPolicy(),
+                child: ListView(
                 padding: const EdgeInsets.symmetric(
                   vertical: WdsSpacing.md,
                   horizontal: WdsSpacing.sm,
@@ -137,10 +142,12 @@ class WdsNavigationRail extends StatelessWidget {
                     ),
                   ],
                 ],
+                ),
               ),
             ),
           ],
         ),
+      ),
       ),
     );
   }
