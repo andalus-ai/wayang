@@ -119,6 +119,62 @@ void main() {
     expect(container.read(activeDecisionTableIdProvider), 'other');
   });
 
+  test('only the latest table selection request may complete', () {
+    final catalog = _FakeCatalog();
+    final container = ProviderContainer(
+      overrides: [dmnCatalogPortProvider.overrideWithValue(catalog)],
+    );
+    addTearDown(container.dispose);
+    container.read(activeDecisionTableIdProvider.notifier).state = 'current';
+    final actions = container.read(dmnTableActionsProvider);
+
+    final staleRequest = actions.beginSelectionRequest();
+    final latestRequest = actions.beginSelectionRequest();
+
+    expect(
+      actions.completeSelectionRequest(
+        requestRevision: staleRequest,
+        expectedCurrentId: 'current',
+        targetId: 'stale-target',
+      ),
+      isFalse,
+    );
+    expect(container.read(activeDecisionTableIdProvider), 'current');
+
+    expect(
+      actions.completeSelectionRequest(
+        requestRevision: latestRequest,
+        expectedCurrentId: 'current',
+        targetId: 'latest-target',
+      ),
+      isTrue,
+    );
+    expect(container.read(activeDecisionTableIdProvider), 'latest-target');
+  });
+
+  test('table switch is rejected if active selection changed while pending', () {
+    final catalog = _FakeCatalog();
+    final container = ProviderContainer(
+      overrides: [dmnCatalogPortProvider.overrideWithValue(catalog)],
+    );
+    addTearDown(container.dispose);
+    container.read(activeDecisionTableIdProvider.notifier).state = 'current';
+    final actions = container.read(dmnTableActionsProvider);
+    final request = actions.beginSelectionRequest();
+
+    container.read(activeDecisionTableIdProvider.notifier).state = 'other';
+
+    expect(
+      actions.completeSelectionRequest(
+        requestRevision: request,
+        expectedCurrentId: 'current',
+        targetId: 'stale-target',
+      ),
+      isFalse,
+    );
+    expect(container.read(activeDecisionTableIdProvider), 'other');
+  });
+
 }
 
 class _DelayedCreateCatalog extends _FakeCatalog {
