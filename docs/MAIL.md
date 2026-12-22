@@ -22,6 +22,8 @@ are small, in `wayang-connectors`, and bounded (line, literal and response sizes
   display names are RFC 2047 encoded; text and HTML go out base64 (multipart/alternative when both are given). `bcc` is envelope-only.
 * Errors: 4xx and network failures are retryable, 5xx (including wrong password) are not. Error text never contains the password.
 * Limits: 50 recipients, 1,000,000 body characters.
+* Optional config `allowedRecipients`: a list of exact addresses or `@domain.tld`. When set, **every** `to`, `cc` and `bcc` address must be on it (the error does not
+  name the address); a list that is empty, not a list, or has an entry that is neither an address nor `@domain` is an error, never "allow all". The `assistant-email` template sets it.
 * Targets are checked with the same SSRF guard as the http connector (`wayang.connectors.http.allow-private`, `allowed-hosts`):
   the host is resolved once and the socket connects to that address.
 
@@ -44,6 +46,7 @@ are small, in `wayang-connectors`, and bounded (line, literal and response sizes
   is weaker if your server does not stamp mail.
 * Event: `uid, messageId, from, subject (decoded), date (epoch ms), mailbox`, plus `body` with `includeBody: true`
   (text/plain preferred, HTML stripped as a fallback, first 64 KiB fetched, 20,000 characters kept).
+  `messageId` is the Message-ID header only when it is a well-formed `<id@host>`, otherwise null, so it can go straight into the smtp connector's `inReplyTo`.
 * `password` must be a `${secret:NAME}` reference (the trigger API refuses literals).
 
 ## Discord: connector `discord`

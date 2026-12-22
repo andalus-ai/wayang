@@ -22,7 +22,8 @@ import tech.kayys.wayang.runtime.ServiceHandler;
  *
  * <p>Config: {@code host}, {@code port} (default by security), {@code security} {@code tls} | {@code starttls} | {@code none}
  * (default: tls on 465, else starttls), {@code username}, {@code password} (use {@code ${secret:NAME}}), {@code from}, optional
- * {@code fromName}, {@code heloName}. Inputs: {@code to} (string or list), {@code cc}, {@code bcc}, {@code subject},
+ * {@code fromName}, {@code heloName}, optional {@code allowedRecipients} (a list of exact addresses or {@code @domain.tld}; when set, every
+ * to, cc and bcc address must be on it, and a malformed list is an error, never "allow all"). Inputs: {@code to} (string or list), {@code cc}, {@code bcc}, {@code subject},
  * {@code text} and/or {@code html}, optional {@code replyTo}, {@code inReplyTo}. Output: {@code messageId}, {@code recipients}.
  *
  * <p>Safety: credentials are only ever sent over TLS (STARTTLS is required to be advertised, never silently skipped);
@@ -88,6 +89,16 @@ public final class Smtp {
             }
             if (to.size() + cc.size() + bcc.size() > MAX_RCPT) {
                 throw new ServiceHandler.ConnectorException("More than " + MAX_RCPT + " recipients", false);
+            }
+            if (config.get("allowedRecipients") != null) {
+                List<String> allowed = allowList(config.get("allowedRecipients"));
+                for (List<String> group : List.of(to, cc, bcc)) {
+                    for (String r : group) {
+                        if (!allowed(allowed, r)) {
+                            throw new ServiceHandler.ConnectorException("A recipient is not on allowedRecipients", false);
+                        }
+                    }
+                }
             }
             String subject = inputs.get("subject") instanceof String s ? MailWire.clean(s, "subject") : "";
             String text = inputs.get("text") instanceof String t ? t : null;
@@ -157,6 +168,32 @@ public final class Smtp {
             out.put("messageId", messageId);
             out.put("recipients", all.size());
             return out;
+        }
+
+        /** The entries of {@code allowedRecipients}: exact addresses or {@code @domain}; anything else makes the whole list an error. */
+        private static List<String> allowList(Object v) throws ServiceHandler.ConnectorException {
+            if (!(v instanceof List<?> l) || l.isEmpty() || l.size() > 100) {
+                throw new ServiceHandler.ConnectorException("allowedRecipients must be a list of 1..100 addresses or @domain entries", false);
+            }
+            List<String> out = new ArrayList<>();
+            for (Object o : l) {
+                String e = o instanceof String s ? s.strip().toLowerCase(Locale.ROOT) : "";
+                boolean domain = e.startsWith("@") && Gmail.address("x" + e) != null;
+                if (!domain && Gmail.address(e) == null) {
+                    throw new ServiceHandler.ConnectorException("allowedRecipients has an entry that is neither an address nor @domain", false);
+                }
+                out.add(e);
+            }
+            return out;
+        }
+
+        private static boolean allowed(List<String> allowed, String address) {
+            for (String e : allowed) {
+                if (e.equals(address) || (e.startsWith("@") && address.endsWith(e))) {
+                    return true;
+                }
+            }
+            return false;
         }
 
         private static List<String> recipients(Object v, String field) throws ServiceHandler.ConnectorException {

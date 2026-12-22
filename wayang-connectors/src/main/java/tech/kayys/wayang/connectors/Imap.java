@@ -31,7 +31,8 @@ import tech.kayys.wayang.runtime.ServiceHandler;
  * deleted. The cursor is {@code uidValidity:lastUid}; the first poll only records the current position (old mail is not
  * replayed), and a changed UIDVALIDITY resets to the current position instead of re-delivering the mailbox.
  *
- * <p>Event: {@code uid, messageId, from, subject, date, mailbox} and {@code body} when asked.
+ * <p>Event: {@code uid, messageId, from, subject, date, mailbox} and {@code body} when asked. {@code messageId} is the Message-ID header when it
+ * is a well-formed {@code <id@host>}, else null (so it can be used as the smtp {@code inReplyTo}).
  */
 public final class Imap {
 
@@ -186,7 +187,7 @@ public final class Imap {
                     Map<String, Object> e = new LinkedHashMap<>();
                     e.put("uid", f.uid);
                     e.put("mailbox", mailbox);
-                    e.put("messageId", MimeText.first(h, "message-id"));
+                    e.put("messageId", messageId(MimeText.first(h, "message-id")));
                     e.put("from", from);
                     e.put("subject", clip(MimeText.decodeWords(MimeText.first(h, "subject") == null ? "" : MimeText.first(h, "subject")), 500));
                     e.put("date", date(MimeText.first(h, "date")));
@@ -337,6 +338,12 @@ public final class Imap {
 
     static String quote(String s) {
         return "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"") + "\"";
+    }
+
+    /** The Message-ID only when it is a well-formed {@code <id@host>}, so it can go straight into the smtp {@code inReplyTo} input; otherwise null. */
+    static String messageId(String raw) {
+        String t = raw == null ? null : raw.strip();
+        return t != null && t.matches("<[^<>\\s]{1,200}>") ? t : null;
     }
 
     static String clip(String s, int n) {

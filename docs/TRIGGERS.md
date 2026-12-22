@@ -207,11 +207,11 @@ made somewhere else, and you choose where with `approval`:
 | `chat` (default) | The draft goes to **your own** Telegram, Slack or WhatsApp chat; a plain yes there sends the reply, a no drops it. | Needs a chat channel and its secrets; nothing to host publicly for Telegram (long poll). The decision is as trusted as that chat's allow-list. | built |
 | `link` | The draft is emailed to `approvalEmail` with signed approve and reject links. | No chat app needed, but the **release** must be reachable from where you read mail (public https URL), and whoever can read that mailbox can approve. | built, in releases and on the studio server (see below) |
 
-Parameters: `senders` (required, up to 10 addresses: only they can start a draft), `emailConnection` (OAuth connection id for Gmail, default `google`), `approval` (`chat` or `link`),
+Parameters: `senders` (required, up to 10 addresses: only they can start a draft), `provider` (`gmail`, the default, or `imap`: see below), `emailConnection` (provider `gmail` only: the OAuth connection id, default `google`), `approval` (`chat` or `link`),
 with `approval: chat` `approvalChat` (`telegram`, `slack` or `whatsapp`; default `telegram`), `approvalTo` (required: your Telegram chat id, Slack channel id or WhatsApp number) and
 `phoneNumberId` (WhatsApp only); with `approval: link` `approvalEmail` (required, and not one of `senders`: the assistant would answer its own approval mail); and `model`, `persona`,
 `memoryTurns` (default 0) and `name`. The two ways do not mix: a parameter of the other way is refused. Secrets depend on `approvalChat`: `TELEGRAM_TOKEN`; `SLACK_BOT_TOKEN` + `SLACK_SIGNING_SECRET`; or
-`WHATSAPP_TOKEN` + `WHATSAPP_APP_SECRET` + `WHATSAPP_VERIFY_TOKEN`; with `approval: link` `APPROVAL_LINK_SECRET` and `APPROVAL_BASE_URL`; plus the Gmail OAuth connection (see [EMAIL.md](EMAIL.md)).
+`WHATSAPP_TOKEN` + `WHATSAPP_APP_SECRET` + `WHATSAPP_VERIFY_TOKEN`; with `approval: link` `APPROVAL_LINK_SECRET` and `APPROVAL_BASE_URL`; plus the Gmail OAuth connection (see [EMAIL.md](EMAIL.md)) or, with `provider: imap`, `IMAP_PASSWORD` and `SMTP_PASSWORD`.
 
 With `approval: chat` it creates two triggers, both off until you switch them on:
 
@@ -221,7 +221,25 @@ With `approval: chat` it creates two triggers, both off until you switch them on
   `approvals: true`; `wayang doctor` fails when the named trigger is missing or runs a different process, and warns when a mail trigger has approval tasks and no approver.
 
 The process is `received → draft → ask → approve (user task) → decision → send`. The `ask` message goes to a destination fixed when the assistant was made (a validated literal, never
-read from the mail), and the Gmail send only reaches the senders you listed (`allowedRecipients`), as a threaded reply. IMAP/SMTP are not offered by this template yet.
+read from the mail), and the Gmail send only reaches the senders you listed (`allowedRecipients`), as a threaded reply.
+
+#### Any mail server (`provider: imap`)
+
+`provider` picks where the mail lives; the approval part (`chat` or `link`) works the same with either. With `provider: imap` the inbox trigger is the read-only
+[`imap` poller](MAIL.md) and replies go out through the [`smtp` connector](MAIL.md), so no Google account is involved:
+
+| Parameter | Meaning |
+|---|---|
+| `imapHost`, `imapUsername` | required; the IMAP server (read over TLS, port 993) and the mailbox login. Password: the secret `IMAP_PASSWORD` |
+| `mailbox` | the folder to watch, default `INBOX` |
+| `authservId` | strongly recommended: your server's identifier in its `Authentication-Results` header, so only the server's own dkim/spf verdict on a sender is believed |
+| `smtpHost`, `smtpPort`, `smtpSecurity`, `smtpUsername` | required host; port defaults by security; `tls` or `starttls` (default `starttls`; credentials are never sent in plaintext); login defaults to `imapUsername`. Password: the secret `SMTP_PASSWORD` |
+| `fromAddress` | required; the address replies are sent from. It must not be one of `senders` (the assistant would answer its own mail) |
+
+The Gmail parameters and the IMAP parameters do not mix: giving one for the other provider is refused, not ignored. Logins are limited to plain characters (no `$`, braces, quotes or
+spaces), so a value can never become a `${secret:...}` reference. Differences from Gmail: replies carry `In-Reply-To` (the mail's Message-ID, passed on only when well formed) but no Gmail thread id,
+so a client threads them by that header and the subject; and the sending node has `allowedRecipients` too (the senders for the reply, and only `approvalEmail` for the link mail), enforced by the
+`smtp` connector on `to`, `cc` and `bcc`. **Tested against scripted in-process IMAP and SMTP servers and with fake connectors in the template tests; not yet against a real mail provider.**
 
 #### Approving by signed link (`approval: link`)
 

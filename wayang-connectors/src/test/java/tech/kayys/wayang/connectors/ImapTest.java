@@ -208,6 +208,16 @@ class ImapTest {
     private static final String PASS = "mx.example.com; dkim=pass header.d=example.org";
 
     @Test
+    void aMessageIdIsPassedOnOnlyWhenItIsWellFormed() {
+        assertEquals("<a1@x.example>", Imap.messageId("  <a1@x.example> "));
+        assertNull(Imap.messageId(null));
+        assertNull(Imap.messageId("a1@x.example"), "no angle brackets");
+        assertNull(Imap.messageId("<a1@x.example> <b@y>"), "two ids");
+        assertNull(Imap.messageId("<a1@x.example>\r\nBcc: evil@y.net"), "a header-injection attempt");
+        assertNull(Imap.messageId("<" + "a".repeat(201) + ">"), "over the length the smtp connector accepts");
+    }
+
+    @Test
     void firstPollOnlyRecordsPositionThenDeliversNewMail() throws Exception {
         Poller p = poller();
         imap.add(1, "Alice <alice@example.org>", "old", PASS, "old mail");

@@ -31,6 +31,12 @@ public final class TemplateService {
     private static final Pattern SLACK_CHANNEL = Pattern.compile("[CDG][A-Z0-9]{2,20}");
     private static final Pattern EMAIL = Pattern.compile("[a-z0-9._%+'-]{1,64}@[a-z0-9.-]{1,255}\\.[a-z]{2,24}");
     private static final Pattern CONNECTION = Pattern.compile("[A-Za-z0-9_-]{1,40}");
+    private static final Pattern MAIL_HOST = Pattern.compile("[A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?");
+    /** A mailbox login: no whitespace, quotes or braces, so a value can never become a {@code ${secret:...}} reference or a protocol injection. */
+    private static final Pattern MAIL_USER = Pattern.compile("[A-Za-z0-9._%+@'-]{1,254}");
+    private static final Pattern MAILBOX = Pattern.compile("[A-Za-z0-9_-][A-Za-z0-9._-]{0,49}(?:/[A-Za-z0-9_-][A-Za-z0-9._-]{0,49}){0,3}");
+    private static final List<String> IMAP_PARAMS = List.of("imapHost", "imapUsername", "mailbox", "authservId", "smtpHost", "smtpPort", "smtpSecurity",
+            "smtpUsername", "fromAddress");
     private static final Pattern LOOKUP_URL = Pattern.compile("https://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~%!$&'()*+,;=:/-]*)?");
     private static final Pattern SECRET_NAME = Pattern.compile("[A-Za-z][A-Za-z0-9_]{0,63}");
     private static final Pattern CHAT_ID = Pattern.compile("-?[0-9]{1,18}");
@@ -147,13 +153,23 @@ public final class TemplateService {
 
     private static Info emailInfo() {
         return new Info("assistant-email", "Personal assistant on email",
-                "Reads mail from the senders you name (Gmail), drafts a reply with the same agent, and sends nothing until you approve it: every draft goes to a Telegram, Slack or "
+                "Reads mail from the senders you name (Gmail, or any server over IMAP and SMTP), drafts a reply with the same agent, and sends nothing until you approve it: every draft goes to a Telegram, Slack or "
                         + "WhatsApp chat of yours and a plain yes there sends it, a no drops it (approval: chat). Mail is untrusted input, so there is no automatic send and no "
                         + "tool that acts on a message. Or approve by email (approval: link): the draft is mailed to you with signed approve and reject links that open a "
                         + "confirmation page (links work in a release, which needs APPROVAL_LINK_SECRET and APPROVAL_BASE_URL).",
                 List.of(
                         new Param("senders", "Comma-separated email addresses that may write to the assistant (required); mail from anyone else is ignored", true, null),
-                        new Param("emailConnection", "The OAuth connection id for Gmail (reading and replying)", false, "google"),
+                        new Param("provider", "Where the mail lives: gmail (default; Google OAuth) or imap (any server: read over IMAP, reply over SMTP)", false, "gmail"),
+                        new Param("emailConnection", "provider: gmail only. The OAuth connection id for Gmail (reading and replying)", false, "google"),
+                        new Param("imapHost", "provider: imap only (required then). The IMAP server, such as imap.example.com; read over TLS", false, null),
+                        new Param("imapUsername", "provider: imap only (required then). The mailbox login; its password is the secret IMAP_PASSWORD", false, null),
+                        new Param("mailbox", "provider: imap only. The folder to watch", false, "INBOX"),
+                        new Param("authservId", "provider: imap only, strongly recommended. Your mail server's identifier in its Authentication-Results header, so only the server's own verdict on a sender is believed", false, null),
+                        new Param("smtpHost", "provider: imap only (required then). The SMTP server replies go out through", false, null),
+                        new Param("smtpPort", "provider: imap only. The SMTP port (default 465 for tls, 587 for starttls)", false, null),
+                        new Param("smtpSecurity", "provider: imap only. tls or starttls (credentials are never sent in plaintext)", false, "starttls"),
+                        new Param("smtpUsername", "provider: imap only. The SMTP login (default: imapUsername); its password is the secret SMTP_PASSWORD", false, null),
+                        new Param("fromAddress", "provider: imap only (required then). The address replies are sent from; it must not be one of senders", false, null),
                         new Param("approval", "How you decide each draft: chat (default; a yes in your own chat) or link (signed links in an email to approvalEmail)", false, "chat"),
                         new Param("approvalChat", "approval: chat only. Where the draft is sent for your yes or no: telegram, slack or whatsapp", false, "telegram"),
                         new Param("approvalTo", "approval: chat only (required then). Your Telegram chat id (a number), Slack channel id (D…, C… or G…) or WhatsApp number (digits, country code first)", false, null),
@@ -163,7 +179,8 @@ public final class TemplateService {
                         new Param("persona", "How the assistant writes (one short paragraph)", false, null),
                         new Param("memoryTurns", "How many earlier exchanges with the same sender the agent is told about (0 to 30)", false, "0"),
                         new Param("name", "The project name", false, "Email assistant")),
-                List.of("approval chat: TELEGRAM_TOKEN | SLACK_BOT_TOKEN + SLACK_SIGNING_SECRET | WHATSAPP_TOKEN + WHATSAPP_APP_SECRET + WHATSAPP_VERIFY_TOKEN, by approvalChat",
+                List.of("provider imap: IMAP_PASSWORD + SMTP_PASSWORD (provider gmail: the OAuth connection emailConnection)",
+                        "approval chat: TELEGRAM_TOKEN | SLACK_BOT_TOKEN + SLACK_SIGNING_SECRET | WHATSAPP_TOKEN + WHATSAPP_APP_SECRET + WHATSAPP_VERIFY_TOKEN, by approvalChat",
                         "approval link: APPROVAL_LINK_SECRET (32+ characters) + APPROVAL_BASE_URL (the release's public https URL)"));
     }
 
@@ -588,10 +605,7 @@ public final class TemplateService {
         if (senders.size() > 10) {
             throw ApiException.badRequest("senders allows at most 10 addresses");
         }
-        String conn = text(in, "emailConnection", "google");
-        if (!CONNECTION.matcher(conn).matches()) {
-            throw ApiException.badRequest("emailConnection must be an OAuth connection id (letters, digits, - and _)");
-        }
+        Mail mail = mailProvider(in, senders);
         String approval = text(in, "approval", "chat");
         if (!"chat".equals(approval) && !"link".equals(approval)) {
             throw ApiException.badRequest("approval must be chat or link");
@@ -607,7 +621,7 @@ public final class TemplateService {
             if (senders.contains(owner)) {
                 throw ApiException.badRequest("approvalEmail must not be one of senders: the assistant would answer its own approval mail");
             }
-            return finishEmail(p, in, dryRun, conn, senders, null, null, null, owner);
+            return finishEmail(p, in, dryRun, mail, senders, null, null, null, owner);
         }
         if (!text(in, "approvalEmail", "").isEmpty()) {
             throw ApiException.badRequest("approvalEmail is for approval: link");
@@ -626,11 +640,138 @@ public final class TemplateService {
         if ("whatsapp".equals(via) && (phoneNumberId == null || !WHATSAPP_DIGITS.matcher(phoneNumberId).matches())) {
             throw ApiException.badRequest("phoneNumberId must be the numeric phone number id of your WhatsApp Business number");
         }
-        return finishEmail(p, in, dryRun, conn, senders, via, to, phoneNumberId, null);
+        return finishEmail(p, in, dryRun, mail, senders, via, to, phoneNumberId, null);
+    }
+
+    /** Which mail the assistant reads and answers through, from the {@code provider} parameter; the other provider's parameters are refused, not ignored. */
+    private static Mail mailProvider(Map<String, Object> in, List<String> senders) {
+        String provider = text(in, "provider", "gmail");
+        if ("gmail".equals(provider)) {
+            for (String k : IMAP_PARAMS) {
+                if (!text(in, k, "").isEmpty()) {
+                    throw ApiException.badRequest(k + " is for provider: imap; with provider: gmail give emailConnection");
+                }
+            }
+            String conn = text(in, "emailConnection", "google");
+            if (!CONNECTION.matcher(conn).matches()) {
+                throw ApiException.badRequest("emailConnection must be an OAuth connection id (letters, digits, - and _)");
+            }
+            return Mail.gmail(conn);
+        }
+        if (!"imap".equals(provider)) {
+            throw ApiException.badRequest("provider must be gmail or imap");
+        }
+        if (!text(in, "emailConnection", "").isEmpty()) {
+            throw ApiException.badRequest("emailConnection is for provider: gmail; with provider: imap give imapHost, smtpHost and the logins");
+        }
+        String imapHost = text(in, "imapHost", "");
+        String smtpHost = text(in, "smtpHost", "");
+        if (!MAIL_HOST.matcher(imapHost).matches() || !MAIL_HOST.matcher(smtpHost).matches()) {
+            throw ApiException.badRequest("imapHost and smtpHost are required and must be host names such as imap.example.com");
+        }
+        String imapUser = text(in, "imapUsername", "");
+        String smtpUser = text(in, "smtpUsername", imapUser);
+        if (!MAIL_USER.matcher(imapUser).matches() || !MAIL_USER.matcher(smtpUser).matches()) {
+            throw ApiException.badRequest("imapUsername is required, and it and smtpUsername must be plain logins (letters, digits and . _ % + @ ' -)");
+        }
+        String mailbox = text(in, "mailbox", "INBOX");
+        if (!MAILBOX.matcher(mailbox).matches()) {
+            throw ApiException.badRequest("mailbox must be a folder name such as INBOX or Work/Boss (letters, digits and . _ -, with / between levels)");
+        }
+        String authserv = text(in, "authservId", "");
+        if (!authserv.isEmpty() && !MAIL_HOST.matcher(authserv).matches()) {
+            throw ApiException.badRequest("authservId must be your mail server's identifier, such as mx.example.com");
+        }
+        String security = text(in, "smtpSecurity", "starttls");
+        if (!"tls".equals(security) && !"starttls".equals(security)) {
+            throw ApiException.badRequest("smtpSecurity must be tls or starttls");
+        }
+        Integer port = null;
+        if (in.get("smtpPort") != null && !String.valueOf(in.get("smtpPort")).isBlank()) {
+            try {
+                port = Integer.parseInt(String.valueOf(in.get("smtpPort")).strip());
+            } catch (NumberFormatException e) {
+                port = -1;
+            }
+            if (port < 1 || port > 65535) {
+                throw ApiException.badRequest("smtpPort must be a port number");
+            }
+        }
+        String from = text(in, "fromAddress", "").strip().toLowerCase(java.util.Locale.ROOT);
+        if (!EMAIL.matcher(from).matches()) {
+            throw ApiException.badRequest("fromAddress is required: the email address replies are sent from");
+        }
+        if (senders.contains(from)) {
+            throw ApiException.badRequest("fromAddress must not be one of senders: the assistant would answer its own mail");
+        }
+        return Mail.imap(imapHost, imapUser, mailbox, authserv.isEmpty() ? null : authserv.toLowerCase(java.util.Locale.ROOT), smtpHost, port, security, smtpUser, from);
+    }
+
+    /**
+     * How the email assistant reads and sends mail. {@code poll} is the inbox trigger's source settings; {@code sendConfig} the sending node's
+     * connector settings; {@code replyInputs} what ties a reply to the mail it answers (a Gmail thread, or only the Message-ID over SMTP).
+     */
+    record Mail(Map<String, Object> poll, String connector, Map<String, Object> sendConfig, Map<String, String> replyInputs) {
+
+        static Mail gmail(String connection) {
+            String token = "${secret:oauth." + connection + "}";
+            return new Mail(Map.of("source", "gmail", "accessToken", token), "gmail", Map.of("operation", "send", "accessToken", token),
+                    Map.of("threadId", "event.threadId", "inReplyTo", "event.rfcMessageId"));
+        }
+
+        /** The imap poller (password {@code IMAP_PASSWORD}, read-only) and the smtp sender (password {@code SMTP_PASSWORD}); the Message-ID is null unless well formed. */
+        static Mail imap(String imapHost, String imapUser, String mailbox, String authservId, String smtpHost, Integer smtpPort, String smtpSecurity,
+                String smtpUser, String from) {
+            Map<String, Object> poll = new LinkedHashMap<>();
+            poll.put("source", "imap");
+            poll.put("host", imapHost);
+            poll.put("username", imapUser);
+            poll.put("password", "${secret:IMAP_PASSWORD}");
+            poll.put("mailbox", mailbox);
+            if (authservId != null) {
+                poll.put("authservId", authservId);
+            }
+            Map<String, Object> send = new LinkedHashMap<>();
+            send.put("host", smtpHost);
+            if (smtpPort != null) {
+                send.put("port", smtpPort);
+            }
+            send.put("security", smtpSecurity);
+            send.put("username", smtpUser);
+            send.put("password", "${secret:SMTP_PASSWORD}");
+            send.put("from", from);
+            return new Mail(poll, "smtp", send, Map.of("inReplyTo", "event.messageId"));
+        }
+
+        Map<String, Object> pollConfig(List<String> senders, boolean links) {
+            Map<String, Object> c = new LinkedHashMap<>(poll);
+            c.put("allowedSenders", List.copyOf(senders));
+            c.put("includeBody", true);
+            c.put("everySeconds", 60);
+            if (links) {
+                c.put("approvalLinks", true);
+            }
+            c.put("rateLimit", Map.of("perHour", 20, "perDay", 100));
+            return c;
+        }
+
+        /** A sending node that can reach only {@code allowed}; {@code reply} adds the threading inputs for the mail being answered. */
+        Map<String, Object> sendNode(List<String> allowed, Map<String, Object> inputs, boolean reply) {
+            Map<String, Object> n = new LinkedHashMap<>();
+            n.put("connector", connector);
+            n.putAll(sendConfig);
+            n.put("allowedRecipients", List.copyOf(allowed));
+            Map<String, Object> in = new LinkedHashMap<>(inputs);
+            if (reply) {
+                in.putAll(replyInputs);
+            }
+            n.put("inputs", in);
+            return n;
+        }
     }
 
     /** The parameters both approval ways share; {@code ownerEmail} is set for approval: link, {@code via}/{@code to} for approval: chat. */
-    private WorkspaceService.Report finishEmail(Principal p, Map<String, Object> in, boolean dryRun, String conn, List<String> senders, String via, String to,
+    private WorkspaceService.Report finishEmail(Principal p, Map<String, Object> in, boolean dryRun, Mail mail, List<String> senders, String via, String to,
             String phoneNumberId, String ownerEmail) {
         String model = text(in, "model", "openai/gpt-4o-mini");
         if (!model.matches("[A-Za-z0-9._:/@-]{1,120}")) {
@@ -655,8 +796,8 @@ public final class TemplateService {
         if (name.isBlank() || name.length() > 80) {
             throw ApiException.badRequest("name must be 1..80 characters");
         }
-        Map<String, Object> bundle = ownerEmail != null ? assistantEmailLink(name, conn, senders, ownerEmail, model, persona, memoryTurns)
-                : assistantEmail(name, conn, senders, via, to, phoneNumberId, model, persona, memoryTurns);
+        Map<String, Object> bundle = ownerEmail != null ? assistantEmailLink(name, mail, senders, ownerEmail, model, persona, memoryTurns)
+                : assistantEmail(name, mail, senders, via, to, phoneNumberId, model, persona, memoryTurns);
         Map<String, Object> o = new LinkedHashMap<>();
         o.put("dryRun", dryRun);
         o.put("publish", true);
@@ -675,14 +816,17 @@ public final class TemplateService {
      */
     static Map<String, Object> assistantEmail(String projectName, String connection, List<String> senders, String via, String to, String phoneNumberId,
             String model, String persona, int memoryTurns) {
-        String token = "${secret:oauth." + connection + "}";
+        return assistantEmail(projectName, Mail.gmail(connection), senders, via, to, phoneNumberId, model, persona, memoryTurns);
+    }
+
+    static Map<String, Object> assistantEmail(String projectName, Mail mail, List<String> senders, String via, String to, String phoneNumberId,
+            String model, String persona, int memoryTurns) {
         Map<String, Object> inbox = new LinkedHashMap<>();
         inbox.put("id", "email-inbox");
         inbox.put("kind", "POLL");
         inbox.put("processId", "personal-assistant");
         inbox.put("enabled", false);
-        inbox.put("config", new LinkedHashMap<>(Map.of("source", "gmail", "accessToken", token, "allowedSenders", List.copyOf(senders), "includeBody", true,
-                "everySeconds", 60, "rateLimit", Map.of("perHour", 20, "perDay", 100))));
+        inbox.put("config", mail.pollConfig(senders, false));
         Map<String, Object> approver = new LinkedHashMap<>();
         approver.put("id", "email-approver");
         approver.put("kind", "telegram".equals(via) ? "POLL" : "WEBHOOK");
@@ -714,7 +858,7 @@ public final class TemplateService {
         approver.put("config", ac);
         Channel ch = "telegram".equals(via) ? Channel.telegramTo(to) : "slack".equals(via) ? Channel.slackTo(to) : Channel.whatsappTo(phoneNumberId, to);
         Map<String, Object> bundle = bundle(projectName, "Email assistant: every draft is held for your approval in a chat of yours (from a template)", model, persona,
-                "", "", "", "{{ event.from }}", memoryTurns, null, false, null, false, null, emailProcess(ch, connection, senders), List.of(inbox, approver));
+                "", "", "", "{{ event.from }}", memoryTurns, null, false, null, false, null, emailProcess(ch, mail, senders), List.of(inbox, approver));
         return withEmailPrompt(bundle);
     }
 
@@ -724,21 +868,28 @@ public final class TemplateService {
      */
     static Map<String, Object> assistantEmailLink(String projectName, String connection, List<String> senders, String ownerEmail, String model, String persona,
             int memoryTurns) {
-        String token = "${secret:oauth." + connection + "}";
+        return assistantEmailLink(projectName, Mail.gmail(connection), senders, ownerEmail, model, persona, memoryTurns);
+    }
+
+    static Map<String, Object> assistantEmailLink(String projectName, Mail mail, List<String> senders, String ownerEmail, String model, String persona,
+            int memoryTurns) {
         Map<String, Object> inbox = new LinkedHashMap<>();
         inbox.put("id", "email-inbox");
         inbox.put("kind", "POLL");
         inbox.put("processId", "personal-assistant");
         inbox.put("enabled", false);
-        inbox.put("config", new LinkedHashMap<>(Map.of("source", "gmail", "accessToken", token, "allowedSenders", List.copyOf(senders), "includeBody", true,
-                "everySeconds", 60, "approvalLinks", true, "rateLimit", Map.of("perHour", 20, "perDay", 100))));
+        inbox.put("config", mail.pollConfig(senders, true));
         Map<String, Object> bundle = bundle(projectName, "Email assistant: every draft is held until you approve it by a signed link (from a template)", model, persona,
-                "", "", "", "{{ event.from }}", memoryTurns, null, false, null, false, null, emailLinkProcess(connection, senders, ownerEmail), List.of(inbox));
+                "", "", "", "{{ event.from }}", memoryTurns, null, false, null, false, null, emailLinkProcess(mail, senders, ownerEmail), List.of(inbox));
         return withEmailPrompt(bundle);
     }
 
     /** received, draft, mint the links, mail them to the owner, wait for the confirmed answer, then reply to the sender (only to the listed senders). */
     static ProcessModel emailLinkProcess(String connection, List<String> senders, String ownerEmail) {
+        return emailLinkProcess(Mail.gmail(connection), senders, ownerEmail);
+    }
+
+    static ProcessModel emailLinkProcess(Mail mail, List<String> senders, String ownerEmail) {
         String sendToSender = "substring(\"Re: \" + coalesce(event.subject, \"(no subject)\"), 1, 300)";
         String mailText = "\"Draft reply to \" + event.from + \":\\n\\n\" + draft.output + \"\\n\\nSend it: \" + link.approveUrl + \"\\nDrop it: \" + link.rejectUrl"
                 + " + \"\\n\\nThe links open a page that asks you to confirm. They expire at \" + link.expiresAt + \".\"";
@@ -746,15 +897,11 @@ public final class TemplateService {
                 .task("draft", ElementType.AGENT_TASK, Map.of("agent", "replier"))
                 .task("link", ElementType.SERVICE_TASK, Map.of("connector", "approval-link", "secret", "${secret:APPROVAL_LINK_SECRET}",
                         "baseUrl", "${secret:APPROVAL_BASE_URL}", "ttlMinutes", 1440, "inputs", Map.of("key", "approvalKey", "scope", "approvalScope")))
-                .task("ask", ElementType.SERVICE_TASK, Map.of("connector", "gmail", "operation", "send", "accessToken", "${secret:oauth." + connection + "}",
-                        "allowedRecipients", List.of(ownerEmail),
-                        "inputs", Map.of("to", "\"" + ownerEmail + "\"",
-                                "subject", "\"Approve this reply: \" + substring(coalesce(event.subject, \"(no subject)\"), 1, 120)", "text", mailText)))
+                .task("ask", ElementType.SERVICE_TASK, mail.sendNode(List.of(ownerEmail), Map.of("to", "\"" + ownerEmail + "\"",
+                        "subject", "\"Approve this reply: \" + substring(coalesce(event.subject, \"(no subject)\"), 1, 120)", "text", mailText), false))
                 .task("approve", ElementType.USER_TASK, Map.of("title", "Send this reply to {{ event.from }}? {{ draft.output }}"))
                 .exclusive("decision")
-                .task("send", ElementType.SERVICE_TASK, Map.of("connector", "gmail", "operation", "send", "accessToken", "${secret:oauth." + connection + "}",
-                        "allowedRecipients", List.copyOf(senders),
-                        "inputs", Map.of("to", "event.from", "subject", sendToSender, "text", "draft.output", "threadId", "event.threadId", "inReplyTo", "event.rfcMessageId")))
+                .task("send", ElementType.SERVICE_TASK, mail.sendNode(senders, Map.of("to", "event.from", "subject", sendToSender, "text", "draft.output"), true))
                 .end("sent").end("dropped")
                 .flow("received", "draft").flow("draft", "link").flow("link", "ask").flow("ask", "approve").flow("approve", "decision")
                 .flow("decision", "send", "approve.approved = true").defaultFlow("decision", "dropped")
@@ -764,15 +911,17 @@ public final class TemplateService {
 
     /** received, draft, ask the owner in their chat, wait for a yes or no, then send the reply to the sender (and only to the listed senders). */
     static ProcessModel emailProcess(Channel approver, String connection, List<String> senders) {
+        return emailProcess(approver, Mail.gmail(connection), senders);
+    }
+
+    static ProcessModel emailProcess(Channel approver, Mail mail, List<String> senders) {
         String subject = "substring(\"Re: \" + coalesce(event.subject, \"(no subject)\"), 1, 300)";
         return ProcessModel.builder("personal-assistant").name("Email assistant").start("received")
                 .task("draft", ElementType.AGENT_TASK, Map.of("agent", "replier"))
                 .task("ask", ElementType.SERVICE_TASK, approver.reply().apply(EMAIL_ASK, false))
                 .task("approve", ElementType.USER_TASK, Map.of("title", "Send this reply? {{ draft.output }}"))
                 .exclusive("decision")
-                .task("send", ElementType.SERVICE_TASK, Map.of("connector", "gmail", "operation", "send", "accessToken", "${secret:oauth." + connection + "}",
-                        "allowedRecipients", List.copyOf(senders),
-                        "inputs", Map.of("to", "event.from", "subject", subject, "text", "draft.output", "threadId", "event.threadId", "inReplyTo", "event.rfcMessageId")))
+                .task("send", ElementType.SERVICE_TASK, mail.sendNode(senders, Map.of("to", "event.from", "subject", subject, "text", "draft.output"), true))
                 .end("sent").end("dropped")
                 .flow("received", "draft").flow("draft", "ask").flow("ask", "approve").flow("approve", "decision")
                 .flow("decision", "send", "approve.approved = true").defaultFlow("decision", "dropped")

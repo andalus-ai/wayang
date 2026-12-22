@@ -57,7 +57,7 @@ class TemplateServiceTest {
     private final ConfigService config = new ConfigService(new ConfigStore.InMemory(), x -> projects.get(x[0], x[1]).isPresent(), (t, p) -> null, clock);
     private final SecretService secrets = new SecretService(new InMemorySecretStore(), new SecretCipher(Map.of("k1", new byte[32]), "k1"), clock);
     private final Poller fake = (c, cursor) -> new Poller.Result(List.of(), "c");
-    private final TriggerService triggers = new TriggerService(new TriggerStore.InMemory(), api, Map.of("telegram", fake, "gmail", fake), tech.kayys.wayang.connectors.Connectors.webhookProviders(), (t, n) -> "x", clock);
+    private final TriggerService triggers = new TriggerService(new TriggerStore.InMemory(), api, Map.of("telegram", fake, "gmail", fake, "imap", fake), tech.kayys.wayang.connectors.Connectors.webhookProviders(), (t, n) -> "x", clock);
     private final WorkspaceService ws = new WorkspaceService(api, triggers, config, secrets, null, clock);
     private final ReleaseService releases = new ReleaseService(ws, api, "0.0.1");
 
@@ -570,6 +570,115 @@ class TemplateServiceTest {
         api2.completeTask(acme, second.waiting().get(0).token(), Map.of("approved", false));
         assertEquals(1, mail.size(), "refused: nothing more is sent");
         assertEquals(RunStatus.COMPLETED, api2.getRun(acme, second.id()).status());
+    }
+
+    private static final Map<String, Object> IMAP = Map.of("senders", "Boss@Example.com", "provider", "imap", "imapHost", "imap.example.com",
+            "imapUsername", "assistant@example.com", "smtpHost", "smtp.example.com", "fromAddress", "Assistant@Example.com", "authservId", "mx.example.com");
+
+    private static Map<String, Object> with(Map<String, Object> base, Object... kv) {
+        Map<String, Object> m = new java.util.LinkedHashMap<>(base);
+        for (int i = 0; i < kv.length; i += 2) {
+            m.put((String) kv[i], kv[i + 1]);
+        }
+        return m;
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void theEmailAssistantCanReadOverImapAndAnswerOverSmtpWithTheSameApprovalInAChat() throws Exception {
+        var info = templates.list().stream().filter(i -> i.id().equals("assistant-email")).findFirst().orElseThrow();
+        assertTrue(info.params().stream().map(TemplateService.Param::name).toList().containsAll(List.of("provider", "imapHost", "smtpHost", "fromAddress")));
+        var r = templates.instantiate(acme, "assistant-email", with(IMAP, "approvalTo", "12345", "smtpSecurity", "tls", "smtpPort", "465"), false);
+        assertTrue(r.ok(), r.problems().toString());
+        var inbox = triggers.list(acme).stream().filter(t -> t.id().equals("email-inbox")).findFirst().orElseThrow();
+        assertEquals("imap", inbox.config().get("source"));
+        assertEquals("imap.example.com", inbox.config().get("host"));
+        assertEquals("${secret:IMAP_PASSWORD}", inbox.config().get("password"), "the password is only ever a secret reference");
+        assertEquals("mx.example.com", inbox.config().get("authservId"));
+        assertNull(inbox.config().get("accessToken"));
+        assertEquals(List.of("boss@example.com"), inbox.config().get("allowedSenders"));
+        assertTrue(r.missingSecrets().containsAll(List.of("IMAP_PASSWORD", "SMTP_PASSWORD", "TELEGRAM_TOKEN")), r.missingSecrets().toString());
+        assertTrue(r.missingSecrets().stream().noneMatch(x -> x.startsWith("oauth.")), "no Google connection is asked for");
+        var rel = new ReleaseService(ws, api, "0.0.1").release(acme, r.project(), Map.of());
+        assertTrue(rel.plan().connectors().contains("smtp") && !rel.plan().connectors().contains("gmail"), rel.plan().connectors().toString());
+        List<Map<String, Object>> chat = new java.util.ArrayList<>();
+        List<Map<String, Object>> mail = new java.util.ArrayList<>();
+        var connectors = Map.<String, tech.kayys.wayang.runtime.ServiceHandler.Connector>of(
+                "telegram", in -> {
+                    chat.add(in);
+                    return Map.of("ok", true);
+                },
+                "smtp", in -> {
+                    mail.add(in);
+                    return Map.of("messageId", "m1");
+                });
+        var eng = new ReferenceRunEngine(store, waits, connectors, (spec, in) -> Map.of("output", "Thanks, Friday works."), bus, clock);
+        var api2 = new WayangApi(store, projects, eng, waits, bus, clock);
+        Map<String, Object> event = Map.of("from", "boss@example.com", "subject", "Meeting?", "messageId", "<abc@mail.example.com>", "body", "Are you free on Friday?");
+        var run = api2.startRun(acme, "personal-assistant", null, Map.of("event", event, "trigger", "email-inbox"));
+        assertEquals(RunStatus.WAITING, run.status(), String.valueOf(run.error()));
+        assertEquals(1, chat.size(), "the draft went to the owner's chat");
+        assertTrue(mail.isEmpty(), "nothing is sent before the answer");
+        api2.completeTask(acme, run.waiting().get(0).token(), Map.of("approved", true));
+        assertEquals(1, mail.size(), "approved: one reply goes out");
+        assertEquals("boss@example.com", mail.get(0).get("to"));
+        assertEquals("Re: Meeting?", mail.get(0).get("subject"));
+        assertEquals("Thanks, Friday works.", mail.get(0).get("text"));
+        assertEquals("<abc@mail.example.com>", mail.get(0).get("inReplyTo"));
+        assertNull(mail.get(0).get("threadId"), "IMAP mail has no Gmail thread");
+        // the sending node: only the listed senders, over the configured server, password by reference
+        var steps = TemplateService.emailProcess(TemplateService.Channel.telegramTo("12345"),
+                TemplateService.Mail.imap("imap.example.com", "u", "INBOX", null, "smtp.example.com", 465, "tls", "u", "a@example.com"), List.of("boss@example.com"));
+        var send = (Map<String, Object>) steps.elements().get("send").config();
+        assertEquals("smtp", send.get("connector"));
+        assertEquals(List.of("boss@example.com"), send.get("allowedRecipients"));
+        assertEquals("${secret:SMTP_PASSWORD}", send.get("password"));
+        assertEquals("smtp.example.com", send.get("host"));
+        assertEquals("tls", send.get("security"));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void overImapTheSignedLinkMailGoesOnlyToTheOwnerAndTheReplyOnlyToTheSenders() {
+        var r = templates.instantiate(acme, "assistant-email", with(IMAP, "approval", "link", "approvalEmail", "Me@Example.com"), false);
+        assertTrue(r.ok(), r.problems().toString());
+        var all = triggers.list(acme);
+        assertEquals(1, all.size());
+        assertEquals("imap", all.get(0).config().get("source"));
+        assertEquals(Boolean.TRUE, all.get(0).config().get("approvalLinks"));
+        assertTrue(r.missingSecrets().containsAll(List.of("IMAP_PASSWORD", "SMTP_PASSWORD", "APPROVAL_LINK_SECRET", "APPROVAL_BASE_URL")), r.missingSecrets().toString());
+        var proc = TemplateService.emailLinkProcess(TemplateService.Mail.imap("imap.example.com", "u", "INBOX", null, "smtp.example.com", null, "starttls", "u",
+                "a@example.com"), List.of("boss@example.com"), "me@example.com");
+        var ask = (Map<String, Object>) proc.elements().get("ask").config();
+        var send = (Map<String, Object>) proc.elements().get("send").config();
+        assertEquals("smtp", ask.get("connector"));
+        assertEquals(List.of("me@example.com"), ask.get("allowedRecipients"));
+        assertEquals(List.of("boss@example.com"), send.get("allowedRecipients"));
+        assertNull(((Map<String, Object>) ask.get("inputs")).get("inReplyTo"), "the owner's mail is not a reply to the sender's");
+        assertEquals("event.messageId", ((Map<String, Object>) send.get("inputs")).get("inReplyTo"));
+        assertNull(send.get("port"), "no port given: the connector picks the default for the security");
+    }
+
+    @Test
+    void theImapAndGmailParametersAreNotMixedAndBadValuesAreRefusedWithoutEchoingThem() {
+        assertTrue(templates.instantiate(acme, "assistant-email", with(IMAP, "approvalTo", "1"), true).ok());
+        for (Object[] bad : new Object[][] {
+                {"provider", "pop3"}, {"emailConnection", "google"}, {"imapHost", ""}, {"imapHost", "imap example.com"}, {"smtpHost", "-x.example.com"},
+                {"imapUsername", "${secret:IMAP_PASSWORD}"}, {"imapUsername", "a b"}, {"smtpUsername", "x'; DROP"}, {"mailbox", "IN BOX"}, {"mailbox", "../etc"},
+                {"authservId", "mx example"}, {"smtpSecurity", "none"}, {"smtpPort", "0"}, {"smtpPort", "70000"}, {"smtpPort", "abc"},
+                {"fromAddress", "not-an-address"}, {"fromAddress", "boss@example.com"}, {"fromAddress", ""}}) {
+            var e = assertThrows(ApiException.class, () -> templates.instantiate(acme, "assistant-email", with(IMAP, "approvalTo", "1", bad[0], bad[1]), false), String.valueOf(bad[0]));
+            assertFalse(e.getMessage().contains("DROP") || e.getMessage().contains("IMAP_PASSWORD"), "the error does not echo the value: " + e.getMessage());
+        }
+        for (String k : List.of("imapHost", "imapUsername", "smtpHost", "fromAddress")) {
+            Map<String, Object> m = new java.util.LinkedHashMap<>(IMAP);
+            m.put("approvalTo", "1");
+            m.remove(k);
+            assertThrows(ApiException.class, () -> templates.instantiate(acme, "assistant-email", m, false), k + " is required");
+        }
+        // provider gmail (the default) refuses the IMAP parameters instead of ignoring them
+        assertThrows(ApiException.class, () -> templates.instantiate(acme, "assistant-email",
+                Map.of("senders", "boss@example.com", "approvalTo", "1", "imapHost", "imap.example.com"), false));
     }
 
     private static LlmAgentScript script(String eventText) {
