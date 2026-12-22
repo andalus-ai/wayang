@@ -212,7 +212,7 @@ class DmnScreen extends ConsumerWidget {
           title: 'Delete the draft of "${currentSummary.name}"?',
           message: 'Published versions are immutable and stay available to the processes that use them.',
         );
-        if (confirmed) await actions.deleteDraft(currentSummary.id, tables);
+        if (confirmed) await actions.deleteDraft(currentSummary.id);
         break;
       case 'export':
         if (current != null && context.mounted)
