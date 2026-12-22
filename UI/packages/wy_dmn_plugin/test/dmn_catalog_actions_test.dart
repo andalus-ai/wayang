@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wy_dmn_plugin/dmn.dart';
@@ -48,6 +50,45 @@ class _FakeCatalog implements DmnCatalogPort {
   Future<void> deleteDraft(String id) async {
     deletedId = id;
   }
+
+  test('create completion does not override a newer table selection', () async {
+    final catalog = _DelayedCreateCatalog();
+    final container = ProviderContainer(
+      overrides: [dmnCatalogPortProvider.overrideWithValue(catalog)],
+    );
+    addTearDown(container.dispose);
+
+    final creating = container.read(dmnTableActionsProvider).createNew('New');
+    container.read(activeDecisionTableIdProvider.notifier).state = 'user-choice';
+    catalog.createCompletion.complete(
+      const DmnTableSummary(
+        id: 'created',
+        name: 'New',
+        hasDraft: true,
+        latestVersion: 0,
+      ),
+    );
+    await creating;
+
+    expect(container.read(activeDecisionTableIdProvider), 'user-choice');
+  });
+
+  test('delete completion preserves a different selection made in flight', () async {
+    final catalog = _DelayedDeleteCatalog();
+    final container = ProviderContainer(
+      overrides: [dmnCatalogPortProvider.overrideWithValue(catalog)],
+    );
+    addTearDown(container.dispose);
+    container.read(activeDecisionTableIdProvider.notifier).state = 'deleted';
+
+    final deleting = container.read(dmnTableActionsProvider).deleteDraft('deleted');
+    container.read(activeDecisionTableIdProvider.notifier).state = 'other';
+    catalog.deleteCompletion.complete();
+    await deleting;
+
+    expect(container.read(activeDecisionTableIdProvider), 'other');
+  });
+
 }
 
 void main() {
@@ -69,18 +110,27 @@ void main() {
     expect(catalog.renamedId, 'source');
     expect(catalog.renamedTo, 'Renamed');
 
-    await container.read(dmnTableActionsProvider).deleteDraft(
-      'source',
-      const [
-        DmnTableSummary(
-          id: 'remaining',
-          name: 'Remaining',
-          hasDraft: true,
-          latestVersion: 0,
-        ),
-      ],
-    );
+    await container.read(dmnTableActionsProvider).deleteDraft('source');
     expect(catalog.deletedId, 'source');
-    expect(container.read(activeDecisionTableIdProvider), 'remaining');
+    // Deleting a non-active table must not steal the user's current selection.
+    expect(container.read(activeDecisionTableIdProvider), 'copy');
+
+    container.read(activeDecisionTableIdProvider.notifier).state = 'source';
+    await container.read(dmnTableActionsProvider).deleteDraft('source');
+    expect(container.read(activeDecisionTableIdProvider), isNull);
   });
+}
+
+class _DelayedCreateCatalog extends _FakeCatalog {
+  final createCompletion = Completer<DmnTableSummary>();
+
+  @override
+  Future<DmnTableSummary> createTable(String name) => createCompletion.future;
+}
+
+class _DelayedDeleteCatalog extends _FakeCatalog {
+  final deleteCompletion = Completer<void>();
+
+  @override
+  Future<void> deleteDraft(String id) => deleteCompletion.future;
 }
