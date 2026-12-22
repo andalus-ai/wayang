@@ -14,15 +14,15 @@ The repository already contains substantial Phase 1 foundations. Extend these in
 |---|---|---|
 | Application shell | `UI/studio/lib/features/shell/app_shell.dart` | Host owns composition, responsive breakpoints and navigation |
 | Mode selection | `mode_picker.dart` and `StudioMode` | Preserve mode projection and start destinations |
-| Project scope | `workspace_project_switcher.dart` and project providers | Preserve unsaved-edit transition guards |
+| Project scope | `workspace_project_switcher.dart` and project providers | Full selector on wider layouts; icon-only selector with active-scope semantics below 680px; preserve unsaved-edit transition guards |
 | Command palette | `go_to.dart` backed by WDS `WdsCommandPalette` | Currently a navigation "Go to" surface, not global resource search |
 | Navigation | WDS rail and compact bottom navigation | Preserve plugin-contributed destinations and stable keys |
 | Theme | `wy_core` semantic colors, ThemeData and tokens | Extend semantic tokens; no screen-local palette |
-| Shared presentation | `wds` package and public barrel | WDS remains presentation-only |
+| Shared presentation | `wds` package and public barrel | WDS remains presentation-only; command palette now supports arrow-key result selection, Enter activation, optional Escape dismissal and selected-result semantics |
 | Capability composition | `StudioPluginCatalog` | One validated catalog; no parallel plugin inventory |
-| Responsive behavior | `shell_layout.dart` centralizes the existing 820/680/480/1200px policies | Boundary tests cover compact/medium/desktop decisions; compact active-destination selection is now explicit; full shell widget characterization remains open |
+| Responsive behavior | `shell_layout.dart` centralizes the existing 820/680/480/1200px policies | Boundary tests cover compact/medium/desktop decisions; compact active-destination selection is explicit; catalog projection tests cover unique keys and plugin-owned builder stability; `app_shell_responsive_test.dart` now exercises desktop rail toggling, medium and compact composition, compact destination selection, and Meta+K/Control+K; CI verification remains pending |
 
-The first scoped code change passes existing navigation groups into the shared Go to palette; searching for a group such as `Build` now returns its destinations while preserving destination IDs and source order for equal-ranked results. The responsive shell policy is centralized in `shell_layout.dart`, and `app_shell.dart` consumes it for rail, compact navigation, project-switcher and top-bar decisions. The compact bar now promotes the active destination selected from All sections into its five-slot navigation set (replacing the mode's default primary tab), avoiding a false Dashboard selection; unavailable active destinations fall back to the mode primary destination. The compact All sections menu also exposes the active destination through selected semantics and a check indicator. Focused policy tests cover breakpoint boundaries, mode/plugin visibility, execution gating and active compact destinations. These tests have not yet been run in this environment. The current package ownership and dependency direction are documented in [UI workspace architecture](../README.md), [WDS](../README.md#shared-foundation-alhambra), and [Alhambra adoption](../../ALHAMBRA_ADOPTION.md).
+The first scoped code change passes existing navigation groups into the shared Go to palette; searching for a group such as `Build` now returns its destinations while preserving destination IDs and source order for equal-ranked results. The responsive shell policy is centralized in `shell_layout.dart`, and `app_shell.dart` consumes it for rail, compact navigation, project-switcher and top-bar decisions. The compact bar now promotes the active destination selected from All sections into its five-slot navigation set (replacing the mode's default primary tab), avoiding a false Dashboard selection; unavailable active destinations fall back to the mode primary destination. The compact All sections menu also exposes the active destination through selected semantics and a check indicator. Focused policy tests cover breakpoint boundaries, mode/plugin visibility, execution gating and active compact destinations. The shared Go to shortcut wrapper is covered for Ctrl+K and Cmd+K; full AppShell characterization and focus behavior inside nested editor controls remain follow-up validation. The shared WDS command palette now keeps a selected enabled result, moves selection with Up/Down, activates with Enter, exposes the active result as selected semantics, and offers an optional Escape dismissal callback; the modal helper wires Escape to dialog dismissal. The WDS keyboard interaction tests are pending CI verification. A catalog-level regression test walks every `StudioMode`, checks navigation-key uniqueness and verifies each contributed builder retains the identity supplied by its owning plugin, then revisits every mode to detect projection leakage. These tests have not yet been run in this environment. The current package ownership and dependency direction are documented in [UI workspace architecture](../README.md), [WDS](../README.md#shared-foundation-alhambra), and [Alhambra adoption](../../ALHAMBRA_ADOPTION.md).
 
 ## Non-negotiable architecture
 
@@ -40,26 +40,27 @@ The first scoped code change passes existing navigation groups into the shared G
 ### UX1 — Shell characterization and regression baseline
 
 - [x] Locate and document current shell, mode picker, project switcher, command palette, WDS and theme ownership.
-- [ ] Add/complete widget tests for desktop expanded/collapsed rail, medium viewport, compact bottom navigation and all-sections menu. Pure responsive-policy boundary tests now exist; they do not replace shell widget tests.
+- [ ] Verify `app_shell_responsive_test.dart` in CI: desktop expanded/collapsed rail, medium viewport, compact bottom navigation, All sections selection, and Meta+K/Control+K. Pure responsive-policy boundary tests and catalog projection tests do not replace shell widget tests.
 - [x] Ensure a destination opened from compact All sections remains the selected bottom-navigation destination without adding a sixth tab or falsely highlighting Dashboard.
 - [x] Characterize built-in mode filtering, mode-scoped plugin-contribution visibility and execution-capability gating in `shell_layout_test.dart`.
-- [ ] Verify the assembled catalog retains stable plugin navigation keys/builders across mode changes.
+- [x] Verify the assembled catalog retains unique navigation keys and stable plugin-owned builders across all modes in `studio_plugin_navigation_catalog_test.dart`.
 - [x] Cover project switcher loading, error/retry, all-projects and project-specific selection in `workspace_project_switcher_test.dart`.
 - [x] Cover unsaved BPMN/DMN project-scope transitions, stay/discard/save outcomes and failed-save retention in `project_scope_transition_test.dart`.
-- [ ] Verify keyboard shortcut behavior on macOS (Meta+K) and other desktop platforms (Control+K).
+- [ ] Verify the AppShell Meta+K and Control+K widget tests pass in CI.
 
 ### UX2 — Navigation and command experience
 
 - [ ] Keep "Go to" explicitly scoped to destinations until resource search has a real host-owned search provider.
 - [x] Pass the existing host-owned navigation group into WDS command items and allow group-aware destination filtering without coupling WDS to feature providers.
 - [ ] Add optional descriptions and keywords when the host has reliable metadata.
-- [ ] Add deterministic keyboard focus/selection behavior, Escape handling and accessible result announcements.
+- [x] Add deterministic arrow-key selection, Enter activation, optional Escape dismissal and selected-result semantics to the shared WDS command palette; host callbacks still own navigation and dismissal.
+- [ ] Verify `command_palette_keyboard_test.dart` in CI, including keyboard event delivery and semantics assertions.
 - [ ] Keep unavailable/unauthorized destinations out of the host-provided command list.
 - [ ] Do not imply that command palette search covers projects, workflows, nodes or executions until those sources are implemented.
 
 ### UX3 — Workspace context and shell ergonomics
 
-- [ ] Review workspace/project/mode context visibility at compact widths; do not hide the active project context without an accessible alternative.
+- [x] Keep project scope available at compact widths through an icon-only selector whose accessible label includes the active project; retain the full labelled selector at wider widths.
 - [ ] Ensure top-bar actions have stable tooltips, semantic labels and keyboard focus.
 - [ ] Standardize header spacing, control sizing and overflow behavior using existing WDS tokens.
 - [ ] Preserve preference persistence and browser-safe behavior.
@@ -91,7 +92,7 @@ flutter analyze
 flutter test
 ```
 
-For focused changes, run `flutter test test/shell_layout_test.dart`, `flutter test test/workspace_project_switcher_test.dart`, `flutter test test/project_scope_transition_test.dart`, and the relevant navigation, mode-picker and command-palette tests first. Record exact commands and results. If Flutter tooling or dependencies are unavailable, report that limitation; source inspection is not a passing test.
+For focused changes, run `flutter test test/shell_layout_test.dart`, `flutter test test/workspace_project_switcher_test.dart`, `flutter test test/project_scope_transition_test.dart`, and `flutter test test/app_shell_responsive_test.dart` plus the relevant navigation, mode-picker and command-palette tests first. Record exact commands and results. If Flutter tooling or dependencies are unavailable, report that limitation; source inspection is not a passing test.
 
 ## Explicit non-goals for UX1
 

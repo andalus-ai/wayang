@@ -62,8 +62,12 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Release preview failed'), findsOneWidget);
-    expect(find.text('Preview validation failed.\nReference: trace-screen-preview'),
-        findsOneWidget);
+    expect(
+      find.byWidgetPredicate((widget) =>
+          widget is SelectableText &&
+          widget.data == 'Preview validation failed.\nReference: trace-screen-preview'),
+      findsOneWidget,
+    );
     expect(
       find.text(
         'definitions[0].version: This field is invalid.',

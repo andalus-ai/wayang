@@ -173,6 +173,21 @@ void main() {
     expect(c.state.table!.rules.length, 2);
   });
 
+  test('initial load does not overwrite a newer seeded editor buffer', () async {
+    final repository = _DelayedLoadDmnRepository();
+    final controller = DmnController(repository, 't');
+    await repository.loadStarted.future;
+
+    controller.seed(_table().copyWith(name: 'Newer editor buffer'));
+    repository.loadCompletion.complete(_table().copyWith(name: 'Stale server load'));
+    await Future<void>.delayed(Duration.zero);
+
+    expect(controller.state.table!.name, 'Newer editor buffer');
+    expect(controller.state.loading, isFalse);
+    expect(controller.state.error, isNull);
+    expect(controller.state.dirty, isFalse);
+  });
+
   test('save completion does not overwrite edits made while saving', () async {
     final repository = _DelayedSaveDmnRepository();
     final controller = DmnController(repository, '');
@@ -192,6 +207,46 @@ void main() {
     expect(controller.state.dirty, isTrue);
     expect(controller.state.saving, isFalse);
   });
+
+  test('validation result is ignored after the draft changes', () async {
+    final completion = Completer<ValidationReport>();
+    final repository = FakeDmnRepository(
+      onValidate: (_) => completion.future,
+    );
+    final controller = DmnController(repository, '');
+    controller.seed(_table());
+
+    final validation = controller.validate();
+    controller.renameTable('Risk - changed');
+    completion.complete(
+      const ValidationReport(valid: true, items: []),
+    );
+    await validation;
+
+    expect(controller.state.table!.name, 'Risk - changed');
+    expect(controller.state.report, isNull);
+    expect(controller.state.dirty, isTrue);
+  });
+
+  test('publish result does not mark a newer draft as published', () async {
+    final repository = _DelayedPublishDmnRepository();
+    final controller = DmnController(repository, '');
+    controller.seed(_table());
+
+    final publishing = controller.publish();
+    await Future<void>.delayed(Duration.zero);
+    expect(repository.publishStarted, isTrue);
+    expect(controller.state.saving, isTrue);
+
+    controller.renameTable('Risk - changed');
+    repository.publishCompletion.complete(7);
+    await publishing;
+
+    expect(controller.state.table!.name, 'Risk - changed');
+    expect(controller.state.dirty, isTrue);
+    expect(controller.state.publishedVersion, isNull);
+    expect(controller.state.saving, isFalse);
+  });
 }
 
 class _DelayedSaveDmnRepository extends FakeDmnRepository {
@@ -203,5 +258,28 @@ class _DelayedSaveDmnRepository extends FakeDmnRepository {
   Future<DmnDecisionTable> saveTable(DmnDecisionTable table) {
     submittedTable = table;
     return completion.future;
+  }
+}
+
+class _DelayedPublishDmnRepository extends FakeDmnRepository {
+  final Completer<int> publishCompletion = Completer<int>();
+  bool publishStarted = false;
+
+  @override
+  Future<int> publishTable(String id) {
+    publishStarted = true;
+    return publishCompletion.future;
+  }
+}
+
+class _DelayedLoadDmnRepository extends FakeDmnRepository {
+  final Completer<void> loadStarted = Completer<void>();
+  final Completer<DmnDecisionTable> loadCompletion =
+      Completer<DmnDecisionTable>();
+
+  @override
+  Future<DmnDecisionTable> loadTable(String id) {
+    if (!loadStarted.isCompleted) loadStarted.complete();
+    return loadCompletion.future;
   }
 }

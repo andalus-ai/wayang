@@ -16,6 +16,7 @@ import org.junit.jupiter.api.Test;
 import com.sun.net.httpserver.HttpServer;
 
 import tech.kayys.wayang.runtime.ServiceHandler;
+import tech.kayys.wayang.testkit.OperationConnectorContract;
 
 /** GitHub, Notion, Teams, Google Calendar and Sheets against one fake HTTP server that records what it receives. */
 class ApiConnectorsTest {
@@ -228,19 +229,22 @@ class ApiConnectorsTest {
                 sendConfig, Map.of(), reqs::size);
         assertEquals(beforeUnsupported, reqs.size());
 
-        var searchDescriptor = descriptors.stream().filter(d -> d.operationId().equals("search")).findFirst().orElseThrow();
-        var readDescriptor = descriptors.stream().filter(d -> d.operationId().equals("read")).findFirst().orElseThrow();
-        var sendDescriptor = descriptors.stream().filter(d -> d.operationId().equals("send")).findFirst().orElseThrow();
-        assertEquals(tech.kayys.wayang.runtime.ToolOperationDescriptor.Access.READ, searchDescriptor.access());
-        assertEquals(tech.kayys.wayang.runtime.ToolOperationDescriptor.Access.READ, readDescriptor.access());
-        assertEquals(tech.kayys.wayang.runtime.ToolOperationDescriptor.Access.WRITE, sendDescriptor.access());
-        assertEquals(Set.of("https://www.googleapis.com/auth/gmail.readonly"), searchDescriptor.requiredScopes());
-        assertEquals(searchDescriptor.requiredScopes(), readDescriptor.requiredScopes());
-        assertEquals(Set.of("https://www.googleapis.com/auth/gmail.send"), sendDescriptor.requiredScopes());
-        assertEquals(tech.kayys.wayang.runtime.ToolOperationDescriptor.SideEffect.NONE, searchDescriptor.sideEffect());
-        assertEquals(tech.kayys.wayang.runtime.ToolOperationDescriptor.SideEffect.NONE, readDescriptor.sideEffect());
-        assertEquals(tech.kayys.wayang.runtime.ToolOperationDescriptor.SideEffect.EXTERNAL, sendDescriptor.sideEffect());
-        assertFalse(sendDescriptor.idempotent(), "sending mail is externally visible and must not be marked idempotent");
+        OperationConnectorContract.assertDescriptorMetadata(descriptors, Map.of(
+                new ServiceHandler.OperationKey("search", "1.0.0"),
+                new OperationConnectorContract.ExpectedMetadata(
+                        tech.kayys.wayang.runtime.ToolOperationDescriptor.Access.READ,
+                        Set.of("https://www.googleapis.com/auth/gmail.readonly"), true,
+                        tech.kayys.wayang.runtime.ToolOperationDescriptor.SideEffect.NONE),
+                new ServiceHandler.OperationKey("read", "1.0.0"),
+                new OperationConnectorContract.ExpectedMetadata(
+                        tech.kayys.wayang.runtime.ToolOperationDescriptor.Access.READ,
+                        Set.of("https://www.googleapis.com/auth/gmail.readonly"), true,
+                        tech.kayys.wayang.runtime.ToolOperationDescriptor.SideEffect.NONE),
+                new ServiceHandler.OperationKey("send", "1.0.0"),
+                new OperationConnectorContract.ExpectedMetadata(
+                        tech.kayys.wayang.runtime.ToolOperationDescriptor.Access.WRITE,
+                        Set.of("https://www.googleapis.com/auth/gmail.send"), false,
+                        tech.kayys.wayang.runtime.ToolOperationDescriptor.SideEffect.EXTERNAL)));
 
         reqs.clear();
         gmail.call(m("accessToken", "ya29.gmail-token", "baseUrl", base(), "operation", "read"),
@@ -359,10 +363,35 @@ class ApiConnectorsTest {
         assertEquals(Set.of("gcal:list", "gcal:create", "gcal:delete", "gsheets:read", "gsheets:append"),
                 descriptors.stream().map(d -> d.connectorType() + ":" + d.operationId()).collect(java.util.stream.Collectors.toSet()));
         assertTrue(descriptors.stream().allMatch(d -> d.version().equals("1.0.0")));
-        var delete = descriptors.stream().filter(d -> d.operationId().equals("delete")).findFirst().orElseThrow();
-        assertEquals(tech.kayys.wayang.runtime.ToolOperationDescriptor.Access.DELETE, delete.access());
-        assertEquals(tech.kayys.wayang.runtime.ToolOperationDescriptor.SideEffect.DESTRUCTIVE, delete.sideEffect());
-        assertEquals(Set.of("https://www.googleapis.com/auth/calendar.events"), delete.requiredScopes());
+        OperationConnectorContract.assertDescriptorMetadata(
+                descriptors.stream().filter(d -> d.connectorType().equals("gcal")).toList(), Map.of(
+                        new ServiceHandler.OperationKey("list", "1.0.0"),
+                        new OperationConnectorContract.ExpectedMetadata(
+                                tech.kayys.wayang.runtime.ToolOperationDescriptor.Access.READ,
+                                Set.of("https://www.googleapis.com/auth/calendar.readonly"), true,
+                                tech.kayys.wayang.runtime.ToolOperationDescriptor.SideEffect.NONE),
+                        new ServiceHandler.OperationKey("create", "1.0.0"),
+                        new OperationConnectorContract.ExpectedMetadata(
+                                tech.kayys.wayang.runtime.ToolOperationDescriptor.Access.WRITE,
+                                Set.of("https://www.googleapis.com/auth/calendar.events"), false,
+                                tech.kayys.wayang.runtime.ToolOperationDescriptor.SideEffect.EXTERNAL),
+                        new ServiceHandler.OperationKey("delete", "1.0.0"),
+                        new OperationConnectorContract.ExpectedMetadata(
+                                tech.kayys.wayang.runtime.ToolOperationDescriptor.Access.DELETE,
+                                Set.of("https://www.googleapis.com/auth/calendar.events"), true,
+                                tech.kayys.wayang.runtime.ToolOperationDescriptor.SideEffect.DESTRUCTIVE)));
+        OperationConnectorContract.assertDescriptorMetadata(
+                descriptors.stream().filter(d -> d.connectorType().equals("gsheets")).toList(), Map.of(
+                        new ServiceHandler.OperationKey("read", "1.0.0"),
+                        new OperationConnectorContract.ExpectedMetadata(
+                                tech.kayys.wayang.runtime.ToolOperationDescriptor.Access.READ,
+                                Set.of("https://www.googleapis.com/auth/spreadsheets"), true,
+                                tech.kayys.wayang.runtime.ToolOperationDescriptor.SideEffect.NONE),
+                        new ServiceHandler.OperationKey("append", "1.0.0"),
+                        new OperationConnectorContract.ExpectedMetadata(
+                                tech.kayys.wayang.runtime.ToolOperationDescriptor.Access.WRITE,
+                                Set.of("https://www.googleapis.com/auth/spreadsheets"), false,
+                                tech.kayys.wayang.runtime.ToolOperationDescriptor.SideEffect.EXTERNAL)));
         assertTrue(Connectors.toolOperations().containsAll(GoogleApis.toolOperations()));
     }
 
