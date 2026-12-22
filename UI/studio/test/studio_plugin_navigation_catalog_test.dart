@@ -19,7 +19,7 @@ void main() {
 
     for (final mode in StudioMode.values) {
       final entries = catalog.navigationEntriesForMode(mode.name);
-      final keys = entries.map((entry) => entry.value.key).toList();
+      final keys = entries.map((entry) => entry.key).toList();
 
       expect(keys.toSet(), hasLength(keys.length),
           reason: 'Duplicate navigation keys in ${mode.name} mode');
@@ -28,13 +28,13 @@ void main() {
         final plugin = pluginsById[entry.key];
         expect(plugin, isNotNull,
             reason: 'Unknown plugin contribution ${entry.key}');
-        expect(entry.value.key, isNotEmpty);
+        expect(entry.key, isNotEmpty);
         expect(entry.value.builder, same(plugin!.navEntry!.builder),
-            reason: 'Builder identity changed for ${entry.value.key}');
+            reason: 'Builder identity changed for ${entry.key}');
       }
 
       snapshots[mode.name] = {
-        for (final entry in entries) entry.key: entry.value.key,
+        for (final entry in entries) entry.key: entry.value.label,
       };
     }
 
@@ -43,7 +43,7 @@ void main() {
     for (final mode in StudioMode.values) {
       final entries = catalog.navigationEntriesForMode(mode.name);
       expect(
-        {for (final entry in entries) entry.key: entry.value.key},
+        {for (final entry in entries) entry.key: entry.value.label},
         snapshots[mode.name],
         reason: 'Navigation projection drifted when returning to ${mode.name}',
       );
