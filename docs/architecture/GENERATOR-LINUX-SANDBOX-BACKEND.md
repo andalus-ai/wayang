@@ -81,3 +81,14 @@ These are contract-level checks, not proof that Podman actually applied the valu
 The immutable `Limit` result keeps unlimited distinct from finite numeric ceilings. Malformed field counts, unexpected whitespace, zero/negative values, non-decimal values and integer overflow are rejected. The parser does not read files, resolve a process cgroup, inspect mount topology, or establish provenance. It therefore cannot prove that a value belongs to the target container and cannot produce `RuntimeObservation` or `IsolationAttestation`.
 
 **Not implemented by H3F1:** safe cgroup-v2 mount discovery, parsing `/proc/<pid>/cgroup` and `mountinfo`, resolving the target process's cgroup beneath a trusted mount root, checking PID/container identity, reading effective values from the host, checking cgroup delegation, or integrating resource evidence with the runtime verifier. These remain separate host-inspector work. Provider execution remains disabled.
+
+## WPF-004H3F2 — cgroup v2 procfs path mapping
+
+CgroupV2PathResolver adds a pure parser and lexical mapper for the two procfs records needed by a future host-side cgroup inspector:
+
+- Parses /proc/self/mountinfo, locates cgroup2 mounts after the mandatory - separator, and decodes the documented mount-field octal escapes for space, tab, newline and backslash.
+- Parses /proc/<pid>/cgroup, ignores v1 controller records and requires exactly one unified 0::/path entry.
+- Maps the process cgroup path only when it is segment-wise beneath the cgroup2 mount's declared root. It requires exactly one matching mount and rejects missing or ambiguous mappings.
+- Rejects malformed records, unsupported escapes, non-absolute or non-normalized paths, traversal components and metadata over the parser size bound.
+
+**Important boundary:** the returned Resolution is a lexical candidate, not a trusted filesystem handle. This code does not read procfs, authenticate the PID against the Podman container ID, validate mount namespace relationships, inspect actual directories, reject symlink components on disk, or protect against concurrent filesystem replacement. It does not read cpu.max, memory.max or pids.max, and it does not create runtime evidence. A subsequent host inspector must establish trusted procfs provenance, bind the process identity to the inspected container, validate every filesystem component beneath the trusted cgroup2 mount, and handle filesystem races before reading controls. Provider execution remains disabled.
