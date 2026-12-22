@@ -15,7 +15,7 @@ The artifact is test support only. Consumers must declare it with Maven `test` s
 </dependency>
 ```
 
-Use the same Wayang version as the runtime SPI. The test kit depends on `wayang-runtime` for the operation SPI and `junit-jupiter-api` for assertions. The test-scope declaration keeps these dependencies out of the connector's production graph.
+Use the same Wayang version as the runtime SPI. The test kit depends on `wayang-runtime` for the operation SPI and `junit-jupiter-api` for assertions. The module also declares `junit-jupiter` with Maven `test` scope so its own conformance-helper tests have a test engine. The test-scope declaration keeps the test kit and its dependencies out of the connector's production graph.
 
 ## Minimal contract test
 
@@ -65,4 +65,5 @@ The kit does not grant authorization, validate OAuth token ownership, or replace
 - Gmail search, read and send conformance tests use the contract, including the two-request search path.
 - Gmail, Calendar and Sheets metadata expectations are asserted through `assertDescriptorMetadata`, which checks exact operation coverage and the access/scope/idempotency/side-effect tuple.
 - The helper is a public class in a dedicated Maven artifact, not a package-private helper under `wayang-connectors/src/test`.
+- The test-kit module has its own negative and edge-case JUnit coverage for descriptor parity, metadata matching, dispatch probes, invalid inputs and fail-before-I/O behavior.
 - External extension adoption and remote Maven publication remain separate release/distribution tasks. A reactor build does not prove remote publication.

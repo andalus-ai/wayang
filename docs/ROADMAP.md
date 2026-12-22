@@ -165,7 +165,7 @@ Define a versioned Wayang Plugin Package (WPP) with, at minimum:
 
 Manifest declarations are claims to validate, not authority to execute. The runtime must verify signatures, compatibility, dependency resolution, and policy before activation.
 
-### 5.5 Local registry and lifecycle
+### 5.4.1 Current Core package-validator integration status\n\nThe [Core Plugin Package Ingestion Boundary Audit](architecture/CORE-PLUGIN-PACKAGE-INGESTION-BOUNDARY-AUDIT.md) confirms that Wayang runtime does not yet consume the Core archive validator. `PluginManifestValidator` checks metadata/component consistency and `PluginRegistry` resolves already-constructed metadata packages; neither validates, stores, installs or activates an archive. `WayangExtension`/`ServiceLoader` remains startup classpath discovery. Do not claim third-party archive ingestion or build an adapter until a host-owned staging, trust, digest, install and activation lifecycle is specified. This is a source audit only; no runtime integration is implemented by this increment.\n\n### 5.5 Local registry and lifecycle
 
 The local plugin manager should support discovery, validation, signature verification, dependency resolution, install, activation, health, deactivation, draining, upgrade, rollback, and uninstall.
 
@@ -1110,3 +1110,22 @@ Flutter analyzer/tests and GitHub Actions are not claimed as passing by this inc
 - Migrated Gmail, Google Calendar and Google Sheets metadata assertions to the shared contract; provider-specific expected values remain authored and reviewed in the connector tests rather than inferred by the test kit.
 - Kept payload, request mapping, legacy workflow behavior and authorization-policy tests in their existing focused suites; descriptor metadata assertions do not replace those tests.
 - GitHub Actions verification is pending; no Maven or CI pass is claimed.
+
+
+### Operation connector test-kit self-tests — 2026-12-22
+
+- Added dedicated JUnit tests for descriptor parity, descriptor metadata expectations, defensive scope copying, pinned dispatch probes, and fail-before-I/O behavior.
+- Covered missing, extra, duplicate and null descriptors; invalid or empty inputs; metadata mismatches across access, scopes, idempotency and side-effect classification; incorrect request count/method/route; and unsupported operation versions.
+- Added the JUnit Jupiter test engine in test scope for the test-kit module; the public helper's JUnit API dependency remains available to downstream test consumers.
+- Maven and GitHub Actions have not yet been run or verified for this increment.
+### WPF-004H3F1 — cgroup v2 resource-value parsers
+
+**Implemented as source and test coverage (execution not verified):** strict parsers for `cpu.max`, `memory.max` and `pids.max`. Unlimited values remain explicitly unlimited; finite CPU quota is converted to milli-CPUs with conservative rounding. Invalid formats, non-positive values and overflow are rejected.
+
+**Still open:** trusted cgroup mount and process-path resolution; host-side reads tied to the launched container PID/identity; effective resource observation; CPU/memory/PID/fd/storage evidence integration; concrete Podman launcher and real Linux adversarial verification. These parsers are not an isolation inspector and do not enable provider execution.
+
+### WPF-004H3F2 — cgroup v2 procfs path mapping
+
+**Implemented as source and focused test coverage (execution not verified):** a pure parser for /proc/self/mountinfo and /proc/<pid>/cgroup, including mountinfo escape decoding, unified-hierarchy selection, mount-root-aware path mapping, and fail-closed handling of missing or ambiguous cgroup2 mounts and traversal paths.
+
+**Still open:** trusted procfs acquisition, PID/container identity binding, mount-namespace validation, no-symlink filesystem component validation and race handling, host reads of effective cgroup controls, and conversion to trusted runtime observations. The mapper returns only a lexical path candidate; it is not a cgroup inspector or isolation attestation. Provider execution remains disabled.

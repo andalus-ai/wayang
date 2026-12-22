@@ -8,7 +8,7 @@ These instructions apply to the entire `andalus-ai/wayang` repository. Keep this
 2. Inspect the owning module, tests, Maven POMs, contracts and existing documentation before editing.
 3. Preserve existing class/method structure and public contracts unless a change is explicitly required; explain additions, removals, moves and compatibility impacts.
 4. Make the smallest coherent change. Reuse existing abstractions and compatibility seams; do not introduce duplicate modules, APIs, dependency graphs or execution engines.
-5. Add or update tests for behavior, compatibility, security and failure paths.
+5. Add or update tests for behavior, compatibility, security and failure paths. Studio shell changes must include real `AppShell` widget coverage at compact, medium and desktop widths; keyboard shortcuts must be tested through the focused shell rather than only through shortcut-policy helpers.
 6. Update the authoritative documentation for every changed contract or supported behavior.
 7. Report exact verification commands and outcomes. Never describe an unrun build/test as passing or a planned feature as implemented.
 
@@ -61,3 +61,17 @@ Focused guidance supplements this file; it does not override the mandatory owner
 - Require exactly one inspect-array entry, a full hexadecimal container ID, and correctly typed `State`, `HostConfig` and `Mounts` sections. Reject malformed security-relevant field types, invalid mount entries, trailing JSON and multiple containers.
 - Treat parsed `HostConfig` values as configured settings, not effective kernel state. Do not construct `RuntimeObservation` from this parser alone.
 - Unknown non-projected Podman metadata may be ignored for forward compatibility; only the explicitly projected fields are exposed. Re-audit the projection when supporting a new Podman API/version.
+
+### Cgroup v2 resource-value parsing (WPF-004H3F1)
+- Keep cgroup file-value parsing separate from host filesystem/path resolution and runtime attestation. Parsed strings are not trusted evidence until a host-owned inspector establishes their source and ties them to the exact container/process.
+- Parse `cpu.max` as exactly two fields; represent `max` as explicitly unlimited. Convert finite quota/period to milli-CPUs with conservative rounding up.
+- Parse `memory.max` and `pids.max` as one positive unsigned decimal value or explicit `max`; reject zero, negatives, overflow, malformed whitespace and extra fields.
+- Never replace an unlimited or unavailable value with the requested policy value. A policy requiring a finite ceiling must fail closed when the observed cgroup value is unlimited or missing.
+- Do not use this parser alone to construct `RuntimeObservation` or `IsolationAttestation`; cgroup mount/path provenance, process/container identity and effective enforcement remain separate requirements.
+
+### Cgroup v2 procfs path mapping (WPF-004H3F2)
+- Parse /proc/<pid>/cgroup only for the single unified 0::/path record; ignore v1 controller records and reject missing or duplicate unified records.
+- Parse /proc/self/mountinfo using its - separator and decode only the documented octal escapes (\\040, \\011, \\012, \\134); reject malformed escapes and records.
+- Map a process cgroup path only when it is segment-wise beneath a cgroup2 mount's root. Require exactly one matching mount; do not guess between bind/subtree mounts.
+- Keep lexical path mapping separate from filesystem verification. A Path result is not proof of a real directory, trusted procfs provenance, PID/container identity, or race-free no-symlink access.
+- Do not read resource-control files or construct runtime evidence until the host inspector independently binds the procfs data to the launched container and validates filesystem path components beneath the trusted mount.

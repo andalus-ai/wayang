@@ -50,7 +50,7 @@ The `WayangExtension.executionCapabilities()` default method lets existing exten
 
 `PluginManifestValidator` checks that the descriptors supplied by an extension/package exactly match the manifest's declared component IDs and versions. It does not parse YAML/JSON, evaluate dependency version ranges, authenticate publishers, or verify signatures. Signature and artifact provenance verification remain a separate trust-boundary responsibility.
 
-The JSON Schema at `wayang-runtime/src/main/resources/schema/wayang-plugin-manifest.schema.json` defines the initial interchange shape. The schema and Java model are contract foundations; package installation is not implemented.
+The JSON Schema at `wayang-runtime/src/main/resources/schema/wayang-plugin-manifest.schema.json` defines the initial interchange shape. The schema and Java model are contract foundations; package installation is not implemented. The current Wayang runtime does not consume the Core plugin-package archive validator. See [Core Plugin Package Ingestion Boundary Audit](architecture/CORE-PLUGIN-PACKAGE-INGESTION-BOUNDARY-AUDIT.md) for the source-backed gap and required host trust boundary.
 
 ## Plugin discovery and lifecycle boundary
 
