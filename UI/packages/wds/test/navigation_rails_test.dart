@@ -59,8 +59,7 @@ void main() {
       ),
     );
 
-    final railItem = find.byType(InkWell).first;
-    Focus.of(tester.element(railItem)).requestFocus();
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.pump();
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pump();
