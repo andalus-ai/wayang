@@ -72,6 +72,27 @@ void main() {
       expect(find.byTooltip('Expand sidebar'), findsOneWidget);
     });
 
+    testWidgets('tablet-width top bar condenses secondary actions', (tester) async {
+      await _pumpAppShell(tester, width: 820);
+
+      expect(find.byTooltip('All sections'), findsOneWidget);
+      expect(find.byTooltip('Change workspace mode'), findsOneWidget);
+      expect(
+        find.byTooltip('Project scope: All projects. Change project scope'),
+        findsOneWidget,
+      );
+      expect(find.byTooltip('Go to… (Ctrl/Cmd+K)'), findsOneWidget);
+      expect(find.byTooltip('More options'), findsOneWidget);
+      expect(find.byTooltip('Send feedback'), findsNothing);
+      expect(find.byTooltip('Toggle theme'), findsNothing);
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(find.byTooltip('More options'));
+      await tester.pumpAndSettle();
+      expect(find.text('Send feedback'), findsOneWidget);
+      expect(find.text('Switch to dark theme'), findsOneWidget);
+    });
+
     testWidgets('medium width keeps the rail compact without desktop toggle',
         (tester) async {
       await _pumpAppShell(tester, width: 1024);
