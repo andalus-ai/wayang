@@ -1152,6 +1152,12 @@ Flutter analyzer/tests and GitHub Actions are not claimed as passing by this inc
 - GitHub Actions verification has not yet completed; no Maven or CI pass is claimed.
 
 
+### Operation connector test-kit request-delta validation correction — 2026-12-23
+
+- Corrected `assertPinnedDispatch` to reject a zero or negative expected request delta with `IllegalArgumentException`, matching its invalid-argument contract rather than reporting a JUnit assertion failure.
+- Tightened the regression test to assert the exception type and diagnostic message.
+- The merged PR #1549 CI run exposed this test failure in `OperationConnectorContractTest.pinnedDispatchRejectsUnsupportedIdentityAndInvalidProbeArguments`; this follow-up addresses that exact failure.
+- Other CI failures in the same run included the Andalus adapter build, Studio analyzer, and Gamelan install step; those are separate from this test-kit correction. No green full-workflow result is claimed.
 ### WPF-004H3F3 — secure cgroup v2 control-file access
 
 **Implemented as source and focused test coverage (execution not verified):** `SecureCgroupV2Reader` requires `SecureDirectoryStream`, starts from the filesystem root, traverses mount-point and cgroup components using handle-relative no-follow directory opens, and reads only `cpu.max`, `memory.max` and `pids.max` through bounded no-follow file opens. Tests cover ordinary reads, symlinked directory/control-file rejection and resolution outside the declared mount point.
