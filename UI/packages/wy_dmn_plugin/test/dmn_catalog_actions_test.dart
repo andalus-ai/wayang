@@ -50,6 +50,36 @@ class _FakeCatalog implements DmnCatalogPort {
   Future<void> deleteDraft(String id) async {
     deletedId = id;
   }
+}
+
+void main() {
+  test('table actions delegate to the host catalog capability', () async {
+    final catalog = _FakeCatalog();
+    final container = ProviderContainer(
+      overrides: [dmnCatalogPortProvider.overrideWithValue(catalog)],
+    );
+    addTearDown(container.dispose);
+
+    await container.read(dmnTableActionsProvider).createNew('New table');
+    expect(container.read(activeDecisionTableIdProvider), 'created');
+
+    const source = DmnDecisionTable(id: 'source', name: 'Source');
+    await container.read(dmnTableActionsProvider).duplicate(source);
+    expect(container.read(activeDecisionTableIdProvider), 'copy');
+
+    await container.read(dmnTableActionsProvider).rename(source, 'Renamed');
+    expect(catalog.renamedId, 'source');
+    expect(catalog.renamedTo, 'Renamed');
+
+    await container.read(dmnTableActionsProvider).deleteDraft('source');
+    expect(catalog.deletedId, 'source');
+    // Deleting a non-active table must not steal the user's current selection.
+    expect(container.read(activeDecisionTableIdProvider), 'copy');
+
+    container.read(activeDecisionTableIdProvider.notifier).state = 'source';
+    await container.read(dmnTableActionsProvider).deleteDraft('source');
+    expect(container.read(activeDecisionTableIdProvider), isNull);
+  });
 
   test('create completion does not override a newer table selection', () async {
     final catalog = _DelayedCreateCatalog();
@@ -89,36 +119,6 @@ class _FakeCatalog implements DmnCatalogPort {
     expect(container.read(activeDecisionTableIdProvider), 'other');
   });
 
-}
-
-void main() {
-  test('table actions delegate to the host catalog capability', () async {
-    final catalog = _FakeCatalog();
-    final container = ProviderContainer(
-      overrides: [dmnCatalogPortProvider.overrideWithValue(catalog)],
-    );
-    addTearDown(container.dispose);
-
-    await container.read(dmnTableActionsProvider).createNew('New table');
-    expect(container.read(activeDecisionTableIdProvider), 'created');
-
-    const source = DmnDecisionTable(id: 'source', name: 'Source');
-    await container.read(dmnTableActionsProvider).duplicate(source);
-    expect(container.read(activeDecisionTableIdProvider), 'copy');
-
-    await container.read(dmnTableActionsProvider).rename(source, 'Renamed');
-    expect(catalog.renamedId, 'source');
-    expect(catalog.renamedTo, 'Renamed');
-
-    await container.read(dmnTableActionsProvider).deleteDraft('source');
-    expect(catalog.deletedId, 'source');
-    // Deleting a non-active table must not steal the user's current selection.
-    expect(container.read(activeDecisionTableIdProvider), 'copy');
-
-    container.read(activeDecisionTableIdProvider.notifier).state = 'source';
-    await container.read(dmnTableActionsProvider).deleteDraft('source');
-    expect(container.read(activeDecisionTableIdProvider), isNull);
-  });
 }
 
 class _DelayedCreateCatalog extends _FakeCatalog {
