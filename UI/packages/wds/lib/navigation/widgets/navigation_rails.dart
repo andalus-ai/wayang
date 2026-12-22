@@ -33,121 +33,121 @@ class WdsNavigationRail extends StatelessWidget {
       container: true,
       label: sectionLabel ?? '$brand navigation',
       child: Container(
-      width: extended
-          ? WdsLayout.sidebarExpandedWidth
-          : WdsLayout.sidebarCompactWidth,
-      decoration: BoxDecoration(
-        color: scheme.surface,
-        border: Border(right: BorderSide(color: scheme.outlineVariant)),
-      ),
-      child: SafeArea(
-        child: Column(
-          children: [
-            Padding(
-              padding: EdgeInsets.symmetric(
-                horizontal: extended ? WdsSpacing.lg : WdsSpacing.sm,
-                vertical: WdsSpacing.xl,
-              ),
-              child: Row(
-                mainAxisAlignment: extended
-                    ? MainAxisAlignment.start
-                    : MainAxisAlignment.center,
-                children: [
-                  DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        colors: AppColors.brandGradient,
-                      ),
-                      borderRadius: BorderRadius.circular(WdsRadius.md),
-                    ),
-                    child: SizedBox(
-                      width: 36,
-                      height: 36,
-                      child: Icon(brandIcon, color: Colors.white, size: 20),
-                    ),
-                  ),
-                  if (extended) ...[
-                    const SizedBox(width: WdsSpacing.md),
-                    Flexible(
-                      child: Text(
-                        brand,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          color: scheme.onSurface,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            Divider(height: 1, color: scheme.outlineVariant),
-            if (sectionLabel != null && extended)
+        width: extended
+            ? WdsLayout.sidebarExpandedWidth
+            : WdsLayout.sidebarCompactWidth,
+        decoration: BoxDecoration(
+          color: scheme.surface,
+          border: Border(right: BorderSide(color: scheme.outlineVariant)),
+        ),
+        child: SafeArea(
+          child: Column(
+            children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  WdsSpacing.lg,
-                  WdsSpacing.lg,
-                  WdsSpacing.md,
-                  WdsSpacing.xs,
+                padding: EdgeInsets.symmetric(
+                  horizontal: extended ? WdsSpacing.lg : WdsSpacing.sm,
+                  vertical: WdsSpacing.xl,
                 ),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    sectionLabel!.toUpperCase(),
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 1,
-                    ),
-                  ),
-                ),
-              ),
-            Expanded(
-              child: FocusTraversalGroup(
-                policy: ReadingOrderTraversalPolicy(),
-                child: ListView(
-                padding: const EdgeInsets.symmetric(
-                  vertical: WdsSpacing.md,
-                  horizontal: WdsSpacing.sm,
-                ),
-                children: [
-                  for (var index = 0; index < items.length; index++) ...[
-                    if (extended &&
-                        (index == 0 ||
-                            items[index].group != items[index - 1].group) &&
-                        items[index].group != null)
-                      Padding(
-                        padding: EdgeInsets.fromLTRB(
-                          WdsSpacing.md,
-                          index == 0 ? WdsSpacing.sm : WdsSpacing.lg,
-                          WdsSpacing.md,
-                          WdsSpacing.xs,
+                child: Row(
+                  mainAxisAlignment: extended
+                      ? MainAxisAlignment.start
+                      : MainAxisAlignment.center,
+                  children: [
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          colors: AppColors.brandGradient,
                         ),
+                        borderRadius: BorderRadius.circular(WdsRadius.md),
+                      ),
+                      child: SizedBox(
+                        width: 36,
+                        height: 36,
+                        child: Icon(brandIcon, color: Colors.white, size: 20),
+                      ),
+                    ),
+                    if (extended) ...[
+                      const SizedBox(width: WdsSpacing.md),
+                      Flexible(
                         child: Text(
-                          items[index].group!.toUpperCase(),
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: scheme.onSurfaceVariant,
+                          brand,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            color: scheme.onSurface,
                             fontWeight: FontWeight.w800,
-                            letterSpacing: 0.9,
                           ),
                         ),
                       ),
-                    _WdsRailItem(
-                      item: items[index],
-                      selected: items[index].key == selectedKey,
-                      extended: extended,
-                      onTap: () => onSelected(items[index].key),
-                    ),
+                    ],
                   ],
-                ],
                 ),
               ),
-            ),
-          ],
+              Divider(height: 1, color: scheme.outlineVariant),
+              if (sectionLabel != null && extended)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    WdsSpacing.lg,
+                    WdsSpacing.lg,
+                    WdsSpacing.md,
+                    WdsSpacing.xs,
+                  ),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      sectionLabel!.toUpperCase(),
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 1,
+                      ),
+                    ),
+                  ),
+                ),
+              Expanded(
+                child: FocusTraversalGroup(
+                  policy: ReadingOrderTraversalPolicy(),
+                  child: ListView(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: WdsSpacing.md,
+                      horizontal: WdsSpacing.sm,
+                    ),
+                    children: [
+                      for (var index = 0; index < items.length; index++) ...[
+                        if (extended &&
+                            (index == 0 ||
+                                items[index].group != items[index - 1].group) &&
+                            items[index].group != null)
+                          Padding(
+                            padding: EdgeInsets.fromLTRB(
+                              WdsSpacing.md,
+                              index == 0 ? WdsSpacing.sm : WdsSpacing.lg,
+                              WdsSpacing.md,
+                              WdsSpacing.xs,
+                            ),
+                            child: Text(
+                              items[index].group!.toUpperCase(),
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: scheme.onSurfaceVariant,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 0.9,
+                              ),
+                            ),
+                          ),
+                        _WdsRailItem(
+                          item: items[index],
+                          selected: items[index].key == selectedKey,
+                          extended: extended,
+                          onTap: () => onSelected(items[index].key),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
-      ),
       ),
     );
   }
