@@ -72,8 +72,8 @@ void main() {
       expect(find.byTooltip('Expand sidebar'), findsOneWidget);
     });
 
-    testWidgets('tablet-width top bar condenses secondary actions', (tester) async {
-      await _pumpAppShell(tester, width: 820);
+    testWidgets('narrow top bar condenses secondary actions', (tester) async {
+      await _pumpAppShell(tester, width: 750);
 
       expect(find.byTooltip('All sections'), findsOneWidget);
       expect(find.byTooltip('Change workspace mode'), findsOneWidget);
