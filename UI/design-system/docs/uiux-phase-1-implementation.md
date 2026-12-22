@@ -55,6 +55,9 @@ The first scoped code change passes existing navigation groups into the shared G
 - [ ] Add optional descriptions and keywords when the host has reliable metadata.
 - [x] Add deterministic arrow-key selection, Enter activation, optional Escape dismissal and selected-result semantics to the shared WDS command palette; host callbacks still own navigation and dismissal.
 - [ ] Verify `command_palette_keyboard_test.dart` in CI, including keyboard event delivery and semantics assertions.
+- [x] Prevent the global Go to shortcut from stealing Ctrl/Cmd+K while a Flutter text editor has focus; preserve editor-native shortcuts.
+- [x] Keep modal focus restoration delegated to Flutter's route focus-scope behavior and add a regression test for returning focus to the invoking control.
+- [ ] Verify the Go to text-editor shortcut guard and WDS modal focus-restoration regression tests in CI.
 - [ ] Keep unavailable/unauthorized destinations out of the host-provided command list.
 - [ ] Do not imply that command palette search covers projects, workflows, nodes or executions until those sources are implemented.
 
@@ -101,3 +104,8 @@ For focused changes, run `flutter test test/shell_layout_test.dart`, `flutter te
 - Do not implement global cross-resource search by filtering only the current navigation labels.
 - Do not redesign capability editors in this slice.
 - Do not claim mobile authoring parity for complex graph editors; responsive shell behavior and editor-specific responsive behavior are separate acceptance scopes.
+
+
+### CI findings carried forward
+
+The merged command-palette PR #1551 did not establish a green baseline: its workflow reported failures in Studio analysis, Java compilation/tests and Andalus. The visible failures include existing Studio catalog test API mismatches, unrelated Studio analyzer/type errors, Java source/test compilation errors and generator-host security-expectation failures. The WDS keyboard test must be checked independently in a focused WDS workflow; do not treat the merged PR state as test verification. The follow-up focus-boundary tests in this slice also remain pending CI.
