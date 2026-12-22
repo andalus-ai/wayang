@@ -1150,3 +1150,11 @@ Flutter analyzer/tests and GitHub Actions are not claimed as passing by this inc
 - Added extension-author documentation covering Maven coordinates, descriptor parity, pinned dispatch, conflicting selectors, request probes, multi-request operations, fail-before-I/O behavior and required provider-specific companion assertions.
 - The artifact is available in the reactor; remote Maven publication is not implemented by this change.
 - GitHub Actions verification has not yet completed; no Maven or CI pass is claimed.
+
+
+### Operation connector test-kit request-delta validation correction — 2026-12-23
+
+- Corrected `assertPinnedDispatch` to reject a zero or negative expected request delta with `IllegalArgumentException`, matching its invalid-argument contract rather than reporting a JUnit assertion failure.
+- Tightened the regression test to assert the exception type and diagnostic message.
+- The merged PR #1549 CI run exposed this test failure in `OperationConnectorContractTest.pinnedDispatchRejectsUnsupportedIdentityAndInvalidProbeArguments`; this follow-up addresses that exact failure.
+- Other CI failures in the same run included the Andalus adapter build, Studio analyzer, and Gamelan install step; those are separate from this test-kit correction. No green full-workflow result is claimed.
