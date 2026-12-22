@@ -1,21 +1,25 @@
 # Operation Connector Test Kit
 
-`wayang-operation-testkit` provides reusable JUnit 5 assertions for implementations of `ServiceHandler.OperationConnector`, without depending on the implementation module `wayang-connectors`.
+## Purpose
 
-The artifact is test support only. Consumers must declare it with Maven `test` scope; it must never become a runtime dependency of Wayang, generated applications or published connector production dependency graphs.
+`wayang-operation-testkit` provides reusable JUnit 5 assertions for implementations of `ServiceHandler.OperationConnector`. It lets built-in and external connector modules share minimum conformance checks without depending on the implementation module `wayang-connectors`.
+
+The artifact is test support only. Consumers must declare it with Maven `test` scope; it must never become a runtime dependency of Wayang, a generated application, or a published connector's production dependency graph.
 
 ## Maven dependency
+
+For a connector module built with the Wayang parent:
 
 ```xml
 <dependency>
     <groupId>tech.kayys.wayang</groupId>
     <artifactId>wayang-operation-testkit</artifactId>
-    <version>${project.version}</version>
+    <version>${wayang.version}</version>
     <scope>test</scope>
 </dependency>
 ```
 
-Use the same Wayang version as the runtime SPI. The test kit depends on `wayang-runtime` for the operation SPI and `junit-jupiter-api` for assertions. The module also declares `junit-jupiter` with Maven `test` scope so its own conformance-helper tests have a test engine. The test-scope declaration keeps the test kit and its dependencies out of the connector's production graph.
+Use the same Wayang version as the runtime SPI. The test kit depends on `wayang-runtime` for the operation SPI and `junit-jupiter-api` for assertions. Neither dependency is introduced into a connector's production graph by the test-scope declaration.
 
 ## Minimal contract test
 
@@ -30,9 +34,11 @@ class ExampleConnectorContractTest {
         var connector = new ExampleConnector(fakeTransport);
         var descriptors = ExampleConnector.toolOperations();
         OperationConnectorContract.assertDescriptorParity("example", connector, descriptors);
+
         Map<String, Object> config = Map.of(
                 "baseUrl", fakeServer.baseUrl(),
-                "operation", "delete"); // deliberately conflicts with requested operation
+                "operation", "delete"); // deliberately conflicts with the requested operation
+
         OperationConnectorContract.assertPinnedDispatch(
                 connector, "read", "1.0.0", config, Map.of("resourceId", "sample-1"),
                 "GET", "/resources/sample-1", requestCounter::get,

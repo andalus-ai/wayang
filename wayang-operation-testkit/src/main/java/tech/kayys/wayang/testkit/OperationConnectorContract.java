@@ -15,8 +15,15 @@ import java.util.function.IntSupplier;
 import tech.kayys.wayang.runtime.ServiceHandler;
 import tech.kayys.wayang.runtime.ToolOperationDescriptor;
 
-/** Reusable JUnit 5 assertions for version-pinned agent-tool connector implementations. */
+/**
+ * Reusable JUnit 5 assertions for version-pinned agent-tool connector implementations.
+ *
+ * <p>Consumers add {@code wayang-operation-testkit} with Maven {@code test} scope and
+ * supply concrete valid inputs plus an observable request probe. The kit intentionally
+ * knows nothing about HTTP clients, OAuth transports, or a connector's implementation.
+ */
 public final class OperationConnectorContract {
+
     /** Minimal transport observation used by connector-specific fake-server tests. */
     public record Request(String method, String uri) { }
 
@@ -27,9 +34,13 @@ public final class OperationConnectorContract {
 
     private OperationConnectorContract() { }
 
-    /** Ensures executable operation identities and published descriptors match exactly. */
+    /**
+     * Ensures the connector's executable id/version pairs and its published descriptors
+     * match exactly, with no duplicate descriptor identities.
+     */
     public static void assertDescriptorParity(String connectorType,
-            ServiceHandler.OperationConnector connector, List<ToolOperationDescriptor> descriptors) {
+            ServiceHandler.OperationConnector connector,
+            List<ToolOperationDescriptor> descriptors) {
         if (connectorType == null || connectorType.isBlank()) {
             throw new IllegalArgumentException("connectorType must not be blank");
         }
@@ -37,7 +48,9 @@ public final class OperationConnectorContract {
             throw new IllegalArgumentException("connector and descriptors are required");
         }
         Set<ServiceHandler.OperationKey> advertised = connector.operations();
-        assertTrue(advertised != null && !advertised.isEmpty(), "connector must advertise operations");
+        assertTrue(advertised != null && !advertised.isEmpty(),
+                "connector must advertise operations");
+
         Set<ServiceHandler.OperationKey> described = new HashSet<>();
         for (ToolOperationDescriptor descriptor : descriptors) {
             if (descriptor == null) {
