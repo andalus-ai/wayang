@@ -95,7 +95,8 @@ class AgentActionsTest {
                 Map.of("calendar-agent", "calendar-project"), "operator-1");
         var out = secured.call(Map.of("wayang.tenant", "acme", "wayang.project", "attacker-project"),
                 Map.of("wayang.user", "attacker", "calls", List.of(call("calendar_create", "gcal",
-                        Map.of("operation", "create", "accessToken", "${secret:oauth.untrusted}", "binding", binding),
+                        // the stored approved call carries the declared config (as runTool records it), authored "delete" included
+                        Map.of("operation", "delete", "accessToken", "${secret:oauth.untrusted}", "binding", binding),
                         Map.of("summary", "Lunch")))));
         assertEquals(1, out.get("done"), String.valueOf(out));
         assertEquals("live-token", configs.get(configs.size() - 1).get("accessToken"));
