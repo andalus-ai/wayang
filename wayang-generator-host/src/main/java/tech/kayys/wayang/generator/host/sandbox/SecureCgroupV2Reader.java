@@ -13,7 +13,6 @@ import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.BasicFileAttributeView;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
@@ -72,7 +71,6 @@ public final class SecureCgroupV2Reader {
                 SecureDirectoryStream<Path> current = root;
                 current = descend(current, mountPoint, opened);
                 current = descend(current, relativeCgroup, opened);
-                verifyDirectory(current, Path.of("."));
                 String cpu = readControl(current, "cpu.max");
                 String memory = readControl(current, "memory.max");
                 String pids = readControl(current, "pids.max");
@@ -155,14 +153,14 @@ public final class SecureCgroupV2Reader {
             buffer.flip();
             byte[] bytes = new byte[buffer.remaining()];
             buffer.get(bytes);
-            String value = new String(bytes, StandardCharsets.US_ASCII);
-            if (value.isEmpty() || value.indexOf('\\u0000') >= 0) {
-                throw new IllegalArgumentException("Cgroup control is empty or contains invalid bytes");
-            }
-            for (int i = 0; i < value.length(); i++) {
-                if (value.charAt(i) > 0x7f) {
-                    throw new IllegalArgumentException("Cgroup control is not ASCII");
+            for (byte value : bytes) {
+                if (value == 0 || (value & 0x80) != 0) {
+                    throw new IllegalArgumentException("Cgroup control contains non-ASCII or NUL bytes");
                 }
+            }
+            String value = new String(bytes, StandardCharsets.US_ASCII);
+            if (value.isEmpty()) {
+                throw new IllegalArgumentException("Cgroup control is empty");
             }
             return value;
         }
