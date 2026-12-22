@@ -1129,3 +1129,11 @@ Flutter analyzer/tests and GitHub Actions are not claimed as passing by this inc
 **Implemented as source and focused test coverage (execution not verified):** a pure parser for /proc/self/mountinfo and /proc/<pid>/cgroup, including mountinfo escape decoding, unified-hierarchy selection, mount-root-aware path mapping, and fail-closed handling of missing or ambiguous cgroup2 mounts and traversal paths.
 
 **Still open:** trusted procfs acquisition, PID/container identity binding, mount-namespace validation, no-symlink filesystem component validation and race handling, host reads of effective cgroup controls, and conversion to trusted runtime observations. The mapper returns only a lexical path candidate; it is not a cgroup inspector or isolation attestation. Provider execution remains disabled.
+- [x] Change `ReleaseOfflinePackageInstaller.install` to open the supplied package as a no-follow stream and copy it once into a unique temporary directory beside the destination.
+- [x] Enforce a 2 GiB + 128 MiB compressed-input limit while copying; the copied bytes become the artifact of record.
+- [x] Verify and extract only the staged copy; stop reopening the caller-controlled source path between verification and extraction.
+- [x] Clean both package-input and extraction staging directories through try-with-resources on success and failure; retain atomic destination publication.
+- [x] Add regression tests for no-follow symbolic-link rejection and temporary staging cleanup.
+- [ ] Run focused Maven tests and repository CI before marking the implementation verified.
+
+**Security boundary:** the copy may reflect source bytes from different moments if another process mutates the source during copying. The staged result is independently verified and then used consistently for extraction. Temporary-directory isolation assumes untrusted writers do not share the service OS identity. The direct `ReleaseOfflinePackageVerifier.verify(Path, ...)` API remains an in-place verifier, not a snapshot API.
