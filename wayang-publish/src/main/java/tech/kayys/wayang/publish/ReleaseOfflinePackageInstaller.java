@@ -30,6 +30,7 @@ public final class ReleaseOfflinePackageInstaller {
     private static final int MAX_ENTRIES = 100_000;
     private static final long MAX_ENTRY_BYTES = 512L * 1024 * 1024;
     private static final long MAX_TOTAL_BYTES = 2L * 1024 * 1024 * 1024;
+    private static final long MAX_PACKAGE_BYTES = MAX_TOTAL_BYTES + 128L * 1024 * 1024;
 
     public record InstallationResult(Path installationDirectory, String packageSha256,
             String lockSha256, int artifactCount, Map<String, String> artifactDigests) {
@@ -50,8 +51,9 @@ public final class ReleaseOfflinePackageInstaller {
      */
     public static InstallationResult install(Path packageFile, PublicKey trustedReleaseSigner,
             Path destination) throws IOException {
+        Objects.requireNonNull(packageFile, "packageFile");
+        Objects.requireNonNull(trustedReleaseSigner, "trustedReleaseSigner");
         Objects.requireNonNull(destination, "destination");
-        var verified = ReleaseOfflinePackageVerifier.verify(packageFile, trustedReleaseSigner);
         Path target = destination.toAbsolutePath().normalize();
         Path parent = target.getParent();
         if (parent == null || !Files.isDirectory(parent, LinkOption.NOFOLLOW_LINKS)
@@ -65,34 +67,26 @@ public final class ReleaseOfflinePackageInstaller {
             throw new IOException("Invalid installation destination");
         }
 
-        // Detect package replacement between verification and extraction.
-        if (!MessageDigest.isEqual(digest(packageFile).getBytes(java.nio.charset.StandardCharsets.US_ASCII),
-                verified.packageSha256().getBytes(java.nio.charset.StandardCharsets.US_ASCII))) {
-            throw new IOException("Offline package changed after verification");
-        }
+        // The source is opened once and copied into a private, service-owned staging directory.
+        // Verification and extraction both consume this staged artifact, never the caller path.
+        try (TemporaryDirectory packageStaging = TemporaryDirectory.create(parent, ".wayang-package-")) {
+            Path stagedPackage = stagePackage(packageFile, packageStaging.path());
+            var verified = ReleaseOfflinePackageVerifier.verify(stagedPackage, trustedReleaseSigner);
 
-        Path staging = Files.createTempDirectory(parent, ".wayang-install-");
-        boolean published = false;
-        try {
-            Map<String, String> extractedDigests = extractAndVerify(packageFile, staging, verified.artifactDigests());
-            String packageAfter = digest(packageFile);
-            if (!MessageDigest.isEqual(packageAfter.getBytes(java.nio.charset.StandardCharsets.US_ASCII),
-                    verified.packageSha256().getBytes(java.nio.charset.StandardCharsets.US_ASCII))) {
-                throw new IOException("Offline package changed during installation");
+            try (TemporaryDirectory installationStaging = TemporaryDirectory.create(parent, ".wayang-install-")) {
+                Map<String, String> extractedDigests = extractAndVerify(
+                        stagedPackage, installationStaging.path(), verified.artifactDigests());
+                if (!extractedDigests.equals(new TreeMap<>(verified.artifactDigests()))) {
+                    throw new IOException("Extracted artifact inventory does not match verified package inventory");
+                }
+                try {
+                    Files.move(installationStaging.path(), target, StandardCopyOption.ATOMIC_MOVE);
+                } catch (java.nio.file.AtomicMoveNotSupportedException e) {
+                    throw new IOException("Filesystem does not support atomic installation publication", e);
+                }
+                return new InstallationResult(target, verified.packageSha256(), verified.lockSha256(),
+                        verified.artifactCount(), extractedDigests);
             }
-            if (!extractedDigests.equals(new TreeMap<>(verified.artifactDigests()))) {
-                throw new IOException("Extracted artifact inventory does not match verified package inventory");
-            }
-            try {
-                Files.move(staging, target, StandardCopyOption.ATOMIC_MOVE);
-            } catch (java.nio.file.AtomicMoveNotSupportedException e) {
-                throw new IOException("Filesystem does not support atomic installation publication", e);
-            }
-            published = true;
-            return new InstallationResult(target, verified.packageSha256(), verified.lockSha256(),
-                    verified.artifactCount(), extractedDigests);
-        } finally {
-            if (!published) deleteTree(staging);
         }
     }
 
@@ -183,14 +177,47 @@ public final class ReleaseOfflinePackageInstaller {
         }
     }
 
-    private static String digest(Path file) throws IOException {
-        MessageDigest digest = newDigest();
-        try (InputStream input = Files.newInputStream(file, LinkOption.NOFOLLOW_LINKS)) {
+    private static Path stagePackage(Path source, Path stagingDirectory) throws IOException {
+        if (!Files.isRegularFile(source, LinkOption.NOFOLLOW_LINKS)) {
+            throw new IOException("Offline package source must be a regular non-symlink file");
+        }
+        Path staged = Files.createTempFile(stagingDirectory, "release-", ".zip");
+        long copied = 0;
+        try (InputStream input = Files.newInputStream(source, LinkOption.NOFOLLOW_LINKS);
+                OutputStream output = Files.newOutputStream(staged, StandardOpenOption.WRITE, LinkOption.NOFOLLOW_LINKS)) {
             byte[] buffer = new byte[8192];
             int read;
-            while ((read = input.read(buffer)) != -1) digest.update(buffer, 0, read);
+            while ((read = input.read(buffer)) != -1) {
+                if (read > MAX_PACKAGE_BYTES - copied) {
+                    throw new IOException("Offline package exceeds the compressed archive size limit");
+                }
+                output.write(buffer, 0, read);
+                copied += read;
+            }
         }
-        return HexFormat.of().formatHex(digest.digest());
+        if (copied == 0) throw new IOException("Offline package is empty");
+        return staged;
+    }
+
+    private static final class TemporaryDirectory implements AutoCloseable {
+        private final Path path;
+
+        private TemporaryDirectory(Path path) {
+            this.path = path;
+        }
+
+        static TemporaryDirectory create(Path parent, String prefix) throws IOException {
+            return new TemporaryDirectory(Files.createTempDirectory(parent, prefix));
+        }
+
+        Path path() {
+            return path;
+        }
+
+        @Override
+        public void close() throws IOException {
+            deleteTree(path);
+        }
     }
 
     private static void deleteTree(Path root) throws IOException {

@@ -67,6 +67,7 @@ enum StudioMode {
     'runs',
     'secrets',
     'config',
+    'release',
     'workspace',
     'feedback',
     'settings'

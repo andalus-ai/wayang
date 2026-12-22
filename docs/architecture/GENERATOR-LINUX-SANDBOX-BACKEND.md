@@ -63,3 +63,32 @@ These are contract-level checks, not proof that Podman actually applied the valu
 `PodmanInspectClient` adds a concrete host-side `ProcessBuilder` boundary for the fixed `podman --log-level=error inspect --format=json <container-id>` operation. It requires an absolute executable and a full hexadecimal container ID, uses an argument vector (no shell), clears inherited environment, and permits only explicitly configured `HOME`, `XDG_RUNTIME_DIR` and `TMPDIR` path values. Wall time, stdout and stderr are independently bounded; stdout/stderr are drained concurrently, stderr content is discarded, and timeout triggers process-tree termination. The returned byte array is defensively copied and remains untrusted.
 
 **Not implemented by H3D:** strict JSON parsing, duplicate/unknown-field rejection, extraction of security facts, cgroup/LSM/credential/quota inspection, mapping to `RuntimeObservation`, connection to `PodmanRuntimeEvidenceVerifier`, or launch/session lifecycle. The client only obtains bounded raw inspect bytes. Do not infer effective CPU, memory, process, file-descriptor or writable-storage limits from requested Podman flags or from this inspect response alone. Provider execution remains disabled.
+
+
+## WPF-004H3E — strict Podman inspect JSON projection
+`PodmanInspectParser` parses the bounded raw output of `PodmanInspectClient` into an immutable, typed projection of container identity, image metadata, state, selected host configuration and mount records. It uses Jackson duplicate-field detection and parser constraints (nesting depth, string length and numeric length), applies an additional 4 MiB document limit, and requires exactly one container in the inspect array. Required sections and the container ID are validated; projected booleans, integers, strings and string arrays are type-checked; malformed mount entries, trailing JSON, multiple containers and duplicate fields fail closed. Unknown non-projected Podman metadata is ignored to tolerate compatible Podman additions.
+
+**Security boundary:** parsed `HostConfig` fields are configuration values, not proof of effective kernel enforcement. The parser does not inspect cgroups, LSM state, credentials, quota, effective mounts or runtime namespace state, and it does not construct `RuntimeObservation` or `IsolationAttestation`. The next adapter must combine this projection with independent runtime inspectors and must preserve missing values as missing—not fill them from launch policy. Provider execution remains disabled.
+
+## WPF-004H3F1 — strict cgroup v2 resource-value parsers
+
+`CgroupV2ResourceParser` adds pure, bounded-format parsing for the three primary cgroup v2 resource control files:
+
+- `cpu.max`: requires exactly quota and period fields; supports the literal `max` quota as explicitly unlimited; converts finite quota/period into milli-CPUs with conservative rounding up.
+- `memory.max`: accepts one positive unsigned byte value or the literal `max`.
+- `pids.max`: accepts one positive unsigned process-count value or the literal `max`.
+
+The immutable `Limit` result keeps unlimited distinct from finite numeric ceilings. Malformed field counts, unexpected whitespace, zero/negative values, non-decimal values and integer overflow are rejected. The parser does not read files, resolve a process cgroup, inspect mount topology, or establish provenance. It therefore cannot prove that a value belongs to the target container and cannot produce `RuntimeObservation` or `IsolationAttestation`.
+
+**Not implemented by H3F1:** safe cgroup-v2 mount discovery, parsing `/proc/<pid>/cgroup` and `mountinfo`, resolving the target process's cgroup beneath a trusted mount root, checking PID/container identity, reading effective values from the host, checking cgroup delegation, or integrating resource evidence with the runtime verifier. These remain separate host-inspector work. Provider execution remains disabled.
+
+## WPF-004H3F2 — cgroup v2 procfs path mapping
+
+CgroupV2PathResolver adds a pure parser and lexical mapper for the two procfs records needed by a future host-side cgroup inspector:
+
+- Parses /proc/self/mountinfo, locates cgroup2 mounts after the mandatory - separator, and decodes the documented mount-field octal escapes for space, tab, newline and backslash.
+- Parses /proc/<pid>/cgroup, ignores v1 controller records and requires exactly one unified 0::/path entry.
+- Maps the process cgroup path only when it is segment-wise beneath the cgroup2 mount's declared root. It requires exactly one matching mount and rejects missing or ambiguous mappings.
+- Rejects malformed records, unsupported escapes, non-absolute or non-normalized paths, traversal components and metadata over the parser size bound.
+
+**Important boundary:** the returned Resolution is a lexical candidate, not a trusted filesystem handle. This code does not read procfs, authenticate the PID against the Podman container ID, validate mount namespace relationships, inspect actual directories, reject symlink components on disk, or protect against concurrent filesystem replacement. It does not read cpu.max, memory.max or pids.max, and it does not create runtime evidence. A subsequent host inspector must establish trusted procfs provenance, bind the process identity to the inspected container, validate every filesystem component beneath the trusted cgroup2 mount, and handle filesystem races before reading controls. Provider execution remains disabled.

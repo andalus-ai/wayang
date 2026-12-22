@@ -49,3 +49,6 @@
 ## Release-preview integration boundary
 
 Do not describe the release-center widget as an active Studio flow until it is mounted from the navigation and a real request owner calls `WayangRepository.planRelease`, maps `WayangApiException` to `WemErrorPresentation`, and passes the result to the widget. Keep preview-plan failures separate from archive-generation failures; archive generation is not deployment. Preserve the legacy widget error input while migrating callers, and test the mounted screen/controller path rather than only the repository boundary.
+
+
+The Release destination is now mounted by the Studio shell and is a common navigation section retained in every authoring mode. Its screen owns project selection, preview state, and archive-generation state; preview `WayangApiException` values are mapped through `WemErrorPresentation`. Keep archive-generation/save errors in the separate download feedback slot. A user cancellation in the native/browser save dialog is not a successful save and must not produce a success notification. The panel's legacy preview `error` input remains supported.

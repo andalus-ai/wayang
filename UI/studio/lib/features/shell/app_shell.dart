@@ -153,6 +153,7 @@ List<_NavItem> _buildNavItems(StudioPluginCatalog catalog, StudioMode mode) {
     'runs',
     'tasks',
     'config',
+    'release',
     'workspace',
     'surfaces',
     'feedback',
@@ -223,11 +224,8 @@ class AppShell extends ConsumerWidget {
     ];
     void openGoTo() => showGoTo(context, ref, goTo);
 
-    return CallbackShortcuts(
-      bindings: {
-        const SingleActivator(LogicalKeyboardKey.keyK, control: true): openGoTo,
-        const SingleActivator(LogicalKeyboardKey.keyK, meta: true): openGoTo,
-      },
+    return withGoToShortcuts(
+      onOpen: openGoTo,
       child: Focus(
         autofocus: true,
         child: Scaffold(
@@ -391,14 +389,16 @@ class _TopBar extends ConsumerWidget {
             ),
           ),
           const SizedBox(width: 10),
-          if (StudioShellLayout.showsProjectSwitcher(
-              MediaQuery.sizeOf(context).width))
-            Flexible(
-              child: ConstrainedBox(
-                constraints: BoxConstraints(maxWidth: 240),
-                child: WorkspaceProjectSwitcher(),
+          Flexible(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 240),
+              child: WorkspaceProjectSwitcher(
+                compact: !StudioShellLayout.showsProjectSwitcher(
+                  MediaQuery.sizeOf(context).width,
+                ),
               ),
             ),
+          ),
           const Spacer(),
           IconButton(
               tooltip: 'Go to… (Ctrl/Cmd+K)',

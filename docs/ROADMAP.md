@@ -165,7 +165,7 @@ Define a versioned Wayang Plugin Package (WPP) with, at minimum:
 
 Manifest declarations are claims to validate, not authority to execute. The runtime must verify signatures, compatibility, dependency resolution, and policy before activation.
 
-### 5.5 Local registry and lifecycle
+### 5.4.1 Current Core package-validator integration status\n\nThe [Core Plugin Package Ingestion Boundary Audit](architecture/CORE-PLUGIN-PACKAGE-INGESTION-BOUNDARY-AUDIT.md) confirms that Wayang runtime does not yet consume the Core archive validator. `PluginManifestValidator` checks metadata/component consistency and `PluginRegistry` resolves already-constructed metadata packages; neither validates, stores, installs or activates an archive. `WayangExtension`/`ServiceLoader` remains startup classpath discovery. Do not claim third-party archive ingestion or build an adapter until a host-owned staging, trust, digest, install and activation lifecycle is specified. This is a source audit only; no runtime integration is implemented by this increment.\n\n### 5.5 Local registry and lifecycle
 
 The local plugin manager should support discovery, validation, signature verification, dependency resolution, install, activation, health, deactivation, draining, upgrade, rollback, and uninstall.
 
@@ -236,35 +236,57 @@ Priority meanings: **P0** foundational correctness; **P1** production/distribute
 
 ### Phase 1 — Component and plugin contracts (P0)
 
-- [ ] Define stable component, node, connector, trigger, provider, and extension descriptors.
-- [ ] Define plugin manifest, semantic versioning, API compatibility, dependency and permission metadata.
-- [ ] Define configuration and typed input/output schema rules.
-- [ ] Preserve existing `WayangExtension` compatibility through an adapter/deprecation path.
-- [ ] Add contract fixtures and compatibility tests.
+**Status: partial foundation implemented; the package-level contribution model is not complete.** See
+[Profiles and extensions](PROFILES.md), [Extension and Release Contract Audit](architecture/EXTENSION-RELEASE-CONTRACT-AUDIT.md)
+and [Studio-to-Release Implementation Audit](architecture/STUDIO-TO-RELEASE-IMPLEMENTATION-AUDIT.md).
 
-**Exit criteria:** Built-in and third-party components can be described and validated without depending on a specific runtime engine.
+Implemented baseline:
+- [x] Component/node descriptors, the current component-only `PluginManifest`, validation and version/permission metadata exist.
+- [x] Configuration schemas and typed component metadata are used by catalog and release validation.
+- [x] `WayangExtension` remains the build-time `ServiceLoader` extension seam; focused contract tests cover current registry behavior.
+
+Remaining work:
+- [ ] Evolve the manifest compatibly to describe typed, independently addressable UI, schema, connector, provider, worker and runtime contributions (not only components).
+- [ ] Connect Studio contribution identities to trusted Java definitions, capability packs, node descriptors and engine adapters through a versioned mapping.
+- [ ] Add the missing compatibility adapter/deprecation policy and end-to-end Studio-to-release contract fixtures.
+
+**Exit criteria:** Built-in and third-party contributions can be described, attributed and validated without depending on a specific runtime engine; package identity and contribution identity remain distinct.
 
 ### Phase 2 — Registry, profiles, and embedded execution (P0)
 
-- [ ] Unify built-in and extension discovery behind a local component registry.
-- [ ] Enforce deterministic duplicate-ID and version-conflict handling.
-- [ ] Integrate registry filtering with existing `WAYANG_PROFILE` behavior.
-- [ ] Keep embedded Java execution as the default low-overhead path.
-- [ ] Ensure disabled or unavailable components fail validation before deployment.
-- [ ] Expose catalog metadata for Studio without leaking implementation classes.
+**Status: core pieces implemented; discovery and package resolution are still adjacent rather than unified.**
 
-**Exit criteria:** Existing built-in components and ServiceLoader extensions resolve deterministically, and profiles/catalog/validation agree.
+Implemented baseline:
+- [x] Built-in component catalog and extension discovery exist through the current registries and `ServiceLoader` seam.
+- [x] Duplicate component/extension identities and current dependency/version conflicts are validated by the existing registries.
+- [x] `WAYANG_PROFILE` filtering is applied to the design-time engine, embedded runtime, Gamelan worker runner and release validation.
+- [x] Embedded Java execution is the current default path for standalone/service releases.
+- [x] Disabled or unavailable components are rejected by catalog/validation/release checks.
+- [x] Studio receives component catalog metadata without implementation classes.
+
+Remaining work:
+- [ ] Unify package-level `PluginRegistry` resolution with component selection and the publisher's package-to-artifact resolution path.
+- [ ] Exclude disabled `@Executor` implementations from Gamelan worker registration and prove profile-specific claim isolation against a live Gamelan.
+
+**Exit criteria:** Package, component, profile, catalog and validation resolution agree deterministically, with live worker routing evidence for distributed profiles.
 
 ### Phase 3 — Reproducible deployment compiler (P0)
 
-- [ ] Extend component lock into a full resolved dependency/artifact lock where feasible.
-- [ ] Resolve transitive dependencies and detect version conflicts.
-- [ ] Generate minimal standalone, service, and Gamelan packages.
-- [ ] Emit immutable workflow digest, manifest, SBOM, provenance, and package checksums.
-- [ ] Validate secrets/configuration by reference; never package secret values.
-- [ ] Add package reproducibility and compatibility tests.
+**Status: release pipeline and multiple deterministic locks are implemented; a complete package-to-artifact closure and minimal runtime are not.**
 
-**Exit criteria:** A published workflow produces a repeatable, minimal package with a verifiable dependency and component inventory.
+Implemented baseline:
+- [x] Published definitions are compiled into deterministic `STANDALONE`, `SERVICE` and `GAMELAN` release targets.
+- [x] Component roots, definition attribution and the internal Wayang Maven artifact graph are recorded in separate component, project-dependency and artifact locks.
+- [x] Generated POM/SBOM consistency checks, release provenance, package digest and optional HMAC/Ed25519 archive signatures exist.
+- [x] Secret/configuration values remain external references; secret values are not packaged.
+
+Remaining work:
+- [ ] Resolve exact extension package versions/digests and bind a package lock into release provenance.
+- [ ] Extend artifact metadata beyond the manually curated internal Wayang Maven graph; verify external dependency provenance and target artifact closure.
+- [ ] Reduce fixed runtime roots only after dependency-safe runtime boundaries are proven; do not claim generated artifacts are minimal today.
+- [ ] Add end-to-end package reproducibility and compatibility tests across representative atomic/composite contributions and generated targets.
+
+**Exit criteria:** A published workflow produces a repeatable package with a verifiable package, contribution, component and artifact inventory, and a dependency closure proven minimal for the selected target.
 
 ### Phase 4 — Execution placement and local isolation (P1)
 
@@ -1018,8 +1040,8 @@ Flutter analyzer/tests and GitHub Actions are not claimed as passing by this inc
 - Existing focused connector tests remain in place for payload semantics and legacy workflow-node compatibility.
 - Applied the contract to Gmail `search@1.0.0`, `read@1.0.0`, and `send@1.0.0`, including multi-request search behavior, mutable selector resistance, unsupported-version rejection, and legacy `call(config, inputs)` compatibility.
 - Verified Gmail metadata: search/read require `gmail.readonly`; send requires `gmail.send`, is a WRITE, has EXTERNAL side effects, and is non-idempotent.
-- Extension-facing conformance requirements are now documented in `AGENTS.md`. The helper remains test-source-local; no shared external test-kit artifact is claimed.
-- External OAuth extensions still need to adopt equivalent conformance suites before being treated as production-ready operation-aware connectors.
+- Extension-facing conformance requirements are documented in `AGENTS.md` and `docs/OPERATION-CONNECTOR-TESTKIT.md`. The shared helper was subsequently extracted into the `wayang-operation-testkit` artifact by PR #1542.
+- External OAuth extensions still need to adopt the shared conformance suite before being treated as production-ready operation-aware connectors.
 - CI status is pending at the time this entry was authored; no test pass is claimed.
 
 
@@ -1033,19 +1055,88 @@ Flutter analyzer/tests and GitHub Actions are not claimed as passing by this inc
 
 **Not implemented:** strict JSON parser, duplicate/unknown-field rejection, security-field extraction, cgroup/LSM/host-credential/quota inspectors, resource-limit proof, verifier integration, lease/mount adapter, concrete `SandboxLauncher`/`SandboxSession`, or real-container adversarial tests. Focused tests are authored; Maven and GitHub Actions have not been run or verified. Provider execution remains disabled.
 
-**Next:** add a strict, bounded Podman inspect JSON parser with an explicit supported schema and malformed/duplicate-field rejection. Keep effective resource and host-isolation claims unavailable until separate inspectors prove them.
+**Next:** derive effective runtime facts using independent cgroup, namespace, LSM, credential and quota inspectors; only then connect normalized facts to the H3C verifier.
 
 
 ### WEM — release-center integration audit — 2026-12-21
 
-**Status: integration gap confirmed; no screen/controller implementation claimed.**
+**Status: screen/controller and shell navigation implemented; focused widget tests authored; CI verification pending.**
 
-- Audited the complete `UI/studio/lib` Dart path inventory and the shell's platform navigation composition.
-- Confirmed `ReleaseCenterPanel` has no active caller; it is not registered as a navigation destination or mounted by another screen.
-- Confirmed `WayangRepository.planRelease` and `downloadRelease` exist, but no screen/controller currently connects either operation to the panel.
-- Confirmed the previous repository test proves API-client/repository metadata propagation only; it does not prove endpoint-to-widget behavior.
-- Updated the error-management guidance to require a real mounted screen/controller, distinct preview and archive-generation states, and a supported save/download implementation before claiming end-to-end integration.
+- Added `ReleaseScreen` as the Studio-owned controller for project selection, release form state, preview requests and archive generation.
+- Registered the Release destination in the platform section catalog and shell screen-builder map, ordered alongside Configuration and retained as a common destination in every Studio authoring mode.
+- Connected `WayangRepository.planRelease` to the existing panel; structured preview exceptions are converted with `WemErrorPresentation`.
+- Project/form changes invalidate the old preview and its diagnostics so a stale plan cannot be downloaded for changed inputs.
+- Connected `downloadRelease` to `FilePicker.platform.saveFile`; archive-generation/save failures have their own panel feedback and are not labelled preview failures. Cancelling the save dialog does not report success.
+- Added mounted widget tests for structured preview failure and distinct archive-generation failure.
 
+**Remaining:** verify the Flutter analyzer and test suite in CI, add coverage for successful archive saving and project/form state transitions, and verify save behavior on each supported platform. This workflow generates and saves an archive; it does not deploy or activate the application.
+
+### Offline release package staged-input hardening — 2026-12-21
+
+- [x] Stage caller-supplied release archives from a single no-follow opened stream before verification.
+- [x] Enforce a 2 GiB + 128 MiB compressed-input limit during staging.
+- [x] Verify and extract the same staged artifact; do not reopen the caller-controlled source path between stages.
+- [x] Clean package-input and extraction staging directories on success and failure while preserving atomic installation publication.
+- [x] Add regression tests for symlink rejection and temporary staging cleanup.
+- [ ] Run focused Maven tests and repository CI before marking this implementation verified.
+
+**Security boundary:** the copy may reflect source bytes from different moments if another process mutates the source during copying. The staged result is independently verified and then used consistently for extraction. Temporary-directory isolation assumes untrusted writers do not share the service OS identity. The direct `ReleaseOfflinePackageVerifier.verify(Path, ...)` API remains an in-place verifier, not a snapshot API.
+
+### WPF-004H3E — strict Podman inspect JSON projection — 2026-12-21
+**Status: bounded typed parser and focused adversarial contract tests authored; no runtime evidence integration.**
+
+- Added Jackson Databind to the framework-neutral generator-host module, using the parent Quarkus BOM for dependency management.
+- Added `PodmanInspectParser` with strict duplicate-field detection, maximum document size, nesting depth, string length and numeric length.
+- Requires exactly one inspect-array entry, a valid full hexadecimal container ID, and required `State`, `HostConfig` and `Mounts` sections. Validates types for projected booleans, integers, strings, string arrays and mount records; rejects trailing JSON, multiple containers and malformed fields.
+- Produces immutable typed records for container state, selected host configuration and mounts. Unknown non-projected metadata is ignored for compatible Podman additions.
+
+**Not implemented:** cgroup/namespace/LSM/credential/quota inspectors, effective mount verification, conversion to `RuntimeObservation`, integration with `PodmanRuntimeEvidenceVerifier`, launcher/session lifecycle, or real-container tests. Parsed host configuration remains requested/configured state, not proof of enforcement. Focused tests are authored; Maven and GitHub Actions have not been run or verified. Provider execution remains disabled.
+
+**Next:** implement independent runtime-state inspectors for cgroup limits, namespaces, security profile, credential exposure and quota-enforced staging; preserve unknown/unavailable values as failures rather than filling them from launch policy.
+### Operation connector test kit — 2026-12-21
+
+- Added `wayang-operation-testkit` as a dedicated Maven reactor module, with a public JUnit 5 contract helper and only the runtime SPI plus JUnit API as compile dependencies.
+- Added the test-kit dependency to `wayang-connectors` with Maven `test` scope; the artifact is not a production dependency of the connector module.
+- Migrated the built-in Google Calendar/Sheets and Gmail conformance tests to the shared package and removed the former module-local helper.
+- Added extension-author documentation covering Maven coordinates, descriptor parity, pinned dispatch, conflicting selectors, request probes, multi-request operations, fail-before-I/O behavior and required provider-specific companion assertions.
+- The artifact is available in the reactor; remote Maven publication is not implemented by this change.
+- GitHub Actions verification has not yet completed; no Maven or CI pass is claimed.
+
+
+### Operation connector descriptor metadata contract — 2026-12-21
+
+- Added `ExpectedMetadata` and `assertDescriptorMetadata` to the shared `wayang-operation-testkit` API.
+- The assertion checks exact operation id/version coverage and validates the reviewed access level, required OAuth scopes, idempotency and side-effect classification for each descriptor. Duplicate or missing identities fail the contract.
+- Migrated Gmail, Google Calendar and Google Sheets metadata assertions to the shared contract; provider-specific expected values remain authored and reviewed in the connector tests rather than inferred by the test kit.
+- Kept payload, request mapping, legacy workflow behavior and authorization-policy tests in their existing focused suites; descriptor metadata assertions do not replace those tests.
+- GitHub Actions verification is pending; no Maven or CI pass is claimed.
+
+
+### Operation connector test-kit self-tests — 2026-12-22
+
+- Added dedicated JUnit tests for descriptor parity, descriptor metadata expectations, defensive scope copying, pinned dispatch probes, and fail-before-I/O behavior.
+- Covered missing, extra, duplicate and null descriptors; invalid or empty inputs; metadata mismatches across access, scopes, idempotency and side-effect classification; incorrect request count/method/route; and unsupported operation versions.
+- Added the JUnit Jupiter test engine in test scope for the test-kit module; the public helper's JUnit API dependency remains available to downstream test consumers.
+- Maven and GitHub Actions have not yet been run or verified for this increment.
+### WPF-004H3F1 — cgroup v2 resource-value parsers
+
+**Implemented as source and test coverage (execution not verified):** strict parsers for `cpu.max`, `memory.max` and `pids.max`. Unlimited values remain explicitly unlimited; finite CPU quota is converted to milli-CPUs with conservative rounding. Invalid formats, non-positive values and overflow are rejected.
+
+**Still open:** trusted cgroup mount and process-path resolution; host-side reads tied to the launched container PID/identity; effective resource observation; CPU/memory/PID/fd/storage evidence integration; concrete Podman launcher and real Linux adversarial verification. These parsers are not an isolation inspector and do not enable provider execution.
+
+### WPF-004H3F2 — cgroup v2 procfs path mapping
+
+**Implemented as source and focused test coverage (execution not verified):** a pure parser for /proc/self/mountinfo and /proc/<pid>/cgroup, including mountinfo escape decoding, unified-hierarchy selection, mount-root-aware path mapping, and fail-closed handling of missing or ambiguous cgroup2 mounts and traversal paths.
+
+**Still open:** trusted procfs acquisition, PID/container identity binding, mount-namespace validation, no-symlink filesystem component validation and race handling, host reads of effective cgroup controls, and conversion to trusted runtime observations. The mapper returns only a lexical path candidate; it is not a cgroup inspector or isolation attestation. Provider execution remains disabled.
+- [x] Change `ReleaseOfflinePackageInstaller.install` to open the supplied package as a no-follow stream and copy it once into a unique temporary directory beside the destination.
+- [x] Enforce a 2 GiB + 128 MiB compressed-input limit while copying; the copied bytes become the artifact of record.
+- [x] Verify and extract only the staged copy; stop reopening the caller-controlled source path between verification and extraction.
+- [x] Clean both package-input and extraction staging directories through try-with-resources on success and failure; retain atomic destination publication.
+- [x] Add regression tests for no-follow symbolic-link rejection and temporary staging cleanup.
+- [ ] Run focused Maven tests and repository CI before marking the implementation verified.
+
+**Security boundary:** the copy may reflect source bytes from different moments if another process mutates the source during copying. The staged result is independently verified and then used consistently for extraction. Temporary-directory isolation assumes untrusted writers do not share the service OS identity. The direct `ReleaseOfflinePackageVerifier.verify(Path, ...)` API remains an in-place verifier, not a snapshot API.
 **Next:** implement and register the release screen/controller, connect preview failures through `WemErrorPresentation`, and add mounted-flow tests. Implement archive saving with a supported cross-platform mechanism; do not label archive generation as deployment. No Flutter analyzer/test result is claimed for this audit.
 
 

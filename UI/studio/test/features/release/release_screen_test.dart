@@ -46,7 +46,7 @@ void main() {
         'fieldErrors': [
           {
             'field': 'definitions[0].version',
-            'message': 'Publish the definition before releasing.',
+            'messageKey': 'release.definition.notPublished',
           }
         ],
       });
@@ -62,11 +62,15 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Release preview failed'), findsOneWidget);
-    expect(find.text('Preview validation failed. Reference: trace-screen-preview'),
-        findsOneWidget);
+    expect(
+      find.byWidgetPredicate((widget) =>
+          widget is SelectableText &&
+          widget.data == 'Preview validation failed.\nReference: trace-screen-preview'),
+      findsOneWidget,
+    );
     expect(
       find.text(
-        'definitions[0].version: Publish the definition before releasing.',
+        'definitions[0].version: This field is invalid.',
       ),
       findsOneWidget,
     );

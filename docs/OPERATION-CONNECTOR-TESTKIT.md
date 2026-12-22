@@ -47,27 +47,29 @@ class ExampleConnectorContractTest {
 }
 ```
 
-The example is illustrative: replace the connector, inputs, expected route and request probe with the real connector fixture. It is not a substitute for a working fake transport or payload assertions.
+Replace the illustrative connector, inputs, expected route and request probe with the real connector fixture. The example is not a substitute for a working fake transport or payload assertions.
 
-For operations that legitimately issue multiple requests, use the overload with `expectedRequestDelta`. It still verifies the final observed request; connector-specific tests should additionally assert important earlier requests (for example, search query parameters or pagination calls).
+For operations that legitimately issue multiple requests, use the overload with `expectedRequestDelta`. It verifies the final observed request; connector-specific tests should also assert important earlier requests such as search parameters or pagination calls.
 
 ## Required companion assertions
 
-The shared kit intentionally keeps transport- and provider-specific policy out of its API. A production-ready connector suite must also:
+The shared kit keeps provider-specific expected values under the connector author's control, while standardizing how they are asserted. Use `assertDescriptorMetadata` with an exact map keyed by operation id/version to verify access level, required OAuth scopes, idempotency and side-effect classification. The expected map must cover every descriptor exactly once. A production-ready connector suite must also:
 
 1. Verify every advertised id/version has exactly one descriptor and vice versa.
 2. Exercise every operation with a deliberately conflicting mutable selector.
-3. Assert request count and the expected API method/route; assert relevant intermediate requests for multi-request operations.
-4. Prove unsupported ids and versions fail before any external I/O.
-5. Review descriptor OAuth scopes, access classification, side-effect classification and idempotency against the provider's actual API semantics.
-6. Test request validation, payload mapping, error handling, timeout behavior and secret-redaction behavior relevant to that connector.
-7. Preserve legacy `call(config, inputs)` behavior where the connector supports ordinary workflow-node invocation.
+3. Assert request count and expected API method/route; assert relevant intermediate requests for multi-request operations.
+4. Prove unsupported ids and versions fail before external I/O.
+5. Review expected OAuth scopes, access classification, side-effect classification and idempotency against actual provider semantics, then assert the reviewed values with `assertDescriptorMetadata`.
+6. Test request validation, payload mapping, error handling, timeout behavior and secret redaction.
+7. Preserve legacy `call(config, inputs)` behavior where ordinary workflow-node invocation is supported.
 
 The kit does not grant authorization, validate OAuth token ownership, or replace the host's live invocation authorization policy.
 
 ## Current adoption
 
-- Built-in Google Calendar and Sheets operation tests use the contract.
-- Built-in Gmail search, read and send operation tests use the contract, including the two-request search path.
-- The contract helper is a public class in a dedicated Maven artifact; it is no longer a package-private helper under `wayang-connectors/src/test`.
-- External extension adoption and publication to a remote Maven repository remain separate release/distribution tasks. A successful reactor build verifies module integration, not external artifact publication.
+- Google Calendar and Sheets conformance tests use the contract.
+- Gmail search, read and send conformance tests use the contract, including the two-request search path.
+- Gmail, Calendar and Sheets metadata expectations are asserted through `assertDescriptorMetadata`, which checks exact operation coverage and the access/scope/idempotency/side-effect tuple.
+- The helper is a public class in a dedicated Maven artifact, not a package-private helper under `wayang-connectors/src/test`.
+- The test-kit module has its own negative and edge-case JUnit coverage for descriptor parity, metadata matching, dispatch probes, invalid inputs and fail-before-I/O behavior.
+- External extension adoption and remote Maven publication remain separate release/distribution tasks. A reactor build does not prove remote publication.

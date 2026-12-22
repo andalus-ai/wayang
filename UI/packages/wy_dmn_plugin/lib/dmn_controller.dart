@@ -100,9 +100,14 @@ class DmnController extends StateNotifier<DmnEditorState> {
   }
 
   Future<void> _load(String tableId) async {
+    // A load may finish after the editor has already been seeded or otherwise
+    // changed. Its response belongs to the initial revision only; never let it
+    // replace a newer edit buffer or surface an obsolete load error.
+    final revision = _revision;
     state = state.copyWith(loading: true, clearError: true);
     try {
       final table = await _repo.loadTable(tableId);
+      if (_revision != revision) return;
       _undo.clear();
       _redo.clear();
       state = state.copyWith(
@@ -113,6 +118,7 @@ class DmnController extends StateNotifier<DmnEditorState> {
         canRedo: false,
       );
     } catch (e) {
+      if (_revision != revision) return;
       state = state.copyWith(loading: false, error: '$e');
     }
   }
@@ -368,12 +374,15 @@ class DmnController extends StateNotifier<DmnEditorState> {
   Future<void> validate() async {
     final t = state.table;
     if (t == null) return;
+    final revision = _revision;
     try {
-      state = state.copyWith(
-        report: await _repo.validateTable(t),
-        clearError: true,
-      );
+      final report = await _repo.validateTable(t);
+      // A report describes the exact immutable snapshot sent to the server.
+      // Never attach it to a draft that has changed in the meantime.
+      if (_revision != revision) return;
+      state = state.copyWith(report: report, clearError: true);
     } catch (e) {
+      if (_revision != revision) return;
       state = state.copyWith(
         error: e is DmnRepositoryException ? e.message : '$e',
       );
@@ -388,20 +397,33 @@ class DmnController extends StateNotifier<DmnEditorState> {
   Future<void> publish() async {
     if (state.saving || !await save())
       return; // a second click while a save/publish is running does nothing
+    // Save may have yielded while the user continued editing. It returns
+    // false for a stale snapshot; capture the revision only after it succeeds.
+    final table = state.table;
+    if (table == null) return;
+    final revision = _revision;
     state = state.copyWith(
       saving: true,
     ); // keeps Save and Publish disabled (spinner on) until the server answers
     try {
-      final v = await _repo.publishTable(state.table!.id);
+      final version = await _repo.publishTable(table.id);
+      if (_revision != revision) {
+        // The server published the earlier revision; the current draft remains
+        // unpublished and dirty.
+        state = state.copyWith(saving: false);
+        return;
+      }
       state = state.copyWith(
         saving: false,
-        publishedVersion: v,
+        publishedVersion: version,
         clearError: true,
       );
     } catch (e) {
       state = state.copyWith(
         saving: false,
-        error: e is DmnRepositoryException ? e.message : '$e',
+        error: _revision == revision
+            ? (e is DmnRepositoryException ? e.message : '$e')
+            : state.error,
       );
     }
   }
