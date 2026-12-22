@@ -83,4 +83,34 @@ void main() {
     );
     expect(semantics.hasFlag(SemanticsFlag.isSelected), isTrue);
   });
+  testWidgets('modal dismissal restores focus to its invoking control',
+      (tester) async {
+    final triggerFocusNode = FocusNode();
+    addTearDown(triggerFocusNode.dispose);
+
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: TextButton(
+          focusNode: triggerFocusNode,
+          onPressed: () => showWdsCommandPalette<void>(
+            context: tester.element(find.byType(TextButton)),
+            items: items,
+            onSelected: (_) {},
+          ),
+          child: const Text('Open palette'),
+        ),
+      ),
+    ));
+
+    await tester.tap(find.text('Open palette'));
+    await tester.pumpAndSettle();
+    expect(find.byType(WdsCommandPalette), findsOneWidget);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(WdsCommandPalette), findsNothing);
+    expect(triggerFocusNode.hasFocus, isTrue);
+  });
+
 }
