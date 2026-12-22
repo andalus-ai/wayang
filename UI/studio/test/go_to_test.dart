@@ -46,6 +46,22 @@ void main() {
     expect(opened, 1);
   });
 
+
+  testWidgets('Go to shortcut does not steal focus from a text field', (tester) async {
+    var opened = 0;
+    await tester.pumpWidget(MaterialApp(
+      home: withGoToShortcuts(
+        onOpen: () => opened++,
+        child: const Scaffold(body: TextField(autofocus: true)),
+      ),
+    ));
+    await tester.pump();
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    expect(opened, 0);
+  });
+
   const all = [
     GoToEntry('dashboard', 'Overview', Icons.home, group: 'Workspace'),
     GoToEntry('bpmn', 'Process Designer', Icons.account_tree, group: 'Build'),

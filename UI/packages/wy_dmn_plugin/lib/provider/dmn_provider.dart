@@ -34,15 +34,23 @@ class DmnTableActions {
   final Ref ref;
 
   Future<void> createNew(String name) async {
+    final activeIdBeforeRequest = ref.read(activeDecisionTableIdProvider);
     final created = await ref.read(dmnCatalogPortProvider).createTable(name);
     ref.invalidate(decisionTablesProvider);
-    ref.read(activeDecisionTableIdProvider.notifier).state = created.id;
+    // Do not steal focus if the user selected another table while creation
+    // was in flight.
+    if (ref.read(activeDecisionTableIdProvider) == activeIdBeforeRequest) {
+      ref.read(activeDecisionTableIdProvider.notifier).state = created.id;
+    }
   }
 
   Future<void> duplicate(DmnDecisionTable source) async {
+    final activeIdBeforeRequest = ref.read(activeDecisionTableIdProvider);
     final copy = await ref.read(dmnCatalogPortProvider).duplicateTable(source);
     ref.invalidate(decisionTablesProvider);
-    ref.read(activeDecisionTableIdProvider.notifier).state = copy.id;
+    if (ref.read(activeDecisionTableIdProvider) == activeIdBeforeRequest) {
+      ref.read(activeDecisionTableIdProvider.notifier).state = copy.id;
+    }
   }
 
   Future<void> rename(DmnDecisionTable table, String newName) async {
@@ -50,15 +58,15 @@ class DmnTableActions {
     ref.invalidate(decisionTablesProvider);
   }
 
-  Future<void> deleteDraft(
-    String id,
-    List<DmnTableSummary> remaining,
-  ) async {
+  Future<void> deleteDraft(String id) async {
     await ref.read(dmnCatalogPortProvider).deleteDraft(id);
     ref.invalidate(decisionTablesProvider);
-    final others = remaining.where((table) => table.id != id).toList();
-    ref.read(activeDecisionTableIdProvider.notifier).state =
-        others.isNotEmpty ? others.first.id : null;
+    // Do not change focus if the user selected another table while deletion
+    // was pending. A null selection lets the refreshed catalog resolve the
+    // first remaining table.
+    if (ref.read(activeDecisionTableIdProvider) == id) {
+      ref.read(activeDecisionTableIdProvider.notifier).state = null;
+    }
   }
 }
 

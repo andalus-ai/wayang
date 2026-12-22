@@ -331,7 +331,8 @@ public final class LlmAgentInvoker implements AgentInvoker {
                             + "' was not called. Answer with what you have."));
                     continue;
                 }
-                results.add(runTool(spec, tools, c, secretValues, pending, tenant, agentRun, input.get("wayang.project") instanceof String p ? p : null));
+                results.add(runTool(spec, tools, c, secretValues, pending, tenant, agentRun, input.get("wayang.project") instanceof String p ? p : null,
+                        input.get(AgentToolInvocationAuthorizer.ACTOR_CONTEXT_VARIABLE) instanceof String actor ? actor : null));
             }
             if (anthropic) {
                 List<Object> blocks = new ArrayList<>();
@@ -466,7 +467,8 @@ public final class LlmAgentInvoker implements AgentInvoker {
     // ------------------------------------------------------------------ tools
 
     /** The text handed back to the model: the result, or the reason the call was not made. */
-    private String runTool(AgentSpec spec, Map<String, AgentSpec.Tool> tools, Call c, Set<String> secretValues, List<Map<String, Object>> pending, String tenant, String agentRun, String projectId) {
+    private String runTool(AgentSpec spec, Map<String, AgentSpec.Tool> tools, Call c, Set<String> secretValues, List<Map<String, Object>> pending, String tenant, String agentRun, String projectId,
+            String trustedActor) {
         AgentSpec.Tool t = tools.get(c.name);
         if (t == null) {
             return cut("Error: no such tool '" + c.name + "'");
@@ -505,18 +507,17 @@ public final class LlmAgentInvoker implements AgentInvoker {
             }
             AgentToolInvocationAuthorizer.AuthorizedConnection authorized = null;
             if (binding.isPresent()) {
-                Object trustedActor = input.get(AgentToolInvocationAuthorizer.ACTOR_CONTEXT_VARIABLE);
                 if (invocationAuthorizer == null || tenant == null || tenant.isBlank() || projectId == null || projectId.isBlank()) {
                     return "Error: per-invocation authorization is not configured for this bound tool; the tool was not called";
                 }
-                if (!(trustedActor instanceof String actorId) || actorId.isBlank()) {
+                if (trustedActor == null || trustedActor.isBlank()) {
                     return "Error: trusted run actor identity is missing; the tool was not called";
                 }
                 AgentToolBinding b = binding.get();
                 authorized = invocationAuthorizer.authorize(new AgentToolInvocationAuthorizer.Request(
                         tenant, projectId, spec.id(), t.name(), b.connectorType(), b.operationId(),
                         b.operationVersion(), b.connectionRef(), c.args, false,
-                        (String) trustedActor));
+                        trustedActor));
                 if (oauthProvider.isPresent() && !oauthProvider.get().equals(authorized.provider())) {
                     return "Error: the authorized connection provider does not match the connector; the tool was not called";
                 }

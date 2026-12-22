@@ -156,9 +156,11 @@ class OperationConnectorContractTest {
         assertThrows(AssertionError.class, () -> OperationConnectorContract.assertPinnedDispatch(
                 connector, "read", "2.0.0", Map.of(), Map.of(), "GET", "/items/42",
                 connector::requestCount, connector::lastRequest));
-        assertThrows(IllegalArgumentException.class, () -> OperationConnectorContract.assertPinnedDispatch(
-                connector, "read", "1.0.0", Map.of(), Map.of(), 0, "GET", "/items/42",
-                connector::requestCount, connector::lastRequest));
+        var invalidDelta = assertThrows(IllegalArgumentException.class,
+                () -> OperationConnectorContract.assertPinnedDispatch(
+                        connector, "read", "1.0.0", Map.of(), Map.of(), 0, "GET", "/items/42",
+                        connector::requestCount, connector::lastRequest));
+        assertEquals("expectedRequestDelta must be positive", invalidDelta.getMessage());
         assertThrows(IllegalArgumentException.class, () -> OperationConnectorContract.assertPinnedDispatch(
                 connector, "read", "1.0.0", Map.of(), Map.of(), "GET", "/items/42", connector::requestCount, null));
         assertEquals(0, connector.requestCount());
