@@ -1,7 +1,10 @@
 package tech.kayys.wayang.publish;
 
 import static org.junit.jupiter.api.Assertions.*;
-import java.io.ByteArrayInputStream;\nimport java.io.ByteArrayOutputStream;\nimport java.io.IOException;\nimport java.nio.charset.StandardCharsets;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.KeyPair;
@@ -70,7 +73,8 @@ class ReleaseOfflinePackageAssemblerTest {
         assertTrue(failure.getMessage().contains("changed during archive assembly"));
         assertArrayEquals(changed, archived.toByteArray());
     }
-\n    private static String signedManifest(ReleaseArtifactResolver.VerifiedLock lock, KeyPair signer) throws Exception {
+
+    private static String signedManifest(ReleaseArtifactResolver.VerifiedLock lock, KeyPair signer) throws Exception {
         List<Map<String, Object>> entries = new ArrayList<>();
         for (var artifact : lock.artifacts()) {
             var c = artifact.coordinate();
