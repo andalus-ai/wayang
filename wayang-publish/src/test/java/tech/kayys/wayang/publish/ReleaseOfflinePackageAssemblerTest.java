@@ -1,6 +1,9 @@
 package tech.kayys.wayang.publish;
 
 import static org.junit.jupiter.api.Assertions.*;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -55,6 +58,20 @@ class ReleaseOfflinePackageAssemblerTest {
         assertThrows(IllegalArgumentException.class, () -> ReleaseOfflinePackageAssembler.assemble(
                 ReleaseArtifactLockfile.create(List.of("wayang.bpmn.control-flow"), "1.2.3", false).json(),
                 manifest, signer.getPublic(), Map.of(), temp.resolve("incomplete.zip")));
+    }
+
+
+    @Test void rejectsArtifactBytesChangedAfterPreflightDuringArchiveCopy() throws Exception {
+        byte[] changed = "tampered-after-preflight".getBytes(StandardCharsets.UTF_8);
+        ByteArrayOutputStream archived = new ByteArrayOutputStream();
+
+        IOException failure = assertThrows(IOException.class, () ->
+                ReleaseOfflinePackageAssembler.copyVerified(
+                        new ByteArrayInputStream(changed), archived,
+                        sha("original-verified-content"), "repository/example/artifact/1.0/artifact-1.0.jar"));
+
+        assertTrue(failure.getMessage().contains("changed during archive assembly"));
+        assertArrayEquals(changed, archived.toByteArray());
     }
 
     private static String signedManifest(ReleaseArtifactResolver.VerifiedLock lock, KeyPair signer) throws Exception {
