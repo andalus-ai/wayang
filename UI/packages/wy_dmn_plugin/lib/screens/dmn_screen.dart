@@ -64,9 +64,13 @@ class DmnScreen extends ConsumerWidget {
                         final current =
                             activeId ??
                             (tables.isNotEmpty ? tables.first.id : null);
-                        if (v == null || v == current) return;
-                        if (current != null &&
-                            ref.read(dmnControllerProvider(current)).dirty) {
+                        if (v == null || v == current || current == null) {
+                          return;
+                        }
+                        final actions = ref.read(dmnTableActionsProvider);
+                        final requestRevision =
+                            actions.beginSelectionRequest();
+                        if (ref.read(dmnControllerProvider(current)).dirty) {
                           final name =
                               ref
                                   .read(dmnControllerProvider(current))
@@ -84,8 +88,11 @@ class DmnScreen extends ConsumerWidget {
                           }
                         }
                         if (!context.mounted) return;
-                        ref.read(activeDecisionTableIdProvider.notifier).state =
-                            v;
+                        actions.completeSelectionRequest(
+                          requestRevision: requestRevision,
+                          expectedCurrentId: current,
+                          targetId: v,
+                        );
                       },
                     ),
                     PopupMenuButton<String>(

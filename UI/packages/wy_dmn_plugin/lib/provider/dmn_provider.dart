@@ -33,6 +33,25 @@ class DmnTableActions {
 
   final Ref ref;
 
+  int _selectionRequestRevision = 0;
+
+  /// Starts a table-switch intent before any asynchronous dirty-editor prompt.
+  int beginSelectionRequest() => ++_selectionRequestRevision;
+
+  /// Applies a table switch only while this request is still the latest intent
+  /// and the table from which it started is still selected.
+  bool completeSelectionRequest({
+    required int requestRevision,
+    required String expectedCurrentId,
+    required String targetId,
+  }) {
+    if (requestRevision != _selectionRequestRevision) return false;
+    final activeId = ref.read(activeDecisionTableIdProvider);
+    if ((activeId ?? expectedCurrentId) != expectedCurrentId) return false;
+    ref.read(activeDecisionTableIdProvider.notifier).state = targetId;
+    return true;
+  }
+
   Future<void> createNew(String name) async {
     final activeIdBeforeRequest = ref.read(activeDecisionTableIdProvider);
     final created = await ref.read(dmnCatalogPortProvider).createTable(name);
