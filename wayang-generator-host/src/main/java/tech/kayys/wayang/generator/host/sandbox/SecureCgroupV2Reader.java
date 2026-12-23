@@ -100,7 +100,7 @@ public final class SecureCgroupV2Reader {
         for (Path component : absoluteOrRelative) {
             String name = component.toString();
             if (name.isEmpty() || ".".equals(name) || "..".equals(name)
-                    || name.indexOf('/') >= 0 || name.indexOf('\\\\') >= 0) {
+                    || name.indexOf('/') >= 0 || name.indexOf('\\') >= 0) {
                 throw new IllegalArgumentException("Unsafe cgroup path component");
             }
             Path child = Path.of(name);
