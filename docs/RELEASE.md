@@ -44,7 +44,9 @@ src/main/resources/wayang/bundle.json   the workflows; do not edit, release agai
 src/main/resources/wayang/component-lock.json  exact component IDs, versions, dependency closure and profile
 src/main/resources/wayang/release.json  target, bundle hash, processes, components, connectors and component-lock digest
 Dockerfile, .dockerignore, .gitignore, .env.example, README.md
-deploy/kubernetes.yaml               SERVICE only: Secret, Deployment (probes, non-root, read-only fs), Service
+deploy/kubernetes.yaml               SERVICE and GAMELAN (not STANDALONE): Secret, Deployment, Service (GAMELAN with the embedded engine adds the data volume claim). The pod: non-root,
+                                     seccomp RuntimeDefault, all capabilities dropped, read-only root filesystem, no service-account token, startup/readiness/liveness
+                                     probes, a 5 s preStop sleep and a 40 s grace period that fit the drain, resource requests and a memory limit
 ```
 
 ## Running a release

@@ -22,9 +22,12 @@ spec:
     metadata:
       labels: { app: gold-release }
     spec:
+      terminationGracePeriodSeconds: 40  # preStop 5s + drain (WAYANG_SHUTDOWN_GRACE_SECONDS, default 20) + margin
+      automountServiceAccountToken: false  # the release does not call the Kubernetes API
       securityContext:
         runAsNonRoot: true
         runAsUser: 10001
+        seccompProfile: { type: RuntimeDefault }
       containers:
         - name: app
           image: gold-release:1.2.3
@@ -32,6 +35,13 @@ spec:
             - containerPort: 9090
           envFrom:
             - secretRef: { name: gold-release }
+          lifecycle:
+            preStop:
+              sleep: { seconds: 5 }    # let the Service stop routing before the drain starts (Kubernetes 1.30+)
+          startupProbe:
+            httpGet: { path: /healthz, port: 9090 }
+            periodSeconds: 5
+            failureThreshold: 30
           readinessProbe:
             httpGet: { path: /readyz, port: 9090 }
           livenessProbe:
@@ -42,6 +52,7 @@ spec:
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
           volumeMounts:
             - { name: tmp, mountPath: /tmp }
       volumes:

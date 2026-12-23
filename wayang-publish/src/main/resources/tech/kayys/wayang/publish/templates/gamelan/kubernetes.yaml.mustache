@@ -24,9 +24,12 @@ spec:
     metadata:
       labels: { app: {{artifactId}} }
     spec:
+      terminationGracePeriodSeconds: 40  # preStop 5s + drain (WAYANG_SHUTDOWN_GRACE_SECONDS, default 20) + margin
+      automountServiceAccountToken: false  # the release does not call the Kubernetes API
       securityContext:
         runAsNonRoot: true
         runAsUser: 10001
+        seccompProfile: { type: RuntimeDefault }
       containers:
         - name: app
           image: {{artifactId}}:{{version}}
@@ -34,6 +37,13 @@ spec:
             - containerPort: {{port}}
           envFrom:
             - secretRef: { name: {{artifactId}} }
+          lifecycle:
+            preStop:
+              sleep: { seconds: 5 }    # let the Service stop routing before the drain starts (Kubernetes 1.30+)
+          startupProbe:
+            httpGet: { path: /healthz, port: {{port}} }
+            periodSeconds: 5
+            failureThreshold: 30
           readinessProbe:
             httpGet: { path: /readyz, port: {{port}} }
           livenessProbe:
@@ -44,6 +54,7 @@ spec:
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
           volumeMounts:
             - { name: tmp, mountPath: /tmp }
       volumes:
