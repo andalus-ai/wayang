@@ -21,7 +21,7 @@ class CgroupV2ProcfsReaderTest {
         assertThrows(IllegalArgumentException.class,
                 () -> CgroupV2ProcfsReader.parseStartTimeTicks(statRecord("worker", -1)));
         assertThrows(IllegalArgumentException.class,
-                () -> CgroupV2ProcfsReader.parseStartTimeTicks(statRecord("worker", Long.MAX_VALUE) + "x"));
+                () -> CgroupV2ProcfsReader.parseStartTimeTicks(statRecord("worker", "9223372036854775808")));
     }
 
     @Test
@@ -42,6 +42,10 @@ class CgroupV2ProcfsReaderTest {
     }
 
     private static String statRecord(String command, long startTime) {
+        return statRecord(command, Long.toString(startTime));
+    }
+
+    private static String statRecord(String command, String startTime) {
         StringBuilder fields = new StringBuilder("123 (").append(command).append(") S");
         // Fields 4 through 21 (18 values) precede field 22, starttime.
         for (int i = 0; i < 18; i++) fields.append(" 1");
