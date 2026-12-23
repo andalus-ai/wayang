@@ -25,7 +25,7 @@ Widget releaseApp(WayangRepository repository, {ReleaseArchiveSaver? saveArchive
         ),
         repositoryProvider.overrideWith((ref) => repository),
       ],
-      child: const MaterialApp(
+      child: MaterialApp(
         home: Scaffold(body: ReleaseScreen(saveArchive: saveArchive)),
       ),
     );
