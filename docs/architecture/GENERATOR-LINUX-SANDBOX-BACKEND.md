@@ -105,3 +105,16 @@ CgroupV2PathResolver adds a pure parser and lexical mapper for the two procfs re
 **Security boundary:** handle-relative traversal prevents symlink traversal through the checked directory components and avoids reopening a resolved absolute path. It does not authenticate the procfs records, prove that the opened mount is the mount ID selected by mountinfo, bind the target PID to the exact Podman container, establish cgroup delegation, or prove effective kernel enforcement. The reader cannot make values atomic against privileged host reconfiguration. It must not be treated as a complete race-free host inspector and does not create `RuntimeObservation` or `IsolationAttestation`. Provider execution remains disabled.
 
 **Not implemented by H3F3:** trusted procfs acquisition, container/PID identity binding and PID-reuse protection, mount-ID and namespace verification, effective CPU/memory/PID/FD/storage evidence integration, and a concrete Podman launcher/session. These remain explicit enablement gates.
+
+## WPF-004H3F4 — bounded procfs process-identity snapshot
+
+`CgroupV2ProcfsReader` adds a Linux host-side snapshot primitive for the next cgroup inspector stage:
+
+- Opens `/proc` and the numeric process directory as `SecureDirectoryStream` handles, refusing providers without secure relative directory operations.
+- Reads only the allowlisted `stat`, `cgroup` and `mountinfo` entries relative to the opened process directory, using `NOFOLLOW_LINKS` and independent byte limits.
+- Samples `/proc/<pid>/stat` before and after collecting metadata and compares the kernel start-time tick field. If the PID exits and is reused during collection, the snapshot is rejected.
+- Parses the stat command field using its final closing parenthesis because the command name may contain spaces and closing parentheses.
+- Returns immutable PID, start-time, cgroup and mountinfo values. The snapshot is input to the existing lexical resolver and secure cgroup reader; it does not itself create resource evidence.
+
+**Trust boundary:** a stable PID/start-time pair prevents accidental PID-reuse mixing within this read operation; it does not prove that the PID belongs to the inspected Podman container, authenticate a compromised host, or prove cgroup controls are effective. The future adapter must compare the PID with the runtime-inspected container PID, bind the process identity to the exact container/cgroup relationship, and preserve the snapshot's start-time identity through evidence collection. No fallback to path-based procfs reads is permitted. Provider execution remains disabled.
+
