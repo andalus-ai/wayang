@@ -24,6 +24,7 @@ spec:
         prometheus.io/scrape: "false"   # /metrics needs the API key: scrape it with a bearer-token ServiceMonitor
     spec:
       terminationGracePeriodSeconds: 40  # preStop 5s + drain (WAYANG_SHUTDOWN_GRACE_SECONDS, default 20) + margin
+      automountServiceAccountToken: false  # the release does not call the Kubernetes API
       securityContext:
         runAsNonRoot: true
         runAsUser: 10001

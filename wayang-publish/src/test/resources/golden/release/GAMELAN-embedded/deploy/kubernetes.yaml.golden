@@ -32,6 +32,8 @@ spec:
     metadata:
       labels: { app: gold-release }
     spec:
+      terminationGracePeriodSeconds: 40  # preStop 5s + drain (WAYANG_SHUTDOWN_GRACE_SECONDS, default 20) + margin
+      automountServiceAccountToken: false  # the release does not call the Kubernetes API
       containers:
         - name: app
           image: gold-release:1.2.3
@@ -39,6 +41,9 @@ spec:
             - containerPort: 9090
           envFrom:
             - secretRef: { name: gold-release }
+          lifecycle:
+            preStop:
+              sleep: { seconds: 5 }    # let the Service stop routing before the drain starts (Kubernetes 1.30+)
           # JDK 25 + Quarkus + the Gamelan engine + deploying the workflows take a while on a small node: give the start up to 5 minutes before liveness applies
           startupProbe:
             httpGet: { path: /healthz, port: 9090 }
@@ -54,6 +59,7 @@ spec:
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
           volumeMounts:
             - { name: tmp, mountPath: /tmp }
             - { name: data, mountPath: /data }
@@ -61,6 +67,7 @@ spec:
         runAsNonRoot: true
         runAsUser: 10001
         fsGroup: 10001
+        seccompProfile: { type: RuntimeDefault }
       volumes:
         - { name: tmp, emptyDir: {} }
         - name: data
