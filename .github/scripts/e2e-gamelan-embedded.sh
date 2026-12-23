@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # End to end: a generated GAMELAN release with the EMBEDDED engine, ONE process (docs/architecture/DEPLOYMENT-MODES.md, the `standalone` profile).
-# Does it come up, does a run reach its user task, and does that run survive kill -9 and a restart on the same data directory?
+# Does it come up, does a run reach its user task, and does that run survive kill -9 and a restart on the same data directory
+# (and, at the end, a stop, archive, wipe and restore: the backup of docs/RUNBOOK-STANDALONE.md)?
 # usage: [WAIT_MODE=redispatch|native] e2e-gamelan-embedded.sh <generated release project dir (built)>
 set -uo pipefail
 REL_APP="$(cd "${1:?release project}" && pwd)/target/quarkus-app"
@@ -222,4 +223,54 @@ grep -qF "$APIKEY" "$WORK/release.log" && fail "the API key appears in the relea
 echo "$M$OA" | grep -qF "$APIKEY" && fail "the API key appears in /metrics or the OpenAPI document"
 echo "  OK: the API key is not in the log, the metrics or the OpenAPI document"
 kill -TERM "$RPID" 2>/dev/null; for _ in $(seq 1 40); do kill -0 "$RPID" 2>/dev/null || break; sleep 1; done; RPID=""
-echo "RESULT: one process; the run survived kill -9 and completed; OpenAPI, metrics, JSON logs and graceful shutdown behave as docs/RELEASE.md says"
+# ---- operations: the backup and restore of docs/RUNBOOK-STANDALONE.md. Stop with SIGTERM, archive the data directory (it holds the state directory),
+# restore it, start: a run that was waiting must come back with the same ticket and finish. A start on an empty directory is the control: it must know nothing.
+echo "== backup: a waiting run survives stop, archive, wipe, restore, start"
+start_release || fail "the release did not start for the backup check"
+ready 90 || fail "not ready for the backup check"
+out=$(curl -s -w '\n%{http_code}' "${AUTH[@]}" -X POST "http://127.0.0.1:$RPORT/v1/processes/report/runs" -H 'content-type: application/json' -d '{}'); code=${out##*$'\n'}; body=${out%$'\n'*}
+case "$code" in 2*) ;; *) fail "the backup check could not start a run (HTTP $code)";; esac
+RUN2=$(echo "$body" | jget id); [ -n "$RUN2" ] || RUN2=$(echo "$body" | jget runId)
+for _ in $(seq 1 30); do
+  st=$(curl -s "${AUTH[@]}" "http://127.0.0.1:$RPORT/v1/runs/$RUN2"); s=$(echo "$st" | jget status)
+  [ "$s" = WAITING ] || [ "$s" = waiting ] && break; sleep 1
+done
+case "$s" in WAITING|waiting) ;; *) fail "the run of the backup check did not reach its user task (status: $s)";; esac
+TOKEN2=$(echo "$st" | python3 -c 'import sys,json
+d=json.load(sys.stdin); w=d.get("waiting") or []
+print(w[0].get("token","") if w and isinstance(w[0],dict) else "")' 2>/dev/null)
+[ -n "$TOKEN2" ] || fail "the run of the backup check has no ticket"
+kill -TERM "$RPID" 2>/dev/null; for _ in $(seq 1 40); do kill -0 "$RPID" 2>/dev/null || break; sleep 1; done
+kill -0 "$RPID" 2>/dev/null && fail "SIGTERM did not stop the release for the backup"
+RPID=""
+tar -C "$WORK" -cf "$WORK/backup.tar" data || fail "could not archive the data directory"
+LIST=$(tar -tf "$WORK/backup.tar"); [ -n "$LIST" ] || fail "the archive is empty"
+echo "  OBSERVED: archived $(du -k "$WORK/backup.tar" | cut -f1) KiB; files: $(echo "$LIST" | grep -c -v '/$')"
+grep -q 'data/state/waits.json' <<<"$LIST" || fail "the archive has no data/state/waits.json (the tickets)"
+rm -rf "$DATA"; mkdir -p "$DATA"
+start_release || fail "the release did not start on an empty data directory"
+ready 90 || fail "not ready on an empty data directory"
+c=$(curl -s -o /dev/null -w '%{http_code}' "${AUTH[@]}" "http://127.0.0.1:$RPORT/v1/runs/$RUN2")
+echo "  CONTROL: an empty data directory answers HTTP $c for the run (it must not be a 2xx)"
+case "$c" in 2*) fail "the control is broken: a release on an empty data directory knows the run";; esac
+kill -TERM "$RPID" 2>/dev/null; for _ in $(seq 1 40); do kill -0 "$RPID" 2>/dev/null || break; sleep 1; done; RPID=""
+rm -rf "$DATA"
+tar -C "$WORK" -xf "$WORK/backup.tar" || fail "could not restore the archive"
+start_release || fail "the release did not start on the restored data directory"
+ready 90 || fail "not ready on the restored data directory"
+s=$(curl -s "${AUTH[@]}" "http://127.0.0.1:$RPORT/v1/runs/$RUN2" | jget status)
+echo "  OBSERVED: the run after the restore: $s"
+case "$s" in WAITING|waiting|RUNNING|running) ;; *) fail "the restored data directory does not hold the run (status: $s)";; esac
+T2=$SECONDS
+while :; do
+  out=$(curl -s -D "$WORK/complete2.hdr" -w '\n%{http_code}' "${AUTH[@]}" -X POST "http://127.0.0.1:$RPORT/v1/tasks/$TOKEN2/complete" -H 'content-type: application/json' -d '{}'); code=${out##*$'\n'}
+  case "$code" in 2*) break;; 409) ;; *) fail "completing the restored ticket answered HTTP $code (expected 200, or 409 while its node is restored)";; esac
+  [ $((SECONDS - T2)) -ge "${RECOVERY_WAIT:-150}" ] && fail "the restored ticket was still refused (409) after ${RECOVERY_WAIT:-150}s"
+  sleep 2
+done
+for _ in $(seq 1 30); do s=$(curl -s "${AUTH[@]}" "http://127.0.0.1:$RPORT/v1/runs/$RUN2" | jget status); case "$s" in COMPLETED|completed|DONE) break;; esac; sleep 1; done
+echo "  OBSERVED: the restored run, completed with its original ticket after $((SECONDS - T2))s: $s"
+case "$s" in COMPLETED|completed|DONE) ;; *) fail "the restored run did not complete (status: $s)";; esac
+echo "  OK: backup and restore keep a waiting run and its ticket"
+kill -TERM "$RPID" 2>/dev/null; for _ in $(seq 1 40); do kill -0 "$RPID" 2>/dev/null || break; sleep 1; done; RPID=""
+echo "RESULT: one process; the run survived kill -9 and completed; OpenAPI, metrics, JSON logs and graceful shutdown behave as docs/RELEASE.md says; a stop, archive and restore keeps a waiting run and its ticket (docs/RUNBOOK-STANDALONE.md)"
