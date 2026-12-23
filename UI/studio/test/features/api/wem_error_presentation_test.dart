@@ -51,7 +51,7 @@ void main() {
         422,
         'VALIDATION_FAILED',
         'Invalid workflow',
-        details: ['Node name is required'],
+        ['Node name is required'],
       );
 
       final presentation = WemErrorPresentation.fromException(error);
