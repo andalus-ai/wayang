@@ -1304,6 +1304,7 @@ This closes the gap between the artifact's canonical-byte contract and runtime a
 **Status: implementation and regression tests authored; Maven and CI verification pending.**
 
 - Reject multiple compiled routes claiming the same logical `direct` source endpoint. This avoids relying on implicit Camel Direct multi-consumer behavior.
+- Reject cycles in the integration-wide endpoint-to-route dispatch topology; per-route acyclicity alone does not prevent recursive re-entry across routes.
 - Make route cleanup idempotent when a route is already absent.
 - Permit undeploy retries after partial route removal; remaining routes are still cleaned up and the deployment reaches STOPPED only after all owned routes are absent.
 - Apply the same safe-if-absent cleanup helper to deployment rollback.

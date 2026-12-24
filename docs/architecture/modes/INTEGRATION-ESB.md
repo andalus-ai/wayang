@@ -191,6 +191,6 @@ Focused tests now cover endpoint-name opacity and separation across every identi
 
 ## 12. Camel runtime lifecycle hardening
 
-The initial adapter enforces one route consumer per logical `direct` source endpoint because Camel Direct does not provide a general multi-consumer fan-out contract by default. Multiple routes claiming the same source endpoint are rejected during compilation.
+The initial adapter enforces one route consumer per logical `direct` source endpoint because Camel Direct does not provide a general multi-consumer fan-out contract by default. Multiple routes claiming the same source endpoint are rejected during compilation. It also rejects cycles across route-to-endpoint dispatch topology: individually acyclic route graphs can still recurse indefinitely when a route sends to an endpoint consumed by another route that eventually sends back to the first endpoint.
 
 Undeployment and deployment rollback treat an already-absent route as successfully cleaned up. This makes a retry after partial route removal safe while preserving failure reporting if a route remains present and cannot be removed. These lifecycle rules are covered by focused tests; they do not provide process-crash recovery or durable deployment state.
