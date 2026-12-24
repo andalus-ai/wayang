@@ -115,6 +115,20 @@ The independent `andalus-ai/wayang-console` repository owns the central manageme
 
 Wayang Runtime owns its local Management Agent implementation and protocol client. The agent may be embedded, a separate process, or a sidecar. It must not become a second workflow engine.
 
+## 4A. Apache Camel integration-engine migration
+
+Decision: Apache Camel is the primary EIP/protocol execution engine. Wayang owns the canonical integration definition, visual authoring, validation, governance, packaging and deployment lifecycle; Camel owns route execution, EIP primitives and supported protocol components. Gamelan remains responsible for durable business workflows, not ordinary message routing.
+
+- [x] Select Apache Camel as the integration-engine direction.
+- [x] Introduce wayang-integration-spi as the engine-neutral runtime/provider boundary.
+- [ ] Define and version canonical Integration IR and route validation.
+- [ ] Implement Camel Core runtime adapter and route compiler.
+- [ ] Verify Camel Quarkus compatibility with Quarkus 4.0.2 before adding a Quarkus adapter.
+- [ ] Migrate connectors and EIP patterns behind parity tests; retain the existing engine until parity is demonstrated.
+- [ ] Add broker-backed recovery, delivery and operational tests.
+
+See docs/decisions/ADR-APACHE-CAMEL-INTEGRATION-ENGINE.md and the Integration / ESB architecture.
+
 ## 5. Extensible component and plugin architecture
 
 ### 5.1 Terminology

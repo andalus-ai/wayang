@@ -1,12 +1,12 @@
 # Integration / ESB Mode Architecture
 
-> Target architecture for Integration / ESB. The selected integration engine and its exact EIP coverage remain subject to dependency and conformance decisions.
+> Target architecture for Integration / ESB. Apache Camel is the selected primary EIP execution engine. Adapter implementation and Quarkus 4 compatibility remain staged and must be verified.
 
 ## 1. Goals and boundaries
 
 The mode models enterprise connectivity: endpoints, routes, processors, transformations, routing, messaging, error channels and operational policies. It should feel like an integration product, not an agent canvas with a different palette.
 
-Wayang owns route authoring, schemas, validation, capability packs, packaging and deployment contracts. A mature integration engine/component ecosystem (Apache Camel is a candidate/reference) should own protocol and EIP execution where appropriate. Do not reimplement every transport and EIP primitive in Wayang core.
+Wayang owns route authoring, schemas, validation, capability packs, packaging and deployment contracts. Apache Camel owns protocol and EIP execution where appropriate. Wayang must not reimplement Camel's routing engine or duplicate its connector ecosystem. Camel types stay inside the Camel adapter; Wayang domain contracts remain engine-neutral.
 
 ## 2. Logical architecture
 
@@ -150,3 +150,10 @@ Scale consumers by partitions or source concurrency and destinations by independ
 For distributed deployments, register runtime capabilities and connector availability in discovery. Use partition/lease ownership or the broker's consumer-group protocol rather than assigning the same partition to multiple active consumers. Rebalance gracefully: stop intake, finish/commit safe work, release ownership, then start replacement consumers. Store offsets/checkpoints durably and test broker, database and destination outage recovery.
 
 A route may be deployed as a dedicated minimal integration runtime. Avoid loading agent/BPMN engines unless the artifact requires them.
+
+
+## 8. Selected engine and migration boundary
+
+Apache Camel is the primary integration execution engine. wayang-integration-spi defines the runtime-neutral deployment boundary; wayang-integration-camel will implement it. The canonical Wayang Integration IR is compiled into Camel routes by the adapter. Do not expose CamelContext, Exchange, RouteBuilder, endpoint URI strings or Camel model classes from the SPI or canonical definition model.
+
+The existing wayang-integration executor remains available during migration. It must not be removed until existing supported route semantics have parity tests against the Camel adapter. A Camel Quarkus adapter is gated on an officially supported Camel Quarkus release compatible with Quarkus 4.0.2. Definitions contain secret references, never credential values. Runtime compilation uses an allowlisted component catalog and validated endpoint configuration; arbitrary user-supplied Camel DSL and unrestricted endpoint URIs are prohibited.
