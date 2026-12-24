@@ -91,6 +91,7 @@
                 <module>wayang-adapter-worker-process</module>
             </modules>
         </profile>
+
         <profile>
             <id>github-packages</id>
             <distributionManagement>
@@ -120,7 +121,9 @@
                         <groupId>org.apache.maven.plugins</groupId>
                         <artifactId>maven-javadoc-plugin</artifactId>
                         <version>3.11.2</version>
-                        <configuration><doclint>none</doclint></configuration>
+                        <configuration>
+                            <doclint>none</doclint>
+                        </configuration>
                         <executions>
                             <execution>
                                 <id>attach-javadocs</id>
