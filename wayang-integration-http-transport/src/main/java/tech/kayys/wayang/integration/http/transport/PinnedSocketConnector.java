@@ -74,10 +74,15 @@ public final class PinnedSocketConnector {
 
     private Socket secure(Socket connected, String hostname, int port, int readMillis) throws IOException {
         SSLSocket tls = (SSLSocket) sslSocketFactory.createSocket(connected, hostname, port, true);
-        tls.setSoTimeout(readMillis);
-        tls.setSSLParameters(TlsParameters.forHostname(tls.getSSLParameters(), hostname));
-        tls.startHandshake();
-        return tls;
+        try {
+            tls.setSoTimeout(readMillis);
+            tls.setSSLParameters(TlsParameters.forHostname(tls.getSSLParameters(), hostname));
+            tls.startHandshake();
+            return tls;
+        } catch (IOException | RuntimeException exception) {
+            try { tls.close(); } catch (IOException closeFailure) { exception.addSuppressed(closeFailure); }
+            throw exception;
+        }
     }
 
     private void requireFresh(ValidatedDestination destination) throws IOException {
