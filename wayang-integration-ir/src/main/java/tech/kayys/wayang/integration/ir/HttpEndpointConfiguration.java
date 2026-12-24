@@ -44,7 +44,8 @@ public record HttpEndpointConfiguration(
             if (segment.equals(".") || segment.equals("..")) {
                 throw new IllegalArgumentException("relativePath must not contain traversal segments");
             }
-            if (segment.startsWith("{") != segment.endsWith("}")) {
+            if ((segment.contains("{") || segment.contains("}"))
+                    && !(segment.startsWith("{") && segment.endsWith("}"))) {
                 throw new IllegalArgumentException("Path placeholders must use complete {name} segments");
             }
             if (segment.startsWith("{") && (segment.length() < 3
