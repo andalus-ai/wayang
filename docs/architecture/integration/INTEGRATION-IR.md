@@ -1,15 +1,38 @@
 # Canonical Integration Intermediate Representation
 
-**Status:** Initial Java model and graph validator authored; Maven execution and CI verification are pending.
+**Status:** Typed model, graph validator, schema v1, and deterministic serializer authored. Maven execution and CI verification are pending.
 
-Wayang owns a versioned engine-neutral Integration IR shared by Studio, validation, packaging, and execution adapters. Apache Camel is the selected EIP runtime; a future Camel adapter compiles this IR into Camel routes. Camel implementation classes and syntax are not part of the model.
+## Ownership
+Wayang owns the versioned, engine-neutral Integration IR shared by Studio, validation, packaging, and execution adapters. Apache Camel is the selected EIP runtime; the future Camel adapter compiles the IR into Camel routes. Camel implementation classes and syntax are not part of this contract.
 
-The initial model contains integration identity/schema version, logical endpoint component IDs and endpoint roles, non-secret properties and secret references, route graphs with logical EIP pattern IDs, directed transitions, governed condition identifiers, destination references, bounded retry/dead-letter policy, runtime allowlists, and stable validation issue codes.
+## Schema v1
+The JSON Schema is published with the `wayang-integration-ir` artifact at `schema/wayang-integration.schema-v1.json`. It defines integration identity, logical endpoints, endpoint roles, non-secret string properties, secret references, route graphs, logical EIP pattern IDs, directed transitions, bounded retry policy, and dead-letter policy. Unknown object fields are rejected.
 
-Cycles are allowed for loop patterns. Validation checks reachability from each route start; it does not assume every route is a DAG. Endpoint IDs, pattern IDs, and route IDs are validated for uniqueness and references are checked. Source/destination endpoint roles are enforced.
+The schema validates document shape and basic value constraints. It does not replace semantic validation: duplicate IDs, reference integrity, endpoint directions, runtime allowlists, and graph reachability are checked by `IntegrationDefinitionValidator`.
 
-Security: endpoint IDs and pattern IDs are logical identifiers, not Camel class names. Properties are not raw endpoint URIs. Secret material is represented only by SecretReference(provider,key). Conditions are identifiers, not executable source strings. Runtime adapters must reject unsupported options and capabilities.
+## Canonical JSON and digest
+`CanonicalIntegrationJson` defines the canonical representation for schema version 1:
+- Object fields use the serializer's explicit fixed order.
+- Keys inside property and secret-reference objects are sorted by Java String ordering.
+- Array order is preserved; route/node/edge order is not silently normalized.
+- Optional values are represented explicitly as JSON `null`.
+- Strings are escaped as JSON strings and encoded as UTF-8 for SHA-256.
+- `sha256(IntegrationDefinition)` hashes the exact canonical bytes and returns lowercase hexadecimal.
 
-Not yet defined: stable JSON schema, canonical JSON serializer, expression language, schema registry, transaction contract, Camel compiler, and runtime adapter. Existing EIP execution remains untouched until parity tests justify migration.
+The serializer is deliberately dependency-free and is not a general JSON parser. Schema versions other than 1 fail closed. A future schema version must define its own canonicalization contract and test vectors rather than silently changing v1 bytes.
 
-Focused JUnit tests are authored for valid/cyclic graphs, allowlist rejection, missing references, endpoint direction constraints, and unreachable nodes. No Maven build, test, or GitHub Actions result is claimed.
+## Security and compatibility
+- Endpoint component IDs and pattern IDs are logical identifiers, not Camel class names.
+- Endpoint properties are not arbitrary endpoint URI strings.
+- Secret material is represented only by `SecretReference(provider, key)`.
+- Conditions are identifiers for separately governed expression definitions, not executable source strings.
+- Runtime adapters must reject unknown component IDs, pattern IDs, and unsupported options.
+- The schema does not prove that a property is non-secret; the authoring and secret-scanning boundary must enforce that policy.
+
+## Migration and remaining gaps
+The existing EIP implementation remains untouched. A parity suite must compare supported existing route behavior with Camel adapter behavior before any legacy execution path is deprecated or removed.
+
+Not yet defined: governed expression language/schema, connector-specific endpoint option schemas, idempotency/ordering/concurrency/acknowledgement contracts, transaction semantics, schema registry, runtime compiler, and deployment topology. No end-to-end exactly-once guarantee is implied.
+
+## Verification
+Focused JUnit tests are authored for deterministic map ordering, escaping, null representation, schema-version rejection, and SHA-256 test vectors. Maven build/test and GitHub Actions verification are pending.

@@ -1,0 +1,72 @@
+package tech.kayys.wayang.integration.ir;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.Test;
+
+class CanonicalIntegrationJsonTest {
+    @Test
+    void serializesFieldsInStableOrderAndSortsObjectKeys() {
+        IntegrationDefinition first = definition(Map.of("zeta", "last", "alpha", "first"));
+        IntegrationDefinition second = definition(Map.of("alpha", "first", "zeta", "last"));
+
+        String canonical = CanonicalIntegrationJson.serialize(first);
+
+        assertEquals(canonical, CanonicalIntegrationJson.serialize(second));
+        assertTrue(canonical.indexOf("\"alpha\"") < canonical.indexOf("\"zeta\""));
+        assertTrue(canonical.startsWith("{\"schemaVersion\":1,\"integrationId\":\"orders\""));
+        assertEquals(CanonicalIntegrationJson.sha256(first),
+                CanonicalIntegrationJson.sha256(second));
+    }
+
+    @Test
+    void escapesJsonControlCharactersAndPreservesUnicode() {
+        IntegrationDefinition definition = definition(Map.of("message", "quote \" slash \\ line\n雪"));
+
+        String canonical = CanonicalIntegrationJson.serialize(definition);
+
+        assertTrue(canonical.contains("quote \\\" slash \\\\ line\\n雪"));
+    }
+
+    @Test
+    void emitsExplicitNullsForOptionalFields() {
+        String canonical = CanonicalIntegrationJson.serialize(definition(Map.of()));
+
+        assertTrue(canonical.contains("\"targetEndpointId\":null"));
+        assertTrue(canonical.contains("\"condition\":null"));
+        assertTrue(canonical.contains("\"deadLetterEndpointId\":null"));
+    }
+
+    @Test
+    void rejectsUnknownSchemaVersions() {
+        IntegrationDefinition unsupported = new IntegrationDefinition(2, "orders", "1.0.0",
+                List.of(), List.of());
+
+        assertThrows(IllegalArgumentException.class,
+                () -> CanonicalIntegrationJson.serialize(unsupported));
+    }
+
+    @Test
+    void sha256UsesUtf8AndLowercaseHex() {
+        assertEquals("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+                CanonicalIntegrationJson.sha256("abc"));
+    }
+
+    private static IntegrationDefinition definition(Map<String, String> properties) {
+        EndpointDefinition input = new EndpointDefinition("input", "http", EndpointRole.CONSUMER,
+                properties, Map.of("apiToken", new SecretReference("vault", "wayang/orders/api-token")));
+        EndpointDefinition output = new EndpointDefinition("output", "kafka", EndpointRole.PRODUCER,
+                Map.of(), Map.of());
+        RouteNode transform = new RouteNode("transform", "map", Map.of("expressionId", "normalize-order"), null);
+        RouteNode send = new RouteNode("send", "to", Map.of(), "output");
+        RouteDefinition route = new RouteDefinition("orders-route", "input", "transform",
+                List.of(transform, send), List.of(new RouteEdge("transform", "send", null)),
+                new ErrorPolicy(new RetryPolicy(3, 100, 1_000, 2.0d, true), null, true));
+        return new IntegrationDefinition(1, "orders", "1.0.0",
+                List.of(input, output), List.of(route));
+    }
+}
