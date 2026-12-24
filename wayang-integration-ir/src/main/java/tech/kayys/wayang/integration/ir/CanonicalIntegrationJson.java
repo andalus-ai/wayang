@@ -16,7 +16,7 @@ import java.util.TreeMap;
  * not a general-purpose JSON parser or serializer.</p>
  */
 public final class CanonicalIntegrationJson {
-    public static final int SUPPORTED_SCHEMA_VERSION = 2;
+    public static final int SUPPORTED_SCHEMA_VERSION = 3;
 
     private CanonicalIntegrationJson() {
     }
@@ -41,10 +41,18 @@ public final class CanonicalIntegrationJson {
             appendEndpoint(json, definition.endpoints().get(i), definition.schemaVersion());
         }
         json.append("],");
+        if (definition.schemaVersion() >= 3) {
+            field(json, "expressions").append('[');
+            for (int i = 0; i < definition.expressions().size(); i++) {
+                if (i > 0) json.append(',');
+                appendExpression(json, definition.expressions().get(i));
+            }
+            json.append("],");
+        }
         field(json, "routes").append('[');
         for (int i = 0; i < definition.routes().size(); i++) {
             if (i > 0) json.append(',');
-            appendRoute(json, definition.routes().get(i));
+            appendRoute(json, definition.routes().get(i), definition.schemaVersion());
         }
         return json.append("]}").toString();
     }
@@ -62,6 +70,19 @@ public final class CanonicalIntegrationJson {
         } catch (NoSuchAlgorithmException impossible) {
             throw new IllegalStateException("SHA-256 is required by the Java platform", impossible);
         }
+    }
+
+    private static void appendExpression(StringBuilder json, ExpressionDefinition expression) {
+        json.append('{');
+        field(json, "expressionId");
+        string(json, expression.expressionId()).append(',');
+        field(json, "kind");
+        string(json, expression.kind().name()).append(',');
+        field(json, "headerName");
+        string(json, expression.headerName()).append(',');
+        field(json, "expectedValue");
+        string(json, expression.expectedValue());
+        json.append('}');
     }
 
     private static void appendEndpoint(StringBuilder json, EndpointDefinition endpoint, int schemaVersion) {
@@ -116,7 +137,7 @@ public final class CanonicalIntegrationJson {
         json.append('}');
     }
 
-    private static void appendRoute(StringBuilder json, RouteDefinition route) {
+    private static void appendRoute(StringBuilder json, RouteDefinition route, int schemaVersion) {
         json.append('{');
         field(json, "routeId");
         string(json, route.routeId()).append(',');
@@ -152,6 +173,11 @@ public final class CanonicalIntegrationJson {
             string(json, edge.toNodeId()).append(',');
             field(json, "condition");
             nullableString(json, edge.condition());
+            if (schemaVersion >= 3) {
+                json.append(',');
+                field(json, "branchKind");
+                string(json, edge.branchKind().name());
+            }
             json.append('}');
         }
         json.append("],");
