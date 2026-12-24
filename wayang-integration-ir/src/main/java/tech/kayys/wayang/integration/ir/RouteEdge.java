@@ -17,7 +17,9 @@ public record RouteEdge(String fromNodeId, String toNodeId, String condition, Br
         if (condition != null && condition.isBlank()) {
             throw new IllegalArgumentException("condition must be null or non-blank");
         }
-        Objects.requireNonNull(branchKind, "branchKind");
+        branchKind = branchKind == null
+                ? (condition == null ? BranchKind.NORMAL : BranchKind.CONDITION)
+                : branchKind;
         if (branchKind == BranchKind.CONDITION && condition == null) {
             throw new IllegalArgumentException("Conditional edge requires an expressionId");
         }
