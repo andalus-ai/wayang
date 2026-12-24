@@ -6,7 +6,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:wayang_studio/features/api/api_client.dart';
 import 'package:wayang_studio/features/studio/wayang_repository.dart';
 import 'package:wayang_studio/features/secrets/models/secret_meta.dart';
-import 'package:wayang_studio/features/secrets/provider/secret_provider.dart';
 import 'package:wayang_studio/features/secrets/secrets_screen.dart';
 import 'package:wayang_studio/providers/repository_provider.dart';
 
