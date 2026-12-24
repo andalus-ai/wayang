@@ -1267,3 +1267,12 @@ Flutter analyzer/tests and GitHub Actions are not claimed as passing by this inc
 - Camel Quarkus remains excluded until compatibility with Quarkus 4.0.2 is verified.
 
 **Next:** execute the module and reactor Maven tests, resolve any API/build issues, then expand the compiler only alongside explicit semantics and parity tests for each new EIP/connector capability.
+
+
+## Generator Linux sandbox — mount identity verification
+
+The generator sandbox has separate merged increments for secure procfs process snapshots, Podman container/process cgroup-path binding, and mount-namespace identity. These checks are not equivalent to proving that the cgroup2 mount selected from procfs is the mount containing the directory actually opened for inspection.
+
+The required next security boundary is FD-backed mount identity: obtain the mount ID from the exact opened cgroup directory descriptor using Linux `statx(2)` with `AT_EMPTY_PATH` and `STATX_MNT_ID`, and keep inspection on that descriptor. The accepted design constraints and verification gates are recorded in [ADR: Linux cgroup mount identity must be verified from an opened file descriptor](decisions/ADR-GENERATOR-LINUX-FD-MOUNT-ID.md).
+
+**Status:** design contract documented; native implementation deferred. The repository currently targets Java 21, so the finalized Java Foreign Function & Memory API (Java 22+) is not available without a deliberate runtime-baseline change. No JNI/JNA/native helper has been selected. Path-based checks, file keys, and `getFileStore` are not substitutes. Provider execution remains disabled; no claim of effective cgroup resource enforcement is made.
