@@ -32,7 +32,7 @@ public record HttpEndpointConfiguration(
         }
         Objects.requireNonNull(method, "method");
         Objects.requireNonNull(relativePath, "relativePath");
-        if (relativePath.isBlank() || relativePath.startsWith("/") || relativePath.startsWith("//")
+        if (relativePath.isBlank() || relativePath.length() > 2048 || relativePath.startsWith("/") || relativePath.startsWith("//")
                 || relativePath.contains("\\") || relativePath.contains("?")
                 || relativePath.contains("#") || relativePath.contains("@")
                 || relativePath.contains(":") || relativePath.contains("\r")
