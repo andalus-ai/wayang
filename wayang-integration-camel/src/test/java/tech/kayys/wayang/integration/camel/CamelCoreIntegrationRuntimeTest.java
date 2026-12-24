@@ -61,6 +61,58 @@ class CamelCoreIntegrationRuntimeTest {
     }
 
     @Test
+    void keepsSameIntegrationDeploymentsIsolatedAcrossTenants() throws Exception {
+        try (CamelCoreIntegrationRuntime runtime =
+                     new CamelCoreIntegrationRuntime(RuntimeConfiguration.empty())) {
+            IntegrationDefinition definition = definition();
+            var tenantA = runtime.deploy(artifact(definition, "tenant-a")).toCompletableFuture().join();
+            var tenantB = runtime.deploy(artifact(definition, "tenant-b")).toCompletableFuture().join();
+
+            String sourceA = CamelRouteCompiler.endpointUri(
+                    "tenant-a", "orders", tenantA.deploymentId(), "in");
+            String targetA = CamelRouteCompiler.endpointUri(
+                    "tenant-a", "orders", tenantA.deploymentId(), "out");
+            String sourceB = CamelRouteCompiler.endpointUri(
+                    "tenant-b", "orders", tenantB.deploymentId(), "in");
+            String targetB = CamelRouteCompiler.endpointUri(
+                    "tenant-b", "orders", tenantB.deploymentId(), "out");
+
+            runtime.camelContext().addRoutes(new RouteBuilder() {
+                @Override
+                public void configure() {
+                    from(targetA).routeId("test-tenant-a-" + tenantA.deploymentId())
+                            .to("mock:tenant-a-target");
+                    from(targetB).routeId("test-tenant-b-" + tenantB.deploymentId())
+                            .to("mock:tenant-b-target");
+                }
+            });
+
+            MockEndpoint tenantATarget =
+                    runtime.camelContext().getEndpoint("mock:tenant-a-target", MockEndpoint.class);
+            MockEndpoint tenantBTarget =
+                    runtime.camelContext().getEndpoint("mock:tenant-b-target", MockEndpoint.class);
+            tenantATarget.expectedBodiesReceived("tenant-a-message");
+            tenantBTarget.expectedBodiesReceived("tenant-b-message");
+
+            ProducerTemplate producer = runtime.camelContext().createProducerTemplate();
+            try {
+                producer.sendBody(sourceA, "tenant-a-message");
+                producer.sendBody(sourceB, "tenant-b-message");
+                tenantATarget.assertIsSatisfied();
+                tenantBTarget.assertIsSatisfied();
+            } finally {
+                producer.stop();
+            }
+
+            runtime.undeploy(tenantA.deploymentId()).toCompletableFuture().join();
+            assertEquals(DeploymentStatus.STOPPED,
+                    runtime.status(tenantA.deploymentId()).orElseThrow());
+            assertEquals(DeploymentStatus.ACTIVE,
+                    runtime.status(tenantB.deploymentId()).orElseThrow());
+        }
+    }
+
+    @Test
     void undeployRecoversAfterPartialExternalRouteRemoval() throws Exception {
         try (CamelCoreIntegrationRuntime runtime =
                      new CamelCoreIntegrationRuntime(RuntimeConfiguration.empty())) {
@@ -163,8 +215,12 @@ class CamelCoreIntegrationRuntimeTest {
     }
 
     private static IntegrationArtifact artifact(IntegrationDefinition definition) {
+        return artifact(definition, "tenant-a");
+    }
+
+    private static IntegrationArtifact artifact(IntegrationDefinition definition, String tenantId) {
         String canonical = CanonicalIntegrationJson.serialize(definition);
-        return new IntegrationArtifact(definition.integrationId(), "tenant-a", definition.version(),
+        return new IntegrationArtifact(definition.integrationId(), tenantId, definition.version(),
                 definition.schemaVersion(), CanonicalIntegrationJson.sha256(canonical), canonical);
     }
 }
