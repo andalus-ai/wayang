@@ -117,3 +117,19 @@ The returned immutable snapshot contains the process PID/start-time identity and
 **Important namespace boundary:** `/proc/<pid>/mountinfo` describes the target process's mount namespace. Its mountpoint is not automatically a path in the host inspector's namespace. Do not feed this path to `SecureCgroupV2Reader` until the adapter independently proves the relevant mount namespace and mount identity. This increment does not prove that the target PID belongs to the requested Podman container; callers must use `PodmanContainerIdentityVerifier` before and after dependent inspection work.
 
 **Still open:** secure namespace identity comparison, mount-ID binding between procfs and the directory actually opened, process lifetime pinning beyond start-time revalidation, cgroup membership/control-file integration into one trusted transaction, effective kernel resource enforcement, and the concrete Podman launcher/session. Focused tests are authored; Maven and GitHub Actions are not claimed as passing. Provider execution remains disabled.
+
+
+## WPF-004H3F5 — exact Podman container/process cgroup binding
+
+`PodmanContainerProcessBinder` binds a procfs snapshot to a Podman inspect projection only when all of these agree:
+
+- The requested container identity and inspect document ID are the same full 64-character hexadecimal ID. Short IDs are not accepted.
+- The inspect result says the container is running and its positive host PID equals the procfs snapshot PID.
+- The caller supplies the `State.CgroupPath` value from that same inspect document. It must be absolute, normalized and exactly equal to the process's single unified cgroup-v2 path from `/proc/<pid>/cgroup`.
+- The process cgroup maps to exactly one cgroup2 mount using `CgroupV2PathResolver`.
+
+The resulting immutable `BoundProcess` carries container ID, PID, kernel start-time ticks, process cgroup path, resolved cgroup path and cgroup mount ID. `verifyStillBound` repeats the binding with fresh inspect/procfs snapshots and rejects any changed field, including PID reuse or cgroup movement. The caller must run that check after resource collection and discard all evidence on failure.
+
+**Deliberately conservative compatibility boundary:** this implementation does not infer Podman cgroup names such as `libpod-<id>.scope`, accept short-ID substrings, or guess how a cgroup namespace maps host and container paths. If `State.CgroupPath` is absent, relative, normalized differently, or differs from procfs, binding fails closed. This may reject otherwise valid rootless Podman deployments; support for additional layouts requires captured fixtures and an explicit, tested mapping rule—not a permissive fallback.
+
+**Trust boundary:** exact agreement is a consistency binding, not cryptographic authentication of the Podman daemon, host kernel or procfs. It does not pin the process with a pidfd, validate mount namespace identity, prove cgroup controls are effective, or create resource evidence. The adapter must keep the same `BoundProcess` through every resource read and revalidate before producing runtime evidence. Provider execution remains disabled.
