@@ -199,3 +199,10 @@ Undeployment and deployment rollback treat an already-absent route as successful
 ## 12. HTTP connector admission gate
 
 HTTP/HTTPS is not enabled by the current Camel adapter. The required typed endpoint contract, administrator-managed egress policy, connection-time DNS/IP enforcement, redirect denial, secret resolution, header restrictions, payload/time limits, and adversarial test matrix are specified in [ADR: Governed HTTP connector security boundary](../decisions/ADR-HTTP-CONNECTOR-SECURITY-BOUNDARY.md). The first proposed slice is an HTTP producer only. Do not add a raw URL or Camel endpoint URI to Integration IR. This ADR is a design contract; no HTTP model, policy SPI, resolver, dependency, or connector implementation is claimed.
+
+
+## 13. Typed HTTP endpoint contract (schema v2)
+
+The Integration IR now has a separate schema-v2 contract for a proposed HTTP producer. It carries an administrator-managed destination policy ID, closed method enum, relative path template, bounded timeouts/payload limits, and redirect denial. It does not carry a hostname, URL, arbitrary headers, credential material, or Camel URI. Schema v1 canonical bytes remain unchanged. See [Integration IR](../integration/INTEGRATION-IR.md) and [ADR: Governed HTTP connector security boundary](../decisions/ADR-HTTP-CONNECTOR-SECURITY-BOUNDARY.md).
+
+This model does not enable network access. The Camel adapter remains direct-only; the destination policy must still be enforced at connection time with DNS/IP validation and address pinning. Egress-policy and secret-provider SPIs, HTTP transport, and adversarial transport tests are not implemented by this milestone.
