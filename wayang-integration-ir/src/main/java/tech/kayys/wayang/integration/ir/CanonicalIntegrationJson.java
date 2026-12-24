@@ -9,14 +9,14 @@ import java.util.Objects;
 import java.util.TreeMap;
 
 /**
- * Deterministic JSON representation for Integration IR schema versions 1 and 2.
+ * Deterministic JSON representation for Integration IR schema versions 1, 2, and 3.
  *
  * <p>This deliberately has no JSON-library dependency: field order is explicit, map keys are
  * sorted by Java String order, and list order is preserved. This is a canonicalization contract,
  * not a general-purpose JSON parser or serializer.</p>
  */
 public final class CanonicalIntegrationJson {
-    public static final int SUPPORTED_SCHEMA_VERSION = 2;
+    public static final int SUPPORTED_SCHEMA_VERSION = 3;
 
     private CanonicalIntegrationJson() {
     }
@@ -44,9 +44,29 @@ public final class CanonicalIntegrationJson {
         field(json, "routes").append('[');
         for (int i = 0; i < definition.routes().size(); i++) {
             if (i > 0) json.append(',');
-            appendRoute(json, definition.routes().get(i));
+            appendRoute(json, definition.routes().get(i), definition.schemaVersion());
         }
-        return json.append("]}").toString();
+        json.append(']');
+        if (definition.schemaVersion() >= 3) {
+            json.append(',');
+            field(json, "conditionExpressions").append('[');
+            for (int i = 0; i < definition.conditionExpressions().size(); i++) {
+                if (i > 0) json.append(',');
+                ConditionExpression expression = definition.conditionExpressions().get(i);
+                json.append('{');
+                field(json, "expressionId");
+                string(json, expression.expressionId()).append(',');
+                field(json, "kind");
+                string(json, expression.kind().name()).append(',');
+                field(json, "headerName");
+                string(json, expression.headerName()).append(',');
+                field(json, "expectedValue");
+                string(json, expression.expectedValue());
+                json.append('}');
+            }
+            json.append(']');
+        }
+        return json.append('}').toString();
     }
 
     public static String sha256(IntegrationDefinition definition) {
@@ -116,7 +136,7 @@ public final class CanonicalIntegrationJson {
         json.append('}');
     }
 
-    private static void appendRoute(StringBuilder json, RouteDefinition route) {
+    private static void appendRoute(StringBuilder json, RouteDefinition route, int schemaVersion) {
         json.append('{');
         field(json, "routeId");
         string(json, route.routeId()).append(',');
@@ -152,6 +172,12 @@ public final class CanonicalIntegrationJson {
             string(json, edge.toNodeId()).append(',');
             field(json, "condition");
             nullableString(json, edge.condition());
+            if (schemaVersion >= 3) {
+                json.append(',');
+                field(json, "conditionExpressionId");
+                nullableString(json, edge.conditionExpressionId()).append(',');
+                field(json, "defaultBranch").append(edge.defaultBranch());
+            }
             json.append('}');
         }
         json.append("],");
