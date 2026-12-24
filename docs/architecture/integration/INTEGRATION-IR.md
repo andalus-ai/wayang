@@ -1,6 +1,6 @@
 # Canonical Integration Intermediate Representation
 
-**Status:** Typed model, graph validator, schema v1, and deterministic serializer authored. Maven execution and CI verification are pending.
+**Status:** Typed model, graph validator, schema v1-v3, and deterministic serializer authored. Maven execution and CI verification are pending.
 
 ## Ownership
 Wayang owns the versioned, engine-neutral Integration IR shared by Studio, validation, packaging, and execution adapters. Apache Camel is the selected EIP runtime; the future Camel adapter compiles the IR into Camel routes. Camel implementation classes and syntax are not part of this contract.
@@ -19,7 +19,7 @@ The schema validates document shape and basic value constraints. It does not rep
 - Strings are escaped as JSON strings and encoded as UTF-8 for SHA-256.
 - `sha256(IntegrationDefinition)` hashes the exact canonical bytes and returns lowercase hexadecimal.
 
-The serializer is deliberately dependency-free and is not a general JSON parser. Schema versions other than 1 fail closed. A future schema version must define its own canonicalization contract and test vectors rather than silently changing v1 bytes.
+The serializer is deliberately dependency-free and is not a general JSON parser. Each schema version has an explicit canonical shape; v1 and v2 bytes remain unchanged. Unsupported future versions fail closed.
 
 ## Security and compatibility
 - Endpoint component IDs and pattern IDs are logical identifiers, not Camel class names.
@@ -32,7 +32,7 @@ The serializer is deliberately dependency-free and is not a general JSON parser.
 ## Migration and remaining gaps
 The existing EIP implementation remains untouched. A parity suite must compare supported existing route behavior with Camel adapter behavior before any legacy execution path is deprecated or removed.
 
-Not yet defined: governed expression language/schema, connector-specific endpoint option schemas, idempotency/ordering/concurrency/acknowledgement contracts, transaction semantics, schema registry, runtime compiler, and deployment topology. No end-to-end exactly-once guarantee is implied.
+Still open: connector-specific endpoint option schemas, idempotency/ordering/concurrency/acknowledgement contracts, transaction semantics, schema registry, production runtime compiler, and deployment topology. Schema v3 defines only the initial typed HEADER_EQUALS condition contract; it does not enable CBR execution. No end-to-end exactly-once guarantee is implied.
 
 ## Verification
 Focused JUnit tests are authored for deterministic map ordering, escaping, null representation, schema-version rejection, and SHA-256 test vectors. Maven build/test and GitHub Actions verification are pending.
