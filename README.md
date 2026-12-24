@@ -7,7 +7,7 @@ A unified, extensible **multi-mode low-code platform** for Agent Builder, Integr
 Wayang owns *definitions* and the user-facing model; it never implements a second
 persistent workflow engine.
 
-**Architecture and developer guide with diagrams:** [`docs/guide/`](docs/guide/README.md).\n\n**Error contract and handling architecture:** [`docs/ERROR-MANAGEMENT.md`](docs/ERROR-MANAGEMENT.md) (planned WEM contract; current API compatibility is documented in [`docs/API.md`](docs/API.md)).
+**Architecture and developer guide with diagrams:** [`docs/guide/`](docs/guide/README.md).\n\n**Maven artifact distribution:** [`docs/MAVEN-PUBLISHING.md`](docs/MAVEN-PUBLISHING.md) (GitHub Packages and Maven Central).\n\n**Error contract and handling architecture:** [`docs/ERROR-MANAGEMENT.md`](docs/ERROR-MANAGEMENT.md) (planned WEM contract; current API compatibility is documented in [`docs/API.md`](docs/API.md)).
 
 **Two ways to run it** (details and status in [`docs/EDITIONS.md`](docs/EDITIONS.md)): *Community/development*, one all-in-one runtime that is Studio, design server and execution together; and *Pro/Enterprise*, a production Studio kept separate from **generated runtimes** (an agent service, or a BPMN/DMN/workflow service) and managed by **Wayang Console** (separate repository). Definitions are the same in both.
 
