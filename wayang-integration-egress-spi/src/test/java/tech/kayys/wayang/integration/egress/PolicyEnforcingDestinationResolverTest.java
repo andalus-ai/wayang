@@ -1,0 +1,127 @@
+package tech.kayys.wayang.integration.egress;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import java.net.InetAddress;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.CompletableFuture;
+import org.junit.jupiter.api.Test;
+
+class PolicyEnforcingDestinationResolverTest {
+    private static final Instant NOW = Instant.parse("2026-12-25T00:00:00Z");
+    private static final Clock CLOCK = Clock.fixed(NOW, ZoneOffset.UTC);
+
+    @Test
+    void acceptsExactAllowedPublicDestinationAndReturnsPinnedSocketTargets() throws Exception {
+        var resolver = resolver(policy(), List.of(ip("8.8.8.8")), NOW.plusSeconds(20));
+        var result = resolver.resolve(request()).toCompletableFuture().join();
+
+        assertEquals("api.example.com", result.hostname());
+        assertEquals("tenant-a", result.tenantId());
+        assertEquals("public-api", result.policyId());
+        assertEquals(new InetSocketAddressValue("8.8.8.8", 443).toString(),
+                result.socketAddresses().getFirst().toString());
+    }
+
+    @Test
+    void rejectsHostNotInExactAllowlist() {
+        var resolver = resolver(policy(), List.of(ip("8.8.8.8")), NOW.plusSeconds(20));
+        var request = new DestinationRequest("tenant-a", "public-api", "https", "other.example.com", 443);
+        assertThrows(CompletionException.class, () -> resolver.resolve(request).toCompletableFuture().join());
+    }
+
+    @Test
+    void rejectsPolicyFromAnotherTenant() {
+        var resolver = resolver(policy("tenant-b"), List.of(ip("8.8.8.8")), NOW.plusSeconds(20));
+        assertThrows(CompletionException.class, () -> resolver.resolve(request()).toCompletableFuture().join());
+    }
+
+    @Test
+    void rejectsMissingPolicy() {
+        var resolver = new PolicyEnforcingDestinationResolver(
+                (tenant, id) -> CompletableFuture.completedFuture(Optional.empty()),
+                host -> CompletableFuture.failedFuture(new AssertionError("DNS must not run")),
+                CLOCK);
+        assertThrows(CompletionException.class, () -> resolver.resolve(request()).toCompletableFuture().join());
+    }
+
+    @Test
+    void rejectsDisallowedSchemeAndPort() {
+        var resolver = resolver(policy(), List.of(ip("8.8.8.8")), NOW.plusSeconds(20));
+        assertThrows(CompletionException.class, () -> resolver.resolve(
+                new DestinationRequest("tenant-a", "public-api", "http", "api.example.com", 443))
+                .toCompletableFuture().join());
+        assertThrows(CompletionException.class, () -> resolver.resolve(
+                new DestinationRequest("tenant-a", "public-api", "https", "api.example.com", 8443))
+                .toCompletableFuture().join());
+    }
+
+    @Test
+    void rejectsPrivateOrSpecialUseDnsAnswers() {
+        for (String address : List.of("127.0.0.1", "10.1.2.3", "169.254.1.1", "192.168.1.1",
+                "100.64.0.1", "224.0.0.1", "fc00::1", "fe80::1", "::1", "2001:db8::1")) {
+            var resolver = resolver(policy(), List.of(ip(address)), NOW.plusSeconds(20));
+            assertThrows(CompletionException.class, () -> resolver.resolve(request()).toCompletableFuture().join(),
+                    "must reject " + address);
+        }
+    }
+
+    @Test
+    void rejectsMixedPublicAndPrivateAnswerSet() {
+        var resolver = resolver(policy(), List.of(ip("8.8.8.8"), ip("127.0.0.1")), NOW.plusSeconds(20));
+        assertThrows(CompletionException.class, () -> resolver.resolve(request()).toCompletableFuture().join());
+    }
+
+    @Test
+    void rejectsExpiredAndOverlongDnsTtl() {
+        var expired = resolver(policy(), List.of(ip("8.8.8.8")), NOW);
+        assertThrows(CompletionException.class, () -> expired.resolve(request()).toCompletableFuture().join());
+        var tooLong = resolver(policy(), List.of(ip("8.8.8.8")), NOW.plusSeconds(31));
+        assertThrows(CompletionException.class, () -> tooLong.resolve(request()).toCompletableFuture().join());
+    }
+
+    @Test
+    void normalizesIdnAndRejectsWildcardsAndIpLiterals() {
+        var normalized = new EgressPolicy("tenant-a", "id", Set.of("BÜCHER.example."),
+                Set.of("https"), Set.of(443), Duration.ofSeconds(30));
+        assertTrue(normalized.allowedHosts().contains("xn--bcher-kva.example"));
+        assertThrows(IllegalArgumentException.class, () -> new EgressPolicy("t", "p", Set.of("*.example.com"),
+                Set.of("https"), Set.of(443), Duration.ofSeconds(30)));
+        assertThrows(IllegalArgumentException.class, () -> new DestinationRequest("t", "p", "https", "127.0.0.1", 443));
+    }
+
+    private static DestinationRequest request() {
+        return new DestinationRequest("tenant-a", "public-api", "https", "API.EXAMPLE.COM.", 443);
+    }
+
+    private static EgressPolicy policy() { return policy("tenant-a"); }
+
+    private static EgressPolicy policy(String tenant) {
+        return new EgressPolicy(tenant, "public-api", Set.of("api.example.com"),
+                Set.of("https"), Set.of(443), Duration.ofSeconds(30));
+    }
+
+    private static PolicyEnforcingDestinationResolver resolver(
+            EgressPolicy policy, List<InetAddress> addresses, Instant expiry) {
+        return new PolicyEnforcingDestinationResolver(
+                (tenant, id) -> CompletableFuture.completedFuture(Optional.of(policy)),
+                host -> CompletableFuture.completedFuture(new AddressResolution(addresses, expiry)),
+                CLOCK);
+    }
+
+    private static InetAddress ip(String value) {
+        try { return InetAddress.getByName(value); }
+        catch (Exception exception) { throw new AssertionError(exception); }
+    }
+
+    private record InetSocketAddressValue(String address, int port) {
+        @Override public String toString() { return address + ":" + port; }
+    }
+}
