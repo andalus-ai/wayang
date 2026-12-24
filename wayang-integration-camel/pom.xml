@@ -6,8 +6,8 @@
   <description>Apache Camel Core execution adapter for Wayang Integration IR</description>
   <properties><camel.version>4.22.3</camel.version></properties>
   <dependencies>
-    <dependency><groupId>tech.kayys.wayang</groupId><artifactId>wayang-integration-spi</artifactId></dependency>
-    <dependency><groupId>tech.kayys.wayang</groupId><artifactId>wayang-integration-ir</artifactId></dependency>
+    <dependency><groupId>tech.kayys.wayang</groupId><artifactId>wayang-integration-spi</artifactId><version>${project.version}</version></dependency>
+    <dependency><groupId>tech.kayys.wayang</groupId><artifactId>wayang-integration-ir</artifactId><version>${project.version}</version></dependency>
     <dependency><groupId>org.apache.camel</groupId><artifactId>camel-core</artifactId><version>${camel.version}</version></dependency>
     <dependency><groupId>com.fasterxml.jackson.core</groupId><artifactId>jackson-databind</artifactId></dependency>
     <dependency><groupId>org.junit.jupiter</groupId><artifactId>junit-jupiter</artifactId><scope>test</scope></dependency>
