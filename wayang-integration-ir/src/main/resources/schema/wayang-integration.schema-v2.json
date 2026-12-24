@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:wayang:integration:schema:v1",
-  "title": "Wayang Integration IR v1",
-  "description": "Engine-neutral integration definition. Contains logical component and EIP identifiers, never Camel DSL or endpoint URI syntax.",
+  "$id": "urn:wayang:integration:schema:v2",
+  "title": "Wayang Integration IR v2",
+  "description": "Engine-neutral integration definition v2. Adds typed HTTP producer configuration without URLs or Camel endpoint syntax.",
   "type": "object",
   "additionalProperties": false,
   "required": ["schemaVersion", "integrationId", "version", "endpoints", "routes"],
