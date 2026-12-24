@@ -19,15 +19,17 @@ class PolicyEnforcingDestinationResolverTest {
     private static final Clock CLOCK = Clock.fixed(NOW, ZoneOffset.UTC);
 
     @Test
-    void acceptsExactAllowedPublicDestinationAndReturnsPinnedSocketTargets() throws Exception {
+    void acceptsExactAllowedPublicDestinationAndReturnsPinnedSocketTargets() {
         var resolver = resolver(policy(), List.of(ip("8.8.8.8")), NOW.plusSeconds(20));
         var result = resolver.resolve(request()).toCompletableFuture().join();
 
         assertEquals("api.example.com", result.hostname());
         assertEquals("tenant-a", result.tenantId());
         assertEquals("public-api", result.policyId());
-        assertEquals(new InetSocketAddressValue("8.8.8.8", 443).toString(),
-                result.socketAddresses().getFirst().toString());
+        assertEquals("8.8.8.8", result.socketAddresses().getFirst().getAddress().getHostAddress());
+        assertEquals(443, result.socketAddresses().getFirst().getPort());
+        assertTrue(result.isFreshAt(NOW));
+        assertFalse(result.isFreshAt(NOW.plusSeconds(20)));
     }
 
     @Test
@@ -44,7 +46,7 @@ class PolicyEnforcingDestinationResolverTest {
     }
 
     @Test
-    void rejectsMissingPolicy() {
+    void rejectsMissingPolicyWithoutPerformingDns() {
         var resolver = new PolicyEnforcingDestinationResolver(
                 (tenant, id) -> CompletableFuture.completedFuture(Optional.empty()),
                 host -> CompletableFuture.failedFuture(new AssertionError("DNS must not run")),
@@ -66,7 +68,8 @@ class PolicyEnforcingDestinationResolverTest {
     @Test
     void rejectsPrivateOrSpecialUseDnsAnswers() {
         for (String address : List.of("127.0.0.1", "10.1.2.3", "169.254.1.1", "192.168.1.1",
-                "100.64.0.1", "224.0.0.1", "fc00::1", "fe80::1", "::1", "2001:db8::1")) {
+                "100.64.0.1", "224.0.0.1", "fc00::1", "fe80::1", "::1", "2001:db8::1",
+                "2001:0::1", "2001:10::1", "2002::1", "::ffff:127.0.0.1")) {
             var resolver = resolver(policy(), List.of(ip(address)), NOW.plusSeconds(20));
             assertThrows(CompletionException.class, () -> resolver.resolve(request()).toCompletableFuture().join(),
                     "must reject " + address);
@@ -119,9 +122,5 @@ class PolicyEnforcingDestinationResolverTest {
     private static InetAddress ip(String value) {
         try { return InetAddress.getByName(value); }
         catch (Exception exception) { throw new AssertionError(exception); }
-    }
-
-    private record InetSocketAddressValue(String address, int port) {
-        @Override public String toString() { return address + ":" + port; }
     }
 }
