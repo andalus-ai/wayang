@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:wayang:integration:schema:v3",
   "title": "Wayang Integration IR v3",
-  "description": "Engine-neutral integration definition v2. Adds typed HTTP producer configuration and governed condition expressions without engine-specific syntax.",
+  "description": "Engine-neutral integration definition v3. Adds typed HTTP producer configuration and governed condition expressions without engine-specific syntax.",
   "type": "object",
   "additionalProperties": false,
   "required": ["schemaVersion", "integrationId", "version", "endpoints", "routes", "conditionExpressions"],
@@ -118,7 +118,7 @@
       "properties": {
         "fromNodeId": { "$ref": "#/$defs/nonEmptyString" },
         "toNodeId": { "$ref": "#/$defs/nonEmptyString" },
-        "condition": { "type": ["string", "null"], "minLength": 1 },
+        "condition": { "type": "null" },
         "conditionExpressionId": { "type": ["string", "null"], "minLength": 1 },
         "defaultBranch": { "type": "boolean" }
       }
