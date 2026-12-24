@@ -113,6 +113,59 @@ class CamelCoreIntegrationRuntimeTest {
     }
 
     @Test
+    void repeatedDeployOfSameActiveArtifactReturnsOriginalReceipt() {
+        try (CamelCoreIntegrationRuntime runtime =
+                     new CamelCoreIntegrationRuntime(RuntimeConfiguration.empty())) {
+            IntegrationArtifact artifact = artifact(definition());
+
+            var first = runtime.deploy(artifact).toCompletableFuture().join();
+            var retry = runtime.deploy(artifact).toCompletableFuture().join();
+
+            assertEquals(first, retry);
+            assertEquals(1, runtime.camelContext().getRoutes().stream()
+                    .filter(route -> route.getId().startsWith("wayang-"))
+                    .count());
+        }
+    }
+
+    @Test
+    void rejectsDifferentArtifactForSameActiveTenantIntegrationVersion() {
+        try (CamelCoreIntegrationRuntime runtime =
+                     new CamelCoreIntegrationRuntime(RuntimeConfiguration.empty())) {
+            IntegrationDefinition original = definition();
+            IntegrationDefinition changed = new IntegrationDefinition(
+                    original.schemaVersion(), original.integrationId(), original.version(),
+                    original.endpoints(),
+                    List.of(new RouteDefinition("changed-route", original.routes().getFirst().sourceEndpointId(),
+                            original.routes().getFirst().startNodeId(), original.routes().getFirst().nodes(),
+                            original.routes().getFirst().edges(), original.routes().getFirst().errorPolicy())));
+
+            runtime.deploy(artifact(original)).toCompletableFuture().join();
+
+            assertThrows(CompletionException.class,
+                    () -> runtime.deploy(artifact(changed)).toCompletableFuture().join());
+            assertEquals(1, runtime.camelContext().getRoutes().stream()
+                    .filter(route -> route.getId().startsWith("wayang-"))
+                    .count());
+        }
+    }
+
+    @Test
+    void redeployAfterUndeployCreatesANewDeployment() {
+        try (CamelCoreIntegrationRuntime runtime =
+                     new CamelCoreIntegrationRuntime(RuntimeConfiguration.empty())) {
+            IntegrationArtifact artifact = artifact(definition());
+            var first = runtime.deploy(artifact).toCompletableFuture().join();
+            runtime.undeploy(first.deploymentId()).toCompletableFuture().join();
+
+            var second = runtime.deploy(artifact).toCompletableFuture().join();
+
+            assertTrue(!first.deploymentId().equals(second.deploymentId()));
+            assertEquals(DeploymentStatus.ACTIVE, runtime.status(second.deploymentId()).orElseThrow());
+        }
+    }
+
+    @Test
     void undeployRecoversAfterPartialExternalRouteRemoval() throws Exception {
         try (CamelCoreIntegrationRuntime runtime =
                      new CamelCoreIntegrationRuntime(RuntimeConfiguration.empty())) {
