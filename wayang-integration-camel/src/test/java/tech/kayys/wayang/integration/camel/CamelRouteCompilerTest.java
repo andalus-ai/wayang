@@ -14,7 +14,10 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class CamelRouteCompilerTest {
     @Test
@@ -35,6 +38,26 @@ class CamelRouteCompilerTest {
         assertEquals(2, compiled.getFirst().targetUris().size());
         assertEquals(compiled.getFirst().sourceUri(),
                 CamelRouteCompiler.endpointUri("tenant", "billing", "deployment", "source"));
+    }
+
+    @Test
+    void generatedEndpointUrisAreOpaqueAndScopedToDeploymentIdentity() {
+        String baseline = CamelRouteCompiler.endpointUri("tenant-a", "billing", "deployment-a", "source");
+
+        assertEquals(baseline,
+                CamelRouteCompiler.endpointUri("tenant-a", "billing", "deployment-a", "source"));
+        assertNotEquals(baseline,
+                CamelRouteCompiler.endpointUri("tenant-b", "billing", "deployment-a", "source"));
+        assertNotEquals(baseline,
+                CamelRouteCompiler.endpointUri("tenant-a", "other-integration", "deployment-a", "source"));
+        assertNotEquals(baseline,
+                CamelRouteCompiler.endpointUri("tenant-a", "billing", "deployment-b", "source"));
+        assertNotEquals(baseline,
+                CamelRouteCompiler.endpointUri("tenant-a", "billing", "deployment-a", "other-endpoint"));
+        assertTrue(baseline.matches("direct:wayang-[0-9a-f]{32}"));
+        assertFalse(baseline.contains("tenant-a"));
+        assertFalse(baseline.contains("billing"));
+        assertFalse(baseline.contains("source"));
     }
 
     @Test

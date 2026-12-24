@@ -81,6 +81,22 @@ class CamelCoreIntegrationRuntimeTest {
     }
 
     @Test
+    void closeIsIdempotentAndRejectsFurtherLifecycleChanges() {
+        CamelCoreIntegrationRuntime runtime =
+                new CamelCoreIntegrationRuntime(RuntimeConfiguration.empty());
+        var receipt = runtime.deploy(artifact(definition())).toCompletableFuture().join();
+
+        runtime.close();
+        assertEquals(DeploymentStatus.STOPPED, runtime.status(receipt.deploymentId()).orElseThrow());
+
+        runtime.close();
+        assertThrows(java.util.concurrent.CompletionException.class,
+                () -> runtime.deploy(artifact(definition())).toCompletableFuture().join());
+        assertThrows(java.util.concurrent.CompletionException.class,
+                () -> runtime.undeploy(receipt.deploymentId()).toCompletableFuture().join());
+    }
+
+    @Test
     void rejectsUnsupportedPatternBeforeCreatingDeployment() {
         try (CamelCoreIntegrationRuntime runtime =
                      new CamelCoreIntegrationRuntime(RuntimeConfiguration.empty())) {

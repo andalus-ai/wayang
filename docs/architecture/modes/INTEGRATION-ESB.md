@@ -183,6 +183,11 @@ This first slice has no external protocol connectors and does not implement retr
 
 Camel Core 4.22.3 is selected as the Java 21-compatible LTS baseline for this isolated adapter. Camel Quarkus is still excluded pending explicit verification against Wayang's Quarkus 4.0.2 platform.
 
+## 12. Runtime isolation and lifecycle hardening
+
+The Camel Core adapter derives internal direct endpoint names from a digest of tenant, integration, deployment, and endpoint identity. Raw identifiers are not inserted into Camel URI strings. The runtime serializes lifecycle changes, treats repeated close as idempotent, and rejects deploy/undeploy after closure.
+
+Focused tests now cover endpoint-name opacity and separation across every identity dimension, plus close/status/post-close behavior. These tests are authored but have not been executed locally or by CI in this change. This does not provide durable deployment recovery, cross-process isolation, or a distributed runtime control plane.
 
 ## 12. Camel runtime lifecycle hardening
 

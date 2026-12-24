@@ -1268,6 +1268,18 @@ Flutter analyzer/tests and GitHub Actions are not claimed as passing by this inc
 
 **Next:** execute the module and reactor Maven tests, resolve any API/build issues, then expand the compiler only alongside explicit semantics and parity tests for each new EIP/connector capability.
 
+### Apache Camel integration — runtime isolation and lifecycle regression coverage — 2026-12-25
+
+**Status: focused regression tests and architecture notes authored; Maven execution and CI verification pending.**
+
+- Added tests that verify generated Camel direct endpoint names are opaque, repeatable for the same identity, and distinct across tenant, integration, deployment, and endpoint identity.
+- Added runtime lifecycle coverage for idempotent close, stopped deployment status after shutdown, and rejection of deploy/undeploy after closure.
+- No production runtime behavior or public SPI contract changed.
+- These tests do not establish durable deployment recovery, cross-process isolation, distributed lifecycle coordination, or production readiness.
+- Existing EIP execution remains unchanged; no Camel Quarkus integration or external protocol connector was introduced.
+- Maven and GitHub Actions have not been run or verified; no passing result is claimed.
+
+**Next:** run the Camel module and full reactor test suites, resolve any compile/API failures, then add one new compiler capability at a time with explicit delivery semantics and parity coverage against the existing EIP executor.
 
 ### Apache Camel integration — runtime lifecycle hardening — 2026-12-25
 
