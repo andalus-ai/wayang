@@ -70,13 +70,12 @@ jobs:
           test -f LICENSE.md || { echo "::error::Maven Central publication requires the repository LICENSE.md dual-license agreement"; exit 1; }
           python3 - <<'PY'
           import xml.etree.ElementTree as ET
-          from pathlib import Path
           ns = {"m": "http://maven.apache.org/POM/4.0.0"}
           root = ET.parse("pom.xml").getroot()
           required = {
-              "license metadata": root.find("m:licenses/m:license", ns),
+              "license metadata": root.find("m:licenses/m:license/m:name", ns),
               "SCM metadata": root.find("m:scm/m:connection", ns),
-              "developer metadata": root.find("m:developers/m:developer", ns),
+              "developer metadata": root.find("m:developers/m:developer/m:name", ns),
               "project URL": root.find("m:url", ns),
           }
           missing = [name for name, node in required.items() if node is None or not (node.text or "").strip()]
