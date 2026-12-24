@@ -1267,3 +1267,16 @@ Flutter analyzer/tests and GitHub Actions are not claimed as passing by this inc
 - Camel Quarkus remains excluded until compatibility with Quarkus 4.0.2 is verified.
 
 **Next:** execute the module and reactor Maven tests, resolve any API/build issues, then expand the compiler only alongside explicit semantics and parity tests for each new EIP/connector capability.
+
+
+### Apache Camel integration — runtime lifecycle hardening — 2026-12-25
+
+**Status: implementation and regression tests authored; Maven and CI verification pending.**
+
+- Reject multiple compiled routes claiming the same logical `direct` source endpoint. This avoids relying on implicit Camel Direct multi-consumer behavior.
+- Make route cleanup idempotent when a route is already absent.
+- Permit undeploy retries after partial route removal; remaining routes are still cleaned up and the deployment reaches STOPPED only after all owned routes are absent.
+- Apply the same safe-if-absent cleanup helper to deployment rollback.
+- Add regression coverage for duplicate source ownership and partial-removal undeploy recovery.
+
+This is in-process lifecycle hardening only. It does not add durable deployment recovery, external protocol components, or distributed coordination.
