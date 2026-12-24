@@ -20,22 +20,50 @@ public final class IntegrationDefinitionValidator {
     add(errors,"WIR_HTTP_CONFIGURATION_COMPONENT",p+".httpConfiguration","Typed HTTP configuration is valid only for componentId http");
    }
   }
+  Set<String> expressionIds=new HashSet<>();
+  for (int i=0;i<definition.conditionExpressions().size();i++) {
+   ConditionExpression expression=definition.conditionExpressions().get(i);
+   if (!expressionIds.add(expression.expressionId())) add(errors,"WIR_DUPLICATE_CONDITION_EXPRESSION", "conditionExpressions["+i+"]", "Duplicate condition expression id: "+expression.expressionId());
+   if (expression.kind()!=ConditionExpressionKind.HEADER_EQUALS) add(errors,"WIR_CONDITION_KIND_UNSUPPORTED", "conditionExpressions["+i+"].kind", "Unsupported condition expression kind");
+  }
   Set<String> routeIds=new HashSet<>();
   for(int i=0;i<definition.routes().size();i++) { RouteDefinition r=definition.routes().get(i); String p="routes["+i+"]"; if(!routeIds.add(r.routeId())) add(errors,"WIR_DUPLICATE_ROUTE",p,"Duplicate route id: "+r.routeId());
    EndpointDefinition source=endpoints.get(r.sourceEndpointId()); if(source==null) add(errors,"WIR_SOURCE_ENDPOINT_UNKNOWN",p+".sourceEndpointId","Unknown source endpoint: "+r.sourceEndpointId()); else if(source.role()==EndpointRole.PRODUCER) add(errors,"WIR_SOURCE_ENDPOINT_ROLE",p+".sourceEndpointId","Producer-only endpoint cannot be a route source");
    if(r.errorPolicy().deadLetterEndpointId()!=null) { EndpointDefinition dlq=endpoints.get(r.errorPolicy().deadLetterEndpointId()); if(dlq==null) add(errors,"WIR_DLQ_ENDPOINT_UNKNOWN",p+".errorPolicy.deadLetterEndpointId","Unknown dead-letter endpoint"); else if(dlq.role()==EndpointRole.CONSUMER) add(errors,"WIR_DLQ_ENDPOINT_ROLE",p+".errorPolicy.deadLetterEndpointId","Consumer-only endpoint cannot be a dead-letter destination"); }
-   validateGraph(r,endpoints,p,errors);
+   validateGraph(r,endpoints,p,definition.schemaVersion(),expressionIds,errors);
   }
   return new ValidationResult(errors,List.of());
  }
- private void validateGraph(RouteDefinition r,Map<String,EndpointDefinition> endpoints,String p,List<ValidationIssue> errors) {
+ private void validateGraph(RouteDefinition r,Map<String,EndpointDefinition> endpoints,String p,int schemaVersion,Set<String> expressionIds,List<ValidationIssue> errors) {
   Map<String,RouteNode> nodes=new HashMap<>();
   for(int i=0;i<r.nodes().size();i++) { RouteNode n=r.nodes().get(i); String np=p+".nodes["+i+"]"; if(nodes.putIfAbsent(n.nodeId(),n)!=null) add(errors,"WIR_DUPLICATE_NODE",np,"Duplicate node id: "+n.nodeId()); if(!catalog.supportsPattern(n.patternId())) add(errors,"WIR_PATTERN_NOT_ALLOWED",np+".patternId","Pattern is not allowlisted: "+n.patternId());
    if(n.targetEndpointId()!=null) { EndpointDefinition target=endpoints.get(n.targetEndpointId()); if(target==null) add(errors,"WIR_TARGET_ENDPOINT_UNKNOWN",np+".targetEndpointId","Unknown target endpoint: "+n.targetEndpointId()); else if(target.role()==EndpointRole.CONSUMER) add(errors,"WIR_TARGET_ENDPOINT_ROLE",np+".targetEndpointId","Consumer-only endpoint cannot be a destination"); }
   }
   if(!nodes.containsKey(r.startNodeId())) add(errors,"WIR_START_NODE_UNKNOWN",p+".startNodeId","Unknown start node: "+r.startNodeId());
   Map<String,List<String>> graph=new HashMap<>();
-  for(int i=0;i<r.edges().size();i++) { RouteEdge e=r.edges().get(i); String ep=p+".edges["+i+"]"; boolean from=nodes.containsKey(e.fromNodeId()),to=nodes.containsKey(e.toNodeId()); if(!from) add(errors,"WIR_EDGE_SOURCE_UNKNOWN",ep+".fromNodeId","Unknown edge source"); if(!to) add(errors,"WIR_EDGE_TARGET_UNKNOWN",ep+".toNodeId","Unknown edge target"); if(from&&to) graph.computeIfAbsent(e.fromNodeId(),x->new ArrayList<>()).add(e.toNodeId()); }
+  Map<String,List<RouteEdge>> typedBranches=new HashMap<>();
+  for(int i=0;i<r.edges().size();i++) {
+   RouteEdge e=r.edges().get(i); String ep=p+".edges["+i+"]";
+   boolean from=nodes.containsKey(e.fromNodeId()),to=nodes.containsKey(e.toNodeId());
+   if(!from) add(errors,"WIR_EDGE_SOURCE_UNKNOWN",ep+".fromNodeId","Unknown edge source");
+   if(!to) add(errors,"WIR_EDGE_TARGET_UNKNOWN",ep+".toNodeId","Unknown edge target");
+   if(from&&to) graph.computeIfAbsent(e.fromNodeId(),x->new ArrayList<>()).add(e.toNodeId());
+   if (schemaVersion >= 3) {
+    if (e.condition()!=null) add(errors,"WIR_LEGACY_CONDITION_V3",ep+".condition","Schema v3 must use typed expression references, not legacy condition strings");
+    if (e.conditionExpressionId()!=null || e.defaultBranch()) {
+     typedBranches.computeIfAbsent(e.fromNodeId(),x->new ArrayList<>()).add(e);
+     if (e.conditionExpressionId()!=null && !expressionIds.contains(e.conditionExpressionId())) add(errors,"WIR_CONDITION_EXPRESSION_UNKNOWN",ep+".conditionExpressionId","Unknown condition expression id");
+     if ((e.conditionExpressionId()==null)==(!e.defaultBranch())) add(errors,"WIR_CONDITION_BRANCH_INVALID",ep,"Branch must be exactly one of expression reference or explicit default");
+    }
+   } else if (e.conditionExpressionId()!=null || e.defaultBranch()) {
+    add(errors,"WIR_CONDITION_SCHEMA_VERSION",ep,"Typed condition branches require schema v3");
+   }
+  }
+  for (Map.Entry<String,List<RouteEdge>> entry:typedBranches.entrySet()) {
+   long defaults=entry.getValue().stream().filter(RouteEdge::defaultBranch).count();
+   if (entry.getValue().size()<2) add(errors,"WIR_CONDITION_BRANCH_COUNT",p+".edges","A conditional branch set requires at least two outgoing edges");
+   if (defaults!=1) add(errors,"WIR_CONDITION_DEFAULT_COUNT",p+".edges","A conditional branch set requires exactly one default edge");
+  }
   if(nodes.containsKey(r.startNodeId())) { Set<String> seen=new HashSet<>(); ArrayDeque<String> q=new ArrayDeque<>(); q.add(r.startNodeId()); while(!q.isEmpty()) { String n=q.removeFirst(); if(seen.add(n)) q.addAll(graph.getOrDefault(n,List.of())); } for(String id:nodes.keySet()) if(!seen.contains(id)) add(errors,"WIR_UNREACHABLE_NODE",p+".nodes","Node unreachable from route start: "+id); }
  }
  private static void add(List<ValidationIssue> e,String c,String p,String m) { e.add(new ValidationIssue(c,p,m)); }
