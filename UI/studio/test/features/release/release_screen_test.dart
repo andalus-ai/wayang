@@ -223,7 +223,7 @@ void main() {
       expect(request.url.path, '/api/v1/projects/project-1/release');
       return http.Response.bytes([1, 2, 3], 200, headers: {
         'content-type': 'application/zip',
-        'x-wayang-release-sha256': 'List.filled(64, '0').join()',
+        'x-wayang-release-sha256': List.filled(64, '0').join(),
       });
     });
     final repository = WayangRepository(
