@@ -80,10 +80,14 @@ public final class CgroupMountNamespaceVerifier {
             throw new IllegalStateException("Target and inspector cgroup2 mount records do not match");
         }
 
+        if (!targetResolution.processCgroupPath().startsWith(targetResolution.mountRoot())) {
+            throw new IllegalStateException("Process cgroup path is outside the verified mount root");
+        }
         Path relative = targetResolution.mountRoot().relativize(targetResolution.processCgroupPath());
         Path hostResolved = hostMount.mountPoint().resolve(relative).normalize();
-        if (!hostResolved.startsWith(hostMount.mountPoint())) {
-            throw new IllegalStateException("Resolved host cgroup path escapes the verified mount");
+        if (!hostResolved.startsWith(hostMount.mountPoint())
+                || !hostResolved.equals(targetResolution.resolvedCgroupPath())) {
+            throw new IllegalStateException("Resolved cgroup path is inconsistent with the verified mount");
         }
         return new VerifiedCgroupMount(
                 targetNamespace.namespaceInode(),
