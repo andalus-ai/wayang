@@ -44,7 +44,7 @@ The isolated `wayang-integration-camel` module implements the runtime SPI using 
 
 - Endpoint component: `direct` only, with no endpoint properties or secret references.
 - EIP pattern: `wayang.send` only, with no node properties.
-- Graph shape: one connected, acyclic linear path; no conditional edges, branching, joins, or loops.
+- Graph shape: one connected, acyclic linear path per route; no conditional edges, branching, joins, or loops. The adapter additionally rejects duplicate direct consumers and cycles across the integration's endpoint-to-route dispatch topology.
 - Delivery policy: one attempt only; no retries, jitter, DLQ, or custom failure behavior.
 - Endpoint addresses are generated internally from tenant, integration, deployment, and endpoint identities. Definitions never supply Camel URI strings.
 - JSON parsing rejects duplicate keys, unknown fields, and trailing JSON tokens. Artifact digest and metadata are checked before compilation.
