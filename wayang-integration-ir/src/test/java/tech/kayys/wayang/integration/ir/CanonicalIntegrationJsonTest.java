@@ -19,6 +19,8 @@ class CanonicalIntegrationJsonTest {
         assertEquals(canonical, CanonicalIntegrationJson.serialize(second));
         assertTrue(canonical.indexOf("\"alpha\"") < canonical.indexOf("\"zeta\""));
         assertTrue(canonical.startsWith("{\"schemaVersion\":1,\"integrationId\":\"orders\""));
+        assertTrue(!canonical.contains("\"expressions\""));
+        assertTrue(!canonical.contains("\"branchKind\""));
         assertEquals(CanonicalIntegrationJson.sha256(first),
                 CanonicalIntegrationJson.sha256(second));
     }
