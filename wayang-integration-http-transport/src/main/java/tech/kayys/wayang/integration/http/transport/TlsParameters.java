@@ -10,26 +10,19 @@ import javax.net.ssl.SSLParameters;
 public final class TlsParameters {
     private TlsParameters() {}
 
-    public static SSLParameters forHostname(SSLParameters base, String approvedHostname) {
-        Objects.requireNonNull(base, "base");
+    public static SSLParameters forHostname(SSLParameters parameters, String approvedHostname) {
+        Objects.requireNonNull(parameters, "parameters");
         if (approvedHostname == null || approvedHostname.isBlank()) {
             throw new IllegalArgumentException("approvedHostname must not be blank");
         }
         String ascii = IDN.toASCII(approvedHostname, IDN.USE_STD3_ASCII_RULES);
-        if (ascii.isBlank() || ascii.indexOf(':') >= 0 || ascii.indexOf('/') >= 0) {
+        if (ascii.isBlank() || ascii.indexOf(':') >= 0 || ascii.indexOf('/') >= 0
+                || ascii.indexOf('*') >= 0 || ascii.indexOf('@') >= 0) {
             throw new IllegalArgumentException("approvedHostname must be a DNS hostname");
         }
-        SSLParameters parameters = new SSLParameters();
-        parameters.setCipherSuites(base.getCipherSuites());
-        parameters.setProtocols(base.getProtocols());
-        parameters.setAlgorithmConstraints(base.getAlgorithmConstraints());
+        // Mutate the socket-provided parameters so provider-specific TLS settings are preserved.
         parameters.setEndpointIdentificationAlgorithm("HTTPS");
         parameters.setServerNames(List.of(new SNIHostName(ascii)));
-        parameters.setUseCipherSuitesOrder(base.getUseCipherSuitesOrder());
-        parameters.setNeedClientAuth(base.getNeedClientAuth());
-        parameters.setWantClientAuth(base.getWantClientAuth());
-        parameters.setEnableRetransmissions(base.getEnableRetransmissions());
-        parameters.setMaximumPacketSize(base.getMaximumPacketSize());
         return parameters;
     }
 }
