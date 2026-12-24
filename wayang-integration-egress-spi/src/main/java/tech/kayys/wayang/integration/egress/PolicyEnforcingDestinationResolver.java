@@ -94,9 +94,12 @@ public final class PolicyEnforcingDestinationResolver implements DestinationReso
             boolean uniqueLocal = (first & 0xfe) == 0xfc;
             boolean documentation = first == 0x20 && second == 0x01
                     && (bytes[2] & 0xff) == 0x0d && (bytes[3] & 0xff) == 0xb8;
-            boolean benchmarking = first == 0x20 && second == 0x01
-                    && (bytes[2] & 0xff) == 0x00 && (bytes[3] & 0xff) == 0x02;
-            return globalUnicast && !uniqueLocal && !documentation && !benchmarking;
+            boolean specialPurpose2001 = first == 0x20 && second == 0x01
+                    && (bytes[2] & 0xff) == 0x00
+                    && (((bytes[3] & 0xfe) == 0x00) || ((bytes[3] & 0xf0) == 0x10)
+                        || (bytes[3] & 0xff) == 0x02);
+            boolean sixToFour = first == 0x20 && second == 0x02;
+            return globalUnicast && !uniqueLocal && !documentation && !specialPurpose2001 && !sixToFour;
         }
         return false;
     }
