@@ -171,7 +171,7 @@ void main() {
       expect(request.url.path, '/api/v1/projects/project-1/release');
       return http.Response.bytes([1, 2, 3], 200, headers: {
         'content-type': 'application/zip',
-        'x-wayang-release-sha256': List.filled(64, '0').join(),
+        'x-wayang-release-sha256': 039058c6f2c0cb492c533b0a4d14ef77cc0f78abccced5287d84a1a2011cfb81,
       });
     });
     final repository = WayangRepository(
@@ -220,7 +220,7 @@ void main() {
       expect(request.url.path, '/api/v1/projects/project-1/release');
       return http.Response.bytes([1, 2, 3], 200, headers: {
         'content-type': 'application/zip',
-        'x-wayang-release-sha256': '039058c6f2c0cb492c533b0a4d14ef77cc0f78abccced5287d84a1a2011cfb81',
+        'x-wayang-release-sha256': 'List.filled(64, '0').join()',
       });
     });
     final repository = WayangRepository(
