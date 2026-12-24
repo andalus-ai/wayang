@@ -45,6 +45,7 @@
         <module>wayang-business-process</module>
         <module>wayang-integration</module>
         <module>wayang-integration-spi</module>
+        <module>wayang-integration-ir</module>
         <module>wayang-agent</module>
         <module>wayang-agent-store-s3</module>
         <module>wayang-runtime</module>
