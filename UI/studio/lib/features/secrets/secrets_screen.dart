@@ -7,7 +7,6 @@ import 'package:wds/wds.dart';
 import '../api/api_client.dart';
 import 'models/secret_meta.dart';
 import 'models/secret_name_policy.dart';
-import '../release/models/key_status.dart';
 import 'provider/secret_provider.dart';
 import '../../providers/repository_provider.dart';
 import '../../providers/navigation_provider.dart';
