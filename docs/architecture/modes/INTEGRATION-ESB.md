@@ -163,7 +163,7 @@ The existing wayang-integration executor remains available during migration. It 
 
 The first engine-neutral Java model is in wayang-integration-ir. It defines integration identity and schema version, logical endpoint declarations, route graph nodes/edges, endpoint roles, secret references, bounded retry policy, and structured validation diagnostics. The validator checks runtime component/pattern allowlists, duplicate IDs, endpoint references and directions, edge references, and reachability while allowing cycles.
 
-This is an initial typed model, not yet a stable serialized contract: JSON Schema, canonical serialization, expression semantics, full delivery/transaction contracts, and the Camel route compiler remain open. No Camel dependency is introduced into the IR or SPI. See docs/architecture/integration/INTEGRATION-IR.md.
+The schema-v1 JSON contract and deterministic canonical serializer are implemented in `wayang-integration-ir`; semantic graph validation remains separate from shape validation. Expression semantics, full delivery/transaction contracts, and broad connector option schemas remain open. No Camel dependency is introduced into the IR or SPI. See docs/architecture/integration/INTEGRATION-IR.md.
 
 
 ## 10. Integration IR schema v1 and canonical bytes
@@ -182,3 +182,10 @@ The new `wayang-integration-camel` module is the only module that depends on Cam
 This first slice has no external protocol connectors and does not implement retries, DLQ, transactions, expressions, transformation, branching, aggregation, or durable delivery. Non-default delivery policies fail closed rather than being silently ignored. Camel Mock tests exercise message flow and deployment lifecycle. The existing Wayang EIP executor is unchanged and remains the compatibility path.
 
 Camel Core 4.22.3 is selected as the Java 21-compatible LTS baseline for this isolated adapter. Camel Quarkus is still excluded pending explicit verification against Wayang's Quarkus 4.0.2 platform.
+
+
+## 12. Camel runtime lifecycle hardening
+
+The initial adapter enforces one route consumer per logical `direct` source endpoint because Camel Direct does not provide a general multi-consumer fan-out contract by default. Multiple routes claiming the same source endpoint are rejected during compilation.
+
+Undeployment and deployment rollback treat an already-absent route as successfully cleaned up. This makes a retry after partial route removal safe while preserving failure reporting if a route remains present and cannot be removed. These lifecycle rules are covered by focused tests; they do not provide process-crash recovery or durable deployment state.

@@ -49,6 +49,24 @@ class CamelRouteCompilerTest {
                 () -> new CamelRouteCompiler().compile(base, "tenant", "deployment"));
     }
 
+    @Test
+    void rejectsTwoRoutesClaimingTheSameDirectConsumerEndpoint() {
+        ErrorPolicy policy = defaultPolicy();
+        IntegrationDefinition definition = new IntegrationDefinition(1, "billing", "1",
+                List.of(
+                        new EndpointDefinition("source", "direct", EndpointRole.CONSUMER, Map.of(), Map.of()),
+                        new EndpointDefinition("target-a", "direct", EndpointRole.PRODUCER, Map.of(), Map.of()),
+                        new EndpointDefinition("target-b", "direct", EndpointRole.PRODUCER, Map.of(), Map.of())),
+                List.of(
+                        new RouteDefinition("route-a", "source", "a",
+                                List.of(new RouteNode("a", "wayang.send", Map.of(), "target-a")), List.of(), policy),
+                        new RouteDefinition("route-b", "source", "b",
+                                List.of(new RouteNode("b", "wayang.send", Map.of(), "target-b")), List.of(), policy)));
+
+        assertThrows(IllegalArgumentException.class,
+                () -> new CamelRouteCompiler().compile(definition, "tenant", "deployment"));
+    }
+
     private static ErrorPolicy defaultPolicy() {
         return new ErrorPolicy(new RetryPolicy(1, 0, 0, 1.0d, false), null, true);
     }
