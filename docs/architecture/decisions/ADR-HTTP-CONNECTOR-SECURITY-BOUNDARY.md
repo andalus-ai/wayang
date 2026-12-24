@@ -1,0 +1,82 @@
+# ADR: Governed HTTP connector security boundary
+
+- **Status:** Proposed contract; implementation not started
+- **Date:** 2026-12-25
+- **Scope:** Wayang Integration IR and the isolated Camel Core adapter
+
+## Context
+
+The Camel Core adapter currently supports only internal `direct` endpoints and `wayang.send`. HTTP/HTTPS is the first network-facing connector and creates an SSRF and credential-exfiltration boundary. Raw URLs and unrestricted Camel endpoint URIs in an Integration Definition are prohibited. Configuration-time hostname checks alone are insufficient because DNS answers can change between validation and connection.
+
+## Decision
+
+HTTP/HTTPS may be admitted only through a typed, engine-neutral endpoint contract and runtime-enforced egress policy. Camel component names, URI construction, HTTP client types, and route DSL remain private to `wayang-integration-camel`.
+
+### Canonical endpoint contract
+
+The Integration IR must model a logical HTTP endpoint, not an arbitrary URL. The eventual typed configuration must include:
+
+- A required destination policy ID resolving to an administrator-managed egress policy. It is not a hostname or URL.
+- HTTP method from a closed enum; no arbitrary method token.
+- Relative path template only. Reject absolute URLs, scheme-relative paths, authority/user-info sections, fragments, CR/LF, and traversal segments. Represent query parameters as typed entries, not concatenated URI text.
+- Explicit connect and response/read timeouts with bounded positive ranges and conservative defaults.
+- Maximum request/response payload size with a hard runtime ceiling.
+- Redirect policy defaulting to **deny**. Future support must be bounded and revalidate every target against the same policy.
+- Narrow header policy. Host, Content-Length, Connection, hop-by-hop, proxy, and runtime-controlled authentication headers cannot be overridden.
+- Optional authentication references containing secret provider/key identifiers only. Secret bytes never enter IR, canonical JSON, logs, errors, or telemetry.
+
+The first connector slice should be an HTTP **producer** only. HTTP consumers/listeners, webhook ingress, streaming bodies, multipart, cookies, proxy configuration, and arbitrary TLS customization are out of scope.
+
+### Administrator-managed egress policy
+
+The destination policy is provisioned outside the Integration Definition and resolved for the tenant/deployment by the runtime. It must define:
+
+- Exact hostnames (prefer exact names over wildcards), allowed ports, and allowed schemes (HTTPS by default).
+- Private-address policy; default deny.
+- DNS resolution and connection procedure validating every resolved address and binding the validated result to the actual connection. Revalidate on new connections; do not validate once and allow a client to resolve independently later.
+- Denial of loopback, link-local, private, multicast, unspecified, reserved, IPv4-mapped IPv6, and cloud metadata/service addresses unless an isolated deployment policy has a reviewed exception.
+- TLS certificate and hostname verification enabled; no trust-all mode or user-controlled insecure switch.
+- Per-policy connection, concurrency, rate, and payload budgets.
+
+Fail closed when the policy is missing, stale, ambiguous, or cannot validate the destination. A DNS check followed by an unrelated client-side lookup is not sufficient protection against DNS rebinding.
+
+### Camel adapter requirements
+
+- Build Camel endpoint configuration internally from validated typed values and a reviewed component. Never accept or persist a Camel URI.
+- Keep redirects disabled by default; verify every redirect target against the same egress policy if future support enables them.
+- Apply policy at connection time, not only during Studio validation or deployment compilation.
+- Resolve secrets immediately before use through an explicit secret-provider SPI; keep values out of endpoint metadata, exceptions, logs, and diagnostics.
+- Redact Authorization, Cookie, Set-Cookie, proxy credentials, and configured sensitive headers from logs and traces.
+- Bound bodies before buffering or deserializing. Do not enable polymorphic or unsafe payload deserialization.
+- Reject header injection and CR/LF in header names/values. Prevent user-supplied Host and hop-by-hop overrides.
+- Set finite connect, response, and connection-acquisition timeouts.
+- Do not claim exactly-once delivery. The first slice has no automatic retries.
+
+### Required tests before enabling the connector
+
+Use an in-process controlled HTTP server and deterministic resolver/transport seams. Cover:
+
+1. Approved destination and typed method/path handling.
+2. Rejection of raw URLs, user-info, absolute/scheme-relative paths, traversal, malformed authority, and CR/LF.
+3. Rejection of loopback, private, link-local, metadata, multicast, unspecified, reserved, and IPv4-mapped IPv6 addresses.
+4. DNS rebinding and multiple-answer behavior; the connected address must be one of the validated addresses.
+5. Redirect denial, cross-host redirect rejection, and redirect loops.
+6. Connect/read timeout and payload-size enforcement.
+7. Host, hop-by-hop, authentication, and cookie override rejection/redaction.
+8. Secret resolution, missing-secret failure, and proof secret material is absent from logs/errors/canonical JSON.
+9. Rollback and undeploy after connector initialization or connection failure.
+10. No network access during static validation or compilation.
+
+Tests must not depend on public internet services or live cloud metadata endpoints.
+
+## Consequences
+
+- This ADR does not enable HTTP. The current Camel adapter remains direct-only.
+- Typed IR/schema changes and runtime egress-policy/secret-provider SPIs are prerequisites and require separate review.
+- Verify Camel Core HTTP component choice and dependency footprint before adding dependencies.
+- Existing Wayang EIP execution remains unchanged until semantic parity is demonstrated.
+- Camel Quarkus remains excluded until official compatibility with Quarkus 4.0.2 is verified.
+
+## Verification status
+
+Design contract only. No HTTP endpoint model, egress-policy implementation, secret resolver, Camel HTTP dependency, or HTTP connector test has been implemented or executed.

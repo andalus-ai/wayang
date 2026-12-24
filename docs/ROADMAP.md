@@ -1311,3 +1311,15 @@ This closes the gap between the artifact's canonical-byte contract and runtime a
 - Add regression coverage for duplicate source ownership and partial-removal undeploy recovery.
 
 This is in-process lifecycle hardening only. It does not add durable deployment recovery, external protocol components, or distributed coordination.
+
+
+### Apache Camel integration — HTTP connector security contract — 2026-12-25
+
+**Status: design ADR authored; no connector implementation or verification.**
+
+- Defined prerequisites for the first network-facing connector: typed logical endpoint configuration, administrator-managed egress policy, connection-time DNS/IP validation, redirect denial, TLS verification, secret references, header restrictions, and bounded time/payload/resource limits.
+- Restricted the initial planned connector to an HTTP producer; listeners/webhooks and advanced transport modes remain out of scope.
+- Added an adversarial test matrix covering SSRF address classes, DNS rebinding, redirects, header injection, secrets, timeouts, payload limits, and lifecycle cleanup.
+- The Camel adapter remains direct-only. No HTTP dependency, IR model, egress-policy SPI, secret resolver, or connector was added. No Maven/CI verification is claimed.
+
+**Next:** implement the engine-neutral typed endpoint contract and egress-policy/secret-provider SPI as a separate, reviewed change before implementing Camel HTTP transport.

@@ -194,3 +194,8 @@ Focused tests now cover endpoint-name opacity and separation across every identi
 The initial adapter enforces one route consumer per logical `direct` source endpoint because Camel Direct does not provide a general multi-consumer fan-out contract by default. Multiple routes claiming the same source endpoint are rejected during compilation. It also rejects cycles across route-to-endpoint dispatch topology: individually acyclic route graphs can still recurse indefinitely when a route sends to an endpoint consumed by another route that eventually sends back to the first endpoint.
 
 Undeployment and deployment rollback treat an already-absent route as successfully cleaned up. This makes a retry after partial route removal safe while preserving failure reporting if a route remains present and cannot be removed. These lifecycle rules are covered by focused tests; they do not provide process-crash recovery or durable deployment state.
+
+
+## 12. HTTP connector admission gate
+
+HTTP/HTTPS is not enabled by the current Camel adapter. The required typed endpoint contract, administrator-managed egress policy, connection-time DNS/IP enforcement, redirect denial, secret resolution, header restrictions, payload/time limits, and adversarial test matrix are specified in [ADR: Governed HTTP connector security boundary](../decisions/ADR-HTTP-CONNECTOR-SECURITY-BOUNDARY.md). The first proposed slice is an HTTP producer only. Do not add a raw URL or Camel endpoint URI to Integration IR. This ADR is a design contract; no HTTP model, policy SPI, resolver, dependency, or connector implementation is claimed.
