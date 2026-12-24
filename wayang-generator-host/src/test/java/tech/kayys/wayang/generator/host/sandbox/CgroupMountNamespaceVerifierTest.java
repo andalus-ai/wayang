@@ -53,4 +53,22 @@ class CgroupMountNamespaceVerifierTest {
         assertThrows(IllegalStateException.class, () -> new CgroupMountNamespaceVerifier().verify(
                 namespace(420, 100), namespace(100, 100), resolution(), differentMount));
     }
+
+    @Test
+    void comparesCurrentProcessNamespaceAndMountRecordsUsingSecureProcfsMetadata() throws Exception {
+        org.junit.jupiter.api.Assumptions.assumeTrue(
+                System.getProperty("os.name", "").toLowerCase().contains("linux"));
+        long pid = ProcessHandle.current().pid();
+        var metadataReader = new ProcfsCgroupMetadataReader();
+        var processSnapshot = metadataReader.capture(pid);
+        String inspectorMountInfo = metadataReader.readMountInfo(pid);
+        var namespace = new ProcMountNamespaceIdentityReader().capture(pid);
+
+        var verified = new CgroupMountNamespaceVerifier().verify(
+                namespace, namespace, processSnapshot.resolution(), inspectorMountInfo);
+
+        assertEquals(processSnapshot.resolution().mountId(), verified.mountId());
+        assertEquals(processSnapshot.resolution().mountPoint(), verified.hostMountPoint());
+        assertEquals(processSnapshot.resolution().resolvedCgroupPath(), verified.hostResolvedCgroupPath());
+    }
 }
