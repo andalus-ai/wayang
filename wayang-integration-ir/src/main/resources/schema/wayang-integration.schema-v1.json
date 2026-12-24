@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://wayang.dev/schemas/integration/v1/wayang-integration.schema.json",
+  "$id": "urn:wayang:integration:schema:v1",
   "title": "Wayang Integration IR v1",
   "description": "Engine-neutral integration definition. Contains logical component and EIP identifiers, never Camel DSL or endpoint URI syntax.",
   "type": "object",
