@@ -1,6 +1,6 @@
 # ADR: Linux cgroup mount identity must be verified from an opened file descriptor
 
-- Status: Accepted — implementation deferred pending a supported native boundary
+- Status: Accepted — JNI bridge selected for the implementation spike; production adoption gated
 - Date: 2026-12-25
 - Scope: Linux generator sandbox inspection
 
@@ -48,3 +48,46 @@ No native dependency or helper is selected by this ADR.
 ## Current status
 
 This ADR records the security contract and implementation constraints. It does not implement native descriptor handling, does not establish mount-ID binding, and does not authorize generator execution. The existing process, Podman cgroup-path, and mount-namespace checks remain separate evidence and must not be represented as complete cgroup resource isolation.
+
+## Native boundary evaluation and implementation direction
+
+### Options
+
+| Option | Java 21 compatibility | Exact descriptor ownership | Packaging / operational cost | Decision |
+|---|---|---|---|---|
+| Java FFM / Panama | Final API requires Java 22+; Java 21 incubator is not a stable product baseline | Can call syscalls, but still requires careful native-handle design | Would force a runtime baseline change or incubator dependency | Reject for the current baseline |
+| JNA | Compatible with Java 21 | Can call native functions, but a safe design still needs native-owned open/verify/read lifecycle; exposing raw FD integers to ordinary Java code weakens ownership | Adds JNA plus native dispatch/libffi footprint and platform variation | Do not use for the first implementation |
+| JNI shared library | Compatible with Java 21 | Can keep openat2/statx/open/read/close inside one native-owned session and expose only opaque session handles | Requires per-OS/architecture native artifacts, reproducible builds, signing and supply-chain controls | **Selected for a bounded Linux implementation spike** |
+| Separate native helper process | Compatible with Java 21 | Can own descriptors, but needs a secure IPC protocol and descriptor transfer or in-process operation service | Additional process lifecycle, IPC, supervision and packaging complexity | Defer unless JNI isolation proves inadequate |
+
+### Selected JNI boundary
+
+The spike should be a small, separately maintained native component, not a large C implementation mixed into the Java sandbox classes.
+
+- Java API exposes an opaque AutoCloseable CgroupInspectionSession; it never exposes an integer FD or a path that callers reopen.
+- JNI native code owns the directory descriptors for the full session lifetime.
+- Native code performs descriptor-relative traversal (prefer openat2(2) with restrictive resolution flags), obtains STATX_MNT_ID from the exact opened directory descriptor via statx(2) and AT_EMPTY_PATH, and compares it with the expected mount ID.
+- All cgroup control reads happen through that retained descriptor or descendants opened relative to it. No Java Files path reopen is permitted after verification.
+- Session methods are narrow and typed: open/bind, read an allowlisted control file, revalidate if required, and close. No generic syscall, arbitrary path, or arbitrary file-read API is exposed.
+- Native code validates every input length and integer range, maps errno to stable error categories, rejects unknown flags and unsupported kernels, and closes partially opened descriptors on every failure path.
+- Java session lifecycle is thread-safe and idempotently closeable. Concurrent read/close semantics must be specified and tested; use-after-close always fails.
+
+### Packaging and support policy for the spike
+
+1. Start with Linux x86_64 and aarch64 only; do not imply macOS or Windows support for this Linux-only sandbox backend.
+2. Build native artifacts in pinned, reproducible CI images. Publish platform-specific classifiers/artifacts with checksums, SBOM, provenance and signature verification.
+3. Detect libc ABI explicitly. Do not silently load a glibc artifact on musl or vice versa. Add a musl variant only when CI can build and test it.
+4. Require runtime syscall feature detection for openat2, statx, and STATX_MNT_ID; do not infer support from kernel version strings.
+5. Do not require elevated privileges. If the deployment seccomp policy blocks a required syscall, fail closed with an actionable unsupported-environment error.
+6. Keep native loading optional at class-load time so unrelated Wayang features remain usable on non-Linux platforms. The sandbox capability itself is unavailable unless the matching verified native artifact loads successfully.
+
+### Spike exit criteria
+
+- A native prototype opens a test directory with restrictive resolution flags and obtains the mount ID from that same descriptor.
+- Tests demonstrate that path replacement after open does not change the retained descriptor's identity or redirect subsequent reads.
+- Negative tests cover unavailable syscalls, unsupported masks, invalid descriptors, symlink/magic-link traversal, mount changes, descriptor exhaustion, partial-open cleanup, and close/read races.
+- Linux CI runs on x86_64 and aarch64; libc variants are tested separately.
+- Native binary provenance, checksums, SBOM and signing are part of the artifact pipeline before any production distribution.
+- Java API tests prove no raw descriptor or arbitrary path escapes the native boundary.
+
+This selection authorizes only a spike. It does not authorize production enablement or claim resource isolation. The spike must be reviewed against the actual generator-host source and its module build before implementation; provider execution remains disabled.
