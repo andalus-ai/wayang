@@ -67,6 +67,25 @@ class CamelRouteCompilerTest {
                 () -> new CamelRouteCompiler().compile(definition, "tenant", "deployment"));
     }
 
+    @Test
+    void rejectsCrossRouteDirectEndpointCycles() {
+        ErrorPolicy policy = defaultPolicy();
+        IntegrationDefinition definition = new IntegrationDefinition(1, "billing", "1",
+                List.of(
+                        new EndpointDefinition("endpoint-a", "direct", EndpointRole.BIDIRECTIONAL, Map.of(), Map.of()),
+                        new EndpointDefinition("endpoint-b", "direct", EndpointRole.BIDIRECTIONAL, Map.of(), Map.of())),
+                List.of(
+                        new RouteDefinition("route-a-to-b", "endpoint-a", "send-a",
+                                List.of(new RouteNode("send-a", "wayang.send", Map.of(), "endpoint-b")),
+                                List.of(), policy),
+                        new RouteDefinition("route-b-to-a", "endpoint-b", "send-b",
+                                List.of(new RouteNode("send-b", "wayang.send", Map.of(), "endpoint-a")),
+                                List.of(), policy)));
+
+        assertThrows(IllegalArgumentException.class,
+                () -> new CamelRouteCompiler().compile(definition, "tenant", "deployment"));
+    }
+
     private static ErrorPolicy defaultPolicy() {
         return new ErrorPolicy(new RetryPolicy(1, 0, 0, 1.0d, false), null, true);
     }
