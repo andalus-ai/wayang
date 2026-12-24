@@ -36,3 +36,21 @@ Not yet defined: governed expression language/schema, connector-specific endpoin
 
 ## Verification
 Focused JUnit tests are authored for deterministic map ordering, escaping, null representation, schema-version rejection, and SHA-256 test vectors. Maven build/test and GitHub Actions verification are pending.
+
+
+## Initial Camel Core adapter slice
+
+The isolated `wayang-integration-camel` module implements the runtime SPI using Camel Core 4.22.3 (Java 21 compatible). The first compiler slice is intentionally constrained:
+
+- Endpoint component: `direct` only, with no endpoint properties or secret references.
+- EIP pattern: `wayang.send` only, with no node properties.
+- Graph shape: one connected, acyclic linear path; no conditional edges, branching, joins, or loops.
+- Delivery policy: one attempt only; no retries, jitter, DLQ, or custom failure behavior.
+- Endpoint addresses are generated internally from tenant, integration, deployment, and endpoint identities. Definitions never supply Camel URI strings.
+- JSON parsing rejects duplicate keys, unknown fields, and trailing JSON tokens. Artifact digest and metadata are checked before compilation.
+
+This slice proves the engine-neutral SPI can host an isolated Camel runtime and that the narrow route compiler can exercise a Camel Mock sink. It is **not** yet a production protocol connector set or full EIP implementation. HTTP, Kafka, JMS, AMQP, file, database, transformations, content-based routing, aggregation, transactions, durable delivery, retry/DLQ, and parity with the existing executor remain unsupported by this adapter slice. The existing EIP executor remains available.
+
+## Verification status
+
+Focused compiler and Camel Mock lifecycle tests are authored. Maven execution and GitHub Actions verification are pending; do not interpret the tests as passing until CI or a local build reports success.

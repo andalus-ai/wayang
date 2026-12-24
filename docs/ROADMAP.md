@@ -121,8 +121,8 @@ Decision: Apache Camel is the primary EIP/protocol execution engine. Wayang owns
 
 - [x] Select Apache Camel as the integration-engine direction.
 - [x] Introduce wayang-integration-spi as the engine-neutral runtime/provider boundary.
-- [ ] Define and version canonical Integration IR and route validation.
-- [ ] Implement Camel Core runtime adapter and route compiler.
+- [x] Define and version canonical Integration IR, schema v1, canonical JSON, and route validation.
+- [ ] Complete and production-harden the initial Camel Core runtime adapter/compiler (narrow direct/send slice authored; Maven/CI verification pending).
 - [ ] Verify Camel Quarkus compatibility with Quarkus 4.0.2 before adding a Quarkus adapter.
 - [ ] Migrate connectors and EIP patterns behind parity tests; retain the existing engine until parity is demonstrated.
 - [ ] Add broker-backed recovery, delivery and operational tests.
@@ -1251,3 +1251,19 @@ Flutter analyzer/tests and GitHub Actions are not claimed as passing by this inc
 - Maven and GitHub Actions have not been run or verified; no passing result is claimed.
 
 **Next:** build the isolated Camel Core adapter/compiler behind `IntegrationRuntime`, beginning with a deliberately small allowlisted subset and Camel Mock endpoint tests. Before runtime work, reconcile supported Camel Core version and Java 21 compatibility; do not add Camel Quarkus until official compatibility with Quarkus 4.0.2 is established.
+
+
+### Apache Camel integration — initial Camel Core adapter slice — 2026-12-25
+
+**Status: adapter/compiler implementation and focused tests authored; Maven execution and CI verification pending. Not production protocol-ready.**
+
+- Added the isolated `wayang-integration-camel` module and registered it in the Maven reactor and Wayang BOM.
+- Implemented the engine-neutral `IntegrationRuntime` SPI using Camel Core 4.22.3, the Java 21-compatible LTS baseline.
+- Added a strict Integration IR v1 JSON boundary: duplicate keys, unknown fields, trailing tokens, digest mismatch, and artifact metadata mismatch are rejected.
+- Compiles only `direct` logical endpoints and `wayang.send` nodes on one connected, acyclic linear path. Endpoint URIs are generated internally from tenant/integration/deployment/endpoint identity.
+- Unsupported conditions, branching, joins, cycles, endpoint options, secrets, retries, and DLQ policies fail closed.
+- Added compiler and Camel Mock lifecycle/message-flow tests.
+- Existing `wayang-integration` execution remains unchanged. No external protocol connector, delivery guarantee, or migration parity is claimed.
+- Camel Quarkus remains excluded until compatibility with Quarkus 4.0.2 is verified.
+
+**Next:** execute the module and reactor Maven tests, resolve any API/build issues, then expand the compiler only alongside explicit semantics and parity tests for each new EIP/connector capability.

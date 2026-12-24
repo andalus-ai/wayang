@@ -1,0 +1,202 @@
+package tech.kayys.wayang.integration.camel;
+
+import com.fasterxml.jackson.core.JsonFactory;
+import com.fasterxml.jackson.core.StreamReadFeature;
+import com.fasterxml.jackson.databind.DeserializationFeature;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.apache.camel.CamelContext;
+import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.impl.DefaultCamelContext;
+import tech.kayys.wayang.integration.ir.IntegrationDefinition;
+import tech.kayys.wayang.integration.spi.runtime.DeploymentReceipt;
+import tech.kayys.wayang.integration.spi.runtime.DeploymentStatus;
+import tech.kayys.wayang.integration.spi.runtime.IntegrationArtifact;
+import tech.kayys.wayang.integration.spi.runtime.IntegrationRuntime;
+import tech.kayys.wayang.integration.spi.runtime.RuntimeConfiguration;
+import tech.kayys.wayang.integration.spi.runtime.RuntimeDescriptor;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionStage;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * Isolated Camel Core runtime for the initial direct-to-direct Integration IR subset.
+ * This is an in-process routing adapter, not yet a network protocol connector runtime.
+ */
+public final class CamelCoreIntegrationRuntime implements IntegrationRuntime {
+    private static final String ENGINE_ID = "apache-camel-core";
+    private static final Set<String> ALLOWED_CONFIGURATION = Set.of("runtime.id");
+
+    private final CamelContext camelContext;
+    private final CamelRouteCompiler compiler;
+    private final ObjectMapper objectMapper;
+    private final RuntimeDescriptor descriptor;
+    private final Map<String, DeploymentEntry> deployments = new ConcurrentHashMap<>();
+    private final Object lifecycleLock = new Object();
+    private volatile boolean closed;
+
+    public CamelCoreIntegrationRuntime(RuntimeConfiguration configuration) {
+        if (configuration == null) {
+            throw new IllegalArgumentException("configuration must not be null");
+        }
+        if (!ALLOWED_CONFIGURATION.containsAll(configuration.properties().keySet())) {
+            throw new IllegalArgumentException("Unsupported Camel runtime configuration key");
+        }
+        String runtimeId = configuration.properties().getOrDefault("runtime.id", "camel-core-default");
+        this.camelContext = new DefaultCamelContext();
+        this.compiler = new CamelRouteCompiler();
+        JsonFactory jsonFactory = JsonFactory.builder()
+                .enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION)
+                .build();
+        this.objectMapper = new ObjectMapper(jsonFactory)
+                .enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+                .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
+        String camelVersion = CamelContext.class.getPackage().getImplementationVersion();
+        this.descriptor = new RuntimeDescriptor(runtimeId, ENGINE_ID,
+                camelVersion == null ? "4.22.3" : camelVersion,
+                Set.of("endpoint:direct", "pattern:wayang.send", "lifecycle:deploy", "lifecycle:undeploy"));
+    }
+
+    @Override
+    public RuntimeDescriptor descriptor() {
+        return descriptor;
+    }
+
+    @Override
+    public CompletionStage<DeploymentReceipt> deploy(IntegrationArtifact artifact) {
+        try {
+            return CompletableFuture.completedFuture(deployNow(artifact));
+        } catch (Exception exception) {
+            return CompletableFuture.failedFuture(exception);
+        }
+    }
+
+    private DeploymentReceipt deployNow(IntegrationArtifact artifact) throws Exception {
+        if (artifact == null) {
+            throw new IllegalArgumentException("artifact must not be null");
+        }
+        synchronized (lifecycleLock) {
+            ensureOpen();
+            IntegrationDefinition definition = objectMapper.readValue(
+                    artifact.canonicalDefinitionJson(), IntegrationDefinition.class);
+            if (definition.schemaVersion() != artifact.schemaVersion()
+                    || !definition.integrationId().equals(artifact.integrationId())
+                    || !definition.version().equals(artifact.version())) {
+                throw new IllegalArgumentException("Artifact metadata does not match its canonical Integration IR");
+            }
+
+            String deploymentId = UUID.randomUUID().toString();
+            List<CamelRouteCompiler.CompiledRoute> routes = compiler.compile(
+                    definition, artifact.tenantId(), deploymentId);
+            List<String> routeIds = routes.stream().map(CamelRouteCompiler.CompiledRoute::routeId).toList();
+
+            try {
+                camelContext.addRoutes(new RouteBuilder() {
+                    @Override
+                    public void configure() {
+                        for (CamelRouteCompiler.CompiledRoute route : routes) {
+                            org.apache.camel.model.RouteDefinition camelRoute = from(route.sourceUri())
+                                    .routeId(route.routeId());
+                            route.targetUris().forEach(camelRoute::to);
+                        }
+                    }
+                });
+                if (!camelContext.isStarted()) {
+                    camelContext.start();
+                }
+            } catch (Exception failure) {
+                for (String routeId : routeIds) {
+                    try {
+                        camelContext.removeRoute(routeId);
+                    } catch (Exception cleanupFailure) {
+                        failure.addSuppressed(cleanupFailure);
+                    }
+                }
+                throw failure;
+            }
+
+            deployments.put(deploymentId, new DeploymentEntry(routeIds, DeploymentStatus.ACTIVE));
+            return new DeploymentReceipt(deploymentId, artifact.integrationId(), artifact.version(),
+                    DeploymentStatus.ACTIVE, Instant.now());
+        }
+    }
+
+    @Override
+    public CompletionStage<Void> undeploy(String deploymentId) {
+        try {
+            synchronized (lifecycleLock) {
+                ensureOpen();
+                DeploymentEntry entry = deployments.get(deploymentId);
+                if (entry == null) {
+                    throw new IllegalArgumentException("Unknown deployment: " + deploymentId);
+                }
+                if (entry.status == DeploymentStatus.STOPPED) {
+                    return CompletableFuture.completedFuture(null);
+                }
+                entry.status = DeploymentStatus.STOPPING;
+                try {
+                    for (String routeId : entry.routeIds) {
+                        if (!camelContext.removeRoute(routeId)) {
+                            throw new IllegalStateException("Camel route was not present during undeploy: " + routeId);
+                        }
+                    }
+                    entry.status = DeploymentStatus.STOPPED;
+                    return CompletableFuture.completedFuture(null);
+                } catch (Exception failure) {
+                    entry.status = DeploymentStatus.FAILED;
+                    return CompletableFuture.failedFuture(failure);
+                }
+            }
+        } catch (Exception exception) {
+            return CompletableFuture.failedFuture(exception);
+        }
+    }
+
+    @Override
+    public Optional<DeploymentStatus> status(String deploymentId) {
+        DeploymentEntry entry = deployments.get(deploymentId);
+        return entry == null ? Optional.empty() : Optional.of(entry.status);
+    }
+
+    @Override
+    public void close() {
+        synchronized (lifecycleLock) {
+            if (closed) {
+                return;
+            }
+            try {
+                camelContext.stop();
+                deployments.values().forEach(entry -> entry.status = DeploymentStatus.STOPPED);
+                closed = true;
+            } catch (Exception exception) {
+                throw new IllegalStateException("Unable to stop Camel integration runtime", exception);
+            }
+        }
+    }
+
+    CamelContext camelContext() {
+        return camelContext;
+    }
+
+    private void ensureOpen() {
+        if (closed) {
+            throw new IllegalStateException("Camel integration runtime is closed");
+        }
+    }
+
+    private static final class DeploymentEntry {
+        private final List<String> routeIds;
+        private volatile DeploymentStatus status;
+
+        private DeploymentEntry(List<String> routeIds, DeploymentStatus status) {
+            this.routeIds = List.copyOf(routeIds);
+            this.status = status;
+        }
+    }
+}
