@@ -164,3 +164,12 @@ The existing wayang-integration executor remains available during migration. It 
 The first engine-neutral Java model is in wayang-integration-ir. It defines integration identity and schema version, logical endpoint declarations, route graph nodes/edges, endpoint roles, secret references, bounded retry policy, and structured validation diagnostics. The validator checks runtime component/pattern allowlists, duplicate IDs, endpoint references and directions, edge references, and reachability while allowing cycles.
 
 This is an initial typed model, not yet a stable serialized contract: JSON Schema, canonical serialization, expression semantics, full delivery/transaction contracts, and the Camel route compiler remain open. No Camel dependency is introduced into the IR or SPI. See docs/architecture/integration/INTEGRATION-IR.md.
+
+
+## 10. Integration IR schema v1 and canonical bytes
+
+The `wayang-integration-ir` module now carries the JSON Schema v1 resource at `schema/wayang-integration.schema-v1.json`. The schema is engine-neutral and rejects unknown fields. It describes logical endpoint component IDs, secret references, route graph nodes/edges, bounded retry policy, and error policy; it contains no Camel DSL or endpoint URI syntax.
+
+`CanonicalIntegrationJson` provides deterministic schema-v1 serialization and SHA-256 digest generation without introducing a JSON-library dependency into the IR module. Object field order is fixed, map keys are sorted, and array order is preserved. Optional values serialize as explicit nulls. Other schema versions fail closed.
+
+This contract covers serialization and basic document shape only. Semantic graph validation remains in `IntegrationDefinitionValidator`. Connector-specific option schemas, governed expression semantics, and delivery/transaction guarantees remain future work.
