@@ -9,7 +9,7 @@ import java.util.Objects;
 import java.util.TreeMap;
 
 /**
- * Deterministic JSON representation for Integration IR schema versions 1 and 2.
+ * Deterministic JSON representation for Integration IR schema versions 1, 2, and 3.
  *
  * <p>This deliberately has no JSON-library dependency: field order is explicit, map keys are
  * sorted by Java String order, and list order is preserved. This is a canonicalization contract,
