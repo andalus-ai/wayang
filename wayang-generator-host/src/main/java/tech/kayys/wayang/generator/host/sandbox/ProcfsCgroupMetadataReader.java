@@ -29,6 +29,15 @@ public final class ProcfsCgroupMetadataReader {
     private static final Set<java.nio.file.OpenOption> READ_NOFOLLOW =
             Set.of(StandardOpenOption.READ, LinkOption.NOFOLLOW_LINKS);
 
+    public record MountInfoSnapshot(
+            LinuxProcStatParser.ProcessIdentity processIdentity,
+            String content) {
+        public MountInfoSnapshot {
+            Objects.requireNonNull(processIdentity, "processIdentity");
+            Objects.requireNonNull(content, "content");
+        }
+    }
+
     public record Snapshot(
             LinuxProcStatParser.ProcessIdentity processIdentity,
             CgroupV2PathResolver.Resolution resolution) {
@@ -91,7 +100,7 @@ public final class ProcfsCgroupMetadataReader {
      * directory handle. This is used to compare namespace-local mount records;
      * it does not prove the identity of a later filesystem open.
      */
-    public String readMountInfo(long pid) throws IOException {
+    public MountInfoSnapshot readMountInfo(long pid) throws IOException {
         if (pid <= 0) throw new IllegalArgumentException("PID must be positive");
         try (SecureDirectoryStream<Path> root = openSecureRoot()) {
             List<SecureDirectoryStream<Path>> opened = new ArrayList<>();
@@ -107,7 +116,7 @@ public final class ProcfsCgroupMetadataReader {
                 if (!before.equals(after)) {
                     throw new IllegalStateException("Process identity changed while mountinfo was read");
                 }
-                return mountInfo;
+                return new MountInfoSnapshot(after, mountInfo);
             } finally {
                 closeReverse(opened);
             }
