@@ -27,3 +27,9 @@
 - Use a dedicated feature branch and open a PR against the default branch for each coherent milestone.
 - PR description states scope, ownership, security implications, tests actually run, and known gaps.
 - Do not merge unless explicitly requested.
+
+## Integration IR schema evolution
+- Treat published canonical schema versions as immutable. Never add fields to schema v1 or change its canonical byte representation; introduce a new schema version for structural changes.
+- HTTP endpoint definitions use typed configuration and administrator-managed destination policy IDs only. Never add hostnames, absolute URLs, arbitrary headers, credentials, or Camel URI strings to canonical IR.
+- Static IR validation is not an SSRF security boundary. Any network adapter must enforce destination policy and validated DNS/IP binding at connection time.
+- Until egress-policy and secret-provider contracts plus adversarial transport tests exist, keep HTTP network execution disabled.
