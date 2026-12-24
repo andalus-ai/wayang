@@ -46,7 +46,6 @@ public final class PodmanContainerProcessBinder {
     public BoundProcess bind(
             String expectedFullContainerId,
             PodmanInspectParser.ContainerDocument inspect,
-            String inspectedCgroupPath,
             CgroupV2ProcfsReader.ProcessSnapshot process) {
         String expectedId = normalizeFullId(expectedFullContainerId);
         Objects.requireNonNull(inspect, "inspect");
@@ -63,7 +62,7 @@ public final class PodmanContainerProcessBinder {
             throw new SecurityException("Podman inspect PID does not match the live procfs process");
         }
 
-        Path expectedCgroup = requireAbsoluteNormalized(inspectedCgroupPath, "Podman State.CgroupPath");
+        Path expectedCgroup = requireAbsoluteNormalized(inspect.state().cgroupPath(), "Podman State.CgroupPath");
         Path processCgroup = pathResolver.parseUnifiedCgroup(process.cgroup());
         if (!expectedCgroup.equals(processCgroup)) {
             throw new SecurityException("Procfs process cgroup does not exactly match Podman State.CgroupPath");
@@ -84,11 +83,10 @@ public final class PodmanContainerProcessBinder {
             BoundProcess bound,
             String expectedFullContainerId,
             PodmanInspectParser.ContainerDocument freshInspect,
-            String freshInspectedCgroupPath,
             CgroupV2ProcfsReader.ProcessSnapshot freshProcess) {
         Objects.requireNonNull(bound, "bound");
         BoundProcess fresh = bind(
-                expectedFullContainerId, freshInspect, freshInspectedCgroupPath, freshProcess);
+                expectedFullContainerId, freshInspect, freshProcess);
         if (!bound.equals(fresh)) {
             throw new SecurityException("Podman container/process identity changed during inspection");
         }
