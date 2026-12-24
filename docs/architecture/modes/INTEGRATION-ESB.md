@@ -211,3 +211,10 @@ The proposed first CBR subset is specified in [ADR: Governed condition contract 
 The Integration IR now has a separate schema-v2 contract for a proposed HTTP producer. It carries an administrator-managed destination policy ID, closed method enum, relative path template, bounded timeouts/payload limits, and redirect denial. It does not carry a hostname, URL, arbitrary headers, credential material, or Camel URI. Schema v1 canonical bytes remain unchanged. See [Integration IR](../integration/INTEGRATION-IR.md) and [ADR: Governed HTTP connector security boundary](../decisions/ADR-HTTP-CONNECTOR-SECURITY-BOUNDARY.md).
 
 This model does not enable network access. The Camel adapter remains direct-only; the destination policy must still be enforced at connection time with DNS/IP validation and address pinning. Egress-policy and secret-provider SPIs, HTTP transport, and adversarial transport tests are not implemented by this milestone.
+
+
+## 14. Active deployment retry semantics
+
+The in-process Camel Core adapter uses `(tenantId, integrationId, version)` as the identity of an active deployment. A retry with the same canonical definition digest returns the original receipt without installing duplicate Camel routes. Different content for the same identity is rejected until the prior deployment is fully stopped. Once undeploy succeeds, a later deploy creates a fresh deployment ID.
+
+This protects a caller retrying after a lost response within one live runtime process only. It is not durable across process restart, does not coordinate replicas, and does not replace authentication or tenant authorization. The deployment registry is in-memory; durable idempotency and a trusted tenant-aware invocation boundary remain separate control-plane work.
