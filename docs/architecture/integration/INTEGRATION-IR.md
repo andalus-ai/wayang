@@ -54,3 +54,9 @@ This slice proves the engine-neutral SPI can host an isolated Camel runtime and 
 ## Verification status
 
 Focused compiler and Camel Mock lifecycle tests are authored. Maven execution and GitHub Actions verification are pending; do not interpret the tests as passing until CI or a local build reports success.
+
+## Runtime isolation and lifecycle boundary
+
+The Camel adapter derives each internal direct endpoint name from the SHA-256 digest of the complete tenant, integration, deployment, and endpoint identity tuple. The generated URI contains only a fixed prefix and truncated lowercase hexadecimal digest; user-controlled identifiers are not interpolated into Camel URI syntax. Regression tests cover repeatability, separation across each identity dimension, and the opaque URI shape.
+
+The runtime serializes deploy, undeploy, and close through one lifecycle lock. Closing is idempotent and marks known deployments stopped; new deploy and undeploy operations fail after closure. These are authored test expectations, not yet Maven- or CI-verified guarantees. Runtime restart/recovery and durable deployment state remain unsupported.

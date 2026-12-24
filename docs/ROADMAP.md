@@ -1279,3 +1279,27 @@ Flutter analyzer/tests and GitHub Actions are not claimed as passing by this inc
 - Add a regression test proving rejection occurs before any Camel route is installed.
 
 This closes the gap between the artifact's canonical-byte contract and runtime acceptance. It does not provide publisher authenticity or a digital signature; SHA-256 remains an integrity check, not an identity proof.
+### Apache Camel integration — runtime isolation and lifecycle regression coverage — 2026-12-25
+
+**Status: focused regression tests and architecture notes authored; Maven execution and CI verification pending.**
+
+- Added tests that verify generated Camel direct endpoint names are opaque, repeatable for the same identity, and distinct across tenant, integration, deployment, and endpoint identity.
+- Added runtime lifecycle coverage for idempotent close, stopped deployment status after shutdown, and rejection of deploy/undeploy after closure.
+- No production runtime behavior or public SPI contract changed.
+- These tests do not establish durable deployment recovery, cross-process isolation, distributed lifecycle coordination, or production readiness.
+- Existing EIP execution remains unchanged; no Camel Quarkus integration or external protocol connector was introduced.
+- Maven and GitHub Actions have not been run or verified; no passing result is claimed.
+
+**Next:** run the Camel module and full reactor test suites, resolve any compile/API failures, then add one new compiler capability at a time with explicit delivery semantics and parity coverage against the existing EIP executor.
+
+### Apache Camel integration — runtime lifecycle hardening — 2026-12-25
+
+**Status: implementation and regression tests authored; Maven and CI verification pending.**
+
+- Reject multiple compiled routes claiming the same logical `direct` source endpoint. This avoids relying on implicit Camel Direct multi-consumer behavior.
+- Make route cleanup idempotent when a route is already absent.
+- Permit undeploy retries after partial route removal; remaining routes are still cleaned up and the deployment reaches STOPPED only after all owned routes are absent.
+- Apply the same safe-if-absent cleanup helper to deployment rollback.
+- Add regression coverage for duplicate source ownership and partial-removal undeploy recovery.
+
+This is in-process lifecycle hardening only. It does not add durable deployment recovery, external protocol components, or distributed coordination.
