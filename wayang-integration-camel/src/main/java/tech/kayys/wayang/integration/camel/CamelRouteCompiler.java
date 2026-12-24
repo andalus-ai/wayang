@@ -75,17 +75,65 @@ final class CamelRouteCompiler {
             throw new IllegalArgumentException("At least one route is required");
         }
 
+        validateEndpointTopology(definition.routes());
+
         List<CompiledRoute> compiled = new ArrayList<>();
-        Set<String> claimedSourceEndpoints = new HashSet<>();
         for (RouteDefinition route : definition.routes()) {
-            if (!claimedSourceEndpoints.add(route.sourceEndpointId())) {
-                throw new IllegalArgumentException(
-                        "Multiple routes cannot consume the same direct endpoint in this adapter slice: "
-                                + route.sourceEndpointId());
-            }
             compiled.add(compileRoute(route, endpoints, tenantId, definition.integrationId(), deploymentId));
         }
         return List.copyOf(compiled);
+    }
+
+    /**
+     * Camel Direct has one consumer per endpoint. Also reject endpoint-level cycles across
+     * otherwise acyclic routes: sending to an endpoint consumed by another route can re-enter
+     * the route graph and recurse indefinitely.
+     */
+    private void validateEndpointTopology(List<RouteDefinition> routes) {
+        Map<String, Set<String>> endpointGraph = new HashMap<>();
+        Set<String> claimedSourceEndpoints = new HashSet<>();
+
+        for (RouteDefinition route : routes) {
+            String sourceEndpointId = route.sourceEndpointId();
+            if (!claimedSourceEndpoints.add(sourceEndpointId)) {
+                throw new IllegalArgumentException(
+                        "Multiple routes cannot consume the same direct endpoint in this adapter slice: "
+                                + sourceEndpointId);
+            }
+
+            Set<String> targets = endpointGraph.computeIfAbsent(sourceEndpointId, ignored -> new HashSet<>());
+            for (RouteNode node : route.nodes()) {
+                if (node.targetEndpointId() != null) {
+                    targets.add(node.targetEndpointId());
+                }
+            }
+        }
+
+        Set<String> visiting = new HashSet<>();
+        Set<String> visited = new HashSet<>();
+        for (String sourceEndpointId : endpointGraph.keySet()) {
+            visitEndpoint(sourceEndpointId, endpointGraph, visiting, visited);
+        }
+    }
+
+    private void visitEndpoint(String endpointId, Map<String, Set<String>> endpointGraph,
+                               Set<String> visiting, Set<String> visited) {
+        if (visited.contains(endpointId)) {
+            return;
+        }
+        if (!visiting.add(endpointId)) {
+            throw new IllegalArgumentException(
+                    "Cross-route direct endpoint cycles are not supported by the initial Camel adapter");
+        }
+
+        for (String targetEndpointId : endpointGraph.getOrDefault(endpointId, Set.of())) {
+            if (endpointGraph.containsKey(targetEndpointId)) {
+                visitEndpoint(targetEndpointId, endpointGraph, visiting, visited);
+            }
+        }
+
+        visiting.remove(endpointId);
+        visited.add(endpointId);
     }
 
     private CompiledRoute compileRoute(RouteDefinition route, Map<String, EndpointDefinition> endpoints,
