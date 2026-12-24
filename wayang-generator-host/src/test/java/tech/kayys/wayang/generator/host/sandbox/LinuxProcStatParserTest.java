@@ -22,6 +22,28 @@ class LinuxProcStatParserTest {
     }
 
     @Test
+    void acceptsTheTrailingNewlinePresentInProcfsStatFiles() {
+        String[] fields = new String[20];
+        java.util.Arrays.fill(fields, "1");
+        fields[0] = "S";
+        fields[19] = "987654";
+        var identity = parser.parse("4321 (worker) " + String.join(" ", fields) + "\n", 4321);
+        assertEquals(4321, identity.pid());
+        assertEquals(987654, identity.startTimeTicks());
+    }
+
+    @Test
+    void rejectsEmbeddedAndRepeatedNewlines() {
+        String[] fields = new String[20];
+        java.util.Arrays.fill(fields, "1");
+        fields[0] = "S";
+        fields[19] = "987654";
+        String record = "4321 (worker) " + String.join(" ", fields);
+        assertThrows(IllegalArgumentException.class, () -> parser.parse(record + "\n\n", 4321));
+        assertThrows(IllegalArgumentException.class, () -> parser.parse(record + "\nextra", 4321));
+    }
+
+    @Test
     void rejectsPidMismatchAndMissingStartTime() {
         String record = "4321 (worker) S 1 2 3";
         assertThrows(IllegalArgumentException.class, () -> parser.parse(record, 4322));
