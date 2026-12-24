@@ -1188,3 +1188,19 @@ Flutter analyzer/tests and GitHub Actions are not claimed as passing by this inc
 - [x] Add widget coverage for matching digest acceptance and mismatching digest rejection.
 
 **Integrity distinction:** `ReleaseService.Plan.bundleSha256` is the workspace bundle integrity digest; it is not the generated ZIP digest. The ZIP response exposes `X-Wayang-Release-Sha256`. The client-side check is conditional on that response header being present and does not replace publisher signature verification. CI/analyzer verification remains pending; no passing result is claimed.
+
+
+### Operation connector test-kit registry publication — 2026-12-25
+
+- [x] Add separate Maven profiles for GitHub Packages and Maven Central Portal publishing.
+- [x] Add a GitHub Release workflow that publishes the test kit and its required runtime dependency closure, not a dangling test-kit-only artifact.
+- [x] Configure Central source/Javadoc attachments, GPG signing, Central Portal deployment validation and manual portal approval (auto-publish disabled).
+- [x] Gate Central publication behind `ENABLE_MAVEN_CENTRAL_PUBLISH` and fail early when required secrets or legal/POM metadata are absent.
+- [x] Enforce release-tag and Maven-version parity.
+- [x] Document consumer configuration, required credentials and registry-specific behavior in `docs/MAVEN-PUBLISHING.md`.
+- [x] Reuse the existing `LICENSE.md` dual-license terms and declare AGPL-3.0-only plus the separate commercial licensing note in the root Maven POM.
+- [ ] Verify the `tech.kayys.wayang` namespace with Sonatype (the namespace prefix corresponds to the `kayys.tech` domain) or explicitly decide a different Maven groupId.
+- [ ] Configure Central Portal user-token and GPG signing secrets, publish the GPG public key, and enable the Central workflow only after the prerequisites are satisfied.
+- [ ] Publish a first release to GitHub Packages, verify the full dependency graph from a clean external consumer project, and set package visibility deliberately.
+- [ ] Validate a Central Portal deployment and manually approve its publication.
+- **Verification status:** workflow and POM configuration are authored but have not been exercised by GitHub Actions or a real registry upload. No publication is claimed.
