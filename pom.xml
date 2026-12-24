@@ -8,6 +8,14 @@
     <packaging>pom</packaging>
     <name>Wayang</name>
     <description>Low-code agentic factory, BPMN, EIP and DMN platform on top of Andalus (agents) and Gamelan (durable workflows)</description>
+    <licenses>
+        <license>
+            <name>GNU Affero General Public License v3.0 (AGPL-3.0-only)</name>
+            <url>https://www.gnu.org/licenses/agpl-3.0.html</url>
+            <distribution>repo</distribution>
+            <comments>Community use is under AGPLv3; separate commercial licensing is available. See LICENSE.md for the project's dual-licensing terms.</comments>
+        </license>
+    </licenses>
     <url>https://github.com/andalus-ai/wayang</url>
     <scm>
         <connection>scm:git:https://github.com/andalus-ai/wayang.git</connection>
