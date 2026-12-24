@@ -11,7 +11,7 @@ The JSON Schema is published with the `wayang-integration-ir` artifact at `schem
 The schema validates document shape and basic value constraints. It does not replace semantic validation: duplicate IDs, reference integrity, endpoint directions, runtime allowlists, and graph reachability are checked by `IntegrationDefinitionValidator`.
 
 ## Canonical JSON and digest
-`CanonicalIntegrationJson` defines the canonical representation for schema version 1:
+`CanonicalIntegrationJson` defines version-specific canonical representations for schema v1, v2, and v3:
 - Object fields use the serializer's explicit fixed order.
 - Keys inside property and secret-reference objects are sorted by Java String ordering.
 - Array order is preserved; route/node/edge order is not silently normalized.
@@ -20,6 +20,14 @@ The schema validates document shape and basic value constraints. It does not rep
 - `sha256(IntegrationDefinition)` hashes the exact canonical bytes and returns lowercase hexadecimal.
 
 The serializer is deliberately dependency-free and is not a general JSON parser. Each schema version has an explicit canonical shape; v1 and v2 bytes remain unchanged. Unsupported future versions fail closed.
+
+## Schema v3 — governed content-based routing condition contract
+
+Schema v3 adds a top-level typed expression registry and an explicit `branchKind` on every route edge. The initial closed condition kind is `HEADER_EQUALS`, with a validated header token and an exact string expected value. Semantic validation constrains the first CBR graph to one router, one explicit default branch, one or more distinct conditional branches, and direct terminal `wayang.send` targets.
+
+Header lookup is case-insensitive. Equality is exact string equality; missing or non-string values do not match. No numeric, boolean, locale, regex, or expression-language coercion is permitted. See [ADR: Governed condition contract for content-based routing](../decisions/ADR-CONTENT-BASED-ROUTING-CONDITION-CONTRACT.md).
+
+Schema v1/v2 documents retain their legacy nullable condition field and are not reinterpreted. The canonical serializer emits expression definitions and `branchKind` only for v3. The Camel adapter does not advertise or execute CBR until exchange-level predicate mapping and runtime branch/fallback tests are complete.
 
 ## Security and compatibility
 - Endpoint component IDs and pattern IDs are logical identifiers, not Camel class names.
