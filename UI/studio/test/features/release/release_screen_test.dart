@@ -194,4 +194,53 @@ void main() {
     expect(find.textContaining('could not be generated or saved'), findsNothing);
   });
 
+  testWidgets('archive digest mismatch blocks saving the generated file',
+      (tester) async {
+    var saveAttempted = false;
+    final client = MockClient((request) async {
+      if (request.url.path.endsWith('/release/plan')) {
+        return jsonResponse(200, {
+          'target': 'SERVICE',
+          'artifactId': 'demo-project',
+          'version': '1.0.0',
+          'processes': <String>[],
+          'components': <String>[],
+          'connectors': <String>[],
+          'usesAgents': false,
+          'requiredSecrets': <String>[],
+          'requiredConfig': <String>[],
+          'files': <String>[],
+          'notes': <String>[],
+          'bundleSha256': List.filled(64, '0').join(),
+          'dependencyGraph': <String, Object>{},
+        });
+      }
+      expect(request.url.path, '/api/v1/projects/project-1/release');
+      return http.Response.bytes([1, 2, 3], 200,
+          headers: {'content-type': 'application/zip'});
+    });
+    final repository = WayangRepository(
+      ApiClient(const ApiConfig(baseUrl: 'http://localhost:8080'),
+          client: client),
+    );
+
+    await tester.pumpWidget(releaseApp(repository, saveArchive: (_, __) {
+      saveAttempted = true;
+      return Future<String?>.value('/tmp/should-not-exist.zip');
+    }));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Preview release'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Download release ZIP'));
+    await tester.pumpAndSettle();
+
+    expect(saveAttempted, isFalse);
+    expect(
+      find.textContaining('does not match the release preview'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Release archive saved:'), findsNothing);
+  });
+
+
 }
