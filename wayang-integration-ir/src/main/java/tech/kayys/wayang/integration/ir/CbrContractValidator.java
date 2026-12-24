@@ -33,11 +33,10 @@ final class CbrContractValidator {
             }
         }
         if (routers.isEmpty()) {
-            return;
-        }
-        if (definition.schemaVersion() < 3) {
-            add(errors, "WIR_CBR_SCHEMA_VERSION", path,
-                    "Content-based routing requires Integration IR schema v3");
+            if (route.edges().stream().anyMatch(edge -> edge.branchKind() != BranchKind.NORMAL)) {
+                add(errors, "WIR_BRANCH_WITHOUT_ROUTER", path + ".edges",
+                        "Conditional and default branches require a content-based router node");
+            }
             return;
         }
         if (routers.size() != 1) {
