@@ -76,7 +76,13 @@ final class CamelRouteCompiler {
         }
 
         List<CompiledRoute> compiled = new ArrayList<>();
+        Set<String> claimedSourceEndpoints = new HashSet<>();
         for (RouteDefinition route : definition.routes()) {
+            if (!claimedSourceEndpoints.add(route.sourceEndpointId())) {
+                throw new IllegalArgumentException(
+                        "Multiple routes cannot consume the same direct endpoint in this adapter slice: "
+                                + route.sourceEndpointId());
+            }
             compiled.add(compileRoute(route, endpoints, tenantId, definition.integrationId(), deploymentId));
         }
         return List.copyOf(compiled);

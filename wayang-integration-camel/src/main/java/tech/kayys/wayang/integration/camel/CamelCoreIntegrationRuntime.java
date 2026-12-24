@@ -7,6 +7,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.apache.camel.CamelContext;
 import org.apache.camel.builder.RouteBuilder;
 import org.apache.camel.impl.DefaultCamelContext;
+import tech.kayys.wayang.integration.ir.CanonicalIntegrationJson;
 import tech.kayys.wayang.integration.ir.IntegrationDefinition;
 import tech.kayys.wayang.integration.spi.runtime.DeploymentReceipt;
 import tech.kayys.wayang.integration.spi.runtime.DeploymentStatus;
@@ -85,6 +86,10 @@ public final class CamelCoreIntegrationRuntime implements IntegrationRuntime {
             ensureOpen();
             IntegrationDefinition definition = objectMapper.readValue(
                     artifact.canonicalDefinitionJson(), IntegrationDefinition.class);
+            String canonicalJson = CanonicalIntegrationJson.serialize(definition);
+            if (!canonicalJson.equals(artifact.canonicalDefinitionJson())) {
+                throw new IllegalArgumentException("Artifact JSON is valid but not in canonical Integration IR form");
+            }
             if (definition.schemaVersion() != artifact.schemaVersion()
                     || !definition.integrationId().equals(artifact.integrationId())
                     || !definition.version().equals(artifact.version())) {
@@ -113,7 +118,7 @@ public final class CamelCoreIntegrationRuntime implements IntegrationRuntime {
             } catch (Exception failure) {
                 for (String routeId : routeIds) {
                     try {
-                        camelContext.removeRoute(routeId);
+                        removeRouteIfPresent(routeId);
                     } catch (Exception cleanupFailure) {
                         failure.addSuppressed(cleanupFailure);
                     }
@@ -142,9 +147,7 @@ public final class CamelCoreIntegrationRuntime implements IntegrationRuntime {
                 entry.status = DeploymentStatus.STOPPING;
                 try {
                     for (String routeId : entry.routeIds) {
-                        if (!camelContext.removeRoute(routeId)) {
-                            throw new IllegalStateException("Camel route was not present during undeploy: " + routeId);
-                        }
+                        removeRouteIfPresent(routeId);
                     }
                     entry.status = DeploymentStatus.STOPPED;
                     return CompletableFuture.completedFuture(null);
@@ -155,6 +158,20 @@ public final class CamelCoreIntegrationRuntime implements IntegrationRuntime {
             }
         } catch (Exception exception) {
             return CompletableFuture.failedFuture(exception);
+        }
+    }
+
+    /**
+     * Makes cleanup retryable: a route already removed by an earlier partial attempt is success.
+     * A false remove result is tolerated only when a follow-up lookup confirms absence.
+     */
+    private void removeRouteIfPresent(String routeId) throws Exception {
+        if (camelContext.getRoute(routeId) == null) {
+            return;
+        }
+        boolean removed = camelContext.removeRoute(routeId);
+        if (!removed && camelContext.getRoute(routeId) != null) {
+            throw new IllegalStateException("Camel route could not be removed: " + routeId);
         }
     }
 

@@ -18,6 +18,7 @@ import tech.kayys.wayang.integration.spi.runtime.RuntimeConfiguration;
 
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletionException;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -55,7 +56,59 @@ class CamelCoreIntegrationRuntimeTest {
 
             runtime.undeploy(receipt.deploymentId()).toCompletableFuture().join();
             assertEquals(DeploymentStatus.STOPPED, runtime.status(receipt.deploymentId()).orElseThrow());
+            runtime.undeploy(receipt.deploymentId()).toCompletableFuture().join();
         }
+    }
+
+    @Test
+    void undeployRecoversAfterPartialExternalRouteRemoval() throws Exception {
+        try (CamelCoreIntegrationRuntime runtime =
+                     new CamelCoreIntegrationRuntime(RuntimeConfiguration.empty())) {
+            IntegrationDefinition definition = twoRouteDefinition();
+            var receipt = runtime.deploy(artifact(definition)).toCompletableFuture().join();
+            List<String> routeIds = runtime.camelContext().getRoutes().stream()
+                    .map(route -> route.getId())
+                    .filter(id -> id.startsWith("wayang-"))
+                    .toList();
+            assertEquals(2, routeIds.size());
+
+            assertTrue(runtime.camelContext().removeRoute(routeIds.getFirst()));
+            runtime.undeploy(receipt.deploymentId()).toCompletableFuture().join();
+
+            assertEquals(DeploymentStatus.STOPPED, runtime.status(receipt.deploymentId()).orElseThrow());
+            assertTrue(routeIds.stream().allMatch(id -> runtime.camelContext().getRoute(id) == null));
+        }
+    }
+
+    @Test
+    void rejectsValidJsonThatIsNotCanonicalBeforeCreatingDeployment() {
+        try (CamelCoreIntegrationRuntime runtime =
+                     new CamelCoreIntegrationRuntime(RuntimeConfiguration.empty())) {
+            String canonical = CanonicalIntegrationJson.serialize(definition());
+            String nonCanonical = canonical.replace(
+                    "{\"schemaVersion\":1,\"integrationId\":\"orders\"",
+                    "{\"integrationId\":\"orders\",\"schemaVersion\":1");
+            assertTrue(!canonical.equals(nonCanonical));
+            IntegrationArtifact artifact = new IntegrationArtifact("orders", "tenant-a", "1.0.0", 1,
+                    CanonicalIntegrationJson.sha256(nonCanonical), nonCanonical);
+
+            assertThrows(java.util.concurrent.CompletionException.class,
+                    () -> runtime.deploy(artifact).toCompletableFuture().join());
+            assertTrue(runtime.camelContext().getRoutes().isEmpty());
+        }
+    void closeIsIdempotentAndRejectsFurtherLifecycleChanges() {
+        CamelCoreIntegrationRuntime runtime =
+                new CamelCoreIntegrationRuntime(RuntimeConfiguration.empty());
+        var receipt = runtime.deploy(artifact(definition())).toCompletableFuture().join();
+
+        runtime.close();
+        assertEquals(DeploymentStatus.STOPPED, runtime.status(receipt.deploymentId()).orElseThrow());
+
+        runtime.close();
+        assertThrows(java.util.concurrent.CompletionException.class,
+                () -> runtime.deploy(artifact(definition())).toCompletableFuture().join());
+        assertThrows(java.util.concurrent.CompletionException.class,
+                () -> runtime.undeploy(receipt.deploymentId()).toCompletableFuture().join());
     }
 
     @Test
@@ -68,14 +121,14 @@ class CamelCoreIntegrationRuntimeTest {
             IntegrationDefinition invalid = new IntegrationDefinition(1, "orders", "1.0.0",
                     valid.endpoints(), List.of(new RouteDefinition(route.routeId(), route.sourceEndpointId(),
                     route.startNodeId(), List.of(unsupported), List.of(), route.errorPolicy())));
-            assertThrows(java.util.concurrent.CompletionException.class,
+            assertThrows(CompletionException.class,
                     () -> runtime.deploy(artifact(invalid)).toCompletableFuture().join());
             assertTrue(runtime.camelContext().getRoutes().isEmpty());
         }
     }
 
     private static IntegrationDefinition definition() {
-        ErrorPolicy errorPolicy = new ErrorPolicy(new RetryPolicy(1, 0, 0, 1.0d, false), null, true);
+        ErrorPolicy errorPolicy = defaultPolicy();
         return new IntegrationDefinition(1, "orders", "1.0.0",
                 List.of(
                         new EndpointDefinition("in", "direct", EndpointRole.CONSUMER, Map.of(), Map.of()),
@@ -83,6 +136,27 @@ class CamelCoreIntegrationRuntimeTest {
                 List.of(new RouteDefinition("orders-route", "in", "send-1",
                         List.of(new RouteNode("send-1", "wayang.send", Map.of(), "out")),
                         List.of(), errorPolicy)));
+    }
+
+    private static IntegrationDefinition twoRouteDefinition() {
+        ErrorPolicy policy = defaultPolicy();
+        return new IntegrationDefinition(1, "orders", "1.0.0",
+                List.of(
+                        new EndpointDefinition("in-1", "direct", EndpointRole.CONSUMER, Map.of(), Map.of()),
+                        new EndpointDefinition("out-1", "direct", EndpointRole.PRODUCER, Map.of(), Map.of()),
+                        new EndpointDefinition("in-2", "direct", EndpointRole.CONSUMER, Map.of(), Map.of()),
+                        new EndpointDefinition("out-2", "direct", EndpointRole.PRODUCER, Map.of(), Map.of())),
+                List.of(
+                        new RouteDefinition("orders-route-1", "in-1", "send-1",
+                                List.of(new RouteNode("send-1", "wayang.send", Map.of(), "out-1")),
+                                List.of(), policy),
+                        new RouteDefinition("orders-route-2", "in-2", "send-2",
+                                List.of(new RouteNode("send-2", "wayang.send", Map.of(), "out-2")),
+                                List.of(), policy)));
+    }
+
+    private static ErrorPolicy defaultPolicy() {
+        return new ErrorPolicy(new RetryPolicy(1, 0, 0, 1.0d, false), null, true);
     }
 
     private static IntegrationArtifact artifact(IntegrationDefinition definition) {

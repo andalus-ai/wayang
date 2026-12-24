@@ -47,10 +47,16 @@ The isolated `wayang-integration-camel` module implements the runtime SPI using 
 - Graph shape: one connected, acyclic linear path; no conditional edges, branching, joins, or loops.
 - Delivery policy: one attempt only; no retries, jitter, DLQ, or custom failure behavior.
 - Endpoint addresses are generated internally from tenant, integration, deployment, and endpoint identities. Definitions never supply Camel URI strings.
-- JSON parsing rejects duplicate keys, unknown fields, and trailing JSON tokens. Artifact digest and metadata are checked before compilation.
+- JSON parsing rejects duplicate keys, unknown fields, and trailing JSON tokens. The runtime reserializes the parsed definition and requires byte-for-byte equality with the supplied canonical JSON; artifact digest, canonical form, and metadata are checked before compilation.
 
 This slice proves the engine-neutral SPI can host an isolated Camel runtime and that the narrow route compiler can exercise a Camel Mock sink. It is **not** yet a production protocol connector set or full EIP implementation. HTTP, Kafka, JMS, AMQP, file, database, transformations, content-based routing, aggregation, transactions, durable delivery, retry/DLQ, and parity with the existing executor remain unsupported by this adapter slice. The existing EIP executor remains available.
 
 ## Verification status
 
 Focused compiler and Camel Mock lifecycle tests are authored. Maven execution and GitHub Actions verification are pending; do not interpret the tests as passing until CI or a local build reports success.
+
+## Runtime isolation and lifecycle boundary
+
+The Camel adapter derives each internal direct endpoint name from the SHA-256 digest of the complete tenant, integration, deployment, and endpoint identity tuple. The generated URI contains only a fixed prefix and truncated lowercase hexadecimal digest; user-controlled identifiers are not interpolated into Camel URI syntax. Regression tests cover repeatability, separation across each identity dimension, and the opaque URI shape.
+
+The runtime serializes deploy, undeploy, and close through one lifecycle lock. Closing is idempotent and marks known deployments stopped; new deploy and undeploy operations fail after closure. These are authored test expectations, not yet Maven- or CI-verified guarantees. Runtime restart/recovery and durable deployment state remain unsupported.
