@@ -99,3 +99,11 @@ Focused guidance supplements this file; it does not override the mandatory owner
 - Resolve the captured cgroup and mountinfo records with `CgroupV2PathResolver`; treat the result as a lexical mapping only.
 - The process's `mountinfo` describes its mount namespace. Do not assume its mountpoint is the host inspector's mountpoint or pass the resulting path to host filesystem reads until namespace and mount identity are independently established.
 - This snapshot does not prove Podman container membership, mount-ID identity, cgroup delegation or effective enforcement. Re-inspect the exact container and revalidate process identity after all dependent reads. Never create runtime attestation from this snapshot alone.
+
+
+### Mount namespace and cgroup2 mount-record correspondence (WPF-004H3F6)
+- Capture Linux mount namespace link identity as the numeric `mnt:[inode]` value; bracket the no-follow namespace-link lookup with secure procfs PID/start-time capture and revalidation.
+- Read inspector `mountinfo` through a bounded secure numeric `/proc/<pid>` directory handle; do not use `/proc/self` path aliases.
+- Require target and inspector mount namespace inode equality before translating target mountinfo paths into inspector path candidates.
+- Require exactly one inspector cgroup2 mount record with the same mount ID, mount root and mountpoint as the target resolution. Fail closed on missing, duplicate or mismatched records.
+- A matching namespace inode and mountinfo record do not prove that a later filesystem open resolves to the same kernel mount ID. Do not call this fd-level mount verification, and do not create runtime attestation from it. pidfd/native mount-ID evidence and effective enforcement checks remain separate gates.
