@@ -96,6 +96,9 @@ class CamelCoreIntegrationRuntimeTest {
                     () -> runtime.deploy(artifact).toCompletableFuture().join());
             assertTrue(runtime.camelContext().getRoutes().isEmpty());
         }
+    }
+
+    @Test
     void closeIsIdempotentAndRejectsFurtherLifecycleChanges() {
         CamelCoreIntegrationRuntime runtime =
                 new CamelCoreIntegrationRuntime(RuntimeConfiguration.empty());
