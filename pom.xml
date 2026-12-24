@@ -18,6 +18,13 @@
         <system>GitHub Issues</system>
         <url>https://github.com/andalus-ai/wayang/issues</url>
     </issueManagement>
+    <developers>
+        <developer>
+            <name>Wayang Contributors</name>
+            <organization>andalus-ai</organization>
+            <url>https://github.com/andalus-ai</url>
+        </developer>
+    </developers>
     <modules>
         <module>wayang-bom</module>
         <module>wayang-definition-spi</module>
