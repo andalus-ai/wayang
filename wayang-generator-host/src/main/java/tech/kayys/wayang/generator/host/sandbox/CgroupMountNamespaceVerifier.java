@@ -46,11 +46,19 @@ public final class CgroupMountNamespaceVerifier {
     public VerifiedCgroupMount verify(
             ProcMountNamespaceIdentityReader.NamespaceIdentity targetNamespace,
             ProcMountNamespaceIdentityReader.NamespaceIdentity inspectorNamespace,
-            CgroupV2PathResolver.Resolution targetResolution,
-            String inspectorMountInfo) {
+            ProcfsCgroupMetadataReader.Snapshot targetSnapshot,
+            ProcfsCgroupMetadataReader.MountInfoSnapshot inspectorMountInfo) {
         Objects.requireNonNull(targetNamespace, "targetNamespace");
         Objects.requireNonNull(inspectorNamespace, "inspectorNamespace");
-        Objects.requireNonNull(targetResolution, "targetResolution");
+        Objects.requireNonNull(targetSnapshot, "targetSnapshot");
+        Objects.requireNonNull(inspectorMountInfo, "inspectorMountInfo");
+        if (!targetNamespace.processIdentity().equals(targetSnapshot.processIdentity())) {
+            throw new IllegalStateException("Target namespace identity does not belong to the supplied cgroup snapshot");
+        }
+        if (!inspectorNamespace.processIdentity().equals(inspectorMountInfo.processIdentity())) {
+            throw new IllegalStateException("Inspector namespace identity does not belong to the supplied mountinfo snapshot");
+        }
+        CgroupV2PathResolver.Resolution targetResolution = targetSnapshot.resolution();
         if (targetNamespace.namespaceInode() != inspectorNamespace.namespaceInode()) {
             throw new IllegalStateException("Target and inspector use different mount namespaces");
         }
@@ -59,7 +67,7 @@ public final class CgroupMountNamespaceVerifier {
             throw new IllegalArgumentException("Process identities must contain positive PIDs");
         }
 
-        List<CgroupV2PathResolver.Cgroup2Mount> matches = resolver.parseMountInfo(inspectorMountInfo)
+        List<CgroupV2PathResolver.Cgroup2Mount> matches = resolver.parseMountInfo(inspectorMountInfo.content())
                 .stream()
                 .filter(mount -> mount.mountId() == targetResolution.mountId())
                 .toList();
