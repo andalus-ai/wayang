@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
-
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -164,124 +163,18 @@ class _ReleaseScreenState extends ConsumerState<ReleaseScreen> {
       }
       final expectedDigest = plan.bundleSha256.trim().toLowerCase();
       if (expectedDigest.isNotEmpty) {
-        if (!RegExp(r'^[0-9a-f]{64}
-      if (!mounted) return;
-      if (savedPath == null) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Release archive saved: $savedPath')),
-      );
-    } on WayangApiException catch (error) {
-      if (!mounted) return;
-      setState(() {
-        _downloadError = WemErrorPresentation.fromException(error).displayMessage;
-      });
-    } catch (_) {
-      if (!mounted) return;
-      setState(() {
-        _downloadError = 'The release archive could not be generated or saved. Try again.';
-      });
-    } finally {
-      if (mounted) setState(() => _downloading = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final projects = ref.watch(projectsProvider);
-    final baseUrl = ref.watch(apiConfigProvider).baseUrl;
-    return projects.when(
-      loading: () => const Center(child: CircularProgressIndicator()),
-      error: (_, __) => Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text('Projects could not be loaded for release preparation.'),
-            const SizedBox(height: 8),
-            OutlinedButton(
-              onPressed: () => ref.invalidate(projectsProvider),
-              child: const Text('Retry'),
-            ),
-          ],
-        ),
-      ),
-      data: (items) {
-        if (items.isEmpty) {
-          return Center(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 480),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(Icons.inventory_2_outlined, size: 40),
-                    const SizedBox(height: 12),
-                    Text('Create a project before preparing a release',
-                        style: Theme.of(context).textTheme.titleMedium,
-                        textAlign: TextAlign.center),
-                    const SizedBox(height: 8),
-                    const Text(
-                      'Release preparation starts from a Wayang project. Create or import a project, then return here to preview its published definitions.',
-                      textAlign: TextAlign.center,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          );
-        }
-        final selected = items.any((project) => project.id == _selectedProjectId)
-            ? _selectedProjectId
-            : items.any((project) =>
-                    project.id == ref.read(activeProjectIdProvider))
-                ? ref.read(activeProjectIdProvider)
-                : items.isEmpty
-                    ? null
-                    : items.first.id;
-        if (selected != _selectedProjectId) {
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted) setState(() => _selectedProjectId = selected);
-          });
-        }
-        return SingleChildScrollView(
-          padding: const EdgeInsets.all(20),
-          child: ReleaseCenterPanel(
-            projectItems: [
-              for (final Project project in items)
-                DropdownMenuItem<String>(
-                  value: project.id,
-                  child: Text(project.name, overflow: TextOverflow.ellipsis),
-                ),
-            ],
-            selectedProjectId: selected,
-            onProjectChanged: _changeProject,
-            form: _form,
-            onFormChanged: _changeForm,
-            onPlan: _preview,
-            onDownload: _download,
-            downloading: _downloading,
-            busy: _previewBusy || _downloading,
-            plan: _plan,
-            error: _previewError,
-            failure: _previewFailure,
-            downloadError: _downloadError,
-            baseUrl: baseUrl,
-          ),
-        );
-      },
-    );
-  }
-}
-).hasMatch(expectedDigest)) {
+        if (!RegExp(r'^[0-9a-f]{64}$').hasMatch(expectedDigest)) {
           setState(() {
-            _downloadError = 'The release preview contains an invalid SHA-256 digest. Generate a new preview or contact the publisher.';
+            _downloadError =
+                'The release preview contains an invalid SHA-256 digest. Generate a new preview or contact the publisher.';
           });
           return;
         }
         final actualDigest = sha256.convert(archive.bytes).toString();
         if (actualDigest != expectedDigest) {
           setState(() {
-            _downloadError = 'The generated archive does not match the release preview. The file was not saved; generate a new preview.';
+            _downloadError =
+                'The generated archive does not match the release preview. The file was not saved; generate a new preview.';
           });
           return;
         }
