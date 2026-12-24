@@ -232,3 +232,8 @@ This is not an HTTP connector. No socket is opened, no Camel HTTP component is a
 The in-process Camel Core adapter uses `(tenantId, integrationId, version)` as the identity of an active deployment. A retry with the same canonical definition digest returns the original receipt without installing duplicate Camel routes. Different content for the same identity is rejected until the prior deployment is fully stopped. Once undeploy succeeds, a later deploy creates a fresh deployment ID.
 
 This protects a caller retrying after a lost response within one live runtime process only. It is not durable across process restart, does not coordinate replicas, and does not replace authentication or tenant authorization. The deployment registry is in-memory; durable idempotency and a trusted tenant-aware invocation boundary remain separate control-plane work.
+
+
+## Governed HTTP producer status
+
+The first network-facing connector remains staged. Typed HTTP endpoint configuration and tenant-scoped egress/DNS validation contracts are present. A separate Java transport module now provides the pinned TCP/TLS connection foundation without Camel or Quarkus dependencies. It is not an HTTP client and is not wired into the Camel compiler. Keep HTTP execution disabled until request/response framing, strict header policy, size limits, redirect denial, cancellation, cleanup, and adversarial tests are implemented and verified.
