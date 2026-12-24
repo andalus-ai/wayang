@@ -6,7 +6,20 @@ public final class IntegrationDefinitionValidator {
  public IntegrationDefinitionValidator(ComponentCatalog catalog) { this.catalog=Objects.requireNonNull(catalog,"catalog"); }
  public ValidationResult validate(IntegrationDefinition definition) {
   Objects.requireNonNull(definition,"definition"); List<ValidationIssue> errors=new ArrayList<>(); Map<String,EndpointDefinition> endpoints=new HashMap<>();
-  for(int i=0;i<definition.endpoints().size();i++) { EndpointDefinition e=definition.endpoints().get(i); String p="endpoints["+i+"]"; if(endpoints.putIfAbsent(e.endpointId(),e)!=null) add(errors,"WIR_DUPLICATE_ENDPOINT",p,"Duplicate endpoint id: "+e.endpointId()); if(!catalog.supportsEndpoint(e.componentId())) add(errors,"WIR_ENDPOINT_NOT_ALLOWED",p+".componentId","Endpoint component is not allowlisted: "+e.componentId()); }
+  for(int i=0;i<definition.endpoints().size();i++) {
+   EndpointDefinition e=definition.endpoints().get(i); String p="endpoints["+i+"]";
+   if(endpoints.putIfAbsent(e.endpointId(),e)!=null) add(errors,"WIR_DUPLICATE_ENDPOINT",p,"Duplicate endpoint id: "+e.endpointId());
+   if(!catalog.supportsEndpoint(e.componentId())) add(errors,"WIR_ENDPOINT_NOT_ALLOWED",p+".componentId","Endpoint component is not allowlisted: "+e.componentId());
+   if ("http".equals(e.componentId())) {
+    if (definition.schemaVersion() < 2) add(errors,"WIR_HTTP_SCHEMA_VERSION",p,"HTTP endpoint configuration requires Integration IR schema v2");
+    if (e.httpConfiguration()==null) add(errors,"WIR_HTTP_CONFIGURATION_REQUIRED",p+".httpConfiguration","HTTP endpoint requires typed HTTP configuration");
+    if (e.role()!=EndpointRole.PRODUCER) add(errors,"WIR_HTTP_PRODUCER_ONLY",p+".role","The initial HTTP connector contract supports producer endpoints only");
+    if (!e.properties().isEmpty()) add(errors,"WIR_HTTP_GENERIC_PROPERTIES",p+".properties","HTTP endpoint does not accept generic string properties");
+    if (!e.secretReferences().isEmpty()) add(errors,"WIR_HTTP_SECRET_MAPPING_UNSUPPORTED",p+".secretReferences","HTTP authentication secret mapping is not part of this contract version");
+   } else if (e.httpConfiguration()!=null) {
+    add(errors,"WIR_HTTP_CONFIGURATION_COMPONENT",p+".httpConfiguration","Typed HTTP configuration is valid only for componentId http");
+   }
+  }
   Set<String> routeIds=new HashSet<>();
   for(int i=0;i<definition.routes().size();i++) { RouteDefinition r=definition.routes().get(i); String p="routes["+i+"]"; if(!routeIds.add(r.routeId())) add(errors,"WIR_DUPLICATE_ROUTE",p,"Duplicate route id: "+r.routeId());
    EndpointDefinition source=endpoints.get(r.sourceEndpointId()); if(source==null) add(errors,"WIR_SOURCE_ENDPOINT_UNKNOWN",p+".sourceEndpointId","Unknown source endpoint: "+r.sourceEndpointId()); else if(source.role()==EndpointRole.PRODUCER) add(errors,"WIR_SOURCE_ENDPOINT_ROLE",p+".sourceEndpointId","Producer-only endpoint cannot be a route source");

@@ -1275,7 +1275,7 @@ The generator sandbox has separate merged increments for secure procfs process s
 
 The required next security boundary is FD-backed mount identity: obtain the mount ID from the exact opened cgroup directory descriptor using Linux `statx(2)` with `AT_EMPTY_PATH` and `STATX_MNT_ID`, and keep inspection on that descriptor. The accepted design constraints and verification gates are recorded in [ADR: Linux cgroup mount identity must be verified from an opened file descriptor](decisions/ADR-GENERATOR-LINUX-FD-MOUNT-ID.md).
 
-**Status:** design contract documented; native implementation deferred. The repository currently targets Java 21, so the finalized Java Foreign Function & Memory API (Java 22+) is not available without a deliberate runtime-baseline change. No JNI/JNA/native helper has been selected. Path-based checks, file keys, and `getFileStore` are not substitutes. Provider execution remains disabled; no claim of effective cgroup resource enforcement is made.
+**Status:** FD-level security contract documented; JNI selected for a bounded Linux implementation spike. The spike must own open/verify/read/close in native code, keep descriptors opaque to Java, and pass x86_64/aarch64 CI plus native supply-chain gates. This is not production enablement. The repository currently targets Java 21, so the finalized Java Foreign Function & Memory API (Java 22+) is not available without a deliberate runtime-baseline change. No JNI/JNA/native helper has been selected. Path-based checks, file keys, and `getFileStore` are not substitutes. Provider execution remains disabled; no claim of effective cgroup resource enforcement is made.
 ### Apache Camel integration — canonical artifact boundary enforcement — 2026-12-25
 
 **Status: implementation and regression test authored; Maven and CI verification pending.**
@@ -1323,3 +1323,29 @@ This is in-process lifecycle hardening only. It does not add durable deployment 
 - The Camel adapter remains direct-only. No HTTP dependency, IR model, egress-policy SPI, secret resolver, or connector was added. No Maven/CI verification is claimed.
 
 **Next:** implement the engine-neutral typed endpoint contract and egress-policy/secret-provider SPI as a separate, reviewed change before implementing Camel HTTP transport.
+
+### Apache Camel integration — content-based routing condition contract — 2026-12-25
+
+**Status: proposed architecture decision; no runtime capability or IR schema change implemented.**
+
+- Identified that Integration IR v1 has a condition string but no expression registry or typed semantics. The current Camel compiler correctly rejects conditional edges.
+- Added a proposed engine-neutral contract for typed HEADER_EQUALS conditions, stable expression IDs, an explicit default branch, deterministic header matching, and strict graph validation.
+- Defined a deliberately narrow first graph shape: one router, two or more terminal send branches, and exactly one default branch.
+- Required schema/canonical-serializer versioning and preservation of existing schema-v1 canonical bytes.
+- Prohibited compilation of user-controlled condition strings into Camel Simple, scripts, OGNL, or arbitrary predicates.
+- Existing adapter remains direct-only plus linear wayang.send; no capability is advertised and no migration parity is claimed.
+
+**Next:** review/accept the ADR, then implement the IR expression registry, schema and canonical serializer changes together, followed by compiler and Camel Mock tests before advertising CBR support.
+
+### Apache Camel integration — typed HTTP endpoint contract v2 — 2026-12-25
+
+**Status: engine-neutral model, schema-v2 resource, canonical serializer support, validation rules, and focused tests authored; Maven execution and CI verification pending. No HTTP transport is enabled.**
+
+- Added typed HTTP producer configuration with an administrator-managed destination policy ID, closed method enum, safe relative path template, bounded connect/response timeouts, bounded request/response sizes, and redirect policy fixed to DENY.
+- Added schema v2 as a separate resource. Schema v1 and its canonical byte representation remain unchanged; v2 canonical serialization includes an explicit nullable `httpConfiguration` field.
+- Added semantic validation: HTTP requires schema v2 and typed configuration, is producer-only, and rejects generic endpoint properties and unmodeled secret mappings. Non-HTTP endpoints cannot carry HTTP configuration.
+- Added tests for path/authority/traversal rejection, placeholder syntax, timeout/payload bounds, v1 canonical compatibility, v2 serialization, and endpoint governance.
+- No egress-policy SPI, secret-provider SPI, DNS/IP connection enforcement, Camel HTTP dependency, or transport was added. Existing adapter remains direct-only.
+- Maven and GitHub Actions have not been run; no passing result is claimed.
+
+**Next:** define the runtime-neutral egress-policy and secret-provider SPIs, including a transport seam that binds validated DNS results to the actual socket connection. Do not implement the Camel HTTP producer until those enforcement contracts and adversarial tests are in place.

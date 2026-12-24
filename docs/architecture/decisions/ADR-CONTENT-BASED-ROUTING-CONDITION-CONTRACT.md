@@ -1,0 +1,54 @@
+# ADR: Governed condition contract for content-based routing
+
+- **Status:** Proposed
+- **Date:** 2026-12-25
+- **Decision owners:** Wayang Integration IR and runtime maintainers
+
+## Context
+
+Integration IR v1 currently represents an edge condition as a nullable string. The Java model documents it as a governed expression identifier, not executable source. However, v1 has no expression registry, expression type system, or binding from an identifier to a typed expression definition.
+
+The first Camel Core compiler intentionally accepts only a linear path and rejects conditional edges. Enabling conditional edges without first defining their meaning would create an ambiguous contract: a string might be mistaken for an expression body, an identifier, a Camel Simple expression, or a language-specific fragment. Passing such a value to Camel expression APIs would also create an injection and portability boundary.
+
+## Decision
+
+Do not enable content-based routing in the Camel adapter until the IR owns a versioned, engine-neutral condition contract.
+
+The next implementation must introduce these concepts as a coherent IR/schema/canonical-serialization change:
+
+1. **Stable expression identity.** An edge references an expression ID, never source code.
+2. **Typed expression definition.** The IR carries a closed expression kind and typed operands. The initial supported kind should be HEADER_EQUALS, with a validated header name and an explicit string expected value. No free-form expression language is part of the first version.
+3. **Explicit default branch.** A route may declare at most one default edge. The default is represented structurally, not by magic text such as "otherwise", "true", or an empty condition.
+4. **Deterministic semantics.** Header lookup is case-insensitive according to the message header contract; equality is exact string equality after a documented conversion policy. Missing or non-string header values do not match. No implicit numeric, boolean, locale, or regex coercion.
+5. **Validation before compilation.** Reject duplicate expression IDs, unresolved references, unsupported kinds, invalid header names, duplicate defaults, ambiguous branch sets, and graph joins/cycles not supported by the adapter.
+6. **Engine-neutral execution.** The Camel adapter maps the typed condition to a Java predicate over the message exchange. It must not compile user strings into Camel Simple, OGNL, scripting, or arbitrary predicates.
+7. **Versioning and canonical bytes.** The JSON Schema and canonical serializer must be updated together. Existing schema-v1 documents must retain their current canonical bytes; do not silently reinterpret the existing condition string.
+8. **Capability discovery.** Advertise pattern:wayang.content-based-router only after the implementation and its tests are present.
+
+## Initial supported graph shape
+
+The first CBR increment should support exactly one router node with two or more outgoing edges. Each non-default branch must reference one HEADER_EQUALS expression. Exactly one default edge is required. The default is represented as a typed branch kind, not a magic expression string. Each branch must lead to a single terminal wayang.send node with no further outgoing edges. Nested routers, sequential post-branch joins, fan-out, aggregation, multicast, and arbitrary processors remain unsupported.
+
+This intentionally small shape allows tests to prove mutually exclusive selection and deterministic fallback without implying general graph execution support.
+
+## Security and compatibility constraints
+
+- Never accept raw Camel URIs, Camel DSL, Simple language, scripts, Java class names, or arbitrary expression source in the IR.
+- Treat header names and expected values as data, not code.
+- Do not log message headers or payload values while reporting condition failures.
+- Preserve tenant/deployment-scoped generated endpoint identities.
+- Keep the existing Wayang EIP executor operational; no migration or semantic parity is implied by adding the Camel CBR subset.
+
+## Required tests before enabling the capability
+
+- Matching header selects exactly its branch.
+- Non-matching and missing headers select the explicit default.
+- Header name matching follows the documented case-insensitive rule.
+- Expected value equality is exact; no coercion or regex behavior.
+- Duplicate defaults, missing default, unresolved expression IDs, duplicate IDs, unsupported expression kinds, and invalid header names fail before any Camel route is installed.
+- User-controlled values containing Camel Simple or URI-looking syntax remain inert data.
+- Canonical serialization is deterministic and schema-v1 bytes remain unchanged.
+
+## Consequences
+
+This delays CBR execution until the portable contract is defined, but avoids coupling the IR to Camel's expression language or freezing an underspecified string format into schema v1. The implementation remains direct-endpoint plus wayang.send until this ADR is accepted and the required schema/serializer/test changes are delivered.
