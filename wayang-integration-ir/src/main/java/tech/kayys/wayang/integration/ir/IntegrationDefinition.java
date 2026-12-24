@@ -10,25 +10,23 @@ public record IntegrationDefinition(
         String version,
         List<EndpointDefinition> endpoints,
         List<RouteDefinition> routes,
-        List<ExpressionDefinition> expressions) {
+        List<ConditionExpression> conditionExpressions) {
 
+    /** Backwards-compatible constructor for schema-v1 and schema-v2 definitions. */
     public IntegrationDefinition(int schemaVersion, String integrationId, String version,
-                                 List<EndpointDefinition> endpoints, List<RouteDefinition> routes) {
+            List<EndpointDefinition> endpoints, List<RouteDefinition> routes) {
         this(schemaVersion, integrationId, version, endpoints, routes, List.of());
     }
 
     public IntegrationDefinition {
-        if (schemaVersion < 1) {
-            throw new IllegalArgumentException("schemaVersion must be positive");
-        }
+        if (schemaVersion < 1) throw new IllegalArgumentException("schemaVersion must be positive");
         integrationId = required(integrationId, "integrationId");
         version = required(version, "version");
         endpoints = copy(endpoints, "endpoints");
         routes = copy(routes, "routes");
-        expressions = expressions == null && schemaVersion < 3
-                ? List.of() : copy(expressions, "expressions");
-        if (schemaVersion < 3 && !expressions.isEmpty()) {
-            throw new IllegalArgumentException("Expressions require Integration IR schema v3");
+        conditionExpressions = copy(conditionExpressions, "conditionExpressions");
+        if (schemaVersion < 3 && !conditionExpressions.isEmpty()) {
+            throw new IllegalArgumentException("conditionExpressions require schema version 3");
         }
     }
 
@@ -40,9 +38,7 @@ public record IntegrationDefinition(
 
     private static String required(String value, String field) {
         Objects.requireNonNull(value, field);
-        if (value.isBlank()) {
-            throw new IllegalArgumentException(field + " must not be blank");
-        }
+        if (value.isBlank()) throw new IllegalArgumentException(field + " must not be blank");
         return value;
     }
 }

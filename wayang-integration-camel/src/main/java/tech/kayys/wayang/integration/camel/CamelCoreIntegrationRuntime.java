@@ -39,6 +39,7 @@ public final class CamelCoreIntegrationRuntime implements IntegrationRuntime {
     private final ObjectMapper objectMapper;
     private final RuntimeDescriptor descriptor;
     private final Map<String, DeploymentEntry> deployments = new ConcurrentHashMap<>();
+    private final Map<DeploymentIdentity, DeploymentEntry> activeDeployments = new ConcurrentHashMap<>();
     private final Object lifecycleLock = new Object();
     private volatile boolean closed;
 
@@ -96,6 +97,24 @@ public final class CamelCoreIntegrationRuntime implements IntegrationRuntime {
                 throw new IllegalArgumentException("Artifact metadata does not match its canonical Integration IR");
             }
 
+            DeploymentIdentity identity = new DeploymentIdentity(
+                    artifact.tenantId(), artifact.integrationId(), artifact.version());
+            DeploymentEntry existing = activeDeployments.get(identity);
+            if (existing != null) {
+                if (existing.status == DeploymentStatus.ACTIVE) {
+                    if (existing.definitionDigest.equals(artifact.definitionDigest())) {
+                        return existing.receipt;
+                    }
+                    throw new IllegalStateException(
+                            "An active deployment already exists for this tenant, integration, and version");
+                }
+                if (existing.status != DeploymentStatus.STOPPED) {
+                    throw new IllegalStateException(
+                            "A prior deployment for this tenant, integration, and version must be stopped first");
+                }
+                activeDeployments.remove(identity, existing);
+            }
+
             String deploymentId = UUID.randomUUID().toString();
             List<CamelRouteCompiler.CompiledRoute> routes = compiler.compile(
                     definition, artifact.tenantId(), deploymentId);
@@ -126,9 +145,13 @@ public final class CamelCoreIntegrationRuntime implements IntegrationRuntime {
                 throw failure;
             }
 
-            deployments.put(deploymentId, new DeploymentEntry(routeIds, DeploymentStatus.ACTIVE));
-            return new DeploymentReceipt(deploymentId, artifact.integrationId(), artifact.version(),
-                    DeploymentStatus.ACTIVE, Instant.now());
+            DeploymentReceipt receipt = new DeploymentReceipt(deploymentId, artifact.integrationId(),
+                    artifact.version(), DeploymentStatus.ACTIVE, Instant.now());
+            DeploymentEntry entry = new DeploymentEntry(identity, artifact.definitionDigest(),
+                    routeIds, receipt);
+            deployments.put(deploymentId, entry);
+            activeDeployments.put(identity, entry);
+            return receipt;
         }
     }
 
@@ -150,6 +173,7 @@ public final class CamelCoreIntegrationRuntime implements IntegrationRuntime {
                         removeRouteIfPresent(routeId);
                     }
                     entry.status = DeploymentStatus.STOPPED;
+                    activeDeployments.remove(entry.identity, entry);
                     return CompletableFuture.completedFuture(null);
                 } catch (Exception failure) {
                     entry.status = DeploymentStatus.FAILED;
@@ -190,6 +214,7 @@ public final class CamelCoreIntegrationRuntime implements IntegrationRuntime {
             try {
                 camelContext.stop();
                 deployments.values().forEach(entry -> entry.status = DeploymentStatus.STOPPED);
+                activeDeployments.clear();
                 closed = true;
             } catch (Exception exception) {
                 throw new IllegalStateException("Unable to stop Camel integration runtime", exception);
@@ -207,13 +232,22 @@ public final class CamelCoreIntegrationRuntime implements IntegrationRuntime {
         }
     }
 
-    private static final class DeploymentEntry {
-        private final List<String> routeIds;
-        private volatile DeploymentStatus status;
+    private record DeploymentIdentity(String tenantId, String integrationId, String version) {
+    }
 
-        private DeploymentEntry(List<String> routeIds, DeploymentStatus status) {
+    private static final class DeploymentEntry {
+        private final DeploymentIdentity identity;
+        private final String definitionDigest;
+        private final List<String> routeIds;
+        private final DeploymentReceipt receipt;
+        private volatile DeploymentStatus status = DeploymentStatus.ACTIVE;
+
+        private DeploymentEntry(DeploymentIdentity identity, String definitionDigest,
+                                List<String> routeIds, DeploymentReceipt receipt) {
+            this.identity = identity;
+            this.definitionDigest = definitionDigest;
             this.routeIds = List.copyOf(routeIds);
-            this.status = status;
+            this.receipt = receipt;
         }
     }
 }

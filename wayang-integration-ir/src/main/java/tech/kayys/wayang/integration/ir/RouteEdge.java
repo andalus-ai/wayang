@@ -2,13 +2,20 @@ package tech.kayys.wayang.integration.ir;
 
 import java.util.Objects;
 
-/** Directed transition with explicit, versioned branch semantics. */
-public record RouteEdge(String fromNodeId, String toNodeId, String condition, BranchKind branchKind) {
+/**
+ * Directed transition. The legacy condition field is retained unchanged for schema v1/v2;
+ * schema v3 uses a typed expression reference or an explicit default-branch marker.
+ */
+public record RouteEdge(
+        String fromNodeId,
+        String toNodeId,
+        String condition,
+        String conditionExpressionId,
+        boolean defaultBranch) {
 
-    /** Backwards-compatible constructor for schema-v1/v2 edges. */
+    /** Backwards-compatible constructor for schema-v1 and schema-v2 edges. */
     public RouteEdge(String fromNodeId, String toNodeId, String condition) {
-        this(fromNodeId, toNodeId, condition,
-                condition == null ? BranchKind.NORMAL : BranchKind.CONDITION);
+        this(fromNodeId, toNodeId, condition, null, false);
     }
 
     public RouteEdge {
@@ -17,22 +24,20 @@ public record RouteEdge(String fromNodeId, String toNodeId, String condition, Br
         if (condition != null && condition.isBlank()) {
             throw new IllegalArgumentException("condition must be null or non-blank");
         }
-        branchKind = branchKind == null
-                ? (condition == null ? BranchKind.NORMAL : BranchKind.CONDITION)
-                : branchKind;
-        if (branchKind == BranchKind.CONDITION && condition == null) {
-            throw new IllegalArgumentException("Conditional edge requires an expressionId");
+        if (conditionExpressionId != null && conditionExpressionId.isBlank()) {
+            throw new IllegalArgumentException("conditionExpressionId must be null or non-blank");
         }
-        if (branchKind != BranchKind.CONDITION && condition != null) {
-            throw new IllegalArgumentException("Only conditional edges may reference an expressionId");
+        if (condition != null && (conditionExpressionId != null || defaultBranch)) {
+            throw new IllegalArgumentException("Legacy condition cannot be combined with schema-v3 branch fields");
+        }
+        if (conditionExpressionId != null && defaultBranch) {
+            throw new IllegalArgumentException("An edge cannot be both conditional and default");
         }
     }
 
     private static String required(String value, String field) {
         Objects.requireNonNull(value, field);
-        if (value.isBlank()) {
-            throw new IllegalArgumentException(field + " must not be blank");
-        }
+        if (value.isBlank()) throw new IllegalArgumentException(field + " must not be blank");
         return value;
     }
 }

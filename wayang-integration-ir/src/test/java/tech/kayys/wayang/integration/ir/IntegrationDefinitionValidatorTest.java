@@ -30,5 +30,34 @@ class IntegrationDefinitionValidatorTest {
   assertTrue(result.errors().stream().anyMatch(x->x.code().equals("WIR_HTTP_SCHEMA_VERSION")));
  }
 
+ @Test void validatesTypedConditionReferencesAndExplicitDefault() {
+  var expression=new ConditionExpression("priority",ConditionExpressionKind.HEADER_EQUALS,"x-order-type","priority");
+  var nodes=List.of(new RouteNode("router","filter",Map.of(),null),
+   new RouteNode("priority-send","to",Map.of(),"out"),new RouteNode("fallback-send","to",Map.of(),"out"));
+  var edges=List.of(new RouteEdge("router","priority-send",null,"priority",false),
+   new RouteEdge("router","fallback-send",null,null,true));
+  var route=new RouteDefinition("r","in","router",nodes,edges,new ErrorPolicy(new RetryPolicy(1,0,0,1,false),null,true));
+  var valid=new IntegrationDefinition(3,"orders","3",List.of(
+   new EndpointDefinition("in","kafka",EndpointRole.CONSUMER,Map.of(),Map.of()),
+   new EndpointDefinition("out","kafka",EndpointRole.PRODUCER,Map.of(),Map.of())),
+   List.of(route),List.of(expression));
+  assertTrue(validator.validate(valid).valid());
+  var unresolved=new RouteDefinition("r","in","router",nodes,
+   List.of(new RouteEdge("router","priority-send",null,"missing",false),edges.get(1)),
+   new ErrorPolicy(new RetryPolicy(1,0,0,1,false),null,true));
+  var invalid=new IntegrationDefinition(3,"orders","3",valid.endpoints(),List.of(unresolved),List.of(expression));
+  assertTrue(validator.validate(invalid).errors().stream().anyMatch(x->x.code().equals("WIR_CONDITION_EXPRESSION_UNKNOWN")));
+ }
+ @Test void rejectsTypedBranchesWithoutExactlyOneDefault() {
+  var nodes=List.of(new RouteNode("router","filter",Map.of(),null),new RouteNode("a","to",Map.of(),"out"));
+  var route=new RouteDefinition("r","in","router",nodes,
+   List.of(new RouteEdge("router","a",null,"missing",false)),
+   new ErrorPolicy(new RetryPolicy(1,0,0,1,false),null,true));
+  var definition=new IntegrationDefinition(3,"orders","3",List.of(
+   new EndpointDefinition("in","kafka",EndpointRole.CONSUMER,Map.of(),Map.of()),
+   new EndpointDefinition("out","kafka",EndpointRole.PRODUCER,Map.of(),Map.of())),List.of(route),List.of());
+  assertTrue(validator.validate(definition).errors().stream().anyMatch(x->x.code().equals("WIR_CONDITION_DEFAULT_COUNT")));
+ }
+
  private static IntegrationDefinition definition(List<RouteNode> n,List<RouteEdge> e) { return new IntegrationDefinition(1,"orders","1",List.of(new EndpointDefinition("in","kafka",EndpointRole.CONSUMER,Map.of(),Map.of()),new EndpointDefinition("out","kafka",EndpointRole.PRODUCER,Map.of(),Map.of())),List.of(new RouteDefinition("r","in",n.getFirst().nodeId(),n,e,new ErrorPolicy(new RetryPolicy(3,100,1000,2,true),null,true)))); }
 }

@@ -1,6 +1,6 @@
 # Canonical Integration Intermediate Representation
 
-**Status:** Typed model, graph validator, schema v1-v3, and deterministic serializer authored. Maven execution and CI verification are pending.
+**Status:** Typed model, graph validator, schema v1/v2, deterministic serializer, and governed egress SPI authored. Maven execution and CI verification remain pending unless explicitly reported otherwise.
 
 ## Ownership
 Wayang owns the versioned, engine-neutral Integration IR shared by Studio, validation, packaging, and execution adapters. Apache Camel is the selected EIP runtime; the future Camel adapter compiles the IR into Camel routes. Camel implementation classes and syntax are not part of this contract.
@@ -28,6 +28,7 @@ Schema v3 adds a top-level typed expression registry and an explicit `branchKind
 Header lookup is case-insensitive. Equality is exact string equality; missing or non-string values do not match. No numeric, boolean, locale, regex, or expression-language coercion is permitted. See [ADR: Governed condition contract for content-based routing](../decisions/ADR-CONTENT-BASED-ROUTING-CONDITION-CONTRACT.md).
 
 Schema v1/v2 documents retain their legacy nullable condition field and are not reinterpreted. The canonical serializer emits expression definitions and `branchKind` only for v3. The Camel adapter does not advertise or execute CBR until exchange-level predicate mapping and runtime branch/fallback tests are complete.
+The serializer is deliberately dependency-free and is not a general JSON parser. Schema v1 and v2 have separate canonicalization behavior; v1 bytes remain frozen. Unsupported schema versions fail closed. Every future schema version must define its own canonicalization contract and test vectors.
 
 ## Security and compatibility
 - Endpoint component IDs and pattern IDs are logical identifiers, not Camel class names.
@@ -87,3 +88,24 @@ The first modeled HTTP endpoint is producer-only. Generic string properties and 
 The existing Camel adapter does not implement HTTP. It continues to reject unsupported endpoint components. Egress-policy and secret-provider SPIs, connection-time DNS/IP pinning, transport implementation, and adversarial transport tests remain separate prerequisites.
 
 **Verification:** implementation and focused tests are authored; Maven execution and CI are pending. This is not a production HTTP connector.
+
+
+## Governed egress policy SPI (initial contract)
+
+The separate `wayang-integration-egress-spi` module defines engine-neutral contracts for tenant-scoped egress policy lookup, DNS answer acquisition, destination resolution, and a resolver-issued `ValidatedDestination`.
+
+- Policies are selected by the pair `tenantId + policyId`; missing or mismatched policies fail closed.
+- Host allowlists contain exact IDN-normalized DNS names. Wildcards, URL syntax, and literal IP destinations are rejected.
+- Scheme and port are independently allowlisted. DNS resolution returns a complete answer set plus expiry; every answer is checked, and mixed safe/unsafe sets are rejected.
+- The first policy version permits public unicast destinations only. Private enterprise network ranges are intentionally not enabled until explicit administrator-managed CIDR policy is modeled and tested.
+- `ValidatedDestination` is resolver-issued (package-private constructor). It exposes numeric socket targets and the original hostname. A future transport must connect to one of those numeric targets while preserving the original hostname for TLS SNI, certificate verification, and HTTP authority. It must not resolve the hostname again.
+- The transport must check expiry immediately before connecting and repeat policy/DNS validation for retries, failover, redirects, and new connections. Redirects remain denied.
+
+This module does not open sockets, implement HTTP, resolve secrets, or enable the HTTP endpoint. It defines a security boundary and a transport integration contract only.
+
+**Verification:** focused JUnit tests are authored for exact host/scheme/port policy, tenant isolation, missing policy, IDN normalization, private/special-use IPv4/IPv6 answers, mixed DNS answer sets, TTL expiry, and numeric socket targets. Maven and GitHub Actions have not been run for this milestone; no passing result is claimed.
+## Active deployment idempotency
+
+The in-process Camel Core adapter treats the tuple `(tenantId, integrationId, version)` as the active deployment identity. Repeating a deploy request with the same identity and the same canonical definition digest returns the original deployment receipt and does not install another route set. Reusing that identity with different canonical content is rejected while the prior deployment is active or otherwise not fully stopped. After successful undeploy, a subsequent deploy is a new deployment with a new deployment ID.
+
+This behavior makes retries within one live runtime instance safe when a caller loses the original response. It is not a durable idempotency ledger: deployment identity and receipts are held in memory, and runtime restart loses them. It does not coordinate multiple runtime replicas or authenticate the caller. Those guarantees require a durable control-plane/deployment store and an authenticated tenant-aware invocation boundary.

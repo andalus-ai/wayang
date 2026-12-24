@@ -30,6 +30,18 @@
 
 ## Integration IR schema evolution
 - Treat published canonical schema versions as immutable. Never add fields to schema v1 or change its canonical byte representation; introduce a new schema version for structural changes.
+- Schema v3 condition routing uses only stable expression IDs and the closed typed expression registry; never reinterpret legacy edge condition strings or compile user-controlled expressions into Camel languages. Preserve v1/v2 canonical bytes and require explicit default branches for typed conditional branch sets.
 - HTTP endpoint definitions use typed configuration and administrator-managed destination policy IDs only. Never add hostnames, absolute URLs, arbitrary headers, credentials, or Camel URI strings to canonical IR.
 - Static IR validation is not an SSRF security boundary. Any network adapter must enforce destination policy and validated DNS/IP binding at connection time.
 - Until egress-policy and secret-provider contracts plus adversarial transport tests exist, keep HTTP network execution disabled.
+
+
+## Governed egress SPI
+- Keep egress policy and destination contracts engine-neutral; do not add Camel, HTTP-client, Quarkus, or socket-client types to this module.
+- Resolve policies by both tenant ID and administrator-managed policy ID; reject missing policies and identity/tenant mismatches.
+- Host allowlists are exact normalized DNS names, never URL fragments, raw IP literals, or wildcard suffixes.
+- Validate every DNS answer as a complete set. Reject the entire set if any address is loopback, link-local, private, multicast, unspecified, documentation, transition, or otherwise special-use.
+- A validated destination is resolver-issued and must not be constructible by arbitrary consumers. Transports must connect only to its numeric socket addresses, retain the original hostname for TLS SNI/certificate verification/HTTP authority, and never perform a second hostname lookup.
+- Recheck destination expiry immediately before connecting; re-resolve and revalidate for retries, failover, redirects, and new connections. Redirects remain denied by default.
+- The first egress SPI version permits public unicast destinations only. Do not broaden private-network access without explicit administrator-managed CIDR policy and adversarial tests.
+- The SPI does not implement HTTP transport or secret resolution. Keep network execution disabled until transport pinning, TLS, redirect, header, timeout, payload, and lifecycle tests are verified.

@@ -54,7 +54,27 @@ public final class CanonicalIntegrationJson {
             if (i > 0) json.append(',');
             appendRoute(json, definition.routes().get(i), definition.schemaVersion());
         }
-        return json.append("]}").toString();
+        json.append(']');
+        if (definition.schemaVersion() >= 3) {
+            json.append(',');
+            field(json, "conditionExpressions").append('[');
+            for (int i = 0; i < definition.conditionExpressions().size(); i++) {
+                if (i > 0) json.append(',');
+                ConditionExpression expression = definition.conditionExpressions().get(i);
+                json.append('{');
+                field(json, "expressionId");
+                string(json, expression.expressionId()).append(',');
+                field(json, "kind");
+                string(json, expression.kind().name()).append(',');
+                field(json, "headerName");
+                string(json, expression.headerName()).append(',');
+                field(json, "expectedValue");
+                string(json, expression.expectedValue());
+                json.append('}');
+            }
+            json.append(']');
+        }
+        return json.append('}').toString();
     }
 
     public static String sha256(IntegrationDefinition definition) {
@@ -175,8 +195,9 @@ public final class CanonicalIntegrationJson {
             nullableString(json, edge.condition());
             if (schemaVersion >= 3) {
                 json.append(',');
-                field(json, "branchKind");
-                string(json, edge.branchKind().name());
+                field(json, "conditionExpressionId");
+                nullableString(json, edge.conditionExpressionId()).append(',');
+                field(json, "defaultBranch").append(edge.defaultBranch());
             }
             json.append('}');
         }

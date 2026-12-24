@@ -1324,9 +1324,9 @@ This is in-process lifecycle hardening only. It does not add durable deployment 
 
 **Next:** implement the engine-neutral typed endpoint contract and egress-policy/secret-provider SPI as a separate, reviewed change before implementing Camel HTTP transport.
 
-### Apache Camel integration — content-based routing condition contract — 2026-12-25
+### Apache Camel integration — governed condition IR schema v3 — 2026-12-25
 
-**Status: schema-v3 IR contract and validation implemented; Camel runtime capability remains disabled. Maven/CI verification pending.**
+**Status: IR model, schema-v3 resource, canonical serializer support, semantic validation, and focused tests authored; Maven execution and CI verification pending. No CBR runtime capability is enabled.**
 
 - Added typed HEADER_EQUALS expression definitions with stable IDs and explicit NORMAL / CONDITION / DEFAULT edge kinds.
 - Added schema v3 and canonical serialization for expressions and branch kinds; v1/v2 canonical shapes remain unchanged.
@@ -1348,3 +1348,31 @@ This is in-process lifecycle hardening only. It does not add durable deployment 
 - Maven and GitHub Actions have not been run; no passing result is claimed.
 
 **Next:** define the runtime-neutral egress-policy and secret-provider SPIs, including a transport seam that binds validated DNS results to the actual socket connection. Do not implement the Camel HTTP producer until those enforcement contracts and adversarial tests are in place.
+
+
+### Apache Camel integration — governed egress policy and DNS-pinned destination SPI — 2026-12-25
+
+**Status: engine-neutral contracts and focused JUnit tests authored; Maven execution and CI verification pending. HTTP transport remains disabled.**
+
+- Added `wayang-integration-egress-spi` as a separate dependency-free Java module and registered it in the Maven reactor and BOM.
+- Added tenant-scoped `EgressPolicyProvider`, exact-host `EgressPolicy`, pluggable `DnsAddressResolver`, `DestinationRequest`, `DestinationResolver`, and resolver-issued `ValidatedDestination`.
+- Added fail-closed policy enforcement for tenant/policy identity, exact IDN-normalized hostname, scheme, port, complete DNS answer set, and bounded DNS expiry.
+- Rejects private, loopback, link-local, multicast, unspecified, documentation, IPv4-mapped private, and selected IPv6 special/transition ranges. A mixed DNS answer set is rejected as a whole.
+- The validated destination exposes numeric socket addresses and preserves the original hostname for TLS SNI, certificate verification, and HTTP authority. Its constructor is package-private to prevent consumers from manufacturing a trusted result.
+- Initial policy is public-unicast-only. Explicit enterprise private CIDR access is not implemented.
+- Added focused tests for allow/deny paths, tenant isolation, missing policy, IDN normalization, IPv4/IPv6 special-use addresses, mixed answer sets, TTL bounds, and socket target output.
+- No HTTP client, Camel HTTP dependency, socket connection, secret provider, redirect handling, or transport integration is added. Existing Camel adapter remains unchanged and HTTP execution remains disabled.
+- Maven tests and GitHub Actions have not been run or verified; no passing result is claimed.
+
+**Next:** implement a narrowly scoped transport-side connector seam that consumes only `ValidatedDestination`, then test that the actual socket connects to the pinned numeric address while TLS hostname verification remains bound to the approved hostname. Do not enable HTTP until this seam and the remaining transport security tests pass.
+### Apache Camel integration — active deployment idempotency — 2026-12-25
+
+**Status: implementation and focused regression tests authored; Maven execution and CI verification pending.**
+
+- Treat `(tenantId, integrationId, version)` as the active deployment identity inside one Camel runtime instance.
+- Return the original deployment receipt for a repeated deploy with the same canonical definition digest; do not install duplicate routes.
+- Reject different canonical content claiming the same active identity, and block replacement while an earlier deployment is stopping or failed cleanup.
+- Release the active identity only after successful undeploy; a later intentional redeploy receives a new deployment ID.
+- Keep the SPI engine-neutral; no idempotency key or Camel type was added to the public contract.
+
+**Limitations:** the registry is in-memory and is lost on process restart. This does not coordinate runtime replicas, establish caller identity, or authorize tenant access. Durable deployment records and an authenticated tenant-aware invocation boundary remain open. Maven and GitHub Actions have not been run; no passing result is claimed.
