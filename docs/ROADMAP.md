@@ -1198,7 +1198,7 @@ Flutter analyzer/tests and GitHub Actions are not claimed as passing by this inc
 - [x] Gate Central publication behind `ENABLE_MAVEN_CENTRAL_PUBLISH` and fail early when required secrets or legal/POM metadata are absent.
 - [x] Enforce release-tag and Maven-version parity.
 - [x] Document consumer configuration, required credentials and registry-specific behavior in `docs/MAVEN-PUBLISHING.md`.
-- [ ] Select and add the repository's actual license; do not infer or invent licensing terms.
+- [x] Reuse the existing `LICENSE.md` dual-license terms and declare AGPL-3.0-only plus the separate commercial licensing note in the root Maven POM.
 - [ ] Verify the `tech.kayys.wayang` namespace with Sonatype (the namespace prefix corresponds to the `kayys.tech` domain) or explicitly decide a different Maven groupId.
 - [ ] Configure Central Portal user-token and GPG signing secrets, publish the GPG public key, and enable the Central workflow only after the prerequisites are satisfied.
 - [ ] Publish a first release to GitHub Packages, verify the full dependency graph from a clean external consumer project, and set package visibility deliberately.
