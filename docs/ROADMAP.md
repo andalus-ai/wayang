@@ -1237,3 +1237,17 @@ Flutter analyzer/tests and GitHub Actions are not claimed as passing by this inc
 - Focused JUnit tests are authored. Maven and GitHub Actions have not been run; no passing result is claimed.
 
 **Next:** define the versioned JSON Schema and canonical serializer, then implement the Camel Core adapter/compiler behind the runtime SPI with mock-endpoint tests and parity coverage. Do not introduce Camel Quarkus until official Quarkus 4 compatibility is established.
+
+
+### Apache Camel integration — Integration IR schema v1 and canonical JSON — 2026-12-25
+
+**Status: JSON Schema resource, deterministic serializer, SHA-256 helper, and focused tests authored; Maven execution and CI verification pending.**
+
+- Added the draft 2020-12 JSON Schema v1 resource to `wayang-integration-ir`; unknown object fields are rejected.
+- Added dependency-free `CanonicalIntegrationJson` with explicit field order, sorted object-map keys, preserved array order, explicit nulls, JSON string escaping, UTF-8 SHA-256, and fail-closed schema-version handling.
+- Added focused JUnit tests for stable output, map-order independence, escaping, explicit nulls, unsupported schema versions, and the standard SHA-256 test vector.
+- Updated Integration IR and Integration / ESB architecture docs.
+- No Camel dependencies or runtime implementation are added. Existing EIP execution remains unchanged.
+- Maven and GitHub Actions have not been run or verified; no passing result is claimed.
+
+**Next:** build the isolated Camel Core adapter/compiler behind `IntegrationRuntime`, beginning with a deliberately small allowlisted subset and Camel Mock endpoint tests. Before runtime work, reconcile supported Camel Core version and Java 21 compatibility; do not add Camel Quarkus until official compatibility with Quarkus 4.0.2 is established.
