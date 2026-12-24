@@ -1,12 +1,12 @@
 # ADR: Governed condition contract for content-based routing
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-25
 - **Decision owners:** Wayang Integration IR and runtime maintainers
 
 ## Context
 
-Integration IR v1 currently represents an edge condition as a nullable string. The Java model documents it as a governed expression identifier, not executable source. However, v1 has no expression registry, expression type system, or binding from an identifier to a typed expression definition.
+Integration IR v1/v2 retain their legacy nullable condition string. Schema v3 introduces a typed expression registry and explicit edge branch kind; legacy documents are not reinterpreted.
 
 The first Camel Core compiler intentionally accepts only a linear path and rejects conditional edges. Enabling conditional edges without first defining their meaning would create an ambiguous contract: a string might be mistaken for an expression body, an identifier, a Camel Simple expression, or a language-specific fragment. Passing such a value to Camel expression APIs would also create an injection and portability boundary.
 
@@ -14,12 +14,12 @@ The first Camel Core compiler intentionally accepts only a linear path and rejec
 
 Do not enable content-based routing in the Camel adapter until the IR owns a versioned, engine-neutral condition contract.
 
-The next implementation must introduce these concepts as a coherent IR/schema/canonical-serialization change:
+The schema-v3 contract implements these concepts as a coherent IR/schema/canonical-serialization change:
 
 1. **Stable expression identity.** An edge references an expression ID, never source code.
-2. **Typed expression definition.** The IR carries a closed expression kind and typed operands. The initial supported kind should be HEADER_EQUALS, with a validated header name and an explicit string expected value. No free-form expression language is part of the first version.
+2. **Typed expression definition.** The IR carries a closed expression kind and typed operands. The initial supported kind is HEADER_EQUALS, with a validated header name and an explicit string expected value. No free-form expression language is part of the first version.
 3. **Explicit default branch.** A route may declare at most one default edge. The default is represented structurally, not by magic text such as "otherwise", "true", or an empty condition.
-4. **Deterministic semantics.** Header lookup is case-insensitive according to the message header contract; equality is exact string equality after a documented conversion policy. Missing or non-string header values do not match. No implicit numeric, boolean, locale, or regex coercion.
+4. **Deterministic semantics.** Header lookup is case-insensitive according to the message header contract; equality is exact string equality with no implicit value conversion. Missing or non-string header values do not match. No implicit numeric, boolean, locale, or regex coercion.
 5. **Validation before compilation.** Reject duplicate expression IDs, unresolved references, unsupported kinds, invalid header names, duplicate defaults, ambiguous branch sets, and graph joins/cycles not supported by the adapter.
 6. **Engine-neutral execution.** The Camel adapter maps the typed condition to a Java predicate over the message exchange. It must not compile user strings into Camel Simple, OGNL, scripting, or arbitrary predicates.
 7. **Versioning and canonical bytes.** The JSON Schema and canonical serializer must be updated together. Existing schema-v1 documents must retain their current canonical bytes; do not silently reinterpret the existing condition string.
@@ -52,3 +52,10 @@ This intentionally small shape allows tests to prove mutually exclusive selectio
 ## Consequences
 
 This delays CBR execution until the portable contract is defined, but avoids coupling the IR to Camel's expression language or freezing an underspecified string format into schema v1. The implementation remains direct-endpoint plus wayang.send until this ADR is accepted and the required schema/serializer/test changes are delivered.
+
+
+## Implementation status
+
+The schema-v3 contract is now represented by `ExpressionDefinition`, the closed `ConditionKind.HEADER_EQUALS` kind, and explicit `BranchKind` values (`NORMAL`, `CONDITION`, `DEFAULT`). The canonical serializer emits the new fields only for schema v3; v1/v2 field ordering and serialized shape remain unchanged. The IR validator enforces expression references, unique expression IDs, one router, one explicit default, and terminal `wayang.send` branch targets.
+
+**This does not enable CBR execution.** The Camel adapter continues to advertise only `wayang.send` and rejects the CBR pattern until its exchange-level predicate implementation, mutually-exclusive branch behavior, deterministic fallback, and adversarial runtime tests are delivered. No runtime capability or migration parity is claimed by the schema-contract increment.

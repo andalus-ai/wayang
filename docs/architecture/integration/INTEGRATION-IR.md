@@ -11,7 +11,7 @@ The JSON Schema is published with the `wayang-integration-ir` artifact at `schem
 The schema validates document shape and basic value constraints. It does not replace semantic validation: duplicate IDs, reference integrity, endpoint directions, runtime allowlists, and graph reachability are checked by `IntegrationDefinitionValidator`.
 
 ## Canonical JSON and digest
-`CanonicalIntegrationJson` defines the canonical representation for schema version 1:
+`CanonicalIntegrationJson` defines version-specific canonical representations for schema v1, v2, and v3:
 - Object fields use the serializer's explicit fixed order.
 - Keys inside property and secret-reference objects are sorted by Java String ordering.
 - Array order is preserved; route/node/edge order is not silently normalized.
@@ -19,6 +19,15 @@ The schema validates document shape and basic value constraints. It does not rep
 - Strings are escaped as JSON strings and encoded as UTF-8 for SHA-256.
 - `sha256(IntegrationDefinition)` hashes the exact canonical bytes and returns lowercase hexadecimal.
 
+The serializer is deliberately dependency-free and is not a general JSON parser. Each schema version has an explicit canonical shape; v1 and v2 bytes remain unchanged. Unsupported future versions fail closed.
+
+## Schema v3 — governed content-based routing condition contract
+
+Schema v3 adds a top-level typed expression registry and an explicit `branchKind` on every route edge. The initial closed condition kind is `HEADER_EQUALS`, with a validated header token and an exact string expected value. Semantic validation constrains the first CBR graph to one router, one explicit default branch, one or more distinct conditional branches, and direct terminal `wayang.send` targets.
+
+Header lookup is case-insensitive. Equality is exact string equality; missing or non-string values do not match. No numeric, boolean, locale, regex, or expression-language coercion is permitted. See [ADR: Governed condition contract for content-based routing](../decisions/ADR-CONTENT-BASED-ROUTING-CONDITION-CONTRACT.md).
+
+Schema v1/v2 documents retain their legacy nullable condition field and are not reinterpreted. The canonical serializer emits expression definitions and `branchKind` only for v3. The Camel adapter does not advertise or execute CBR until exchange-level predicate mapping and runtime branch/fallback tests are complete.
 The serializer is deliberately dependency-free and is not a general JSON parser. Schema v1 and v2 have separate canonicalization behavior; v1 bytes remain frozen. Unsupported schema versions fail closed. Every future schema version must define its own canonicalization contract and test vectors.
 
 ## Security and compatibility
@@ -32,7 +41,7 @@ The serializer is deliberately dependency-free and is not a general JSON parser.
 ## Migration and remaining gaps
 The existing EIP implementation remains untouched. A parity suite must compare supported existing route behavior with Camel adapter behavior before any legacy execution path is deprecated or removed.
 
-Not yet defined: governed expression language/schema, connector-specific endpoint option schemas, idempotency/ordering/concurrency/acknowledgement contracts, transaction semantics, schema registry, runtime compiler, and deployment topology. No end-to-end exactly-once guarantee is implied.
+Still open: connector-specific endpoint option schemas, idempotency/ordering/concurrency/acknowledgement contracts, transaction semantics, schema registry, production runtime compiler, and deployment topology. Schema v3 defines only the initial typed HEADER_EQUALS condition contract; it does not enable CBR execution. No end-to-end exactly-once guarantee is implied.
 
 ## Verification
 Focused JUnit tests are authored for deterministic map ordering, escaping, null representation, schema-version rejection, and SHA-256 test vectors. Maven build/test and GitHub Actions verification are pending.

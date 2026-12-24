@@ -2,52 +2,123 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:wayang:integration:schema:v3",
   "title": "Wayang Integration IR v3",
-  "description": "Engine-neutral integration definition v3. Adds typed HTTP producer configuration and governed condition expressions without engine-specific syntax.",
+  "description": "Engine-neutral integration definition v3. Adds typed, governed condition definitions and explicit branch semantics.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schemaVersion", "integrationId", "version", "endpoints", "routes", "conditionExpressions"],
+  "required": [
+    "schemaVersion",
+    "integrationId",
+    "version",
+    "endpoints",
+    "routes",
+    "expressions"
+  ],
   "properties": {
-    "schemaVersion": { "const": 3 },
-    "integrationId": { "type": "string", "minLength": 1 },
-    "version": { "type": "string", "minLength": 1 },
-    "endpoints": { "type": "array", "items": { "$ref": "#/$defs/endpoint" } },
-    "routes": { "type": "array", "items": { "$ref": "#/$defs/route" } },
-    "conditionExpressions": { "type": "array", "items": { "$ref": "#/$defs/conditionExpression" } }
+    "schemaVersion": {
+      "const": 3
+    },
+    "integrationId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "endpoints": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/endpoint"
+      }
+    },
+    "routes": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/route"
+      }
+    },
+    "expressions": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/expression"
+      }
+    }
   },
   "$defs": {
-    "nonEmptyString": { "type": "string", "minLength": 1 },
+    "nonEmptyString": {
+      "type": "string",
+      "minLength": 1
+    },
     "stringMap": {
       "type": "object",
-      "propertyNames": { "minLength": 1 },
-      "additionalProperties": { "type": "string" }
+      "propertyNames": {
+        "minLength": 1
+      },
+      "additionalProperties": {
+        "type": "string"
+      }
     },
     "secretReference": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["provider", "key"],
+      "required": [
+        "provider",
+        "key"
+      ],
       "properties": {
-        "provider": { "$ref": "#/$defs/nonEmptyString" },
-        "key": { "$ref": "#/$defs/nonEmptyString" }
+        "provider": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "key": {
+          "$ref": "#/$defs/nonEmptyString"
+        }
       }
     },
     "endpoint": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["endpointId", "componentId", "role", "properties", "secretReferences", "httpConfiguration"],
+      "required": [
+        "endpointId",
+        "componentId",
+        "role",
+        "properties",
+        "secretReferences",
+        "httpConfiguration"
+      ],
       "properties": {
-        "endpointId": { "$ref": "#/$defs/nonEmptyString" },
-        "componentId": { "$ref": "#/$defs/nonEmptyString" },
-        "role": { "enum": ["CONSUMER", "PRODUCER", "BIDIRECTIONAL"] },
-        "properties": { "$ref": "#/$defs/stringMap" },
+        "endpointId": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "componentId": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "role": {
+          "enum": [
+            "CONSUMER",
+            "PRODUCER",
+            "BIDIRECTIONAL"
+          ]
+        },
+        "properties": {
+          "$ref": "#/$defs/stringMap"
+        },
         "secretReferences": {
           "type": "object",
-          "propertyNames": { "minLength": 1 },
-          "additionalProperties": { "$ref": "#/$defs/secretReference" }
+          "propertyNames": {
+            "minLength": 1
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/secretReference"
+          }
         },
         "httpConfiguration": {
           "oneOf": [
-            { "type": "null" },
-            { "$ref": "#/$defs/httpEndpointConfiguration" }
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/httpEndpointConfiguration"
+            }
           ]
         }
       }
@@ -55,85 +126,240 @@
     "httpEndpointConfiguration": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["destinationPolicyId", "method", "relativePath", "connectTimeoutMillis", "responseTimeoutMillis", "maxRequestBytes", "maxResponseBytes", "redirectPolicy"],
+      "required": [
+        "destinationPolicyId",
+        "method",
+        "relativePath",
+        "connectTimeoutMillis",
+        "responseTimeoutMillis",
+        "maxRequestBytes",
+        "maxResponseBytes",
+        "redirectPolicy"
+      ],
       "properties": {
-        "destinationPolicyId": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$" },
-        "method": { "enum": ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"] },
-        "relativePath": { "type": "string", "minLength": 1, "maxLength": 2048, "pattern": "^[A-Za-z0-9._~{}-]+(/[A-Za-z0-9._~{}-]+)*$" },
-        "connectTimeoutMillis": { "type": "integer", "minimum": 100, "maximum": 120000 },
-        "responseTimeoutMillis": { "type": "integer", "minimum": 100, "maximum": 300000 },
-        "maxRequestBytes": { "type": "integer", "minimum": 1, "maximum": 10485760 },
-        "maxResponseBytes": { "type": "integer", "minimum": 1, "maximum": 10485760 },
-        "redirectPolicy": { "const": "DENY" }
-      }
-    },
-    "conditionExpression": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["expressionId", "kind", "headerName", "expectedValue"],
-      "properties": {
-        "expressionId": { "$ref": "#/$defs/nonEmptyString" },
-        "kind": { "const": "HEADER_EQUALS" },
-        "headerName": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$" },
-        "expectedValue": { "type": "string" }
+        "destinationPolicyId": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+        },
+        "method": {
+          "enum": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "HEAD",
+            "OPTIONS"
+          ]
+        },
+        "relativePath": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2048,
+          "pattern": "^[A-Za-z0-9._~{}-]+(/[A-Za-z0-9._~{}-]+)*$"
+        },
+        "connectTimeoutMillis": {
+          "type": "integer",
+          "minimum": 100,
+          "maximum": 120000
+        },
+        "responseTimeoutMillis": {
+          "type": "integer",
+          "minimum": 100,
+          "maximum": 300000
+        },
+        "maxRequestBytes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10485760
+        },
+        "maxResponseBytes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10485760
+        },
+        "redirectPolicy": {
+          "const": "DENY"
+        }
       }
     },
     "retryPolicy": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["maxAttempts", "initialDelayMillis", "maxDelayMillis", "multiplier", "useJitter"],
+      "required": [
+        "maxAttempts",
+        "initialDelayMillis",
+        "maxDelayMillis",
+        "multiplier",
+        "useJitter"
+      ],
       "properties": {
-        "maxAttempts": { "type": "integer", "minimum": 1 },
-        "initialDelayMillis": { "type": "integer", "minimum": 0 },
-        "maxDelayMillis": { "type": "integer", "minimum": 0 },
-        "multiplier": { "type": "number", "minimum": 1 },
-        "useJitter": { "type": "boolean" }
+        "maxAttempts": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "initialDelayMillis": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "maxDelayMillis": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "multiplier": {
+          "type": "number",
+          "minimum": 1
+        },
+        "useJitter": {
+          "type": "boolean"
+        }
       }
     },
     "errorPolicy": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["retryPolicy", "deadLetterEndpointId", "stopOnPermanentFailure"],
+      "required": [
+        "retryPolicy",
+        "deadLetterEndpointId",
+        "stopOnPermanentFailure"
+      ],
       "properties": {
-        "retryPolicy": { "$ref": "#/$defs/retryPolicy" },
-        "deadLetterEndpointId": { "type": ["string", "null"], "minLength": 1 },
-        "stopOnPermanentFailure": { "type": "boolean" }
+        "retryPolicy": {
+          "$ref": "#/$defs/retryPolicy"
+        },
+        "deadLetterEndpointId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "stopOnPermanentFailure": {
+          "type": "boolean"
+        }
       }
     },
     "routeNode": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["nodeId", "patternId", "properties", "targetEndpointId"],
+      "required": [
+        "nodeId",
+        "patternId",
+        "properties",
+        "targetEndpointId"
+      ],
       "properties": {
-        "nodeId": { "$ref": "#/$defs/nonEmptyString" },
-        "patternId": { "$ref": "#/$defs/nonEmptyString" },
-        "properties": { "$ref": "#/$defs/stringMap" },
-        "targetEndpointId": { "type": ["string", "null"], "minLength": 1 }
+        "nodeId": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "patternId": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "properties": {
+          "$ref": "#/$defs/stringMap"
+        },
+        "targetEndpointId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        }
       }
     },
     "routeEdge": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["fromNodeId", "toNodeId", "condition", "conditionExpressionId", "defaultBranch"],
+      "required": [
+        "fromNodeId",
+        "toNodeId",
+        "condition",
+        "branchKind"
+      ],
       "properties": {
-        "fromNodeId": { "$ref": "#/$defs/nonEmptyString" },
-        "toNodeId": { "$ref": "#/$defs/nonEmptyString" },
-        "condition": { "type": "null" },
-        "conditionExpressionId": { "type": ["string", "null"], "minLength": 1 },
-        "defaultBranch": { "type": "boolean" }
+        "fromNodeId": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "toNodeId": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "condition": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "branchKind": {
+          "enum": [
+            "NORMAL",
+            "CONDITION",
+            "DEFAULT"
+          ]
+        }
       }
     },
     "route": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["routeId", "sourceEndpointId", "startNodeId", "nodes", "edges", "errorPolicy"],
+      "required": [
+        "routeId",
+        "sourceEndpointId",
+        "startNodeId",
+        "nodes",
+        "edges",
+        "errorPolicy"
+      ],
       "properties": {
-        "routeId": { "$ref": "#/$defs/nonEmptyString" },
-        "sourceEndpointId": { "$ref": "#/$defs/nonEmptyString" },
-        "startNodeId": { "$ref": "#/$defs/nonEmptyString" },
-        "nodes": { "type": "array", "items": { "$ref": "#/$defs/routeNode" } },
-        "edges": { "type": "array", "items": { "$ref": "#/$defs/routeEdge" } },
-        "errorPolicy": { "$ref": "#/$defs/errorPolicy" }
+        "routeId": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "sourceEndpointId": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "startNodeId": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "nodes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/routeNode"
+          }
+        },
+        "edges": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/routeEdge"
+          }
+        },
+        "errorPolicy": {
+          "$ref": "#/$defs/errorPolicy"
+        }
+      }
+    },
+    "expression": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "expressionId",
+        "kind",
+        "headerName",
+        "expectedValue"
+      ],
+      "properties": {
+        "expressionId": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "kind": {
+          "const": "HEADER_EQUALS"
+        },
+        "headerName": {
+          "type": "string",
+          "pattern": "^[!#$%&'*+.^_`|~0-9A-Za-z-]+$"
+        },
+        "expectedValue": {
+          "type": "string"
+        }
       }
     }
   }
