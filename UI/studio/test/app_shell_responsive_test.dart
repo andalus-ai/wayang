@@ -171,6 +171,57 @@ void main() {
       await expectFocusWithin(moreOptions);
     });
 
+
+    testWidgets('desktop top bar Tab order includes standalone actions',
+        (tester) async {
+      await _pumpAppShell(tester, width: 1440);
+
+      final sidebarToggle = find.byTooltip('Expand sidebar');
+      final modePicker = find.byTooltip('Change workspace mode');
+      final projectScope =
+          find.byKey(const ValueKey('workspace-project-switcher'));
+      final goTo = find.byTooltip('Go to… (Ctrl/Cmd+K)');
+      final feedback = find.byTooltip('Send feedback');
+      final theme = find.byTooltip('Toggle theme');
+
+      Future<void> expectFocusWithin(Finder target) async {
+        final targetElement = tester.element(target);
+        final focusedContext = FocusManager.instance.primaryFocus?.context;
+        final focusedElement =
+            focusedContext is Element ? focusedContext : null;
+        var focusIsWithinTarget = identical(focusedElement, targetElement);
+        focusedElement?.visitAncestorElements((ancestor) {
+          if (identical(ancestor, targetElement)) {
+            focusIsWithinTarget = true;
+            return false;
+          }
+          return true;
+        });
+        expect(
+          focusIsWithinTarget,
+          isTrue,
+          reason: 'Expected keyboard focus within ${target.description}',
+        );
+      }
+
+      // The desktop-only sidebar control precedes the workspace controls.
+      await tester.tap(sidebarToggle);
+      await tester.pumpAndSettle();
+      await expectFocusWithin(sidebarToggle);
+
+      for (final target in [
+        modePicker,
+        projectScope,
+        goTo,
+        feedback,
+        theme,
+      ]) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pumpAndSettle();
+        await expectFocusWithin(target);
+      }
+    });
+
     testWidgets('medium width keeps the rail compact without desktop toggle',
         (tester) async {
       await _pumpAppShell(tester, width: 1024);
