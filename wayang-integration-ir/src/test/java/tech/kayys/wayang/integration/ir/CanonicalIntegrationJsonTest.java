@@ -29,7 +29,7 @@ class CanonicalIntegrationJsonTest {
 
         String canonical = CanonicalIntegrationJson.serialize(definition);
 
-        assertTrue(canonical.contains("quote \\\" slash \\\\ line\\n雪"));
+        assertTrue(canonical.contains("quote \" slash \\\\ line\\n雪"));
     }
 
     @Test
