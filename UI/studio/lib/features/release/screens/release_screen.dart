@@ -161,20 +161,24 @@ class _ReleaseScreenState extends ConsumerState<ReleaseScreen> {
         });
         return;
       }
-      final expectedDigest = plan.bundleSha256.trim().toLowerCase();
-      if (expectedDigest.isNotEmpty) {
-        if (!RegExp(r'^[0-9a-f]{64}$').hasMatch(expectedDigest)) {
+      // The plan's bundleSha256 identifies the exported workspace bundle, not
+      // the generated ZIP. Verify the archive against the digest on the binary
+      // release response instead.
+      final responseDigest =
+          archive.header('x-wayang-release-sha256')?.trim().toLowerCase();
+      if (responseDigest != null && responseDigest.isNotEmpty) {
+        if (!RegExp(r'^[0-9a-f]{64}$').hasMatch(responseDigest)) {
           setState(() {
             _downloadError =
-                'The release preview contains an invalid SHA-256 digest. Generate a new preview or contact the publisher.';
+                'The publisher returned an invalid archive SHA-256 digest. The file was not saved.';
           });
           return;
         }
         final actualDigest = sha256.convert(archive.bytes).toString();
-        if (actualDigest != expectedDigest) {
+        if (actualDigest != responseDigest) {
           setState(() {
             _downloadError =
-                'The generated archive does not match the release preview. The file was not saved; generate a new preview.';
+                'The generated archive failed its SHA-256 integrity check. The file was not saved; generate a new release or contact the publisher.';
           });
           return;
         }
