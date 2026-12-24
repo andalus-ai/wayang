@@ -36,7 +36,7 @@ The first version permits public unicast destinations only. Private enterprise n
 
 ## Explicit non-goals
 
-This ADR does not enable HTTP execution, open sockets, add Camel HTTP dependencies, or implement a secret provider. Existing Camel runtime support remains unchanged.
+The follow-up `wayang-integration-http-transport` module provides only a bounded TCP/TLS connection foundation consuming `ValidatedDestination`. It does not implement HTTP request execution, request serialization, arbitrary headers, credentials, redirects, connection pooling, Camel HTTP dependencies, or a secret provider. Existing Camel runtime support remains unchanged.
 
 ## Verification requirements before HTTP enablement
 
@@ -48,4 +48,4 @@ This ADR does not enable HTTP execution, open sockets, add Camel HTTP dependenci
 - Redirects are denied; any future redirect support must repeat policy and DNS validation.
 - Connection pooling, retry, failover, cancellation, timeout, payload, header-injection and cleanup behavior are tested.
 
-**Current implementation status:** policy and resolver contracts plus focused JUnit tests are authored. Maven execution and CI verification are pending. No HTTP transport is enabled.
+**Current implementation status:** policy and resolver contracts plus focused JUnit tests are authored. The pinned socket/TLS foundation is now authored in `wayang-integration-http-transport`; it connects to numeric validated targets and applies SNI plus HTTPS endpoint identification. Tests are authored but Maven execution and CI verification are pending. No HTTP request transport or Camel HTTP producer is enabled.
