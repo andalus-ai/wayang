@@ -117,6 +117,52 @@ void main() {
       expect(find.text('Switch to dark theme'), findsOneWidget);
     });
 
+    testWidgets('top bar Tab order follows visible control order',
+        (tester) async {
+      await _pumpAppShell(tester, width: 750);
+
+      final modePicker = find.byTooltip('Change workspace mode');
+      final projectScope =
+          find.byTooltip('Project scope: All projects. Change project scope');
+      final goTo = find.byTooltip('Go to… (Ctrl/Cmd+K)');
+      final moreOptions = find.byTooltip('More options');
+
+      // Start from the first top-bar control, then walk the remaining controls
+      // using the keyboard. This deliberately tests the visible toolbar
+      // sequence rather than depending on the number of navigation-rail tabs.
+      await tester.tap(modePicker);
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+
+      Future<void> expectFocusWithin(Finder target) async {
+        final targetElement = tester.element(target);
+        var focusedElement = FocusManager.instance.primaryFocus?.context;
+        while (focusedElement != null && focusedElement != targetElement) {
+          focusedElement = focusedElement.parent;
+        }
+        expect(
+          focusedElement,
+          same(targetElement),
+          reason: 'Expected keyboard focus within ${target.description}',
+        );
+      }
+
+      await expectFocusWithin(modePicker);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      await expectFocusWithin(projectScope);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      await expectFocusWithin(goTo);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      await expectFocusWithin(moreOptions);
+    });
+
     testWidgets('medium width keeps the rail compact without desktop toggle',
         (tester) async {
       await _pumpAppShell(tester, width: 1024);
