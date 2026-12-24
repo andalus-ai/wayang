@@ -1268,6 +1268,17 @@ Flutter analyzer/tests and GitHub Actions are not claimed as passing by this inc
 
 **Next:** execute the module and reactor Maven tests, resolve any API/build issues, then expand the compiler only alongside explicit semantics and parity tests for each new EIP/connector capability.
 
+
+### Apache Camel integration — canonical artifact boundary enforcement — 2026-12-25
+
+**Status: implementation and regression test authored; Maven and CI verification pending.**
+
+- Require Camel runtime input JSON to match the exact bytes produced by the Integration IR v1 canonical serializer after strict parsing.
+- Reject valid JSON with reordered object fields even when its SHA-256 correctly matches the supplied non-canonical bytes.
+- Keep the artifact digest check, canonical-form check, and integration metadata check as distinct boundary validations.
+- Add a regression test proving rejection occurs before any Camel route is installed.
+
+This closes the gap between the artifact's canonical-byte contract and runtime acceptance. It does not provide publisher authenticity or a digital signature; SHA-256 remains an integrity check, not an identity proof.
 ### Apache Camel integration — runtime isolation and lifecycle regression coverage — 2026-12-25
 
 **Status: focused regression tests and architecture notes authored; Maven execution and CI verification pending.**

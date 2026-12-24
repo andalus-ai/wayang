@@ -7,6 +7,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.apache.camel.CamelContext;
 import org.apache.camel.builder.RouteBuilder;
 import org.apache.camel.impl.DefaultCamelContext;
+import tech.kayys.wayang.integration.ir.CanonicalIntegrationJson;
 import tech.kayys.wayang.integration.ir.IntegrationDefinition;
 import tech.kayys.wayang.integration.spi.runtime.DeploymentReceipt;
 import tech.kayys.wayang.integration.spi.runtime.DeploymentStatus;
@@ -85,6 +86,10 @@ public final class CamelCoreIntegrationRuntime implements IntegrationRuntime {
             ensureOpen();
             IntegrationDefinition definition = objectMapper.readValue(
                     artifact.canonicalDefinitionJson(), IntegrationDefinition.class);
+            String canonicalJson = CanonicalIntegrationJson.serialize(definition);
+            if (!canonicalJson.equals(artifact.canonicalDefinitionJson())) {
+                throw new IllegalArgumentException("Artifact JSON is valid but not in canonical Integration IR form");
+            }
             if (definition.schemaVersion() != artifact.schemaVersion()
                     || !definition.integrationId().equals(artifact.integrationId())
                     || !definition.version().equals(artifact.version())) {
