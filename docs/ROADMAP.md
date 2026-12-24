@@ -1366,3 +1366,14 @@ This is in-process lifecycle hardening only. It does not add durable deployment 
 - Maven tests and GitHub Actions have not been run or verified; no passing result is claimed.
 
 **Next:** implement a narrowly scoped transport-side connector seam that consumes only `ValidatedDestination`, then test that the actual socket connects to the pinned numeric address while TLS hostname verification remains bound to the approved hostname. Do not enable HTTP until this seam and the remaining transport security tests pass.
+### Apache Camel integration — active deployment idempotency — 2026-12-25
+
+**Status: implementation and focused regression tests authored; Maven execution and CI verification pending.**
+
+- Treat `(tenantId, integrationId, version)` as the active deployment identity inside one Camel runtime instance.
+- Return the original deployment receipt for a repeated deploy with the same canonical definition digest; do not install duplicate routes.
+- Reject different canonical content claiming the same active identity, and block replacement while an earlier deployment is stopping or failed cleanup.
+- Release the active identity only after successful undeploy; a later intentional redeploy receives a new deployment ID.
+- Keep the SPI engine-neutral; no idempotency key or Camel type was added to the public contract.
+
+**Limitations:** the registry is in-memory and is lost on process restart. This does not coordinate runtime replicas, establish caller identity, or authorize tenant access. Durable deployment records and an authenticated tenant-aware invocation boundary remain open. Maven and GitHub Actions have not been run; no passing result is claimed.

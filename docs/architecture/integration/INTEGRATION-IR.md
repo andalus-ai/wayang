@@ -95,3 +95,8 @@ The separate `wayang-integration-egress-spi` module defines engine-neutral contr
 This module does not open sockets, implement HTTP, resolve secrets, or enable the HTTP endpoint. It defines a security boundary and a transport integration contract only.
 
 **Verification:** focused JUnit tests are authored for exact host/scheme/port policy, tenant isolation, missing policy, IDN normalization, private/special-use IPv4/IPv6 answers, mixed DNS answer sets, TTL expiry, and numeric socket targets. Maven and GitHub Actions have not been run for this milestone; no passing result is claimed.
+## Active deployment idempotency
+
+The in-process Camel Core adapter treats the tuple `(tenantId, integrationId, version)` as the active deployment identity. Repeating a deploy request with the same identity and the same canonical definition digest returns the original deployment receipt and does not install another route set. Reusing that identity with different canonical content is rejected while the prior deployment is active or otherwise not fully stopped. After successful undeploy, a subsequent deploy is a new deployment with a new deployment ID.
+
+This behavior makes retries within one live runtime instance safe when a caller loses the original response. It is not a durable idempotency ledger: deployment identity and receipts are held in memory, and runtime restart loses them. It does not coordinate multiple runtime replicas or authenticate the caller. Those guarantees require a durable control-plane/deployment store and an authenticated tenant-aware invocation boundary.

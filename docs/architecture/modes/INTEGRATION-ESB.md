@@ -227,3 +227,8 @@ The first implementation is intentionally restrictive:
 - The initial policy supports public unicast destinations only. Explicit private-network CIDR allowlists are a separate future security decision; do not silently enable RFC1918/ULA access.
 
 This is not an HTTP connector. No socket is opened, no Camel HTTP component is added, no secret material is resolved, and no transport is enabled. The actual connector still needs adversarial tests for address pinning, connection pooling, TLS, redirect denial, header injection, timeouts, payload limits, cancellation, and lifecycle cleanup. Tests are authored but Maven/CI execution is pending.
+## 14. Active deployment retry semantics
+
+The in-process Camel Core adapter uses `(tenantId, integrationId, version)` as the identity of an active deployment. A retry with the same canonical definition digest returns the original receipt without installing duplicate Camel routes. Different content for the same identity is rejected until the prior deployment is fully stopped. Once undeploy succeeds, a later deploy creates a fresh deployment ID.
+
+This protects a caller retrying after a lost response within one live runtime process only. It is not durable across process restart, does not coordinate replicas, and does not replace authentication or tenant authorization. The deployment registry is in-memory; durable idempotency and a trusted tenant-aware invocation boundary remain separate control-plane work.
