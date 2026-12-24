@@ -43,7 +43,7 @@ class CanonicalIntegrationJsonTest {
 
     @Test
     void rejectsUnknownSchemaVersions() {
-        IntegrationDefinition unsupported = new IntegrationDefinition(3, "orders", "1.0.0",
+        IntegrationDefinition unsupported = new IntegrationDefinition(4, "orders", "1.0.0",
                 List.of(), List.of());
 
         assertThrows(IllegalArgumentException.class,
