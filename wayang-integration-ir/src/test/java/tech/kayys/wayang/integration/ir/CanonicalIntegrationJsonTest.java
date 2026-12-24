@@ -96,7 +96,7 @@ class CanonicalIntegrationJsonTest {
         assertTrue(canonical.contains("HEADER_EQUALS"));
         assertTrue(canonical.contains("conditionExpressionId"));
         assertTrue(canonical.contains("defaultBranch"));
-        assertTrue(CanonicalIntegrationJson.serialize(definition(Map.of())).startsWith("{"));
+        assertEquals(1, CanonicalIntegrationJson.serialize(definition(Map.of())).indexOf("schemaVersion"));
     }
 
     private static IntegrationDefinition definition(Map<String, String> properties) {
