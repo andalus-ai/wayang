@@ -17,6 +17,11 @@ public final class LinuxProcStatParser {
 
     public ProcessIdentity parse(String record, long expectedPid) {
         Objects.requireNonNull(record, "record");
+        // Linux procfs records are newline-terminated; accept exactly that one
+        // delimiter while rejecting embedded or repeated line breaks.
+        if (record.endsWith("\n")) {
+            record = record.substring(0, record.length() - 1);
+        }
         if (expectedPid <= 0 || record.isEmpty() || record.length() > MAX_RECORD_CHARS
                 || record.indexOf('\n') >= 0 || record.indexOf('\r') >= 0
                 || record.indexOf('\0') >= 0) {
