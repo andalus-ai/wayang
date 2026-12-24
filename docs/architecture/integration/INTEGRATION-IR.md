@@ -60,3 +60,22 @@ Focused compiler and Camel Mock lifecycle tests are authored. Maven execution an
 The Camel adapter derives each internal direct endpoint name from the SHA-256 digest of the complete tenant, integration, deployment, and endpoint identity tuple. The generated URI contains only a fixed prefix and truncated lowercase hexadecimal digest; user-controlled identifiers are not interpolated into Camel URI syntax. Regression tests cover repeatability, separation across each identity dimension, and the opaque URI shape.
 
 The runtime serializes deploy, undeploy, and close through one lifecycle lock. Closing is idempotent and marks known deployments stopped; new deploy and undeploy operations fail after closure. These are authored test expectations, not yet Maven- or CI-verified guarantees. Runtime restart/recovery and durable deployment state remain unsupported.
+
+
+## Schema v2 — typed HTTP producer endpoint contract
+
+Schema v1 and its canonical bytes remain frozen. Schema v2 is introduced separately at `schema/wayang-integration.schema-v2.json`; its canonical serializer preserves the v1 representation byte-for-byte for v1 definitions and emits an explicit `httpConfiguration` field for v2 endpoints.
+
+The v2 `HttpEndpointConfiguration` contains only:
+
+- An administrator-managed `destinationPolicyId`, never a hostname or URL.
+- A closed HTTP method enum.
+- A relative path template; absolute URLs, authority syntax, query/fragment text, CR/LF, encoded separators/dot segments, and traversal segments are rejected.
+- Bounded connect/response timeouts and request/response byte limits.
+- Redirect policy fixed to `DENY` in this contract version.
+
+The first modeled HTTP endpoint is producer-only. Generic string properties and generic secret-reference mappings are rejected for HTTP endpoints until their semantics are explicitly modeled. No host, URL, header map, authentication value, or Camel URI is present in this type. Static IR validation does not resolve or prove the destination policy. A runtime must resolve that policy and enforce DNS/IP allowlists on the actual connection before any HTTP connector can be enabled.
+
+The existing Camel adapter does not implement HTTP. It continues to reject unsupported endpoint components. Egress-policy and secret-provider SPIs, connection-time DNS/IP pinning, transport implementation, and adversarial transport tests remain separate prerequisites.
+
+**Verification:** implementation and focused tests are authored; Maven execution and CI are pending. This is not a production HTTP connector.
