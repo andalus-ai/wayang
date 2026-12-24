@@ -173,3 +173,12 @@ The `wayang-integration-ir` module now carries the JSON Schema v1 resource at `s
 `CanonicalIntegrationJson` provides deterministic schema-v1 serialization and SHA-256 digest generation without introducing a JSON-library dependency into the IR module. Object field order is fixed, map keys are sorted, and array order is preserved. Optional values serialize as explicit nulls. Other schema versions fail closed.
 
 This contract covers serialization and basic document shape only. Semantic graph validation remains in `IntegrationDefinitionValidator`. Connector-specific option schemas, governed expression semantics, and delivery/transaction guarantees remain future work.
+
+
+## 11. First Camel Core adapter implementation slice
+
+The new `wayang-integration-camel` module is the only module that depends on Camel. It implements `IntegrationRuntime` and compiles canonical Integration IR v1 through a deliberately small allowlist. The initial supported subset is limited to internal `direct` endpoints and `wayang.send` nodes arranged as a single linear, acyclic path. Definitions cannot contain Camel endpoint URIs or DSL; the adapter derives internal endpoint addresses from scoped identifiers.
+
+This first slice has no external protocol connectors and does not implement retries, DLQ, transactions, expressions, transformation, branching, aggregation, or durable delivery. Non-default delivery policies fail closed rather than being silently ignored. Camel Mock tests exercise message flow and deployment lifecycle. The existing Wayang EIP executor is unchanged and remains the compatibility path.
+
+Camel Core 4.22.3 is selected as the Java 21-compatible LTS baseline for this isolated adapter. Camel Quarkus is still excluded pending explicit verification against Wayang's Quarkus 4.0.2 platform.
