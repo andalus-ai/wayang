@@ -80,6 +80,7 @@
                 <module>wayang-adapter-worker-process</module>
             </modules>
         </profile>
+    </profiles>
     <profiles>
         <profile>
             <id>github-packages</id>
