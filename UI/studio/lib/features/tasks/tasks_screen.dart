@@ -11,7 +11,6 @@ import '../api/api_client.dart';
 import '../runs/core/task_view.dart';
 import '../../providers/repository_provider.dart';
 import '../../providers/navigation_provider.dart';
-import '../../providers/run_provider.dart' show selectedRunIdProvider;
 
 final tasksProvider = FutureProvider.autoDispose<List<TaskView>>(
     (ref) => ref.watch(repositoryProvider).listTasks());
