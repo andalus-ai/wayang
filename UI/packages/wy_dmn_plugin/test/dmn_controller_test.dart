@@ -208,6 +208,25 @@ void main() {
     expect(controller.state.saving, isFalse);
   });
 
+  test('save failure is ignored after the draft changes', () async {
+    final repository = _DelayedFailingSaveDmnRepository();
+    final controller = DmnController(repository, '');
+    controller.seed(_table());
+
+    final saveFuture = controller.save();
+    expect(controller.state.saving, isTrue);
+    expect(controller.state.error, isNull);
+
+    controller.renameTable('Risk - updated');
+    repository.completion.completeError(StateError('stale save failure'));
+    expect(await saveFuture, isFalse);
+
+    expect(controller.state.table!.name, 'Risk - updated');
+    expect(controller.state.dirty, isTrue);
+    expect(controller.state.saving, isFalse);
+    expect(controller.state.error, isNull);
+  });
+
   test('validation result is ignored after the draft changes', () async {
     final completion = Completer<ValidationReport>();
     final repository = FakeDmnRepository(
@@ -257,6 +276,16 @@ class _DelayedSaveDmnRepository extends FakeDmnRepository {
   @override
   Future<DmnDecisionTable> saveTable(DmnDecisionTable table) {
     submittedTable = table;
+    return completion.future;
+  }
+}
+
+class _DelayedFailingSaveDmnRepository extends FakeDmnRepository {
+  final Completer<DmnDecisionTable> completion =
+      Completer<DmnDecisionTable>();
+
+  @override
+  Future<DmnDecisionTable> saveTable(DmnDecisionTable table) {
     return completion.future;
   }
 }

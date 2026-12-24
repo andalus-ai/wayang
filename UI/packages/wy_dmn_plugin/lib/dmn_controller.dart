@@ -363,6 +363,11 @@ class DmnController extends StateNotifier<DmnEditorState> {
       }
       return true;
     } catch (e) {
+      if (_revision != revision) {
+        // A failure from an older snapshot must not surface on a newer draft.
+        state = state.copyWith(saving: false);
+        return false;
+      }
       state = state.copyWith(
         saving: false,
         error: e is DmnRepositoryException ? e.message : '$e',
