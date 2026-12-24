@@ -1326,16 +1326,15 @@ This is in-process lifecycle hardening only. It does not add durable deployment 
 
 ### Apache Camel integration — content-based routing condition contract — 2026-12-25
 
-**Status: proposed architecture decision; no runtime capability or IR schema change implemented.**
+**Status: schema-v3 IR contract and validation implemented; Camel runtime capability remains disabled. Maven/CI verification pending.**
 
-- Identified that Integration IR v1 has a condition string but no expression registry or typed semantics. The current Camel compiler correctly rejects conditional edges.
-- Added a proposed engine-neutral contract for typed HEADER_EQUALS conditions, stable expression IDs, an explicit default branch, deterministic header matching, and strict graph validation.
-- Defined a deliberately narrow first graph shape: one router, two or more terminal send branches, and exactly one default branch.
-- Required schema/canonical-serializer versioning and preservation of existing schema-v1 canonical bytes.
-- Prohibited compilation of user-controlled condition strings into Camel Simple, scripts, OGNL, or arbitrary predicates.
-- Existing adapter remains direct-only plus linear wayang.send; no capability is advertised and no migration parity is claimed.
+- Added typed HEADER_EQUALS expression definitions with stable IDs and explicit NORMAL / CONDITION / DEFAULT edge kinds.
+- Added schema v3 and canonical serialization for expressions and branch kinds; v1/v2 canonical shapes remain unchanged.
+- Added semantic validation for unique expression IDs, resolved condition references, one router, one explicit default, conditional branches, and terminal wayang.send targets.
+- Accepted the engine-neutral contract ADR. User-controlled strings remain inert data; no Camel Simple, scripting, OGNL, or arbitrary predicate compilation is allowed.
+- Existing adapter remains direct-only plus linear wayang.send. No CBR capability is advertised and no migration parity is claimed.
 
-**Next:** review/accept the ADR, then implement the IR expression registry, schema and canonical serializer changes together, followed by compiler and Camel Mock tests before advertising CBR support.
+**Next:** implement the exchange-level HEADER_EQUALS predicate and explicit default branch in the Camel compiler, then add Camel Mock tests for exact matching, case-insensitive header lookup, missing/non-string fallback, and hostile-looking values before advertising CBR support..
 
 ### Apache Camel integration — typed HTTP endpoint contract v2 — 2026-12-25
 
