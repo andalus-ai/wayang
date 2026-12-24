@@ -1334,7 +1334,7 @@ This is in-process lifecycle hardening only. It does not add durable deployment 
 - Accepted the engine-neutral contract ADR. User-controlled strings remain inert data; no Camel Simple, scripting, OGNL, or arbitrary predicate compilation is allowed.
 - Existing adapter remains direct-only plus linear wayang.send. No CBR capability is advertised and no migration parity is claimed.
 
-**Next:** implement the exchange-level HEADER_EQUALS predicate and explicit default branch in the Camel compiler, then add Camel Mock tests for exact matching, case-insensitive header lookup, missing/non-string fallback, and hostile-looking values before advertising CBR support..
+**Next:** implement the exchange-level HEADER_EQUALS predicate and explicit default branch in the Camel compiler, then add Camel Mock tests for exact matching, case-insensitive header lookup, missing/non-string fallback, and hostile-looking values before advertising CBR support.
 
 ### Apache Camel integration — typed HTTP endpoint contract v2 — 2026-12-25
 
