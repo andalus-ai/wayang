@@ -1177,3 +1177,14 @@ Flutter analyzer/tests and GitHub Actions are not claimed as passing by this inc
 **Implemented as source and focused test coverage (execution not verified):** `ProcfsCgroupMetadataReader` securely opens one numeric `/proc/<pid>` directory and reads bounded `stat`, `cgroup` and `mountinfo` records relative to that handle with no-follow opens. It compares PID/start-time identity before and after acquisition and passes the captured metadata to the existing cgroup v2 lexical resolver.
 
 **Still open:** prove target/host mount namespace equivalence and actual mount-ID identity before using the resolved mountpoint for host filesystem reads; bind the process to the exact Podman container throughout the complete cgroup/resource transaction; obtain stronger process-lifetime pinning; verify cgroup delegation and effective kernel limits; integrate trusted observations; implement the concrete Podman launcher/session and Linux adversarial CI. The snapshot is not runtime evidence and does not enable provider execution. Maven and GitHub Actions are not claimed as passing.
+
+ 
+### WEM — release preview identity and archive integrity — 2026-12-25
+
+- [x] Bind each preview result to its project ID and exact serialized `ReleaseForm`; invalidate it when project/form inputs change.
+- [x] Ignore late preview responses after the input revision changes.
+- [x] Generate the archive using the captured preview project/form snapshot, not mutable current form state.
+- [x] Verify non-empty `X-Wayang-Release-Sha256` against SHA-256 computed from returned archive bytes before saving; reject malformed or mismatching values.
+- [x] Add widget coverage for matching digest acceptance and mismatching digest rejection.
+
+**Integrity distinction:** `ReleaseService.Plan.bundleSha256` is the workspace bundle integrity digest; it is not the generated ZIP digest. The ZIP response exposes `X-Wayang-Release-Sha256`. The client-side check is conditional on that response header being present and does not replace publisher signature verification. CI/analyzer verification remains pending; no passing result is claimed.
