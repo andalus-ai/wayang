@@ -4,8 +4,7 @@ A unified, extensible **multi-mode low-code platform** for Agent Builder, Integr
 
 **Product architecture:** [Multi-Mode Platform Architecture](docs/MULTI-MODE-ARCHITECTURE.md) defines the mode boundaries, neutral core, capability packs, specialized designers, engine adapters, two-phase lifecycle, and Community / Pro / Enterprise deployment direction.
 
-Wayang owns *definitions* and the user-facing model; it never implements a second
-persistent workflow engine.
+Wayang owns definitions and the user-facing model. Apache Camel is the selected integration execution engine; Gamelan remains the durable business-workflow engine. The existing in-memory EIP executor is retained temporarily for compatibility while routes migrate to Camel.
 
 **Architecture and developer guide with diagrams:** [`docs/guide/`](docs/guide/README.md).
 
@@ -32,7 +31,8 @@ persistent workflow engine.
 | `wayang-knowledge` | Optional extension (KNOWLEDGE feature): `rag-ingest`, `rag-search`, `rag-forget`, `rag-list` and file storage steps (`file-put/fetch/get/list/delete/purge`, retention) over `wayang-rag`, usable as workflow nodes or agent tools; per-tenant named knowledge bases, persisted when a storage directory is set (see `docs/RAG.md`) | JDK only |
 | `wayang-dmn` | Decision tables (UNIQUE/FIRST/ANY/COLLECT/RULE ORDER, aggregators), decision graphs with inferred dependencies, Map loader | none |
 | `wayang-business-process` | BPMN subset (events, XOR/AND/OR gateways, service/rule/agent/EIP/user tasks, timers, message waits): model, validation, compiler to an acyclic plan, dead-path-elimination runtime, BPMN 2.0 XML import/export (supported subset; unsupported elements are rejected, not ignored) | none |
-| `wayang-integration` | EIP + mapper: declarative mapper, JSON/CSV/XML conversion, filter, splitter, router/choice, recipient list, multicast/scatter-gather, dead-letter guard, call (enrich/wire tap), aggregator, resequencer, idempotent receiver, validator, claim check, loop, routing slip, switch/normalizer, load balancer, retry, circuit breaker, throttler, delayer, batch, lookup, durable aggregator, delivery guarantees, parallel multicast, Studio step builder (see `docs/INTEGRATION.md` and `docs/EIP.md`) | none |
+| `wayang-integration-spi` | Engine-neutral integration runtime contracts (published artifact envelope, runtime/provider SPI, deployment lifecycle and capability descriptor); no Camel types leak into the domain boundary | JDK only |
+| `wayang-integration` | Existing EIP + mapper retained during Camel migration:  declarative mapper, JSON/CSV/XML conversion, filter, splitter, router/choice, recipient list, multicast/scatter-gather, dead-letter guard, call (enrich/wire tap), aggregator, resequencer, idempotent receiver, validator, claim check, loop, routing slip, switch/normalizer, load balancer, retry, circuit breaker, throttler, delayer, batch, lookup, durable aggregator, delivery guarantees, parallel multicast, Studio step builder (see `docs/INTEGRATION.md` and `docs/EIP.md`) | none |
 | `wayang-agent` | Declarative agent specs (YAML/Map), `AgentTemplate` agent factory (`${param}` -> concrete specs), prompt templates, `AgentInvoker` port | snakeyaml |
 | `wayang-runtime` | `NodeRunner`, domain handlers, wait registry, in-memory **reference engine** | the modules above |
 | `wayang-connectors` | Real outbound connectors for service tasks: `http` (methods, headers, query, JSON body, timeouts, size cap, no redirects, retryable vs permanent failures by status) behind an SSRF guard. **Tested against a real local HTTP server and end to end through a process with a `${secret:}` header** | JDK only |
