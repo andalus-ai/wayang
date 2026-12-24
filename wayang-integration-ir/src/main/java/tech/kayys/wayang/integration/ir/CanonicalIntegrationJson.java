@@ -16,14 +16,14 @@ import java.util.TreeMap;
  * not a general-purpose JSON parser or serializer.</p>
  */
 public final class CanonicalIntegrationJson {
-    public static final int SUPPORTED_SCHEMA_VERSION = 1;
+    public static final int SUPPORTED_SCHEMA_VERSION = 2;
 
     private CanonicalIntegrationJson() {
     }
 
     public static String serialize(IntegrationDefinition definition) {
         Objects.requireNonNull(definition, "definition must not be null");
-        if (definition.schemaVersion() != SUPPORTED_SCHEMA_VERSION) {
+        if (definition.schemaVersion() < 1 || definition.schemaVersion() > SUPPORTED_SCHEMA_VERSION) {
             throw new IllegalArgumentException("Unsupported Integration IR schema version: "
                     + definition.schemaVersion());
         }
@@ -38,7 +38,7 @@ public final class CanonicalIntegrationJson {
         field(json, "endpoints").append('[');
         for (int i = 0; i < definition.endpoints().size(); i++) {
             if (i > 0) json.append(',');
-            appendEndpoint(json, definition.endpoints().get(i));
+            appendEndpoint(json, definition.endpoints().get(i), definition.schemaVersion());
         }
         json.append("],");
         field(json, "routes").append('[');
@@ -64,7 +64,7 @@ public final class CanonicalIntegrationJson {
         }
     }
 
-    private static void appendEndpoint(StringBuilder json, EndpointDefinition endpoint) {
+    private static void appendEndpoint(StringBuilder json, EndpointDefinition endpoint, int schemaVersion) {
         json.append('{');
         field(json, "endpointId");
         string(json, endpoint.endpointId()).append(',');
@@ -86,7 +86,34 @@ public final class CanonicalIntegrationJson {
             field(json, "key");
             string(json, entry.getValue().key()).append('}');
         }
-        json.append("}}");
+        json.append('}');
+        if (schemaVersion >= 2) {
+            json.append(',');
+            field(json, "httpConfiguration");
+            appendHttpConfiguration(json, endpoint.httpConfiguration());
+        }
+        json.append('}');
+    }
+
+    private static void appendHttpConfiguration(StringBuilder json, HttpEndpointConfiguration configuration) {
+        if (configuration == null) {
+            json.append("null");
+            return;
+        }
+        json.append('{');
+        field(json, "destinationPolicyId");
+        string(json, configuration.destinationPolicyId()).append(',');
+        field(json, "method");
+        string(json, configuration.method().name()).append(',');
+        field(json, "relativePath");
+        string(json, configuration.relativePath()).append(',');
+        field(json, "connectTimeoutMillis").append(configuration.connectTimeoutMillis()).append(',');
+        field(json, "responseTimeoutMillis").append(configuration.responseTimeoutMillis()).append(',');
+        field(json, "maxRequestBytes").append(configuration.maxRequestBytes()).append(',');
+        field(json, "maxResponseBytes").append(configuration.maxResponseBytes()).append(',');
+        field(json, "redirectPolicy");
+        string(json, configuration.redirectPolicy().name());
+        json.append('}');
     }
 
     private static void appendRoute(StringBuilder json, RouteDefinition route) {
