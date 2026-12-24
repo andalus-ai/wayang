@@ -119,6 +119,13 @@ The returned immutable snapshot contains the process PID/start-time identity and
 **Still open:** secure namespace identity comparison, mount-ID binding between procfs and the directory actually opened, process lifetime pinning beyond start-time revalidation, cgroup membership/control-file integration into one trusted transaction, effective kernel resource enforcement, and the concrete Podman launcher/session. Focused tests are authored; Maven and GitHub Actions are not claimed as passing. Provider execution remains disabled.
 
 
+## WPF-004H3F6 — secure process mount-namespace identity
+
+`ProcfsMountNamespaceIdentityReader` captures the kernel object behind `/proc/<pid>/ns/mnt` using secure, handle-relative traversal of `/proc/<pid>/ns`. It intentionally follows only the kernel-managed `mnt` procfs magic link to obtain the namespace object's opaque filesystem `fileKey`; the key is retained in-process and compared as an opaque value, never parsed or serialized. The reader samples `/proc/<pid>/stat` before and after the namespace lookup and reads the namespace key twice, rejecting process PID/start-time drift or namespace-object changes.
+
+The inspector can capture its own mount namespace and call `requireSameMountNamespace` before treating target-process mountinfo paths as paths in the inspector's namespace. `verifyStillBound` re-captures the target PID and rejects a changed start-time or namespace object.
+
+**Conservative boundary:** a target in a different mount namespace is rejected for host-path cgroup inspection by this primitive. This is intentional: target `mountinfo` mountpoints are namespace-relative and must not be opened as host paths merely because lexical resolution succeeded. This increment does not enter another namespace, translate mountpoints, prove that a cgroup2 mount ID corresponds to the directory handle opened by `SecureCgroupV2Reader`, or read resource controls. Java's portable directory-stream API does not expose the Linux `statx(STATX_MNT_ID)`/fdinfo mount-ID proof needed for that final binding. Provider execution remains disabled.
 ## WPF-004H3F5 — exact Podman container/process cgroup binding
 
 `PodmanContainerProcessBinder` binds a procfs snapshot to a Podman inspect projection only when all of these agree:
