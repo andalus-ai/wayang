@@ -1323,3 +1323,16 @@ This is in-process lifecycle hardening only. It does not add durable deployment 
 - The Camel adapter remains direct-only. No HTTP dependency, IR model, egress-policy SPI, secret resolver, or connector was added. No Maven/CI verification is claimed.
 
 **Next:** implement the engine-neutral typed endpoint contract and egress-policy/secret-provider SPI as a separate, reviewed change before implementing Camel HTTP transport.
+
+### Apache Camel integration — content-based routing condition contract — 2026-12-25
+
+**Status: proposed architecture decision; no runtime capability or IR schema change implemented.**
+
+- Identified that Integration IR v1 has a condition string but no expression registry or typed semantics. The current Camel compiler correctly rejects conditional edges.
+- Added a proposed engine-neutral contract for typed HEADER_EQUALS conditions, stable expression IDs, an explicit default branch, deterministic header matching, and strict graph validation.
+- Defined a deliberately narrow first graph shape: one router, two or more terminal send branches, and exactly one default branch.
+- Required schema/canonical-serializer versioning and preservation of existing schema-v1 canonical bytes.
+- Prohibited compilation of user-controlled condition strings into Camel Simple, scripts, OGNL, or arbitrary predicates.
+- Existing adapter remains direct-only plus linear wayang.send; no capability is advertised and no migration parity is claimed.
+
+**Next:** review/accept the ADR, then implement the IR expression registry, schema and canonical serializer changes together, followed by compiler and Camel Mock tests before advertising CBR support.
