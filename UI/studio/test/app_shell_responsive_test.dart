@@ -93,6 +93,30 @@ void main() {
       expect(find.text('Switch to dark theme'), findsOneWidget);
     });
 
+    testWidgets('More options supports keyboard dismissal and reactivation',
+        (tester) async {
+      await _pumpAppShell(tester, width: 750);
+
+      final trigger = find.byTooltip('More options');
+      expect(trigger, findsOneWidget);
+
+      // Open the menu, then verify Escape dismisses it and restores focus to
+      // the invoking control so keyboard users can reopen it without tabbing
+      // through the entire toolbar again.
+      await tester.tap(trigger);
+      await tester.pumpAndSettle();
+      expect(find.text('Send feedback'), findsOneWidget);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.text('Send feedback'), findsNothing);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(find.text('Send feedback'), findsOneWidget);
+      expect(find.text('Switch to dark theme'), findsOneWidget);
+    });
+
     testWidgets('medium width keeps the rail compact without desktop toggle',
         (tester) async {
       await _pumpAppShell(tester, width: 1024);
