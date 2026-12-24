@@ -117,3 +117,16 @@ The returned immutable snapshot contains the process PID/start-time identity and
 **Important namespace boundary:** `/proc/<pid>/mountinfo` describes the target process's mount namespace. Its mountpoint is not automatically a path in the host inspector's namespace. Do not feed this path to `SecureCgroupV2Reader` until the adapter independently proves the relevant mount namespace and mount identity. This increment does not prove that the target PID belongs to the requested Podman container; callers must use `PodmanContainerIdentityVerifier` before and after dependent inspection work.
 
 **Still open:** secure namespace identity comparison, mount-ID binding between procfs and the directory actually opened, process lifetime pinning beyond start-time revalidation, cgroup membership/control-file integration into one trusted transaction, effective kernel resource enforcement, and the concrete Podman launcher/session. Focused tests are authored; Maven and GitHub Actions are not claimed as passing. Provider execution remains disabled.
+
+
+## WPF-004H3F6 — mount namespace and cgroup2 mount-record correspondence
+
+ProcMountNamespaceIdentityReader captures the target process's Linux mount namespace inode from the kernel namespace-link target (mnt:[inode]). It brackets the namespace-link lookup with the existing secure procfs PID/start-time capture and revalidation. The namespace link itself is obtained through Files.readSymbolicLink; this path-based operation is explicitly not a pidfd-pinned or race-free namespace handle.
+
+ProcfsCgroupMetadataReader.readMountInfo(pid) adds a bounded, no-follow, handle-relative read of the inspector process's own mountinfo, with PID/start-time checks before and after acquisition.
+
+CgroupMountNamespaceVerifier fails closed unless target and inspector namespace inode values match and exactly one cgroup2 mount record in inspector mountinfo matches the target resolution's mount ID, root and mountpoint. It then derives the corresponding inspector-visible cgroup path from the verified mount record.
+
+**Important limit:** this establishes namespace identity and procfs mount-record correspondence. It does not obtain a file descriptor for the cgroup mount, use statx(STATX_MNT_ID) to prove the actual mount ID of the opened directory, pin namespace lifetime, or eliminate privileged host races. The returned VerifiedCgroupMount is a path candidate for the next native mount-ID verification stage, not permission to treat cgroup control values as attested. No RuntimeObservation or IsolationAttestation is created; provider execution remains disabled.
+
+Focused tests are authored, including a Linux current-process integration check and mismatch cases. Maven and GitHub Actions are not claimed as passing.
