@@ -259,7 +259,7 @@ class _ReleaseScreenState extends ConsumerState<ReleaseScreen> {
                     : items.first.id;
         if (selected != _selectedProjectId) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted) setState(() => _selectedProjectId = selected);
+            if (mounted) _changeProject(selected);
           });
         }
         return SingleChildScrollView(
