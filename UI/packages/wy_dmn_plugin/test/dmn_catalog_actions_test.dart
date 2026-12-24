@@ -119,6 +119,30 @@ void main() {
     expect(container.read(activeDecisionTableIdProvider), 'other');
   });
 
+  test('duplicate completion does not override a newer table selection', () async {
+    final catalog = _DelayedDuplicateCatalog();
+    final container = ProviderContainer(
+      overrides: [dmnCatalogPortProvider.overrideWithValue(catalog)],
+    );
+    addTearDown(container.dispose);
+    container.read(activeDecisionTableIdProvider.notifier).state = 'source';
+
+    const source = DmnDecisionTable(id: 'source', name: 'Source');
+    final duplicating = container.read(dmnTableActionsProvider).duplicate(source);
+    container.read(activeDecisionTableIdProvider.notifier).state = 'user-choice';
+    catalog.duplicateCompletion.complete(
+      const DmnTableSummary(
+        id: 'copy',
+        name: 'Source (copy)',
+        hasDraft: true,
+        latestVersion: 0,
+      ),
+    );
+    await duplicating;
+
+    expect(container.read(activeDecisionTableIdProvider), 'user-choice');
+  });
+
   test('only the latest table selection request may complete', () {
     final catalog = _FakeCatalog();
     final container = ProviderContainer(
@@ -182,6 +206,14 @@ class _DelayedCreateCatalog extends _FakeCatalog {
 
   @override
   Future<DmnTableSummary> createTable(String name) => createCompletion.future;
+}
+
+class _DelayedDuplicateCatalog extends _FakeCatalog {
+  final duplicateCompletion = Completer<DmnTableSummary>();
+
+  @override
+  Future<DmnTableSummary> duplicateTable(DmnDecisionTable source) =>
+      duplicateCompletion.future;
 }
 
 class _DelayedDeleteCatalog extends _FakeCatalog {
