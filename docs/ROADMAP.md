@@ -1324,9 +1324,9 @@ This is in-process lifecycle hardening only. It does not add durable deployment 
 
 **Next:** implement the engine-neutral typed endpoint contract and egress-policy/secret-provider SPI as a separate, reviewed change before implementing Camel HTTP transport.
 
-### Apache Camel integration — content-based routing condition contract — 2026-12-25
+### Apache Camel integration — governed condition IR schema v3 — 2026-12-25
 
-**Status: proposed architecture decision; no runtime capability or IR schema change implemented.**
+**Status: IR model, schema-v3 resource, canonical serializer support, semantic validation, and focused tests authored; Maven execution and CI verification pending. No CBR runtime capability is enabled.**
 
 - Identified that Integration IR v1 has a condition string but no expression registry or typed semantics. The current Camel compiler correctly rejects conditional edges.
 - Added a proposed engine-neutral contract for typed HEADER_EQUALS conditions, stable expression IDs, an explicit default branch, deterministic header matching, and strict graph validation.
