@@ -20,11 +20,17 @@ public final class IntegrationDefinitionValidator {
     add(errors,"WIR_HTTP_CONFIGURATION_COMPONENT",p+".httpConfiguration","Typed HTTP configuration is valid only for componentId http");
    }
   }
+  Map<String,ExpressionDefinition> expressions=new HashMap<>();
+  for(int i=0;i<definition.expressions().size();i++) {
+   ExpressionDefinition expression=definition.expressions().get(i); String ep="expressions["+i+"]";
+   if(expressions.putIfAbsent(expression.expressionId(),expression)!=null)
+    add(errors,"WIR_DUPLICATE_EXPRESSION",ep+".expressionId","Duplicate expression id: "+expression.expressionId());
+  }
   Set<String> routeIds=new HashSet<>();
   for(int i=0;i<definition.routes().size();i++) { RouteDefinition r=definition.routes().get(i); String p="routes["+i+"]"; if(!routeIds.add(r.routeId())) add(errors,"WIR_DUPLICATE_ROUTE",p,"Duplicate route id: "+r.routeId());
    EndpointDefinition source=endpoints.get(r.sourceEndpointId()); if(source==null) add(errors,"WIR_SOURCE_ENDPOINT_UNKNOWN",p+".sourceEndpointId","Unknown source endpoint: "+r.sourceEndpointId()); else if(source.role()==EndpointRole.PRODUCER) add(errors,"WIR_SOURCE_ENDPOINT_ROLE",p+".sourceEndpointId","Producer-only endpoint cannot be a route source");
    if(r.errorPolicy().deadLetterEndpointId()!=null) { EndpointDefinition dlq=endpoints.get(r.errorPolicy().deadLetterEndpointId()); if(dlq==null) add(errors,"WIR_DLQ_ENDPOINT_UNKNOWN",p+".errorPolicy.deadLetterEndpointId","Unknown dead-letter endpoint"); else if(dlq.role()==EndpointRole.CONSUMER) add(errors,"WIR_DLQ_ENDPOINT_ROLE",p+".errorPolicy.deadLetterEndpointId","Consumer-only endpoint cannot be a dead-letter destination"); }
-   validateGraph(r,endpoints,p,errors);
+   CbrContractValidator.validate(r,definition,expressions,p,errors);\n   validateGraph(r,endpoints,p,errors);
   }
   return new ValidationResult(errors,List.of());
  }
