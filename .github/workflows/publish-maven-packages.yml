@@ -85,12 +85,8 @@ jobs:
         env:
           MAVEN_GPG_PRIVATE_KEY: ${{ secrets.MAVEN_GPG_PRIVATE_KEY }}
         run: printf '%s' "$MAVEN_GPG_PRIVATE_KEY" | gpg --batch --import
-      - name: Verify and sign the operation test-kit dependency closure
-        run: mvn -B -Ppublish-central -pl wayang-operation-testkit -am verify
-        env:
-          MAVEN_GPG_PASSPHRASE: ${{ secrets.MAVEN_GPG_PASSPHRASE }}
-      - name: Upload a validated Central deployment for manual release
-        run: mvn -B -DskipTests -Ppublish-central -pl wayang-operation-testkit -am deploy
+      - name: Test, sign and upload a validated Central deployment for manual release
+        run: mvn -B -Ppublish-central -pl wayang-operation-testkit -am deploy
         env:
           CENTRAL_USERNAME: ${{ secrets.CENTRAL_USERNAME }}
           CENTRAL_PASSWORD: ${{ secrets.CENTRAL_PASSWORD }}
