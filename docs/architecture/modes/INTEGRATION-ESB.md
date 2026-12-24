@@ -199,3 +199,9 @@ Undeployment and deployment rollback treat an already-absent route as successful
 ## 12. HTTP connector admission gate
 
 HTTP/HTTPS is not enabled by the current Camel adapter. The required typed endpoint contract, administrator-managed egress policy, connection-time DNS/IP enforcement, redirect denial, secret resolution, header restrictions, payload/time limits, and adversarial test matrix are specified in [ADR: Governed HTTP connector security boundary](../decisions/ADR-HTTP-CONNECTOR-SECURITY-BOUNDARY.md). The first proposed slice is an HTTP producer only. Do not add a raw URL or Camel endpoint URI to Integration IR. This ADR is a design contract; no HTTP model, policy SPI, resolver, dependency, or connector implementation is claimed.
+
+## 13. Content-based routing admission gate
+
+Integration IR v1 currently carries an optional edge-condition string but does not define an expression registry or typed condition semantics. The Camel adapter therefore continues to reject conditional edges. Do not interpret the string as Camel Simple, scripting, or arbitrary source.
+
+The proposed first CBR subset is specified in [ADR: Governed condition contract for content-based routing](../decisions/ADR-CONTENT-BASED-ROUTING-CONDITION-CONTRACT.md). It requires a versioned engine-neutral expression definition, typed header-equality operands, one explicit default branch, deterministic missing-header behavior, and strict graph-shape validation. No CBR runtime capability is implemented by this design step.
