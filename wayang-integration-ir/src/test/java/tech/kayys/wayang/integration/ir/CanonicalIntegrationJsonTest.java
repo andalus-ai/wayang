@@ -82,15 +82,21 @@ class CanonicalIntegrationJsonTest {
                 "is-priority", ConditionKind.HEADER_EQUALS, "X-Order-Tier", "priority");
         RouteEdge condition = new RouteEdge("router", "priority-send", "is-priority", BranchKind.CONDITION);
         RouteEdge fallback = new RouteEdge("router", "default-send", null, BranchKind.DEFAULT);
+        ErrorPolicy policy = new ErrorPolicy(new RetryPolicy(1, 0, 0, 1.0d, false), null, true);
+        RouteDefinition route = new RouteDefinition("route", "in", "router",
+                List.of(new RouteNode("router", "wayang.content-based-router", Map.of(), null),
+                        new RouteNode("priority-send", "wayang.send", Map.of(), "priority"),
+                        new RouteNode("default-send", "wayang.send", Map.of(), "fallback")),
+                List.of(condition, fallback), policy);
         IntegrationDefinition v3 = new IntegrationDefinition(3, "orders", "3.0.0",
-                List.of(), List.of(), List.of(expression));
+                List.of(), List.of(route), List.of(expression));
 
         String canonical = CanonicalIntegrationJson.serialize(v3);
 
         assertTrue(canonical.contains("\\"expressions\\":[{"));
         assertTrue(canonical.contains("\\"kind\\":\\"HEADER_EQUALS\\""));
-        assertTrue(canonical.contains("\\"branchKind\\":\\"CONDITION\\"")
-                == false); // Edge serialization is exercised by the complete route below.
+        assertTrue(canonical.contains("\\"branchKind\\":\\"CONDITION\\""));
+        assertTrue(canonical.contains("\\"branchKind\\":\\"DEFAULT\\""));
         assertEquals(BranchKind.DEFAULT, fallback.branchKind());
         assertEquals("is-priority", condition.condition());
     }
