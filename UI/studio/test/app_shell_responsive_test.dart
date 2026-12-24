@@ -132,6 +132,8 @@ void main() {
       // sequence rather than depending on the number of navigation-rail tabs.
       await tester.tap(modePicker);
       await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
 
       Future<void> expectFocusWithin(Finder target) async {
         final targetElement = tester.element(target);
