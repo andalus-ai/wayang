@@ -106,14 +106,15 @@ CgroupV2PathResolver adds a pure parser and lexical mapper for the two procfs re
 
 **Not implemented by H3F3:** trusted procfs acquisition, container/PID identity binding and PID-reuse protection, mount-ID and namespace verification, effective CPU/memory/PID/FD/storage evidence integration, and a concrete Podman launcher/session. These remain explicit enablement gates.
 
+## WPF-004H3F4 — bounded procfs process-identity snapshot
 
-## WPF-004H3F4 — Podman container and process identity binding
-The identity layer adds three components:
+`CgroupV2ProcfsReader` adds a Linux host-side snapshot primitive for the next cgroup inspector stage:
 
-- `LinuxProcStatParser` parses one bounded Linux `/proc/<pid>/stat` record. It locates the final closing parenthesis because the process command name can contain spaces and parentheses, validates the record PID, and extracts field 22 (start-time ticks) as a positive decimal value.
-- `ProcfsProcessIdentityReader` opens `/`, `proc` and the numeric PID directory through `SecureDirectoryStream` handles with `NOFOLLOW_LINKS`, then reads the `stat` entry with a 16 KiB bound. Unsupported providers fail closed. `verifyUnchanged` recaptures PID + start-time ticks.
-- `PodmanContainerIdentityVerifier` requires an exact normalized match between the requested full container ID and inspect document ID, a running state and a positive inspect host PID. It binds that PID to the captured proc start-time identity; the final check requires a fresh inspect snapshot with the same ID/running PID and unchanged process start time.
+- Opens `/proc` and the numeric process directory as `SecureDirectoryStream` handles, refusing providers without secure relative directory operations.
+- Reads only the allowlisted `stat`, `cgroup` and `mountinfo` entries relative to the opened process directory, using `NOFOLLOW_LINKS` and independent byte limits.
+- Samples `/proc/<pid>/stat` before and after collecting metadata and compares the kernel start-time tick field. If the PID exits and is reused during collection, the snapshot is rejected.
+- Parses the stat command field using its final closing parenthesis because the command name may contain spaces and closing parentheses.
+- Returns immutable PID, start-time, cgroup and mountinfo values. The snapshot is input to the existing lexical resolver and secure cgroup reader; it does not itself create resource evidence.
 
-**Required caller protocol:** obtain a fresh Podman inspect snapshot; bind its PID; perform cgroup/procfs/resource inspection; obtain a fresh inspect snapshot; call `verifyStillBound`; discard all evidence on any failure. The verifier is a building block and is not yet wired into a concrete launcher/inspector transaction.
+**Trust boundary:** a stable PID/start-time pair prevents accidental PID-reuse mixing within this read operation; it does not prove that the PID belongs to the inspected Podman container, authenticate a compromised host, or prove cgroup controls are effective. The future adapter must compare the PID with the runtime-inspected container PID, bind the process identity to the exact container/cgroup relationship, and preserve the snapshot's start-time identity through evidence collection. No fallback to path-based procfs reads is permitted. Provider execution remains disabled.
 
-**Security boundary:** start-time ticks distinguish PID reuse/replacement observed across the inspection interval, but this is not a pidfd and does not pin the process. It does not prove that the process is in the expected cgroup, validate mount namespace relationships, authenticate the Podman daemon/inspect response, or establish kernel enforcement. No runtime observation or isolation attestation is constructed by this step. Provider execution remains disabled.
