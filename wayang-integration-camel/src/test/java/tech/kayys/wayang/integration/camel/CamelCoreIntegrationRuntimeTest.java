@@ -64,8 +64,8 @@ class CamelCoreIntegrationRuntimeTest {
                      new CamelCoreIntegrationRuntime(RuntimeConfiguration.empty())) {
             String canonical = CanonicalIntegrationJson.serialize(definition());
             String nonCanonical = canonical.replace(
-                    "{\\"schemaVersion\\":1,\\"integrationId\\":\\"orders\\"",
-                    "{\\"integrationId\\":\\"orders\\",\\"schemaVersion\\":1");
+                    "{\"schemaVersion\":1,\"integrationId\":\"orders\"",
+                    "{\"integrationId\":\"orders\",\"schemaVersion\":1");
             assertTrue(!canonical.equals(nonCanonical));
             IntegrationArtifact artifact = new IntegrationArtifact("orders", "tenant-a", "1.0.0", 1,
                     CanonicalIntegrationJson.sha256(nonCanonical), nonCanonical);
