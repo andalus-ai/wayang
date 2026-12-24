@@ -69,10 +69,10 @@ class CanonicalIntegrationJsonTest {
 
         String canonical = CanonicalIntegrationJson.serialize(v2);
 
-        assertTrue(canonical.contains("\\"httpConfiguration\\":{"));
-        assertTrue(canonical.contains("\\"destinationPolicyId\\":\\"orders-api\\""));
-        assertTrue(canonical.contains("\\"redirectPolicy\\":\\"DENY\\""));
-        assertTrue(CanonicalIntegrationJson.serialize(definition(Map.of())).contains("\\"schemaVersion\\":1"));
+        assertTrue(canonical.contains("\"httpConfiguration\":{"));
+        assertTrue(canonical.contains("\"destinationPolicyId\":\"orders-api\""));
+        assertTrue(canonical.contains("\"redirectPolicy\":\"DENY\""));
+        assertTrue(CanonicalIntegrationJson.serialize(definition(Map.of())).contains("\"schemaVersion\":1"));
     }
 
     private static IntegrationDefinition definition(Map<String, String> properties) {
