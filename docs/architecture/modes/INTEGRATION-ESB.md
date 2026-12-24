@@ -211,3 +211,19 @@ The proposed first CBR subset is specified in [ADR: Governed condition contract 
 The Integration IR now has a separate schema-v2 contract for a proposed HTTP producer. It carries an administrator-managed destination policy ID, closed method enum, relative path template, bounded timeouts/payload limits, and redirect denial. It does not carry a hostname, URL, arbitrary headers, credential material, or Camel URI. Schema v1 canonical bytes remain unchanged. See [Integration IR](../integration/INTEGRATION-IR.md) and [ADR: Governed HTTP connector security boundary](../decisions/ADR-HTTP-CONNECTOR-SECURITY-BOUNDARY.md).
 
 This model does not enable network access. The Camel adapter remains direct-only; the destination policy must still be enforced at connection time with DNS/IP validation and address pinning. Egress-policy and secret-provider SPIs, HTTP transport, and adversarial transport tests are not implemented by this milestone.
+
+
+## 14. Governed egress policy and DNS-pinned destination contract
+
+The new `wayang-integration-egress-spi` module is an engine-neutral prerequisite for the typed HTTP producer contract. It defines tenant-scoped `EgressPolicyProvider`, a pluggable DNS answer source, `DestinationResolver`, and resolver-issued `ValidatedDestination`.
+
+The first implementation is intentionally restrictive:
+
+- Exact normalized DNS hostname allowlists only; no wildcard hosts, literal IP destinations, URL strings, or Camel URI syntax.
+- Explicit scheme and port allowlists, with tenant and policy identity checked on every resolution.
+- Complete DNS answer sets are checked as a unit. Any private, loopback, link-local, multicast, unspecified, documentation, transition, or other special-use answer rejects the entire set.
+- DNS answer expiry is bounded by the policy's maximum TTL.
+- The validated result carries numeric socket targets and the original hostname. A transport must connect to the numeric target without another DNS lookup, while using the original hostname for TLS SNI, certificate hostname verification, and HTTP authority.
+- The initial policy supports public unicast destinations only. Explicit private-network CIDR allowlists are a separate future security decision; do not silently enable RFC1918/ULA access.
+
+This is not an HTTP connector. No socket is opened, no Camel HTTP component is added, no secret material is resolved, and no transport is enabled. The actual connector still needs adversarial tests for address pinning, connection pooling, TLS, redirect denial, header injection, timeouts, payload limits, cancellation, and lifecycle cleanup. Tests are authored but Maven/CI execution is pending.
