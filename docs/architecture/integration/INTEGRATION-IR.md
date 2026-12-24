@@ -47,7 +47,7 @@ The isolated `wayang-integration-camel` module implements the runtime SPI using 
 - Graph shape: one connected, acyclic linear path; no conditional edges, branching, joins, or loops.
 - Delivery policy: one attempt only; no retries, jitter, DLQ, or custom failure behavior.
 - Endpoint addresses are generated internally from tenant, integration, deployment, and endpoint identities. Definitions never supply Camel URI strings.
-- JSON parsing rejects duplicate keys, unknown fields, and trailing JSON tokens. Artifact digest and metadata are checked before compilation.
+- JSON parsing rejects duplicate keys, unknown fields, and trailing JSON tokens. The runtime reserializes the parsed definition and requires byte-for-byte equality with the supplied canonical JSON; artifact digest, canonical form, and metadata are checked before compilation.
 
 This slice proves the engine-neutral SPI can host an isolated Camel runtime and that the narrow route compiler can exercise a Camel Mock sink. It is **not** yet a production protocol connector set or full EIP implementation. HTTP, Kafka, JMS, AMQP, file, database, transformations, content-based routing, aggregation, transactions, durable delivery, retry/DLQ, and parity with the existing executor remain unsupported by this adapter slice. The existing EIP executor remains available.
 
