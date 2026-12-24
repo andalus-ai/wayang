@@ -1,0 +1,97 @@
+name: publish-maven-packages
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: publish-maven-packages-${{ github.event.release.tag_name }}
+  cancel-in-progress: false
+
+jobs:
+  github-packages:
+    name: Publish dependency closure to GitHub Packages
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name }}
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+          server-id: github
+          server-username: GITHUB_ACTOR
+          server-password: GITHUB_TOKEN
+      - name: Verify the operation test-kit dependency closure
+        run: mvn -B -pl wayang-operation-testkit -am verify
+      - name: Publish the operation test-kit and required Wayang modules
+        run: mvn -B -DskipTests -Pgithub-packages -pl wayang-operation-testkit -am deploy
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  maven-central:
+    name: Validate and stage artifacts for Maven Central
+    if: ${{ vars.ENABLE_MAVEN_CENTRAL_PUBLISH == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name }}
+      - name: Check Central metadata and credentials
+        env:
+          CENTRAL_USERNAME: ${{ secrets.CENTRAL_USERNAME }}
+          CENTRAL_PASSWORD: ${{ secrets.CENTRAL_PASSWORD }}
+          MAVEN_GPG_PRIVATE_KEY: ${{ secrets.MAVEN_GPG_PRIVATE_KEY }}
+          MAVEN_GPG_PASSPHRASE: ${{ secrets.MAVEN_GPG_PASSPHRASE }}
+        run: |
+          set -eu
+          test -n "$CENTRAL_USERNAME" || { echo "::error::Missing CENTRAL_USERNAME"; exit 1; }
+          test -n "$CENTRAL_PASSWORD" || { echo "::error::Missing CENTRAL_PASSWORD"; exit 1; }
+          test -n "$MAVEN_GPG_PRIVATE_KEY" || { echo "::error::Missing MAVEN_GPG_PRIVATE_KEY"; exit 1; }
+          test -n "$MAVEN_GPG_PASSPHRASE" || { echo "::error::Missing MAVEN_GPG_PASSPHRASE"; exit 1; }
+          test -f LICENSE || { echo "::error::Maven Central publication is blocked until the project license is selected and LICENSE is added"; exit 1; }
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+          ns = {"m": "http://maven.apache.org/POM/4.0.0"}
+          root = ET.parse("pom.xml").getroot()
+          required = {
+              "license metadata": root.find("m:licenses/m:license", ns),
+              "SCM metadata": root.find("m:scm/m:connection", ns),
+              "developer metadata": root.find("m:developers/m:developer", ns),
+              "project URL": root.find("m:url", ns),
+          }
+          missing = [name for name, node in required.items() if node is None or not (node.text or "").strip()]
+          if missing:
+              raise SystemExit("Missing Maven Central POM metadata: " + ", ".join(missing))
+          PY
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+          server-id: central
+          server-username: CENTRAL_USERNAME
+          server-password: CENTRAL_PASSWORD
+      - name: Import the release signing key
+        env:
+          MAVEN_GPG_PRIVATE_KEY: ${{ secrets.MAVEN_GPG_PRIVATE_KEY }}
+        run: printf '%s' "$MAVEN_GPG_PRIVATE_KEY" | gpg --batch --import
+      - name: Verify and sign the operation test-kit dependency closure
+        run: mvn -B -Ppublish-central -pl wayang-operation-testkit -am verify
+        env:
+          MAVEN_GPG_PASSPHRASE: ${{ secrets.MAVEN_GPG_PASSPHRASE }}
+      - name: Upload a validated Central deployment for manual release
+        run: mvn -B -DskipTests -Ppublish-central -pl wayang-operation-testkit -am deploy
+        env:
+          CENTRAL_USERNAME: ${{ secrets.CENTRAL_USERNAME }}
+          CENTRAL_PASSWORD: ${{ secrets.CENTRAL_PASSWORD }}
+          MAVEN_GPG_PASSPHRASE: ${{ secrets.MAVEN_GPG_PASSPHRASE }}
