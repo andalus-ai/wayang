@@ -79,9 +79,11 @@ void main() {
   testWidgets('archive-generation failure is separate from preview failure',
       (tester) async {
     var previewRequested = false;
+    Map<String, dynamic>? previewRequestBody;
     final client = MockClient((request) async {
       if (request.url.path.endsWith('/release/plan')) {
         previewRequested = true;
+        previewRequestBody = jsonDecode(request.body) as Map<String, dynamic>;
         return jsonResponse(200, {
           'target': 'SERVICE',
           'artifactId': 'demo-project',
@@ -99,6 +101,7 @@ void main() {
         });
       }
       expect(previewRequested, isTrue);
+      expect(jsonDecode(request.body), previewRequestBody);
       expect(request.url.path, '/api/v1/projects/project-1/release');
       return jsonResponse(503, {
         'code': 'WYG-PUBL-002',
