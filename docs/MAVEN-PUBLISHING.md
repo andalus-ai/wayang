@@ -80,7 +80,7 @@ The matching public GPG key must be published to a public key server and its fin
 
 ### Required one-time project decisions and setup
 
-1. **License:** the repository currently has no root `LICENSE` file or POM `<licenses>` declaration. The project owner must select the actual distribution license. The workflow refuses to proceed until both the license file and matching root POM metadata exist. Do not copy a license identifier from an example or infer one from repository visibility.
+1. **License:** the repository already contains `LICENSE.md`, which describes AGPLv3 community use and a separate commercial licensing option. The root POM now declares AGPL-3.0-only and links to the canonical GNU license text while pointing to `LICENSE.md` for the dual-licensing terms. The workflow checks that `LICENSE.md` and POM license metadata are present. Keep these declarations synchronized if the licensing terms change.
 2. **Namespace:** the current groupId is `tech.kayys.wayang`, whose reverse-domain prefix corresponds to `kayys.tech`. Register and verify this namespace in the Central Portal using the DNS proof Sonatype supplies, if the project controls that domain. If not, choose a namespace that the project can legitimately verify before the first publication. Do not silently change groupId as a build workaround; Maven coordinates are public compatibility commitments.
 3. **Publisher account:** create Central Portal user-token credentials and configure the repository secrets above.
 4. **Signing:** create a dedicated release-signing key, upload its public key, store the armored private key and passphrase as repository secrets, and verify the published signatures.
