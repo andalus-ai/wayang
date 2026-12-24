@@ -16,13 +16,16 @@ final class CbrContractValidator {
         List<RouteNode> routers = route.nodes().stream()
                 .filter(node -> "wayang.content-based-router".equals(node.patternId()))
                 .toList();
+        if (definition.schemaVersion() < 3) {
+            if (!routers.isEmpty()) {
+                add(errors, "WIR_CBR_SCHEMA_VERSION", path,
+                        "Content-based routing requires Integration IR schema v3");
+            }
+            return;
+        }
         for (int i = 0; i < route.edges().size(); i++) {
             RouteEdge edge = route.edges().get(i);
             String edgePath = path + ".edges[" + i + "]";
-            if (edge.branchKind() != BranchKind.NORMAL && definition.schemaVersion() < 3) {
-                add(errors, "WIR_BRANCH_SCHEMA_VERSION", edgePath + ".branchKind",
-                        "Explicit branch semantics require Integration IR schema v3");
-            }
             if (edge.branchKind() == BranchKind.CONDITION
                     && !expressions.containsKey(edge.condition())) {
                 add(errors, "WIR_EXPRESSION_UNKNOWN", edgePath + ".condition",
