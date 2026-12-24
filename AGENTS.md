@@ -1,0 +1,29 @@
+# Repository Agent Instructions
+
+- Read relevant module docs, tests, and local AGENTS.md before changing a subsystem.
+- Preserve public APIs, class/method structure, configuration keys, imports, and behavior unless change is explicitly required. Never silently remove code.
+- Prefer small cohesive modules; avoid god classes and duplicated runtime responsibilities.
+- Keep Java code compatible with configured release; prefer records for immutable DTOs; avoid Lombok without clear need.
+- Add focused tests for normal behavior, invalid input, boundaries, and security constraints. Never claim tests/build/CI passed unless run.
+- Update architecture docs and roadmap; distinguish authored, tested, CI-verified, and planned.
+- Keep secrets out of definitions and logs. Use secret references and approved providers. Fail closed on unknown capabilities.
+- Check BOM, license, Java, Quarkus compatibility, and transitive footprint before adding dependencies.
+
+## Apache Camel / EIP
+- Apache Camel is the selected EIP execution engine. Wayang owns canonical versioned Integration IR, Studio authoring, validation, governance, packaging, deployment contracts, and product observability. Camel owns route execution, EIP implementations, protocol adapters, and engine lifecycle.
+- Integration IR and SPI MUST remain engine-neutral: no Camel Core, Camel Quarkus, Camel Spring Boot, Camel model APIs, Camel endpoint URI syntax, CamelContext, Exchange, RouteBuilder, or Camel annotations.
+- Keep Camel implementation in dedicated wayang-integration-camel adapter; Camel types must not leak through public IR, SPI, API, persistence, or Studio contracts.
+- Use logical endpoint component and EIP pattern IDs. Never persist raw Camel DSL, Java route-builder source, arbitrary class names, scripting snippets, or unrestricted endpoint URIs.
+- Compile IR only through reviewed compiler and runtime allowlists. Reject unknown components, options, expressions, processors, and URI parameters by default.
+- Credentials are secret references only. Never log resolved secrets, auth headers, sensitive payloads, or unredacted endpoint config.
+- Preserve acknowledgement, retry budget, idempotency, ordering, concurrency, DLQ, and transaction semantics. Do not claim global exactly-once delivery.
+- Treat SSRF, redirects, private/metadata network access, DNS rebinding, payload limits, deserialization, and header injection as endpoint-security concerns.
+- Do not create a Gamelan workflow run per message. Use Gamelan only for explicit durable business workflows; Andalus for agent execution.
+- Keep existing Wayang EIP implementation operational until supported semantics have parity tests and an explicit migration decision.
+- Do not add Camel Quarkus until official compatibility with Quarkus 4.0.2 is verified. Prefer isolated Camel Core adapter meanwhile.
+- For every Camel change update INTEGRATION-ESB.md and roadmap, add boundary tests, and state remaining gaps.
+
+## PR discipline
+- Use a dedicated feature branch and open a PR against the default branch for each coherent milestone.
+- PR description states scope, ownership, security implications, tests actually run, and known gaps.
+- Do not merge unless explicitly requested.
