@@ -1223,3 +1223,17 @@ Flutter analyzer/tests and GitHub Actions are not claimed as passing by this inc
 - [ ] Publish a first release to GitHub Packages, verify the full dependency graph from a clean external consumer project, and set package visibility deliberately.
 - [ ] Validate a Central Portal deployment and manually approve its publication.
 - **Verification status:** workflow and POM configuration are authored but have not been exercised by GitHub Actions or a real registry upload. No publication is claimed.
+
+
+### Apache Camel integration — canonical IR foundation — 2026-12-25
+
+**Status: Java model, allowlist validator, focused tests, and repository agent instructions authored; Maven execution and CI verification pending.**
+
+- Added wayang-integration-ir as a standalone engine-neutral Maven module and registered it in the reactor and BOM.
+- Added typed integration/endpoint/route graph records, endpoint direction, secret references, bounded retry/dead-letter policy, component catalog, and structured validation diagnostics.
+- Validator checks allowlisted components and EIP patterns, duplicate IDs, route start/source/destination references, endpoint roles, edge references, and reachability. Cycles are accepted for loop patterns.
+- Added AGENTS.md rules to prevent Camel types/DSL/URI syntax leaking into IR/SPI and to gate Camel Quarkus on verified Quarkus 4.0.2 compatibility.
+- Existing EIP execution remains unchanged. No Camel runtime/compiler is included in this milestone.
+- Focused JUnit tests are authored. Maven and GitHub Actions have not been run; no passing result is claimed.
+
+**Next:** define the versioned JSON Schema and canonical serializer, then implement the Camel Core adapter/compiler behind the runtime SPI with mock-endpoint tests and parity coverage. Do not introduce Camel Quarkus until official Quarkus 4 compatibility is established.
