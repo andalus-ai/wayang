@@ -1190,6 +1190,11 @@ Flutter analyzer/tests and GitHub Actions are not claimed as passing by this inc
 **Integrity distinction:** `ReleaseService.Plan.bundleSha256` is the workspace bundle integrity digest; it is not the generated ZIP digest. The ZIP response exposes `X-Wayang-Release-Sha256`. The client-side check is conditional on that response header being present and does not replace publisher signature verification. CI/analyzer verification remains pending; no passing result is claimed.
 
 
+### WPF-004H3F6 — mount namespace and cgroup2 mount-record correspondence
+
+**Implemented as source and focused test coverage (execution not verified):** capture and validate Linux mount namespace inode identifiers, securely read the inspector's bounded mountinfo, require target/inspector namespace equality, and match exactly one cgroup2 mount record by mount ID, root and mountpoint. The verifier derives the inspector-visible cgroup path only after those checks.
+
+**Still open:** namespace pinning with a native handle/pidfd-grade lifetime guarantee; fd-level verification that the directory actually opened belongs to the expected mount ID (for example, a trusted statx(STATX_MNT_ID) helper); safe integration with cgroup control reads; cgroup delegation and effective kernel-limit proof; full transaction binding to the exact Podman container; concrete Podman launcher/session and Linux adversarial CI. The namespace-link read is path-based and only bracketed by PID/start-time checks. This increment is not runtime evidence and does not enable provider execution. Maven and GitHub Actions are not claimed as passing.
 ### Operation connector test-kit registry publication — 2026-12-25
 
 - [x] Add separate Maven profiles for GitHub Packages and Maven Central Portal publishing.
