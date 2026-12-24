@@ -1,4 +1,5 @@
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -137,13 +138,20 @@ void main() {
 
       Future<void> expectFocusWithin(Finder target) async {
         final targetElement = tester.element(target);
-        var focusedElement = FocusManager.instance.primaryFocus?.context;
-        while (focusedElement != null && focusedElement != targetElement) {
-          focusedElement = focusedElement.parent;
-        }
+        final focusedContext = FocusManager.instance.primaryFocus?.context;
+        final focusedElement =
+            focusedContext is Element ? focusedContext : null;
+        var focusIsWithinTarget = identical(focusedElement, targetElement);
+        focusedElement?.visitAncestorElements((ancestor) {
+          if (identical(ancestor, targetElement)) {
+            focusIsWithinTarget = true;
+            return false;
+          }
+          return true;
+        });
         expect(
-          focusedElement,
-          same(targetElement),
+          focusIsWithinTarget,
+          isTrue,
           reason: 'Expected keyboard focus within ${target.description}',
         );
       }
