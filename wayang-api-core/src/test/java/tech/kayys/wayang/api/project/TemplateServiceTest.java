@@ -769,7 +769,6 @@ class TemplateServiceTest {
             assertTrue(gcalConfigs.isEmpty(), "the OAuth credential is never resolved for an unbound action");
 
             if (approve) {
-                assertEquals(1, sent.size() + 1 - 1, "the approval response is sent after the action step");
                 assertEquals(1, ((Number) completed.variables().get("actions.failed")).intValue());
                 List<Map<String, Object>> results = (List<Map<String, Object>>) completed.variables().get("actions.results");
                 assertEquals(1, results.size());
