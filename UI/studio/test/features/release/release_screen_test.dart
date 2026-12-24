@@ -240,7 +240,7 @@ void main() {
 
     expect(saveAttempted, isFalse);
     expect(
-      find.textContaining('does not match the release preview'),
+      find.textContaining('failed its SHA-256 integrity check'),
       findsOneWidget,
     );
     expect(find.textContaining('Release archive saved:'), findsNothing);
