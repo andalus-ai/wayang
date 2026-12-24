@@ -75,6 +75,30 @@ class CanonicalIntegrationJsonTest {
         assertTrue(CanonicalIntegrationJson.serialize(definition(Map.of())).contains("\"schemaVersion\":1"));
     }
 
+    @Test
+    void schemaV3SerializesTypedConditionRegistryAndBranchMetadata() {
+        ConditionExpression expression = new ConditionExpression(
+                "order-is-priority", ConditionExpressionKind.HEADER_EQUALS, "x-order-type", "priority");
+        RouteEdge conditional = new RouteEdge("router", "priority-send", null, "order-is-priority", false);
+        RouteEdge fallback = new RouteEdge("router", "default-send", null, null, true);
+        RouteDefinition route = new RouteDefinition("orders", "input", "router",
+                List.of(new RouteNode("router", "filter", Map.of(), null),
+                        new RouteNode("priority-send", "to", Map.of(), "output"),
+                        new RouteNode("default-send", "to", Map.of(), "output")),
+                List.of(conditional, fallback),
+                new ErrorPolicy(new RetryPolicy(1, 0, 0, 1, false), null, true));
+        IntegrationDefinition v3 = new IntegrationDefinition(3, "orders", "3.0.0",
+                List.of(), List.of(route), List.of(expression));
+
+        String canonical = CanonicalIntegrationJson.serialize(v3);
+
+        assertTrue(canonical.contains("\\"conditionExpressions\\":[{"));
+        assertTrue(canonical.contains("\\"kind\\":\\"HEADER_EQUALS\\""));
+        assertTrue(canonical.contains("\\"conditionExpressionId\\":\\"order-is-priority\\""));
+        assertTrue(canonical.contains("\\"defaultBranch\\":true"));
+        assertEquals(1, CanonicalIntegrationJson.serialize(definition(Map.of())).indexOf("\\"schemaVersion\\":1"));
+    }
+
     private static IntegrationDefinition definition(Map<String, String> properties) {
         EndpointDefinition input = new EndpointDefinition("input", "http", EndpointRole.CONSUMER,
                 properties, Map.of("apiToken", new SecretReference("vault", "wayang/orders/api-token")));
