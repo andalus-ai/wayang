@@ -86,6 +86,34 @@ public final class ProcfsCgroupMetadataReader {
         }
     }
 
+    /**
+     * Reads the inspector process's mountinfo through its numeric procfs
+     * directory handle. This is used to compare namespace-local mount records;
+     * it does not prove the identity of a later filesystem open.
+     */
+    public String readMountInfo(long pid) throws IOException {
+        if (pid <= 0) throw new IllegalArgumentException("PID must be positive");
+        try (SecureDirectoryStream<Path> root = openSecureRoot()) {
+            List<SecureDirectoryStream<Path>> opened = new ArrayList<>();
+            try {
+                SecureDirectoryStream<Path> proc = descend(root, Path.of("proc"), opened);
+                SecureDirectoryStream<Path> process = descend(
+                        proc, Path.of(Long.toString(pid)), opened);
+                LinuxProcStatParser.ProcessIdentity before =
+                        statParser.parse(readAscii(process, "stat", MAX_STAT_BYTES), pid);
+                String mountInfo = readAscii(process, "mountinfo", MAX_MOUNTINFO_BYTES);
+                LinuxProcStatParser.ProcessIdentity after =
+                        statParser.parse(readAscii(process, "stat", MAX_STAT_BYTES), pid);
+                if (!before.equals(after)) {
+                    throw new IllegalStateException("Process identity changed while mountinfo was read");
+                }
+                return mountInfo;
+            } finally {
+                closeReverse(opened);
+            }
+        }
+    }
+
     private static SecureDirectoryStream<Path> openSecureRoot() throws IOException {
         DirectoryStream<Path> stream = Files.newDirectoryStream(Path.of("/"));
         if (!(stream instanceof SecureDirectoryStream<?> secure)) {
