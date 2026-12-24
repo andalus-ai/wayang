@@ -83,3 +83,11 @@ Focused guidance supplements this file; it does not override the mandatory owner
 - Bound each control read and reject empty, NUL-containing or non-ASCII data. Keep raw control values separate from parsing and from runtime evidence.
 - Secure relative traversal is not proof of procfs authenticity, mount-ID identity, PID/container membership, cgroup delegation or kernel enforcement. Do not create `RuntimeObservation` or `IsolationAttestation` from these values until those independent bindings are implemented and verified.
 - Do not describe Java NIO handle traversal as a complete defense against privileged host reconfiguration or all filesystem races; document the remaining trust boundary explicitly.
+
+
+### Podman container and Linux process identity (WPF-004H3F4)
+- Never trust a PID from Podman inspect on its own. Require the requested full hexadecimal container ID to match the inspect document ID, require `State.Running == true`, and require a positive host PID.
+- Parse Linux `/proc/<pid>/stat` using the final closing parenthesis around the command name; the command name may contain spaces and parentheses. Verify the record PID equals the requested PID and extract field 22 (start-time ticks) as a positive decimal value.
+- Acquire proc stat through secure no-follow directory handles; fail closed if secure directory streams are unavailable. Do not replace this with path-based `Files.readString` access.
+- Capture process start-time identity before dependent inspection work and revalidate it afterward. Re-inspect the exact container ID and require the same running PID before accepting results. Any mismatch, process exit, malformed procfs data or ambiguity fails closed.
+- Start-time revalidation detects PID reuse/replacement across the inspection interval but is not a pidfd and does not pin process lifetime. Do not claim race-free identity against all privileged host activity or create runtime attestation until the complete inspector binds cgroup reads and all runtime evidence to this same identity.

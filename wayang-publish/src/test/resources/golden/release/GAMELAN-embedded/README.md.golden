@@ -19,6 +19,8 @@ java -jar target/quarkus-app/quarkus-run.jar   # see .env.example
 
 With Docker: `docker build -t gold-release . && docker run -p 9090:9090 -v wayang-data:/data --env-file .env gold-release`. On Kubernetes: `deploy/kubernetes.yaml` (one replica, `Recreate`, a volume claim). This is the single-writer edition for demos, desktops and small installs: do not run a second copy on the same data, and back the volume up. Gamelan's own REST API listens on 127.0.0.1 only; the public API is this release's, protected by `WAYANG_API_KEY`.
 
+**Backup and upgrade.** Stop the release (SIGTERM, then wait for the process to exit: `docker stop -t 40`), copy the whole data directory (`/data` in the image; the state directory is inside it) and start it again. To upgrade, take that backup first, stop, start the new release on the same directory; to roll back, restore the backup. Never run two processes on one directory. Runs that were waiting come back after a restart as `WAYANG_WAIT_DURABILITY` says (see `.env.example`).
+
 Start runs with `POST /v1/processes/{id}/runs` (below). `GET /readyz` tells whether the workflows are deployed and the secrets present.
 
 ## HTTP

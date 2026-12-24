@@ -220,7 +220,7 @@ class ApiConnectorsTest {
         OperationConnectorContract.assertPinnedDispatch(gmail, "send", "1.0.0", sendConfig,
                 m("to", "recipient@example.org", "subject", "Pinned send", "text", "Hello from Wayang"),
                 "POST", "/messages/send", reqs::size, lastRequest::get);
-        assertTrue(reqs.get(0).body().contains("\\"raw\\""), reqs.get(0).body());
+        assertTrue(reqs.get(0).body().contains("\"raw\""), reqs.get(0).body());
 
         int beforeUnsupported = reqs.size();
         OperationConnectorContract.assertUnsupportedBeforeRequest(gmail, "send", "9.9.9",
