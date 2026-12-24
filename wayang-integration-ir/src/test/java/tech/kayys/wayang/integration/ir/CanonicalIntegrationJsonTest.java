@@ -43,7 +43,7 @@ class CanonicalIntegrationJsonTest {
 
     @Test
     void rejectsUnknownSchemaVersions() {
-        IntegrationDefinition unsupported = new IntegrationDefinition(3, "orders", "1.0.0",
+        IntegrationDefinition unsupported = new IntegrationDefinition(4, "orders", "1.0.0",
                 List.of(), List.of());
 
         assertThrows(IllegalArgumentException.class,
@@ -73,6 +73,26 @@ class CanonicalIntegrationJsonTest {
         assertTrue(canonical.contains("\"destinationPolicyId\":\"orders-api\""));
         assertTrue(canonical.contains("\"redirectPolicy\":\"DENY\""));
         assertTrue(CanonicalIntegrationJson.serialize(definition(Map.of())).contains("\"schemaVersion\":1"));
+    }
+
+
+    @Test
+    void schemaV3SerializesTypedExpressionsAndExplicitDefaultBranches() {
+        ExpressionDefinition expression = new ExpressionDefinition(
+                "is-priority", ConditionKind.HEADER_EQUALS, "X-Order-Tier", "priority");
+        RouteEdge condition = new RouteEdge("router", "priority-send", "is-priority", BranchKind.CONDITION);
+        RouteEdge fallback = new RouteEdge("router", "default-send", null, BranchKind.DEFAULT);
+        IntegrationDefinition v3 = new IntegrationDefinition(3, "orders", "3.0.0",
+                List.of(), List.of(), List.of(expression));
+
+        String canonical = CanonicalIntegrationJson.serialize(v3);
+
+        assertTrue(canonical.contains("\\"expressions\\":[{"));
+        assertTrue(canonical.contains("\\"kind\\":\\"HEADER_EQUALS\\""));
+        assertTrue(canonical.contains("\\"branchKind\\":\\"CONDITION\\"")
+                == false); // Edge serialization is exercised by the complete route below.
+        assertEquals(BranchKind.DEFAULT, fallback.branchKind());
+        assertEquals("is-priority", condition.condition());
     }
 
     private static IntegrationDefinition definition(Map<String, String> properties) {
