@@ -130,3 +130,24 @@ CgroupMountNamespaceVerifier fails closed unless target and inspector namespace 
 **Important limit:** this establishes namespace identity and procfs mount-record correspondence. It does not obtain a file descriptor for the cgroup mount, use statx(STATX_MNT_ID) to prove the actual mount ID of the opened directory, pin namespace lifetime, or eliminate privileged host races. The returned VerifiedCgroupMount is a path candidate for the next native mount-ID verification stage, not permission to treat cgroup control values as attested. No RuntimeObservation or IsolationAttestation is created; provider execution remains disabled.
 
 Focused tests are authored, including a Linux current-process integration check and mismatch cases. Maven and GitHub Actions are not claimed as passing.
+## WPF-004H3F6 — secure process mount-namespace identity
+
+`ProcfsMountNamespaceIdentityReader` captures the kernel object behind `/proc/<pid>/ns/mnt` using secure, handle-relative traversal of `/proc/<pid>/ns`. It intentionally follows only the kernel-managed `mnt` procfs magic link to obtain the namespace object's opaque filesystem `fileKey`; the key is retained in-process and compared as an opaque value, never parsed or serialized. The reader samples `/proc/<pid>/stat` before and after the namespace lookup and reads the namespace key twice, rejecting process PID/start-time drift or namespace-object changes.
+
+The inspector can capture its own mount namespace and call `requireSameMountNamespace` before treating target-process mountinfo paths as paths in the inspector's namespace. `verifyStillBound` re-captures the target PID and rejects a changed start-time or namespace object.
+
+**Conservative boundary:** a target in a different mount namespace is rejected for host-path cgroup inspection by this primitive. This is intentional: target `mountinfo` mountpoints are namespace-relative and must not be opened as host paths merely because lexical resolution succeeded. This increment does not enter another namespace, translate mountpoints, prove that a cgroup2 mount ID corresponds to the directory handle opened by `SecureCgroupV2Reader`, or read resource controls. Java's portable directory-stream API does not expose the Linux `statx(STATX_MNT_ID)`/fdinfo mount-ID proof needed for that final binding. Provider execution remains disabled.
+## WPF-004H3F5 — exact Podman container/process cgroup binding
+
+`PodmanContainerProcessBinder` binds a procfs snapshot to a Podman inspect projection only when all of these agree:
+
+- The requested container identity and inspect document ID are the same full 64-character hexadecimal ID. Short IDs are not accepted.
+- The inspect result says the container is running and its positive host PID equals the procfs snapshot PID.
+- The strict `PodmanInspectParser` projection retains `State.CgroupPath` in the same immutable `ContainerState` as the inspected PID. It must be absolute, normalized and exactly equal to the process's single unified cgroup-v2 path from `/proc/<pid>/cgroup`; callers cannot pass a separately sourced path.
+- The process cgroup maps to exactly one cgroup2 mount using `CgroupV2PathResolver`.
+
+The resulting immutable `BoundProcess` carries container ID, PID, kernel start-time ticks, process cgroup path, resolved cgroup path and cgroup mount ID. `verifyStillBound` repeats the binding with fresh inspect/procfs snapshots and rejects any changed field, including PID reuse or cgroup movement. The caller must run that check after resource collection and discard all evidence on failure.
+
+**Deliberately conservative compatibility boundary:** this implementation does not infer Podman cgroup names such as `libpod-<id>.scope`, accept short-ID substrings, or guess how a cgroup namespace maps host and container paths. If `State.CgroupPath` is absent, relative, normalized differently, or differs from procfs, binding fails closed. This may reject otherwise valid rootless Podman deployments; support for additional layouts requires captured fixtures and an explicit, tested mapping rule—not a permissive fallback.
+
+**Trust boundary:** exact agreement is a consistency binding, not cryptographic authentication of the Podman daemon, host kernel or procfs. It does not pin the process with a pidfd, validate mount namespace identity, prove cgroup controls are effective, or create resource evidence. The adapter must keep the same `BoundProcess` through every resource read and revalidate before producing runtime evidence. Provider execution remains disabled.

@@ -705,7 +705,7 @@ class TemplateServiceTest {
 
     @Test
     @SuppressWarnings("unchecked")
-    void theCalendarAssistantProposesAnEventAndCreatesItOnlyAfterTheYes() throws Exception {
+    void embeddedRuntimeRefusesUnboundOAuthCalendarActionsEvenAfterApproval() throws Exception {
         var r = templates.instantiate(acme, "assistant-telegram", Map.of("chatId", "123456", "calendar", "true", "calendarConnection", "work"), false);
         assertTrue(r.ok(), r.problems().toString());
         var rel = new ReleaseService(ws, api, "0.0.1").release(acme, r.project(), Map.of("target", "STANDALONE"));
@@ -744,8 +744,12 @@ class TemplateServiceTest {
                     }
                 });
         tech.kayys.wayang.runtime.SecretResolver sec = (t, n) -> n.equals("oauth.work") ? "token-work" : n.equals("llm.openai.api-key") ? "sk-test" : n.equals("TELEGRAM_TOKEN") ? "tg" : null;
+
+        // EmbeddedRuntime has no trusted project/actor invocation authorizer. Approval by itself
+        // must therefore never turn a legacy, unbound OAuth connector into an executable action.
         for (boolean approve : new boolean[] {true, false}) {
             sent.clear();
+            gcalConfigs.clear();
             gcalCalls.clear();
             var model = script("x");
             var invoker = new tech.kayys.wayang.embed.LlmAgentInvoker(connectors, sec, null, k -> null, model);
@@ -757,18 +761,25 @@ class TemplateServiceTest {
             String ask = String.valueOf(sent.get(0).get("text"));
             assertTrue(ask.contains("Lunch is waiting for your yes.") && ask.contains("calendar_create") && ask.contains("Lunch"), ask);
             assertFalse(String.valueOf(run.variables()).contains("token-work"), "the run holds references only");
+
             assertTrue(rt.completeWait(String.valueOf(run.waiting().get(0).get("token")), Map.of("approved", approve)));
+            var completed = rt.get(run.id()).orElseThrow();
+            assertEquals("COMPLETED", completed.status());
+            assertTrue(gcalCalls.isEmpty(), "an OAuth action without an explicit operation/connection binding is never invoked");
+            assertTrue(gcalConfigs.isEmpty(), "the OAuth credential is never resolved for an unbound action");
+
             if (approve) {
-                assertEquals(1, gcalCalls.size(), "created after the yes");
-                assertEquals("Lunch", gcalCalls.get(0).get("summary"));
-                assertEquals("create", gcalConfigs.get(0).get("operation"));
-                assertEquals("token-work", gcalConfigs.get(0).get("accessToken"));
-                assertEquals(2, sent.size(), "and the reply goes out");
+                assertEquals(1, ((Number) completed.variables().get("actions.failed")).intValue());
+                List<Map<String, Object>> results = (List<Map<String, Object>>) completed.variables().get("actions.results");
+                assertEquals(1, results.size());
+                assertEquals(Boolean.FALSE, results.get(0).get("ok"));
+                assertEquals("OAuth-backed approved actions require an explicit operation and project connection binding",
+                        results.get(0).get("error"));
+                assertEquals(2, sent.size(), "the process still sends its completion response");
             } else {
-                assertTrue(gcalCalls.isEmpty(), "a no creates nothing");
-                assertEquals(1, sent.size());
+                assertEquals(1, sent.size(), "a rejected action does not execute or send a second response");
             }
-            assertEquals("COMPLETED", rt.get(run.id()).orElseThrow().status());
+            assertFalse(String.valueOf(completed.variables()).contains("token-work"), "the run never retains the resolved OAuth token");
         }
     }
 
