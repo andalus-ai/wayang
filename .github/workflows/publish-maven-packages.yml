@@ -67,7 +67,7 @@ jobs:
           test -n "$CENTRAL_PASSWORD" || { echo "::error::Missing CENTRAL_PASSWORD"; exit 1; }
           test -n "$MAVEN_GPG_PRIVATE_KEY" || { echo "::error::Missing MAVEN_GPG_PRIVATE_KEY"; exit 1; }
           test -n "$MAVEN_GPG_PASSPHRASE" || { echo "::error::Missing MAVEN_GPG_PASSPHRASE"; exit 1; }
-          test -f LICENSE || { echo "::error::Maven Central publication is blocked until the project license is selected and LICENSE is added"; exit 1; }
+          test -f LICENSE.md || { echo "::error::Maven Central publication requires the repository LICENSE.md dual-license agreement"; exit 1; }
           python3 - <<'PY'
           import xml.etree.ElementTree as ET
           from pathlib import Path
