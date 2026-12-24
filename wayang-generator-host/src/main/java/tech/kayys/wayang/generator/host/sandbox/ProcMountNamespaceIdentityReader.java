@@ -13,7 +13,7 @@ import java.util.regex.Pattern;
  * pidfd-pinned namespace handle.
  */
 public final class ProcMountNamespaceIdentityReader {
-    private static final Pattern MOUNT_NAMESPACE = Pattern.compile("mnt:([0-9]+)");
+    private static final Pattern MOUNT_NAMESPACE = Pattern.compile("mnt:\\[([0-9]+)\\]");
     private final ProcfsProcessIdentityReader processReader;
 
     public record NamespaceIdentity(
