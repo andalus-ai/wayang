@@ -17,7 +17,7 @@ Do not enable content-based routing in the Camel adapter until the IR owns a ver
 The schema-v3 contract implements these concepts as a coherent IR/schema/canonical-serialization change:
 
 1. **Stable expression identity.** An edge references an expression ID, never source code.
-2. **Typed expression definition.** The IR carries a closed expression kind and typed operands. The initial supported kind should be HEADER_EQUALS, with a validated header name and an explicit string expected value. No free-form expression language is part of the first version.
+2. **Typed expression definition.** The IR carries a closed expression kind and typed operands. The initial supported kind is HEADER_EQUALS, with a validated header name and an explicit string expected value. No free-form expression language is part of the first version.
 3. **Explicit default branch.** A route may declare at most one default edge. The default is represented structurally, not by magic text such as "otherwise", "true", or an empty condition.
 4. **Deterministic semantics.** Header lookup is case-insensitive according to the message header contract; equality is exact string equality after a documented conversion policy. Missing or non-string header values do not match. No implicit numeric, boolean, locale, or regex coercion.
 5. **Validation before compilation.** Reject duplicate expression IDs, unresolved references, unsupported kinds, invalid header names, duplicate defaults, ambiguous branch sets, and graph joins/cycles not supported by the adapter.
