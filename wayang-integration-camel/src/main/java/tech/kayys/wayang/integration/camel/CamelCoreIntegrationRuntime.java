@@ -113,7 +113,7 @@ public final class CamelCoreIntegrationRuntime implements IntegrationRuntime {
             } catch (Exception failure) {
                 for (String routeId : routeIds) {
                     try {
-                        camelContext.removeRoute(routeId);
+                        removeRouteIfPresent(routeId);
                     } catch (Exception cleanupFailure) {
                         failure.addSuppressed(cleanupFailure);
                     }
@@ -142,9 +142,7 @@ public final class CamelCoreIntegrationRuntime implements IntegrationRuntime {
                 entry.status = DeploymentStatus.STOPPING;
                 try {
                     for (String routeId : entry.routeIds) {
-                        if (!camelContext.removeRoute(routeId)) {
-                            throw new IllegalStateException("Camel route was not present during undeploy: " + routeId);
-                        }
+                        removeRouteIfPresent(routeId);
                     }
                     entry.status = DeploymentStatus.STOPPED;
                     return CompletableFuture.completedFuture(null);
@@ -155,6 +153,20 @@ public final class CamelCoreIntegrationRuntime implements IntegrationRuntime {
             }
         } catch (Exception exception) {
             return CompletableFuture.failedFuture(exception);
+        }
+    }
+
+    /**
+     * Makes cleanup retryable: a route already removed by an earlier partial attempt is success.
+     * A false remove result is tolerated only when a follow-up lookup confirms absence.
+     */
+    private void removeRouteIfPresent(String routeId) throws Exception {
+        if (camelContext.getRoute(routeId) == null) {
+            return;
+        }
+        boolean removed = camelContext.removeRoute(routeId);
+        if (!removed && camelContext.getRoute(routeId) != null) {
+            throw new IllegalStateException("Camel route could not be removed: " + routeId);
         }
     }
 

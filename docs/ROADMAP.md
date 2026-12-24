@@ -1280,3 +1280,15 @@ Flutter analyzer/tests and GitHub Actions are not claimed as passing by this inc
 - Maven and GitHub Actions have not been run or verified; no passing result is claimed.
 
 **Next:** run the Camel module and full reactor test suites, resolve any compile/API failures, then add one new compiler capability at a time with explicit delivery semantics and parity coverage against the existing EIP executor.
+
+### Apache Camel integration — runtime lifecycle hardening — 2026-12-25
+
+**Status: implementation and regression tests authored; Maven and CI verification pending.**
+
+- Reject multiple compiled routes claiming the same logical `direct` source endpoint. This avoids relying on implicit Camel Direct multi-consumer behavior.
+- Make route cleanup idempotent when a route is already absent.
+- Permit undeploy retries after partial route removal; remaining routes are still cleaned up and the deployment reaches STOPPED only after all owned routes are absent.
+- Apply the same safe-if-absent cleanup helper to deployment rollback.
+- Add regression coverage for duplicate source ownership and partial-removal undeploy recovery.
+
+This is in-process lifecycle hardening only. It does not add durable deployment recovery, external protocol components, or distributed coordination.
