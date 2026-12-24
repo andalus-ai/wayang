@@ -157,3 +157,10 @@ A route may be deployed as a dedicated minimal integration runtime. Avoid loadin
 Apache Camel is the primary integration execution engine. wayang-integration-spi defines the runtime-neutral deployment boundary; wayang-integration-camel will implement it. The canonical Wayang Integration IR is compiled into Camel routes by the adapter. Do not expose CamelContext, Exchange, RouteBuilder, endpoint URI strings or Camel model classes from the SPI or canonical definition model.
 
 The existing wayang-integration executor remains available during migration. It must not be removed until existing supported route semantics have parity tests against the Camel adapter. A Camel Quarkus adapter is gated on an officially supported Camel Quarkus release compatible with Quarkus 4.0.2. Definitions contain secret references, never credential values. Runtime compilation uses an allowlisted component catalog and validated endpoint configuration; arbitrary user-supplied Camel DSL and unrestricted endpoint URIs are prohibited.
+
+
+## 9. Canonical Integration IR implementation slice
+
+The first engine-neutral Java model is in wayang-integration-ir. It defines integration identity and schema version, logical endpoint declarations, route graph nodes/edges, endpoint roles, secret references, bounded retry policy, and structured validation diagnostics. The validator checks runtime component/pattern allowlists, duplicate IDs, endpoint references and directions, edge references, and reachability while allowing cycles.
+
+This is an initial typed model, not yet a stable serialized contract: JSON Schema, canonical serialization, expression semantics, full delivery/transaction contracts, and the Camel route compiler remain open. No Camel dependency is introduced into the IR or SPI. See docs/architecture/integration/INTEGRATION-IR.md.
