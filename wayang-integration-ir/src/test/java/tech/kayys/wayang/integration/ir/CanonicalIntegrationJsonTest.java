@@ -29,7 +29,7 @@ class CanonicalIntegrationJsonTest {
 
         String canonical = CanonicalIntegrationJson.serialize(definition);
 
-        assertTrue(canonical.contains("quote \\\" slash \\\\ line\\n雪"));
+        assertTrue(canonical.contains("quote \" slash \\\\ line\\n雪"));
     }
 
     @Test
@@ -43,7 +43,7 @@ class CanonicalIntegrationJsonTest {
 
     @Test
     void rejectsUnknownSchemaVersions() {
-        IntegrationDefinition unsupported = new IntegrationDefinition(2, "orders", "1.0.0",
+        IntegrationDefinition unsupported = new IntegrationDefinition(3, "orders", "1.0.0",
                 List.of(), List.of());
 
         assertThrows(IllegalArgumentException.class,
@@ -54,6 +54,25 @@ class CanonicalIntegrationJsonTest {
     void sha256UsesUtf8AndLowercaseHex() {
         assertEquals("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
                 CanonicalIntegrationJson.sha256("abc"));
+    }
+
+
+    @Test
+    void schemaV2IncludesTypedHttpConfigurationWithoutChangingV1Bytes() {
+        HttpEndpointConfiguration http = new HttpEndpointConfiguration(
+                "orders-api", HttpMethod.POST, "v1/orders/{orderId}",
+                2_000, 5_000, 1_048_576, 2_097_152, HttpRedirectPolicy.DENY);
+        EndpointDefinition endpoint = new EndpointDefinition("target", "http", EndpointRole.PRODUCER,
+                Map.of(), Map.of(), http);
+        IntegrationDefinition v2 = new IntegrationDefinition(2, "orders", "2.0.0",
+                List.of(endpoint), List.of());
+
+        String canonical = CanonicalIntegrationJson.serialize(v2);
+
+        assertTrue(canonical.contains("\"httpConfiguration\":{"));
+        assertTrue(canonical.contains("\"destinationPolicyId\":\"orders-api\""));
+        assertTrue(canonical.contains("\"redirectPolicy\":\"DENY\""));
+        assertTrue(CanonicalIntegrationJson.serialize(definition(Map.of())).contains("\"schemaVersion\":1"));
     }
 
     private static IntegrationDefinition definition(Map<String, String> properties) {

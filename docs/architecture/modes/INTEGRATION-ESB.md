@@ -205,3 +205,9 @@ HTTP/HTTPS is not enabled by the current Camel adapter. The required typed endpo
 Integration IR v1 currently carries an optional edge-condition string but does not define an expression registry or typed condition semantics. The Camel adapter therefore continues to reject conditional edges. Do not interpret the string as Camel Simple, scripting, or arbitrary source.
 
 The proposed first CBR subset is specified in [ADR: Governed condition contract for content-based routing](../decisions/ADR-CONTENT-BASED-ROUTING-CONDITION-CONTRACT.md). It requires a versioned engine-neutral expression definition, typed header-equality operands, one explicit default branch, deterministic missing-header behavior, and strict graph-shape validation. No CBR runtime capability is implemented by this design step.
+
+## 13. Typed HTTP endpoint contract (schema v2)
+
+The Integration IR now has a separate schema-v2 contract for a proposed HTTP producer. It carries an administrator-managed destination policy ID, closed method enum, relative path template, bounded timeouts/payload limits, and redirect denial. It does not carry a hostname, URL, arbitrary headers, credential material, or Camel URI. Schema v1 canonical bytes remain unchanged. See [Integration IR](../integration/INTEGRATION-IR.md) and [ADR: Governed HTTP connector security boundary](../decisions/ADR-HTTP-CONNECTOR-SECURITY-BOUNDARY.md).
+
+This model does not enable network access. The Camel adapter remains direct-only; the destination policy must still be enforced at connection time with DNS/IP validation and address pinning. Egress-policy and secret-provider SPIs, HTTP transport, and adversarial transport tests are not implemented by this milestone.
