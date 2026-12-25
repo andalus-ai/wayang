@@ -42,8 +42,7 @@ const _releaseSpkiPrefix = <int>[
 Future<({Map<String, String> headers, ReleaseSignatureVerifier verifier})>
     signedArchiveHeaders(Uint8List bytes) async {
   final algorithm = Ed25519();
-  final keyPair = await algorithm.newKeyPairFromSeed(
-      List<int>.generate(32, (index) => index + 9));
+  final keyPair = await algorithm.newKeyPair();
   final publicKey = await keyPair.extractPublicKey();
   final der = <int>[..._releaseSpkiPrefix, ...publicKey.bytes];
   final keyId = sha256.convert(der).toString().substring(0, 16);
