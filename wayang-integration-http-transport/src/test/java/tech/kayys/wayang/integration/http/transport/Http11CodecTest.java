@@ -110,6 +110,24 @@ class Http11CodecTest {
     }
 
     @Test
+    void closesConnectionWhenRequestExceedsConfiguredLimit() throws Exception {
+        var socket = new ScriptedSocket("HTTP/1.1 200 OK\\r\\nContent-Length: 0\\r\\n\\r\\n");
+        assertThrows(Http11ProtocolException.class, () -> new Http11Codec().execute(connection(socket),
+                new Http11Request(HttpMethod.POST, "/submit", Map.of(), new byte[6]), 5, 10));
+        assertTrue(socket.closed);
+        assertEquals(0, socket.output.size());
+    }
+
+    @Test
+    void rejectsNonDecimalContentLengthAndFramingTrailers() throws Exception {
+        var signedLength = new ScriptedSocket("HTTP/1.1 200 OK\\r\\nContent-Length: +1\\r\\n\\r\\nx");
+        assertThrows(Http11ProtocolException.class, () -> new Http11Codec().execute(connection(signedLength),
+                new Http11Request(HttpMethod.GET, "/", Map.of(), new byte[0]), 10, 10));
+        var forbiddenTrailer = new ScriptedSocket("HTTP/1.1 200 OK\\r\\nTransfer-Encoding: chunked\\r\\n\\r\\n0\\r\\nContent-Length: 0\\r\\n\\r\\n");
+        assertThrows(Http11ProtocolException.class, () -> new Http11Codec().execute(connection(forbiddenTrailer),
+                new Http11Request(HttpMethod.GET, "/", Map.of(), new byte[0]), 10, 10));
+    }
+    @Test
     void rejectsRequestBodyAboveConfiguredLimit() throws Exception {
         var socket = new ScriptedSocket("HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n");
         assertThrows(Http11ProtocolException.class, () -> new Http11Codec().execute(connection(socket),
