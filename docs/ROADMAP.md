@@ -1204,6 +1204,16 @@ Flutter analyzer/tests and GitHub Actions are not claimed as passing by this inc
 **Integrity distinction:** `ReleaseService.Plan.bundleSha256` is the workspace bundle integrity digest; it is not the generated ZIP digest. The ZIP response exposes `X-Wayang-Release-Sha256`. The client-side check is conditional on that response header being present and does not replace publisher signature verification. CI/analyzer verification remains pending; no passing result is claimed.
 
 
+### WEM — Studio release signature verification — 2026-12-25
+
+- [x] Implement Ed25519 verification using the backend's versioned `wayang-release-v1:<archive SHA-256>` statement.
+- [x] Validate the key ID against the SHA-256 fingerprint of the trusted X.509 public-key encoding.
+- [x] Load trust anchors independently from the download response using operator-controlled Studio build configuration.
+- [x] Block malformed, unknown-key and invalid signatures before saving; support explicit strict mode for unsigned archives.
+- [x] Keep SHA-256 byte-integrity status distinct from publisher-authenticity status and disclose missing digest/signature metadata.
+- [x] Add verifier unit tests and release-screen integration tests for trusted and unknown publishers.
+
+**Verification status:** implementation and regression tests are authored on `feat/studio-release-ed25519-verification`, based on the last complete Studio/WEM snapshot (`51c09f2`). The current `main` branch has since moved to a reduced integration-focused tree and no longer contains these Studio paths, so this PR targets an isolated legacy base branch rather than claiming a clean merge into current `main`. Flutter test/analyzer results are pending; no passing result is claimed.
 ### WPF-004H3F6 — mount namespace and cgroup2 mount-record correspondence
 
 **Implemented as source and focused test coverage (execution not verified):** capture and validate Linux mount namespace inode identifiers, securely read the inspector's bounded mountinfo, require target/inspector namespace equality, and match exactly one cgroup2 mount record by mount ID, root and mountpoint. The verifier derives the inspector-visible cgroup path only after those checks.
