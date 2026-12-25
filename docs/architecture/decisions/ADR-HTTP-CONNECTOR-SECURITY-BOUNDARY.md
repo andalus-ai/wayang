@@ -89,3 +89,10 @@ Tests must not depend on public internet services or live cloud metadata endpoin
 ## Verification status
 
 The engine-neutral HTTP endpoint model, egress-policy SPI, numeric pinned TCP/TLS connector, bounded HTTP/1.1 codec, and bounded write policy are implemented in isolated modules. Deterministic unit tests are authored, including a stalled-output cancellation test. Maven execution, real socket/TLS integration tests, and GitHub Actions verification are still required. No secret resolver, Camel HTTP dependency, or Camel HTTP route is enabled. The existing Camel adapter remains direct-only; no production readiness or migration parity is claimed.
+## Loopback transport verification
+
+- Added local-only JDK ServerSocket integration tests for a complete HTTP/1.1 exchange through PinnedSocketConnector and Http11Codec.
+- Added a stalled local peer test to verify socket read timeout propagation and connection closure.
+- TLS parameter regression coverage verifies SNI, HTTPS endpoint identification, and preservation of pre-existing TLS protocol, cipher-suite, and client-auth settings.
+- These tests are authored but not yet executed. A real TLS client/server handshake with a test certificate, including trusted and untrusted hostname cases, remains an explicit verification gate. Do not describe TLS certificate verification as integration-tested yet.
+- The loopback tests do not change the production egress policy and must never be repurposed to allow loopback destinations in production.
