@@ -46,6 +46,7 @@
         <module>wayang-integration</module>
         <module>wayang-integration-spi</module>
         <module>wayang-integration-egress-spi</module>
+        <module>wayang-integration-http-transport</module>
         <module>wayang-integration-ir</module>
         <module>wayang-integration-camel</module>
         <module>wayang-agent</module>

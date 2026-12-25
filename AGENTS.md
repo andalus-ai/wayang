@@ -45,3 +45,10 @@
 - Recheck destination expiry immediately before connecting; re-resolve and revalidate for retries, failover, redirects, and new connections. Redirects remain denied by default.
 - The first egress SPI version permits public unicast destinations only. Do not broaden private-network access without explicit administrator-managed CIDR policy and adversarial tests.
 - The SPI does not implement HTTP transport or secret resolution. Keep network execution disabled until transport pinning, TLS, redirect, header, timeout, payload, and lifecycle tests are verified.
+
+
+## Pinned HTTP transport foundation
+- The `wayang-integration-http-transport` module may open TCP only from a resolver-issued `ValidatedDestination`; connect exclusively to its numeric socket addresses.
+- HTTPS must layer TLS over the connected socket, set SNI to the approved DNS hostname, and enable HTTPS endpoint identification. Never use trust-all TLS or hostname-based reconnects.
+- Recheck destination expiry before each address attempt and before returning the connection. Fail over only among addresses in the same still-fresh validated answer set.
+- This module is a socket/TLS foundation only. It must not implement HTTP request serialization, arbitrary headers, credentials, redirects, connection pooling, or enable the Camel HTTP producer.

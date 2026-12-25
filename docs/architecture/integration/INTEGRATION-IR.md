@@ -109,3 +109,8 @@ This module does not open sockets, implement HTTP, resolve secrets, or enable th
 The in-process Camel Core adapter treats the tuple `(tenantId, integrationId, version)` as the active deployment identity. Repeating a deploy request with the same identity and the same canonical definition digest returns the original deployment receipt and does not install another route set. Reusing that identity with different canonical content is rejected while the prior deployment is active or otherwise not fully stopped. After successful undeploy, a subsequent deploy is a new deployment with a new deployment ID.
 
 This behavior makes retries within one live runtime instance safe when a caller loses the original response. It is not a durable idempotency ledger: deployment identity and receipts are held in memory, and runtime restart loses them. It does not coordinate multiple runtime replicas or authenticate the caller. Those guarantees require a durable control-plane/deployment store and an authenticated tenant-aware invocation boundary.
+
+
+## Governed HTTP transport status
+
+The typed HTTP endpoint contract and egress-policy SPI are engine-neutral. The `wayang-integration-http-transport` module now provides a socket/TLS foundation that consumes only resolver-issued `ValidatedDestination` values. It connects to numeric socket targets and retains the approved hostname for TLS SNI and HTTPS endpoint identification. This does not yet execute HTTP requests or enable HTTP in the Camel adapter; Maven and CI verification remain pending.

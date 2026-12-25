@@ -1364,7 +1364,18 @@ This is in-process lifecycle hardening only. It does not add durable deployment 
 - No HTTP client, Camel HTTP dependency, socket connection, secret provider, redirect handling, or transport integration is added. Existing Camel adapter remains unchanged and HTTP execution remains disabled.
 - Maven tests and GitHub Actions have not been run or verified; no passing result is claimed.
 
-**Next:** implement a narrowly scoped transport-side connector seam that consumes only `ValidatedDestination`, then test that the actual socket connects to the pinned numeric address while TLS hostname verification remains bound to the approved hostname. Do not enable HTTP until this seam and the remaining transport security tests pass.
+**Next:** add a bounded HTTP/1.1 request/response codec over the pinned connection, with strict header allowlists, request/response byte limits, cancellation, and redirect denial. Keep authentication out until a separate secret-provider contract is reviewed. Do not enable the Camel HTTP producer until adversarial transport tests and Maven/CI verification pass.
+### Apache Camel integration — pinned HTTP socket/TLS foundation — 2026-12-25
+
+**Status: implementation and deterministic unit tests authored; Maven execution and CI verification pending. HTTP request execution remains disabled.**
+
+- Added `wayang-integration-http-transport`, a Java-only module depending on the engine-neutral egress SPI; registered it in the Maven reactor and BOM.
+- `PinnedSocketConnector` accepts only `ValidatedDestination`, connects to its numeric `InetSocketAddress` targets, rechecks expiry before attempts and before returning, and retries only within the same validated answer set.
+- HTTPS layers the TLS socket over the already-connected TCP socket, uses the approved DNS hostname for SNI, and enables HTTPS endpoint identification. No trust-all TLS or hostname-based socket reconnect is provided.
+- Added deterministic tests for numeric target use, failover within the validated set, expiry rejection, timeout bounds, and TLS identity parameters.
+- This is not an HTTP client: no request codec, arbitrary headers, credentials, redirects, pooling, Camel HTTP dependency, or enabled HTTP producer is included.
+- Maven and GitHub Actions have not been run; no passing result is claimed.
+
 ### Apache Camel integration — active deployment idempotency — 2026-12-25
 
 **Status: implementation and focused regression tests authored; Maven execution and CI verification pending.**
