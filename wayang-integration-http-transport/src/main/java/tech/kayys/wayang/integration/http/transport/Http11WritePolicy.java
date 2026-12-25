@@ -1,7 +1,5 @@
 package tech.kayys.wayang.integration.http.transport;
 
-import java.util.concurrent.Semaphore;
-
 /**
  * Runtime-owned HTTP/1.1 write budget.
  *
