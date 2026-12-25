@@ -86,6 +86,18 @@ class Http11CodecTest {
     }
 
     @Test
+    void rejectsMalformedCrlfAndUnsupportedTransferCodings() throws Exception {
+        var bareLf = new ScriptedSocket("HTTP/1.1 200 OK\\nContent-Length: 0\\r\\n\\r\\n");
+        assertThrows(Http11ProtocolException.class, () -> new Http11Codec().execute(connection(bareLf),
+                new Http11Request(HttpMethod.GET, "/", Map.of(), new byte[0]), 10, 10));
+        var unsupported = new ScriptedSocket("HTTP/1.1 200 OK\\r\\nTransfer-Encoding: gzip\\r\\n\\r\\n");
+        assertThrows(Http11ProtocolException.class, () -> new Http11Codec().execute(connection(unsupported),
+                new Http11Request(HttpMethod.GET, "/", Map.of(), new byte[0]), 10, 10));
+        assertTrue(bareLf.closed);
+        assertTrue(unsupported.closed);
+    }
+
+    @Test
     void rejectsUnsafeHeadersAndRequestTargets() {
         assertThrows(IllegalArgumentException.class,
                 () -> new Http11Request(HttpMethod.GET, "/x", Map.of("authorization", "Bearer secret"), new byte[0]));
