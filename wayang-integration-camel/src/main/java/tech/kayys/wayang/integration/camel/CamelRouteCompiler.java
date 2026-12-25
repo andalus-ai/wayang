@@ -207,15 +207,7 @@ final class CamelRouteCompiler {
             targetUris.add(endpointUri(tenantId, integrationId, deploymentId, target.endpointId()));
         }
 
-        ErrorPolicy errorPolicy = route.errorPolicy();
-        RetryPolicy retry = errorPolicy.retryPolicy();
-        if (errorPolicy.deadLetterEndpointId() != null || !errorPolicy.stopOnPermanentFailure()
-                || retry.maxAttempts() != 1 || retry.initialDelayMillis() != 0
-                || retry.maxDelayMillis() != 0 || retry.multiplier() != 1.0d || retry.useJitter()) {
-            throw new IllegalArgumentException("Retry and dead-letter policies are not yet supported; non-default policies fail closed");
-        }
-
-        validateErrorPolicy(errorPolicy);
+        validateErrorPolicy(route.errorPolicy());
         String routeId = compiledRouteId(tenantId, integrationId, deploymentId, route);
         String sourceUri = endpointUri(tenantId, integrationId, deploymentId, source.endpointId());
         return new CompiledRoute(routeId, sourceUri, targetUris, null);
