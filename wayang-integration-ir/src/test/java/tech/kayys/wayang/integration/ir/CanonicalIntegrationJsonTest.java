@@ -79,28 +79,28 @@ class CanonicalIntegrationJsonTest {
 
 
     @Test
-    void schemaV3SerializesTypedExpressionsAndExplicitDefaultBranches() {
-        ExpressionDefinition expression = new ExpressionDefinition(
-                "is-priority", ConditionKind.HEADER_EQUALS, "X-Order-Tier", "priority");
-        RouteEdge condition = new RouteEdge("router", "priority-send", "is-priority", BranchKind.CONDITION);
-        RouteEdge fallback = new RouteEdge("router", "default-send", null, BranchKind.DEFAULT);
+    void schemaV3SerializesTypedConditionExpressionsAndExplicitDefaultBranches() {
+        ConditionExpression expression = new ConditionExpression(
+                "is-priority", ConditionExpressionKind.HEADER_EQUALS, "X-Order-Tier", "priority");
+        RouteEdge condition = new RouteEdge("router", "priority-send", null, "is-priority", false);
+        RouteEdge fallback = new RouteEdge("router", "default-send", null, null, true);
         ErrorPolicy policy = new ErrorPolicy(new RetryPolicy(1, 0, 0, 1.0d, false), null, true);
         RouteDefinition route = new RouteDefinition("route", "in", "router",
-                List.of(new RouteNode("router", "wayang.content-based-router", Map.of(), null),
-                        new RouteNode("priority-send", "wayang.send", Map.of(), "priority"),
-                        new RouteNode("default-send", "wayang.send", Map.of(), "fallback")),
+                List.of(new RouteNode("router", "filter", Map.of(), null),
+                        new RouteNode("priority-send", "to", Map.of(), "priority"),
+                        new RouteNode("default-send", "to", Map.of(), "fallback")),
                 List.of(condition, fallback), policy);
         IntegrationDefinition v3 = new IntegrationDefinition(3, "orders", "3.0.0",
                 List.of(), List.of(route), List.of(expression));
 
         String canonical = CanonicalIntegrationJson.serialize(v3);
 
-        assertTrue(canonical.contains("\\"expressions\\":[{"));
+        assertTrue(canonical.contains("\\"conditionExpressions\\":[{"));
         assertTrue(canonical.contains("\\"kind\\":\\"HEADER_EQUALS\\""));
-        assertTrue(canonical.contains("\\"branchKind\\":\\"CONDITION\\""));
-        assertTrue(canonical.contains("\\"branchKind\\":\\"DEFAULT\\""));
-        assertEquals(BranchKind.DEFAULT, fallback.branchKind());
-        assertEquals("is-priority", condition.condition());
+        assertTrue(canonical.contains("\\"conditionExpressionId\\":\\"is-priority\\""));
+        assertTrue(canonical.contains("\\"defaultBranch\\":true"));
+        assertTrue(!canonical.contains("\\"expressions\\":[{"));
+        assertTrue(!canonical.contains("\\"branchKind\\":"));
     }
 
     private static IntegrationDefinition definition(Map<String, String> properties) {
