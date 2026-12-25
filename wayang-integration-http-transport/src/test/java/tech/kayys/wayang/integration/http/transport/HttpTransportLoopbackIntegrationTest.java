@@ -99,21 +99,13 @@ class HttpTransportLoopbackIntegrationTest {
     private static String readHeaders(Socket socket) throws IOException {
         BufferedInputStream input = new BufferedInputStream(socket.getInputStream());
         StringBuilder request = new StringBuilder();
-        int previous = -1;
-        int matched = 0;
         while (request.length() < 16_384) {
             int current = input.read();
             if (current < 0) throw new IOException("client closed before request headers completed");
             request.append((char) current);
-            if ((previous == '\r' && current == '\n')) {
-                matched++;
-                if (matched == 2) return request.toString();
-            } else if (current != '\r' && current != '\n') {
-                matched = 0;
-            } else if (current == '\r') {
-                // Preserve the possibility of the CRLFCRLF terminator.
+            if (request.length() >= 4 && request.substring(request.length() - 4).equals("\\r\\n\\r\\n")) {
+                return request.toString();
             }
-            previous = current;
         }
         throw new IOException("request headers exceeded test bound");
     }
