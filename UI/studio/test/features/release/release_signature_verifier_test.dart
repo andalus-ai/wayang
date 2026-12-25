@@ -14,7 +14,7 @@ Future<({ReleaseSignatureVerifier verifier, String signature, String keyId})>
     _signedArchive(Uint8List bytes) async {
   final algorithm = Ed25519();
   final seed = List<int>.generate(32, (index) => index + 1);
-  final keyPair = await algorithm.newKeyPairFromSeed(seed);
+  final keyPair = await algorithm.newKeyPair();
   final publicKey = await keyPair.extractPublicKey();
   final der = <int>[..._spkiPrefix, ...publicKey.bytes];
   final keyId = sha256.convert(der).toString().substring(0, 16);
