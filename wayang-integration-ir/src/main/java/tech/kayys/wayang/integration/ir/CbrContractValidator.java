@@ -1,42 +1,36 @@
 package tech.kayys.wayang.integration.ir;
 
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
+import java.util.Set;
 
-/** Validates the deliberately narrow, engine-neutral CBR graph shape. */
+/** Validates the deliberately narrow, engine-neutral content-based-router graph shape. */
 final class CbrContractValidator {
+    static final String ROUTER_PATTERN = "wayang.content-based-router";
+    static final String SEND_PATTERN = "wayang.send";
+
     private CbrContractValidator() {
     }
 
     static void validate(RouteDefinition route, IntegrationDefinition definition,
-                         Map<String, ExpressionDefinition> expressions, String path,
-                         List<ValidationIssue> errors) {
+                         Set<String> expressionIds, String path, List<ValidationIssue> errors) {
         List<RouteNode> routers = route.nodes().stream()
-                .filter(node -> "wayang.content-based-router".equals(node.patternId()))
+                .filter(node -> ROUTER_PATTERN.equals(node.patternId()))
                 .toList();
-        if (definition.schemaVersion() < 3) {
-            if (!routers.isEmpty()) {
-                add(errors, "WIR_CBR_SCHEMA_VERSION", path,
-                        "Content-based routing requires Integration IR schema v3");
+
+        if (routers.isEmpty()) {
+            if (route.edges().stream().anyMatch(edge ->
+                    edge.conditionExpressionId() != null || edge.defaultBranch())) {
+                add(errors, "WIR_BRANCH_WITHOUT_ROUTER", path + ".edges",
+                        "Typed conditional branches require a content-based-router node");
             }
             return;
         }
-        for (int i = 0; i < route.edges().size(); i++) {
-            RouteEdge edge = route.edges().get(i);
-            String edgePath = path + ".edges[" + i + "]";
-            if (edge.branchKind() == BranchKind.CONDITION
-                    && !expressions.containsKey(edge.condition())) {
-                add(errors, "WIR_EXPRESSION_UNKNOWN", edgePath + ".condition",
-                        "Conditional edge references an unknown expression id");
-            }
-        }
-        if (routers.isEmpty()) {
-            if (route.edges().stream().anyMatch(edge -> edge.branchKind() != BranchKind.NORMAL)) {
-                add(errors, "WIR_BRANCH_WITHOUT_ROUTER", path + ".edges",
-                        "Conditional and default branches require a content-based router node");
-            }
+        if (definition.schemaVersion() < 3) {
+            add(errors, "WIR_CBR_SCHEMA_VERSION", path,
+                    "Content-based routing requires Integration IR schema v3");
             return;
         }
         if (routers.size() != 1) {
@@ -47,37 +41,48 @@ final class CbrContractValidator {
 
         RouteNode router = routers.getFirst();
         String routerId = router.nodeId();
+        if (!route.startNodeId().equals(routerId)) {
+            add(errors, "WIR_CBR_ROUTER_START", path + ".startNodeId",
+                    "The initial CBR router must be the route start node");
+        }
         if (!router.properties().isEmpty() || router.targetEndpointId() != null) {
             add(errors, "WIR_CBR_ROUTER_OPTIONS", path + ".nodes",
-                    "The initial CBR router does not accept options or a target endpoint");
+                    "The initial CBR router accepts no options or target endpoint");
         }
+
         List<RouteEdge> branches = route.edges().stream()
                 .filter(edge -> edge.fromNodeId().equals(routerId))
                 .toList();
-        long defaults = branches.stream().filter(edge -> edge.branchKind() == BranchKind.DEFAULT).count();
-        long conditions = branches.stream().filter(edge -> edge.branchKind() == BranchKind.CONDITION).count();
+        long defaults = branches.stream().filter(RouteEdge::defaultBranch).count();
+        long conditions = branches.stream().filter(edge -> edge.conditionExpressionId() != null).count();
         if (branches.size() < 2 || defaults != 1 || conditions < 1
                 || branches.size() != defaults + conditions) {
             add(errors, "WIR_CBR_BRANCH_SET", path + ".edges",
                     "CBR requires one explicit default and at least one conditional branch");
         }
 
-        java.util.Set<String> branchExpressions = new java.util.HashSet<>();
+        Set<String> usedExpressions = new HashSet<>();
         for (RouteEdge branch : branches) {
-            if (branch.branchKind() == BranchKind.CONDITION
-                    && !branchExpressions.add(branch.condition())) {
-                add(errors, "WIR_CBR_AMBIGUOUS_BRANCH", path + ".edges",
-                        "A CBR expression may be used by only one branch in this router");
+            String expressionId = branch.conditionExpressionId();
+            if (expressionId != null) {
+                if (!usedExpressions.add(expressionId)) {
+                    add(errors, "WIR_CBR_AMBIGUOUS_BRANCH", path + ".edges",
+                            "A condition expression may be used by only one branch in this router");
+                }
+                if (!expressionIds.contains(expressionId)) {
+                    add(errors, "WIR_CONDITION_EXPRESSION_UNKNOWN", path + ".edges",
+                            "Conditional branch references an unknown expression id: " + expressionId);
+                }
             }
         }
 
-        Map<String, Long> outgoing = route.edges().stream().collect(Collectors.groupingBy(
-                RouteEdge::fromNodeId, Collectors.counting()));
+        Map<String, Long> outgoing = new HashMap<>();
+        route.edges().forEach(edge -> outgoing.merge(edge.fromNodeId(), 1L, Long::sum));
         Map<String, RouteNode> nodes = new HashMap<>();
         route.nodes().forEach(node -> nodes.putIfAbsent(node.nodeId(), node));
         for (RouteEdge branch : branches) {
             RouteNode target = nodes.get(branch.toNodeId());
-            if (target == null || !"wayang.send".equals(target.patternId())
+            if (target == null || !SEND_PATTERN.equals(target.patternId())
                     || !target.properties().isEmpty() || target.targetEndpointId() == null
                     || outgoing.containsKey(branch.toNodeId())) {
                 add(errors, "WIR_CBR_BRANCH_TARGET", path + ".edges",
@@ -87,6 +92,10 @@ final class CbrContractValidator {
         if (route.edges().stream().anyMatch(edge -> !edge.fromNodeId().equals(routerId))) {
             add(errors, "WIR_CBR_GRAPH_SHAPE", path + ".edges",
                     "The initial CBR subset does not support nested routers or post-branch joins");
+        }
+        if (route.nodes().size() != branches.size() + 1) {
+            add(errors, "WIR_CBR_GRAPH_SHAPE", path + ".nodes",
+                    "The initial CBR route may contain only the router and its terminal branch nodes");
         }
     }
 
