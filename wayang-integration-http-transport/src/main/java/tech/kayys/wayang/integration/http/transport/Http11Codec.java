@@ -13,6 +13,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import tech.kayys.wayang.integration.ir.HttpMethod;
+import tech.kayys.wayang.integration.ir.HttpEndpointConfiguration;
 
 /**
  * Single-exchange HTTP/1.1 codec. It always sends Connection: close, rejects redirects and
@@ -25,6 +26,14 @@ public final class Http11Codec {
     private static final int MAX_HEADER_BYTES = 65_536;
     private static final int MAX_HEADER_COUNT = 100;
     private static final int MAX_CHUNK_LINE_BYTES = 1_024;
+
+    public Http11Response execute(PinnedConnection connection, HttpEndpointConfiguration configuration,
+                                  Map<String, String> headers, byte[] body) throws IOException {
+        if (configuration == null) throw new NullPointerException("configuration");
+        String target = "/" + configuration.relativePath();
+        Http11Request request = new Http11Request(configuration.method(), target, headers, body);
+        return execute(connection, request, configuration.maxRequestBytes(), configuration.maxResponseBytes());
+    }
 
     public Http11Response execute(PinnedConnection connection, Http11Request request,
                                   long maxRequestBytes, long maxResponseBytes) throws IOException {
