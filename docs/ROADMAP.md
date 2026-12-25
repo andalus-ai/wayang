@@ -1399,3 +1399,15 @@ This is in-process lifecycle hardening only. It does not add durable deployment 
 - Keep the SPI engine-neutral; no idempotency key or Camel type was added to the public contract.
 
 **Limitations:** the registry is in-memory and is lost on process restart. This does not coordinate runtime replicas, establish caller identity, or authorize tenant access. Durable deployment records and an authenticated tenant-aware invocation boundary remain open. Maven and GitHub Actions have not been run; no passing result is claimed.
+
+
+### Apache Camel integration — HTTP/1.1 transport hardening — 2026-12-25
+
+**Status: implementation and focused regression tests authored; Maven execution and CI verification pending. HTTP remains isolated from Camel.**
+
+- Ensure the codec owns and closes `PinnedConnection` for validation failures as well as successful/failed network exchanges, including request-size rejection before the first write.
+- Generate `Host` from the approved DNS hostname and actual pinned destination port so non-default ports are preserved.
+- Tighten Content-Length parsing to decimal digits only; reject chunk extensions and all chunk trailers until a separately reviewed trailer contract exists.
+- Keep ambiguous framing, unsupported transfer codings, redirects, close-delimited bodies, and malformed line/header data fail-closed.
+- Add regression tests for connection cleanup, full Host authority, signed Content-Length rejection, and trailer rejection.
+- Maven tests and GitHub Actions have not been run; no passing result is claimed. The write-timeout limitation remains open.
