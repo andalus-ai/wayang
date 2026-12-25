@@ -159,32 +159,12 @@ public final class Http11Codec {
             try { size = Long.parseLong(sizeText, 16); }
             catch (NumberFormatException exception) { throw new Http11ProtocolException("invalid chunk size", exception); }
             if (size == 0) {
-                int trailerBytes = 0;
-                int trailerCount = 0;
-                while (true) {
-                    String trailer = readLine(input, MAX_HEADER_LINE_BYTES);
-                    if (trailer == null) throw new EOFException("unexpected EOF in chunk trailers");
-                    trailerBytes += trailer.length() + 2;
-                    if (trailerBytes > MAX_HEADER_BYTES) throw new Http11ProtocolException("chunk trailers exceed limit");
-                    if (trailer.isEmpty()) return body.toByteArray();
-                    if (++trailerCount > MAX_HEADER_COUNT || trailer.charAt(0) == ' ' || trailer.charAt(0) == '\t') {
-                        throw new Http11ProtocolException("too many or folded chunk trailers");
-                    }
-                    int colon = trailer.indexOf(':');
-                    if (colon <= 0) throw new Http11ProtocolException("malformed chunk trailer");
-                    String name = trailer.substring(0, colon);
-                    if (!name.matches("[!#$%&'*+.^_`|~0-9A-Za-z-]+")) {
-                        throw new Http11ProtocolException("invalid chunk trailer name");
-                    }
-                    String lowerName = name.toLowerCase(Locale.ROOT);
-                    if (Set.of("content-length", "transfer-encoding", "host", "trailer").contains(lowerName)) {
-                        throw new Http11ProtocolException("forbidden framing field in chunk trailer");
-                    }
-                    String value = trailer.substring(colon + 1);
-                    if (value.chars().anyMatch(ch -> ch < 0x20 && ch != '\t' || ch == 0x7f)) {
-                        throw new Http11ProtocolException("invalid chunk trailer value");
-                    }
+                String trailer = readLine(input, MAX_HEADER_LINE_BYTES);
+                if (trailer == null) throw new EOFException("unexpected EOF after terminal chunk");
+                if (!trailer.isEmpty()) {
+                    throw new Http11ProtocolException("chunk trailers are not supported");
                 }
+                return body.toByteArray();
             }
             if (size > maximum - body.size()) throw new Http11ProtocolException("response exceeds configured limit");
             body.write(readExactly(input, size));
