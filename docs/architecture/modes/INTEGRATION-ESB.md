@@ -202,7 +202,7 @@ HTTP/HTTPS is not enabled by the current Camel adapter. The required typed endpo
 
 ## 13. Content-based routing admission gate
 
-Schema v1/v2 retain their legacy optional edge-condition string. Schema v3 adds a typed expression registry and explicit edge branch kinds; legacy conditions are not reinterpreted. The accepted contract is specified in [ADR: Governed condition contract for content-based routing](../decisions/ADR-CONTENT-BASED-ROUTING-CONDITION-CONTRACT.md).
+Schema v1/v2 retain their legacy optional edge-condition string. Schema v3 adds the typed `conditionExpressions` registry and explicit `conditionExpressionId` / `defaultBranch` edge fields; legacy conditions are not reinterpreted. The accepted contract is specified in [ADR: Governed condition contract for content-based routing](../decisions/ADR-CONTENT-BASED-ROUTING-CONDITION-CONTRACT.md).
 
 The IR validator constrains the initial CBR shape to one router, one explicit default, one or more HEADER_EQUALS branches, and terminal wayang.send targets. This is an IR/schema/validation capability only. The Camel adapter still rejects CBR until the exchange-level predicate implementation and runtime branch/fallback tests are complete.
 

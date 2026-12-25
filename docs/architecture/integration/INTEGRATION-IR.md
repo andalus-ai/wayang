@@ -23,11 +23,11 @@ The serializer is deliberately dependency-free and is not a general JSON parser.
 
 ## Schema v3 — governed content-based routing condition contract
 
-Schema v3 adds a top-level typed expression registry and an explicit `branchKind` on every route edge. The initial closed condition kind is `HEADER_EQUALS`, with a validated header token and an exact string expected value. Semantic validation constrains the first CBR graph to one router, one explicit default branch, one or more distinct conditional branches, and direct terminal `wayang.send` targets.
+Schema v3 adds a top-level `conditionExpressions` registry and explicit `conditionExpressionId` / `defaultBranch` fields on route edges. The initial closed condition kind is `HEADER_EQUALS`, with a validated header token and an exact string expected value. Semantic validation constrains the first CBR graph to one router, one explicit default branch, one or more distinct conditional branches, and direct terminal `wayang.send` targets.
 
 Header lookup is case-insensitive. Equality is exact string equality; missing or non-string values do not match. No numeric, boolean, locale, regex, or expression-language coercion is permitted. See [ADR: Governed condition contract for content-based routing](../decisions/ADR-CONTENT-BASED-ROUTING-CONDITION-CONTRACT.md).
 
-Schema v1/v2 documents retain their legacy nullable condition field and are not reinterpreted. The canonical serializer emits expression definitions and `branchKind` only for v3. The Camel adapter does not advertise or execute CBR until exchange-level predicate mapping and runtime branch/fallback tests are complete.
+Schema v1/v2 documents retain their legacy nullable condition field and are not reinterpreted. The canonical serializer emits `conditionExpressions`, `conditionExpressionId`, and `defaultBranch` only for v3. The Camel adapter does not advertise or execute CBR until exchange-level predicate mapping and runtime branch/fallback tests are complete.
 The serializer is deliberately dependency-free and is not a general JSON parser. Schema v1 and v2 have separate canonicalization behavior; v1 bytes remain frozen. Unsupported schema versions fail closed. Every future schema version must define its own canonicalization contract and test vectors.
 
 ## Security and compatibility
