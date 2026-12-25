@@ -167,7 +167,7 @@ public final class Http11Codec {
                     trailerBytes += trailer.length() + 2;
                     if (trailerBytes > MAX_HEADER_BYTES) throw new Http11ProtocolException("chunk trailers exceed limit");
                     if (trailer.isEmpty()) return body.toByteArray();
-                    if (++trailerCount > MAX_HEADER_COUNT || trailer.charAt(0) == ' ' || trailer.charAt(0) == '\\t') {
+                    if (++trailerCount > MAX_HEADER_COUNT || trailer.charAt(0) == ' ' || trailer.charAt(0) == '\t') {
                         throw new Http11ProtocolException("too many or folded chunk trailers");
                     }
                     int colon = trailer.indexOf(':');
@@ -181,7 +181,7 @@ public final class Http11Codec {
                         throw new Http11ProtocolException("forbidden framing field in chunk trailer");
                     }
                     String value = trailer.substring(colon + 1);
-                    if (value.chars().anyMatch(ch -> ch < 0x20 && ch != '\\t' || ch == 0x7f)) {
+                    if (value.chars().anyMatch(ch -> ch < 0x20 && ch != '\t' || ch == 0x7f)) {
                         throw new Http11ProtocolException("invalid chunk trailer value");
                     }
                 }
