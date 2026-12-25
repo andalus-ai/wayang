@@ -64,3 +64,12 @@ the repository-root AGENTS.md and [UI workspace guide](../README.md) as well.
   states, semantics, and light/dark theme behavior where relevant.
 - Report exact commands and results. Do not claim verification if Flutter
   tooling or required dependencies are unavailable.
+
+
+### Release signature trust
+
+- Verify `X-Wayang-Release-Signature-Ed25519` using the backend's exact signed statement: `wayang-release-v1:<lowercase SHA-256 hex of ZIP bytes>`.
+- Resolve `X-Wayang-Release-Key-Id` only against independently configured trusted X.509 Ed25519 public keys. Never trust key material returned alongside an archive.
+- Reject malformed signatures, unknown key IDs and invalid signatures before opening the save dialog. Keep unsigned compatibility explicit and visibly unverified; `WAYANG_REQUIRE_RELEASE_SIGNATURE=true` must fail closed.
+- Keep archive digest validation and publisher signature validation separate. A matching digest alone is not publisher authentication.
+- Update `pubspec.lock` whenever cryptographic dependencies change; add positive, tamper, unknown-key, malformed and unsigned tests.

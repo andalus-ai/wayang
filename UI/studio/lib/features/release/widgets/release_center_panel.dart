@@ -26,6 +26,7 @@ class ReleaseCenterPanel extends StatelessWidget {
     required this.error,
     this.failure,
     this.downloadError,
+    this.downloadSecurityNotice,
     required this.baseUrl,
   });
 
@@ -46,6 +47,8 @@ class ReleaseCenterPanel extends StatelessWidget {
   final String? error;
   /// Archive generation/save failure; deliberately separate from preview errors.
   final String? downloadError;
+  /// Integrity/signature status for the last generated archive.
+  final String? downloadSecurityNotice;
   final String baseUrl;
 
   @override
@@ -442,6 +445,11 @@ class ReleaseCenterPanel extends StatelessWidget {
               const SizedBox(height: 10),
               _inlineMessage(context, downloadError!, Icons.error_outline,
                   colors.error),
+            ],
+            if (downloadSecurityNotice != null) ...[
+              const SizedBox(height: 10),
+              _inlineMessage(context, downloadSecurityNotice!,
+                  Icons.verified_user_outlined, colors.secondary),
             ],
             const SizedBox(height: 12),
             Text('Automated download',
