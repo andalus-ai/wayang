@@ -114,3 +114,12 @@ This behavior makes retries within one live runtime instance safe when a caller 
 ## Governed HTTP transport status
 
 The typed HTTP endpoint contract and egress-policy SPI are engine-neutral. The `wayang-integration-http-transport` module provides pinned TCP/TLS plus a narrow single-exchange HTTP/1.1 codec. The codec uses a fixed request-header allowlist, body/header limits, Content-Length/chunked response framing, redirect denial, and one-request-per-connection cleanup. It is not wired into the Camel adapter. Blocking socket writes do not yet have a native write timeout. Maven and CI verification remain pending.
+
+
+## Tenant trust boundary and Camel invocation isolation
+
+The Camel adapter intentionally exposes lifecycle operations only through the engine-neutral `IntegrationRuntime` SPI. Its `CamelContext` remains private; the package-scoped accessor exists only for adapter tests and is not a public API. Public runtime signatures must not expose Camel classes, producer handles, endpoint URIs, or a generic message-send operation. Generated `direct:` endpoints are internal routing addresses, not tenant authorization tokens.
+
+**Important trust boundary:** `IntegrationArtifact.tenantId` is part of the artifact metadata and is currently accepted as supplied by the trusted deployment caller. It is not an authenticated principal, and the adapter does not independently establish that the caller is entitled to deploy for that tenant. Hash-derived endpoint names and separate tenant route namespaces provide collision separation, not authorization. The adapter also does not expose a public invocation method.
+
+The authenticated control-plane/service boundary must derive tenant identity from a server-established security context and bind it to the artifact before calling `deploy`. Any future invocation API must resolve the deployment under that same authenticated tenant context; it must not accept a tenant ID or endpoint URI from an untrusted caller as proof of access. Do not add such an API until the trusted identity source and its propagation contract are defined. The current tests verify tenant route separation and guard against public CamelContext/invocation-handle exposure; they do not prove caller authentication or tenant authorization.

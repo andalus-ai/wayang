@@ -1421,3 +1421,16 @@ This is in-process lifecycle hardening only. It does not add durable deployment 
 - Keep ambiguous framing, unsupported transfer codings, redirects, close-delimited bodies, and malformed line/header data fail-closed.
 - Add regression tests for connection cleanup, full Host authority, signed Content-Length rejection, and trailer rejection.
 - Maven tests and GitHub Actions have not been run; no passing result is claimed. The write-timeout limitation remains open.
+
+
+### Apache Camel integration — tenant trust boundary and invocation isolation — 2026-12-25
+
+**Status: public API boundary regression test and security contract documented; no authentication or tenant authorization implementation is claimed.**
+
+- Confirmed the Camel runtime exposes lifecycle operations through the engine-neutral `IntegrationRuntime` SPI; the CamelContext remains private and its test accessor is package-scoped.
+- Added a regression test that rejects a public CamelContext accessor and checks that public runtime method signatures do not expose Camel types.
+- Documented that generated `direct:` endpoint URIs are internal routing addresses, not credentials or authorization tokens.
+- Explicitly documented that `IntegrationArtifact.tenantId` is trusted caller metadata, not authenticated identity. The adapter currently does not authenticate deploy callers or independently authorize tenant claims.
+- Required future deployment/invocation services to derive tenant identity from a server-established authenticated context. No caller-supplied tenant ID, deployment ID, or endpoint URI may serve as the authorization decision.
+
+**Remaining gap:** authenticated tenant identity propagation and authorization belong at the trusted control-plane/service boundary. Do not add a generic message-send API or claim tenant authorization until that identity source is defined and tested. Maven/CI verification pending; no passing result claimed.
