@@ -64,7 +64,7 @@ class ReleaseSignatureVerifier {
     }
     return ReleaseSignatureVerifier(
       trustedPublicKeys: keys,
-      requireSignature: required,
+      requireSignature: signatureRequired,
     );
   }
 
