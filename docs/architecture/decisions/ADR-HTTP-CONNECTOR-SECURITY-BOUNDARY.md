@@ -1,6 +1,6 @@
 # ADR: Governed HTTP connector security boundary
 
-- **Status:** Proposed contract; implementation not started
+- **Status:** Security contract accepted; typed IR, egress SPI, pinned TCP/TLS foundation, HTTP/1.1 codec, and bounded write policy implemented in isolated modules. Connector remains disabled and unverified for production.
 - **Date:** 2026-12-25
 - **Scope:** Wayang Integration IR and the isolated Camel Core adapter
 
@@ -14,12 +14,12 @@ HTTP/HTTPS may be admitted only through a typed, engine-neutral endpoint contrac
 
 ### Canonical endpoint contract
 
-The Integration IR must model a logical HTTP endpoint, not an arbitrary URL. The eventual typed configuration must include:
+The Integration IR must model a logical HTTP endpoint, not an arbitrary URL. The typed configuration currently includes:
 
 - A required destination policy ID resolving to an administrator-managed egress policy. It is not a hostname or URL.
 - HTTP method from a closed enum; no arbitrary method token.
 - Relative path template only. Reject absolute URLs, scheme-relative paths, authority/user-info sections, fragments, CR/LF, and traversal segments. Represent query parameters as typed entries, not concatenated URI text.
-- Explicit connect and response/read timeouts with bounded positive ranges and conservative defaults.
+- Explicit connect and response/read timeouts with bounded positive ranges. The isolated transport also has a separately injected bounded write policy; it is not conflated with read timeout.
 - Maximum request/response payload size with a hard runtime ceiling.
 - Redirect policy defaulting to **deny**. Future support must be bounded and revalidate every target against the same policy.
 - Narrow header policy. Host, Content-Length, Connection, hop-by-hop, proxy, and runtime-controlled authentication headers cannot be overridden.
@@ -77,6 +77,15 @@ Tests must not depend on public internet services or live cloud metadata endpoin
 - Existing Wayang EIP execution remains unchanged until semantic parity is demonstrated.
 - Camel Quarkus remains excluded until official compatibility with Quarkus 4.0.2 is verified.
 
+## Transport write deadline and cancellation
+
+- Blocking request writes and flushes run on Java 21 virtual threads, behind a fair per-codec semaphore with a finite concurrency limit.
+- The write deadline uses a monotonic clock and includes waiting for writer admission as well as the complete header/body write and flush.
+- On deadline expiry or caller interruption, the codec closes the owning pinned connection before returning and interrupts the writer task. A partially written request is never retried.
+- A writer permit is released by the writer task only after that task exits. If socket close fails to unblock a provider-specific TLS/socket write, the task retains its permit; bounded admission then fails closed instead of spawning unlimited threads.
+- The default policy is 30 seconds and 64 concurrent writes per codec instance. Runtime owners should share codec instances and tune the policy to deployment concurrency budgets. This is a transport default, not an endpoint-level override.
+- Read timeout remains the socket SO_TIMEOUT configured by the pinned connector. It is a per-blocking-read timeout, not a total response deadline.
+
 ## Verification status
 
-Design contract only. No HTTP endpoint model, egress-policy implementation, secret resolver, Camel HTTP dependency, or HTTP connector test has been implemented or executed.
+The engine-neutral HTTP endpoint model, egress-policy SPI, numeric pinned TCP/TLS connector, bounded HTTP/1.1 codec, and bounded write policy are implemented in isolated modules. Deterministic unit tests are authored, including a stalled-output cancellation test. Maven execution, real socket/TLS integration tests, and GitHub Actions verification are still required. No secret resolver, Camel HTTP dependency, or Camel HTTP route is enabled. The existing Camel adapter remains direct-only; no production readiness or migration parity is claimed.
