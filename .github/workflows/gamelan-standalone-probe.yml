@@ -1,0 +1,47 @@
+# Exploratory, never required: does Gamelan's standalone runtime keep a waiting run across kill -9 with only a directory as infrastructure?
+# The answer decides the `standalone` deployment profile (docs/architecture/DEPLOYMENT-MODES.md). Separate from ci.yml so it cannot turn main red.
+name: gamelan-standalone-probe
+on:
+  workflow_dispatch:
+    inputs:
+      gamelan_ref:
+        description: Branch, tag or SHA of andalus-ai/gamelan to probe (empty = its default branch)
+        required: false
+        default: ""
+  pull_request:
+    paths:
+      - ".github/workflows/gamelan-standalone-probe.yml"
+      - ".github/scripts/probe-gamelan-standalone.sh"
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    # Offered on purpose: the first probe run showed the standalone runtime tries to reach Redis on start. The script reports whether it starts
+    # with and without one; this job has one so the restart question can still be answered.
+    services:
+      redis:
+        image: redis:7
+        ports: ["6379:6379"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+      - name: Gamelan
+        uses: actions/checkout@v4
+        with:
+          repository: andalus-ai/gamelan
+          ref: ${{ inputs.gamelan_ref }}
+          path: deps/gamelan
+      - name: Build the standalone runtime
+        # Gamelan main's runtime-core tests did not compile when this was written (RuntimeCapabilitiesResourceUnitTest), so build everything
+        # else with tests compiled (the engine needs spi's test jar), then runtime-core and standalone without compiling tests.
+        run: |
+          mvn -B -q -f deps/gamelan/pom.xml install -DskipTests -fae -pl runtime/gamelan-runtime-standalone -am || true
+          mvn -B -q -f deps/gamelan/pom.xml install -Dmaven.test.skip=true -pl runtime/gamelan-runtime-core,runtime/gamelan-runtime-standalone
+      - name: Probe
+        run: .github/scripts/probe-gamelan-standalone.sh deps/gamelan/runtime/gamelan-runtime-standalone/target/quarkus-app

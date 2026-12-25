@@ -1,0 +1,225 @@
+> **Status:** This document records the current form-based implementation and its preservation/compatibility requirements. The target product experience is defined in [Agent Builder UX Evolution](agent-builder-ux-evolution.md), which introduces Basic, Visual and Pro workspaces. This file remains the source for existing form behavior until those experiences are implemented.
+
+# Agent Builder workspace
+
+The Agent Builder form is a progressive-disclosure editor over the agent JSON
+document. The JSON document remains the source of truth; form edits preserve
+unknown keys and the server remains authoritative for validation and publishing.
+
+## First-run editing order
+
+1. **Basics** — model and agent name.
+2. **Persona** — role, tone, reply language and explicit boundaries.
+3. **Instructions** — system prompt and input template, with a preview of the
+   composed persona and prompt.
+4. **Skills and tools** — published skill references, connector tools and
+   human-approval requirements.
+
+## Advanced controls
+
+Runtime limits are grouped under a collapsed **Runtime limits** section. This
+keeps max steps and timeout seconds discoverable without making first-time
+configuration feel like a checklist of infrastructure parameters. Omitting
+these values leaves server defaults in effect; the Studio does not invent or
+display an assumed default value.
+
+Guardrails remain visible as a separate section because they affect the agent's
+output behavior and should not be hidden among execution tuning. The helper
+copy must continue to distinguish output filtering from prompt/tool-call
+filtering. Tool configuration remains explicit JSON until typed configuration
+editors are backed by authoritative schemas.
+
+## Contract and ownership rules
+
+- Do not introduce new JSON fields or translate existing fields into a new
+  client-side model without a corresponding server contract.
+- Keep unknown document and nested option keys when editing known fields.
+- Do not infer model capabilities, connector availability, or runtime defaults.
+- Keep secrets out of tool configuration; reference the supported secret
+  placeholders instead.
+- Validation, authorization, publish eligibility and execution semantics remain
+  server-owned. The form's hints are early feedback only.
+- Keep the JSON view available for advanced and forward-compatible editing.
+
+## UX quality gates
+
+- A new user can identify the minimum fields without opening advanced controls.
+- Existing documents with explicit runtime limits show the stored values after
+  expanding the section.
+- Editing persona, guardrails, skills or tools does not remove unrelated keys.
+- The editor remains usable at compact widths; paired numeric fields may wrap
+  naturally with the available width.
+
+## Section hierarchy
+
+The guided Agent form now groups its existing controls into four navigable
+sections: **Behavior**, **Capabilities**, **Guardrails** and **Runtime**. Each
+section has a concise purpose statement and contains the corresponding existing
+fields. Navigation changes only the visible section; all sections continue to
+edit the same canonical JSON text controller. Skills retain their distinct
+editor and do not show agent-only sections. Keep section copy concise and
+describe the actual fields beneath it; do not imply that memory or policy
+capabilities are configurable here unless their authoritative editor is
+present.
+
+## Tool configuration disclosure
+
+Each tool keeps its name, connector type, description and human-approval
+requirement visible in the main editor. Connector-specific JSON is placed in a
+collapsed **Advanced configuration** section within that tool card. Expanding
+it reveals the existing JSON editor; this is a presentation change only.
+
+Do not remove or rename configuration keys, infer connector schemas, or
+replace this editor with guessed per-connector fields. Typed configuration
+forms should be introduced only when the connector publishes an authoritative
+schema that Studio can consume. Secrets continue to use supported references,
+never literal credentials.
+
+## Skill selection
+
+When the published-skill loader is available, selected skill IDs render as
+removable chips and the published catalog is offered as addable chips. A
+selected ID absent from a successfully loaded catalog is marked unavailable;
+it is not silently deleted or rewritten. If catalog loading fails, existing
+references remain visible without being mislabeled as unavailable. The loader
+currently supplies IDs only, so Studio must not invent descriptions, version
+metadata, connector requirements or publication state beyond that contract.
+
+If no catalog loader is provided, selected IDs remain removable and users can
+still edit the canonical ID list. The `skills` array remains the source of
+truth and all unrelated document keys must survive edits.
+
+## Knowledge retrieval tools
+
+Agent Builder's `rag-search` tool has a guided configuration panel for the
+knowledge-base name, retrieval method and top-K passage count. The editor
+preserves other connector configuration keys, including additional retrieval
+options. BM25 is the default keyword method; vector and hybrid methods require
+an embedder to have been configured consistently when documents were ingested.
+
+The panel explicitly describes retrieval as searching already-ingested
+documents. It does not imply that files can be uploaded or ingested from the
+agent tool. Ingestion remains a separate workflow operation using
+`rag-ingest` (or the documented file-storage flow). The server remains
+authoritative for validation and runtime availability.
+
+ 
+## Skill requirement picker
+
+The Skill editor renders `requires` connector types as removable chips and offers
+additional types from the same server-provided connector catalog used by tool
+authoring. Existing requirement object metadata is preserved when adding or
+removing a type. A requirement absent from the currently loaded catalog is
+retained and visibly marked rather than silently deleted.
+
+These requirements are prerequisites, not grants: they do not add a tool, select
+a connection, or authorize an operation. Agent authors must explicitly bind
+matching tools, and server-side validation remains authoritative. If the catalog
+cannot be loaded, existing requirements remain intact and JSON editing remains
+available.
+## MCP client tool configuration
+
+The Agent Builder has a guided editor for the documented `mcp` connector fields:
+the remote Streamable HTTP endpoint, operation (`callTool` or `listTools`),
+remote tool name for calls, and whether MCP tool errors fail the agent step.
+The default operation is `callTool`; the default error behavior is fail-fast.
+The editor omits default-valued keys and preserves unrelated configuration.
+
+This is authoring assistance, not a connection manager or health check. Saving
+an endpoint does not prove that the remote server is reachable, that credentials
+are valid, or that the caller is authorized. Credentials, custom headers,
+timeouts, response limits and output mappings remain in Advanced configuration.
+Use supported `${secret:NAME}` references for credential values; never store
+literal tokens in an agent definition. Runtime URL/egress protections and
+server-side validation remain authoritative. `listTools` discovers remote
+tool metadata at execution time; it does not automatically grant every
+discovered tool to the agent.
+
+
+## Skill compatibility analyzer
+
+When the published-skill metadata loader is available, Agent Builder compares each
+selected Skill's connector prerequisites with the connector types configured on
+the Agent. The analyzer reads the immutable latest published Skill version (not
+an unpublished draft), reports configured and missing types, and marks unavailable
+metadata as unknown rather than treating it as satisfied.
+
+This is an early authoring hint only. A configured tool type does not prove that
+a remote service is reachable, credentials are valid, or the caller is authorized.
+The analyzer never adds tools, edits Skill references, or grants permissions.
+Server validation remains authoritative before publishing.
+
+## Saved MCP server selection in Agent Builder
+
+When the Studio host can load the tenant's saved MCP server catalog, an MCP tool
+can select a registered Wayang endpoint instead of requiring authors to copy its
+URL. The selection fills only the endpoint URL. The remote tool name remains an
+explicit choice, and headers, secret references, timeout, argument mappings and
+other advanced settings are preserved. If the catalog is empty or unavailable,
+manual endpoint entry remains available.
+
+A saved endpoint is configuration metadata, not a connection test. Selecting it
+does not establish credentials, grant permissions, or prove that the endpoint is
+reachable. Server-side URL safeguards, authentication and publish validation
+remain authoritative.
+
+## MCP remote-tool selection in Agent Builder
+
+For a saved Wayang MCP server, the Agent Builder offers its imported tools/list
+catalog as a remote-operation picker. Selecting an operation writes its exact
+remote tool name into the existing `config.tool` field. The picker shows the
+imported description, declared argument names and available read-only or
+destructive annotations. If the endpoint is not a saved Wayang server, its
+catalog is empty/unavailable, or the current name is not in the catalog, manual
+tool-name entry remains available.
+
+The displayed arguments are a discovery aid; this UI does not yet generate
+argument mappings or invoke the operation. MCP annotations are untrusted hints,
+not authorization or a safety guarantee. Runtime validation, credentials,
+tenant permissions and server-side safeguards remain authoritative.
+
+
+For MCP agent tools, the imported remote JSON Schema can be explicitly copied to `config.parameters` with **Use remote input schema**. This schema is the model-facing argument contract: the model receives the declared inputs and Wayang validates the generated argument object before invoking the MCP connector. The action is explicit because it replaces any existing `config.parameters`; it does not alter the remote server schema, credentials or permissions. Authors can still edit the model-facing schema in Advanced configuration.
+
+
+For MCP agent tools, the imported remote JSON Schema can be explicitly copied to `config.parameters` with **Use remote input schema**. This schema is the model-facing argument contract: the model receives the declared inputs and Wayang validates the generated argument object before invoking the MCP connector. The action is explicit because it replaces any existing `config.parameters`; it does not alter the remote server schema, credentials or permissions. Authors can still edit the model-facing schema in Advanced configuration.
+
+
+## Guided editor section navigation
+
+The Agent form presents four focused sections rather than one uninterrupted
+long form:
+
+- **Behavior** — model, name, persona, instructions and composed-prompt preview.
+- **Capabilities** — published skills, skill compatibility hints and tools.
+- **Guardrails** — output redaction, blocked terms and output length limits.
+- **Runtime** — optional execution limits.
+
+Section navigation is presentation state only. It does not create separate
+documents or controllers. Edits continue to flow through the shared JSON text
+controller, preserving unrelated and unknown fields. The skill editor remains
+a separate experience.
+
+There is intentionally no guided **Knowledge & Memory** section yet. Existing
+memory-related JSON is preserved, but a typed editor must wait for authoritative
+runtime/schema contracts. Use Pro JSON for advanced fields until that editor is
+available. Do not infer that an existing RAG tool automatically configures
+memory.
+
+
+## Agent Blueprint visual projection
+
+The Visual agent workspace is an interactive spatial projection over the
+canonical agent JSON. Keep its projection model, canvas interaction and
+inspector in separate files under `lib/agent_blueprint/`; do not grow
+`definitions_screen.dart` or `agent_builder.dart` into a canvas
+controller or god file.
+
+Only project fields with an inspected, explicit contract. Unknown JSON must
+remain untouched; never infer knowledge, memory, policy, authorization or
+semantic relationship data from arbitrary keys. Layout-only interactions must
+not mutate runtime configuration. Do not draw execution edges unless a
+versioned contract defines their meaning. Every drag interaction needs a
+keyboard-accessible alternative before the Visual workspace is considered
+production-ready. The current inspector exposes directional move buttons and
+blocks are keyboard-focusable; dedicated keyboard shortcuts remain future work.

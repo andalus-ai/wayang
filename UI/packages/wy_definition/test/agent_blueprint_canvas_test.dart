@@ -1,0 +1,85 @@
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter/material.dart';
+import 'package:wy_definition/agent_blueprint/agent_blueprint_canvas.dart';
+import 'package:wy_definition/agent_blueprint/agent_blueprint_catalog_model.dart';
+
+void main() {
+  testWidgets('selects and repositions configured blocks without changing JSON', (tester) async {
+    final controller = TextEditingController(
+      text: jsonEncode({
+        'id': 'support',
+        'name': 'Support agent',
+        'model': 'provider/model',
+        'tools': [
+          {
+            'name': 'lookup',
+            'type': 'http',
+            'description': 'Find an order',
+            'needsApproval': true,
+            'config': {'apiKey': 'must-not-be-rendered'},
+          },
+        ],
+        'skills': ['refund-policy'],
+      }),
+    );
+    addTearDown(controller.dispose);
+    final original = controller.text;
+
+    await tester.view.setPhysicalSize(const Size(1400, 1000));
+    await tester.view.setDevicePixelRatio(1);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: SizedBox(
+          width: 1300,
+          height: 900,
+          child: AgentBlueprintCanvas(
+            controller: controller,
+            toolCatalog: Future.value(const [AgentBlueprintToolCatalogItem(type: 'http', label: 'HTTP request', description: 'Call an HTTP endpoint', category: 'Network', source: 'built-in')]),
+            skillCatalog: Future.value(const ['refund-policy', 'research']),
+            onAddTool: (_) {},
+            onRemoveTool: (_) {},
+            onUpdateTool: (_, __, ___, ____) {},
+            onUpdateToolConfig: (_, __) {},
+            onUpdateAgent: ({required name, required role, required tone, required language, required boundaries, required systemPrompt, required inputTemplate}) {},
+            onUpdateModel: (_) {},
+            onUpdateRuntime: ({required maxSteps, required timeoutSeconds}) {},
+            onUpdateGuardrails: ({required maxOutputChars, required redact, required blockedTerms}) {},
+
+            mcpServers: null,
+            onUpdateMcpConfig: (_, __) {},
+            onAddSkill: (_) {},
+            onRemoveSkill: (_) {},
+          ),
+        ),
+      ),
+    ));
+
+    expect(find.text('Agent Blueprint'), findsOneWidget);
+    expect(find.text('Support agent'), findsOneWidget);
+    expect(find.text('provider/model'), findsOneWidget);
+    expect(find.text('lookup'), findsOneWidget);
+    expect(find.text('refund-policy'), findsOneWidget);
+    expect(find.textContaining('must-not-be-rendered'), findsNothing);
+
+    await tester.tap(find.text('lookup'));
+    await tester.pumpAndSettle();
+    expect(find.text('http · Find an order · Human approval required'), findsOneWidget);
+
+    await tester.tap(find.text('provider/model'));
+    await tester.pumpAndSettle();
+    expect(find.text('Move block'), findsOneWidget);
+
+    await tester.drag(find.text('provider/model'), const Offset(30, 24));
+    await tester.pumpAndSettle();
+    expect(controller.text, original);
+
+    await tester.tap(find.byTooltip('Move right'));
+    await tester.pumpAndSettle();
+    expect(controller.text, original);
+  });
+}
