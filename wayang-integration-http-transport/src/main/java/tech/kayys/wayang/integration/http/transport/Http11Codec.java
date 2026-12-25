@@ -29,45 +29,53 @@ public final class Http11Codec {
 
     public Http11Response execute(PinnedConnection connection, HttpEndpointConfiguration configuration,
                                   Map<String, String> headers, byte[] body) throws IOException {
-        if (configuration == null) throw new NullPointerException("configuration");
-        String target = "/" + configuration.relativePath();
-        Http11Request request = new Http11Request(configuration.method(), target, headers, body);
-        return execute(connection, request, configuration.maxRequestBytes(), configuration.maxResponseBytes());
+        if (connection == null) throw new NullPointerException("connection");
+        try (connection) {
+            if (configuration == null) throw new NullPointerException("configuration");
+            String target = "/" + configuration.relativePath();
+            Http11Request request = new Http11Request(configuration.method(), target, headers, body);
+            return executeOpenConnection(connection, request, configuration.maxRequestBytes(), configuration.maxResponseBytes());
+        }
     }
 
     public Http11Response execute(PinnedConnection connection, Http11Request request,
                                   long maxRequestBytes, long maxResponseBytes) throws IOException {
-        if (connection == null || request == null) throw new NullPointerException("connection and request are required");
+        if (connection == null) throw new NullPointerException("connection");
+        try (connection) {
+            return executeOpenConnection(connection, request, maxRequestBytes, maxResponseBytes);
+        }
+    }
+
+    private static Http11Response executeOpenConnection(PinnedConnection connection, Http11Request request,
+                                                         long maxRequestBytes, long maxResponseBytes) throws IOException {
+        if (request == null) throw new NullPointerException("request");
         requireLimit(maxRequestBytes, "maxRequestBytes");
         requireLimit(maxResponseBytes, "maxResponseBytes");
         byte[] body = request.body();
         if (body.length > maxRequestBytes) throw new Http11ProtocolException("request body exceeds configured limit");
-        try (connection) {
-            OutputStream output = connection.socket().getOutputStream();
-            InputStream input = connection.socket().getInputStream();
-            writeRequest(output, connection.hostname(), request, body);
-            output.flush();
-            Http11Response response = readResponse(input, request.method(), maxResponseBytes);
-            if (response.statusCode() >= 300 && response.statusCode() < 400) {
-                throw new Http11ProtocolException("redirect responses are denied");
-            }
-            return response;
+        OutputStream output = connection.socket().getOutputStream();
+        InputStream input = connection.socket().getInputStream();
+        writeRequest(output, connection.hostname(), connection.remoteAddress().getPort(), request, body);
+        output.flush();
+        Http11Response response = readResponse(input, request.method(), maxResponseBytes);
+        if (response.statusCode() >= 300 && response.statusCode() < 400) {
+            throw new Http11ProtocolException("redirect responses are denied");
         }
+        return response;
     }
 
-    private static void writeRequest(OutputStream output, String hostname, Http11Request request, byte[] body)
+    private static void writeRequest(OutputStream output, String hostname, int port, Http11Request request, byte[] body)
             throws IOException {
         StringBuilder wire = new StringBuilder()
-                .append(request.method().name()).append(' ').append(request.originFormTarget()).append(" HTTP/1.1\r\n")
-                .append("Host: ").append(hostname).append("\r\n")
-                .append("Connection: close\r\n")
-                .append("Content-Length: ").append(body.length).append("\r\n");
-        request.headers().forEach((name, value) -> wire.append(name).append(": ").append(value).append("\r\n"));
-        wire.append("\r\n");
+                .append(request.method().name()).append(' ').append(request.originFormTarget()).append(" HTTP/1.1\\r\\n")
+                .append("Host: ").append(hostname).append(':').append(port).append("\\r\\n")
+                .append("Connection: close\\r\\n")
+                .append("Content-Length: ").append(body.length).append("\\r\\n");
+        request.headers().forEach((name, value) -> wire.append(name).append(": ").append(value).append("\\r\\n"));
+        wire.append("\\r\\n");
         output.write(wire.toString().getBytes(StandardCharsets.US_ASCII));
         output.write(body);
     }
-
     private static Http11Response readResponse(InputStream input, HttpMethod method, long maxBody) throws IOException {
         String status = readLine(input, MAX_STATUS_LINE_BYTES);
         if (status == null || !status.matches("HTTP/1\\.[01] [1-5][0-9]{2}(?: [\\x20-\\x7e]*)?")) {
