@@ -1328,8 +1328,8 @@ This is in-process lifecycle hardening only. It does not add durable deployment 
 
 **Status: IR model, schema-v3 resource, canonical serializer support, semantic validation, and focused tests authored; Maven execution and CI verification pending. No CBR runtime capability is enabled.**
 
-- Added typed HEADER_EQUALS expression definitions with stable IDs and explicit NORMAL / CONDITION / DEFAULT edge kinds.
-- Added schema v3 and canonical serialization for expressions and branch kinds; v1/v2 canonical shapes remain unchanged.
+- Added typed HEADER_EQUALS condition expressions with stable IDs and explicit expression-reference / default-branch edge fields.
+- Added schema v3 and canonical serialization for `conditionExpressions`, `conditionExpressionId`, and `defaultBranch`; v1/v2 canonical shapes remain unchanged.
 - Added semantic validation for unique expression IDs, resolved condition references, one router, one explicit default, conditional branches, and terminal wayang.send targets.
 - Accepted the engine-neutral contract ADR. User-controlled strings remain inert data; no Camel Simple, scripting, OGNL, or arbitrary predicate compilation is allowed.
 - Existing adapter remains direct-only plus linear wayang.send. No CBR capability is advertised and no migration parity is claimed.
