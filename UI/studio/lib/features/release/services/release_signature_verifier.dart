@@ -109,7 +109,6 @@ class ReleaseSignatureVerifier {
       final valid = await Ed25519().verify(
         statement,
         signature: Signature(signatureBytes, publicKey: publicKey),
-        publicKey: publicKey,
       );
       return ReleaseSignatureVerification(
         valid ? ReleaseSignatureStatus.verified : ReleaseSignatureStatus.invalid,
