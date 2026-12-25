@@ -8,3 +8,12 @@
 - Keep existing Wayang EIP execution operational until parity coverage and a migration decision are approved.
 - Do not add Camel Quarkus without verified compatibility with Quarkus 4.0.2.
 - Tests must use Camel Mock endpoints where possible and state what is not covered.
+
+
+## Kafka connector extension boundary
+
+- Treat `wayang-endpoints-kafka` as an existing, independently supported extension; do not duplicate or remove its producer/trigger implementation.
+- Camel Kafka support is additive and belongs only in this adapter module. Keep Kafka client/Camel endpoint types out of Integration IR, Integration SPI, persistence, REST contracts and Studio models.
+- Integration definitions may identify only a typed Kafka cluster-policy reference and constrained topic/consumer settings. Never accept bootstrap server addresses, raw Kafka/Camel URIs, JAAS text, credentials, arbitrary client properties or arbitrary Camel options from an artifact.
+- Resolve cluster policy and secret references from a trusted runtime-owned provider. Fail closed when no provider is configured or a policy/topic/operation is not approved.
+- Do not advertise Kafka endpoint capabilities until producer and consumer behavior, acknowledgement/offset commit boundaries, bounded concurrency/timeouts, shutdown and failure handling have contract tests. Do not claim exactly-once delivery.
