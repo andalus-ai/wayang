@@ -11,7 +11,7 @@
     "version",
     "endpoints",
     "routes",
-    "expressions"
+    "conditionExpressions"
   ],
   "properties": {
     "schemaVersion": {
@@ -37,10 +37,10 @@
         "$ref": "#/$defs/route"
       }
     },
-    "expressions": {
+    "conditionExpressions": {
       "type": "array",
       "items": {
-        "$ref": "#/$defs/expression"
+        "$ref": "#/$defs/conditionExpression"
       }
     }
   },
@@ -274,7 +274,8 @@
         "fromNodeId",
         "toNodeId",
         "condition",
-        "branchKind"
+        "conditionExpressionId",
+        "defaultBranch"
       ],
       "properties": {
         "fromNodeId": {
@@ -284,18 +285,17 @@
           "$ref": "#/$defs/nonEmptyString"
         },
         "condition": {
+          "type": "null"
+        },
+        "conditionExpressionId": {
           "type": [
             "string",
             "null"
           ],
           "minLength": 1
         },
-        "branchKind": {
-          "enum": [
-            "NORMAL",
-            "CONDITION",
-            "DEFAULT"
-          ]
+        "defaultBranch": {
+          "type": "boolean"
         }
       }
     },
@@ -337,7 +337,7 @@
         }
       }
     },
-    "expression": {
+    "conditionExpression": {
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -355,7 +355,7 @@
         },
         "headerName": {
           "type": "string",
-          "pattern": "^[!#$%&'*+.^_`|~0-9A-Za-z-]+$"
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
         },
         "expectedValue": {
           "type": "string"
