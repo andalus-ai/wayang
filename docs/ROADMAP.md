@@ -1421,3 +1421,15 @@ This is in-process lifecycle hardening only. It does not add durable deployment 
 - Keep ambiguous framing, unsupported transfer codings, redirects, close-delimited bodies, and malformed line/header data fail-closed.
 - Add regression tests for connection cleanup, full Host authority, signed Content-Length rejection, and trailer rejection.
 - Maven tests and GitHub Actions have not been run; no passing result is claimed. The write-timeout limitation remains open.
+
+### Apache Camel integration — bounded HTTP/1.1 write deadline and cancellation — 2026-12-25
+
+**Status: bounded writer implementation and deterministic stalled-write regression test authored; Maven execution, real socket/TLS integration tests, and CI verification pending. HTTP remains isolated from Camel.**
+
+- Added `Http11WritePolicy` with validated timeout and maximum concurrent writer settings. The default policy is 30 seconds and 64 concurrent writes per codec instance; runtime owners should share codec instances and tune the limit to deployment budgets.
+- Added `BoundedSocketWriter`: request header/body write and flush execute on Java 21 virtual threads behind a fair bounded semaphore. The monotonic deadline includes admission wait and the full write/flush operation.
+- On timeout or caller interruption, close the owning `PinnedConnection` before returning and interrupt the writer task. Never retry a partially written request. The writer task releases its permit only after it exits; if socket/TLS close cannot unblock a task, bounded admission fails closed rather than creating unlimited writer threads.
+- Added a deterministic stalled-output test asserting timeout propagation and connection closure.
+- The write policy is a transport/runtime policy, not a new Integration IR field; existing schema v1/v2/v3 canonical representations and endpoint constructors remain unchanged.
+- Read timeout remains socket SO_TIMEOUT set by `PinnedSocketConnector`; it bounds each blocking read, not the total response duration.
+- No real socket/TLS cancellation behavior has been verified. Maven and GitHub Actions have not been run; no passing result is claimed. Camel HTTP remains disabled.
