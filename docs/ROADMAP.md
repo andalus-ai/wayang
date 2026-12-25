@@ -1364,7 +1364,19 @@ This is in-process lifecycle hardening only. It does not add durable deployment 
 - No HTTP client, Camel HTTP dependency, socket connection, secret provider, redirect handling, or transport integration is added. Existing Camel adapter remains unchanged and HTTP execution remains disabled.
 - Maven tests and GitHub Actions have not been run or verified; no passing result is claimed.
 
-**Next:** add a bounded HTTP/1.1 request/response codec over the pinned connection, with strict header allowlists, request/response byte limits, cancellation, and redirect denial. Keep authentication out until a separate secret-provider contract is reviewed. Do not enable the Camel HTTP producer until adversarial transport tests and Maven/CI verification pass.
+**Next:** harden and verify the codec with adversarial framing/header tests, write-timeout strategy, cancellation under blocked reads/writes, and lifecycle tests. Keep authentication out until a separate secret-provider contract is reviewed. Do not enable the Camel HTTP producer until adversarial transport tests and Maven/CI verification pass.
+### Apache Camel integration — bounded HTTP/1.1 codec — 2026-12-25
+
+**Status: implementation and deterministic unit tests authored; Maven execution and CI verification pending. HTTP request execution remains isolated and is not wired into Camel.**
+
+- Added `Http11Request`, `Http11Response`, `Http11ProtocolException`, and `Http11Codec` in `wayang-integration-http-transport`.
+- The codec consumes only `PinnedConnection`; it generates Host, Connection: close, and Content-Length and allows only `accept`, `content-type`, and `x-correlation-id` request headers.
+- Enforces origin-form path checks, configured request/response body limits, bounded status/header/chunk lines and aggregate response headers.
+- Supports Content-Length and chunked response bodies; rejects ambiguous framing, duplicate Content-Length, unsupported transfer codings, malformed/folded headers, informational/upgrade responses, close-delimited bodies, and all 3xx redirects.
+- Uses one request per connection and closes the pinned socket after the exchange. No credentials, cookies, arbitrary headers, proxies, pooling, automatic retries, Camel HTTP component, or route compiler integration.
+- Read timeouts use socket SO_TIMEOUT. Java blocking socket writes have no native write timeout in this implementation; external socket close is the cancellation mechanism. A bounded write-timeout design remains open.
+- Focused tests are authored; Maven and GitHub Actions have not been run. No passing result is claimed.
+
 ### Apache Camel integration — pinned HTTP socket/TLS foundation — 2026-12-25
 
 **Status: implementation and deterministic unit tests authored; Maven execution and CI verification pending. HTTP request execution remains disabled.**

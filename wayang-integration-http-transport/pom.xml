@@ -6,6 +6,7 @@
   <description>DNS-pinned TCP and TLS connection foundation for governed Wayang HTTP destinations</description>
   <dependencies>
     <dependency><groupId>tech.kayys.wayang</groupId><artifactId>wayang-integration-egress-spi</artifactId><version>${project.version}</version></dependency>
+    <dependency><groupId>tech.kayys.wayang</groupId><artifactId>wayang-integration-ir</artifactId><version>${project.version}</version></dependency>
     <dependency><groupId>org.junit.jupiter</groupId><artifactId>junit-jupiter</artifactId><scope>test</scope></dependency>
   </dependencies>
 </project>
