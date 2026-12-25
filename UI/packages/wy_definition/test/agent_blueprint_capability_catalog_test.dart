@@ -11,7 +11,8 @@ void main() {
 
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(
-        body: AgentBlueprintCapabilityCatalog(
+        body: SingleChildScrollView(
+          child: AgentBlueprintCapabilityCatalog(
           toolCatalog: Future.value(const [
             AgentBlueprintToolCatalogItem(
               type: 'http',
@@ -35,6 +36,7 @@ void main() {
           onRemoveTool: (_) {},
           onAddSkill: (_) {},
           onRemoveSkill: (_) {},
+          ),
         ),
       ),
     ));
@@ -52,6 +54,15 @@ void main() {
     expect(find.text('SQL query'), findsOneWidget);
     expect(find.text('HTTP request'), findsNothing);
 
+    await tester.tap(find.byTooltip('Clear search'));
+    await tester.pumpAndSettle();
+    expect(find.text('HTTP request'), findsOneWidget);
+
+    await tester.enterText(
+      find.byKey(const ValueKey('blueprint-tool-search')),
+      'database',
+    );
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('blueprint-add-tool-sql-query')));
     expect(added, ['sql-query']);
   });
