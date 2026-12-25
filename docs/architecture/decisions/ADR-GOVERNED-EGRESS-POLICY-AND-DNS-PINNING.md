@@ -36,7 +36,7 @@ The first version permits public unicast destinations only. Private enterprise n
 
 ## Explicit non-goals
 
-The follow-up `wayang-integration-http-transport` module provides only a bounded TCP/TLS connection foundation consuming `ValidatedDestination`. It does not implement HTTP request execution, request serialization, arbitrary headers, credentials, redirects, connection pooling, Camel HTTP dependencies, or a secret provider. Existing Camel runtime support remains unchanged.
+The follow-up `wayang-integration-http-transport` module provides a pinned TCP/TLS foundation and a deliberately narrow single-exchange HTTP/1.1 codec consuming `ValidatedDestination`. The codec generates Host, Connection: close, and Content-Length; permits only `accept`, `content-type`, and `x-correlation-id`; bounds request/response bodies and header/line sizes; supports Content-Length and chunked response framing; rejects ambiguous framing and redirects; and closes the socket after one exchange. It does not support credentials, cookies, arbitrary headers, proxies, pooling, automatic retries, or Camel wiring. Blocking socket writes have no native write timeout in this implementation; external socket close is the cancellation mechanism. A secret provider and enabled Camel HTTP producer remain out of scope.
 
 ## Verification requirements before HTTP enablement
 
@@ -48,4 +48,4 @@ The follow-up `wayang-integration-http-transport` module provides only a bounded
 - Redirects are denied; any future redirect support must repeat policy and DNS validation.
 - Connection pooling, retry, failover, cancellation, timeout, payload, header-injection and cleanup behavior are tested.
 
-**Current implementation status:** policy and resolver contracts plus focused JUnit tests are authored. The pinned socket/TLS foundation is now authored in `wayang-integration-http-transport`; it connects to numeric validated targets and applies SNI plus HTTPS endpoint identification. Tests are authored but Maven execution and CI verification are pending. No HTTP request transport or Camel HTTP producer is enabled.
+**Current implementation status:** policy and resolver contracts, pinned socket/TLS foundation, and a narrow HTTP/1.1 codec are authored in `wayang-integration-http-transport`. The codec is single-exchange, uses a fixed request-header allowlist, enforces body/header limits, supports Content-Length/chunked responses, denies redirects, and closes the connection. Focused tests are authored but Maven execution and CI verification are pending. Blocking socket writes do not have a native write timeout; cancellation is by closing the socket. No Camel HTTP producer is enabled.
