@@ -1326,15 +1326,15 @@ This is in-process lifecycle hardening only. It does not add durable deployment 
 
 ### Apache Camel integration — governed condition IR schema v3 — 2026-12-25
 
-**Status: IR model, schema-v3 resource, canonical serializer support, semantic validation, and focused tests authored; Maven execution and CI verification pending. No CBR runtime capability is enabled.**
+**Status: IR/schema-v3 contract, semantic validation, Camel Core compiler/runtime implementation, and Camel Mock tests authored; Maven execution and CI verification pending.**
 
 - Added typed HEADER_EQUALS condition expressions with stable IDs and explicit expression-reference / default-branch edge fields.
 - Added schema v3 and canonical serialization for `conditionExpressions`, `conditionExpressionId`, and `defaultBranch`; v1/v2 canonical shapes remain unchanged.
 - Added semantic validation for unique expression IDs, resolved condition references, one router, one explicit default, conditional branches, and terminal wayang.send targets.
 - Accepted the engine-neutral contract ADR. User-controlled strings remain inert data; no Camel Simple, scripting, OGNL, or arbitrary predicate compilation is allowed.
-- Existing adapter remains direct-only plus linear wayang.send. No CBR capability is advertised and no migration parity is claimed.
+- Camel Core runtime descriptor now advertises `pattern:wayang.content-based-router` in the implementation branch. HEADER_EQUALS uses case-insensitive header-name lookup, exact String equality, first-match edge order, and explicit default fallback. Missing/non-string values fall through; operands are never compiled as Camel expression source. No migration parity with the existing Wayang EIP executor is claimed.
 
-**Next:** implement the exchange-level HEADER_EQUALS predicate and explicit default branch in the Camel compiler, then add Camel Mock tests for exact matching, case-insensitive header lookup, missing/non-string fallback, and hostile-looking values before advertising CBR support.
+**Next:** run the full Maven reactor and Camel Mock tests, fix any API/runtime failures, then add a broader EIP conformance suite before treating the adapter as production-ready.
 
 ### Apache Camel integration — typed HTTP endpoint contract v2 — 2026-12-25
 

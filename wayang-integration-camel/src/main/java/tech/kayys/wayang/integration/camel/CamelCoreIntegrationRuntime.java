@@ -27,8 +27,8 @@ import java.util.concurrent.CompletionStage;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Isolated Camel Core runtime for the initial direct-to-direct Integration IR subset.
- * This is an in-process routing adapter, not yet a network protocol connector runtime.
+ * Isolated Camel Core runtime for the reviewed direct-endpoint Integration IR subset,
+ * including the first governed content-based-router shape. This is not a network connector runtime.
  */
 public final class CamelCoreIntegrationRuntime implements IntegrationRuntime {
     private static final String ENGINE_ID = "apache-camel-core";
@@ -62,7 +62,7 @@ public final class CamelCoreIntegrationRuntime implements IntegrationRuntime {
         String camelVersion = CamelContext.class.getPackage().getImplementationVersion();
         this.descriptor = new RuntimeDescriptor(runtimeId, ENGINE_ID,
                 camelVersion == null ? "4.22.3" : camelVersion,
-                Set.of("endpoint:direct", "pattern:wayang.send", "lifecycle:deploy", "lifecycle:undeploy"));
+                Set.of("endpoint:direct", "pattern:wayang.send", "pattern:wayang.content-based-router", "lifecycle:deploy", "lifecycle:undeploy"));
     }
 
     @Override
@@ -127,7 +127,16 @@ public final class CamelCoreIntegrationRuntime implements IntegrationRuntime {
                         for (CamelRouteCompiler.CompiledRoute route : routes) {
                             org.apache.camel.model.RouteDefinition camelRoute = from(route.sourceUri())
                                     .routeId(route.routeId());
-                            route.targetUris().forEach(camelRoute::to);
+                            if (route.choice() == null) {
+                                route.targetUris().forEach(camelRoute::to);
+                            } else {
+                                var choice = camelRoute.choice();
+                                for (CamelRouteCompiler.CompiledBranch branch : route.choice().branches()) {
+                                    choice.when(new HeaderEqualsPredicate(branch.headerName(), branch.expectedValue()))
+                                            .to(branch.targetUri());
+                                }
+                                choice.otherwise().to(route.choice().defaultTargetUri());
+                            }
                         }
                     }
                 });
