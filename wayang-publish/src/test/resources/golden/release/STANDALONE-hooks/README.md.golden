@@ -1,0 +1,35 @@
+# Hooks (Wayang release)
+
+Generated from a published Wayang bundle (sha256 `deadbeef`). Change the workflows in Wayang and release again; do not edit `src/main/resources/wayang/bundle.json`.
+
+Target: **STANDALONE**. Processes: `report`.
+
+Resolved components: `wayang.bpmn.control-flow`, `wayang.human.task`. See `src/main/resources/wayang/component-lock.json` for component contracts.
+
+Resolved internal Maven artifacts: `wayang-agent:0.0.1`, `wayang-business-process:0.0.1`, `wayang-connectors:0.0.1`, `wayang-dmn:0.0.1`, `wayang-embed:0.0.1`, `wayang-expression:0.0.1`, `wayang-integration:0.0.1`, `wayang-runtime:0.0.1`. See `src/main/resources/wayang/artifact-lock.json` for the catalogued internal artifact graph.
+
+## Build and run
+
+```
+mvn -q package
+java -jar target/app.jar check        # what is missing?
+java -jar target/app.jar run report --input input.json
+```
+
+Exit codes of `run`: 0 completed, 1 failed, 2 still waiting (a task or timer), 64 bad usage.
+
+## Configuration
+
+See `.env.example`. Secrets are read from `WAYANG_SECRET_<NAME>` or from files in `WAYANG_SECRETS_DIR`; settings from `WAYANG_CONFIG_<NAME>` (the bundled value is the default). Secrets are never in the bundle.
+
+Needs 2 secret(s).
+
+## Know before you deploy
+
+- Triggers run in `serve` only. Webhooks are served at /hooks/<id> (shared-secret ones read the secret trigger.<id>, i.e. WAYANG_SECRET_TRIGGER_<ID>; the old secret shown at creation cannot be reused). Poll cursors are kept in memory unless WAYANG_STATE_DIR is set, so a restart without it re-reads from the start.
+- Runs live in memory and are lost on restart. For durable, long-running workflows use the GAMELAN target.
+- The generated project needs tech.kayys.wayang:wayang-embed and wayang-connectors version 0.0.1 from a repository you control: run `mvn install` in the Wayang repository, or publish them to your registry.
+
+## Verify the resolved runtime dependencies
+
+Run python3 scripts/verify-release-dependencies.py from the project root. It runs Maven verify, generates target/bom.json from the effective runtime dependency graph, and checks that resolved internal Wayang artifacts match src/main/resources/wayang/artifact-lock.json. The CycloneDX SBOM and verification report are written under target/.

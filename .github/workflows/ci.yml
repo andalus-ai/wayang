@@ -1,0 +1,254 @@
+# Wayang CI. NOTE: written without being able to run Maven or GitHub Actions where it was authored; the first run
+# is the first real check of the Quarkus modules (wayang-api-rest, wayang-gamelan-worker) and of Studio.
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  java:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: pw
+          POSTGRES_DB: wayang
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate WEM error registry
+        run: python3 tools/wem/validate_registry.py
+      - name: Check generated WEM catalogs
+        run: python3 tools/wem/generate_catalogs.py --check
+      - name: Test WEM catalog generator
+        run: python3 -m unittest discover -s tools/wem -p 'test_*.py'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25" # Gamelan and Andalus compile with release 25; Wayang itself targets 21
+          cache: maven
+      # Wayang builds against Gamelan (version in the parent pom); install it from source. The Andalus adapter is the -Pandalus profile,
+      # built by the `andalus` job below (its classes live in andalus-ai/andalus-framework).
+      - name: Gamelan
+        uses: actions/checkout@v4
+        with:
+          repository: andalus-ai/gamelan
+          path: deps/gamelan
+      - name: Install Gamelan
+        # -DskipTests, not -Dmaven.test.skip: gamelan-engine and gamelan-runtime-core depend on the test-jars of gamelan-engine-spi and
+        # gamelan-engine, and maven.test.skip leaves those unbuilt ("Could not find artifact gamelan-engine-spi:jar:tests"). Tests are
+        # compiled but not run here; Gamelan's own CI runs them.
+        run: mvn -B -q -f deps/gamelan/pom.xml install -DskipTests
+      - name: Build and test Wayang
+        env:
+          WAYANG_TEST_JDBC_URL: jdbc:postgresql://localhost/wayang?user=postgres&password=pw
+        run: mvn -B verify
+      # A release is what operators actually run: generate projects, build them with Maven and start them. Installs only what the sample
+      # releases depend on (wayang-embed, wayang-connectors, wayang-knowledge for the RAG-agent sample) into the local repository first.
+      - name: Install the release runtime modules
+        run: mvn -B -q install -DskipTests -pl wayang-embed,wayang-connectors,wayang-knowledge -am
+      - name: Generate sample releases
+        run: >-
+          mvn -B -q -pl wayang-publish -am test -Dtest=ReleaseSmokeGenerator -Dsurefire.failIfNoSpecifiedTests=false
+          -Dwayang.release.smoke.dir=${{ github.workspace }}/target/release-smoke
+      - name: Build and start the generated releases
+        run: |
+          set -e
+          for t in standalone service rag; do
+            d="${{ github.workspace }}/target/release-smoke/$t"
+            mvn -B -q -f "$d/pom.xml" package
+            out=$(java -jar "$d/target/app.jar" info)
+            echo "$t: $out"
+            echo "$out" | grep -q '"report"'
+            if [ "$t" = rag ]; then
+              # ollama needs no key and the sample has no secrets: check passes
+              java -jar "$d/target/app.jar" check
+            else
+              # the connector needs API_TOKEN, which is not set: check must report it and exit 1
+              if java -jar "$d/target/app.jar" check; then echo "check should have failed"; exit 1; fi
+            fi
+          done
+      # The jar of a release with agents that call agents, served next to a scripted model (no key, no network): the parent really calls its sub-agent.
+      - name: Run the sub-agent release from its jar
+        run: .github/scripts/smoke-subagents.sh "${{ github.workspace }}/target/release-smoke/subagents"
+      # The GAMELAN target: its generated worker sources compile against the real Gamelan SDK installed above, and the Quarkus app is built. It is not
+      # started (that needs a Gamelan server), so this proves the project builds, not that it runs.
+      - name: Build the generated Gamelan release
+        run: |
+          set -e
+          mvn -B -q install -DskipTests -pl wayang-gamelan-worker -am
+          d="${{ github.workspace }}/target/release-smoke/gamelan"
+          mvn -B -q -f "$d/pom.xml" package
+          test -f "$d/target/quarkus-app/quarkus-run.jar"
+
+  core:
+    # Everything except the three modules that need Gamelan (wayang-api-rest, wayang-gamelan-worker, wayang-adapter-gamelan): Wayang's own
+    # tests and the generated releases, so a Gamelan main that does not build cannot hide a Wayang regression. The `java` job above stays the
+    # full build.
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: pw
+          POSTGRES_DB: wayang
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+      - name: Build and test Wayang
+        env:
+          WAYANG_TEST_JDBC_URL: jdbc:postgresql://localhost/wayang?user=postgres&password=pw
+        run: mvn -B verify --fail-at-end -pl '!wayang-api-rest,!wayang-gamelan-worker,!wayang-adapter-gamelan'
+      - name: Verify the operation test-kit Maven Central bundle without signing
+        run: mvn -B -Ppublish-central -Dgpg.skip=true -pl wayang-operation-testkit -am verify
+      # A release is what operators actually run: generate projects, build them with Maven and start them. Installs only what the sample
+      # releases depend on (wayang-embed, wayang-connectors, wayang-knowledge for the RAG-agent sample) into the local repository first.
+      - name: Install the release runtime modules
+        run: mvn -B -q install -DskipTests -pl wayang-embed,wayang-connectors,wayang-knowledge -am
+      - name: Generate sample releases
+        run: >-
+          mvn -B -q -pl wayang-publish -am test -Dtest=ReleaseSmokeGenerator -Dsurefire.failIfNoSpecifiedTests=false
+          -Dwayang.release.smoke.dir=${{ github.workspace }}/target/release-smoke
+      - name: Build and start the generated releases
+        run: |
+          set -e
+          for t in standalone service rag; do
+            d="${{ github.workspace }}/target/release-smoke/$t"
+            mvn -B -q -f "$d/pom.xml" package
+            out=$(java -jar "$d/target/app.jar" info)
+            echo "$t: $out"
+            echo "$out" | grep -q '"report"'
+            if [ "$t" = rag ]; then
+              # ollama needs no key and the sample has no secrets: check passes
+              java -jar "$d/target/app.jar" check
+            else
+              # the connector needs API_TOKEN, which is not set: check must report it and exit 1
+              if java -jar "$d/target/app.jar" check; then echo "check should have failed"; exit 1; fi
+            fi
+          done
+      # The jar of a release with agents that call agents, served next to a scripted model (no key, no network): the parent really calls its sub-agent.
+      - name: Run the sub-agent release from its jar
+        run: .github/scripts/smoke-subagents.sh "${{ github.workspace }}/target/release-smoke/subagents"
+
+
+  wayang-core-adapter:
+    # Core contracts are intentionally a separate repository and are installed before building the opt-in Wayang adapter.
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+      - name: Wayang Core contracts
+        uses: actions/checkout@v4
+        with:
+          repository: andalus-ai/wayang-core
+          ref: 14763d004ce08fbc4a321d31ee50778e5b19a718
+          path: deps/wayang-core
+      - name: Install Wayang Core model and worker process transport
+        run: mvn -B -q -f deps/wayang-core/pom.xml install -DskipTests -pl wayang-core-model,wayang-worker-process -am
+      - name: Build and test the Wayang Core adapters
+        run: mvn -B -Pwayang-core -pl wayang-adapter-core,wayang-adapter-worker-process -am verify
+
+  andalus:
+    # The adapter compiles against andalus-framework (engine + plugin SPI). Kept separate so a framework problem is visible on its own.
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+      - name: Andalus framework
+        uses: actions/checkout@v4
+        with:
+          repository: andalus-ai/andalus-framework
+          path: deps/andalus-framework
+      - name: Install the framework modules the adapter needs
+        run: mvn -B -q -f deps/andalus-framework/pom.xml install -DskipTests -pl framework/andalus-engine,framework/andalus-plugin -am
+      - name: Build and test the Andalus adapter
+        run: mvn -B -Pandalus -pl wayang-adapter-andalus -am verify
+
+  studio:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: UI/studio
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter analyze --no-fatal-infos # deprecation/const hints are not failures; warnings and errors are
+      - run: flutter test
+      - name: Generate WDS legacy census
+        if: always()
+        run: |
+          mkdir -p build/wds-census
+          python3 tool/wds_legacy_census.py --json > build/wds-census/legacy-census.json
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          report = json.loads(Path("build/wds-census/legacy-census.json").read_text())
+          print(f"Scanned {report['dart_files_scanned']} Dart files")
+          print(f"Found {report['total_occurrences']} legacy identifier occurrences")
+          print("By source root:")
+          for root, counts in sorted(report["by_root_and_kind"].items()):
+              print(f"  {root}: {sum(counts.values())} occurrences")
+          if report["errors"]:
+              raise SystemExit("Census reported read errors: " + "; ".join(report["errors"]))
+          PY
+      - name: Upload WDS legacy census
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: wds-legacy-census
+          path: UI/studio/build/wds-census/legacy-census.json
+          if-no-files-found: warn
+          retention-days: 14
+
+  dmn-plugin:
+    # The DMN package owns its widget/model tests; the Studio root job does not
+    # execute this package's standalone test suite.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: UI/packages/wy_dmn_plugin
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter analyze --no-fatal-infos lib/screens/dmn_screen.dart
+      - run: flutter test
