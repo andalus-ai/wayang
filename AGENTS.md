@@ -12,6 +12,18 @@ These instructions apply to the entire `andalus-ai/wayang` repository. Keep this
 6. Update the authoritative documentation for every changed contract or supported behavior.
 7. Report exact verification commands and outcomes. Never describe an unrun build/test as passing or a planned feature as implemented.
 
+## Non-destructive repository changes
+
+- Treat the current repository tree as user-owned working product, not disposable scaffolding. Preserve all existing modules, source files, tests, docs, workflows, generated templates, configuration, and public contracts by default.
+- Changes MUST be additive unless the user explicitly approves a specific removal, replacement, migration, or module retirement. A request to refactor, consolidate, modernize, or adopt a new engine is not permission to delete existing functionality.
+- Before editing, inspect the current branch and target-branch trees, root build/module declarations, affected module dependencies, and relevant history. Record the baseline paths and the intended scope.
+- Before committing and again before opening a PR, inspect the complete diff and changed-file status. Treat every deleted or renamed path as a blocking finding. Do not proceed until each is either restored or explicitly authorized by the user with its exact path and rationale.
+- Do not replace a broad existing implementation with a smaller new implementation, reset a directory to a historical snapshot, or restore an old tree wholesale. Integrate historical recovery selectively and preserve all work added since that snapshot.
+- For module or package changes, verify that existing root build declarations still resolve, downstream references remain valid, and old implementations remain available until an explicit migration decision and parity evidence exist.
+- PR descriptions MUST include a deletion/rename audit. State “no existing paths deleted or renamed” only when the diff confirms it; otherwise enumerate every approved removal and its authorization.
+- Never infer that untracked, local-only, ignored, or user-supplied files are disposable because they are absent from Git history. Ask for the source or backup when recovery is required; never fabricate missing content.
+- If an unexpected deletion, large unexplained line-count reduction, or missing module is detected, stop the change, restore the affected content from a verified source, and report the issue before continuing.
+
 ## Non-negotiable ownership boundaries
 
 - Wayang owns authoring, workflow definitions, composition, validation, compilation, component contracts, packaging, Studio-facing APIs, local runtime integration and its Management Agent.
