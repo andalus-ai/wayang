@@ -80,7 +80,8 @@ public final class Http11Codec {
             throw new Http11ProtocolException("ambiguous response framing is denied");
         }
         byte[] body;
-        if (method == HttpMethod.HEAD || code == 204 || code == 304 || code < 200) {
+        if (code < 200) throw new Http11ProtocolException("informational and protocol-upgrade responses are not supported");
+        if (method == HttpMethod.HEAD || code == 204 || code == 304) {
             body = new byte[0];
         } else if (headers.containsKey("transfer-encoding")) {
             List<String> encodings = headers.get("transfer-encoding");
