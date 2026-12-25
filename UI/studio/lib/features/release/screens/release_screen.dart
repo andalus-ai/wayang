@@ -156,6 +156,7 @@ class _ReleaseScreenState extends ConsumerState<ReleaseScreen> {
     setState(() {
       _downloading = true;
       _downloadError = null;
+      _downloadSecurityNotice = null;
     });
     try {
       final archive = await ref
