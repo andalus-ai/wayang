@@ -31,6 +31,7 @@ public final class IntegrationDefinitionValidator {
    EndpointDefinition source=endpoints.get(r.sourceEndpointId()); if(source==null) add(errors,"WIR_SOURCE_ENDPOINT_UNKNOWN",p+".sourceEndpointId","Unknown source endpoint: "+r.sourceEndpointId()); else if(source.role()==EndpointRole.PRODUCER) add(errors,"WIR_SOURCE_ENDPOINT_ROLE",p+".sourceEndpointId","Producer-only endpoint cannot be a route source");
    if(r.errorPolicy().deadLetterEndpointId()!=null) { EndpointDefinition dlq=endpoints.get(r.errorPolicy().deadLetterEndpointId()); if(dlq==null) add(errors,"WIR_DLQ_ENDPOINT_UNKNOWN",p+".errorPolicy.deadLetterEndpointId","Unknown dead-letter endpoint"); else if(dlq.role()==EndpointRole.CONSUMER) add(errors,"WIR_DLQ_ENDPOINT_ROLE",p+".errorPolicy.deadLetterEndpointId","Consumer-only endpoint cannot be a dead-letter destination"); }
    validateGraph(r,endpoints,p,definition.schemaVersion(),expressionIds,errors);
+   CbrContractValidator.validate(r,definition,expressionIds,p,errors);
   }
   return new ValidationResult(errors,List.of());
  }
