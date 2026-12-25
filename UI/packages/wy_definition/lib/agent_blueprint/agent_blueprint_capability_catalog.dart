@@ -7,7 +7,7 @@ import 'agent_blueprint_model.dart';
 ///
 /// The widget owns no repository/provider access and never edits the document.
 /// All mutations are delegated to the definition editor's shared draft session.
-class AgentBlueprintCapabilityCatalog extends StatelessWidget {
+class AgentBlueprintCapabilityCatalog extends StatefulWidget {
   const AgentBlueprintCapabilityCatalog({
     super.key,
     required this.toolCatalog,
@@ -30,6 +30,50 @@ class AgentBlueprintCapabilityCatalog extends StatelessWidget {
   final ValueChanged<int> onRemoveSkill;
 
   @override
+  State<AgentBlueprintCapabilityCatalog> createState() =>
+      _AgentBlueprintCapabilityCatalogState();
+}
+
+class _AgentBlueprintCapabilityCatalogState
+    extends State<AgentBlueprintCapabilityCatalog> {
+  String _toolQuery = '';
+  String _skillQuery = '';
+
+  bool _matches(String query, Iterable<String> values) {
+    final normalized = query.trim().toLowerCase();
+    return normalized.isEmpty ||
+        values.any((value) => value.toLowerCase().contains(normalized));
+  }
+
+  Widget _searchField({
+    required String key,
+    required String hint,
+    required String query,
+    required ValueChanged<String> onChanged,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 8, bottom: 4),
+      child: TextField(
+        key: ValueKey(key),
+        onChanged: onChanged,
+        decoration: InputDecoration(
+          hintText: hint,
+          prefixIcon: const Icon(Icons.search_rounded, size: 18),
+          suffixIcon: query.isEmpty
+              ? null
+              : IconButton(
+                  tooltip: 'Clear search',
+                  onPressed: () => onChanged(''),
+                  icon: const Icon(Icons.close_rounded, size: 18),
+                ),
+          isDense: true,
+          border: const OutlineInputBorder(),
+        ),
+      ),
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
     return Card(
       margin: EdgeInsets.zero,
@@ -38,10 +82,24 @@ class AgentBlueprintCapabilityCatalog extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('Capability catalog', style: Theme.of(context).textTheme.titleSmall),
+            Row(
+              children: [
+                Icon(Icons.widgets_outlined,
+                    color: Theme.of(context).colorScheme.primary, size: 18),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text('Capability catalog',
+                      style: Theme.of(context).textTheme.titleSmall),
+                ),
+                Text(
+                  '${widget.configuredTools.length + widget.configuredSkills.length} added',
+                  style: Theme.of(context).textTheme.labelSmall,
+                ),
+              ],
+            ),
             const SizedBox(height: 4),
             Text(
-              'Add tool types and published skills to this agent. A reference does not install a plugin, connect a service, provide credentials or grant permission.',
+              'Add tools and published skills. A reference does not install a plugin, connect a service, provide credentials or grant permission.',
               style: Theme.of(context).textTheme.bodySmall,
             ),
             const SizedBox(height: 8),
@@ -49,16 +107,22 @@ class AgentBlueprintCapabilityCatalog extends StatelessWidget {
               key: const ValueKey('blueprint-tool-catalog'),
               tilePadding: EdgeInsets.zero,
               title: const Text('Tools'),
-              subtitle: Text('${configuredTools.length} configured'),
+              subtitle: Text('${widget.configuredTools.length} configured'),
               children: [
                 _configuredItems(
                   context,
-                  configuredTools,
-                  onRemoveTool,
+                  widget.configuredTools,
+                  widget.onRemoveTool,
                   label: 'Configured tools',
                 ),
+                _searchField(
+                  key: 'blueprint-tool-search',
+                  hint: 'Search tools by name, type or purpose',
+                  query: _toolQuery,
+                  onChanged: (value) => setState(() => _toolQuery = value),
+                ),
                 FutureBuilder<List<AgentBlueprintToolCatalogItem>>(
-                  future: toolCatalog,
+                  future: widget.toolCatalog,
                   builder: (context, snapshot) {
                     if (snapshot.connectionState == ConnectionState.waiting) {
                       return const LinearProgressIndicator(minHeight: 2);
@@ -69,16 +133,36 @@ class AgentBlueprintCapabilityCatalog extends StatelessWidget {
                         child: Text('Connector catalog unavailable. Existing tools are unchanged.'),
                       );
                     }
-                    final entries = snapshot.data ?? const [];
+                    final entries = (snapshot.data ?? const [])
+                        .where((entry) => _matches(_toolQuery, [
+                              entry.label,
+                              entry.type,
+                              entry.category,
+                              entry.source,
+                              entry.description,
+                            ]))
+                        .toList();
                     if (entries.isEmpty) {
-                      return const Padding(
-                        padding: EdgeInsets.all(8),
-                        child: Text('No connector types are currently published.'),
+                      return Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: Text(
+                          _toolQuery.isEmpty
+                              ? 'No connector types are currently published.'
+                              : 'No tools match “$_toolQuery”. Try another search.',
+                          textAlign: TextAlign.center,
+                        ),
                       );
                     }
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4, bottom: 2),
+                          child: Text(
+                            '${entries.length} available',
+                            style: Theme.of(context).textTheme.labelSmall,
+                          ),
+                        ),
                         for (final entry in entries)
                           ListTile(
                             dense: true,
@@ -93,7 +177,7 @@ class AgentBlueprintCapabilityCatalog extends StatelessWidget {
                             trailing: IconButton(
                               key: ValueKey('blueprint-add-tool-${entry.type}'),
                               tooltip: 'Add ${entry.label}',
-                              onPressed: () => onAddTool(entry.type),
+                              onPressed: () => widget.onAddTool(entry.type),
                               icon: const Icon(Icons.add_circle_outline),
                             ),
                           ),
@@ -107,16 +191,22 @@ class AgentBlueprintCapabilityCatalog extends StatelessWidget {
               key: const ValueKey('blueprint-skill-catalog'),
               tilePadding: EdgeInsets.zero,
               title: const Text('Published skills'),
-              subtitle: Text('${configuredSkills.length} attached'),
+              subtitle: Text('${widget.configuredSkills.length} attached'),
               children: [
                 _configuredItems(
                   context,
-                  configuredSkills,
-                  onRemoveSkill,
+                  widget.configuredSkills,
+                  widget.onRemoveSkill,
                   label: 'Attached skills',
                 ),
+                _searchField(
+                  key: 'blueprint-skill-search',
+                  hint: 'Search published skills',
+                  query: _skillQuery,
+                  onChanged: (value) => setState(() => _skillQuery = value),
+                ),
                 FutureBuilder<List<String>>(
-                  future: skillCatalog,
+                  future: widget.skillCatalog,
                   builder: (context, snapshot) {
                     if (snapshot.connectionState == ConnectionState.waiting) {
                       return const LinearProgressIndicator(minHeight: 2);
@@ -127,19 +217,38 @@ class AgentBlueprintCapabilityCatalog extends StatelessWidget {
                         child: Text('Published skill catalog unavailable. Existing references are unchanged.'),
                       );
                     }
-                    final selected = configuredSkills.map((node) => node.title).toSet();
+                    final selected = widget.configuredSkills
+                        .map((node) => node.title)
+                        .toSet();
                     final available = (snapshot.data ?? const <String>[])
-                        .where((id) => !selected.contains(id)).toList()..sort();
+                        .where((id) =>
+                            !selected.contains(id) &&
+                            _matches(_skillQuery, [id]))
+                        .toList()
+                      ..sort();
                     if (available.isEmpty) {
                       return Padding(
-                        padding: const EdgeInsets.all(8),
-                        child: Text(selected.isEmpty
-                            ? 'No published skills are currently available.'
-                            : 'All available published skills are already attached.'),
+                        padding: const EdgeInsets.all(12),
+                        child: Text(
+                          _skillQuery.isNotEmpty
+                              ? 'No published skills match “$_skillQuery”.'
+                              : selected.isEmpty
+                                  ? 'No published skills are currently available.'
+                                  : 'All available published skills are already attached.',
+                          textAlign: TextAlign.center,
+                        ),
                       );
                     }
                     return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4, bottom: 2),
+                          child: Text(
+                            '${available.length} available',
+                            style: Theme.of(context).textTheme.labelSmall,
+                          ),
+                        ),
                         for (final id in available)
                           ListTile(
                             dense: true,
@@ -148,7 +257,7 @@ class AgentBlueprintCapabilityCatalog extends StatelessWidget {
                             trailing: IconButton(
                               key: ValueKey('blueprint-add-skill-$id'),
                               tooltip: 'Attach $id',
-                              onPressed: () => onAddSkill(id),
+                              onPressed: () => widget.onAddSkill(id),
                               icon: const Icon(Icons.add_circle_outline),
                             ),
                           ),
@@ -167,13 +276,16 @@ class AgentBlueprintCapabilityCatalog extends StatelessWidget {
   Widget _configuredItems(
     BuildContext context,
     List<AgentBlueprintNode> nodes,
-    ValueChanged<int> onRemove,
-    {required String label}
-  ) {
+    ValueChanged<int> onRemove, {
+    required String label,
+  }) {
     if (nodes.isEmpty) {
       return Padding(
         padding: const EdgeInsets.all(8),
-        child: Align(alignment: Alignment.centerLeft, child: Text('No $label yet.')),
+        child: Align(
+          alignment: Alignment.centerLeft,
+          child: Text('No $label yet.'),
+        ),
       );
     }
     return Column(
@@ -184,10 +296,13 @@ class AgentBlueprintCapabilityCatalog extends StatelessWidget {
             dense: true,
             contentPadding: EdgeInsets.zero,
             title: Text(node.title),
-            subtitle: Text(node.description, maxLines: 2, overflow: TextOverflow.ellipsis),
+            subtitle: Text(node.description,
+                maxLines: 2, overflow: TextOverflow.ellipsis),
             trailing: IconButton(
               tooltip: 'Remove ${node.title}',
-              onPressed: node.sourceIndex == null ? null : () => onRemove(node.sourceIndex!),
+              onPressed: node.sourceIndex == null
+                  ? null
+                  : () => onRemove(node.sourceIndex!),
               icon: const Icon(Icons.remove_circle_outline),
             ),
           ),
