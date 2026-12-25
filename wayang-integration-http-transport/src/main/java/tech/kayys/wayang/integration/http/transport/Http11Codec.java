@@ -67,12 +67,12 @@ public final class Http11Codec {
     private static void writeRequest(OutputStream output, String hostname, int port, Http11Request request, byte[] body)
             throws IOException {
         StringBuilder wire = new StringBuilder()
-                .append(request.method().name()).append(' ').append(request.originFormTarget()).append(" HTTP/1.1\\r\\n")
-                .append("Host: ").append(hostname).append(':').append(port).append("\\r\\n")
-                .append("Connection: close\\r\\n")
-                .append("Content-Length: ").append(body.length).append("\\r\\n");
-        request.headers().forEach((name, value) -> wire.append(name).append(": ").append(value).append("\\r\\n"));
-        wire.append("\\r\\n");
+                .append(request.method().name()).append(' ').append(request.originFormTarget()).append(" HTTP/1.1\r\n")
+                .append("Host: ").append(hostname).append(':').append(port).append("\r\n")
+                .append("Connection: close\r\n")
+                .append("Content-Length: ").append(body.length).append("\r\n");
+        request.headers().forEach((name, value) -> wire.append(name).append(": ").append(value).append("\r\n"));
+        wire.append("\r\n");
         output.write(wire.toString().getBytes(StandardCharsets.US_ASCII));
         output.write(body);
     }
