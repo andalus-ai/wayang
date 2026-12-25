@@ -15,6 +15,8 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import tech.kayys.wayang.integration.egress.ValidatedDestinationFixture;
 import tech.kayys.wayang.integration.ir.HttpMethod;
+import tech.kayys.wayang.integration.ir.HttpEndpointConfiguration;
+import tech.kayys.wayang.integration.ir.HttpRedirectPolicy;
 
 class Http11CodecTest {
     @Test
@@ -32,6 +34,16 @@ class Http11CodecTest {
         assertTrue(wire.contains("Connection: close\r\n"));
         assertTrue(wire.contains("Content-Length: 2\r\n"));
         assertTrue(socket.closed);
+    }
+
+    @Test
+    void executesTypedHttpEndpointConfiguration() throws Exception {
+        var socket = new ScriptedSocket("HTTP/1.1 204 No Content\\r\\nContent-Length: 0\\r\\n\\r\\n");
+        var configuration = new HttpEndpointConfiguration("public-api", HttpMethod.GET, "v1/status",
+                1_000, 2_000, 128, 256, HttpRedirectPolicy.DENY);
+        var response = new Http11Codec().execute(connection(socket), configuration, Map.of("accept", "application/json"), new byte[0]);
+        assertEquals(204, response.statusCode());
+        assertTrue(socket.output.toString(StandardCharsets.US_ASCII).startsWith("GET /v1/status HTTP/1.1\\r\\n"));
     }
 
     @Test
