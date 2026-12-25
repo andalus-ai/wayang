@@ -45,8 +45,11 @@ final class BoundedSocketWriter {
                 try {
                     operation.write(connection.socket().getOutputStream());
                     completion.complete(null);
-                } catch (Throwable failure) {
+                } catch (IOException | RuntimeException failure) {
                     completion.completeExceptionally(failure);
+                } catch (Error failure) {
+                    completion.completeExceptionally(failure);
+                    throw failure;
                 } finally {
                     admission.release();
                 }
@@ -64,6 +67,7 @@ final class BoundedSocketWriter {
             Throwable cause = execution.getCause();
             if (cause instanceof IOException io) throw io;
             if (cause instanceof RuntimeException runtime) throw runtime;
+            if (cause instanceof Error error) throw error;
             throw new IOException("HTTP request write failed", cause);
         } finally {
             if (acquired) admission.release();
