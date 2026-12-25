@@ -12,6 +12,9 @@ import tech.kayys.wayang.integration.ir.RetryPolicy;
 import tech.kayys.wayang.integration.ir.RouteDefinition;
 import tech.kayys.wayang.integration.ir.RouteNode;
 import tech.kayys.wayang.integration.ir.CanonicalIntegrationJson;
+import tech.kayys.wayang.integration.ir.ConditionExpression;
+import tech.kayys.wayang.integration.ir.ConditionExpressionKind;
+import tech.kayys.wayang.integration.ir.RouteEdge;
 import tech.kayys.wayang.integration.spi.runtime.DeploymentStatus;
 import tech.kayys.wayang.integration.spi.runtime.IntegrationArtifact;
 import tech.kayys.wayang.integration.spi.runtime.RuntimeConfiguration;
@@ -233,6 +236,145 @@ class CamelCoreIntegrationRuntimeTest {
                     () -> runtime.deploy(artifact(invalid)).toCompletableFuture().join());
             assertTrue(runtime.camelContext().getRoutes().isEmpty());
         }
+    }
+
+    @Test
+    void routesMatchingHeaderToConditionalBranchAndFallsBackForNonMatchingHeader() throws Exception {
+        try (CamelCoreIntegrationRuntime runtime =
+                     new CamelCoreIntegrationRuntime(RuntimeConfiguration.empty())) {
+            IntegrationDefinition definition = cbrDefinition("priority");
+            var receipt = runtime.deploy(artifact(definition)).toCompletableFuture().join();
+            String sourceUri = CamelRouteCompiler.endpointUri("tenant-a", "orders",
+                    receipt.deploymentId(), "in");
+            String priorityUri = CamelRouteCompiler.endpointUri("tenant-a", "orders",
+                    receipt.deploymentId(), "priority-out");
+            String fallbackUri = CamelRouteCompiler.endpointUri("tenant-a", "orders",
+                    receipt.deploymentId(), "fallback-out");
+            runtime.camelContext().addRoutes(new RouteBuilder() {
+                @Override
+                public void configure() {
+                    from(priorityUri).routeId("cbr-priority-" + receipt.deploymentId())
+                            .to("mock:cbr-priority");
+                    from(fallbackUri).routeId("cbr-fallback-" + receipt.deploymentId())
+                            .to("mock:cbr-fallback");
+                }
+            });
+
+            MockEndpoint priority = runtime.camelContext().getEndpoint("mock:cbr-priority", MockEndpoint.class);
+            MockEndpoint fallback = runtime.camelContext().getEndpoint("mock:cbr-fallback", MockEndpoint.class);
+            priority.expectedBodiesReceived("priority-message");
+            fallback.expectedBodiesReceived("fallback-message");
+
+            ProducerTemplate producer = runtime.camelContext().createProducerTemplate();
+            try {
+                producer.sendBodyAndHeaders(sourceUri, "priority-message", Map.of("x-order-tier", "priority"));
+                producer.sendBodyAndHeaders(sourceUri, "fallback-message", Map.of("X-ORDER-TIER", "standard"));
+                priority.assertIsSatisfied();
+                fallback.assertIsSatisfied();
+            } finally {
+                producer.stop();
+            }
+        }
+    }
+
+    @Test
+    void missingAndNonStringHeadersSelectTheExplicitDefaultBranch() throws Exception {
+        try (CamelCoreIntegrationRuntime runtime =
+                     new CamelCoreIntegrationRuntime(RuntimeConfiguration.empty())) {
+            var receipt = runtime.deploy(artifact(cbrDefinition("priority"))).toCompletableFuture().join();
+            String sourceUri = CamelRouteCompiler.endpointUri("tenant-a", "orders",
+                    receipt.deploymentId(), "in");
+            String priorityUri = CamelRouteCompiler.endpointUri("tenant-a", "orders",
+                    receipt.deploymentId(), "priority-out");
+            String fallbackUri = CamelRouteCompiler.endpointUri("tenant-a", "orders",
+                    receipt.deploymentId(), "fallback-out");
+            runtime.camelContext().addRoutes(new RouteBuilder() {
+                @Override
+                public void configure() {
+                    from(priorityUri).routeId("cbr-priority-" + receipt.deploymentId())
+                            .to("mock:cbr-priority");
+                    from(fallbackUri).routeId("cbr-fallback-" + receipt.deploymentId())
+                            .to("mock:cbr-fallback");
+                }
+            });
+
+            MockEndpoint priority = runtime.camelContext().getEndpoint("mock:cbr-priority", MockEndpoint.class);
+            MockEndpoint fallback = runtime.camelContext().getEndpoint("mock:cbr-fallback", MockEndpoint.class);
+            priority.expectedMessageCount(0);
+            fallback.expectedBodiesReceived("missing-header", "numeric-header");
+
+            ProducerTemplate producer = runtime.camelContext().createProducerTemplate();
+            try {
+                producer.sendBody(sourceUri, "missing-header");
+                producer.sendBodyAndHeaders(sourceUri, "numeric-header", Map.of("X-Order-Tier", 7));
+                priority.assertIsSatisfied();
+                fallback.assertIsSatisfied();
+            } finally {
+                producer.stop();
+            }
+        }
+    }
+
+    @Test
+    void conditionOperandsRemainLiteralAndUseExactStringEquality() throws Exception {
+        String hostileLookingValue = "${body} || ${header.secret} | direct:other";
+        try (CamelCoreIntegrationRuntime runtime =
+                     new CamelCoreIntegrationRuntime(RuntimeConfiguration.empty())) {
+            var receipt = runtime.deploy(artifact(cbrDefinition(hostileLookingValue)))
+                    .toCompletableFuture().join();
+            String sourceUri = CamelRouteCompiler.endpointUri("tenant-a", "orders",
+                    receipt.deploymentId(), "in");
+            String priorityUri = CamelRouteCompiler.endpointUri("tenant-a", "orders",
+                    receipt.deploymentId(), "priority-out");
+            String fallbackUri = CamelRouteCompiler.endpointUri("tenant-a", "orders",
+                    receipt.deploymentId(), "fallback-out");
+            runtime.camelContext().addRoutes(new RouteBuilder() {
+                @Override
+                public void configure() {
+                    from(priorityUri).routeId("cbr-priority-" + receipt.deploymentId())
+                            .to("mock:cbr-priority");
+                    from(fallbackUri).routeId("cbr-fallback-" + receipt.deploymentId())
+                            .to("mock:cbr-fallback");
+                }
+            });
+
+            MockEndpoint priority = runtime.camelContext().getEndpoint("mock:cbr-priority", MockEndpoint.class);
+            MockEndpoint fallback = runtime.camelContext().getEndpoint("mock:cbr-fallback", MockEndpoint.class);
+            priority.expectedBodiesReceived("literal-match");
+            fallback.expectedBodiesReceived("case-mismatch");
+
+            ProducerTemplate producer = runtime.camelContext().createProducerTemplate();
+            try {
+                producer.sendBodyAndHeaders(sourceUri, "literal-match",
+                        Map.of("X-Order-Tier", hostileLookingValue));
+                producer.sendBodyAndHeaders(sourceUri, "case-mismatch",
+                        Map.of("X-Order-Tier", hostileLookingValue.toUpperCase(java.util.Locale.ROOT)));
+                priority.assertIsSatisfied();
+                fallback.assertIsSatisfied();
+            } finally {
+                producer.stop();
+            }
+        }
+    }
+
+    private static IntegrationDefinition cbrDefinition(String expectedValue) {
+        ErrorPolicy errorPolicy = defaultPolicy();
+        return new IntegrationDefinition(3, "orders", "3.0.0",
+                List.of(
+                        new EndpointDefinition("in", "direct", EndpointRole.CONSUMER, Map.of(), Map.of()),
+                        new EndpointDefinition("priority-out", "direct", EndpointRole.PRODUCER, Map.of(), Map.of()),
+                        new EndpointDefinition("fallback-out", "direct", EndpointRole.PRODUCER, Map.of(), Map.of())),
+                List.of(new RouteDefinition("orders-cbr-route", "in", "router",
+                        List.of(
+                                new RouteNode("router", CamelRouteCompiler.CBR_PATTERN, Map.of(), null),
+                                new RouteNode("priority-send", "wayang.send", Map.of(), "priority-out"),
+                                new RouteNode("fallback-send", "wayang.send", Map.of(), "fallback-out")),
+                        List.of(
+                                new RouteEdge("router", "priority-send", null, "priority-condition", false),
+                                new RouteEdge("router", "fallback-send", null, null, true)),
+                        errorPolicy)),
+                List.of(new ConditionExpression("priority-condition",
+                        ConditionExpressionKind.HEADER_EQUALS, "X-Order-Tier", expectedValue)));
     }
 
     private static IntegrationDefinition definition() {
