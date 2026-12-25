@@ -83,6 +83,7 @@ class _ReleaseScreenState extends ConsumerState<ReleaseScreen> {
       _previewFailure = null;
       _previewError = null;
       _downloadError = null;
+      _downloadSecurityNotice = null;
     });
   }
 
@@ -146,7 +147,8 @@ class _ReleaseScreenState extends ConsumerState<ReleaseScreen> {
     final plannedForm = _planForm;
     final currentFingerprint = jsonEncode(_form.toJson());
     if (projectId == null || plan == null || plannedForm == null ||
-        plannedProjectId != projectId || _planFormFingerprint != currentFingerprint ||
+        plannedProjectId == null || plannedProjectId != projectId ||
+        _planFormFingerprint != currentFingerprint ||
         _downloading || _previewBusy) {
       setState(() {
         _downloadError = 'The release inputs changed after preview. Preview the release again before downloading.';
