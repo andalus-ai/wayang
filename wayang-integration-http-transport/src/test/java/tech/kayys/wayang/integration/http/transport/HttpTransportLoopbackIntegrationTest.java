@@ -12,6 +12,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -48,7 +49,7 @@ class HttpTransportLoopbackIntegrationTest {
             try (PinnedConnection connection = new PinnedSocketConnector().connect(
                     destination, Duration.ofSeconds(2), Duration.ofSeconds(2))) {
                 response = new Http11Codec().execute(connection,
-                        new Http11Request(HttpMethod.GET, "/health", java.util.Map.of(), new byte[0]), 128, 128);
+                        new Http11Request(HttpMethod.GET, "/health", Map.of(), new byte[0]), 128, 128);
             }
 
             assertEquals(200, response.statusCode());
@@ -81,7 +82,7 @@ class HttpTransportLoopbackIntegrationTest {
             PinnedConnection connection = new PinnedSocketConnector().connect(
                     destination(server.getLocalPort(), loopback), Duration.ofSeconds(2), Duration.ofMillis(150));
             assertThrows(SocketTimeoutException.class, () -> new Http11Codec().execute(connection,
-                    new Http11Request(HttpMethod.GET, "/slow", java.util.Map.of(), new byte[0]), 128, 128));
+                    new Http11Request(HttpMethod.GET, "/slow", Map.of(), new byte[0]), 128, 128));
             assertTrue(requestReceived.await(1, TimeUnit.SECONDS));
             assertTrue(connection.socket().isClosed(), "codec must close the socket after a read timeout");
             allowServerToFinish.countDown();
@@ -103,7 +104,11 @@ class HttpTransportLoopbackIntegrationTest {
             int current = input.read();
             if (current < 0) throw new IOException("client closed before request headers completed");
             request.append((char) current);
-            if (request.length() >= 4 && request.substring(request.length() - 4).equals("\\r\\n\\r\\n")) {
+            int length = request.length();
+            if (length >= 4 && request.charAt(length - 4) == 13
+                    && request.charAt(length - 3) == 10
+                    && request.charAt(length - 2) == 13
+                    && request.charAt(length - 1) == 10) {
                 return request.toString();
             }
         }
