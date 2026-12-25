@@ -132,6 +132,7 @@ Focused guidance supplements this file; it does not override the mandatory owner
 - Do not create a Gamelan workflow run per message. Use Gamelan only for explicit durable business workflows; Andalus for agent execution.
 - Keep existing Wayang EIP implementation operational until supported semantics have parity tests and an explicit migration decision.
 - Do not add Camel Quarkus until official compatibility with Quarkus 4.0.2 is verified. Prefer isolated Camel Core adapter meanwhile.
+- For HTTP transport changes, use loopback-only real socket tests for request/response, read timeout, and connection closure; preserve production egress policy and provider TLS restrictions. Distinguish TLS parameter tests from real handshake/certificate verification tests.
 - For every Camel change update INTEGRATION-ESB.md and roadmap, add boundary tests, and state remaining gaps.
 
 ## PR discipline
