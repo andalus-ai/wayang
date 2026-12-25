@@ -204,7 +204,7 @@ HTTP/HTTPS is not enabled by the current Camel adapter. The required typed endpo
 
 Schema v1/v2 retain their legacy optional edge-condition string. Schema v3 adds the typed `conditionExpressions` registry and explicit `conditionExpressionId` / `defaultBranch` edge fields; legacy conditions are not reinterpreted. The accepted contract is specified in [ADR: Governed condition contract for content-based routing](../decisions/ADR-CONTENT-BASED-ROUTING-CONDITION-CONTRACT.md).
 
-The IR validator constrains the initial CBR shape to one router, one explicit default, one or more HEADER_EQUALS branches, and terminal wayang.send targets. This is an IR/schema/validation capability only. The Camel adapter still rejects CBR until the exchange-level predicate implementation and runtime branch/fallback tests are complete.
+The IR validator constrains the initial CBR shape to one start router, one explicit default, one or more HEADER_EQUALS branches, and terminal wayang.send targets. The Camel Core adapter now maps these conditions to Java predicates and Camel Choice; edge declaration order defines first-match precedence, and the default is used only when no condition matches. Camel Mock coverage is authored, but Maven/CI verification remains pending.
 
 ## 13. Typed HTTP endpoint contract (schema v2)
 
