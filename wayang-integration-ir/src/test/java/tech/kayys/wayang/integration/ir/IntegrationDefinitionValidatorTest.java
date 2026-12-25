@@ -2,7 +2,7 @@ package tech.kayys.wayang.integration.ir;
 import static org.junit.jupiter.api.Assertions.*;
 import java.util.*; import org.junit.jupiter.api.Test;
 class IntegrationDefinitionValidatorTest {
- private final IntegrationDefinitionValidator validator=new IntegrationDefinitionValidator(new StaticComponentCatalog(Set.of("http","kafka"),Set.of("validate","filter","to")));
+ private final IntegrationDefinitionValidator validator=new IntegrationDefinitionValidator(new StaticComponentCatalog(Set.of("http","kafka"),Set.of("validate","filter","to","wayang.content-based-router","wayang.send")));
  @Test void acceptsValidGraphAndCycles() { var nodes=List.of(new RouteNode("a","validate",Map.of(),null),new RouteNode("b","to",Map.of(),"out")); var edges=List.of(new RouteEdge("a","b",null),new RouteEdge("b","a",null)); assertTrue(validator.validate(definition(nodes,edges)).valid()); }
  @Test void rejectsUnknownCapabilitiesAndReferences() { var d=new IntegrationDefinition(1,"orders","1",List.of(new EndpointDefinition("in","unsafe",EndpointRole.CONSUMER,Map.of(),Map.of())),List.of(new RouteDefinition("r","missing","x",List.of(new RouteNode("x","script",Map.of(),"missing")),List.of(),new ErrorPolicy(new RetryPolicy(2,10,100,2,true),null,true)))); var result=validator.validate(d); assertFalse(result.valid()); assertTrue(result.errors().stream().anyMatch(x->x.code().equals("WIR_ENDPOINT_NOT_ALLOWED"))); assertTrue(result.errors().stream().anyMatch(x->x.code().equals("WIR_SOURCE_ENDPOINT_UNKNOWN"))); assertTrue(result.errors().stream().anyMatch(x->x.code().equals("WIR_PATTERN_NOT_ALLOWED"))); }
  @Test void rejectsUnreachableNodes() { assertFalse(validator.validate(definition(List.of(new RouteNode("a","validate",Map.of(),null),new RouteNode("orphan","filter",Map.of(),null)),List.of())).valid()); }
@@ -32,8 +32,8 @@ class IntegrationDefinitionValidatorTest {
 
  @Test void validatesTypedConditionReferencesAndExplicitDefault() {
   var expression=new ConditionExpression("priority",ConditionExpressionKind.HEADER_EQUALS,"x-order-type","priority");
-  var nodes=List.of(new RouteNode("router","filter",Map.of(),null),
-   new RouteNode("priority-send","to",Map.of(),"out"),new RouteNode("fallback-send","to",Map.of(),"out"));
+  var nodes=List.of(new RouteNode("router","wayang.content-based-router",Map.of(),null),
+   new RouteNode("priority-send","wayang.send",Map.of(),"out"),new RouteNode("fallback-send","wayang.send",Map.of(),"out"));
   var edges=List.of(new RouteEdge("router","priority-send",null,"priority",false),
    new RouteEdge("router","fallback-send",null,null,true));
   var route=new RouteDefinition("r","in","router",nodes,edges,new ErrorPolicy(new RetryPolicy(1,0,0,1,false),null,true));
