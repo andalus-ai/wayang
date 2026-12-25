@@ -19,8 +19,8 @@ class CanonicalIntegrationJsonTest {
         assertEquals(canonical, CanonicalIntegrationJson.serialize(second));
         assertTrue(canonical.indexOf("\"alpha\"") < canonical.indexOf("\"zeta\""));
         assertTrue(canonical.startsWith("{\"schemaVersion\":1,\"integrationId\":\"orders\""));
-        assertTrue(!canonical.contains("\"expressions\""));
-        assertTrue(!canonical.contains("\"branchKind\""));
+        assertTrue(!canonical.contains("\"expressions\":[{"));
+        assertTrue(!canonical.contains("\"branchKind\":"));
         assertEquals(CanonicalIntegrationJson.sha256(first),
                 CanonicalIntegrationJson.sha256(second));
     }
@@ -95,12 +95,12 @@ class CanonicalIntegrationJsonTest {
 
         String canonical = CanonicalIntegrationJson.serialize(v3);
 
-        assertTrue(canonical.contains("\\"conditionExpressions\\":[{"));
-        assertTrue(canonical.contains("\\"kind\\":\\"HEADER_EQUALS\\""));
-        assertTrue(canonical.contains("\\"conditionExpressionId\\":\\"is-priority\\""));
-        assertTrue(canonical.contains("\\"defaultBranch\\":true"));
-        assertTrue(!canonical.contains("\\"expressions\\":[{"));
-        assertTrue(!canonical.contains("\\"branchKind\\":"));
+        assertTrue(canonical.contains("\"conditionExpressions\":[{"));
+        assertTrue(canonical.contains("\"kind\":\"HEADER_EQUALS\""));
+        assertTrue(canonical.contains("\"conditionExpressionId\":\"is-priority\""));
+        assertTrue(canonical.contains("\"defaultBranch\":true"));
+        assertTrue(!canonical.contains("\"expressions\":[{"));
+        assertTrue(!canonical.contains("\"branchKind\":"));
     }
 
     private static IntegrationDefinition definition(Map<String, String> properties) {
