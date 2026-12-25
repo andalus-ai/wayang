@@ -51,11 +51,11 @@ This intentionally small shape allows tests to prove mutually exclusive selectio
 
 ## Consequences
 
-This delays CBR execution until the portable contract is defined, but avoids coupling the IR to Camel's expression language or freezing an underspecified string format into schema v1. The implementation remains direct-endpoint plus wayang.send until this ADR is accepted and the required schema/serializer/test changes are delivered.
+This delays CBR execution until the portable contract is defined, but avoids coupling the IR to Camel's expression language or freezing an underspecified string format into schema v1. The implementation remains direct-endpoint plus wayang.send until the Camel adapter implements and tests the approved condition semantics.
 
 
 ## Implementation status
 
-The schema-v3 contract is now represented by `ExpressionDefinition`, the closed `ConditionKind.HEADER_EQUALS` kind, and explicit `BranchKind` values (`NORMAL`, `CONDITION`, `DEFAULT`). The canonical serializer emits the new fields only for schema v3; v1/v2 field ordering and serialized shape remain unchanged. The IR validator enforces expression references, unique expression IDs, one router, one explicit default, and terminal `wayang.send` branch targets.
+The schema-v3 contract is represented by `ConditionExpression`, the closed `ConditionExpressionKind.HEADER_EQUALS` kind, and `RouteEdge.conditionExpressionId` / `RouteEdge.defaultBranch`. The canonical serializer emits `conditionExpressions`, `conditionExpressionId`, and `defaultBranch` only for schema v3; v1/v2 field ordering and serialized shape remain unchanged. The IR validator enforces expression references, unique expression IDs, one router, one explicit default, and terminal `wayang.send` branch targets.
 
 **This does not enable CBR execution.** The Camel adapter continues to advertise only `wayang.send` and rejects the CBR pattern until its exchange-level predicate implementation, mutually-exclusive branch behavior, deterministic fallback, and adversarial runtime tests are delivered. No runtime capability or migration parity is claimed by the schema-contract increment.
