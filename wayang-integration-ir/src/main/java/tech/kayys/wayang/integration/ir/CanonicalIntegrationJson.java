@@ -41,14 +41,6 @@ public final class CanonicalIntegrationJson {
             appendEndpoint(json, definition.endpoints().get(i), definition.schemaVersion());
         }
         json.append("],");
-        if (definition.schemaVersion() >= 3) {
-            field(json, "expressions").append('[');
-            for (int i = 0; i < definition.expressions().size(); i++) {
-                if (i > 0) json.append(',');
-                appendExpression(json, definition.expressions().get(i));
-            }
-            json.append("],");
-        }
         field(json, "routes").append('[');
         for (int i = 0; i < definition.routes().size(); i++) {
             if (i > 0) json.append(',');
@@ -90,19 +82,6 @@ public final class CanonicalIntegrationJson {
         } catch (NoSuchAlgorithmException impossible) {
             throw new IllegalStateException("SHA-256 is required by the Java platform", impossible);
         }
-    }
-
-    private static void appendExpression(StringBuilder json, ExpressionDefinition expression) {
-        json.append('{');
-        field(json, "expressionId");
-        string(json, expression.expressionId()).append(',');
-        field(json, "kind");
-        string(json, expression.kind().name()).append(',');
-        field(json, "headerName");
-        string(json, expression.headerName()).append(',');
-        field(json, "expectedValue");
-        string(json, expression.expectedValue());
-        json.append('}');
     }
 
     private static void appendEndpoint(StringBuilder json, EndpointDefinition endpoint, int schemaVersion) {
