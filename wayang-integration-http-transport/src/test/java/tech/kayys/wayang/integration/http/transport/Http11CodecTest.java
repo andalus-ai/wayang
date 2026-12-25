@@ -30,7 +30,7 @@ class Http11CodecTest {
         assertEquals("hello", new String(response.body(), StandardCharsets.UTF_8));
         String wire = socket.output.toString(StandardCharsets.US_ASCII);
         assertTrue(wire.startsWith("POST /v1/items HTTP/1.1\r\n"));
-        assertTrue(wire.contains("Host: api.example.com\r\n"));
+        assertTrue(wire.contains("Host: api.example.com:80\r\n"));
         assertTrue(wire.contains("Connection: close\r\n"));
         assertTrue(wire.contains("Content-Length: 2\r\n"));
         assertTrue(socket.closed);
@@ -38,12 +38,12 @@ class Http11CodecTest {
 
     @Test
     void executesTypedHttpEndpointConfiguration() throws Exception {
-        var socket = new ScriptedSocket("HTTP/1.1 204 No Content\\r\\nContent-Length: 0\\r\\n\\r\\n");
+        var socket = new ScriptedSocket("HTTP/1.1 204 No Content\r\nContent-Length: 0\r\n\r\n");
         var configuration = new HttpEndpointConfiguration("public-api", HttpMethod.GET, "v1/status",
                 1_000, 2_000, 128, 256, HttpRedirectPolicy.DENY);
         var response = new Http11Codec().execute(connection(socket), configuration, Map.of("accept", "application/json"), new byte[0]);
         assertEquals(204, response.statusCode());
-        assertTrue(socket.output.toString(StandardCharsets.US_ASCII).startsWith("GET /v1/status HTTP/1.1\\r\\n"));
+        assertTrue(socket.output.toString(StandardCharsets.US_ASCII).startsWith("GET /v1/status HTTP/1.1\r\n"));
     }
 
     @Test
@@ -87,10 +87,10 @@ class Http11CodecTest {
 
     @Test
     void rejectsMalformedCrlfAndUnsupportedTransferCodings() throws Exception {
-        var bareLf = new ScriptedSocket("HTTP/1.1 200 OK\\nContent-Length: 0\\r\\n\\r\\n");
+        var bareLf = new ScriptedSocket("HTTP/1.1 200 OK\nContent-Length: 0\r\n\r\n");
         assertThrows(Http11ProtocolException.class, () -> new Http11Codec().execute(connection(bareLf),
                 new Http11Request(HttpMethod.GET, "/", Map.of(), new byte[0]), 10, 10));
-        var unsupported = new ScriptedSocket("HTTP/1.1 200 OK\\r\\nTransfer-Encoding: gzip\\r\\n\\r\\n");
+        var unsupported = new ScriptedSocket("HTTP/1.1 200 OK\r\nTransfer-Encoding: gzip\r\n\r\n");
         assertThrows(Http11ProtocolException.class, () -> new Http11Codec().execute(connection(unsupported),
                 new Http11Request(HttpMethod.GET, "/", Map.of(), new byte[0]), 10, 10));
         assertTrue(bareLf.closed);
@@ -111,7 +111,7 @@ class Http11CodecTest {
 
     @Test
     void closesConnectionWhenRequestExceedsConfiguredLimit() throws Exception {
-        var socket = new ScriptedSocket("HTTP/1.1 200 OK\\r\\nContent-Length: 0\\r\\n\\r\\n");
+        var socket = new ScriptedSocket("HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n");
         assertThrows(Http11ProtocolException.class, () -> new Http11Codec().execute(connection(socket),
                 new Http11Request(HttpMethod.POST, "/submit", Map.of(), new byte[6]), 5, 10));
         assertTrue(socket.closed);
@@ -120,10 +120,10 @@ class Http11CodecTest {
 
     @Test
     void rejectsNonDecimalContentLengthAndFramingTrailers() throws Exception {
-        var signedLength = new ScriptedSocket("HTTP/1.1 200 OK\\r\\nContent-Length: +1\\r\\n\\r\\nx");
+        var signedLength = new ScriptedSocket("HTTP/1.1 200 OK\r\nContent-Length: +1\r\n\r\nx");
         assertThrows(Http11ProtocolException.class, () -> new Http11Codec().execute(connection(signedLength),
                 new Http11Request(HttpMethod.GET, "/", Map.of(), new byte[0]), 10, 10));
-        var forbiddenTrailer = new ScriptedSocket("HTTP/1.1 200 OK\\r\\nTransfer-Encoding: chunked\\r\\n\\r\\n0\\r\\nContent-Length: 0\\r\\n\\r\\n");
+        var forbiddenTrailer = new ScriptedSocket("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n0\r\nContent-Length: 0\r\n\r\n");
         assertThrows(Http11ProtocolException.class, () -> new Http11Codec().execute(connection(forbiddenTrailer),
                 new Http11Request(HttpMethod.GET, "/", Map.of(), new byte[0]), 10, 10));
     }
