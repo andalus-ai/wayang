@@ -38,6 +38,15 @@ class _AgentBlueprintCapabilityCatalogState
     extends State<AgentBlueprintCapabilityCatalog> {
   String _toolQuery = '';
   String _skillQuery = '';
+  final _toolSearchController = TextEditingController();
+  final _skillSearchController = TextEditingController();
+
+  @override
+  void dispose() {
+    _toolSearchController.dispose();
+    _skillSearchController.dispose();
+    super.dispose();
+  }
 
   bool _matches(String query, Iterable<String> values) {
     final normalized = query.trim().toLowerCase();
@@ -49,12 +58,14 @@ class _AgentBlueprintCapabilityCatalogState
     required String key,
     required String hint,
     required String query,
+    required TextEditingController controller,
     required ValueChanged<String> onChanged,
   }) {
     return Padding(
       padding: const EdgeInsets.only(top: 8, bottom: 4),
       child: TextField(
         key: ValueKey(key),
+        controller: controller,
         onChanged: onChanged,
         decoration: InputDecoration(
           hintText: hint,
@@ -63,7 +74,10 @@ class _AgentBlueprintCapabilityCatalogState
               ? null
               : IconButton(
                   tooltip: 'Clear search',
-                  onPressed: () => onChanged(''),
+                  onPressed: () {
+                    controller.clear();
+                    onChanged('');
+                  },
                   icon: const Icon(Icons.close_rounded, size: 18),
                 ),
           isDense: true,
@@ -119,6 +133,7 @@ class _AgentBlueprintCapabilityCatalogState
                   key: 'blueprint-tool-search',
                   hint: 'Search tools by name, type or purpose',
                   query: _toolQuery,
+                  controller: _toolSearchController,
                   onChanged: (value) => setState(() => _toolQuery = value),
                 ),
                 FutureBuilder<List<AgentBlueprintToolCatalogItem>>(
@@ -203,6 +218,7 @@ class _AgentBlueprintCapabilityCatalogState
                   key: 'blueprint-skill-search',
                   hint: 'Search published skills',
                   query: _skillQuery,
+                  controller: _skillSearchController,
                   onChanged: (value) => setState(() => _skillQuery = value),
                 ),
                 FutureBuilder<List<String>>(
