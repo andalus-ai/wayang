@@ -41,12 +41,12 @@ class ReleaseSignatureVerifier {
   }) {
     final encoded = trustedKeysJson ??
         const String.fromEnvironment('WAYANG_RELEASE_TRUSTED_KEYS');
-    final required = requireSignature ??
+    final signatureRequired = requireSignature ??
         const bool.fromEnvironment('WAYANG_REQUIRE_RELEASE_SIGNATURE');
     if (encoded.trim().isEmpty) {
       return ReleaseSignatureVerifier(
         trustedPublicKeys: const {},
-        requireSignature: required,
+        requireSignature: signatureRequired,
       );
     }
     final decoded = jsonDecode(encoded);
