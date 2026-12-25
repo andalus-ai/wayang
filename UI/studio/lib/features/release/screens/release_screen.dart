@@ -14,6 +14,7 @@ import '../../api/wem_error_presentation.dart';
 import '../../projects/provider/project_provider.dart';
 import '../models/release_form.dart';
 import '../models/release_plan.dart';
+import '../services/release_signature_verifier.dart';
 import '../widgets/release_center_panel.dart';
 
 /// Testable boundary for the platform-specific archive save dialog.
@@ -23,10 +24,13 @@ typedef ReleaseArchiveSaver = Future<String?> Function(
 /// Studio-owned release workflow: preview a publisher-owned plan, then
 /// generate and save the archive as a distinct operation.
 class ReleaseScreen extends ConsumerStatefulWidget {
-  const ReleaseScreen({super.key, this.saveArchive});
+  const ReleaseScreen({super.key, this.saveArchive, this.signatureVerifier});
 
   /// Optional platform adapter; production uses FilePicker by default.
   final ReleaseArchiveSaver? saveArchive;
+
+  /// Trust policy for publisher signatures; defaults to operator build config.
+  final ReleaseSignatureVerifier? signatureVerifier;
 
   @override
   ConsumerState<ReleaseScreen> createState() => _ReleaseScreenState();
@@ -43,6 +47,7 @@ class _ReleaseScreenState extends ConsumerState<ReleaseScreen> {
   WemErrorPresentation? _previewFailure;
   String? _previewError;
   String? _downloadError;
+  String? _downloadSecurityNotice;
   bool _previewBusy = false;
   bool _downloading = false;
 
@@ -63,6 +68,7 @@ class _ReleaseScreenState extends ConsumerState<ReleaseScreen> {
       _previewFailure = null;
       _previewError = null;
       _downloadError = null;
+      _downloadSecurityNotice = null;
     });
   }
 
@@ -95,6 +101,7 @@ class _ReleaseScreenState extends ConsumerState<ReleaseScreen> {
       _previewFailure = null;
       _previewError = null;
       _downloadError = null;
+      _downloadSecurityNotice = null;
     });
     try {
       final plan = await ref.read(repositoryProvider).planRelease(projectId, formSnapshot);
@@ -182,6 +189,54 @@ class _ReleaseScreenState extends ConsumerState<ReleaseScreen> {
           });
           return;
         }
+      }
+      final signatureVerifier = widget.signatureVerifier ??
+          ReleaseSignatureVerifier.fromEnvironment();
+      final signatureCheck = await signatureVerifier.verify(
+        archiveBytes: archive.bytes,
+        signatureBase64:
+            archive.header('x-wayang-release-signature-ed25519'),
+        keyId: archive.header('x-wayang-release-key-id'),
+      );
+      if (!mounted) return;
+      switch (signatureCheck.status) {
+        case ReleaseSignatureStatus.verified:
+          setState(() {
+            _downloadSecurityNotice =
+                'Publisher signature verified with trusted key ${signatureCheck.keyId}.';
+          });
+          break;
+        case ReleaseSignatureStatus.unsigned:
+          if (signatureVerifier.requireSignature) {
+            setState(() {
+              _downloadError =
+                  'The publisher did not sign this release. The file was not saved because signature verification is required.';
+            });
+            return;
+          }
+          setState(() {
+            _downloadSecurityNotice =
+                'This release is unsigned. Its SHA-256 digest was checked, but publisher authenticity was not verified.';
+          });
+          break;
+        case ReleaseSignatureStatus.unknownKey:
+          setState(() {
+            _downloadError =
+                'The release was signed by an untrusted publisher key (${signatureCheck.keyId}). The file was not saved. Configure this key through the operator trust settings.';
+          });
+          return;
+        case ReleaseSignatureStatus.invalid:
+          setState(() {
+            _downloadError =
+                'The release signature is invalid. The file was not saved.';
+          });
+          return;
+        case ReleaseSignatureStatus.malformed:
+          setState(() {
+            _downloadError =
+                'The publisher returned incomplete or malformed signature metadata. The file was not saved.';
+          });
+          return;
       }
       final savedPath = await _saveArchive(plan.zipName, archive.bytes);
       if (!mounted) return;
@@ -284,6 +339,7 @@ class _ReleaseScreenState extends ConsumerState<ReleaseScreen> {
             error: _previewError,
             failure: _previewFailure,
             downloadError: _downloadError,
+            downloadSecurityNotice: _downloadSecurityNotice,
             baseUrl: baseUrl,
           ),
         );
