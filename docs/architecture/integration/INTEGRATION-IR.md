@@ -27,7 +27,7 @@ Schema v3 adds a top-level `conditionExpressions` registry and explicit `conditi
 
 Header lookup is case-insensitive. Equality is exact string equality; missing or non-string values do not match. No numeric, boolean, locale, regex, or expression-language coercion is permitted. See [ADR: Governed condition contract for content-based routing](../decisions/ADR-CONTENT-BASED-ROUTING-CONDITION-CONTRACT.md).
 
-Schema v1/v2 documents retain their legacy nullable condition field and are not reinterpreted. The canonical serializer emits `conditionExpressions`, `conditionExpressionId`, and `defaultBranch` only for v3. The Camel adapter does not advertise or execute CBR until exchange-level predicate mapping and runtime branch/fallback tests are complete.
+Schema v1/v2 documents retain their legacy nullable condition field and are not reinterpreted. The canonical serializer emits `conditionExpressions`, `conditionExpressionId`, and `defaultBranch` only for v3. The Camel adapter maps HEADER_EQUALS to a Java predicate over message headers and uses Camel Choice for ordered first-match selection with an explicit default. Missing/non-string values fall through; expression operands are never compiled as Camel language source. Runtime tests are authored; Maven/CI verification remains pending.
 The serializer is deliberately dependency-free and is not a general JSON parser. Schema v1 and v2 have separate canonicalization behavior; v1 bytes remain frozen. Unsupported schema versions fail closed. Every future schema version must define its own canonicalization contract and test vectors.
 
 ## Security and compatibility
