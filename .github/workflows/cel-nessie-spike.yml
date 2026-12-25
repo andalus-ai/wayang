@@ -3,13 +3,13 @@ name: CEL Nessie qualification spike
 on:
   pull_request:
     paths:
-      - "spikes/cel-nessie/**"
+      - "cel-nessie/**"
       - ".github/workflows/cel-nessie-spike.yml"
   push:
     branches:
       - main
     paths:
-      - "spikes/cel-nessie/**"
+      - "cel-nessie/**"
       - ".github/workflows/cel-nessie-spike.yml"
   workflow_dispatch:
 
@@ -34,7 +34,7 @@ jobs:
           distribution: temurin
           java-version: "21"
           cache: maven
-          cache-dependency-path: spikes/cel-nessie/pom.xml
+          cache-dependency-path: cel-nessie/pom.xml
 
       - name: Verify isolated CEL spike
-        run: mvn -B -ntp -f spikes/cel-nessie/pom.xml clean verify
+        run: mvn -B -ntp -f cel-nessie/pom.xml clean verify
