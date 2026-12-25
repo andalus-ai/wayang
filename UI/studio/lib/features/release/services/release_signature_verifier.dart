@@ -43,25 +43,31 @@ class ReleaseSignatureVerifier {
         const String.fromEnvironment('WAYANG_RELEASE_TRUSTED_KEYS');
     final signatureRequired = requireSignature ??
         const bool.fromEnvironment('WAYANG_REQUIRE_RELEASE_SIGNATURE');
+
     if (encoded.trim().isEmpty) {
       return ReleaseSignatureVerifier(
         trustedPublicKeys: const {},
         requireSignature: signatureRequired,
       );
     }
+
     final decoded = jsonDecode(encoded);
     if (decoded is! Map) {
       throw const FormatException(
-          'WAYANG_RELEASE_TRUSTED_KEYS must be a JSON object');
+        'WAYANG_RELEASE_TRUSTED_KEYS must be a JSON object',
+      );
     }
+
     final keys = <String, String>{};
     for (final entry in decoded.entries) {
       if (entry.key is! String || entry.value is! String) {
         throw const FormatException(
-            'Release trust entries must map key IDs to base64 X.509 keys');
+          'Release trust entries must map key IDs to base64 X.509 keys',
+        );
       }
       keys[entry.key as String] = entry.value as String;
     }
+
     return ReleaseSignatureVerifier(
       trustedPublicKeys: keys,
       requireSignature: signatureRequired,
@@ -78,65 +84,84 @@ class ReleaseSignatureVerifier {
   }) async {
     final signature = signatureBase64?.trim();
     final id = keyId?.trim().toLowerCase();
-    if ((signature == null || signature.isEmpty) &&
-        (id == null || id.isEmpty)) {
+
+    final hasSignature = signature != null && signature.isNotEmpty;
+    final hasKeyId = id != null && id.isNotEmpty;
+    if (!hasSignature && !hasKeyId) {
       return const ReleaseSignatureVerification(
-          ReleaseSignatureStatus.unsigned);
-    }
-    if (signature == null ||
-        signature.isEmpty ||
-        id == null ||
-        id.isEmpty ||
-        !RegExp(r'^[0-9a-f]{16}
-      return ReleaseSignatureVerification(ReleaseSignatureStatus.malformed,
-          keyId: id);
+        ReleaseSignatureStatus.unsigned,
+      );
     }
 
-    final publicKey = _trustedKeys[id];
-    if (publicKey == null) {
-      return ReleaseSignatureVerification(ReleaseSignatureStatus.unknownKey,
-          keyId: id);
+    if (!hasSignature ||
+        !hasKeyId ||
+        !RegExp(r'^[0-9a-f]{16}$').hasMatch(id)) {
+      return ReleaseSignatureVerification(
+        ReleaseSignatureStatus.malformed,
+        keyId: id,
+      );
+    }
+
+    final trustedKey = _trustedKeys[id];
+    if (trustedKey == null) {
+      return ReleaseSignatureVerification(
+        ReleaseSignatureStatus.unknownKey,
+        keyId: id,
+      );
     }
 
     try {
       final signatureBytes = base64.decode(signature);
       if (signatureBytes.length != 64) {
-        return ReleaseSignatureVerification(ReleaseSignatureStatus.invalid,
-            keyId: id);
+        return ReleaseSignatureVerification(
+          ReleaseSignatureStatus.invalid,
+          keyId: id,
+        );
       }
+
       final digest = sha256.convert(archiveBytes).toString();
       final statement = utf8.encode('wayang-release-v1:$digest');
       final valid = await Ed25519().verify(
         statement,
-        signature: Signature(signatureBytes, publicKey: publicKey),
+        signature: Signature(signatureBytes, publicKey: trustedKey),
       );
+
       return ReleaseSignatureVerification(
-        valid ? ReleaseSignatureStatus.verified : ReleaseSignatureStatus.invalid,
+        valid
+            ? ReleaseSignatureStatus.verified
+            : ReleaseSignatureStatus.invalid,
         keyId: id,
       );
     } on FormatException {
-      return ReleaseSignatureVerification(ReleaseSignatureStatus.invalid,
-          keyId: id);
+      return ReleaseSignatureVerification(
+        ReleaseSignatureStatus.invalid,
+        keyId: id,
+      );
     } on ArgumentError {
-      return ReleaseSignatureVerification(ReleaseSignatureStatus.invalid,
-          keyId: id);
+      return ReleaseSignatureVerification(
+        ReleaseSignatureStatus.invalid,
+        keyId: id,
+      );
     }
   }
 
   static Map<String, SimplePublicKey> _loadTrustedKeys(
-      Map<String, String> encodedKeys) {
+    Map<String, String> encodedKeys,
+  ) {
     final result = <String, SimplePublicKey>{};
     for (final entry in encodedKeys.entries) {
       final id = entry.key.toLowerCase();
       if (!RegExp(r'^[0-9a-f]{16}$').hasMatch(id)) {
         throw FormatException('Invalid release signing key ID: ${entry.key}');
       }
+
       final der = base64.decode(entry.value);
       final raw = _ed25519RawKey(der);
       final actualId = sha256.convert(der).toString().substring(0, 16);
       if (actualId != id) {
         throw FormatException(
-            'Release signing key ID does not match its X.509 public key: $id');
+          'Release signing key ID does not match its X.509 public key: $id',
+        );
       }
       result[id] = SimplePublicKey(raw, type: KeyPairType.ed25519);
     }
@@ -147,87 +172,30 @@ class ReleaseSignatureVerifier {
   /// SEQUENCE(algorithm Ed25519, BIT STRING(32-byte public key)).
   static List<int> _ed25519RawKey(List<int> der) {
     const prefix = <int>[
-      0x30, 0x2a, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x03, 0x21, 0x00
+      0x30,
+      0x2a,
+      0x30,
+      0x05,
+      0x06,
+      0x03,
+      0x2b,
+      0x65,
+      0x70,
+      0x03,
+      0x21,
+      0x00,
     ];
+
     if (der.length != prefix.length + 32) {
-      throw const FormatException('Invalid Ed25519 X.509 public key length');
+      throw const FormatException(
+        'Invalid Ed25519 X.509 public key length',
+      );
     }
     for (var i = 0; i < prefix.length; i++) {
       if (der[i] != prefix[i]) {
-        throw const FormatException('Unsupported X.509 public key encoding');
-      }
-    }
-    return Uint8List.fromList(der.sublist(prefix.length));
-  }
-}
-).hasMatch(id)) {
-      return ReleaseSignatureVerification(ReleaseSignatureStatus.malformed,
-          keyId: id);
-    }
-
-    final publicKey = _trustedKeys[id];
-    if (publicKey == null) {
-      return ReleaseSignatureVerification(ReleaseSignatureStatus.unknownKey,
-          keyId: id);
-    }
-
-    try {
-      final signatureBytes = base64.decode(signature);
-      if (signatureBytes.length != 64) {
-        return ReleaseSignatureVerification(ReleaseSignatureStatus.invalid,
-            keyId: id);
-      }
-      final digest = sha256.convert(archiveBytes).toString();
-      final statement = utf8.encode('wayang-release-v1:$digest');
-      final valid = await Ed25519().verify(
-        statement,
-        signature: Signature(signatureBytes, publicKey: publicKey),
-      );
-      return ReleaseSignatureVerification(
-        valid ? ReleaseSignatureStatus.verified : ReleaseSignatureStatus.invalid,
-        keyId: id,
-      );
-    } on FormatException {
-      return ReleaseSignatureVerification(ReleaseSignatureStatus.invalid,
-          keyId: id);
-    } on ArgumentError {
-      return ReleaseSignatureVerification(ReleaseSignatureStatus.invalid,
-          keyId: id);
-    }
-  }
-
-  static Map<String, SimplePublicKey> _loadTrustedKeys(
-      Map<String, String> encodedKeys) {
-    final result = <String, SimplePublicKey>{};
-    for (final entry in encodedKeys.entries) {
-      final id = entry.key.toLowerCase();
-      if (!RegExp(r'^[0-9a-f]{16}$').hasMatch(id)) {
-        throw FormatException('Invalid release signing key ID: ${entry.key}');
-      }
-      final der = base64.decode(entry.value);
-      final raw = _ed25519RawKey(der);
-      final actualId = sha256.convert(der).toString().substring(0, 16);
-      if (actualId != id) {
-        throw FormatException(
-            'Release signing key ID does not match its X.509 public key: $id');
-      }
-      result[id] = SimplePublicKey(raw, type: KeyPairType.ed25519);
-    }
-    return Map.unmodifiable(result);
-  }
-
-  /// Strictly accepts the JDK Ed25519 SubjectPublicKeyInfo encoding:
-  /// SEQUENCE(algorithm Ed25519, BIT STRING(32-byte public key)).
-  static List<int> _ed25519RawKey(List<int> der) {
-    const prefix = <int>[
-      0x30, 0x2a, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x03, 0x21, 0x00
-    ];
-    if (der.length != prefix.length + 32) {
-      throw const FormatException('Invalid Ed25519 X.509 public key length');
-    }
-    for (var i = 0; i < prefix.length; i++) {
-      if (der[i] != prefix[i]) {
-        throw const FormatException('Unsupported X.509 public key encoding');
+        throw const FormatException(
+          'Unsupported X.509 public key encoding',
+        );
       }
     }
     return Uint8List.fromList(der.sublist(prefix.length));
