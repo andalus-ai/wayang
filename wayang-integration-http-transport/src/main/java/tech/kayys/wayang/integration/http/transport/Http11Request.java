@@ -15,7 +15,7 @@ public record Http11Request(HttpMethod method, String originFormTarget, Map<Stri
         body = body.clone();
         if (!originFormTarget.startsWith("/") || originFormTarget.startsWith("//")
                 || originFormTarget.length() > 2048
-                || !originFormTarget.matches("/[A-Za-z0-9._~/%-]*")
+                || !originFormTarget.matches("/[A-Za-z0-9._~/-]*")
                 || originFormTarget.contains("//")
                 || originFormTarget.matches("(?i).*%(?:2e|2f|5c).*")
                 || java.util.Arrays.stream(originFormTarget.split("/", -1))
@@ -28,7 +28,7 @@ public record Http11Request(HttpMethod method, String originFormTarget, Map<Stri
             if (name == null || value == null || !Http11Codec.ALLOWED_REQUEST_HEADERS.contains(name.toLowerCase(java.util.Locale.ROOT))
                     || !name.equals(name.toLowerCase(java.util.Locale.ROOT))
                     || value.length() > 4096 || value.indexOf('\r') >= 0 || value.indexOf('\n') >= 0
-                    || value.chars().anyMatch(c -> c < 0x20 && c != '\t' || c == 0x7f)) {
+                    || value.chars().anyMatch(c -> c < 0x20 && c != '\t' || c > 0x7e)) {
                 throw new IllegalArgumentException("request contains an unsupported or unsafe header");
             }
         }
