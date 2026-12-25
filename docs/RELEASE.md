@@ -299,3 +299,22 @@ For the target architecture, see [Studio Authoring to Generated Applications](ar
 ## Production topology direction
 
 The existing STANDALONE, SERVICE and GAMELAN targets remain the current release contract. The broader target direction—including full/slim monoliths, focused application services, multi-artifact distributed releases and a future Kubernetes Operator—is documented in [Composable Plugins and Production Release Architecture](architecture/COMPOSABLE-PLUGINS-AND-RELEASE-TOPOLOGIES.md). A component lock is not proof of a minimal runtime: the generated Maven/SBOM dependency graph must be checked independently, and the current broad transitive runtime dependencies remain a known limitation.
+
+## Verifying release signatures in Studio
+
+When the server is configured with both `wayang.release.signing-private-key-file` and `wayang.release.signing-public-key-file`, the release ZIP response includes `X-Wayang-Release-Signature-Ed25519` and `X-Wayang-Release-Key-Id`. Studio verifies the Ed25519 signature over the UTF-8 statement `wayang-release-v1:<lowercase SHA-256 hex of the exact ZIP bytes>`. The key ID is the first 16 lowercase hex characters of SHA-256 over the public key's DER-encoded X.509 SubjectPublicKeyInfo.
+
+Studio does **not** trust a public key delivered by the same response. Configure the trusted public-key registry independently at Studio build time:
+
+- `WAYANG_RELEASE_TRUSTED_KEYS`: JSON object mapping each 16-character key ID to the base64-encoded X.509 DER public key.
+- `WAYANG_REQUIRE_RELEASE_SIGNATURE=true`: reject unsigned archives. The default is false to preserve compatibility with installations where release signing has not yet been enabled; unsigned downloads are then clearly labelled as unverified.
+
+Example Flutter build argument shape (replace both placeholders with values derived from the operator-managed public key):
+
+```sh
+flutter build web \
+  --dart-define='WAYANG_RELEASE_TRUSTED_KEYS={"<key-id>":"<base64-x509-der>"}' \
+  --dart-define=WAYANG_REQUIRE_RELEASE_SIGNATURE=true
+```
+
+An invalid signature, malformed signature metadata, or unknown key ID always blocks saving. A matching `X-Wayang-Release-Sha256` is a separate byte-integrity check; it does not authenticate the publisher. If that digest header is missing, Studio does not claim the ZIP digest was checked. For key rotation, distribute the new public key to Studio's trusted registry before switching the server to the corresponding private key. Keep private signing material in operator-controlled secret storage; never embed it in Studio or return it in HTTP headers.
