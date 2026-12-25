@@ -188,6 +188,9 @@ public final class Http11Codec {
                 byte[] bytes = line.toByteArray();
                 return new String(bytes, 0, bytes.length - 1, StandardCharsets.US_ASCII);
             }
+            if (next > 0x7e || (next < 0x20 && next != '\r' && next != '\t')) {
+                throw new Http11ProtocolException("non-ASCII or control byte in HTTP line");
+            }
             if (previous == '\r') throw new Http11ProtocolException("bare CR in HTTP line");
             if (next == '\n') throw new Http11ProtocolException("bare LF in HTTP line");
             line.write(next);
