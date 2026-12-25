@@ -214,7 +214,7 @@ class ConfigScreen extends ConsumerWidget {
                     const <String>[];
                 setState(() {
                   saving = false;
-                  keyError = presentation?.messageForField(keyAliases);
+                  keyError = serverKeyError;
                   valueError = serverValueError;
                   generalError = presentation == null
                       ? errText(e)

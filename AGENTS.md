@@ -12,6 +12,18 @@ These instructions apply to the entire `andalus-ai/wayang` repository. Keep this
 6. Update the authoritative documentation for every changed contract or supported behavior.
 7. Report exact verification commands and outcomes. Never describe an unrun build/test as passing or a planned feature as implemented.
 
+## Non-destructive repository changes
+
+- Treat the current repository tree as user-owned working product, not disposable scaffolding. Preserve all existing modules, source files, tests, docs, workflows, generated templates, configuration, and public contracts by default.
+- Changes MUST be additive unless the user explicitly approves a specific removal, replacement, migration, or module retirement. A request to refactor, consolidate, modernize, or adopt a new engine is not permission to delete existing functionality.
+- Before editing, inspect the current branch and target-branch trees, root build/module declarations, affected module dependencies, and relevant history. Record the baseline paths and the intended scope.
+- Before committing and again before opening a PR, inspect the complete diff and changed-file status. Treat every deleted or renamed path as a blocking finding. Do not proceed until each is either restored or explicitly authorized by the user with its exact path and rationale.
+- Do not replace a broad existing implementation with a smaller new implementation, reset a directory to a historical snapshot, or restore an old tree wholesale. Integrate historical recovery selectively and preserve all work added since that snapshot.
+- For module or package changes, verify that existing root build declarations still resolve, downstream references remain valid, and old implementations remain available until an explicit migration decision and parity evidence exist.
+- PR descriptions MUST include a deletion/rename audit. State “no existing paths deleted or renamed” only when the diff confirms it; otherwise enumerate every approved removal and its authorization.
+- Never infer that untracked, local-only, ignored, or user-supplied files are disposable because they are absent from Git history. Ask for the source or backup when recovery is required; never fabricate missing content.
+- If an unexpected deletion, large unexplained line-count reduction, or missing module is detected, stop the change, restore the affected content from a verified source, and report the issue before continuing.
+
 ## Non-negotiable ownership boundaries
 
 - Wayang owns authoring, workflow definitions, composition, validation, compilation, component contracts, packaging, Studio-facing APIs, local runtime integration and its Management Agent.
@@ -99,3 +111,58 @@ Focused guidance supplements this file; it does not override the mandatory owner
 - Resolve the captured cgroup and mountinfo records with `CgroupV2PathResolver`; treat the result as a lexical mapping only.
 - The process's `mountinfo` describes its mount namespace. Do not assume its mountpoint is the host inspector's mountpoint or pass the resulting path to host filesystem reads until namespace and mount identity are independently established.
 - This snapshot does not prove Podman container membership, mount-ID identity, cgroup delegation or effective enforcement. Re-inspect the exact container and revalidate process identity after all dependent reads. Never create runtime attestation from this snapshot alone.
+
+
+### Mount namespace and cgroup2 mount-record correspondence (WPF-004H3F6)
+- Capture Linux mount namespace link identity as the numeric `mnt:[inode]` value; bracket the no-follow namespace-link lookup with secure procfs PID/start-time capture and revalidation.
+- Read inspector `mountinfo` through a bounded secure numeric `/proc/<pid>` directory handle; do not use `/proc/self` path aliases.
+- Require target and inspector mount namespace inode equality before translating target mountinfo paths into inspector path candidates.
+- Require exactly one inspector cgroup2 mount record with the same mount ID, mount root and mountpoint as the target resolution. Fail closed on missing, duplicate or mismatched records.
+- A matching namespace inode and mountinfo record do not prove that a later filesystem open resolves to the same kernel mount ID. Do not call this fd-level mount verification, and do not create runtime attestation from it. pidfd/native mount-ID evidence and effective enforcement checks remain separate gates.
+
+## Apache Camel / EIP
+- Apache Camel is the selected EIP execution engine. Wayang owns canonical versioned Integration IR, Studio authoring, validation, governance, packaging, deployment contracts, and product observability. Camel owns route execution, EIP implementations, protocol adapters, and engine lifecycle.
+- Integration IR and SPI MUST remain engine-neutral: no Camel Core, Camel Quarkus, Camel Spring Boot, Camel model APIs, Camel endpoint URI syntax, CamelContext, Exchange, RouteBuilder, or Camel annotations.
+- Keep Camel implementation in dedicated wayang-integration-camel adapter; Camel types must not leak through public IR, SPI, API, persistence, or Studio contracts.
+- Use logical endpoint component and EIP pattern IDs. Never persist raw Camel DSL, Java route-builder source, arbitrary class names, scripting snippets, or unrestricted endpoint URIs.
+- Compile IR only through reviewed compiler and runtime allowlists. Reject unknown components, options, expressions, processors, and URI parameters by default.
+- Credentials are secret references only. Never log resolved secrets, auth headers, sensitive payloads, or unredacted endpoint config.
+- Preserve acknowledgement, retry budget, idempotency, ordering, concurrency, DLQ, and transaction semantics. Do not claim global exactly-once delivery.
+- Treat SSRF, redirects, private/metadata network access, DNS rebinding, payload limits, deserialization, and header injection as endpoint-security concerns.
+- Do not create a Gamelan workflow run per message. Use Gamelan only for explicit durable business workflows; Andalus for agent execution.
+- Keep existing Wayang EIP implementation operational until supported semantics have parity tests and an explicit migration decision.
+- Do not add Camel Quarkus until official compatibility with Quarkus 4.0.2 is verified. Prefer isolated Camel Core adapter meanwhile.
+- For every Camel change update INTEGRATION-ESB.md and roadmap, add boundary tests, and state remaining gaps.
+
+## PR discipline
+- Use a dedicated feature branch and open a PR against the default branch for each coherent milestone.
+- PR description states scope, ownership, security implications, tests actually run, and known gaps.
+- Do not merge unless explicitly requested.
+
+## Integration IR schema evolution
+- Treat published canonical schema versions as immutable. Never add fields to schema v1 or change its canonical byte representation; introduce a new schema version for structural changes.
+- Schema v3 condition routing uses only stable expression IDs and the closed typed expression registry; never reinterpret legacy edge condition strings or compile user-controlled expressions into Camel languages. Preserve v1/v2 canonical bytes and require explicit default branches for typed conditional branch sets.
+- HTTP endpoint definitions use typed configuration and administrator-managed destination policy IDs only. Never add hostnames, absolute URLs, arbitrary headers, credentials, or Camel URI strings to canonical IR.
+- Static IR validation is not an SSRF security boundary. Any network adapter must enforce destination policy and validated DNS/IP binding at connection time.
+- Until egress-policy and secret-provider contracts plus adversarial transport tests exist, keep HTTP network execution disabled.
+
+
+## Governed egress SPI
+- Keep egress policy and destination contracts engine-neutral; do not add Camel, HTTP-client, Quarkus, or socket-client types to this module.
+- Resolve policies by both tenant ID and administrator-managed policy ID; reject missing policies and identity/tenant mismatches.
+- Host allowlists are exact normalized DNS names, never URL fragments, raw IP literals, or wildcard suffixes.
+- Validate every DNS answer as a complete set. Reject the entire set if any address is loopback, link-local, private, multicast, unspecified, documentation, transition, or otherwise special-use.
+- A validated destination is resolver-issued and must not be constructible by arbitrary consumers. Transports must connect only to its numeric socket addresses, retain the original hostname for TLS SNI/certificate verification/HTTP authority, and never perform a second hostname lookup.
+- Recheck destination expiry immediately before connecting; re-resolve and revalidate for retries, failover, redirects, and new connections. Redirects remain denied by default.
+- The first egress SPI version permits public unicast destinations only. Do not broaden private-network access without explicit administrator-managed CIDR policy and adversarial tests.
+- The SPI does not implement HTTP transport or secret resolution. Keep network execution disabled until transport pinning, TLS, redirect, header, timeout, payload, and lifecycle tests are verified.
+
+
+## Pinned HTTP transport foundation
+- The `wayang-integration-http-transport` module may open TCP only from a resolver-issued `ValidatedDestination`; connect exclusively to its numeric socket addresses.
+- HTTPS must layer TLS over the connected socket, set SNI to the approved DNS hostname, and enable HTTPS endpoint identification. Never use trust-all TLS or hostname-based reconnects.
+- Recheck destination expiry before each address attempt and before returning the connection. Fail over only among addresses in the same still-fresh validated answer set.
+- The module may implement a single-exchange HTTP/1.1 codec only over `PinnedConnection`: fixed request-header allowlist, strict origin-form paths, bounded headers and bodies, explicit response framing, and redirect denial. Never add arbitrary headers, credentials, cookies, proxy support, connection pooling, automatic retries, or a Camel HTTP producer.
+- Reject ambiguous response framing (Transfer-Encoding plus Content-Length), duplicate/non-decimal Content-Length, unsupported transfer codings/extensions, chunk trailers, folded headers, malformed CRLF, and close-delimited response bodies. Keep one request per connection and close it after the exchange on success and every failure path.
+- Generate Host authority from the approved hostname and pinned destination port; never omit a non-default port. Validate request/response framing before writing or returning payload bytes.
+- The codec does not implement write-timeout guarantees by itself; document this limitation and preserve externally-triggered socket close as cancellation. Do not claim bounded write timeouts without an implementation and tests.

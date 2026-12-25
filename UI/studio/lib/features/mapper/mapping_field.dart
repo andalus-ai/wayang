@@ -5,7 +5,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:wy_core/wy_core.dart';
 import 'package:wy_schema/wy_schema.dart';
-import 'package:flutter_riverpod/legacy.dart';
 import 'package:wy_bpmn_plugin/provider/bpmn_provider.dart';
 
 import '../../providers/component_provider.dart';

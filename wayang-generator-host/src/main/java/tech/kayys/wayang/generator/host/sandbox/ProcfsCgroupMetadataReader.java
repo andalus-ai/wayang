@@ -29,6 +29,15 @@ public final class ProcfsCgroupMetadataReader {
     private static final Set<java.nio.file.OpenOption> READ_NOFOLLOW =
             Set.of(StandardOpenOption.READ, LinkOption.NOFOLLOW_LINKS);
 
+    public record MountInfoSnapshot(
+            LinuxProcStatParser.ProcessIdentity processIdentity,
+            String content) {
+        public MountInfoSnapshot {
+            Objects.requireNonNull(processIdentity, "processIdentity");
+            Objects.requireNonNull(content, "content");
+        }
+    }
+
     public record Snapshot(
             LinuxProcStatParser.ProcessIdentity processIdentity,
             CgroupV2PathResolver.Resolution resolution) {
@@ -80,6 +89,34 @@ public final class ProcfsCgroupMetadataReader {
 
                 CgroupV2PathResolver.Resolution resolution = resolver.resolve(mountInfo, cgroup);
                 return new Snapshot(after, resolution);
+            } finally {
+                closeReverse(opened);
+            }
+        }
+    }
+
+    /**
+     * Reads the inspector process's mountinfo through its numeric procfs
+     * directory handle. This is used to compare namespace-local mount records;
+     * it does not prove the identity of a later filesystem open.
+     */
+    public MountInfoSnapshot readMountInfo(long pid) throws IOException {
+        if (pid <= 0) throw new IllegalArgumentException("PID must be positive");
+        try (SecureDirectoryStream<Path> root = openSecureRoot()) {
+            List<SecureDirectoryStream<Path>> opened = new ArrayList<>();
+            try {
+                SecureDirectoryStream<Path> proc = descend(root, Path.of("proc"), opened);
+                SecureDirectoryStream<Path> process = descend(
+                        proc, Path.of(Long.toString(pid)), opened);
+                LinuxProcStatParser.ProcessIdentity before =
+                        statParser.parse(readAscii(process, "stat", MAX_STAT_BYTES), pid);
+                String mountInfo = readAscii(process, "mountinfo", MAX_MOUNTINFO_BYTES);
+                LinuxProcStatParser.ProcessIdentity after =
+                        statParser.parse(readAscii(process, "stat", MAX_STAT_BYTES), pid);
+                if (!before.equals(after)) {
+                    throw new IllegalStateException("Process identity changed while mountinfo was read");
+                }
+                return new MountInfoSnapshot(after, mountInfo);
             } finally {
                 closeReverse(opened);
             }

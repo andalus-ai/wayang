@@ -1,0 +1,327 @@
+package tech.kayys.wayang.integration.camel;
+
+import tech.kayys.wayang.integration.ir.ComponentCatalog;
+import tech.kayys.wayang.integration.ir.ConditionExpression;
+import tech.kayys.wayang.integration.ir.ConditionExpressionKind;
+import tech.kayys.wayang.integration.ir.EndpointDefinition;
+import tech.kayys.wayang.integration.ir.EndpointRole;
+import tech.kayys.wayang.integration.ir.ErrorPolicy;
+import tech.kayys.wayang.integration.ir.IntegrationDefinition;
+import tech.kayys.wayang.integration.ir.IntegrationDefinitionValidator;
+import tech.kayys.wayang.integration.ir.RetryPolicy;
+import tech.kayys.wayang.integration.ir.RouteDefinition;
+import tech.kayys.wayang.integration.ir.RouteEdge;
+import tech.kayys.wayang.integration.ir.RouteNode;
+import tech.kayys.wayang.integration.ir.ValidationResult;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+
+/**
+ * Compiles the intentionally small, reviewed direct-endpoint Integration IR subset supported by this adapter.
+ * It never accepts Camel endpoint URIs or Camel DSL from an Integration Definition.
+ */
+final class CamelRouteCompiler {
+    static final String DIRECT_COMPONENT = "direct";
+    static final String SEND_PATTERN = "wayang.send";
+    static final String CBR_PATTERN = "wayang.content-based-router";
+
+    private final IntegrationDefinitionValidator validator;
+
+    CamelRouteCompiler() {
+        ComponentCatalog catalog = new ComponentCatalog() {
+            @Override
+            public boolean supportsEndpoint(String componentId) {
+                return DIRECT_COMPONENT.equals(componentId);
+            }
+
+            @Override
+            public boolean supportsPattern(String patternId) {
+                return SEND_PATTERN.equals(patternId) || CBR_PATTERN.equals(patternId);
+            }
+        };
+        this.validator = new IntegrationDefinitionValidator(catalog);
+    }
+
+    List<CompiledRoute> compile(IntegrationDefinition definition, String tenantId, String deploymentId) {
+        Objects.requireNonNull(definition, "definition");
+        if (definition.schemaVersion() < 1 || definition.schemaVersion() > 3) {
+            throw new IllegalArgumentException("Unsupported Integration IR schema version: " + definition.schemaVersion());
+        }
+
+        ValidationResult validation = validator.validate(definition);
+        if (!validation.valid()) {
+            String details = validation.errors().stream()
+                    .map(issue -> issue.code() + " at " + issue.path())
+                    .reduce((left, right) -> left + ", " + right)
+                    .orElse("unknown validation error");
+            throw new IllegalArgumentException("Integration Definition is invalid: " + details);
+        }
+
+        Map<String, EndpointDefinition> endpoints = new HashMap<>();
+        for (EndpointDefinition endpoint : definition.endpoints()) {
+            endpoints.put(endpoint.endpointId(), endpoint);
+            if (!endpoint.properties().isEmpty() || !endpoint.secretReferences().isEmpty()) {
+                throw new IllegalArgumentException("The initial direct endpoint adapter accepts no endpoint options or secrets");
+            }
+        }
+
+        if (definition.routes().isEmpty()) {
+            throw new IllegalArgumentException("At least one route is required");
+        }
+
+        validateEndpointTopology(definition.routes());
+
+        List<CompiledRoute> compiled = new ArrayList<>();
+        for (RouteDefinition route : definition.routes()) {
+            compiled.add(compileRoute(route, endpoints, definition.conditionExpressions(), tenantId, definition.integrationId(), deploymentId));
+        }
+        return List.copyOf(compiled);
+    }
+
+    /**
+     * Camel Direct has one consumer per endpoint. Also reject endpoint-level cycles across
+     * otherwise acyclic routes: sending to an endpoint consumed by another route can re-enter
+     * the route graph and recurse indefinitely.
+     */
+    private void validateEndpointTopology(List<RouteDefinition> routes) {
+        Map<String, Set<String>> endpointGraph = new HashMap<>();
+        Set<String> claimedSourceEndpoints = new HashSet<>();
+
+        for (RouteDefinition route : routes) {
+            String sourceEndpointId = route.sourceEndpointId();
+            if (!claimedSourceEndpoints.add(sourceEndpointId)) {
+                throw new IllegalArgumentException(
+                        "Multiple routes cannot consume the same direct endpoint in this adapter slice: "
+                                + sourceEndpointId);
+            }
+
+            Set<String> targets = endpointGraph.computeIfAbsent(sourceEndpointId, ignored -> new HashSet<>());
+            for (RouteNode node : route.nodes()) {
+                if (node.targetEndpointId() != null) {
+                    targets.add(node.targetEndpointId());
+                }
+            }
+        }
+
+        Set<String> visiting = new HashSet<>();
+        Set<String> visited = new HashSet<>();
+        for (String sourceEndpointId : endpointGraph.keySet()) {
+            visitEndpoint(sourceEndpointId, endpointGraph, visiting, visited);
+        }
+    }
+
+    private void visitEndpoint(String endpointId, Map<String, Set<String>> endpointGraph,
+                               Set<String> visiting, Set<String> visited) {
+        if (visited.contains(endpointId)) {
+            return;
+        }
+        if (!visiting.add(endpointId)) {
+            throw new IllegalArgumentException(
+                    "Cross-route direct endpoint cycles are not supported by the initial Camel adapter");
+        }
+
+        for (String targetEndpointId : endpointGraph.getOrDefault(endpointId, Set.of())) {
+            if (endpointGraph.containsKey(targetEndpointId)) {
+                visitEndpoint(targetEndpointId, endpointGraph, visiting, visited);
+            }
+        }
+
+        visiting.remove(endpointId);
+        visited.add(endpointId);
+    }
+
+    private CompiledRoute compileRoute(RouteDefinition route, Map<String, EndpointDefinition> endpoints,
+                                       List<ConditionExpression> conditionExpressions,
+                                       String tenantId, String integrationId, String deploymentId) {
+        EndpointDefinition source = endpoints.get(route.sourceEndpointId());
+        if (source == null || (source.role() != EndpointRole.CONSUMER && source.role() != EndpointRole.BIDIRECTIONAL)) {
+            throw new IllegalArgumentException("Route source must reference a consumer-capable endpoint");
+        }
+        if (route.nodes().isEmpty()) {
+            throw new IllegalArgumentException("Route " + route.routeId() + " must contain at least one supported node");
+        }
+
+        Map<String, RouteNode> nodes = new HashMap<>();
+        route.nodes().forEach(node -> nodes.put(node.nodeId(), node));
+        if (nodes.values().stream().anyMatch(node -> CBR_PATTERN.equals(node.patternId()))) {
+            return compileCbrRoute(route, source, endpoints, conditionExpressions, nodes,
+                    tenantId, integrationId, deploymentId);
+        }
+        Map<String, String> outgoing = new HashMap<>();
+        Set<String> incoming = new HashSet<>();
+        for (RouteEdge edge : route.edges()) {
+            if (edge.condition() != null) {
+                throw new IllegalArgumentException("Conditional edges are not supported by the initial Camel adapter");
+            }
+            if (outgoing.putIfAbsent(edge.fromNodeId(), edge.toNodeId()) != null) {
+                throw new IllegalArgumentException("Branching routes are not supported by the initial Camel adapter");
+            }
+            if (!incoming.add(edge.toNodeId())) {
+                throw new IllegalArgumentException("Joining routes are not supported by the initial Camel adapter");
+            }
+        }
+
+        List<String> orderedNodeIds = new ArrayList<>();
+        Set<String> visited = new HashSet<>();
+        String current = route.startNodeId();
+        while (current != null) {
+            if (!visited.add(current)) {
+                throw new IllegalArgumentException("Cycles are not supported by the initial Camel adapter");
+            }
+            RouteNode node = nodes.get(current);
+            if (node == null) {
+                throw new IllegalArgumentException("Route references an unknown node: " + current);
+            }
+            orderedNodeIds.add(current);
+            current = outgoing.get(current);
+        }
+        if (visited.size() != nodes.size() || incoming.contains(route.startNodeId())) {
+            throw new IllegalArgumentException("Route must be one connected, acyclic path from its start node");
+        }
+
+        List<String> targetUris = new ArrayList<>();
+        for (String nodeId : orderedNodeIds) {
+            RouteNode node = nodes.get(nodeId);
+            if (!SEND_PATTERN.equals(node.patternId())) {
+                throw new IllegalArgumentException("Unsupported EIP pattern: " + node.patternId());
+            }
+            if (!node.properties().isEmpty()) {
+                throw new IllegalArgumentException("The wayang.send pattern accepts no options in this adapter slice");
+            }
+            if (node.targetEndpointId() == null) {
+                throw new IllegalArgumentException("wayang.send requires a targetEndpointId");
+            }
+            EndpointDefinition target = endpoints.get(node.targetEndpointId());
+            if (target == null || (target.role() != EndpointRole.PRODUCER && target.role() != EndpointRole.BIDIRECTIONAL)) {
+                throw new IllegalArgumentException("wayang.send target must reference a producer-capable endpoint");
+            }
+            targetUris.add(endpointUri(tenantId, integrationId, deploymentId, target.endpointId()));
+        }
+
+        validateErrorPolicy(route.errorPolicy());
+        String routeId = compiledRouteId(tenantId, integrationId, deploymentId, route);
+        String sourceUri = endpointUri(tenantId, integrationId, deploymentId, source.endpointId());
+        return new CompiledRoute(routeId, sourceUri, targetUris, null);
+    }
+
+    private CompiledRoute compileCbrRoute(RouteDefinition route, EndpointDefinition source,
+                                           Map<String, EndpointDefinition> endpoints,
+                                           List<ConditionExpression> conditionExpressions,
+                                           Map<String, RouteNode> nodes,
+                                           String tenantId, String integrationId, String deploymentId) {
+        RouteNode router = nodes.get(route.startNodeId());
+        if (route.nodes().size() < 3 || router == null || !CBR_PATTERN.equals(router.patternId())
+                || !router.properties().isEmpty() || router.targetEndpointId() != null
+                || route.nodes().stream().filter(node -> CBR_PATTERN.equals(node.patternId())).count() != 1) {
+            throw new IllegalArgumentException("CBR requires one option-free start router and at least two branches");
+        }
+
+        Map<String, ConditionExpression> expressions = new HashMap<>();
+        conditionExpressions.forEach(expression -> expressions.put(expression.expressionId(), expression));
+        List<CompiledBranch> branches = new ArrayList<>();
+        String defaultTargetUri = null;
+        for (RouteEdge edge : route.edges()) {
+            if (!edge.fromNodeId().equals(router.nodeId())) {
+                throw new IllegalArgumentException("CBR does not support nested routers or post-branch joins");
+            }
+            RouteNode targetNode = nodes.get(edge.toNodeId());
+            if (targetNode == null || !SEND_PATTERN.equals(targetNode.patternId())
+                    || !targetNode.properties().isEmpty() || targetNode.targetEndpointId() == null) {
+                throw new IllegalArgumentException("Every CBR branch must target a terminal wayang.send node");
+            }
+            EndpointDefinition target = endpoints.get(targetNode.targetEndpointId());
+            if (target == null || (target.role() != EndpointRole.PRODUCER
+                    && target.role() != EndpointRole.BIDIRECTIONAL)) {
+                throw new IllegalArgumentException("CBR wayang.send target must be producer-capable");
+            }
+            String targetUri = endpointUri(tenantId, integrationId, deploymentId, target.endpointId());
+            if (edge.defaultBranch()) {
+                if (defaultTargetUri != null) {
+                    throw new IllegalArgumentException("CBR permits exactly one default branch");
+                }
+                defaultTargetUri = targetUri;
+            } else {
+                ConditionExpression expression = expressions.get(edge.conditionExpressionId());
+                if (expression == null || expression.kind() != ConditionExpressionKind.HEADER_EQUALS) {
+                    throw new IllegalArgumentException("CBR branch references an unsupported condition expression");
+                }
+                branches.add(new CompiledBranch(expression.headerName(), expression.expectedValue(), targetUri));
+            }
+        }
+        if (branches.isEmpty() || defaultTargetUri == null || route.edges().size() != route.nodes().size() - 1) {
+            throw new IllegalArgumentException("CBR requires one or more conditions and exactly one default branch");
+        }
+
+        validateErrorPolicy(route.errorPolicy());
+        String compiledRouteId = compiledRouteId(tenantId, integrationId, deploymentId, route);
+        String sourceUri = endpointUri(tenantId, integrationId, deploymentId, source.endpointId());
+        return new CompiledRoute(compiledRouteId, sourceUri, List.of(),
+                new CompiledChoice(branches, defaultTargetUri));
+    }
+
+    private void validateErrorPolicy(ErrorPolicy errorPolicy) {
+        RetryPolicy retry = errorPolicy.retryPolicy();
+        if (errorPolicy.deadLetterEndpointId() != null || !errorPolicy.stopOnPermanentFailure()
+                || retry.maxAttempts() != 1 || retry.initialDelayMillis() != 0
+                || retry.maxDelayMillis() != 0 || retry.multiplier() != 1.0d || retry.useJitter()) {
+            throw new IllegalArgumentException("Retry and dead-letter policies are not yet supported; non-default policies fail closed");
+        }
+    }
+
+    private static String compiledRouteId(String tenantId, String integrationId, String deploymentId,
+                                          RouteDefinition route) {
+        String identity = tenantId + "\u0000" + integrationId + "\u0000"
+                + deploymentId + "\u0000" + route.routeId();
+        return "wayang-" + digest(identity).substring(0, 24);
+    }
+
+    static String endpointUri(String tenantId, String integrationId, String deploymentId, String endpointId) {
+        String identity = tenantId + "\u0000" + integrationId + "\u0000" + deploymentId + "\u0000" + endpointId;
+        return "direct:wayang-" + digest(identity).substring(0, 32);
+    }
+
+    private static String digest(String value) {
+        try {
+            return java.util.HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+                    .digest(value.getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException impossible) {
+            throw new IllegalStateException("SHA-256 is required by the Java platform", impossible);
+        }
+    }
+
+    record CompiledRoute(String routeId, String sourceUri, List<String> targetUris, CompiledChoice choice) {
+        CompiledRoute {
+            Objects.requireNonNull(routeId, "routeId");
+            Objects.requireNonNull(sourceUri, "sourceUri");
+            targetUris = List.copyOf(targetUris);
+        }
+
+        CompiledRoute(String routeId, String sourceUri, List<String> targetUris) {
+            this(routeId, sourceUri, targetUris, null);
+        }
+    }
+
+    record CompiledChoice(List<CompiledBranch> branches, String defaultTargetUri) {
+        CompiledChoice {
+            branches = List.copyOf(branches);
+            Objects.requireNonNull(defaultTargetUri, "defaultTargetUri");
+        }
+    }
+
+    record CompiledBranch(String headerName, String expectedValue, String targetUri) {
+        CompiledBranch {
+            Objects.requireNonNull(headerName, "headerName");
+            Objects.requireNonNull(expectedValue, "expectedValue");
+            Objects.requireNonNull(targetUri, "targetUri");
+        }
+    }
+}

@@ -8,6 +8,31 @@
     <packaging>pom</packaging>
     <name>Wayang</name>
     <description>Low-code agentic factory, BPMN, EIP and DMN platform on top of Andalus (agents) and Gamelan (durable workflows)</description>
+    <licenses>
+        <license>
+            <name>GNU Affero General Public License v3.0 (AGPL-3.0-only)</name>
+            <url>https://www.gnu.org/licenses/agpl-3.0.html</url>
+            <distribution>repo</distribution>
+            <comments>Community use is under AGPLv3; separate commercial licensing is available. See LICENSE.md for the project's dual-licensing terms.</comments>
+        </license>
+    </licenses>
+    <url>https://github.com/andalus-ai/wayang</url>
+    <scm>
+        <connection>scm:git:https://github.com/andalus-ai/wayang.git</connection>
+        <developerConnection>scm:git:ssh://git@github.com/andalus-ai/wayang.git</developerConnection>
+        <url>https://github.com/andalus-ai/wayang</url>
+    </scm>
+    <issueManagement>
+        <system>GitHub Issues</system>
+        <url>https://github.com/andalus-ai/wayang/issues</url>
+    </issueManagement>
+    <developers>
+        <developer>
+            <name>Wayang Contributors</name>
+            <organization>andalus-ai</organization>
+            <url>https://github.com/andalus-ai</url>
+        </developer>
+    </developers>
     <modules>
         <module>wayang-bom</module>
         <module>wayang-definition-spi</module>
@@ -19,6 +44,11 @@
         <module>wayang-dmn</module>
         <module>wayang-business-process</module>
         <module>wayang-integration</module>
+        <module>wayang-integration-spi</module>
+        <module>wayang-integration-egress-spi</module>
+        <module>wayang-integration-http-transport</module>
+        <module>wayang-integration-ir</module>
+        <module>wayang-integration-camel</module>
         <module>wayang-agent</module>
         <module>wayang-agent-store-s3</module>
         <module>wayang-runtime</module>
@@ -62,6 +92,77 @@
                 <module>wayang-adapter-core</module>
                 <module>wayang-adapter-worker-process</module>
             </modules>
+        </profile>
+
+        <profile>
+            <id>github-packages</id>
+            <distributionManagement>
+                <repository>
+                    <id>github</id>
+                    <name>Wayang GitHub Packages</name>
+                    <url>https://maven.pkg.github.com/andalus-ai/wayang</url>
+                </repository>
+            </distributionManagement>
+        </profile>
+        <profile>
+            <id>publish-central</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-source-plugin</artifactId>
+                        <version>3.3.1</version>
+                        <executions>
+                            <execution>
+                                <id>attach-sources</id>
+                                <goals><goal>jar-no-fork</goal></goals>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-javadoc-plugin</artifactId>
+                        <version>3.11.2</version>
+                        <configuration>
+                            <doclint>none</doclint>
+                        </configuration>
+                        <executions>
+                            <execution>
+                                <id>attach-javadocs</id>
+                                <goals><goal>jar</goal></goals>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-gpg-plugin</artifactId>
+                        <version>3.2.8</version>
+                        <configuration>
+                            <bestPractices>true</bestPractices>
+                            <passphraseEnvName>MAVEN_GPG_PASSPHRASE</passphraseEnvName>
+                        </configuration>
+                        <executions>
+                            <execution>
+                                <id>sign-artifacts</id>
+                                <phase>verify</phase>
+                                <goals><goal>sign</goal></goals>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.sonatype.central</groupId>
+                        <artifactId>central-publishing-maven-plugin</artifactId>
+                        <version>0.12.0</version>
+                        <extensions>true</extensions>
+                        <configuration>
+                            <publishingServerId>central</publishingServerId>
+                            <deploymentName>Wayang operation connector test kit ${project.version}</deploymentName>
+                            <autoPublish>false</autoPublish>
+                            <waitUntil>validated</waitUntil>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
         </profile>
     </profiles>
     <properties>

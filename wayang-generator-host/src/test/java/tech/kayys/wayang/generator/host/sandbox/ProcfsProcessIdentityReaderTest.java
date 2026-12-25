@@ -36,7 +36,7 @@ class ProcfsProcessIdentityReaderTest {
 
         long pid = ProcessHandle.current().pid();
         String id = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
-        var state = new PodmanInspectParser.ContainerState(true, "running", pid, 0L);
+        var state = new PodmanInspectParser.ContainerState(true, "running", pid, 0L, "/user.slice/libpod-" + id + ".scope");
         var host = new PodmanInspectParser.HostConfiguration(
                 "none", true, false, "private", "private", "private", "private",
                 List.of("ALL"), List.of("no-new-privileges"), 512L * 1024 * 1024, 128L);
@@ -63,7 +63,7 @@ class ProcfsProcessIdentityReaderTest {
                 "none", true, false, "private", "private", "private", "private",
                 List.of(), List.of(), 1L, 1L);
         var stopped = new PodmanInspectParser.ContainerDocument(id, null, null,
-                new PodmanInspectParser.ContainerState(false, "exited", 0L, 0L), host, List.of());
+                new PodmanInspectParser.ContainerState(false, "exited", 0L, 0L, null), host, List.of());
         assertThrows(IllegalStateException.class,
                 () -> new PodmanContainerIdentityVerifier().bind(id, stopped, reader));
     }

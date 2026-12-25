@@ -52,7 +52,7 @@ List<String> compactNavigationKeys(
   final available = availableKeys == null ? null : availableKeys.toSet();
   final activeIsAvailable =
       activeKey != null && (available == null || available.contains(activeKey));
-  final primaryKey = activeIsAvailable ? activeKey! : (mode.startKey ?? 'bpmn');
+  final primaryKey = activeIsAvailable ? activeKey : (mode.startKey ?? 'bpmn');
   final keys = <String>[
     'dashboard',
     primaryKey,
