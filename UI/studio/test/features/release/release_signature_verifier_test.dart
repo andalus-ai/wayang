@@ -10,7 +10,7 @@ const _spkiPrefix = <int>[
   0x30, 0x2a, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x03, 0x21, 0x00
 ];
 
-Future<({ReleaseSignatureVerifier verifier, String signature, String keyId})>
+Future<({ReleaseSignatureVerifier verifier, String signature, String keyId, String publicKeyDerBase64})>
     _signedArchive(Uint8List bytes) async {
   final algorithm = Ed25519();
   final seed = List<int>.generate(32, (index) => index + 1);
@@ -27,6 +27,7 @@ Future<({ReleaseSignatureVerifier verifier, String signature, String keyId})>
     ),
     signature: base64.encode(signature.bytes),
     keyId: keyId,
+    publicKeyDerBase64: base64.encode(der),
   );
 }
 
@@ -101,13 +102,13 @@ void main() {
   test('rejects a configured key whose ID does not match its encoding',
       () async {
     final fixture = await _signedArchive(Uint8List.fromList([1, 2, 3]));
-    final keyEntry = fixture.verifier;
     expect(
       () => ReleaseSignatureVerifier(
-        trustedPublicKeys: {'0000000000000000': 'invalid'},
+        trustedPublicKeys: {
+          '0000000000000000': fixture.publicKeyDerBase64,
+        },
       ),
       throwsFormatException,
     );
-    expect(keyEntry.requireSignature, isFalse);
   });
 }
