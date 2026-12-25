@@ -173,6 +173,7 @@ class _ReleaseScreenState extends ConsumerState<ReleaseScreen> {
       // release response instead.
       final responseDigest =
           archive.header('x-wayang-release-sha256')?.trim().toLowerCase();
+      var digestVerified = false;
       if (responseDigest != null && responseDigest.isNotEmpty) {
         if (!RegExp(r'^[0-9a-f]{64}$').hasMatch(responseDigest)) {
           setState(() {
@@ -189,6 +190,7 @@ class _ReleaseScreenState extends ConsumerState<ReleaseScreen> {
           });
           return;
         }
+        digestVerified = true;
       }
       final signatureVerifier = widget.signatureVerifier ??
           ReleaseSignatureVerifier.fromEnvironment();
@@ -215,8 +217,9 @@ class _ReleaseScreenState extends ConsumerState<ReleaseScreen> {
             return;
           }
           setState(() {
-            _downloadSecurityNotice =
-                'This release is unsigned. Its SHA-256 digest was checked, but publisher authenticity was not verified.';
+            _downloadSecurityNotice = digestVerified
+                ? 'This release is unsigned. Its SHA-256 digest was checked, but publisher authenticity was not verified.'
+                : 'This release is unsigned and the publisher supplied no archive digest. Publisher authenticity and archive integrity were not verified.';
           });
           break;
         case ReleaseSignatureStatus.unknownKey:
