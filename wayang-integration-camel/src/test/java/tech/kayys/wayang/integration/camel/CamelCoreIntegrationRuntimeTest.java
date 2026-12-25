@@ -19,6 +19,7 @@ import tech.kayys.wayang.integration.spi.runtime.DeploymentStatus;
 import tech.kayys.wayang.integration.spi.runtime.IntegrationArtifact;
 import tech.kayys.wayang.integration.spi.runtime.RuntimeConfiguration;
 
+import java.lang.reflect.Modifier;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletionException;
@@ -28,6 +29,33 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class CamelCoreIntegrationRuntimeTest {
+    @Test
+    void publicRuntimeApiDoesNotExposeCamelContextOrInvocationHandles() {
+        assertThrows(NoSuchMethodException.class,
+                () -> CamelCoreIntegrationRuntime.class.getMethod("camelContext"));
+
+        var contextField = assertThrows(NoSuchFieldException.class,
+                () -> PublicApiProbe.publicField(CamelCoreIntegrationRuntime.class, "camelContext"));
+        assertTrue(contextField.getMessage() != null);
+
+        assertTrue(java.util.Arrays.stream(CamelCoreIntegrationRuntime.class.getMethods())
+                .flatMap(method -> java.util.stream.Stream.concat(
+                        java.util.stream.Stream.of(method.getReturnType()),
+                        java.util.Arrays.stream(method.getParameterTypes())))
+                .noneMatch(type -> type.getName().startsWith("org.apache.camel.")));
+    }
+
+    private static final class PublicApiProbe {
+        private static java.lang.reflect.Field publicField(Class<?> type, String name)
+                throws NoSuchFieldException {
+            java.lang.reflect.Field field = type.getField(name);
+            if (Modifier.isPublic(field.getModifiers())) {
+                return field;
+            }
+            throw new NoSuchFieldException(name);
+        }
+    }
+
     @Test
     void deploysDirectRouteAndUndeploysIt() throws Exception {
         try (CamelCoreIntegrationRuntime runtime =
