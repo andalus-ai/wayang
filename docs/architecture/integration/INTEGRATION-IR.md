@@ -113,4 +113,4 @@ This behavior makes retries within one live runtime instance safe when a caller 
 
 ## Governed HTTP transport status
 
-The typed HTTP endpoint contract and egress-policy SPI are engine-neutral. The `wayang-integration-http-transport` module now provides a socket/TLS foundation that consumes only resolver-issued `ValidatedDestination` values. It connects to numeric socket targets and retains the approved hostname for TLS SNI and HTTPS endpoint identification. This does not yet execute HTTP requests or enable HTTP in the Camel adapter; Maven and CI verification remain pending.
+The typed HTTP endpoint contract and egress-policy SPI are engine-neutral. The `wayang-integration-http-transport` module provides pinned TCP/TLS plus a narrow single-exchange HTTP/1.1 codec. The codec uses a fixed request-header allowlist, body/header limits, Content-Length/chunked response framing, redirect denial, and one-request-per-connection cleanup. It is not wired into the Camel adapter. Blocking socket writes do not yet have a native write timeout. Maven and CI verification remain pending.
