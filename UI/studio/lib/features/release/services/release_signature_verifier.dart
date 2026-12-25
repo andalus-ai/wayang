@@ -87,7 +87,8 @@ class ReleaseSignatureVerifier {
         signature.isEmpty ||
         id == null ||
         id.isEmpty ||
-        !RegExp(r'^[0-9a-f]{16}      return ReleaseSignatureVerification(ReleaseSignatureStatus.malformed,
+        !RegExp(r'^[0-9a-f]{16}$').hasMatch(id)) {
+      return ReleaseSignatureVerification(ReleaseSignatureStatus.malformed,
           keyId: id);
     }
 
