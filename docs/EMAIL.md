@@ -1,7 +1,9 @@
 # Email (Gmail) and connected accounts
 
-Gmail is reached through **OAuth2 connections**, not passwords. A connection is a per-tenant authorised account; the
-workflow refers to it as `${secret:oauth.<connection-id>}` and gets a fresh access token at run time.
+Gmail is reached through **OAuth2 connections**, not passwords. A connection is a per-tenant authorised account. Legacy
+workflow connector nodes may refer to it as `${secret:oauth.<connection-id>}` and get a fresh access token at run time.
+Bound agent tools must instead use a project-owned connection reference and the host authorization boundary; they must not
+carry raw OAuth secret references in the agent definition.
 
 ## Setup
 
