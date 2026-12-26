@@ -7,9 +7,9 @@ import java.security.MessageDigest;
 import java.util.HexFormat;
 import java.util.Optional;
 import java.util.Set;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.junit.jupiter.api.Test;
 
@@ -72,7 +72,6 @@ class IntegrationDeploymentServiceTest {
         assertEquals(ApiException.Code.UNAUTHORIZED, failure.code());
         assertEquals(0, runtime.deployCalls);
     }
-
 
     @Test
     void unauthorizedPrincipalDoesNotResolveRuntimeProvider() throws Exception {
