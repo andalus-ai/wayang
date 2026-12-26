@@ -17,7 +17,7 @@ The existence of Camel support does **not** mean that the legacy EIP catalog has
 |---|---|---|
 | Endpoint component | `direct` only | Internal adapter-generated addresses; no raw Camel URI from an artifact |
 | Endpoint roles | Consumer, producer, bidirectional | Source must be consumer-capable; send target must be producer-capable |
-| Linear route | One connected, acyclic path of `wayang.send` nodes | No conditional edges, branching, joining, or route cycles |
+| Linear route | One connected, acyclic path of `wayang.send` nodes | No arbitrary conditional edges, branching, joining, or route cycles outside the separately governed CBR graph |
 | Content-based routing | Schema-v3 `wayang.content-based-router` with typed `HEADER_EQUALS` expressions | One start router, one or more conditional branches, exactly one explicit default, terminal `wayang.send` targets |
 | CBR evaluation | Case-insensitive header-name lookup; exact String value equality | Missing, null, non-String and ambiguous case-variant headers do not match; first declared matching branch wins |
 | Deployment lifecycle | In-process deploy, status, undeploy and retry handling | Registry is process-local; no durable restart recovery or replica coordination |
