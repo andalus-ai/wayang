@@ -56,7 +56,11 @@ public class IntegrationRuntimeRegistry {
                                 ? "Configured integration runtime provider is not installed"
                                 : "More than one integration runtime provider has the configured identifier");
             }
-            return matches.get(0).create(new RuntimeConfiguration(Map.of("runtime.id", runtimeId)));
+            IntegrationRuntime created = matches.get(0).create(new RuntimeConfiguration(Map.of("runtime.id", runtimeId)));
+            if (created == null) {
+                throw new ApiException(ApiException.Code.UNAVAILABLE, "Configured integration runtime provider returned no runtime");
+            }
+            return created;
         } catch (ApiException failure) {
             throw failure;
         } catch (RuntimeException | java.util.ServiceConfigurationError failure) {
