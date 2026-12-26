@@ -91,6 +91,21 @@ class CgroupInspectionSessionTest {
     }
 
     @Test
+    void rejectsSymlinkedControlFiles() throws Exception {
+        Path cgroup = Files.createDirectory(temporaryDirectory.resolve("cgroup"));
+        Path outside = temporaryDirectory.resolve("outside-control");
+        Files.writeString(outside, "untrusted\\n", StandardCharsets.US_ASCII);
+        Files.createSymbolicLink(cgroup.resolve("cpu.max"), outside);
+        Files.writeString(cgroup.resolve("memory.max"), "536870912\\n", StandardCharsets.US_ASCII);
+        Files.writeString(cgroup.resolve("pids.max"), "128\\n", StandardCharsets.US_ASCII);
+
+        try (CgroupInspectionSession session =
+                     CgroupInspectionSession.open(nativeLibrary, cgroup, mountIdFor(cgroup))) {
+            assertThrows(IOException.class, () -> session.readControl("cpu.max"));
+        }
+    }
+
+    @Test
     void keepsTheControlFileAllowlistAndMakesCloseTerminalAndIdempotent() throws Exception {
         Path cgroup = Files.createDirectory(temporaryDirectory.resolve("cgroup"));
         writeControls(cgroup, "100000 100000\n", "536870912\n", "128\n");
