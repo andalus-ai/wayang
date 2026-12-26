@@ -1437,6 +1437,16 @@ This is in-process lifecycle hardening only. It does not add durable deployment 
 - Read timeout remains socket SO_TIMEOUT set by `PinnedSocketConnector`; it bounds each blocking read, not the total response duration.
 - No real socket/TLS cancellation behavior has been verified. Maven and GitHub Actions have not been run; no passing result is claimed. Camel HTTP remains disabled.
 
+### Apache Camel integration — loopback HTTP socket integration coverage — 2026-12-25
+
+**Status: real TCP/HTTP loopback integration tests and TLS-parameter preservation test authored; Maven execution, CI, and a real TLS handshake test remain pending. HTTP remains isolated from Camel.**
+
+- Added a JDK ServerSocket loopback test that exercises the actual PinnedSocketConnector, numeric loopback destination, HTTP/1.1 request serialization, response parsing, and connection lifecycle. It uses no public network or DNS.
+- Added a stalled-peer loopback test that verifies the configured socket read timeout propagates and the codec closes the connection.
+- Expanded TLS parameter tests to prove applying the approved hostname preserves pre-existing protocol, cipher-suite, and client-auth restrictions while enabling SNI and HTTPS endpoint identification.
+- Test server reads are bounded; loopback fixtures are test-only and do not relax the production egress policy.
+- A cryptographic client/server TLS handshake with a test certificate is not yet covered. The current TLS tests verify parameter configuration, not certificate-chain or hostname-verification success/failure at handshake time.
+- Maven and GitHub Actions have not been run; no passing result is claimed. No Camel HTTP component or route wiring is introduced.
 ### Apache Camel integration — tenant trust boundary and invocation isolation — 2026-12-25
 
 **Status: public API boundary regression test and security contract documented; no authentication or tenant authorization implementation is claimed.**
