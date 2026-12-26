@@ -16,8 +16,8 @@ import tech.kayys.wayang.bpmn.ProcessModel;
 /**
  * Starter projects. A template is a workspace bundle built from a few parameters and imported through {@link WorkspaceService}, so
  * it goes through the same checks as any import (names, credentials, permissions) and shows up as an ordinary project the person
- * can then edit, publish and release. Everything is published on creation; triggers are created <b>disabled</b>, so nothing
- * starts until the person has set the secrets and switches the trigger on.
+ * can then edit, publish and release. Templates without project-bound OAuth tools are published on creation; triggers are created <b>disabled</b>.
+ * Calendar-enabled assistants remain drafts until their project connection is bound and the definitions are published.
  */
 public final class TemplateService {
 
@@ -31,6 +31,7 @@ public final class TemplateService {
     private static final Pattern SLACK_CHANNEL = Pattern.compile("[CDG][A-Z0-9]{2,20}");
     private static final Pattern EMAIL = Pattern.compile("[a-z0-9._%+'-]{1,64}@[a-z0-9.-]{1,255}\\.[a-z]{2,24}");
     private static final Pattern CONNECTION = Pattern.compile("[A-Za-z0-9_-]{1,40}");
+    private static final Pattern PROJECT_CONNECTION_REF = Pattern.compile("[A-Za-z][A-Za-z0-9._-]{0,63}");
     private static final Pattern MAIL_HOST = Pattern.compile("[A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?");
     /** A mailbox login: no whitespace, quotes or braces, so a value can never become a {@code ${secret:...}} reference or a protocol injection. */
     private static final Pattern MAIL_USER = Pattern.compile("[A-Za-z0-9._%+@'-]{1,254}");
@@ -97,7 +98,7 @@ public final class TemplateService {
                         new Param("memoryTurns", "How many earlier exchanges of the same chat the assistant remembers, 0 to 30 (0 = none)", false, "10"),
                         new Param("lookupDescription", "What that URL answers, so the model knows when to use it (optional, up to 200 characters)", false, ""),
                         new Param("calendar", "true lets the assistant read your Google Calendar and propose new events; a proposed event is only created after you answer yes in the chat", false, "false"),
-                        new Param("calendarConnection", "The OAuth connection id for Google Calendar (see docs/EMAIL.md), used when calendar is true", false, "google"),
+                        new Param("calendarConnection", "Project connection reference for Google Calendar. After creating this project, bind this alias to a connected Google account before publishing (see docs/EMAIL.md)", false, "calendar"),
                         new Param("emailRecipients", "Comma-separated addresses the assistant may email (optional, at most 10); an email is sent only after you answer yes in the chat. Setting it also lets the assistant search and read your mailbox. Needs the gmail.send and gmail.readonly scopes on the connection", false, ""),
                         new Param("emailConnection", "The OAuth connection id for Gmail, used when emailRecipients is set", false, "google"),
                         new Param("images", "true lets the assistant draw pictures and send them to this chat (OpenAI-compatible images API; needs the secret IMAGE_API_KEY and the wayang-multimodal module, media profile feature)", false, "false"),
@@ -121,7 +122,7 @@ public final class TemplateService {
                         new Param("memoryTurns", "How many earlier exchanges of the same chat the assistant remembers, 0 to 30 (0 = none)", false, "10"),
                         new Param("lookupDescription", "What that URL answers, so the model knows when to use it (optional, up to 200 characters)", false, ""),
                         new Param("calendar", "true lets the assistant read your Google Calendar and propose new events; a proposed event is only created after you answer yes in the chat", false, "false"),
-                        new Param("calendarConnection", "The OAuth connection id for Google Calendar (see docs/EMAIL.md), used when calendar is true", false, "google"),
+                        new Param("calendarConnection", "Project connection reference for Google Calendar. After creating this project, bind this alias to a connected Google account before publishing (see docs/EMAIL.md)", false, "calendar"),
                         new Param("emailRecipients", "Comma-separated addresses the assistant may email (optional, at most 10); an email is sent only after you answer yes in the chat. Setting it also lets the assistant search and read your mailbox. Needs the gmail.send and gmail.readonly scopes on the connection", false, ""),
                         new Param("emailConnection", "The OAuth connection id for Gmail, used when emailRecipients is set", false, "google"),
                         new Param("images", "true lets the assistant draw pictures and send them to this chat (OpenAI-compatible images API; needs the secret IMAGE_API_KEY and the wayang-multimodal module, media profile feature; the Slack app needs the files:write scope)", false, "false"),
@@ -458,9 +459,9 @@ public final class TemplateService {
             if (!"true".equalsIgnoreCase(String.valueOf(in.get("calendar")).strip())) {
                 throw ApiException.badRequest("calendar must be true or false");
             }
-            calendar = text(in, "calendarConnection", "google");
-            if (!CONNECTION.matcher(calendar).matches()) {
-                throw ApiException.badRequest("calendarConnection must be an OAuth connection id (letters, digits, - and _)");
+            calendar = text(in, "calendarConnection", "calendar");
+            if (!PROJECT_CONNECTION_REF.matcher(calendar).matches()) {
+                throw ApiException.badRequest("calendarConnection must be a project connection reference (start with a letter; use letters, digits, dot, _ or -; max 64 characters)");
             }
         }
         boolean webSearch = false;
@@ -576,10 +577,22 @@ public final class TemplateService {
                 : assistantTelegram(name, Long.parseLong(chat), model, persona, lookupUrl, lookupDesc, lookupSecret, memoryTurns, calendar, webSearch, email, notes, images, voice, speak, photos ? visionModel : null, ratings);
         Map<String, Object> o = new LinkedHashMap<>();
         o.put("dryRun", dryRun);
-        o.put("publish", true);
+        // A new project cannot already own the project-connection alias referenced by its agent.
+        // Keep this bundle as drafts until the owner binds that alias, then publish through the normal API.
+        o.put("publish", calendar == null);
         o.put("triggers", true);
         o.put("allowUnsigned", true); // built in, not from outside: there is nothing to verify a signature against
-        return workspace.importBundle(p, bundle, WorkspaceService.Options.of(o));
+        WorkspaceService.Report report = workspace.importBundle(p, bundle, WorkspaceService.Options.of(o));
+        if (calendar == null || dryRun || !report.ok()) {
+            return report;
+        }
+        List<String> warnings = new ArrayList<>(report.warnings());
+        warnings.add("Calendar tools are bound to project connection '" + calendar
+                + "'. The assistant definitions were saved as drafts: bind this alias to a connected Google account at "
+                + "POST /api/v1/projects/" + report.project() + "/oauth-connections, then publish the decision, agent and process in dependency order.");
+        return new WorkspaceService.Report(report.dryRun(), report.ok(), report.project(), report.items(), report.problems(),
+                warnings, report.missingSecrets(), report.secretsChecked(), report.missingConfig(), report.oauthConnections(),
+                report.webhookSecrets());
     }
 
     /**
@@ -1333,7 +1346,7 @@ public final class TemplateService {
         return agent(model, persona, lookupUrl, lookupDesc, lookupSecret, memoryKey, memoryTurns, null);
     }
 
-    /** @param calendar OAuth connection id for Google Calendar tools (list is free, create needs the person's approval), or null */
+    /** @param calendar project-owned connection reference for Google Calendar tools, or null */
     static Map<String, Object> agent(String model, String persona, String lookupUrl, String lookupDesc, String lookupSecret, String memoryKey, int memoryTurns, String calendar) {
         return agent(model, persona, lookupUrl, lookupDesc, lookupSecret, memoryKey, memoryTurns, calendar, false);
     }
@@ -1462,21 +1475,22 @@ public final class TemplateService {
                             "properties", Map.of("messageId", Map.of("type", "string"))))));
         }
         if (calendar != null) {
-            String token = "${secret:oauth." + calendar + "}";
             Map<String, Object> listSchema = Map.of("type", "object", "properties", Map.of(
                     "timeMin", Map.of("type", "string", "description", "RFC 3339 start, with offset; default now"),
                     "timeMax", Map.of("type", "string", "description", "RFC 3339 end, with offset"),
                     "q", Map.of("type", "string", "description", "Text to search for"),
                     "limit", Map.of("type", "integer", "description", "At most 50")));
+            Map<String, Object> listBinding = Map.of("operationId", "list", "operationVersion", "1.0.0", "connectionRef", calendar);
             tools.add(Map.of("name", "calendar_list", "type", "gcal", "description", "List upcoming calendar events (read-only)",
-                    "config", Map.of("operation", "list", "accessToken", token, "parameters", listSchema)));
+                    "config", Map.of("binding", listBinding, "parameters", listSchema)));
             Map<String, Object> createSchema = Map.of("type", "object", "required", List.of("summary", "start", "end"), "properties", Map.of(
                     "summary", Map.of("type", "string", "description", "Event title"),
                     "start", Map.of("type", "string", "description", "RFC 3339 date-time with offset, or yyyy-MM-dd for all-day"),
                     "end", Map.of("type", "string", "description", "RFC 3339 date-time with offset, or yyyy-MM-dd for all-day"),
                     "description", Map.of("type", "string"), "location", Map.of("type", "string")));
+            Map<String, Object> createBinding = Map.of("operationId", "create", "operationVersion", "1.0.0", "connectionRef", calendar);
             tools.add(Map.of("name", "calendar_create", "type", "gcal", "description", "Propose a new calendar event; it is created only after the person approves",
-                    "config", Map.of("operation", "create", "accessToken", token, "parameters", createSchema)));
+                    "config", Map.of("binding", createBinding, "parameters", createSchema)));
             approval.add("calendar_create");
         }
         if (webSearch) {
