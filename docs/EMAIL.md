@@ -91,3 +91,22 @@ The built-in Google API connectors expose version-pinned operations for bound ag
 - Sheets: `read@1.0.0` and `append@1.0.0` (the configured `spreadsheets` OAuth scope).
 - Calendar delete is marked destructive; create and Sheets append are writes. Host policy must authorize the actor independently of descriptor metadata.
 - Bound calls dispatch exact operation id/version out-of-band. Ordinary workflow nodes retain their legacy config-selected operation behavior.
+
+### Calendar-enabled assistant starter
+
+The assistant template's `calendarConnection` parameter is a **project connection reference**, not a tenant OAuth connection id. It defaults to `calendar`.
+
+1. Create or authorise a Google OAuth connection with both scopes:
+   - `https://www.googleapis.com/auth/calendar.readonly`
+   - `https://www.googleapis.com/auth/calendar.events`
+2. Create the assistant template with `calendar=true`. The template writes the exact `gcal.list@1.0.0` and `gcal.create@1.0.0` bindings, but deliberately leaves the agent and process as drafts. A new project cannot already own its project-connection alias.
+3. Bind the alias to the connected account:
+   `POST /api/v1/projects/{projectId}/oauth-connections {"reference":"calendar","connectionId":"work"}`
+   This requires `SECRET_MANAGE` on the project. Replace `calendar` or `work` with the alias and OAuth connection id you chose.
+4. Publish the agent and process through the normal Studio/API publish flow. Publication checks the exact operation version, project ownership, connection status, provider and granted scopes.
+
+The agent definition stores only operation identifiers and the project alias. It does **not** contain `accessToken`, `${secret:oauth.*}`, or a tenant-wide connection id. At invocation time the host re-resolves the operation and project connection, checks actor policy and scopes, and only then resolves the short-lived access token. Revoking or unbinding the connection therefore blocks the next call.
+
+Creating an event is additionally approval-gated in the assistant conversation. Approval is not an authorization grant: host policy still decides whether the actor may perform the operation. A standalone embedded release has no trusted project/actor authorizer and must refuse bound OAuth calls; it must not fall back to resolving a raw OAuth secret. The hosted REST reference runtime installs the live authorizer, but a host must provide an explicit `AgentToolOperationPolicy`; the default is deny.
+
+Calendar-enabled templates currently require the project-alias bind-and-publish step before they can be released or run. Google Calendar API calls have not been verified against a live Google account; connector behavior is covered by the repository's HTTP/contract tests.
