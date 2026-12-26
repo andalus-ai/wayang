@@ -1,0 +1,80 @@
+# Camel adapter and legacy EIP compatibility
+
+**Status:** Compatibility inventory, not a migration declaration. This document records the reviewed implementation boundary on the current `main` branch. It must be updated from code and tests whenever either executor changes.
+
+## Executive summary
+
+Wayang currently has two distinct execution paths:
+
+- The existing pipeline executor (`wayang-eip`) loads the Wayang EIP pipeline DSL through `EipLoader` and runs `Pipeline` / `Step` implementations. Its executor remains enabled by default through `wayang.worker.eip.enabled`.
+- The Camel Core adapter compiles the versioned, engine-neutral Integration IR. It is intentionally restricted to an allowlisted subset and is not a drop-in replacement for the pipeline executor.
+
+The existence of Camel support does **not** mean that the legacy EIP catalog has been migrated. Do not route existing `EIP_TASK` workloads to the Camel adapter, remove `WayangEipExecutor`, or claim feature parity without the migration gates below.
+
+## Verified Camel adapter subset
+
+| Capability | Current contract | Boundary |
+|---|---|---|
+| Endpoint component | `direct` only | Internal adapter-generated addresses; no raw Camel URI from an artifact |
+| Endpoint roles | Consumer, producer, bidirectional | Source must be consumer-capable; send target must be producer-capable |
+| Linear route | One connected, acyclic path of `wayang.send` nodes | No conditional edges, branching, joining, or route cycles |
+| Content-based routing | Schema-v3 `wayang.content-based-router` with typed `HEADER_EQUALS` expressions | One start router, one or more conditional branches, exactly one explicit default, terminal `wayang.send` targets |
+| CBR evaluation | Case-insensitive header-name lookup; exact String value equality | Missing, null, non-String and ambiguous case-variant headers do not match; first declared matching branch wins |
+| Deployment lifecycle | In-process deploy, status, undeploy and retry handling | Registry is process-local; no durable restart recovery or replica coordination |
+| Endpoint topology | One consumer route per direct source; cross-route dispatch cycles rejected | Deliberately narrower than general Camel Direct composition |
+
+The Camel module currently depends on Camel Core, not Camel Quarkus. Its public runtime boundary must remain free of Camel types and invocation handles.
+
+## Legacy EIP capabilities are not implicitly migrated
+
+The existing `EipLoader` / pipeline catalog includes substantially more behavior than the current Camel compiler. The following inventory is based on the legacy loader and `docs/EIP.md`; it is not a claim that each item has identical semantics in Camel.
+
+| Legacy pipeline capability | Current Camel IR adapter status |
+|---|---|
+| Filter, transform, map, parse, serialize | Not implemented in the Camel compiler |
+| Splitter, router, recipient list, choice, multicast | Not implemented; graph branching/fan-out is rejected |
+| Guard, retry, error handler, dead-letter routing | Not implemented; non-default retry/DLQ policy is rejected |
+| Aggregate, resequence, idempotent | Not implemented |
+| Validate, content filter, envelope, claim check | Not implemented |
+| Loop, routing slip, switch, load balance | Not implemented |
+| Circuit breaker, throttle, delay, batch | Not implemented |
+| Correlate, label, lookup, tokenize, collect | Not implemented |
+| Connector calls and wire-tap behavior | Not implemented by this Camel adapter slice |
+| Durable stores and cross-run aggregation | Not implemented by this adapter; existing store-backed legacy behavior remains separate |
+
+A capability marked "not implemented" may exist in the legacy executor, a connector module, or another runtime subsystem. It must not be represented as a Camel adapter capability solely because Apache Camel has a similarly named EIP.
+
+## Fail-closed behavior
+
+The adapter must reject unsupported behavior rather than silently approximate it. In particular, the current compiler rejects unsupported schema versions, unknown pattern IDs, unsupported graph shapes, endpoint options/secrets, and non-default retry/dead-letter policies. The CBR condition language is the closed typed `HEADER_EQUALS` form; do not replace it with user-provided Simple, OGNL, scripting, or raw Camel expressions.
+
+HTTP and Kafka are not enabled Camel endpoint capabilities in this slice. Existing independently supported endpoint/trigger integrations must remain intact; adding a Camel component is a separate, policy-governed extension with its own contract tests.
+
+## Migration gates
+
+A future migration proposal must provide evidence for each applicable item before changing defaults or retiring the legacy executor:
+
+1. **Semantic mapping:** explicit legacy-to-IR mappings, including unsupported constructs and intentional behavior differences.
+2. **Behavioral conformance:** shared fixtures or equivalent contract tests for successful, rejected, boundary and failure cases; compare outputs, headers, ordering and fan-out.
+3. **State and durability:** prove idempotency, aggregation/claim state, retention, tenant/process/node isolation, restart recovery and replica behavior where promised.
+4. **Delivery and failure semantics:** define acknowledgement/commit boundaries, retry classification, deadlines, dead-letter persistence and replay behavior.
+5. **Resource bounds:** test fan-out, batch size, concurrency, payload limits, timeouts, cancellation and backpressure.
+6. **Security boundary:** prove trusted tenant context, secret resolution, endpoint allowlists, egress controls and absence of raw user-controlled Camel syntax.
+7. **Operational compatibility:** deployment lifecycle, observability, diagnostics, rollback and supported Quarkus/Camel packaging.
+8. **Rollout decision:** documented compatibility window, opt-in migration, rollback path and explicit approval before disabling or removing the legacy executor.
+
+Until these gates are met, the supported position is coexistence: legacy EIP pipelines continue on their existing executor, while Integration IR artifacts may use only the currently verified Camel subset.
+
+## Source of truth
+
+Review these implementation and test locations together when updating this inventory:
+
+- `wayang-integration/src/main/java/tech/kayys/wayang/eip/EipLoader.java`
+- `wayang-integration/src/main/java/tech/kayys/wayang/eip/Pipeline.java` and the legacy EIP step/pattern implementations
+- `wayang-gamelan-worker/src/main/java/tech/kayys/wayang/adapter/gamelan/WayangEipExecutor.java`
+- `wayang-integration-camel/src/main/java/tech/kayys/wayang/integration/camel/CamelRouteCompiler.java`
+- `wayang-integration-ir/src/main/java/tech/kayys/wayang/integration/ir/CbrContractValidator.java`
+- Tests under `wayang-integration/src/test`, `wayang-integration-ir/src/test` and `wayang-integration-camel/src/test`
+- `docs/EIP.md` for the legacy pipeline catalog and its operational caveats
+
+This inventory is documentation of the reviewed subset, not a substitute for executable conformance tests. Maven/CI results must be reported separately and must not be inferred from the presence of test source files.
