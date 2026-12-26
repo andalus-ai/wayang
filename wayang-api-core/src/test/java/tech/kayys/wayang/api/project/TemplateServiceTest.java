@@ -705,11 +705,11 @@ class TemplateServiceTest {
 
     @Test
     @SuppressWarnings("unchecked")
-    void embeddedRuntimeRefusesUnboundOAuthCalendarActionsEvenAfterApproval() throws Exception {
+    void embeddedRuntimeRefusesBoundOAuthCalendarActionsWithoutTrustedHostAuthorization() throws Exception {
         var r = templates.instantiate(acme, "assistant-telegram", Map.of("chatId", "123456", "calendar", "true", "calendarConnection", "work"), false);
         assertTrue(r.ok(), r.problems().toString());
         assertTrue(r.warnings().stream().anyMatch(w -> w.contains("saved as drafts")), r.warnings().toString());
-        // Simulate the owner binding the project alias and publishing through the normal API.
+        // The fixture deliberately bypasses publication binding checks so this test can exercise standalone refusal.
         for (DefinitionKind kind : List.of(DefinitionKind.DECISION, DefinitionKind.SKILL, DefinitionKind.AGENT,
                 DefinitionKind.PIPELINE, DefinitionKind.PROCESS)) {
             for (DefinitionSummary definition : api.list(acme, kind, r.project())) {
