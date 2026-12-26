@@ -20,6 +20,16 @@ import tech.kayys.wayang.integration.ir.HttpEndpointConfiguration;
  * unsupported framing, and closes the pinned connection after the exchange.
  */
 public final class Http11Codec {
+    private final BoundedSocketWriter writer;
+
+    public Http11Codec() {
+        this(Http11WritePolicy.DEFAULT);
+    }
+
+    public Http11Codec(Http11WritePolicy writePolicy) {
+        this.writer = new BoundedSocketWriter(writePolicy);
+    }
+
     static final Set<String> ALLOWED_REQUEST_HEADERS = Set.of("accept", "content-type", "x-correlation-id");
     private static final int MAX_STATUS_LINE_BYTES = 8_192;
     private static final int MAX_HEADER_LINE_BYTES = 8_192;
@@ -46,17 +56,18 @@ public final class Http11Codec {
         }
     }
 
-    private static Http11Response executeOpenConnection(PinnedConnection connection, Http11Request request,
+    private Http11Response executeOpenConnection(PinnedConnection connection, Http11Request request,
                                                          long maxRequestBytes, long maxResponseBytes) throws IOException {
         if (request == null) throw new NullPointerException("request");
         requireLimit(maxRequestBytes, "maxRequestBytes");
         requireLimit(maxResponseBytes, "maxResponseBytes");
         byte[] body = request.body();
         if (body.length > maxRequestBytes) throw new Http11ProtocolException("request body exceeds configured limit");
-        OutputStream output = connection.socket().getOutputStream();
         InputStream input = connection.socket().getInputStream();
-        writeRequest(output, connection.hostname(), connection.remoteAddress().getPort(), request, body);
-        output.flush();
+        writer.write(connection, output -> {
+            writeRequest(output, connection.hostname(), connection.remoteAddress().getPort(), request, body);
+            output.flush();
+        });
         Http11Response response = readResponse(input, request.method(), maxResponseBytes);
         if (response.statusCode() >= 300 && response.statusCode() < 400) {
             throw new Http11ProtocolException("redirect responses are denied");

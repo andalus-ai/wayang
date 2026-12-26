@@ -223,3 +223,16 @@ versioned contract defines their meaning. Every drag interaction needs a
 keyboard-accessible alternative before the Visual workspace is considered
 production-ready. The current inspector exposes directional move buttons and
 blocks are keyboard-focusable; dedicated keyboard shortcuts remain future work.
+
+## Visual capability catalog discovery
+
+The Agent Blueprint catalog provides independent search for connector tools and
+published skills. Tool search matches the catalog's display label, connector
+type, category, source and description; skill search matches the published skill
+ID. Results report the number of currently available matches and show an
+explicit no-results message. Clearing a query restores the complete catalog.
+
+Search is presentation-only. It must not modify configured references, remove
+unavailable entries, install plugins, establish external connections or grant
+permissions. The server-provided catalog remains authoritative, and catalog
+loading failures must leave existing agent references unchanged.
