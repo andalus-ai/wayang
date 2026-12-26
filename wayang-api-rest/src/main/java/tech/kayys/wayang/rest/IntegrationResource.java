@@ -59,6 +59,8 @@ public class IntegrationResource {
             DeploymentReceipt receipt = deployments.deploy(principal, artifact, runtimes.runtime())
                     .toCompletableFuture().join();
             return Response.status(Response.Status.CREATED).entity(receipt).build();
+        } catch (IllegalArgumentException failure) {
+            throw new ApiException(ApiException.Code.VALIDATION_FAILED, failure.getMessage());
         } catch (CompletionException failure) {
             Throwable cause = failure.getCause() == null ? failure : failure.getCause();
             if (cause instanceof IllegalArgumentException) {
