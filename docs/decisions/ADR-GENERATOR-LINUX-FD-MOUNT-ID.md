@@ -74,6 +74,7 @@ The Java-facing session abstraction is independent of the transport mechanism. K
 4. Require runtime syscall feature detection for `openat2`, `statx`, and `STATX_MNT_ID`; do not infer support from kernel version strings.
 5. Do not require elevated privileges. If the deployment seccomp policy blocks a required syscall, fail closed with an actionable unsupported-environment error.
 6. Keep native loading optional at class-load time so unrelated Wayang features remain usable on non-Linux platforms. The sandbox capability itself is unavailable unless the matching verified native artifact loads successfully.
+7. The FFM prototype requires explicit native access (`--enable-native-access=ALL-UNNAMED`) for the unnamed-module test/runtime invocation. Do not enable native access globally for unrelated Wayang applications; scope it to the host component when the sandbox capability is deliberately enabled.
 
 ## Required verification before implementation is considered complete
 
