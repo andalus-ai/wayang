@@ -24,7 +24,15 @@ public record IntegrationDefinition(
         version = required(version, "version");
         endpoints = copy(endpoints, "endpoints");
         routes = copy(routes, "routes");
-        conditionExpressions = copy(conditionExpressions, "conditionExpressions");
+        if (conditionExpressions == null) {
+            if (schemaVersion >= 3) {
+                throw new NullPointerException("conditionExpressions");
+            }
+            // Schema v1/v2 predate typed condition expressions; their canonical JSON omits this field.
+            conditionExpressions = List.of();
+        } else {
+            conditionExpressions = copy(conditionExpressions, "conditionExpressions");
+        }
         if (schemaVersion < 3 && !conditionExpressions.isEmpty()) {
             throw new IllegalArgumentException("conditionExpressions require schema version 3");
         }
