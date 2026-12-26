@@ -1469,7 +1469,7 @@ This is in-process lifecycle hardening only. It does not add durable deployment 
 - Kept authentication and identity resolution outside Integration SPI and Camel. No Keycloak, Numu, JWT, Quarkus, REST, or Camel types were added to the application service contract.
 - Added tests proving authorized same-tenant delegation, denial without deployment permission, and denial of a cross-tenant artifact before runtime invocation.
 
-**Limitations:** this is an in-process application-service boundary, not a new REST endpoint or complete integration-management API. The service trusts its caller to supply a principal resolved by the server authentication boundary. Tenant-aware undeploy/status, persisted integration ownership, invocation, and real Quarkus/Numu end-to-end wiring remain open. Maven and CI verification are pending; no passing result is claimed.
+**Limitations of this service increment:** the service trusts its caller to supply a principal resolved by the server authentication boundary. The subsequent deploy-only REST endpoint is tracked below; tenant-aware undeploy/status, persisted integration ownership, invocation, and real Quarkus/Numu end-to-end wiring remain open. Maven and CI verification are pending; no passing result is claimed.
 
 
 ### Integration REST deployment endpoint — 2026-12-27
