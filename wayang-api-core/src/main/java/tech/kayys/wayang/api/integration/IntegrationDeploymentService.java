@@ -2,6 +2,7 @@ package tech.kayys.wayang.api.integration;
 
 import java.util.Objects;
 import java.util.concurrent.CompletionStage;
+import java.util.function.Supplier;
 
 import tech.kayys.wayang.api.ApiException;
 import tech.kayys.wayang.api.Permission;
@@ -25,11 +26,20 @@ public final class IntegrationDeploymentService {
      */
     public CompletionStage<DeploymentReceipt> deploy(
             Principal principal, IntegrationArtifact artifact, IntegrationRuntime runtime) {
+        return deploy(principal, artifact, () -> Objects.requireNonNull(runtime, "runtime"));
+    }
+
+    /**
+     * Resolves the runtime only after authentication, permission, and tenant checks pass. This keeps
+     * unauthorized requests from initializing an engine or triggering provider side effects.
+     */
+    public CompletionStage<DeploymentReceipt> deploy(
+            Principal principal, IntegrationArtifact artifact, Supplier<? extends IntegrationRuntime> runtimeSupplier) {
         if (principal == null) {
             throw new ApiException(ApiException.Code.UNAUTHORIZED, "Not authenticated");
         }
         Objects.requireNonNull(artifact, "artifact");
-        Objects.requireNonNull(runtime, "runtime");
+        Objects.requireNonNull(runtimeSupplier, "runtimeSupplier");
 
         if (!principal.can(Permission.INTEGRATION_DEPLOY)) {
             throw ApiException.forbidden(Permission.INTEGRATION_DEPLOY);
@@ -37,6 +47,6 @@ public final class IntegrationDeploymentService {
         if (!principal.tenantId().equals(artifact.tenantId())) {
             throw new ApiException(ApiException.Code.FORBIDDEN, "No access to this integration tenant");
         }
-        return runtime.deploy(artifact);
+        return Objects.requireNonNull(runtimeSupplier.get(), "runtimeSupplier returned null").deploy(artifact);
     }
 }
