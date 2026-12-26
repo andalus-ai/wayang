@@ -8,3 +8,16 @@
 - Keep existing Wayang EIP execution operational until parity coverage and a migration decision are approved.
 - Do not add Camel Quarkus without verified compatibility with Quarkus 4.0.2.
 - Tests must use Camel Mock endpoints where possible and state what is not covered.
+
+
+## Kafka connector extension boundary
+
+- Treat `wayang-endpoints-kafka` as an existing, independently supported extension; do not duplicate or remove its producer/trigger implementation.
+- Camel Kafka support is additive and belongs only in this adapter module. Keep Kafka client/Camel endpoint types out of Integration IR, Integration SPI, persistence, REST contracts and Studio models.
+- Integration definitions may identify only a typed Kafka cluster-policy reference and constrained topic/consumer settings. Never accept bootstrap server addresses, raw Kafka/Camel URIs, JAAS text, credentials, arbitrary client properties or arbitrary Camel options from an artifact.
+- Resolve cluster policy and secret references from a trusted runtime-owned provider. Fail closed when no provider is configured or a policy/topic/operation is not approved.
+- Do not advertise Kafka endpoint capabilities until producer and consumer behavior, acknowledgement/offset commit boundaries, bounded concurrency/timeouts, shutdown and failure handling have contract tests. Do not claim exactly-once delivery.
+- Keep the CamelContext private to the adapter. Do not add public accessors, public producer/template handles, endpoint-URI invocation methods, or Camel types to public runtime signatures.
+- Treat `IntegrationArtifact.tenantId` as a claim supplied by the trusted deployment caller, not proof of authenticated tenant identity. The adapter has no authentication principal and must not be described as enforcing tenant authorization.
+- Any future invocation/deployment service must derive tenant identity from an authenticated, server-established execution context; never accept a caller-selected tenant ID as the authorization decision.
+- Keep generated direct endpoints internal. Do not expose their URI or a shared CamelContext to REST, Studio, plugins, or untrusted application code.
