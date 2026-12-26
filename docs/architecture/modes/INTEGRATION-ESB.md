@@ -237,3 +237,8 @@ This protects a caller retrying after a lost response within one live runtime pr
 ## Governed HTTP producer status
 
 The network-facing HTTP implementation remains staged outside Camel. Typed endpoint configuration, tenant-scoped egress/DNS validation, pinned TCP/TLS, and a narrow HTTP/1.1 codec are authored in the Java-only transport module. The codec has a fixed request-header allowlist, strict origin-form path checks, body/header bounds, generated Host authority including the pinned destination port, decimal-only Content-Length parsing, and Content-Length/chunked framing. Chunk extensions and trailers are rejected; redirects are denied. The codec owns and closes its pinned connection on every exit path, including pre-write validation failures. It has no authentication, proxy, pooling, automatic retry, or Camel integration. Blocking socket writes lack a native write timeout; cancellation currently relies on closing the socket. Keep HTTP execution disabled until adversarial tests, write-cancellation strategy, and Maven/CI verification are complete.
+
+
+## 15. Camel adapter compatibility and migration status
+
+The Camel Core adapter is not yet a replacement for the existing `wayang-eip` pipeline executor. Its currently verified compiler subset is direct endpoints, linear `wayang.send` routes, and the constrained schema-v3 CBR contract. The legacy pipeline catalog is materially broader. Keep both execution paths available and do not claim migration parity or change the legacy executor default until the semantic, conformance, durability, delivery, security and rollout gates are met. See [Camel adapter and legacy EIP compatibility](../integration/CAMEL-EIP-COMPATIBILITY.md) for the reviewed capability inventory and migration checklist.
