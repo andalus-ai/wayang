@@ -6,6 +6,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 
@@ -77,6 +78,33 @@ class IntegrationResourceTest {
                 () -> resource.deploy(new IntegrationDefinition(99, "orders", "1.0", List.of(), List.of())));
 
         assertEquals(ApiException.Code.VALIDATION_FAILED, failure.code());
+        assertEquals(0, runtime.deployCalls);
+    }
+
+
+    @Test
+    void unauthorizedRequestDoesNotResolveRuntimeProvider() {
+        var runtime = new RecordingRuntime();
+        var runtimeLookups = new AtomicInteger();
+        var resource = new IntegrationResource();
+        resource.principals = new Principals() {
+            @Override
+            public Principal current() {
+                return new Principal("tenant-a", "viewer", Set.of(Role.VIEWER));
+            }
+        };
+        resource.runtimes = new IntegrationRuntimeRegistry() {
+            @Override
+            public IntegrationRuntime runtime() {
+                runtimeLookups.incrementAndGet();
+                return runtime;
+            }
+        };
+
+        ApiException failure = assertThrows(ApiException.class, () -> resource.deploy(definition()));
+
+        assertEquals(ApiException.Code.FORBIDDEN, failure.code());
+        assertEquals(0, runtimeLookups.get());
         assertEquals(0, runtime.deployCalls);
     }
 
