@@ -101,11 +101,11 @@ The assistant template's `calendarConnection` parameter is a **project connectio
 1. Create or authorise a Google OAuth connection with both scopes:
    - `https://www.googleapis.com/auth/calendar.readonly`
    - `https://www.googleapis.com/auth/calendar.events`
-2. Create the assistant template with `calendar=true`. The template writes the exact `gcal.list@1.0.0` and `gcal.create@1.0.0` bindings, but deliberately leaves the agent and process as drafts. A new project cannot already own its project-connection alias.
+2. Create the assistant template with `calendar=true`. The template writes the exact `gcal.list@1.0.0` and `gcal.create@1.0.0` bindings, but deliberately leaves the decision, agent and process as drafts. A new project cannot already own its project-connection alias.
 3. Bind the alias to the connected account:
    `POST /api/v1/projects/{projectId}/oauth-connections {"reference":"calendar","connectionId":"work"}`
    This requires `SECRET_MANAGE` on the project. Replace `calendar` or `work` with the alias and OAuth connection id you chose.
-4. Publish the agent and process through the normal Studio/API publish flow. Publication checks the exact operation version, project ownership, connection status, provider and granted scopes.
+4. Publish the decision, agent and process in dependency order through the normal Studio/API publish flow. Publication checks the exact operation version, project ownership, connection status, provider and granted scopes.
 
 The agent definition stores only operation identifiers and the project alias. It does **not** contain `accessToken`, `${secret:oauth.*}`, or a tenant-wide connection id. At invocation time the host re-resolves the operation and project connection, checks actor policy and scopes, and only then resolves the short-lived access token. Revoking or unbinding the connection therefore blocks the next call.
 
