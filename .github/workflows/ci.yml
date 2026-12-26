@@ -119,6 +119,8 @@ jobs:
         env:
           WAYANG_TEST_JDBC_URL: jdbc:postgresql://localhost/wayang?user=postgres&password=pw
         run: mvn -B verify --fail-at-end -pl '!wayang-api-rest,!wayang-gamelan-worker,!wayang-adapter-gamelan'
+      - name: Verify the operation test-kit Maven Central bundle without signing
+        run: mvn -B -Ppublish-central -Dgpg.skip=true -pl wayang-operation-testkit -am verify
       # A release is what operators actually run: generate projects, build them with Maven and start them. Installs only what the sample
       # releases depend on (wayang-embed, wayang-connectors, wayang-knowledge for the RAG-agent sample) into the local repository first.
       - name: Install the release runtime modules

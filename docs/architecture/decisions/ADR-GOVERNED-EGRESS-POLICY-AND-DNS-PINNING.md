@@ -1,0 +1,51 @@
+# ADR: Governed egress policy and DNS-pinned destinations
+
+- **Status:** Accepted as the initial contract; transport implementation not enabled
+- **Date:** 2026-12-25
+- **Scope:** Wayang Integration IR v2 HTTP producer prerequisite
+
+## Context
+
+The typed HTTP endpoint model carries an administrator-managed destination policy ID rather than a hostname or URL. Static IR validation cannot prove that a runtime destination is safe. The runtime must resolve a tenant-scoped policy, authorize the exact destination, validate every DNS answer, and ensure the actual socket connects to an approved address without performing a second hostname lookup.
+
+## Decision
+
+Introduce the engine-neutral `wayang-integration-egress-spi` module.
+
+1. Resolve policy using both tenant ID and policy ID. Missing policies, provider failures, and identity mismatches fail closed.
+2. Allow only exact DNS hostnames normalized with IDN STD3 rules. Wildcards, URL syntax, and literal IP destinations are rejected.
+3. Independently allowlist scheme and port. The initial supported schemes are HTTP and HTTPS.
+4. Resolve the hostname through an injected DNS abstraction that returns the complete answer set and its expiry.
+5. Reject the complete answer set if any address is private, loopback, link-local, multicast, unspecified, documentation, transition, or otherwise special-use. Do not select only the safe subset of a mixed answer.
+6. Require DNS expiry to be in the future and no later than the policy's maximum DNS TTL.
+7. Return a resolver-issued `ValidatedDestination` with the numeric socket addresses, approved hostname, scheme, port, tenant, policy ID, and expiry. Its constructor is not public.
+8. A future transport must connect to one of the numeric socket addresses. It must preserve the original approved hostname for TLS SNI, certificate hostname verification, and HTTP authority. It must not independently resolve the hostname again.
+9. Check expiry immediately before opening a connection. Repeat policy and DNS validation for retries, failover, redirects, and new connections. Redirects remain denied by default.
+
+## Initial address scope
+
+The first version permits public unicast destinations only. Private enterprise networks are common in ESB deployments, but broad private-range access would create a large SSRF boundary. Add private connectivity only through a separately reviewed administrator-managed CIDR allowlist, with strict rejection of loopback, link-local, metadata, multicast, unspecified, and reserved ranges. Do not add a general `allowPrivate=true` switch.
+
+## Consequences
+
+- The contracts remain independent of Camel, Quarkus, and any HTTP client.
+- The DNS resolver is injected so implementations can preserve authoritative TTL and deterministic tests.
+- A transport can no longer treat a hostname as a freely re-resolvable socket destination; it must consume the validated numeric targets.
+- Connection pools must be partitioned by policy/tenant and approved destination identity, and must not reuse connections after policy or DNS expiry without revalidation.
+- This ADR does not define secret resolution, authentication mapping, arbitrary headers, redirect support, or the HTTP client implementation.
+
+## Explicit non-goals
+
+The follow-up `wayang-integration-http-transport` module provides a pinned TCP/TLS foundation and a deliberately narrow single-exchange HTTP/1.1 codec consuming `ValidatedDestination`. The codec generates Host (approved hostname plus pinned destination port), Connection: close, and Content-Length; permits only `accept`, `content-type`, and `x-correlation-id`; bounds request/response bodies and header/line sizes; supports Content-Length and chunked response framing without chunk extensions or trailers; rejects ambiguous/non-decimal framing and redirects; and closes the socket on every exit path, including pre-write validation failures. It does not support credentials, cookies, arbitrary headers, proxies, pooling, automatic retries, or Camel wiring. Blocking socket writes have no native write timeout in this implementation; external socket close is the cancellation mechanism. A secret provider and enabled Camel HTTP producer remain out of scope.
+
+## Verification requirements before HTTP enablement
+
+- DNS rebinding: resolve a public address, then change DNS to a private address; the actual connection must remain pinned to the original validated address or fail.
+- Mixed public/private answer sets are rejected.
+- IPv4, IPv6, IPv4-mapped IPv6, loopback, RFC1918, CGNAT, link-local, ULA, multicast, unspecified, documentation, transition and metadata destinations are covered.
+- Expired DNS results and policy changes invalidate the connection plan.
+- TLS SNI and certificate hostname verification use the approved hostname while TCP connects to the numeric address.
+- Redirects are denied; any future redirect support must repeat policy and DNS validation.
+- Connection pooling, retry, failover, cancellation, timeout, payload, header-injection and cleanup behavior are tested.
+
+**Current implementation status:** policy and resolver contracts, pinned socket/TLS foundation, and a narrow HTTP/1.1 codec are authored in `wayang-integration-http-transport`. The codec is single-exchange, uses a fixed request-header allowlist, enforces body/header limits, emits the complete Host authority including the pinned port, supports Content-Length/chunked responses without chunk extensions/trailers, denies redirects, and closes the connection on every exit path. Focused tests are authored but Maven execution and CI verification are pending. Blocking socket writes do not have a native write timeout; cancellation is by closing the socket. No Camel HTTP producer is enabled.

@@ -1,0 +1,16 @@
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <parent><groupId>tech.kayys.wayang</groupId><artifactId>wayang-parent</artifactId><version>0.0.1</version></parent>
+  <artifactId>wayang-integration-camel</artifactId>
+  <name>wayang-integration-camel</name>
+  <description>Apache Camel Core execution adapter for Wayang Integration IR</description>
+  <properties><camel.version>4.22.3</camel.version></properties>
+  <dependencies>
+    <dependency><groupId>tech.kayys.wayang</groupId><artifactId>wayang-integration-spi</artifactId><version>${project.version}</version></dependency>
+    <dependency><groupId>tech.kayys.wayang</groupId><artifactId>wayang-integration-ir</artifactId><version>${project.version}</version></dependency>
+    <dependency><groupId>org.apache.camel</groupId><artifactId>camel-core</artifactId><version>${camel.version}</version></dependency>
+    <dependency><groupId>com.fasterxml.jackson.core</groupId><artifactId>jackson-databind</artifactId></dependency>
+    <dependency><groupId>org.junit.jupiter</groupId><artifactId>junit-jupiter</artifactId><scope>test</scope></dependency>
+    <dependency><groupId>org.apache.camel</groupId><artifactId>camel-mock</artifactId><version>${camel.version}</version><scope>test</scope></dependency>
+  </dependencies>
+</project>
