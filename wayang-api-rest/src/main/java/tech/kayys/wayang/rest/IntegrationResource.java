@@ -56,7 +56,7 @@ public class IntegrationResource {
                 definition.integrationId(), principal.tenantId(), definition.version(),
                 definition.schemaVersion(), digest, canonicalJson);
         try {
-            DeploymentReceipt receipt = deployments.deploy(principal, artifact, runtimes.runtime())
+            DeploymentReceipt receipt = deployments.deploy(principal, artifact, runtimes::runtime)
                     .toCompletableFuture().join();
             return Response.status(Response.Status.CREATED).entity(receipt).build();
         } catch (IllegalArgumentException failure) {
