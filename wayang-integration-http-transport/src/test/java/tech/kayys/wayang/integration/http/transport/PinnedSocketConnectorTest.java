@@ -34,7 +34,9 @@ class PinnedSocketConnectorTest {
             assertEquals(new InetSocketAddress(ip("8.8.8.8"), 80), socket.connectedTo);
             assertEquals("api.example.com", connection.hostname());
             assertEquals(socket.connectedTo, connection.remoteAddress());
-            assertTrue(socket.connectedTo.getAddress() != null, "connect target must already be resolved");
+            assertTrue(socket.connectedTo instanceof InetSocketAddress, "connect target must be an IP socket address");
+            assertTrue(((InetSocketAddress) socket.connectedTo).getAddress() != null,
+                    "connect target must already be resolved");
         }
         assertTrue(socket.closed);
     }
