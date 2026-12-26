@@ -6,9 +6,9 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.Test;
 
@@ -80,7 +80,6 @@ class IntegrationResourceTest {
         assertEquals(ApiException.Code.VALIDATION_FAILED, failure.code());
         assertEquals(0, runtime.deployCalls);
     }
-
 
     @Test
     void unauthorizedRequestDoesNotResolveRuntimeProvider() {
