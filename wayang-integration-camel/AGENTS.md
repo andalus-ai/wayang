@@ -21,3 +21,12 @@
 - Treat `IntegrationArtifact.tenantId` as a claim supplied by the trusted deployment caller, not proof of authenticated tenant identity. The adapter has no authentication principal and must not be described as enforcing tenant authorization.
 - Any future invocation/deployment service must derive tenant identity from an authenticated, server-established execution context; never accept a caller-selected tenant ID as the authorization decision.
 - Keep generated direct endpoints internal. Do not expose their URI or a shared CamelContext to REST, Studio, plugins, or untrusted application code.
+
+
+## Authenticated application-service boundary
+
+- Only the transport-neutral API application service may bridge a server-resolved Wayang `Principal` to Integration SPI deployment.
+- Require the explicit `INTEGRATION_DEPLOY` permission and exact equality between the authenticated principal tenant and `IntegrationArtifact.tenantId` before calling `IntegrationRuntime.deploy`.
+- Never derive a principal from `IntegrationArtifact.tenantId`, request JSON, deployment IDs, generated endpoint URIs, or Camel context state.
+- Keep auth-provider and transport types out of Integration SPI and Camel. Camel receives an artifact only after the trusted application boundary has authorized it.
+- Do not add tenant-sensitive undeploy/status/invocation methods until a trusted deployment-ownership lookup is available; a deployment ID alone is not an authorization check.

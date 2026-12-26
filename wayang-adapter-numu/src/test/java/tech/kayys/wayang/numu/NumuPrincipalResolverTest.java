@@ -50,7 +50,7 @@ class NumuPrincipalResolverTest {
             "wayang.knowledge.schema.read", "wayang.knowledge.schema.register", "wayang.knowledge.schema.publish",
             "wayang.knowledge.schema.request.approval", "wayang.knowledge.schema.approve",
             "wayang.knowledge.schema.revoke.approval", "wayang.knowledge.schema.policy.manage",
-            "wayang.knowledge.schema.activate", "wayang.admin"};
+            "wayang.knowledge.schema.activate", "wayang.integration.deploy", "wayang.admin"};
 
     private ApiException denied(Runnable r) {
         return assertThrows(ApiException.class, r::run);
@@ -196,6 +196,7 @@ class NumuPrincipalResolverTest {
         assertEquals("wayang.knowledge.schema.revoke.approval", scheme.code(Permission.KNOWLEDGE_SCHEMA_REVOKE_APPROVAL));
         assertEquals("wayang.knowledge.schema.policy.manage", scheme.code(Permission.KNOWLEDGE_SCHEMA_POLICY_MANAGE));
         assertEquals("wayang.knowledge.schema.activate", scheme.code(Permission.KNOWLEDGE_SCHEMA_ACTIVATE));
+        assertEquals("wayang.integration.deploy", scheme.code(Permission.INTEGRATION_DEPLOY));
         assertEquals("wayang.admin", scheme.code(Permission.ADMIN));
         assertEquals("acme.wayang.project.p1", scheme.projectPath("acme", "p1"));
     }
