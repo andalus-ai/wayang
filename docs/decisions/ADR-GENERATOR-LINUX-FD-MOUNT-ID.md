@@ -25,7 +25,7 @@ Linux provides the relevant primitive through `statx(2)` with `AT_EMPTY_PATH` an
 
 The repository currently sets `maven.compiler.release=21`. The Foreign Function & Memory API is finalized in Java 22, so it cannot be used directly in the current Java 21 baseline without changing the supported runtime. Do not silently raise the Java baseline for this security increment.
 
-Before selecting JNI, JNA, Panama, or a small native helper, evaluate:
+JNI is selected for the bounded implementation spike because it preserves the Java 21 baseline without preview flags. Java 21's FFM API is preview-only and requires preview flags; the finalized FFM API requires Java 22+. Reconsider FFM when the supported runtime baseline is deliberately raised, but do not raise it as part of this security increment. The remaining implementation and distribution gates are:
 - supported Linux architectures and libc environments;
 - packaging and reproducible build strategy for native artifacts;
 - syscall and kernel feature detection;
@@ -34,7 +34,7 @@ Before selecting JNI, JNA, Panama, or a small native helper, evaluate:
 - native artifact signing, provenance, SBOM and supply-chain controls;
 - testability on supported kernels and filesystems.
 
-No native dependency or helper is selected by this ADR.
+The JNI approach is selected for a bounded spike only. This ADR does not add a JNI dependency, native source, packaged binary, or production runtime requirement; those require implementation review and the exit criteria below.
 
 ## Required verification before implementation is considered complete
 
