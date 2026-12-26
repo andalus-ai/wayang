@@ -131,7 +131,7 @@ The API application layer owns the authorization decision; Integration SPI and e
 
 The artifact tenant field is therefore a consistency check against an already-authenticated principal, never a way to choose the principal. Missing principal, missing permission, or tenant mismatch fails before the runtime is invoked. The service accepts the runtime as an injected dependency and does not expose Camel types or endpoint addresses.
 
-This establishes the application-service deployment boundary only. No REST integration-management resource, persisted integration registry, tenant-aware undeploy/status API, message invocation API, or Numu/Quarkus end-to-end integration is implied. Undeploy/status require an independently reviewed ownership lookup so a deployment ID alone cannot cross tenant boundaries.
+This establishes the application-service authorization boundary. The deploy-only REST endpoint is documented below; this does not imply a persisted integration registry, tenant-aware undeploy/status API, message invocation API, or Numu/Quarkus end-to-end integration. Undeploy/status require an independently reviewed ownership lookup so a deployment ID alone cannot cross tenant boundaries.
 
 
 ## Authenticated REST deployment endpoint
