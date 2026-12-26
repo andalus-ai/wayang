@@ -11,6 +11,8 @@ import java.lang.invoke.MethodHandle;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.locks.Lock;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
@@ -32,6 +34,8 @@ final class CgroupInspectionSession implements AutoCloseable {
     private static final int NATIVE_BUFFER_BYTES = MAX_CONTROL_BYTES + 1;
     private static final Set<String> ALLOWED_CONTROLS =
             Set.of("cpu.max", "memory.max", "pids.max");
+
+    private static final Map<Path, NativeBindings> NATIVE_BINDINGS = new HashMap<>();
 
     private final NativeBindings bindings;
     private final ReentrantReadWriteLock lifecycle = new ReentrantReadWriteLock();
@@ -189,7 +193,18 @@ final class CgroupInspectionSession implements AutoCloseable {
             this.close = close;
         }
 
-        static NativeBindings load(Path library) throws IOException {
+        static synchronized NativeBindings load(Path library) throws IOException {
+            Path canonicalLibrary = library.toAbsolutePath().normalize().toRealPath();
+            NativeBindings existing = NATIVE_BINDINGS.get(canonicalLibrary);
+            if (existing != null) {
+                return existing;
+            }
+            NativeBindings loaded = loadUncached(canonicalLibrary);
+            NATIVE_BINDINGS.put(canonicalLibrary, loaded);
+            return loaded;
+        }
+
+        private static NativeBindings loadUncached(Path library) throws IOException {
             try {
                 SymbolLookup symbols = SymbolLookup.libraryLookup(library, Arena.global());
                 Linker linker = Linker.nativeLinker();
@@ -217,13 +232,11 @@ final class CgroupInspectionSession implements AutoCloseable {
                                 ValueLayout.ADDRESS,
                                 ValueLayout.ADDRESS));
                 return new NativeBindings(open, readControl, close);
+            } catch (RuntimeException failure) {
+                throw new IOException("Unable to load the Linux cgroup FFM library", failure);
+            } catch (Error failure) {
+                throw failure;
             } catch (Throwable failure) {
-                if (failure instanceof RuntimeException runtimeException) {
-                    throw runtimeException;
-                }
-                if (failure instanceof Error error) {
-                    throw error;
-                }
                 throw new IOException("Unable to load the Linux cgroup FFM library", failure);
             }
         }
