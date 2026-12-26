@@ -126,8 +126,8 @@ int wayang_cgroup_session_read_control(
 
     struct wayang_cgroup_session *session = opaque_session;
     struct open_how open_options = {
-        .flags = O_RDONLY | O_CLOEXEC,
-        .resolve = RESOLVE_BENEATH | RESOLVE_NO_SYMLINKS | RESOLVE_NO_MAGICLINKS
+        .flags = O_RDONLY | O_NONBLOCK | O_CLOEXEC,
+        .resolve = RESOLVE_BENEATH | RESOLVE_NO_SYMLINKS | RESOLVE_NO_MAGICLINKS | RESOLVE_NO_XDEV
     };
     int control_fd = (int) syscall(
             SYS_openat2,
@@ -137,6 +137,17 @@ int wayang_cgroup_session_read_control(
             sizeof(open_options));
     if (control_fd < 0) {
         return fail_with_errno(error_out, errno);
+    }
+
+    struct stat control_attributes;
+    if (fstat(control_fd, &control_attributes) < 0) {
+        int stat_error = errno;
+        (void) close(control_fd);
+        return fail_with_errno(error_out, stat_error);
+    }
+    if (!S_ISREG(control_attributes.st_mode)) {
+        (void) close(control_fd);
+        return fail_with_errno(error_out, EINVAL);
     }
 
     size_t total = 0;
