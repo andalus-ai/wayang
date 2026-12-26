@@ -7,6 +7,7 @@ import java.security.MessageDigest;
 import java.util.HexFormat;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 
@@ -70,6 +71,39 @@ class IntegrationDeploymentServiceTest {
 
         assertEquals(ApiException.Code.UNAUTHORIZED, failure.code());
         assertEquals(0, runtime.deployCalls);
+    }
+
+
+    @Test
+    void unauthorizedPrincipalDoesNotResolveRuntimeProvider() throws Exception {
+        var artifact = artifact("acme");
+        var principal = new Principal("acme", "viewer", Set.of(Role.VIEWER));
+        var runtimeResolved = new AtomicBoolean();
+
+        ApiException failure = assertThrows(ApiException.class,
+                () -> service.deploy(principal, artifact, () -> {
+                    runtimeResolved.set(true);
+                    return new RecordingRuntime();
+                }));
+
+        assertEquals(ApiException.Code.FORBIDDEN, failure.code());
+        assertFalse(runtimeResolved.get());
+    }
+
+    @Test
+    void crossTenantArtifactDoesNotResolveRuntimeProvider() throws Exception {
+        var artifact = artifact("globex");
+        var principal = new Principal("acme", "operator", Set.of(), Set.of(Permission.INTEGRATION_DEPLOY));
+        var runtimeResolved = new AtomicBoolean();
+
+        ApiException failure = assertThrows(ApiException.class,
+                () -> service.deploy(principal, artifact, () -> {
+                    runtimeResolved.set(true);
+                    return new RecordingRuntime();
+                }));
+
+        assertEquals(ApiException.Code.FORBIDDEN, failure.code());
+        assertFalse(runtimeResolved.get());
     }
 
     private static IntegrationArtifact artifact(String tenant) throws Exception {
