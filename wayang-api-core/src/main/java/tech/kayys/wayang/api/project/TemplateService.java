@@ -589,7 +589,7 @@ public final class TemplateService {
         List<String> warnings = new ArrayList<>(report.warnings());
         warnings.add("Calendar tools are bound to project connection '" + calendar
                 + "'. The assistant definitions were saved as drafts: bind this alias to a connected Google account at "
-                + "POST /api/v1/projects/" + report.project() + "/oauth-connections, then publish the agent and process.");
+                + "POST /api/v1/projects/" + report.project() + "/oauth-connections, then publish the decision, agent and process in dependency order.");
         return new WorkspaceService.Report(report.dryRun(), report.ok(), report.project(), report.items(), report.problems(),
                 warnings, report.missingSecrets(), report.secretsChecked(), report.missingConfig(), report.oauthConnections(),
                 report.webhookSecrets());
