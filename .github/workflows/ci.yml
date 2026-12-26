@@ -187,7 +187,7 @@ jobs:
       - name: Andalus framework
         uses: actions/checkout@v4
         with:
-          repository: andalus-ai/andalus-framework
+          repository: andalus-ai/andalus
           path: deps/andalus-framework
       - name: Install the framework modules the adapter needs
         run: mvn -B -q -f deps/andalus-framework/pom.xml install -DskipTests -pl framework/andalus-engine,framework/andalus-plugin -am
