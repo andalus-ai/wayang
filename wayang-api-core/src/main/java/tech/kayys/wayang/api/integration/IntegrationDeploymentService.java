@@ -26,8 +26,7 @@ public final class IntegrationDeploymentService {
      */
     public CompletionStage<DeploymentReceipt> deploy(
             Principal principal, IntegrationArtifact artifact, IntegrationRuntime runtime) {
-        Objects.requireNonNull(runtime, "runtime");
-        return deploy(principal, artifact, () -> runtime);
+        return deploy(principal, artifact, () -> Objects.requireNonNull(runtime, "runtime"));
     }
 
     /**
