@@ -167,7 +167,7 @@
     </profiles>
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <maven.compiler.release>21</maven.compiler.release>
+        <maven.compiler.release>25</maven.compiler.release>
         <quarkus.platform.version>4.0.2</quarkus.platform.version>
         <gamelan.version>0.1.1</gamelan.version>
         <andalus.version>0.0.1</andalus.version>

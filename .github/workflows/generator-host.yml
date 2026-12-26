@@ -34,7 +34,7 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "21"
+          java-version: "25"
           cache: maven
       - name: Build and test generator SPI, planner and host
         run: mvn -B -ntp -pl wayang-generator-host -am verify

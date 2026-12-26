@@ -37,7 +37,7 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "25" # Gamelan and Andalus compile with release 25; Wayang itself targets 21
+          java-version: "25" # Wayang, Gamelan and Andalus all target Java 25
           cache: maven
       # Wayang builds against Gamelan (version in the parent pom); install it from source. The Andalus adapter is the -Pandalus profile,
       # built by the `andalus` job below (its classes live in andalus-ai/andalus-framework).
