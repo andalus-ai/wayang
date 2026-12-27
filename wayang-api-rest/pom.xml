@@ -24,6 +24,23 @@
         </dependency>
         <dependency>
             <groupId>tech.kayys.wayang</groupId>
+            <artifactId>wayang-integration-ir</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>tech.kayys.wayang</groupId>
+            <artifactId>wayang-integration-spi</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <!-- Runtime provider is selected through the engine-neutral ServiceLoader SPI. -->
+        <dependency>
+            <groupId>tech.kayys.wayang</groupId>
+            <artifactId>wayang-integration-camel</artifactId>
+            <version>${project.version}</version>
+            <scope>runtime</scope>
+        </dependency>
+        <dependency>
+            <groupId>tech.kayys.wayang</groupId>
             <artifactId>wayang-management-client</artifactId>
             <version>${project.version}</version>
         </dependency>
