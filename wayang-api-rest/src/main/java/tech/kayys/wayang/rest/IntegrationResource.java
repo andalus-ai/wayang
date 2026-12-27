@@ -1,0 +1,72 @@
+package tech.kayys.wayang.rest;
+
+import java.util.concurrent.CompletionException;
+
+import jakarta.inject.Inject;
+import jakarta.ws.rs.Consumes;
+import jakarta.ws.rs.POST;
+import jakarta.ws.rs.Path;
+import jakarta.ws.rs.Produces;
+import jakarta.ws.rs.core.MediaType;
+import jakarta.ws.rs.core.Response;
+
+import io.smallrye.common.annotation.Blocking;
+import tech.kayys.wayang.api.ApiException;
+import tech.kayys.wayang.api.Principal;
+import tech.kayys.wayang.api.integration.IntegrationDeploymentService;
+import tech.kayys.wayang.integration.ir.CanonicalIntegrationJson;
+import tech.kayys.wayang.integration.ir.IntegrationDefinition;
+import tech.kayys.wayang.integration.spi.runtime.DeploymentReceipt;
+import tech.kayys.wayang.integration.spi.runtime.IntegrationArtifact;
+import tech.kayys.wayang.rest.integration.IntegrationRuntimeRegistry;
+
+/** Authenticated deployment endpoint for the initial engine-neutral Integration IR API. */
+@Path("/api/v1/integrations")
+@Produces(MediaType.APPLICATION_JSON)
+@Consumes(MediaType.APPLICATION_JSON)
+@Blocking
+public class IntegrationResource {
+
+    @Inject
+    Principals principals;
+
+    @Inject
+    IntegrationRuntimeRegistry runtimes;
+
+    private final IntegrationDeploymentService deployments = new IntegrationDeploymentService();
+
+    @POST
+    @Path("/deployments")
+    public Response deploy(IntegrationDefinition definition) {
+        if (definition == null) {
+            throw ApiException.badRequest("Integration Definition body is required");
+        }
+
+        Principal principal = principals.current();
+        final String canonicalJson;
+        final String digest;
+        try {
+            canonicalJson = CanonicalIntegrationJson.serialize(definition);
+            digest = CanonicalIntegrationJson.sha256(canonicalJson);
+        } catch (IllegalArgumentException failure) {
+            throw new ApiException(ApiException.Code.VALIDATION_FAILED, failure.getMessage());
+        }
+
+        IntegrationArtifact artifact = new IntegrationArtifact(
+                definition.integrationId(), principal.tenantId(), definition.version(),
+                definition.schemaVersion(), digest, canonicalJson);
+        try {
+            DeploymentReceipt receipt = deployments.deploy(principal, artifact, runtimes::runtime)
+                    .toCompletableFuture().join();
+            return Response.status(Response.Status.CREATED).entity(receipt).build();
+        } catch (IllegalArgumentException failure) {
+            throw new ApiException(ApiException.Code.VALIDATION_FAILED, failure.getMessage());
+        } catch (CompletionException failure) {
+            Throwable cause = failure.getCause() == null ? failure : failure.getCause();
+            if (cause instanceof IllegalArgumentException) {
+                throw new ApiException(ApiException.Code.VALIDATION_FAILED, cause.getMessage());
+            }
+            throw new ApiException(ApiException.Code.UNAVAILABLE, "Integration runtime could not accept the deployment");
+        }
+    }
+}

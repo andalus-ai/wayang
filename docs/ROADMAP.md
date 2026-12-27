@@ -1458,3 +1458,28 @@ This is in-process lifecycle hardening only. It does not add durable deployment 
 - Required future deployment/invocation services to derive tenant identity from a server-established authenticated context. No caller-supplied tenant ID, deployment ID, or endpoint URI may serve as the authorization decision.
 
 **Remaining gap:** authenticated tenant identity propagation and authorization belong at the trusted control-plane/service boundary. Do not add a generic message-send API or claim tenant authorization until that identity source is defined and tested. Maven/CI verification pending; no passing result claimed.
+
+
+### Apache Camel integration — authenticated deployment service boundary — 2026-12-26
+
+**Status: transport-neutral application service and focused unit tests authored; Maven execution and CI verification pending.**
+
+- Added `INTEGRATION_DEPLOY`, mapped by the existing Numu permission convention to `wayang.integration.deploy`. Existing non-admin roles do not receive it implicitly; ADMIN continues to imply all permissions.
+- Added an API-core `IntegrationDeploymentService` that requires an already-resolved `Principal`, checks the explicit deployment permission, and requires exact tenant equality between that principal and the integration artifact before calling the engine-neutral runtime SPI.
+- Kept authentication and identity resolution outside Integration SPI and Camel. No Keycloak, Numu, JWT, Quarkus, REST, or Camel types were added to the application service contract.
+- Added tests proving authorized same-tenant delegation, denial without deployment permission, and denial of a cross-tenant artifact before runtime invocation.
+
+**Limitations of this service increment:** the service trusts its caller to supply a principal resolved by the server authentication boundary. The subsequent deploy-only REST endpoint is tracked below; tenant-aware undeploy/status, persisted integration ownership, invocation, and real Quarkus/Numu end-to-end wiring remain open. Maven and CI verification are pending; no passing result is claimed.
+
+
+### Integration REST deployment endpoint — 2026-12-27
+
+**Status: implementation and focused resource tests authored; Maven and CI verification pending.**
+
+- Added `POST /api/v1/integrations/deployments` to the REST API. Tenant identity is taken from the authenticated request principal; the body cannot choose a tenant.
+- Canonicalizes the typed Integration IR and computes the digest server-side, then delegates to the API-core `IntegrationDeploymentService` and the engine-neutral runtime SPI.
+- Added a lazy process-scoped runtime registry using `ServiceLoader`, provider selection (`wayang.integration.runtime.provider`) and runtime ID configuration (`wayang.integration.runtime.id`). The API server packages the Camel Core provider at runtime without importing Camel classes in REST source.
+- Added tests for principal-derived tenant, permission denial before runtime invocation, missing request body, and unsupported schema version.
+- No existing modules, classes, tests, or routes were removed or renamed.
+
+**Limits:** deploy-only; no durable registry, tenant-scoped status/undeploy, cross-replica coordination, restart recovery, or public invocation endpoint. The Camel runtime remains in-process and volatile. Do not describe this endpoint as production-grade durable deployment until a persistent tenant-scoped ownership registry and its concurrency/recovery tests exist. Maven and GitHub Actions have not been run; no pass is claimed.

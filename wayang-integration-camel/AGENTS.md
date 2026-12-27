@@ -23,6 +23,13 @@
 - Keep generated direct endpoints internal. Do not expose their URI or a shared CamelContext to REST, Studio, plugins, or untrusted application code.
 
 
+## Authenticated application-service boundary
+
+- Only the transport-neutral API application service may bridge a server-resolved Wayang `Principal` to Integration SPI deployment.
+- Require the explicit `INTEGRATION_DEPLOY` permission and exact equality between the authenticated principal tenant and `IntegrationArtifact.tenantId` before calling `IntegrationRuntime.deploy`.
+- Never derive a principal from `IntegrationArtifact.tenantId`, request JSON, deployment IDs, generated endpoint URIs, or Camel context state.
+- Keep auth-provider and transport types out of Integration SPI and Camel. Camel receives an artifact only after the trusted application boundary has authorized it.
+- Do not add tenant-sensitive undeploy/status/invocation methods until a trusted deployment-ownership lookup is available; a deployment ID alone is not an authorization check.
 ## Legacy EIP compatibility and migration discipline
 
 - Keep `WayangEipExecutor` and the existing `wayang-integration` pipeline implementation operational unless a separately approved migration explicitly retires them.

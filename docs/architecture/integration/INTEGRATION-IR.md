@@ -123,3 +123,23 @@ The Camel adapter intentionally exposes lifecycle operations only through the en
 **Important trust boundary:** `IntegrationArtifact.tenantId` is part of the artifact metadata and is currently accepted as supplied by the trusted deployment caller. It is not an authenticated principal, and the adapter does not independently establish that the caller is entitled to deploy for that tenant. Hash-derived endpoint names and separate tenant route namespaces provide collision separation, not authorization. The adapter also does not expose a public invocation method.
 
 The authenticated control-plane/service boundary must derive tenant identity from a server-established security context and bind it to the artifact before calling `deploy`. Any future invocation API must resolve the deployment under that same authenticated tenant context; it must not accept a tenant ID or endpoint URI from an untrusted caller as proof of access. Do not add such an API until the trusted identity source and its propagation contract are defined. The current tests verify tenant route separation and guard against public CamelContext/invocation-handle exposure; they do not prove caller authentication or tenant authorization.
+
+
+## Authenticated deployment application boundary
+
+The API application layer owns the authorization decision; Integration SPI and engine adapters do not. The transport must first resolve a server-established `Principal` using the configured Wayang authentication mode. The transport-neutral `IntegrationDeploymentService` then requires `INTEGRATION_DEPLOY` and verifies that the artifact tenant exactly matches the principal tenant before delegating to `IntegrationRuntime.deploy`.
+
+The artifact tenant field is therefore a consistency check against an already-authenticated principal, never a way to choose the principal. Missing principal, missing permission, or tenant mismatch fails before the runtime is invoked. The service accepts the runtime as an injected dependency and does not expose Camel types or endpoint addresses.
+
+This establishes the application-service authorization boundary. The deploy-only REST endpoint is documented below; this does not imply a persisted integration registry, tenant-aware undeploy/status API, message invocation API, or Numu/Quarkus end-to-end integration. Undeploy/status require an independently reviewed ownership lookup so a deployment ID alone cannot cross tenant boundaries.
+
+
+## Authenticated REST deployment endpoint
+
+The Community API exposes `POST /api/v1/integrations/deployments` with an Integration IR document as its JSON body. The endpoint obtains the tenant and actor context from `Principals.current()`; the request body has no tenant selector. It canonicalizes the typed definition, computes its SHA-256 digest, constructs the runtime artifact with the authenticated tenant, and delegates to the API-core `IntegrationDeploymentService`. The service requires `wayang.integration.deploy` and enforces tenant equality before runtime deployment.
+
+The API server selects exactly one `IntegrationRuntimeProvider` by `wayang.integration.runtime.provider` (default `apache-camel-core`) using the Integration SPI ServiceLoader contract. `wayang.integration.runtime.id` sets the process-local runtime identifier. The Camel Core provider is packaged as a runtime dependency; REST and API contracts remain free of Camel types. The registry lazily creates one runtime per API process and closes it at application shutdown.
+
+The endpoint returns the runtime's `DeploymentReceipt` with HTTP 201. Invalid canonical schema versions and runtime definition validation failures map to the API's validation error response; runtime initialization/execution failures fail closed. The endpoint does not expose generated endpoint URIs or a message-send operation.
+
+**Explicit limits:** this is a deploy-only API backed by a process-local Camel runtime. It does not persist deployment ownership, provide tenant-scoped list/status/undeploy, survive process restart, coordinate multiple API replicas, or provide a public integration invocation endpoint. Those capabilities require a durable tenant-scoped deployment registry and ownership checks before they are added. Maven and CI verification remain pending until reported by an actual run.
