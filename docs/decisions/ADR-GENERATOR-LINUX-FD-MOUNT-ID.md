@@ -1,7 +1,7 @@
 # ADR: Linux cgroup mount identity must be verified from an opened file descriptor
 
-- Status: Accepted — FFM selected for the bounded JDK 25 Linux implementation spike; production adoption gated
-- Date: 2026-12-26
+- Status: Accepted — FFM selected for a bounded JDK 25 Linux prototype; production adoption gated
+- Date: 2026-12-27
 - Scope: Linux generator sandbox inspection
 
 ## Context
@@ -17,62 +17,64 @@ Linux provides the relevant primitive through `statx(2)` with `AT_EMPTY_PATH` an
 1. Do not claim mount-ID-to-directory-handle binding using portable Java NIO attributes or path-based checks.
 2. Do not add a Java-only SPI that accepts a path and labels its result as FD-backed proof.
 3. A future implementation must obtain the cgroup directory descriptor through a race-resistant `openat2(2)`/descriptor-relative traversal (or an equivalently reviewed Linux mechanism), then obtain `STATX_MNT_ID` from that exact descriptor using `statx(2)` with `AT_EMPTY_PATH`.
-4. The native boundary must return an opaque, immutable descriptor/session handle whose lifetime covers both mount-ID verification and all reads. It must not return a bare path for later reopening.
+4. The native boundary must return an opaque descriptor/session handle whose lifetime covers both mount-ID verification and all reads. It must not return a bare path for later reopening.
 5. The implementation must fail closed when the kernel, syscall, filesystem, native bridge, or required flags are unavailable. No fallback to path-based validation is permitted.
 6. Keep provider execution disabled until the complete sandbox evidence chain, resource-control enforcement, and launcher lifecycle have independent verification.
 
 ## Runtime baseline and FFM/JNI decision
 
-Wayang's platform baseline is JDK 25. The root Maven build declares `maven.compiler.release=25`, and CI provisions Temurin 25. The finalized Foreign Function & Memory (FFM) API arrived in Java 22 (JEP 454), so JDK 25 provides the stable API without preview flags.
+Wayang's root Maven build now declares `maven.compiler.release=25`; JDK 25 is the minimum supported runtime for Wayang modules and generated applications. This is a deliberate platform baseline change, not a profile-specific override. CI, generator-host verification, generated plain-JAR projects, and supported container images must use JDK 25 or newer.
 
-Select FFM for the bounded Linux implementation spike. This is an architectural fit for the approved JDK 25 baseline, not a claim that FFM makes native code memory-safe or removes the native implementation.
+The Foreign Function & Memory API (FFM, JEP 454) is finalized and available on this baseline. Select FFM for the bounded Linux prototype rather than JNI. This is an API and maintainability choice for the prototype, not a claim that FFM makes native code memory-safe or provides process isolation.
 
 ### FFM versus JNI
 
-| Concern | FFM (JDK 25) | JNI | Consequence for this boundary |
+| Concern | FFM (JDK 25) | JNI (JDK 25) | Consequence for this boundary |
 |---|---|---|---|
-| Java compatibility | Final API available; no preview flags | Supported | FFM aligns with the platform baseline without retaining legacy JNI glue |
-| Native calls | Direct downcalls through linker/memory APIs; no handwritten JNI native-method wrappers | Java native declarations plus a native shared library | FFM reduces binding boilerplate but does not remove the native ABI or syscall contract |
-| Descriptor ownership | Java can own an `AutoCloseable` session while native code retains descriptors behind opaque handles | Native code can own the complete session | Preserve opaque session handles; never expose raw FD integers to general callers |
-| Memory/lifecycle safety | Explicit arenas, segments, layouts and linker handles require disciplined lifetime management | JNI references, native allocations and library lifecycle require disciplined management | Neither is automatically memory-safe or immune to use-after-close, leaks, or native process crashes |
-| Linux syscall coverage | Downcalls to libc or a small reviewed C shim | Calls libc or a syscall shim from C | `openat2` and `statx` availability must be detected at runtime; a small shim may still be needed |
-| Native access policy | Requires explicit native-access enablement for the module/unnamed module | Uses JNI loading and native method registration | Document and test the exact launch/runtime native-access configuration |
-| Distribution | Still needs native ABI compatibility and platform-specific packaging | Needs platform-specific shared-library packaging | FFM does not eliminate native artifact provenance, signing, SBOM, or libc support work |
-| Failure isolation | Native faults can still terminate the JVM | Native faults can still terminate the JVM | Neither is a process-isolation boundary; use a separate helper only if fault isolation becomes a requirement |
+| Java integration | Final standard API with linker, layouts and memory segments | Java native declarations and JNI entry points | FFM avoids JNI-specific Java wrapper declarations and is the selected prototype interface |
+| Native calls | Fixed-signature downcalls to a narrow native shim | JNI methods call native implementation code | Keep the same small C syscall shim; FFM is the Java-to-native binding, not a reason to move policy into C |
+| Descriptor ownership | Native shim retains descriptors behind an opaque session pointer represented by a scoped Java `MemorySegment` | Native code retains descriptors behind JNI-managed opaque handles | Both can preserve the same opaque `AutoCloseable` session contract; never expose raw FD integers |
+| Memory/lifecycle safety | Explicit arenas, segments, layouts and linker handles require disciplined lifetime management | JNI references, native allocations and library lifecycle require disciplined management | Neither is automatically safe from use-after-close, leaks, invalid native access or JVM crashes |
+| Linux syscall coverage | Fixed-signature shim can wrap `openat2` and `statx` without a variadic `syscall(2)` downcall | C shim can call libc/syscalls directly | Detect syscall and flag support at runtime; do not infer it from kernel version strings |
+| Distribution | Requires native ABI compatibility and platform-specific artifact packaging | Requires platform-specific shared-library packaging | FFM does not eliminate native build, ABI, provenance, SBOM, signing or libc support work |
+| Failure isolation | Native faults can still terminate the JVM | Native faults can still terminate the JVM | Neither is a process-isolation boundary; use a helper process only if JVM fault isolation becomes a requirement |
 
-FFM is selected because Wayang's JDK 25 baseline makes its finalized API available and it avoids JNI-specific wrapper declarations. It does not remove the need for a small native ABI shim where Linux syscall interfaces are not directly exported by the target libc, a carefully designed descriptor session, native memory lifetime discipline, or adversarial Linux tests.
+FFM is selected because Wayang now has a JDK 25 baseline and FFM provides a standard, supported Java binding model with explicit native-memory scopes. The prototype must keep native code deliberately small: the C shim owns descriptors and performs the Linux-specific operations; Java owns orchestration, validation of higher-level contracts, and the public session lifecycle. Do not expose general-purpose native calls or memory segments to provider code.
 
 ### Alternatives
 
 | Option | Assessment |
 |---|---|
-| Java FFM / Panama | **Selected for the bounded spike.** Use the finalized JDK 25 API, explicit arenas and typed downcalls; no preview flags. |
-| JNA | Not selected: adds a dispatch/libffi dependency and does not improve the opaque descriptor lifecycle enough to justify another runtime dependency. |
-| JNI shared library | Not selected: adds JNI-specific glue without a compatibility benefit on JDK 25. |
-| Separate native helper process | Defer unless fault isolation from native crashes becomes a requirement; it adds IPC, supervision and descriptor-transfer complexity. |
+| Java FFM with a small C syscall shim | **Selected for the bounded prototype.** Use fixed-signature downcalls and an opaque native-owned session. |
+| JNI shared library | Technically compatible with JDK 25, but not selected; it adds JNI-specific wrapper and reference-management complexity without a demonstrated benefit for this narrow interface. |
+| JNA | Not selected; it adds a dispatch/libffi dependency and does not remove the need for a carefully bounded native-owned descriptor lifecycle. |
+| Separate native helper process | Defer unless the design requires fault isolation from native crashes; it adds IPC, supervision and descriptor-transfer complexity. |
 
 ## Native boundary contract
 
-The spike must be a small, separately maintained native component, not a large C implementation mixed into the Java sandbox classes.
+The prototype must be a small, separately maintained native component, not a large C implementation mixed into the Java sandbox classes.
 
 - Java API exposes an opaque `AutoCloseable CgroupInspectionSession`; it never exposes an integer FD or a path that callers reopen.
-- Native code owns the directory descriptors for the full session lifetime.
+- Native code owns the directory descriptors for the full session lifetime. FFM receives only an opaque session pointer and passes it back to the shim; callers cannot inspect or manipulate its contents.
+- Java uses a confined/shared `Arena` with an explicitly bounded lifetime for downcall handles and temporary buffers. The session's native handle must not outlive the arena/library scope that owns it.
 - Native code performs descriptor-relative traversal (prefer `openat2(2)` with restrictive resolution flags), obtains `STATX_MNT_ID` from the exact opened directory descriptor via `statx(2)` and `AT_EMPTY_PATH`, and compares it with the expected mount ID.
 - All cgroup control reads happen through that retained descriptor or descendants opened relative to it. No Java `Files` path reopen is permitted after verification.
 - Session methods are narrow and typed: open/bind, read an allowlisted control file, revalidate if required, and close. No generic syscall, arbitrary path, or arbitrary file-read API is exposed.
 - Native code validates every input length and integer range, maps errno to stable error categories, rejects unknown flags and unsupported kernels, and closes partially opened descriptors on every failure path.
 - Java session lifecycle is thread-safe and idempotently closeable. Concurrent read/close semantics must be specified and tested; use-after-close always fails.
+- Native pointers and temporary memory segments must never cross into provider-controlled code, serialized payloads, logs or public plugin APIs.
 
-The Java-facing session abstraction must remain independent of raw native addresses and file descriptors. Implement it with FFM downcalls to a narrow, versioned C ABI; preserve opaque session handles and the same security invariants. Do not add JNI or maintain parallel JNI and FFM providers.
+The Java-facing session abstraction is independent of the transport mechanism. Keep the same public contract and security invariants if the prototype is later replaced. Do not maintain parallel FFM and JNI providers in production without a demonstrated compatibility need.
 
-## Packaging and support policy for the spike
+## Packaging and support policy for the prototype
 
 1. Start with Linux x86_64 and aarch64 only; do not imply macOS or Windows support for this Linux-only sandbox backend.
-2. Build native artifacts in pinned, reproducible CI images. Publish platform-specific classifiers/artifacts with checksums, SBOM, provenance and signature verification.
+2. Build native artifacts in pinned, reproducible CI images. Publish platform-specific classifiers/artifacts with checksums, SBOM, provenance and signature verification before production distribution.
 3. Detect libc ABI explicitly. Do not silently load a glibc artifact on musl or vice versa. Add a musl variant only when CI can build and test it.
 4. Require runtime syscall feature detection for `openat2`, `statx`, and `STATX_MNT_ID`; do not infer support from kernel version strings.
 5. Do not require elevated privileges. If the deployment seccomp policy blocks a required syscall, fail closed with an actionable unsupported-environment error.
 6. Keep native loading optional at class-load time so unrelated Wayang features remain usable on non-Linux platforms. The sandbox capability itself is unavailable unless the matching verified native artifact loads successfully.
+7. The FFM prototype requires explicit native access (`--enable-native-access=ALL-UNNAMED`) for the unnamed-module test/runtime invocation. Do not enable native access globally for unrelated Wayang applications; scope it to the host component when the sandbox capability is deliberately enabled.
 
 ## Required verification before implementation is considered complete
 
@@ -82,15 +84,18 @@ The Java-facing session abstraction must remain independent of raw native addres
 - Prove descriptor lifetime and cleanup on success, failure, cancellation, and concurrent close.
 - Test cgroup-v2 mount selection, bind mounts, mount namespace boundaries, and adversarial path replacement in Linux CI.
 - Keep all reads on the verified descriptor or descendants opened relative to it; never reopen the original path after verification.
-- Run the contract suite against the FFM implementation, including native-access configuration, arena/session lifetime, native crash surface, maintainability, startup/loading behavior and measured overhead. Do not treat API ergonomics as a substitute for security evidence.
+- Exercise FFM arena closure, invalid/closed session handles, bounded buffers, native error mapping and library-load failures.
+- Run the same contract suite on Linux x86_64 and aarch64; test libc variants separately.
 
-## Spike exit criteria
+## Prototype exit criteria
 
-- A native prototype opens a test directory with restrictive resolution flags and obtains the mount ID from that same descriptor.
+- A small C shim exposes only fixed-signature open/bind, read-control and close functions; it owns all descriptors and internal session allocations.
+- FFM downcalls use the finalized JDK 25 API and do not expose raw descriptors or arbitrary native-memory access.
+- A prototype opens a test cgroup directory with restrictive resolution flags and obtains the mount ID from that same descriptor.
 - Tests demonstrate that path replacement after open does not change the retained descriptor's identity or redirect subsequent reads.
 - Negative tests cover unavailable syscalls, unsupported masks, invalid descriptors, symlink/magic-link traversal, mount changes, descriptor exhaustion, partial-open cleanup, and close/read races.
 - Linux CI runs on x86_64 and aarch64; libc variants are tested separately.
 - Native binary provenance, checksums, SBOM and signing are part of the artifact pipeline before any production distribution.
-- Java API tests prove no raw descriptor or arbitrary path escapes the native boundary.
+- Java API tests prove no raw descriptor, arbitrary path or native pointer escapes the session boundary.
 
-This selection authorizes only a spike. It does not authorize production enablement or claim resource isolation. The implementation must be reviewed against the actual `wayang-generator-host` module and its build; provider execution remains disabled.
+This decision authorizes only a prototype. It does not authorize production enablement or claim resource isolation. The implementation must be reviewed against the actual `wayang-generator-host` module and its build; provider execution remains disabled.
