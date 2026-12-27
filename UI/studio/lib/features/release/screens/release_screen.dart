@@ -83,6 +83,7 @@ class _ReleaseScreenState extends ConsumerState<ReleaseScreen> {
       _previewFailure = null;
       _previewError = null;
       _downloadError = null;
+      _downloadSecurityNotice = null;
     });
   }
 

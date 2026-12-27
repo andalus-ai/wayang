@@ -2,6 +2,13 @@
 
 These instructions apply to the entire `andalus-ai/wayang` repository. Keep this file short: it is the entry point and routing index, not the repository's knowledge base.
 
+## Java baseline and native interop
+
+- Wayang's supported build/runtime baseline is JDK 25. Keep the root Maven compiler release, CI JDK, release images, generated templates and developer documentation aligned; do not silently lower individual modules to an older baseline.
+- Use the finalized Java Foreign Function & Memory (FFM) API for new in-process native interop. Do not introduce JNI or preview FFM without an explicit architecture decision.
+- Keep native calls behind narrow, typed Java interfaces. Do not expose raw native addresses or file descriptors to general application code; define explicit arena/session lifetime and close semantics.
+- Native interop is not a sandbox boundary. Keep native code minimal, validate all inputs, pin and verify native artifacts, and fail closed when required platform capabilities are unavailable.
+
 ## Mandatory workflow
 
 1. Read this file and the applicable focused guidance before changing code.
