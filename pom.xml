@@ -171,7 +171,7 @@
         <quarkus.platform.version>4.0.2</quarkus.platform.version>
         <gamelan.version>0.1.1</gamelan.version>
         <andalus.version>0.0.1</andalus.version>
-        <maven.compiler.plugin.version>3.13.0</maven.compiler.plugin.version>
+        <maven.compiler.plugin.version>3.14.1</maven.compiler.plugin.version>
         <surefire.version>3.5.2</surefire.version>
     </properties>
     <dependencyManagement>
