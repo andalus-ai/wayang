@@ -84,7 +84,7 @@ class ReleaseSignatureVerifier {
       final statement = utf8.encode('wayang-release-v1:' + digest);
       final valid = await Ed25519().verify(
         statement,
-        signature: Signature(bytes, publicKey: trustedKey),
+        signature: Signature(bytes, publicKey: publicKey),
       );
       return ReleaseSignatureVerification(
         valid ? ReleaseSignatureStatus.verified : ReleaseSignatureStatus.invalid,

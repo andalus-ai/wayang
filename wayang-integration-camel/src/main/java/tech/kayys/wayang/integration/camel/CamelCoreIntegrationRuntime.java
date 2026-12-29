@@ -202,6 +202,10 @@ public final class CamelCoreIntegrationRuntime implements IntegrationRuntime {
         if (camelContext.getRoute(routeId) == null) {
             return;
         }
+        // Camel's removeRoute contract requires the route to be stopped first. A
+        // deployment may still be active here, so stop it explicitly before removal.
+        // A route already removed by an earlier partial cleanup is handled above.
+        camelContext.getRouteController().stopRoute(routeId);
         boolean removed = camelContext.removeRoute(routeId);
         if (!removed && camelContext.getRoute(routeId) != null) {
             throw new IllegalStateException("Camel route could not be removed: " + routeId);

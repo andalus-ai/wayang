@@ -40,7 +40,7 @@ Rules for contributors: a definition means the same across Studio product modes 
 
 ## Java and module conventions
 
-- Follow the Java/JDK baseline and style established by the module being changed; do not casually raise the project-wide baseline.
+- Wayang's minimum supported JDK and Maven compiler release are Java 25. Use JDK 25 for local builds, CI, generated applications and runtime images; do not add Java 21 compatibility profiles or lower module-specific release overrides. Any future baseline change requires an explicit platform decision and coordinated updates to build, CI, generated artifacts and support documentation.
 - Prefer Java records for immutable data where consistent with the current baseline. Avoid Lombok unless the existing module already requires it.
 - Keep core modules free of transport, Quarkus, persistence, and vendor-specific dependencies unless their responsibility explicitly requires them.
 - Use SPIs/adapters for persistence, transports, identity, secrets, and external engines.
