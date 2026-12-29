@@ -119,12 +119,15 @@ Wayang Runtime owns its local Management Agent implementation and protocol clien
 
 Decision: Apache Camel is the primary EIP/protocol execution engine. Wayang owns the canonical integration definition, visual authoring, validation, governance, packaging and deployment lifecycle; Camel owns route execution, EIP primitives and supported protocol components. Gamelan remains responsible for durable business workflows, not ordinary message routing.
 
+Kafka connector direction (staged; not yet implemented in the Camel adapter): the existing `wayang-endpoints-kafka` extension remains supported. The Camel-backed connector is an additive Integration IR capability, not a replacement for that extension. It must use a typed, versioned Kafka endpoint contract and an administrator-owned cluster policy resolver; broker addresses, credentials, arbitrary Kafka/Camel options and raw endpoint URIs must never come from workflow definitions. Producer and consumer support must declare their delivery/acknowledgement, group, offset, ordering and retry semantics explicitly. Do not advertise Kafka in the Camel runtime descriptor until policy resolution, secret handling and broker-backed contract tests are implemented.
+
 - [x] Select Apache Camel as the integration-engine direction.
 - [x] Introduce wayang-integration-spi as the engine-neutral runtime/provider boundary.
 - [x] Define and version canonical Integration IR, schema v1, canonical JSON, and route validation.
 - [ ] Complete and production-harden the initial Camel Core runtime adapter/compiler (narrow direct/send slice authored; Maven/CI verification pending).
 - [ ] Verify Camel Quarkus compatibility with Quarkus 4.0.2 before adding a Quarkus adapter.
-- [ ] Migrate connectors and EIP patterns behind parity tests; retain the existing engine until parity is demonstrated.
+- [ ] Add the policy-gated Camel Kafka endpoint contract and runtime adapter; retain the existing `wayang-endpoints-kafka` extension and require parity/security tests before enabling it.
+- [ ] Migrate additional connectors and EIP patterns behind parity tests; retain the existing engine until parity is demonstrated.
 - [ ] Add broker-backed recovery, delivery and operational tests.
 
 See docs/decisions/ADR-APACHE-CAMEL-INTEGRATION-ENGINE.md and the Integration / ESB architecture.
@@ -464,7 +467,7 @@ Immediate next work should be Phase 0 followed by Phase 1. Do not create all pro
 
 **Remaining Phase 1 work:** define and validate the versioned plugin manifest/package contract, compatibility ranges, dependency metadata, publisher/signature metadata, and conformance fixtures. Execution capability declarations are metadata only; no placement router, worker transport, dynamic loader, or hot-upgrade behavior is implemented by this increment.
 
-**Verification note:** source and documentation changes are committed in the implementation PR. Tests have been added but have not been executed in this environment. Run `mvn -pl wayang-runtime -am test` with JDK 21 and resolvable reactor dependencies before treating this increment as verified.
+**Verification note:** source and documentation changes are committed in the implementation PR. Tests have been added but have not been executed in this environment. Run `mvn -pl wayang-runtime -am test` with JDK 25 and resolvable reactor dependencies before treating this increment as verified.
 
 
 ### Phase 1 — plugin manifest model (second increment)
@@ -664,7 +667,7 @@ See [Release Archive Deletion Policy](architecture/RELEASE-ARCHIVE-DELETION-POLI
 
 - [x] **WPF-004A1 — Existing seam audit:** document the actual Publisher, ReleaseTemplates/TemplateEngine, runtime plugin/capability-pack registries, Core plugin contracts and release lock boundaries in [Generator Provider Existing-Seam Audit](architecture/GENERATOR-PROVIDER-SEAM-AUDIT.md). Source inspection only; no build/test claim.
 - [x] **WPF-004A2 — Provider manifest contract:** define the Wayang-specific [GeneratorProvider manifest contract](architecture/GENERATOR-PROVIDER-MANIFEST-CONTRACT.md), JSON Schema 2020-12 schema and valid/invalid fixtures. Wayang-owned and distinct from runtime Plugin v1; no Core dependency. Schema/fixture design only; no production loader or execution host.
-- [x] **WPF-004B — Provider SPI:** initial Java 21 contract module `wayang-generator-spi` now defines provider identity, support report, immutable request/model snapshot, plan/output declarations, staging sink, dependency resolver, cancellation and validation contracts with unit tests. Merged in PR #1367. Maven build/test verification and host-level conformance (manifest matching, allowlist enforcement, resource limits and failure cleanup) remain pending. See [Generator Provider Java SPI](architecture/GENERATOR-PROVIDER-JAVA-SPI.md).
+- [x] **WPF-004B — Provider SPI:** initial contract module `wayang-generator-spi` now defines provider identity, support report, immutable request/model snapshot, plan/output declarations, staging sink, dependency resolver, cancellation and validation contracts with unit tests. Merged in PR #1367. Maven build/test verification and host-level conformance (manifest matching, allowlist enforcement, resource limits and failure cleanup) remain pending. See [Generator Provider Java SPI](architecture/GENERATOR-PROVIDER-JAVA-SPI.md).
 - [ ] **WPF-004C — Deterministic generation planner, source lock and host:** the pure planner deterministically orders resolved providers, artifacts and template packs; validates descriptor/plan identity, dependency closure, manifest output allowlists, artifact bindings and collisions (including case-only collisions). Template-pack exact SemVer versions and canonical SHA-256 pins are included in one deterministic dependency DAG. The portable source-generation lock model pins exact provider/template versions and package digests, publisher/provenance references, logical repository IDs, provider configuration digests, model snapshot digest, targets and typed dependency order. Its canonical digest is computed by the Java model; validation rejects unsupported lock versions, duplicate/missing nodes, missing dependencies, invalid ordering and digest tampering. JSON Schema 2020-12 and JSON/YAML fixtures are present. A bounded SnakeYAML SafeConstructor-based codec now reads/writes deterministic block YAML, rejects duplicate keys, aliases, custom tags, unknown fields and oversized documents, and validates the model/digest on load. Unit tests are authored; Maven and schema-validator verification remain pending. The lock and codec do not authenticate package bytes or attestations. Remaining scope: trusted package/provenance verification integration, isolated staging, bounded execution, cancellation enforcement, failure cleanup, validation host and atomic reconciliation. No provider execution is enabled.
 - [x] **WPF-004D — Trusted package verification boundary:** the planner module now defines exact lock-derived package coordinates, a host-configured resolver contract, bounded streaming SHA-256 verification, an independently injected provenance-verifier contract whose result is bound to the exact verified digest and byte count, and immutable per-pass receipts. PR #1395 is merged. CI's Java and Core jobs passed, including the main Maven build/test path; the overall workflow also reported unrelated Andalus and Studio failures. This is not a production trust deployment: concrete repository adapters, cryptographic signature/attestation verification, operator trust roots and end-to-end wiring remain pending.
 - [ ] **WPF-004E — Isolated generation host:** security contract and threat model are documented in [Isolated Generator Execution Host](architecture/GENERATOR-ISOLATION-HOST.md). The pure-Java wayang-generator-host module has a bounded verified-package store/private snapshots, host-owned staging workspace with planned-output allowlists and quotas, sandbox launcher/session contracts, policy-bound isolation attestation, bounded versioned frame codec, host-side generation protocol state machine and bounded in-memory output transfer receiver ([protocol v1](architecture/GENERATOR-HOST-PROTOCOL-V1.md)). WPF-004E3 merged in PR #1410; WPF-004E4 implementation and focused tests are in review. Remaining host gates include strict payload codec/schema and manifest-to-plan output resolution, diagnostic stream limiter/redaction, archive extraction hardening, cancellation/termination coordinator, a production OS/container launcher, and adversarial end-to-end tests. No provider execution is enabled; staging must remain private to the trusted host and OS/container isolation remains a hard prerequisite.
@@ -1260,7 +1263,7 @@ Flutter analyzer/tests and GitHub Actions are not claimed as passing by this inc
 - No Camel dependencies or runtime implementation are added. Existing EIP execution remains unchanged.
 - Maven and GitHub Actions have not been run or verified; no passing result is claimed.
 
-**Next:** build the isolated Camel Core adapter/compiler behind `IntegrationRuntime`, beginning with a deliberately small allowlisted subset and Camel Mock endpoint tests. Before runtime work, reconcile supported Camel Core version and Java 21 compatibility; do not add Camel Quarkus until official compatibility with Quarkus 4.0.2 is established.
+**Next:** build the isolated Camel Core adapter/compiler behind `IntegrationRuntime`, beginning with a deliberately small allowlisted subset and Camel Mock endpoint tests. Before runtime work, reconcile supported Camel Core version and Java 25 compatibility; do not add Camel Quarkus until official compatibility with Quarkus 4.0.2 is established.
 
 
 ### Apache Camel integration — initial Camel Core adapter slice — 2026-12-25
@@ -1268,7 +1271,7 @@ Flutter analyzer/tests and GitHub Actions are not claimed as passing by this inc
 **Status: adapter/compiler implementation and focused tests authored; Maven execution and CI verification pending. Not production protocol-ready.**
 
 - Added the isolated `wayang-integration-camel` module and registered it in the Maven reactor and Wayang BOM.
-- Implemented the engine-neutral `IntegrationRuntime` SPI using Camel Core 4.22.3, the Java 21-compatible LTS baseline.
+- Implemented the engine-neutral `IntegrationRuntime` SPI using Camel Core 4.22.3, the Java 25 LTS baseline.
 - Added a strict Integration IR v1 JSON boundary: duplicate keys, unknown fields, trailing tokens, digest mismatch, and artifact metadata mismatch are rejected.
 - Compiles only `direct` logical endpoints and `wayang.send` nodes on one connected, acyclic linear path. Endpoint URIs are generated internally from tenant/integration/deployment/endpoint identity.
 - Unsupported conditions, branching, joins, cycles, endpoint options, secrets, retries, and DLQ policies fail closed.
@@ -1285,7 +1288,7 @@ The generator sandbox has separate merged increments for secure procfs process s
 
 The required next security boundary is FD-backed mount identity: obtain the mount ID from the exact opened cgroup directory descriptor using Linux `statx(2)` with `AT_EMPTY_PATH` and `STATX_MNT_ID`, and keep inspection on that descriptor. The accepted design constraints and verification gates are recorded in [ADR: Linux cgroup mount identity must be verified from an opened file descriptor](decisions/ADR-GENERATOR-LINUX-FD-MOUNT-ID.md).
 
-**Status:** FD-level security contract documented; JNI selected for a bounded Linux implementation spike. The spike must own open/verify/read/close in native code, keep descriptors opaque to Java, and pass x86_64/aarch64 CI plus native supply-chain gates. This is not production enablement. The repository currently targets Java 21, so the finalized Java Foreign Function & Memory API (Java 22+) is not available without a deliberate runtime-baseline change. No JNI/JNA/native helper has been selected. Path-based checks, file keys, and `getFileStore` are not substitutes. Provider execution remains disabled; no claim of effective cgroup resource enforcement is made.
+**Status:** FD-level security contract documented; JDK 25 is now the Wayang baseline. A package-private FFM prototype and a narrow C syscall shim have been authored in `wayang-generator-host`; the shim retains the opened directory descriptor, verifies `STATX_MNT_ID` from that exact descriptor, and reads only allowlisted controls through the retained handle. Focused Linux tests compile the shim and cover mount-ID mismatch, symlink rejection, path replacement, allowlisting and close lifecycle; the generator-host workflow passes on JDK 25. Full-reactor and generated-release smoke verification remain pending. This remains a prototype: it is not wired into provider execution, has no production native-artifact packaging/provenance pipeline, and does not prove effective cgroup resource enforcement. JNI is not selected; a separate helper process remains deferred unless JVM fault isolation becomes a requirement. Path-based checks, file keys, and `getFileStore` are not substitutes.
 ### Apache Camel integration — canonical artifact boundary enforcement — 2026-12-25
 
 **Status: implementation and regression test authored; Maven and CI verification pending.**
@@ -1421,3 +1424,62 @@ This is in-process lifecycle hardening only. It does not add durable deployment 
 - Keep ambiguous framing, unsupported transfer codings, redirects, close-delimited bodies, and malformed line/header data fail-closed.
 - Add regression tests for connection cleanup, full Host authority, signed Content-Length rejection, and trailer rejection.
 - Maven tests and GitHub Actions have not been run; no passing result is claimed. The write-timeout limitation remains open.
+
+### Apache Camel integration — bounded HTTP/1.1 write deadline and cancellation — 2026-12-25
+
+**Status: bounded writer implementation and deterministic stalled-write regression test authored; Maven execution, real socket/TLS integration tests, and CI verification pending. HTTP remains isolated from Camel.**
+
+- Added `Http11WritePolicy` with validated timeout and maximum concurrent writer settings. The default policy is 30 seconds and 64 concurrent writes per codec instance; runtime owners should share codec instances and tune the limit to deployment budgets.
+- Added `BoundedSocketWriter`: request header/body write and flush execute on Java 21 virtual threads behind a fair bounded semaphore. The monotonic deadline includes admission wait and the full write/flush operation.
+- On timeout or caller interruption, close the owning `PinnedConnection` before returning and interrupt the writer task. Never retry a partially written request. The writer task releases its permit only after it exits; if socket/TLS close cannot unblock a task, bounded admission fails closed rather than creating unlimited writer threads.
+- Added a deterministic stalled-output test asserting timeout propagation and connection closure.
+- The write policy is a transport/runtime policy, not a new Integration IR field; existing schema v1/v2/v3 canonical representations and endpoint constructors remain unchanged.
+- Read timeout remains socket SO_TIMEOUT set by `PinnedSocketConnector`; it bounds each blocking read, not the total response duration.
+- No real socket/TLS cancellation behavior has been verified. Maven and GitHub Actions have not been run; no passing result is claimed. Camel HTTP remains disabled.
+
+### Apache Camel integration — loopback HTTP socket integration coverage — 2026-12-25
+
+**Status: real TCP/HTTP loopback integration tests and TLS-parameter preservation test authored; Maven execution, CI, and a real TLS handshake test remain pending. HTTP remains isolated from Camel.**
+
+- Added a JDK ServerSocket loopback test that exercises the actual PinnedSocketConnector, numeric loopback destination, HTTP/1.1 request serialization, response parsing, and connection lifecycle. It uses no public network or DNS.
+- Added a stalled-peer loopback test that verifies the configured socket read timeout propagates and the codec closes the connection.
+- Expanded TLS parameter tests to prove applying the approved hostname preserves pre-existing protocol, cipher-suite, and client-auth restrictions while enabling SNI and HTTPS endpoint identification.
+- Test server reads are bounded; loopback fixtures are test-only and do not relax the production egress policy.
+- A cryptographic client/server TLS handshake with a test certificate is not yet covered. The current TLS tests verify parameter configuration, not certificate-chain or hostname-verification success/failure at handshake time.
+- Maven and GitHub Actions have not been run; no passing result is claimed. No Camel HTTP component or route wiring is introduced.
+### Apache Camel integration — tenant trust boundary and invocation isolation — 2026-12-25
+
+**Status: public API boundary regression test and security contract documented; no authentication or tenant authorization implementation is claimed.**
+
+- Confirmed the Camel runtime exposes lifecycle operations through the engine-neutral `IntegrationRuntime` SPI; the CamelContext remains private and its test accessor is package-scoped.
+- Added a regression test that rejects a public CamelContext accessor and checks that public runtime method signatures do not expose Camel types.
+- Documented that generated `direct:` endpoint URIs are internal routing addresses, not credentials or authorization tokens.
+- Explicitly documented that `IntegrationArtifact.tenantId` is trusted caller metadata, not authenticated identity. The adapter currently does not authenticate deploy callers or independently authorize tenant claims.
+- Required future deployment/invocation services to derive tenant identity from a server-established authenticated context. No caller-supplied tenant ID, deployment ID, or endpoint URI may serve as the authorization decision.
+
+**Remaining gap:** authenticated tenant identity propagation and authorization belong at the trusted control-plane/service boundary. Do not add a generic message-send API or claim tenant authorization until that identity source is defined and tested. Maven/CI verification pending; no passing result claimed.
+
+
+### Apache Camel integration — authenticated deployment service boundary — 2026-12-26
+
+**Status: transport-neutral application service and focused unit tests authored; Maven execution and CI verification pending.**
+
+- Added `INTEGRATION_DEPLOY`, mapped by the existing Numu permission convention to `wayang.integration.deploy`. Existing non-admin roles do not receive it implicitly; ADMIN continues to imply all permissions.
+- Added an API-core `IntegrationDeploymentService` that requires an already-resolved `Principal`, checks the explicit deployment permission, and requires exact tenant equality between that principal and the integration artifact before calling the engine-neutral runtime SPI.
+- Kept authentication and identity resolution outside Integration SPI and Camel. No Keycloak, Numu, JWT, Quarkus, REST, or Camel types were added to the application service contract.
+- Added tests proving authorized same-tenant delegation, denial without deployment permission, and denial of a cross-tenant artifact before runtime invocation.
+
+**Limitations of this service increment:** the service trusts its caller to supply a principal resolved by the server authentication boundary. The subsequent deploy-only REST endpoint is tracked below; tenant-aware undeploy/status, persisted integration ownership, invocation, and real Quarkus/Numu end-to-end wiring remain open. Maven and CI verification are pending; no passing result is claimed.
+
+
+### Integration REST deployment endpoint — 2026-12-27
+
+**Status: implementation and focused resource tests authored; Maven and CI verification pending.**
+
+- Added `POST /api/v1/integrations/deployments` to the REST API. Tenant identity is taken from the authenticated request principal; the body cannot choose a tenant.
+- Canonicalizes the typed Integration IR and computes the digest server-side, then delegates to the API-core `IntegrationDeploymentService` and the engine-neutral runtime SPI.
+- Added a lazy process-scoped runtime registry using `ServiceLoader`, provider selection (`wayang.integration.runtime.provider`) and runtime ID configuration (`wayang.integration.runtime.id`). The API server packages the Camel Core provider at runtime without importing Camel classes in REST source.
+- Added tests for principal-derived tenant, permission denial before runtime invocation, missing request body, and unsupported schema version.
+- No existing modules, classes, tests, or routes were removed or renamed.
+
+**Limits:** deploy-only; no durable registry, tenant-scoped status/undeploy, cross-replica coordination, restart recovery, or public invocation endpoint. The Camel runtime remains in-process and volatile. Do not describe this endpoint as production-grade durable deployment until a persistent tenant-scoped ownership registry and its concurrency/recovery tests exist. Maven and GitHub Actions have not been run; no pass is claimed.

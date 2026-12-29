@@ -5,13 +5,16 @@ import static org.junit.jupiter.api.Assertions.*;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.OutputStream;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.Socket;
+import java.net.SocketTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import tech.kayys.wayang.integration.egress.ValidatedDestinationFixture;
 import tech.kayys.wayang.integration.ir.HttpMethod;
@@ -135,9 +138,49 @@ class Http11CodecTest {
         assertTrue(socket.closed);
     }
 
-    private static PinnedConnection connection(ScriptedSocket socket) throws Exception {
+
+    @Test
+    void closesConnectionAndCancelsWriterWhenWriteDeadlineExpires() throws Exception {
+        var socket = new BlockingWriteSocket();
+        var codec = new Http11Codec(new Http11WritePolicy(150, 1));
+        long started = System.nanoTime();
+
+        assertThrows(SocketTimeoutException.class, () -> codec.execute(connection(socket),
+                new Http11Request(HttpMethod.POST, "/submit", Map.of(), new byte[1]), 10, 10));
+
+        long elapsedMillis = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started);
+        assertTrue(socket.closed);
+        assertTrue(elapsedMillis < 2_000, "write timeout must return within a bounded interval");
+    }
+
+    private static PinnedConnection connection(Socket socket) throws Exception {
         var address = new InetSocketAddress(InetAddress.getByName("8.8.8.8"), 80);
         return new PinnedConnection(socket, address, "api.example.com");
+    }
+
+
+    private static final class BlockingWriteSocket extends Socket {
+        private volatile boolean closed;
+        private final OutputStream output = new OutputStream() {
+            @Override public void write(int value) throws IOException {
+                synchronized (BlockingWriteSocket.this) {
+                    while (!closed) {
+                        try { BlockingWriteSocket.this.wait(); }
+                        catch (InterruptedException interrupted) {
+                            Thread.currentThread().interrupt();
+                            throw new IOException("writer interrupted", interrupted);
+                        }
+                    }
+                }
+                throw new IOException("socket closed during write");
+            }
+        };
+        @Override public OutputStream getOutputStream() { return output; }
+        @Override public ByteArrayInputStream getInputStream() { return new ByteArrayInputStream(new byte[0]); }
+        @Override public synchronized void close() {
+            closed = true;
+            notifyAll();
+        }
     }
 
     private static final class ScriptedSocket extends Socket {

@@ -5,7 +5,7 @@ the Wayang parent reactor. It pins the upstream CEL-Java BOM at 0.8.0.
 
 ## Run
 
-From this directory, with JDK 21 and Maven:
+From this directory, with JDK 25 and Maven:
 
 ```bash
 mvn -B -ntp clean verify

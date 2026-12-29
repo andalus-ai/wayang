@@ -2,6 +2,13 @@
 
 These instructions apply to the entire `andalus-ai/wayang` repository. Keep this file short: it is the entry point and routing index, not the repository's knowledge base.
 
+## Java baseline and native interop
+
+- Wayang's supported build/runtime baseline is JDK 25. Keep the root Maven compiler release, CI JDK, release images, generated templates and developer documentation aligned; do not silently lower individual modules to an older baseline.
+- Use the finalized Java Foreign Function & Memory (FFM) API for new in-process native interop. Do not introduce JNI or preview FFM without an explicit architecture decision.
+- Keep native calls behind narrow, typed Java interfaces. Do not expose raw native addresses or file descriptors to general application code; define explicit arena/session lifetime and close semantics.
+- Native interop is not a sandbox boundary. Keep native code minimal, validate all inputs, pin and verify native artifacts, and fail closed when required platform capabilities are unavailable.
+
 ## Mandatory workflow
 
 1. Read this file and the applicable focused guidance before changing code.
@@ -132,6 +139,7 @@ Focused guidance supplements this file; it does not override the mandatory owner
 - Do not create a Gamelan workflow run per message. Use Gamelan only for explicit durable business workflows; Andalus for agent execution.
 - Keep existing Wayang EIP implementation operational until supported semantics have parity tests and an explicit migration decision.
 - Do not add Camel Quarkus until official compatibility with Quarkus 4.0.2 is verified. Prefer isolated Camel Core adapter meanwhile.
+- For HTTP transport changes, use loopback-only real socket tests for request/response, read timeout, and connection closure; preserve production egress policy and provider TLS restrictions. Distinguish TLS parameter tests from real handshake/certificate verification tests.
 - For every Camel change update INTEGRATION-ESB.md and roadmap, add boundary tests, and state remaining gaps.
 
 ## PR discipline
@@ -165,4 +173,4 @@ Focused guidance supplements this file; it does not override the mandatory owner
 - The module may implement a single-exchange HTTP/1.1 codec only over `PinnedConnection`: fixed request-header allowlist, strict origin-form paths, bounded headers and bodies, explicit response framing, and redirect denial. Never add arbitrary headers, credentials, cookies, proxy support, connection pooling, automatic retries, or a Camel HTTP producer.
 - Reject ambiguous response framing (Transfer-Encoding plus Content-Length), duplicate/non-decimal Content-Length, unsupported transfer codings/extensions, chunk trailers, folded headers, malformed CRLF, and close-delimited response bodies. Keep one request per connection and close it after the exchange on success and every failure path.
 - Generate Host authority from the approved hostname and pinned destination port; never omit a non-default port. Validate request/response framing before writing or returning payload bytes.
-- The codec does not implement write-timeout guarantees by itself; document this limitation and preserve externally-triggered socket close as cancellation. Do not claim bounded write timeouts without an implementation and tests.
+- All HTTP request writes must use the transport module's bounded writer with a finite monotonic deadline and bounded writer admission. On timeout or interruption, close the pinned connection before returning and never retry a partially written request. Keep the writer policy configurable at runtime; do not claim TLS write cancellation is verified until real socket/TLS tests and CI execute.

@@ -1,0 +1,58 @@
+# ADR: Governed Apache Camel Kafka connector boundary
+
+- Status: proposed contract; implementation not yet enabled
+- Date: 2026-12-25
+- Scope: `wayang-integration-camel` and the engine-neutral Integration IR
+
+## Context
+
+Wayang already ships an optional `wayang-endpoints-kafka` extension with a Kafka producer connector and trigger poller. The Apache Camel adapter is a separate Integration / ESB execution path. Adding Camel Kafka support must not duplicate the existing extension's implementation or silently replace its public contracts.
+
+The current Camel adapter accepts only a narrow, reviewed Integration IR subset. Its security model rejects raw endpoint URIs, arbitrary component options and unreviewed network access. Kafka is a network-facing broker protocol and must follow the same boundary.
+
+## Decision
+
+Add Camel Kafka support additively, behind a typed, versioned Integration IR endpoint configuration and an administrator-owned runtime cluster-policy resolver.
+
+A workflow definition may contain only:
+- A stable cluster policy identifier, never bootstrap server addresses or a broker URI.
+- A constrained topic identifier validated against the selected policy.
+- An explicit endpoint role (producer or consumer).
+- For consumers, a bounded consumer-group identifier and a closed offset-reset policy.
+- A closed, versioned payload/key encoding selection only when the adapter has an explicit implementation for it.
+- Secret references only through an approved runtime secret provider; never secret values or JAAS configuration text.
+
+The trusted runtime policy owns broker addresses, TLS/SASL configuration, trust material, topic/operation allowlists, connection limits and any provider-specific security settings. The resolver must return validated settings, not an arbitrary Camel URI or option map. The adapter constructs Camel endpoint configuration from those validated settings.
+
+## Delivery semantics
+
+The initial implementation must document separate producer and consumer semantics:
+- Producer success is returned only after the configured broker acknowledgement boundary.
+- Consumer offset commits must occur only after the route's configured completion boundary; auto-commit must not undermine that guarantee.
+- Retry is bounded and must not blindly repeat non-idempotent downstream side effects.
+- Ordering is limited by the Kafka partition/key model and the declared route concurrency.
+- No end-to-end exactly-once claim is made across arbitrary external systems.
+
+The first implementation should prefer a narrow, testable subset over exposing every Camel Kafka option. Unsupported transactions, manual offset management modes, serializers, interceptors, partition assignment strategies and advanced broker options remain disabled until separately modeled and tested.
+
+## Security and lifecycle requirements
+
+- Enforce policy and topic authorization before creating or starting a route.
+- Do not allow workflow-controlled bootstrap servers, DNS names, ports, raw endpoint URIs, Camel DSL, JAAS text or arbitrary Kafka client properties.
+- Resolve secrets at runtime and prevent them from appearing in logs, exception messages, route dumps or deployment receipts.
+- Bound consumer concurrency, in-flight records, payload size, poll interval, request/metadata timeouts and shutdown/drain duration.
+- Validate tenant identity from the trusted deployment/invocation context; a tenant ID embedded in an artifact is not an authenticated principal.
+- Keep the existing Kafka extension operational. Do not migrate or delete it without explicit approval and semantic parity evidence.
+
+## Implementation gates
+
+1. Add schema-versioned Kafka endpoint configuration while preserving schema v1-v3 canonical bytes and constructors.
+2. Add a runtime-owned cluster-policy/secret-resolution seam and deterministic policy tests.
+3. Add Camel producer support with Camel Mock tests plus a broker-backed integration test.
+4. Add consumer support with explicit acknowledgement/offset-commit tests, bounded shutdown and broker-backed tests.
+5. Advertise the Kafka endpoint capability only after the above behavior and the full Maven reactor pass.
+6. Verify the Quarkus 4 integration path separately; do not add Camel Quarkus based on Camel Core compatibility alone.
+
+## Consequences
+
+The first implementation is intentionally narrower than the full Camel Kafka component. This preserves the engine-neutral model and avoids turning workflow JSON into an arbitrary broker/network configuration surface. The existing Kafka extension and the new Camel-backed integration path coexist until an explicit migration decision is supported by parity evidence.

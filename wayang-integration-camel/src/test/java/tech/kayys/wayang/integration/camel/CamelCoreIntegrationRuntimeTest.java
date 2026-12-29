@@ -19,6 +19,7 @@ import tech.kayys.wayang.integration.spi.runtime.DeploymentStatus;
 import tech.kayys.wayang.integration.spi.runtime.IntegrationArtifact;
 import tech.kayys.wayang.integration.spi.runtime.RuntimeConfiguration;
 
+import java.lang.reflect.Modifier;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletionException;
@@ -28,6 +29,21 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class CamelCoreIntegrationRuntimeTest {
+    @Test
+    void publicRuntimeApiDoesNotExposeCamelContextOrInvocationHandles() throws NoSuchFieldException {
+        assertThrows(NoSuchMethodException.class,
+                () -> CamelCoreIntegrationRuntime.class.getMethod("camelContext"));
+
+        var contextField = CamelCoreIntegrationRuntime.class.getDeclaredField("camelContext");
+        assertTrue(Modifier.isPrivate(contextField.getModifiers()));
+
+        assertTrue(java.util.Arrays.stream(CamelCoreIntegrationRuntime.class.getMethods())
+                .flatMap(method -> java.util.stream.Stream.concat(
+                        java.util.stream.Stream.of(method.getReturnType()),
+                        java.util.Arrays.stream(method.getParameterTypes())))
+                .noneMatch(type -> type.getName().startsWith("org.apache.camel.")));
+    }
+
     @Test
     void deploysDirectRouteAndUndeploysIt() throws Exception {
         try (CamelCoreIntegrationRuntime runtime =

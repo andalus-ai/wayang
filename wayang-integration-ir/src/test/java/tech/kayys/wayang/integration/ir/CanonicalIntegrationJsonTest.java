@@ -31,7 +31,7 @@ class CanonicalIntegrationJsonTest {
 
         String canonical = CanonicalIntegrationJson.serialize(definition);
 
-        assertTrue(canonical.contains("quote \" slash \\\\ line\\n雪"));
+        assertTrue(canonical.contains("quote \\\" slash \\\\ line\\n雪"));
     }
 
     @Test
@@ -95,12 +95,12 @@ class CanonicalIntegrationJsonTest {
 
         String canonical = CanonicalIntegrationJson.serialize(v3);
 
-        assertTrue(canonical.contains("\\"conditionExpressions\\":[{"));
-        assertTrue(canonical.contains("\\"kind\\":\\"HEADER_EQUALS\\""));
-        assertTrue(canonical.contains("\\"conditionExpressionId\\":\\"is-priority\\""));
-        assertTrue(canonical.contains("\\"defaultBranch\\":true"));
-        assertTrue(!canonical.contains("\\"expressions\\":[{"));
-        assertTrue(!canonical.contains("\\"branchKind\\":"));
+        assertTrue(canonical.contains("\"conditionExpressions\":[{"));
+        assertTrue(canonical.contains("\"kind\":\"HEADER_EQUALS\""));
+        assertTrue(canonical.contains("\"conditionExpressionId\":\"is-priority\""));
+        assertTrue(canonical.contains("\"defaultBranch\":true"));
+        assertTrue(!canonical.contains("\"expressions\":[{"));
+        assertTrue(!canonical.contains("\"branchKind\":"));
     }
 
     private static IntegrationDefinition definition(Map<String, String> properties) {
