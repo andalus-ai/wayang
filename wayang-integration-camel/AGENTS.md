@@ -3,7 +3,7 @@
 - This module is the only module allowed to depend on Apache Camel.
 - Do not add Camel types to Integration IR, Integration SPI, persistence, REST contracts, or Studio models.
 - Compile only reviewed logical component/pattern IDs; never accept raw endpoint URIs, DSL, class names, scripts, or arbitrary Camel options from definitions.
-- Fail closed for unsupported route graph shapes, expressions, endpoint options, secrets, retry/DLQ policies, and delivery guarantees.
+- Fail closed for unsupported route graph shapes, expressions, endpoint options, secrets, retry delay/jitter, DLQ policies, and unverified delivery guarantees.
 - Keep network protocol components disabled until each has an explicit option schema, secret resolution, SSRF policy, and contract tests.
 - Keep existing Wayang EIP execution operational until parity coverage and a migration decision are approved.
 - Do not add Camel Quarkus without verified compatibility with Quarkus 4.0.2.
@@ -36,7 +36,9 @@
 - Treat [Camel adapter and legacy EIP compatibility](../docs/architecture/integration/CAMEL-EIP-COMPATIBILITY.md) as the current reviewed capability inventory; update it whenever the compiler, IR, or legacy EIP catalog changes.
 - Never infer Wayang legacy EIP parity from Camel's general EIP catalog. Only claim a capability after the IR contract, compiler implementation, and focused conformance tests all exist.
 - For each migrated pattern, compare legacy and Camel behavior for payload/body, headers, ordering, fan-out, errors, retry/delivery semantics, state scope and resource bounds. Record intentional differences.
-- For retry/DLQ work, test attempt counting, transient/permanent failure classification, delay bounds/jitter, interruption/cancellation, exhaustion, dead-letter delivery failure, idempotency and acknowledgement boundaries. Keep all non-default retry/DLQ policies rejected until those contracts are implemented and verified.
+- The current retry slice supports only bounded total attempts with zero delay, no jitter, no DLQ, and `stopOnPermanentFailure=true`. Retry only when the exception cause chain explicitly contains `IntegrationFailureException` classified as `TRANSIENT`; permanent and unclassified failures must stop immediately.
+- For retry/DLQ work, test attempt counting, transient/permanent failure classification, delay bounds/jitter, interruption/cancellation, exhaustion, dead-letter delivery failure, idempotency and acknowledgement boundaries. Keep delay, jitter and DLQ rejected until those contracts are implemented and verified.
+- Camel redelivers the failed processor, not automatically the entire route. Direct calls into other routes use the called route's error handler; do not claim the caller's retry policy covers a callee-handled failure.
 - Model retry classification in engine-neutral Integration SPI; do not make Integration SPI or IR depend on Camel or the legacy `wayang-integration` module.
 - Retry only explicitly classified transient failures. Treat unclassified exceptions as terminal by default; do not infer transience from a generic runtime exception or transport message text.
 - Keep unsupported pattern IDs and graph shapes fail-closed. Do not silently route unsupported IR to the legacy executor or silently approximate semantics.
