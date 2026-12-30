@@ -102,7 +102,7 @@ public interface IntegrationDeploymentStore {
                     case RESERVED, DEPLOYING, ACTIVE, STOPPING -> true;
                     default -> false;
                 };
-                if (!processBound || !current.updatedAt().isBefore(processStartedAt)) continue;
+                if (!processBound || current.updatedAt().toEpochMilli() >= processStartedAt.toEpochMilli()) continue;
                 IntegrationDeploymentRecord updated = new IntegrationDeploymentRecord(
                         current.deploymentId(), current.tenantId(), current.integrationId(), current.integrationVersion(),
                         current.schemaVersion(), current.definitionDigest(), current.canonicalDefinitionJson(),
