@@ -5,6 +5,9 @@ import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../studio/lib/features/api/api_client.dart';
+import '../../../studio/lib/features/projects/provider/project_provider.dart';
+import '../../../studio/lib/features/studio/studio_helper.dart';
+import '../../../studio/lib/providers/definition_provider.dart';
 import '../../wy_schema/lib/definitions/definition/definition_kind.dart';
 import '../../wy_schema/lib/definitions/definition/validation_item.dart';
 import 'definition_edit.dart';
@@ -643,6 +646,18 @@ class _DefinitionsScreenState extends ConsumerState<DefinitionsScreen> {
                     _agentWorkspaceMode == AgentWorkspaceMode.basic
               ? AgentBuilder(
                   controller: _text,
+                  id: _id ?? '',
+                  loadAgentChoices: () async {
+                    final repository = ref.read(repositoryProvider);
+                    final definitions =
+                        await repository.listDefinitions(DefinitionKind.agent);
+                    final projects = await repository.listProjects();
+                    return agentBuilderChoices(
+                      definitions,
+                      projects,
+                      currentProject: ref.read(activeProjectIdProvider),
+                    );
+                  },
                   loadReusable: () => ref.read(reusableToolsProvider.future),
                   loadToolTypes: () => ref.read(toolTypesProvider.future),
                   loadMcpServers: () async => [
