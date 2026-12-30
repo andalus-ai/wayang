@@ -65,8 +65,16 @@ public final class WayangSecretStoreKafkaCredentialProvider implements KafkaCred
             return CompletableFuture.completedFuture(Optional.empty());
         }
 
-        String username = secrets.resolve(tenantContext.tenantId(), baseName + USERNAME_SUFFIX);
-        String password = secrets.resolve(tenantContext.tenantId(), baseName + PASSWORD_SUFFIX);
+        String usernameName = baseName + USERNAME_SUFFIX;
+        String passwordName = baseName + PASSWORD_SUFFIX;
+        // The exact base name "oauth" is not reserved by SecretService.reserved(), but these
+        // derived names are platform-owned OAuth secrets and must never be exposed by this provider.
+        if (SecretService.reserved(usernameName) || SecretService.reserved(passwordName)) {
+            return CompletableFuture.completedFuture(Optional.empty());
+        }
+
+        String username = secrets.resolve(tenantContext.tenantId(), usernameName);
+        String password = secrets.resolve(tenantContext.tenantId(), passwordName);
         if (username == null || username.isEmpty() || password == null || password.isEmpty()) {
             return CompletableFuture.completedFuture(Optional.empty());
         }
