@@ -1549,3 +1549,13 @@ This is in-process lifecycle hardening only. It does not add durable deployment 
 - Added regression cases at `3fff::/20` and its upper boundary, plus a positive boundary assertion for `3fff:1000::1` immediately outside the reserved `/20`.
 - Kept the existing IPv4/IPv6 classifier, egress policy contract, and socket-pinning behavior otherwise unchanged. No connector is enabled and no network policy is relaxed.
 - The classifier remains a conservative application-layer filter, not a replacement for firewall/cloud egress controls. Review the IANA special-purpose registries as part of future address-classifier changes.
+
+
+### Governed egress — DNS rebinding and in-flight expiry tests — 2026-12-30
+
+**Status: adversarial transport regression tests and ADR/roadmap updates authored; Maven/CI verification pending.**
+
+- Added a resolver-to-transport regression test where the DNS test double would return a public address first and loopback on a subsequent lookup. The transport must use only the validated numeric socket target and the resolver invocation count must remain one.
+- Added an in-flight expiry test that advances a controllable clock during socket connect; the connector must reject the expired plan and close the socket before returning a connection.
+- Kept the tests hermetic with recording sockets. No external network calls, live DNS, production egress changes, or Camel HTTP enablement.
+- Existing resolver, transport, TLS, and HTTP codec tests remain in place; no existing tests were removed.
