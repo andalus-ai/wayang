@@ -194,6 +194,9 @@ public final class WorkerProcessComponentExecutor implements ComponentExecutor, 
         events.publish(RuntimeLifecycleEvent.Type.COMPONENT_DRAINING, binding.componentId(),
                 session.state().name(), null);
         WorkerProcessDrainResult result = new WorkerProcessDrainCoordinator().drain(session, session.drainTimeout());
+        if (!result.drained()) {
+            publishUnhealthy("DRAIN_FAILED");
+        }
         if (!session.isAlive()) {
             publishClosed();
         }
@@ -203,9 +206,12 @@ public final class WorkerProcessComponentExecutor implements ComponentExecutor, 
     /** Closes the worker process without a protocol drain request. */
     @Override
     public void close() throws IOException {
-        session.close();
-        if (!session.isAlive()) {
-            publishClosed();
+        try {
+            session.close();
+        } finally {
+            if (!session.isAlive()) {
+                publishClosed();
+            }
         }
     }
 
