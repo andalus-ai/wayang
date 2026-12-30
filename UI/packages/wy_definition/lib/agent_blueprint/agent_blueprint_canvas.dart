@@ -142,6 +142,8 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
       if (oldIds != nextIds) {
         _positions.clear();
         _seedPositions();
+        _undoLayouts.clear();
+        _redoLayouts.clear();
       }
       if (selectedIndex != null && selectedKind != null) {
         final replacement = next.where((node) =>
@@ -309,6 +311,7 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
           tooltip: 'Canvas options',
           onSelected: (value) {
             if (value == 'reset-layout') {
+              _recordLayoutUndo();
               setState(() {
                 _positions.clear();
                 _seedPositions();
