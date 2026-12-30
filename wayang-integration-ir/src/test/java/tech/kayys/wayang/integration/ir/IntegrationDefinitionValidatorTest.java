@@ -59,5 +59,36 @@ class IntegrationDefinitionValidatorTest {
   assertTrue(validator.validate(definition).errors().stream().anyMatch(x->x.code().equals("WIR_CONDITION_DEFAULT_COUNT")));
  }
 
+ @Test void validatesTypedKafkaProducerAndConsumerSettingsInSchemaV4() {
+  var consumer=new KafkaEndpointConfiguration("cluster-prod","orders.created","orders-workers",KafkaOffsetReset.EARLIEST,
+   KafkaPayloadEncoding.UTF8,KafkaPayloadEncoding.BASE64,100,30000,1048576);
+  var producer=new KafkaEndpointConfiguration("cluster-prod","orders.normalized",null,null,
+   KafkaPayloadEncoding.UTF8,KafkaPayloadEncoding.UTF8,100,30000,1048576);
+  var endpoints=List.of(
+   new EndpointDefinition("in","kafka",EndpointRole.CONSUMER,Map.of(),Map.of(),null,consumer),
+   new EndpointDefinition("out","kafka",EndpointRole.PRODUCER,Map.of(),Map.of(),null,producer));
+  var route=new RouteDefinition("r","in","send",List.of(new RouteNode("send","wayang.send",Map.of(),"out")),
+   List.of(),new ErrorPolicy(new RetryPolicy(1,0,0,1,false),null,true));
+  assertTrue(validator.validate(new IntegrationDefinition(4,"orders","4",endpoints,List.of(route),List.of())).valid());
+ }
+ @Test void rejectsKafkaWithoutTypedConfigurationOrWithGenericProperties() {
+  var missing=new EndpointDefinition("out","kafka",EndpointRole.PRODUCER,Map.of(),Map.of());
+  var generic=new EndpointDefinition("out","kafka",EndpointRole.PRODUCER,Map.of("bootstrap.servers","broker:9092"),Map.of(),
+   null,new KafkaEndpointConfiguration("cluster","orders",null,null,KafkaPayloadEncoding.UTF8,KafkaPayloadEncoding.UTF8,10,30000,1024));
+  var missingResult=validator.validate(new IntegrationDefinition(4,"orders","4",List.of(missing),List.of(),List.of()));
+  var genericResult=validator.validate(new IntegrationDefinition(4,"orders","4",List.of(generic),List.of(),List.of()));
+  assertTrue(missingResult.errors().stream().anyMatch(x->x.code().equals("WIR_KAFKA_CONFIGURATION_REQUIRED")));
+  assertTrue(genericResult.errors().stream().anyMatch(x->x.code().equals("WIR_KAFKA_GENERIC_PROPERTIES")));
+ }
+ @Test void rejectsKafkaConfigurationOutsideSchemaV4AndForBidirectionalEndpoints() {
+  var config=new KafkaEndpointConfiguration("cluster","orders",null,null,KafkaPayloadEncoding.UTF8,
+   KafkaPayloadEncoding.UTF8,10,30000,1024);
+  var old=new EndpointDefinition("out","kafka",EndpointRole.PRODUCER,Map.of(),Map.of(),null,config);
+  var invalidRole=new EndpointDefinition("both","kafka",EndpointRole.BIDIRECTIONAL,Map.of(),Map.of(),null,config);
+  var oldResult=validator.validate(new IntegrationDefinition(3,"orders","3",List.of(old),List.of(),List.of()));
+  var roleResult=validator.validate(new IntegrationDefinition(4,"orders","4",List.of(invalidRole),List.of(),List.of()));
+  assertTrue(oldResult.errors().stream().anyMatch(x->x.code().equals("WIR_KAFKA_SCHEMA_VERSION")));
+  assertTrue(roleResult.errors().stream().anyMatch(x->x.code().equals("WIR_KAFKA_CONFIGURATION_INVALID")));
+ }
  private static IntegrationDefinition definition(List<RouteNode> n,List<RouteEdge> e) { return new IntegrationDefinition(1,"orders","1",List.of(new EndpointDefinition("in","kafka",EndpointRole.CONSUMER,Map.of(),Map.of()),new EndpointDefinition("out","kafka",EndpointRole.PRODUCER,Map.of(),Map.of())),List.of(new RouteDefinition("r","in",n.getFirst().nodeId(),n,e,new ErrorPolicy(new RetryPolicy(3,100,1000,2,true),null,true)))); }
 }
