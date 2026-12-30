@@ -1,6 +1,6 @@
 # ADR: Governed Apache Camel Kafka connector boundary
 
-- Status: Integration IR schema v4 contract implemented; Camel Kafka runtime remains proposed and disabled
+- Status: Integration IR schema v4 and engine-neutral policy/credential SPI contracts implemented; Camel Kafka runtime remains proposed and disabled
 - Date: 2026-12-25
 - Scope: `wayang-integration-camel` and the engine-neutral Integration IR
 
@@ -44,14 +44,21 @@ The first implementation should prefer a narrow, testable subset over exposing e
 - Validate tenant identity from the trusted deployment/invocation context; a tenant ID embedded in an artifact is not an authenticated principal.
 - Keep the existing Kafka extension operational. Do not migrate or delete it without explicit approval and semantic parity evidence.
 
+## Implemented credential contract layer
+
+The engine-neutral `wayang-integration-spi` defines `KafkaCredentialResolver`, which resolves a typed `KafkaCredentialReference` for an authenticated tenant and closed SASL authentication mode. It returns an optional `KafkaCredentialMaterial` that owns defensive copies of username/password character arrays, returns caller-owned copies, and zeroes its owned arrays on idempotent close. Callers must close it immediately after creating client authentication configuration and wipe every temporary copy.
+
+This is a contract only. No Vault/KMS provider, authenticated application-service bridge, Camel Kafka route, or broker connection is enabled. The SPI cannot guarantee zeroization of JVM copies, provider buffers, Kafka client internals, or immutable strings; it only zeroes arrays it owns and imposes a minimize-copy lifecycle on callers.
+
 ## Implementation gates
 
 1. [x] Add schema-versioned Kafka endpoint configuration in schema v4 while preserving schema v1-v3 canonical bytes and constructors.
-2. [x] Define the engine-neutral, tenant-context-aware Kafka policy resolver/request/result SPI and deterministic contract tests. Runtime provider wiring and secret material resolution remain open.
-3. Add Camel producer support with Camel Mock tests plus a broker-backed integration test.
-4. Add consumer support with explicit acknowledgement/offset-commit tests, bounded shutdown and broker-backed tests.
-5. Advertise the Kafka endpoint capability only after the above behavior and the full Maven reactor pass.
-6. Verify the Quarkus 4 integration path separately; do not add Camel Quarkus based on Camel Core compatibility alone.
+2. [x] Define the engine-neutral, tenant-context-aware Kafka policy resolver/request/result SPI and deterministic contract tests.
+3. [x] Define the tenant-scoped SASL credential resolver and closeable, defensive-copy credential material contract with focused tests. Provider wiring and end-to-end secret lifecycle verification remain open.
+4. Add Camel producer support with Camel Mock tests plus a broker-backed integration test.
+5. Add consumer support with explicit acknowledgement/offset-commit tests, bounded shutdown and broker-backed tests.
+6. Advertise the Kafka endpoint capability only after the above behavior and the full Maven reactor pass.
+7. Verify the Quarkus 4 integration path separately; do not add Camel Quarkus based on Camel Core compatibility alone.
 
 ## Consequences
 
