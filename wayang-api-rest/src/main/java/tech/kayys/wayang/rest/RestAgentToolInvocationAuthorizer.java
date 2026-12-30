@@ -60,6 +60,7 @@ public final class RestAgentToolInvocationAuthorizer implements AgentToolInvocat
         // A boolean set by an execution path is not proof of human consent. Approval-gated calls
         // require a host-verifiable, one-time receipt bound to this exact invocation.
         if (request.humanApproved()) {
+            required(request.runId(), "trusted run id");
             require(request.approvalReceipt() != null, "A verifiable approval receipt is required");
             require(approvalEvidenceVerifier != null, "Host approval receipt verification is not configured");
             final boolean verified;
