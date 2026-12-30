@@ -373,7 +373,7 @@ Action and skill zones size their vertical extent from the number of projected
 capabilities and the active block height. Default positions use a shared
 block-step calculation (card height plus a consistent gap), so the seeded
 layout remains collision-resistant in both compact and comfortable density.
-The trust zone and canvas height follow the larger capability group.
+The trust zone and canvas height follow the larger capability group. Zone bounds also include the current vertical extents of positioned blocks, so switching density or manually moving a block does not leave it outside its visual zone.
 
 This is an initial-layout and zone-geometry improvement, not an automatic
 reflow of existing author placements. Existing block coordinates are retained
