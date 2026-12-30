@@ -467,8 +467,7 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
           duration: const Duration(milliseconds: 120),
           width: _canvasSize.width,
           height: _canvasSize.height,
-          clipBehavior: Clip.hardEdge,
-          decoration: BoxDecoration(
+          decoration: BoxDecoration,
             color: colors.surfaceContainerLowest,
             border: Border.all(
               color: accepting ? colors.primary : Theme.of(context).dividerColor,
@@ -476,8 +475,10 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
             ),
             borderRadius: BorderRadius.circular(16),
           ),
-          child: Stack(
-            children: [
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(16),
+            child: Stack(
+              children: [
               const Positioned.fill(child: CustomPaint(painter: _BlueprintGridPainter())),
               for (final zone in AgentBlueprintZone.values) _zone(zone, context),
               for (final node in _nodes) _node(node, context),
@@ -507,7 +508,8 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
                     ),
                   ),
                 ),
-            ],
+              ],
+            ),
           ),
         );
       },
