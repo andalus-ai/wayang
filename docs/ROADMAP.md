@@ -128,7 +128,8 @@ Kafka connector direction (staged; not yet implemented in the Camel adapter): th
 - [x] Define the engine-neutral Kafka cluster-policy SPI contract: authenticated tenant context, exact topic/operation request, bounded resolved policy, and fail-closed denial semantics. Runtime policy-provider wiring and deployment-time orchestration remain open.
 - [x] Define the tenant-scoped Kafka SASL credential resolver and short-lived closeable credential-material contract with defensive copies and owned-buffer zeroization. Trusted provider wiring, authenticated service integration, and end-to-end secret lifecycle verification remain open.
 - [x] Add an immutable, administrator-wired Kafka credential-provider registry: workflow references can select only pre-registered provider IDs; unknown providers deny, duplicates fail startup, and provider errors propagate.
-- [x] Add the Wayang API-core adapter from the authenticated `Principal` to `AuthenticatedTenantContext` and a concrete Kafka credential provider backed by the existing tenant-scoped encrypted `SecretService`. The reference key selects a base name with `.username` and `.password` secret entries; missing halves deny. CDI/runtime registration, deployment-time policy/credential orchestration, and end-to-end secret lifecycle verification remain open.
+- [x] Add the Wayang API-core adapter from the authenticated `Principal` to `AuthenticatedTenantContext` and a concrete Kafka credential provider backed by the existing tenant-scoped encrypted `SecretService`. The reference key selects a base name with `.username` and `.password` secret entries; missing halves deny.
+- [x] Register the credential resolver as a CDI application-scoped bean in the API server. The trusted producer registers the Wayang secret provider only when `SecretsConfig` exposes the encrypted secret service; otherwise it supplies an empty fail-closed registry. Deployment-time policy/credential orchestration and end-to-end secret lifecycle verification remain open.
 - [ ] Complete and production-harden the initial Camel Core runtime adapter/compiler (narrow direct/send slice authored; Maven/CI verification pending).
 - [ ] Verify Camel Quarkus compatibility with Quarkus 4.0.2 before adding a Quarkus adapter.
 - [ ] Add the policy-gated Camel Kafka endpoint contract and runtime adapter; retain the existing `wayang-endpoints-kafka` extension and require parity/security tests before enabling it.
@@ -1672,6 +1673,13 @@ Publisher now derives delegation compatibility from the actual generated release
 
 The assessment is emitted only for bundles containing agent-to-agent calls. Studio/release tooling should consume this manifest field rather than infer capability from the tool catalog or saved-agent reference. This increment adds the publisher-side source of truth and regression coverage; Studio rendering of the assessment remains a follow-up.
 
+
+## AB2.7 — Studio delegation compatibility display
+
+The Release Center now receives the publisher's `agentDelegation` assessment through the release-plan response and displays its status, target, optional engine, runtime path, reason and evidence. `UNVERIFIED` is explicitly distinguished from production-verified support. When the publisher omits the field (no delegation calls), Studio displays no compatibility claim. Studio does not infer compatibility from the Blueprint or tool catalog. The assessment is copied from the generated release manifest; publisher remains the source of truth.
+
+Verification: focused Flutter widget tests were added for Supported, Unverified and absent assessment states. They have not yet run locally; CI status is pending. The server plan DTO now exposes the same assessment; backend tests/CI remain to be verified.
+
 ## Linux FFM native artifact SBOM — 2026-12-30
 
 - [x] Generate and upload signed GitHub/Sigstore build provenance for both architecture-specific native library subjects on trusted main push (workflow run 52782873995; attestation record 88980008; Rekor log index 4653664064).
@@ -1680,3 +1688,15 @@ The assessment is emitted only for bundles containing agent-to-agent calls. Stud
 - [ ] Verify both binary and SBOM attestations against the expected repository, workflow identity, main ref and subject digests using the consumer-side verification procedure.
 - [ ] Add complete source/build dependency inventory, immutable compiler/linker/libc/runner inputs, and independent builder verification.
 - Provider execution remains disabled. Provenance and SBOMs describe artifact origin/inventory; they do not prove runtime FFM correctness or process isolation.
+
+
+### HTTP transport connection-time policy revalidation — 2026-12-30
+
+**Status: implementation and focused regression tests authored; CI/Maven verification pending. HTTP producer remains disabled.**
+
+- `PinnedSocketConnector` now requires an `EgressPolicyProvider`; there is no public policy-free constructor or connect path.
+- Re-reads the current tenant-scoped policy before every numeric address attempt and again after TCP/TLS establishment before returning a `PinnedConnection`.
+- Fails closed for missing/failed policy lookup, tenant or policy identity mismatch, or revoked hostname/scheme/port. A policy denial aborts the operation rather than falling through to another address.
+- Added regression coverage for policy revocation before socket creation, between failed-address failover attempts, and during connect (the new socket must be closed). Existing DNS pinning and in-flight expiry tests remain.
+- This is connection-time revocation, not continuous revocation of a socket already returned to its caller. Active-connection lifetime/revocation semantics remain open; do not claim that an already-active socket is forcibly terminated by a policy update.
+- No Camel HTTP producer, redirect support, credential handling, connection pooling, or automatic retries were enabled.

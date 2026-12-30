@@ -250,3 +250,6 @@ Before changing Studio mode composition, cross-mode capability reuse, or mode-co
 - For published releases, consume `agentDelegation` from `wayang/release-manifest.json`; do not infer runtime support from the agent tool catalog or `config.agent`.
 - Render `SUPPORTED`, `UNVERIFIED` and `UNSUPPORTED` distinctly with the supplied target, engine, reason and evidence. Never upgrade `UNVERIFIED` to a production-ready claim.
 - The generated `SERVICE` target is not the server's `ReferenceRunEngine`; it uses the embedded release runtime and has a generated-release parent/child test.
+
+
+- The Release Center must render the publisher-derived `agentDelegation` object returned by the release-plan API. Show status, target, optional engine, runtime path, reason and evidence; keep `UNVERIFIED` visibly distinct from `SUPPORTED`. If the field is absent, show no compatibility claim. Never infer release compatibility from Blueprint contents, tool catalog entries, or saved-agent references.

@@ -162,6 +162,7 @@ Focused guidance supplements this file; it does not override the mandatory owner
 - Validate every DNS answer as a complete set. Reject the entire set if any address is loopback, link-local, private, multicast, unspecified, documentation, transition, or otherwise special-use.
 - A validated destination is resolver-issued and must not be constructible by arbitrary consumers. Transports must connect only to its numeric socket addresses, retain the original hostname for TLS SNI/certificate verification/HTTP authority, and never perform a second hostname lookup.
 - Recheck destination expiry immediately before connecting; re-resolve and revalidate for retries, failover, redirects, and new connections. Redirects remain denied by default.
+- The pinned HTTP connector must require an `EgressPolicyProvider` and re-read the current tenant-scoped policy before every numeric address attempt and after TCP/TLS establishment before returning a connection. Never expose a policy-free public connector path; fail closed on provider errors, identity mismatch or revoked host/scheme/port. Policy denial aborts failover.
 - The first egress SPI version permits public unicast destinations only. Do not broaden private-network access without explicit administrator-managed CIDR policy and adversarial tests.
 - The SPI does not implement HTTP transport or secret resolution. Keep network execution disabled until transport pinning, TLS, redirect, header, timeout, payload, and lifecycle tests are verified.
 

@@ -55,6 +55,7 @@
 
 ## Kafka credential provider registry
 
+- The API server exposes an application-scoped `KafkaCredentialResolver` through `KafkaCredentialResolverProducer`. It registers the Wayang secret provider only when the existing encrypted `SecretsConfig` service is configured; otherwise the registry is empty and denies all references.
 - Register credential providers from trusted administrator/runtime configuration only; never create providers from workflow-supplied class names, URLs, plugin IDs, or credential references.
 - Use `RegistryKafkaCredentialResolver` as an allowlisted dispatcher only. Unknown provider IDs deny; duplicate or malformed provider IDs must prevent startup.
 - Every concrete provider must independently authorize the authenticated tenant for the exact credential reference and requested SASL mode before returning material.
