@@ -31,6 +31,7 @@ Required invariants:
 - Invalid drops and rejected mutations must not partially modify the draft; preserve duplicate checks and unknown fields.
 - Zone membership, proximity and spatial arrangement are presentation-only and must never imply execution order.
 - Do not add semantic edges or relationship fields without a documented canonical schema, runtime interpretation, validation rules and round-trip tests.
+- For the source-backed relationship inventory and admission gate, read [Agent Blueprint Relationship Contract Discovery](../../UI/design-system/docs/agent-blueprint-relationship-discovery.md). The existing sub-agent binding is a tool entry (`type: agent`, `config.agent`), not a generic canvas edge; do not duplicate the sub-agent runtime contract.
 - Catalog metadata is not proof of plugin installation, connection, credentials, authorization or runtime readiness.
 - Keep canvas layout, viewport, selection and undo history separate from runtime definition data unless an independently reviewed persistence contract is introduced.
 - Keep the canvas decomposed into focused components; do not grow a god file. Test pointer, keyboard, screen-reader, responsive and data-preservation paths.
