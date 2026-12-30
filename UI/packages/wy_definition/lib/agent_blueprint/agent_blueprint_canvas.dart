@@ -66,7 +66,13 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
     final tools = _nodes.where((node) => node.kind == AgentBlueprintNodeKind.tool).length;
     final skills = _nodes.where((node) => node.kind == AgentBlueprintNodeKind.skill).length;
     final runtimeTop = 390 + (tools > skills ? tools : skills) * 108.0;
-    return runtimeTop + 260 > 620 ? runtimeTop + 260 : 620;
+    final baseline = runtimeTop + 260 > 620 ? runtimeTop + 260 : 620;
+    var positionedBottom = 0.0;
+    for (final position in _positions.values) {
+      final bottom = position.dy + _nodeSize.height + 32;
+      if (bottom > positionedBottom) positionedBottom = bottom;
+    }
+    return positionedBottom > baseline ? positionedBottom : baseline;
   }
 
   Size get _canvasSize => Size(_canvasWidth, _canvasHeight);
@@ -130,25 +136,68 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
     }
   }
 
+  String _layoutFingerprint(AgentBlueprintNode node) => switch (node.kind) {
+        AgentBlueprintNodeKind.tool => 'tool:${node.title}',
+        AgentBlueprintNodeKind.skill => 'skill:${node.title}',
+        _ => node.kind.name,
+      };
+
   void _onDocumentChanged() {
     final selectedBefore = _selected;
-    final selectedIndex = selectedBefore?.sourceIndex;
-    final selectedKind = selectedBefore?.kind;
+    final previousNodes = _nodes;
+    final previousPositions = Map<String, Offset>.from(_positions);
     final next = _readNodes();
-    final oldIds = _nodes.map((node) => node.id).join('|');
+    final oldIds = previousNodes.map((node) => node.id).join('|');
     final nextIds = next.map((node) => node.id).join('|');
     if (!mounted) return;
+
     setState(() {
       _nodes = next;
       if (oldIds != nextIds) {
-        _positions.clear();
-        _seedPositions();
+        final retained = <String, Offset>{};
+        final consumedOldIds = <String>{};
+
+        // Preserve exact identities first, then remap index-based tool/skill
+        // identities when an earlier item was removed from the source list.
+        for (final node in next) {
+          final position = previousPositions[node.id];
+          if (position != null) {
+            retained[node.id] = position;
+            consumedOldIds.add(node.id);
+          }
+        }
+
+        final oldByFingerprint = <String, List<AgentBlueprintNode>>{};
+        for (final oldNode in previousNodes) {
+          if (consumedOldIds.contains(oldNode.id) ||
+              !previousPositions.containsKey(oldNode.id)) {
+            continue;
+          }
+          oldByFingerprint
+              .putIfAbsent(_layoutFingerprint(oldNode), () => [])
+              .add(oldNode);
+        }
+
+        for (final node in next) {
+          if (retained.containsKey(node.id)) continue;
+          final candidates = oldByFingerprint[_layoutFingerprint(node)];
+          if (candidates == null || candidates.isEmpty) continue;
+          final previous = candidates.removeAt(0);
+          retained[node.id] = previousPositions[previous.id]!;
+        }
+
+        _positions
+          ..clear()
+          ..addAll(retained);
         _undoLayouts.clear();
         _redoLayouts.clear();
       }
-      if (selectedIndex != null && selectedKind != null) {
-        final replacement = next.where((node) =>
-            node.kind == selectedKind && node.sourceIndex == selectedIndex);
+
+      _seedPositions();
+      if (selectedBefore != null) {
+        final replacement = next.where(
+          (node) => _layoutFingerprint(node) == _layoutFingerprint(selectedBefore),
+        );
         _selectedId = replacement.isEmpty ? null : replacement.first.id;
       } else if (!_nodes.any((node) => node.id == _selectedId)) {
         _selectedId = null;
@@ -164,7 +213,7 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
     final trustTop = 390 + (toolCount > skillCount ? toolCount : skillCount) * 108.0;
 
     for (final node in _nodes) {
-      final position = switch (node.kind) {
+      final preferred = switch (node.kind) {
         AgentBlueprintNodeKind.agent => const Offset(365, 32),
         AgentBlueprintNodeKind.model => const Offset(40, 180),
         AgentBlueprintNodeKind.tool => Offset(680, 170 + toolIndex++ * 108.0),
@@ -172,8 +221,36 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
         AgentBlueprintNodeKind.guardrails => Offset(680, trustTop + 8),
         AgentBlueprintNodeKind.runtime => Offset(680, trustTop + 116),
       };
-      _positions.putIfAbsent(node.id, () => position);
+      _positions.putIfAbsent(node.id, () => _findAvailablePosition(preferred));
     }
+  }
+
+  Offset _findAvailablePosition(Offset preferred) {
+    var candidate = preferred;
+    const step = _nodeSize.height + 16.0;
+    while (_overlapsExistingNode(candidate)) {
+      candidate = Offset(preferred.dx, candidate.dy + step);
+    }
+    return candidate;
+  }
+
+  bool _overlapsExistingNode(Offset candidate) {
+    final proposed = Rect.fromLTWH(
+      candidate.dx,
+      candidate.dy,
+      _nodeSize.width,
+      _nodeSize.height,
+    ).inflate(8);
+    for (final position in _positions.values) {
+      final occupied = Rect.fromLTWH(
+        position.dx,
+        position.dy,
+        _nodeSize.width,
+        _nodeSize.height,
+      ).inflate(8);
+      if (proposed.overlaps(occupied)) return true;
+    }
+    return false;
   }
 
   AgentBlueprintNode? get _selected {

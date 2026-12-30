@@ -200,3 +200,13 @@ Before changing Studio mode composition, cross-mode capability reuse, or mode-co
 - Bound inspection wall time, stdout and stderr independently. Drain both streams concurrently, retain only bounded stdout, discard stderr content, and terminate the process tree on timeout or unsafe stream behavior.
 - Treat inspect output as untrusted bytes. Do not deserialize it into `RuntimeObservation` or `IsolationAttestation` until a strict parser rejects duplicate/unknown or malformed security-relevant fields and independent cgroup/LSM/credential/quota inspectors establish effective controls.
 - The inspection client is not a launcher and does not authorize provider execution. Keep the execution gate closed until parser, effective-state inspectors, lease/mount integration, session lifecycle and real-container adversarial tests are complete.
+
+
+## Agent Blueprint layout invariants
+
+- Canvas coordinates, selection, viewport and layout history are presentation state, never agent execution semantics.
+- Adding/removing capabilities must not reset positions for surviving blocks. When source-index-based tool/skill IDs shift, preserve positions through a stable kind/name match where unambiguous.
+- Place newly introduced blocks in a non-overlapping slot; expand the presentation canvas when needed rather than clipping or silently overlapping a node.
+- Clear stale layout undo/redo snapshots after the underlying block set changes; do not replay snapshots containing removed node IDs.
+- Do not change the canonical agent document from layout code. Keep the existing mutation callbacks authoritative.
+- Add widget tests for preserved manual positions and non-overlapping placement. Keep layout helpers small and separate from document mutation code.
