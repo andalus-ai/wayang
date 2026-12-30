@@ -44,11 +44,14 @@ The first implementation should prefer a narrow, testable subset over exposing e
 - Validate tenant identity from the trusted deployment/invocation context; a tenant ID embedded in an artifact is not an authenticated principal.
 - Keep the existing Kafka extension operational. Do not migrate or delete it without explicit approval and semantic parity evidence.
 
-## Implemented credential contract layer
+## Implemented contract layers
 
-The engine-neutral `wayang-integration-spi` defines `KafkaCredentialResolver`, which resolves a typed `KafkaCredentialReference` for an authenticated tenant and closed SASL authentication mode. It returns an optional `KafkaCredentialMaterial` that owns defensive copies of username/password character arrays, returns caller-owned copies, and zeroes its owned arrays on idempotent close. Callers must close it immediately after creating client authentication configuration and wipe every temporary copy.
+The engine-neutral `wayang-integration-spi` defines:
+- `KafkaClusterPolicyResolver`: resolves an exact tenant/policy/topic/operation/group scope and returns a bounded policy or denial.
+- `KafkaCredentialResolver`: resolves a typed `KafkaCredentialReference` for an authenticated tenant and closed SASL authentication mode. It returns optional, short-lived `KafkaCredentialMaterial`; callers must close it immediately after constructing client authentication configuration.
+- `KafkaCredentialMaterial`: owns defensive copies of username/password character arrays, returns caller-owned copies, and zeroes its owned arrays on idempotent close. Callers must also wipe every temporary copy they create.
 
-This is a contract only. No Vault/KMS provider, authenticated application-service bridge, Camel Kafka route, or broker connection is enabled. The SPI cannot guarantee zeroization of JVM copies, provider buffers, Kafka client internals, or immutable strings; it only zeroes arrays it owns and imposes a minimize-copy lifecycle on callers.
+These are contracts, not provider implementations. No Vault/KMS adapter, authenticated application-service bridge, Camel Kafka route, or broker connection is enabled by these interfaces. Empty results and failures are denials; no secret fallback is permitted.
 
 ## Implementation gates
 
