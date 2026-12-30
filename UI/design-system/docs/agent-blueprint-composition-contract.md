@@ -152,10 +152,10 @@ The Agent Blueprint should develop a recognizable Wayang visual language rather 
 
 ### AB2.3.2 — Zone and layout ergonomics
 
-- Improve zone framing, empty guidance and adaptive layout.
-- Add collision-aware placement for newly added blocks.
-- Keep manual positions and movement behavior.
-- Test many tools/skills, long labels, zoom levels and narrow viewports.
+- Preserve positions of unchanged blocks across capability additions/removals; remap index-based tool/skill identities by stable display identity when source indices shift.
+- Place newly introduced blocks in the nearest available vertical slot in their presentation zone, with a consistent collision gap; grow the canvas when required.
+- Keep manual positions and movement behavior; structure changes clear stale undo/redo snapshots but do not reset surviving positions.
+- Test that additions preserve moved blocks and avoid overlap, plus removal/reindexing, many tools/skills, long labels, zoom levels and narrow viewports.
 
 ### AB2.3.3 — Relationship contract discovery
 
