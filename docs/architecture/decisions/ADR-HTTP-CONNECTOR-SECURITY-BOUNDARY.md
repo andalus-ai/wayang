@@ -96,3 +96,13 @@ The engine-neutral HTTP endpoint model, egress-policy SPI, numeric pinned TCP/TL
 - TLS parameter regression coverage verifies SNI, HTTPS endpoint identification, and preservation of pre-existing TLS protocol, cipher-suite, and client-auth settings.
 - These tests are authored but not yet executed. A real TLS client/server handshake with a test certificate, including trusted and untrusted hostname cases, remains an explicit verification gate. Do not describe TLS certificate verification as integration-tested yet.
 - The loopback tests do not change the production egress policy and must never be repurposed to allow loopback destinations in production.
+
+
+## Real TLS handshake verification
+
+- Added a loopback-only JSSE client/server handshake integration test using a test-only PKCS12 key and self-signed certificate with a `localhost` DNS SAN.
+- The trusted-client case verifies the TLS handshake completes and the server observes SNI for the approved hostname.
+- Negative cases verify that hostname/SAN mismatch is rejected and that the self-signed certificate is rejected when it is absent from the client trust store.
+- The private key and certificate are test fixtures only; the fixture password is not a production secret. Tests bind only to the loopback interface and do not change the production egress policy.
+- These tests are authored; they are not yet executed locally or verified by CI. Do not claim TLS handshake verification until the module tests and CI complete successfully.
+- This remains a transport verification increment only. HTTP remains disabled in Camel; no trust-all mode, production certificate exception, connector enablement, or production egress-policy relaxation is introduced.
