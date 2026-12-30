@@ -110,6 +110,35 @@ class AgentActionsTest {
         assertFalse(String.valueOf(out).contains("live-token"));
     }
 
+
+    @Test
+    void approvalVerifierReceivesEngineSuppliedRunIdNotWorkflowData() {
+        var schema = Map.<String, Object>of("type", "object", "properties", Map.of("summary", Map.of("type", "string")));
+        var binding = Map.of("operationId", "create", "operationVersion", "1", "connectionRef", "project.calendar");
+        var toolConfig = Map.<String, Object>of("binding", binding, "parameters", schema);
+        var spec = new AgentSpec("calendar-agent", "Calendar", "openai/m", "", "x",
+                List.of(new AgentSpec.Tool("calendar_create", "gcal", "Create", toolConfig)),
+                3, 60, List.of("calendar_create"), List.of(), Map.of());
+        List<tech.kayys.wayang.agent.AgentToolInvocationAuthorizer.Request> requests = new ArrayList<>();
+        var authorizer = (tech.kayys.wayang.agent.AgentToolInvocationAuthorizer) request -> {
+            requests.add(request);
+            return new tech.kayys.wayang.agent.AgentToolInvocationAuthorizer.AuthorizedConnection("oauth-live", "google");
+        };
+        var secured = new AgentActions(connectors, (tenant, name) -> "live-token", null,
+                List.of(spec), authorizer, Map.of("calendar-agent", "calendar-project"), "operator-1");
+
+        var out = secured.callWithRunContext("trusted-run-42",
+                Map.of("wayang.tenant", "acme", "wayang.runId", "attacker-run"),
+                Map.of("approvalReceipt", "opaque-receipt", "wayang.runId", "attacker-run",
+                        "calls", List.of(call("calendar_create", "gcal", Map.of("binding", binding),
+                                Map.of("summary", "Lunch")))));
+
+        assertEquals(1, out.get("done"), String.valueOf(out));
+        assertEquals(1, requests.size());
+        assertEquals("trusted-run-42", requests.get(0).runId());
+        assertEquals("opaque-receipt", requests.get(0).approvalReceipt());
+    }
+
     @Test
     void boundApprovedActionFailsClosedWhenConnectorDoesNotSupportExactVersion() {
         var binding = Map.of("operationId", "create", "operationVersion", "2", "connectionRef", "project.calendar");
