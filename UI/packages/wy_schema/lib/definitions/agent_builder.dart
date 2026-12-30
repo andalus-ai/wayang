@@ -199,8 +199,7 @@ class AgentBuilder extends StatefulWidget {
   State<AgentBuilder> createState() => _AgentBuilderState();
 }
 
-class _AgentBuilderState extends State<AgentBuilder>
-    with _AgentBuilderSkills, _AgentBuilderTools, _AgentBuilderMcp, _AgentBuilderPresentation {
+class _AgentBuilderState extends State<AgentBuilder> {
   AgentBuilderSection _activeSection = AgentBuilderSection.behavior;
   String? _written;
   int _epoch = 0;
