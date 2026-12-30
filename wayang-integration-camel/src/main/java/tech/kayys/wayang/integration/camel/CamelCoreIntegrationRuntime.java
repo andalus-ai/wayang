@@ -249,6 +249,18 @@ public final class CamelCoreIntegrationRuntime implements IntegrationRuntime {
     }
 
     @Override
+    public tech.kayys.wayang.integration.spi.runtime.DeploymentInspection inspectDeployment(
+            String deploymentId) {
+        if (deploymentId == null || deploymentId.isBlank()) {
+            throw new IllegalArgumentException("deploymentId must not be blank");
+        }
+        DeploymentEntry entry = deployments.get(deploymentId);
+        return entry == null
+                ? tech.kayys.wayang.integration.spi.runtime.DeploymentInspection.notFound()
+                : tech.kayys.wayang.integration.spi.runtime.DeploymentInspection.present(entry.status);
+    }
+
+    @Override
     public void close() {
         synchronized (lifecycleLock) {
             if (closed) {
