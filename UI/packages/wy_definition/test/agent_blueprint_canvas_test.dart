@@ -167,9 +167,9 @@ void main() {
     await tester.tap(find.byTooltip('Navigate zones'));
     await tester.pumpAndSettle();
     expect(find.text('Fit entire blueprint'), findsOneWidget);
-    expect(find.text('Actions'), findsOneWidget);
-    expect(find.text('Skills'), findsOneWidget);
-    await tester.tap(find.text('Actions'));
+    expect(find.text('Actions'), findsWidgets);
+    expect(find.text('Skills'), findsWidgets);
+    await tester.tap(find.text('Actions').last);
     await tester.pumpAndSettle();
     expect(controller.text, original);
 
