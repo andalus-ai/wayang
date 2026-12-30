@@ -46,7 +46,7 @@
 
 ## Kafka secret-material boundary
 
-- Treat `KafkaCredentialResolver` as a contract only until a trusted provider and authenticated application-service wiring are implemented.
+- `wayang-api-core` now supplies `WayangSecretStoreKafkaCredentialProvider` over the existing tenant-scoped encrypted `SecretService`, plus `PrincipalTenantContext` for an already-authenticated `Principal`. This is a concrete provider adapter, not automatic authentication or runtime registration; callers must pass the server-resolved principal only after deployment authorization.
 - Resolve only tenant-authorized `KafkaCredentialReference` values for a closed SASL authentication mode; never accept secret values, JAAS text, or secret-provider configuration from Integration IR.
 - Close `KafkaCredentialMaterial` immediately after creating the client authentication configuration. Wipe every caller-owned character-array copy in a `finally` block; never log, stringify, cache, or retain credential material.
 - Provider failures, missing credentials, tenant mismatch, and unsupported authentication modes must fail closed. Do not use permissive environment/configuration fallbacks.

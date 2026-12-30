@@ -328,3 +328,20 @@ Preserve the audited boundaries:
 - Attest the exact architecture-specific shared-object files that passed checksum and byte-for-byte rebuild comparison.
 - An attestation workflow definition is not evidence that an attestation exists. Record successful main-branch run IDs and verify each subject digest with the GitHub CLI before claiming provenance is operational.
 - Provenance does not replace an SBOM, immutable toolchain inputs, independent reproducible builders, runtime digest pinning, ABI compatibility testing, or sandbox isolation proof.
+
+## Durable Integration deployment ownership
+
+- Keep the logical runtime ID, provider ID, concrete runtime instance ID, and provider deployment ID distinct; never use one as a substitute for another.
+- Bind the concrete runtime instance ID in the durable deployment record before invoking the runtime side effect. Store implementations must reject post-deployment binding or changing an existing instance owner.
+- Runtime descriptors must expose a stable concrete instance ID for the lifetime of the runtime object. The compatibility-generated UUID is process-local; do not claim it survives restart or proves remote provider ownership.
+- Preserve nullable runtime instance IDs on historical rows. Never infer or backfill ownership from provider ID, logical runtime ID, timestamps, or a missing deployment in a different runtime instance.
+- Provider reconciliation must match the exact provider, persisted runtime instance, and runtime deployment ID. Unsupported, mismatched, ambiguous, or legacy-unbound records remain UNKNOWN; never auto-redeploy to resolve uncertainty.
+- Follow [ADR: Durable Integration Deployment Registry](../decisions/ADR-DURABLE-INTEGRATION-DEPLOYMENT-REGISTRY.md) before changing this lifecycle or exposing status/undeploy APIs.
+
+### Native artifact SBOM requirements
+
+- Generate an SPDX 2.3 JSON SBOM only after the verified native artifacts have been downloaded from the successful architecture rebuild/comparison jobs.
+- Inventory the exact native shared objects and accompanying build metadata; fail the job if the SPDX document is malformed, the SPDX version is unexpected, or the expected shared-library file entries are absent.
+- Attest the SBOM itself separately from the binary subjects. Preserve the subject digest and provenance for both architecture-specific libraries.
+- Do not overstate a filesystem SBOM as a complete source dependency graph. Record compiler, linker, libc, runner-image and action versions separately until those inputs are immutably pinned and represented in provenance.
+- Do not enable provider execution based on build provenance or SBOM completion; those do not establish runtime isolation, syscall correctness, resource enforcement or sandbox lifecycle safety.

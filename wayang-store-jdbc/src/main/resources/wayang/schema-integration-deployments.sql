@@ -9,6 +9,7 @@ CREATE TABLE IF NOT EXISTS wayang_integration_deployment (
     definition_digest char(64) NOT NULL CHECK (definition_digest ~ '^[0-9a-f]{64}$'),
     canonical_definition_json text NOT NULL,
     runtime_provider_id varchar(128) NOT NULL,
+    runtime_instance_id varchar(128),
     runtime_deployment_id varchar(256),
     state varchar(16) NOT NULL CHECK (state IN ('RESERVED', 'DEPLOYING', 'ACTIVE', 'FAILED', 'UNKNOWN', 'STOPPING', 'STOPPED')),
     revision bigint NOT NULL CHECK (revision > 0),
@@ -25,3 +26,7 @@ CREATE TABLE IF NOT EXISTS wayang_integration_deployment (
 
 CREATE INDEX IF NOT EXISTS idx_wayang_integration_deployment_tenant_updated
     ON wayang_integration_deployment (tenant_id, updated_ms DESC);
+
+-- Upgrade installations created before runtime instance ownership was persisted.
+ALTER TABLE wayang_integration_deployment
+    ADD COLUMN IF NOT EXISTS runtime_instance_id varchar(128);
