@@ -463,6 +463,68 @@ class CamelCoreIntegrationRuntimeTest {
     }
 
     @Test
+    void nestedDirectRouteUsesOnlyTheCalledRoutesRetryBudget() throws Exception {
+        try (CamelCoreIntegrationRuntime runtime =
+                     new CamelCoreIntegrationRuntime(RuntimeConfiguration.empty())) {
+            ErrorPolicy callerPolicy = defaultPolicy();
+            ErrorPolicy calleePolicy = new ErrorPolicy(new RetryPolicy(3, 0, 0, 1.0d, false), null, true);
+            IntegrationDefinition definition = nestedRetryDefinition(
+                    "nested-direct-retry", callerPolicy, calleePolicy);
+            var receipt = runtime.deploy(artifact(definition)).toCompletableFuture().join();
+            String sourceUri = CamelRouteCompiler.endpointUri("tenant-a", "nested-direct-retry",
+                    receipt.deploymentId(), "in");
+            String targetUri = CamelRouteCompiler.endpointUri("tenant-a", "nested-direct-retry",
+                    receipt.deploymentId(), "out");
+            AtomicInteger attempts = new AtomicInteger();
+
+            runtime.camelContext().addRoutes(new RouteBuilder() {
+                @Override
+                public void configure() {
+                    from(targetUri).routeId("nested-retry-target-" + receipt.deploymentId())
+                            .errorHandler(noErrorHandler())
+                            .process(exchange -> {
+                                if (attempts.incrementAndGet() < 3) {
+                                    throw IntegrationFailureException.transientFailure(
+                                            "temporary nested failure", null);
+                                }
+                            })
+                            .to("mock:nested-retry-success");
+                }
+            });
+
+            MockEndpoint success = runtime.camelContext()
+                    .getEndpoint("mock:nested-retry-success", MockEndpoint.class);
+            success.expectedBodiesReceived("nested-retry-me");
+            ProducerTemplate producer = runtime.camelContext().createProducerTemplate();
+            try {
+                producer.sendBody(sourceUri, "nested-retry-me");
+                success.assertIsSatisfied();
+                assertEquals(3, attempts.get(),
+                        "the called route owns the retry budget for its failed processing step");
+            } finally {
+                producer.stop();
+            }
+        }
+    }
+
+    @Test
+    void rejectsCallerRetriesAroundNestedDirectDispatch() {
+        try (CamelCoreIntegrationRuntime runtime =
+                     new CamelCoreIntegrationRuntime(RuntimeConfiguration.empty())) {
+            ErrorPolicy callerPolicy = new ErrorPolicy(new RetryPolicy(3, 0, 0, 1.0d, false), null, true);
+            IntegrationDefinition definition = nestedRetryDefinition(
+                    "nested-direct-retry-rejected", callerPolicy, defaultPolicy());
+
+            CompletionException failure = assertThrows(CompletionException.class,
+                    () -> runtime.deploy(artifact(definition)).toCompletableFuture().join());
+            assertTrue(failure.getCause().getMessage().contains(
+                    "Retry cannot be configured on a route that dispatches to another compiled Direct route"));
+            assertTrue(runtime.camelContext().getRoutes().isEmpty(),
+                    "invalid retry topology must be rejected before route installation");
+        }
+    }
+
+    @Test
     void permanentAndUnclassifiedFailuresAreNeverRetried() throws Exception {
         assertFailureIsNotRetried(IntegrationFailureException.permanentFailure(
                 "permanent validation failure", null), "permanent-retry");
@@ -548,6 +610,22 @@ class CamelCoreIntegrationRuntimeTest {
                         errorPolicy)),
                 List.of(new ConditionExpression("priority-condition",
                         ConditionExpressionKind.HEADER_EQUALS, "X-Order-Tier", expectedValue)));
+    }
+
+    private static IntegrationDefinition nestedRetryDefinition(
+            String integrationId, ErrorPolicy callerPolicy, ErrorPolicy calleePolicy) {
+        return new IntegrationDefinition(1, integrationId, "1.0.0",
+                List.of(
+                        new EndpointDefinition("in", "direct", EndpointRole.CONSUMER, Map.of(), Map.of()),
+                        new EndpointDefinition("stage-in", "direct", EndpointRole.BIDIRECTIONAL, Map.of(), Map.of()),
+                        new EndpointDefinition("out", "direct", EndpointRole.PRODUCER, Map.of(), Map.of())),
+                List.of(
+                        new RouteDefinition(integrationId + "-caller", "in", "caller-send",
+                                List.of(new RouteNode("caller-send", "wayang.send", Map.of(), "stage-in")),
+                                List.of(), callerPolicy),
+                        new RouteDefinition(integrationId + "-callee", "stage-in", "callee-send",
+                                List.of(new RouteNode("callee-send", "wayang.send", Map.of(), "out")),
+                                List.of(), calleePolicy)));
     }
 
     private static IntegrationDefinition retryDefinition(String integrationId, ErrorPolicy policy) {
