@@ -41,6 +41,14 @@ Schema v4 adds an optional typed `kafkaConfiguration` field to endpoint records.
 
 `KafkaEndpointConfiguration` enforces the same identifier and resource bounds in Java, while `IntegrationDefinitionValidator` enforces role and schema-version rules. Schema v1-v3 constructors and canonical JSON output remain unchanged. Schema v4 does not itself enable a Kafka route: the Camel compiler still allowlists only its implemented direct-endpoint slice, and the runtime descriptor does not advertise Kafka.
 
+### Kafka cluster-policy SPI (contract only)
+
+The engine-neutral `wayang-integration-spi` defines an operation-scoped `KafkaClusterPolicyResolver`. A caller supplies an `AuthenticatedTenantContext` established by the authenticated server-side application boundary and a typed request containing only the policy ID, exact topic, operation, consumer group (for consume), and workload ceilings. The resolver returns either no policy (deny) or a bounded `KafkaClusterPolicy` containing administrator-owned broker addresses, a closed TLS/SASL mode, a secret reference (never secret material), and effective resource limits.
+
+The resolved policy is checked against the exact request with `isScopedTo`; it cannot widen the requested poll/message limits or change the policy, topic, operation, or consumer group. The resolver contract requires tenant ownership and exact topic/operation/group authorization. Implementations must fail closed.
+
+This SPI is not yet wired into `CamelCoreIntegrationRuntime`; no Kafka routes or network connections are enabled. `IntegrationArtifact.tenantId` remains untrusted metadata and must never be adapted into `AuthenticatedTenantContext`. Secret material resolution, authenticated application-service wiring, and provider conformance tests remain open. The existing `wayang-endpoints-kafka` extension is unaffected.
+
 The next implementation gates are the tenant-aware cluster-policy/secret resolver, Camel producer and consumer implementations, delivery-boundary tests, and broker-backed CI. The existing `wayang-endpoints-kafka` extension remains separate and supported.
 
 ## Security and compatibility
