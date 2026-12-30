@@ -861,7 +861,9 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
           onFocusChange: (hasFocus) {
             if (!mounted) return;
             setState(() {
-              _focusedNodeId = hasFocus ? node.id : (_focusedNodeId == node.id ? null : _focusedNodeId);
+              _focusedNodeId = hasFocus
+                  ? node.id
+                  : (_focusedNodeId == node.id ? null : _focusedNodeId);
               if (hasFocus) _selectedId = node.id;
             });
           },
@@ -908,15 +910,6 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
                     padding: const EdgeInsets.all(8),
                     child: Row(
                       children: [
-                        Container(
-                          width: 3,
-                          height: _nodeSize.height - 20,
-                          decoration: BoxDecoration(
-                            color: accent,
-                            borderRadius: BorderRadius.circular(4),
-                          ),
-                        ),
-                        const SizedBox(width: 7),
                         Tooltip(
                           message: '$family capability',
                           child: Container(
@@ -926,11 +919,22 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
                               color: accent.withValues(alpha: .12),
                               borderRadius: BorderRadius.circular(9),
                             ),
-                            alignment: Alignment.center,
-                            child: Icon(
-                              AgentBlueprintNodeStyle.iconFor(node.kind),
-                              size: 18,
-                              color: accent,
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(9),
+                              child: Row(
+                                children: [
+                                  Container(width: 3, color: accent),
+                                  Expanded(
+                                    child: Center(
+                                      child: Icon(
+                                        AgentBlueprintNodeStyle.iconFor(node.kind),
+                                        size: 18,
+                                        color: accent,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                         ),
