@@ -44,7 +44,7 @@ class KafkaCredentialResolverProducerTest {
 
         var resolver = KafkaCredentialResolverProducer.create(Optional.of(secrets));
         KafkaCredentialMaterial material = resolver.resolve(
-                new PrincipalTenantContextForTest("tenant-a"),
+                new PrincipalTenantContext(principal),
                 new KafkaCredentialReference("wayang-secrets", "kafka.orders"),
                 KafkaAuthentication.SASL_PLAIN).toCompletableFuture().join().orElseThrow();
         try {
