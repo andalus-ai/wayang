@@ -21,6 +21,8 @@ public record KafkaClusterPolicy(
         int maxConnections,
         int requestTimeoutMillis,
         int maxInFlightRequests,
+        int maxPollRecords,
+        int maxPollIntervalMillis,
         long maxMessageBytes) {
 
     private static final Pattern POLICY_ID = Pattern.compile("[A-Za-z0-9][A-Za-z0-9._:-]{0,127}");
@@ -75,8 +77,29 @@ public record KafkaClusterPolicy(
         if (maxInFlightRequests < 1 || maxInFlightRequests > 5) {
             throw new IllegalArgumentException("maxInFlightRequests must be between 1 and 5");
         }
+        if (maxPollRecords < 1 || maxPollRecords > 1_000) {
+            throw new IllegalArgumentException("maxPollRecords must be between 1 and 1000");
+        }
+        if (maxPollIntervalMillis < 1_000 || maxPollIntervalMillis > 300_000) {
+            throw new IllegalArgumentException("maxPollIntervalMillis must be between 1000 and 300000");
+        }
         if (maxMessageBytes < 1 || maxMessageBytes > 10_485_760L) {
             throw new IllegalArgumentException("maxMessageBytes must be between 1 and 10485760");
         }
+    }
+
+    /**
+     * Returns true only when this resolved policy is scoped to the exact requested tenant-policy
+     * operation and does not widen any caller-requested workload limit.
+     */
+    public boolean isScopedTo(KafkaClusterPolicyRequest request) {
+        if (request == null) return false;
+        return clusterPolicyId.equals(request.clusterPolicyId())
+                && topic.equals(request.topic())
+                && operation == request.operation()
+                && Objects.equals(consumerGroup, request.consumerGroup())
+                && maxPollRecords <= request.requestedMaxPollRecords()
+                && maxPollIntervalMillis <= request.requestedMaxPollIntervalMillis()
+                && maxMessageBytes <= request.requestedMaxMessageBytes();
     }
 }
