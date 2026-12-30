@@ -13,9 +13,18 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import javax.net.SocketFactory;
 import javax.net.ssl.SSLContext;
 import org.junit.jupiter.api.Test;
+import tech.kayys.wayang.integration.egress.AddressResolution;
+import tech.kayys.wayang.integration.egress.DestinationRequest;
+import tech.kayys.wayang.integration.egress.EgressPolicy;
+import tech.kayys.wayang.integration.egress.PolicyEnforcingDestinationResolver;
 import tech.kayys.wayang.integration.egress.ValidatedDestination;
 import tech.kayys.wayang.integration.egress.ValidatedDestinationFixture;
 
@@ -71,6 +80,60 @@ class PinnedSocketConnectorTest {
     }
 
     @Test
+    void dnsRebindingAfterValidationCannotChangeTheNumericSocketTarget() throws Exception {
+        var dnsCalls = new AtomicInteger();
+        var policy = new EgressPolicy("tenant-a", "public-api", Set.of("api.example.com"),
+                Set.of("http"), Set.of(80), Duration.ofSeconds(30));
+        var resolver = new PolicyEnforcingDestinationResolver(
+                (tenant, id) -> CompletableFuture.completedFuture(Optional.of(policy)),
+                hostname -> {
+                    int call = dnsCalls.incrementAndGet();
+                    // A hypothetical later lookup now points to loopback. The transport must never ask again.
+                    return CompletableFuture.completedFuture(new AddressResolution(
+                            List.of(ip(call == 1 ? "8.8.8.8" : "127.0.0.1")), NOW.plusSeconds(30)));
+                },
+                Clock.fixed(NOW, ZoneOffset.UTC));
+        var validated = resolver.resolve(
+                new DestinationRequest("tenant-a", "public-api", "http", "api.example.com", 80))
+                .toCompletableFuture().join();
+
+        var socket = new RecordingSocket();
+        var connector = new PinnedSocketConnector(new RecordingSocketFactory(socket),
+                SSLContext.getDefault().getSocketFactory(), Clock.fixed(NOW, ZoneOffset.UTC));
+        try (PinnedConnection connection = connector.connect(
+                validated, Duration.ofSeconds(1), Duration.ofSeconds(2))) {
+            assertEquals("8.8.8.8", ((InetSocketAddress) connection.remoteAddress())
+                    .getAddress().getHostAddress());
+            assertEquals("api.example.com", connection.hostname());
+        }
+
+        assertEquals(1, dnsCalls.get(), "transport must not resolve the approved hostname a second time");
+        assertEquals("8.8.8.8", ((InetSocketAddress) socket.connectedTo).getAddress().getHostAddress());
+        assertTrue(socket.closed);
+    }
+
+    @Test
+    void closesSocketWhenDnsPlanExpiresDuringConnect() throws Exception {
+        var instant = new AtomicReference<>(NOW);
+        Clock advancingClock = new Clock() {
+            @Override public java.time.ZoneId getZone() { return ZoneOffset.UTC; }
+            @Override public Clock withZone(java.time.ZoneId zone) {
+                return zone.equals(ZoneOffset.UTC) ? this : Clock.fixed(instant.get(), zone);
+            }
+            @Override public Instant instant() { return instant.get(); }
+        };
+        var socket = new RecordingSocket();
+        socket.afterConnect = () -> instant.set(NOW.plusSeconds(31));
+        var connector = new PinnedSocketConnector(new RecordingSocketFactory(socket),
+                SSLContext.getDefault().getSocketFactory(), advancingClock);
+        var validated = destination("http", List.of(ip("8.8.8.8")), NOW.plusSeconds(30));
+
+        assertThrows(IOException.class,
+                () -> connector.connect(validated, Duration.ofSeconds(1), Duration.ofSeconds(2)));
+        assertTrue(socket.closed, "socket must be closed if the DNS plan expires while connecting");
+    }
+
+    @Test
     void enforcesTimeoutBounds() throws Exception {
         var connector = new PinnedSocketConnector(new RecordingSocketFactory(new RecordingSocket()),
                 SSLContext.getDefault().getSocketFactory(), Clock.fixed(NOW, ZoneOffset.UTC));
@@ -111,10 +174,12 @@ class PinnedSocketConnectorTest {
         private SocketAddress connectedTo;
         private boolean closed;
         private boolean failConnect;
+        private Runnable afterConnect;
 
         @Override public void connect(SocketAddress endpoint, int timeout) throws IOException {
             connectedTo = endpoint;
             if (failConnect) throw new IOException("simulated connect failure");
+            if (afterConnect != null) afterConnect.run();
         }
         @Override public synchronized void close() { closed = true; }
     }
