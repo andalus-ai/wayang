@@ -113,6 +113,19 @@ final class CamelRouteCompiler {
             }
         }
 
+        // A caller retry policy around a synchronous Direct dispatch can multiply with
+        // the callee route's own retry budget. Keep retries local to the route that owns
+        // the failing processing step until a cross-route retry contract is defined.
+        for (RouteDefinition route : routes) {
+            if (route.errorPolicy().retryPolicy().maxAttempts() > 1
+                    && endpointGraph.getOrDefault(route.sourceEndpointId(), Set.of())
+                            .stream().anyMatch(claimedSourceEndpoints::contains)) {
+                throw new IllegalArgumentException(
+                        "Retry cannot be configured on a route that dispatches to another compiled Direct route; "
+                                + "configure retry on the called route instead");
+            }
+        }
+
         Set<String> visiting = new HashSet<>();
         Set<String> visited = new HashSet<>();
         for (String sourceEndpointId : endpointGraph.keySet()) {
