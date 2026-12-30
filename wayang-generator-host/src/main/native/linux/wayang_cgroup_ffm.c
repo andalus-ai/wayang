@@ -108,6 +108,8 @@ void *wayang_cgroup_session_open(
 /*
  * Reads one allowlisted control file relative to the retained directory FD.
  * The caller supplies a bounded buffer; no path is reopened from Java.
+ * Output memory is initialized before I/O so failures never expose stale
+ * bytes or a stale byte count to the caller.
  */
 int wayang_cgroup_session_read_control(
         void *opaque_session,
@@ -124,6 +126,9 @@ int wayang_cgroup_session_read_control(
             || capacity == 0 || capacity > 4097) {
         return fail_with_errno(error_out, EINVAL);
     }
+
+    *bytes_read = 0;
+    memset(buffer, 0, capacity);
 
     struct wayang_cgroup_session *session = opaque_session;
     struct open_how open_options = {
