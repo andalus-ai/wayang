@@ -63,7 +63,7 @@ public class IntegrationResource {
                 definition.schemaVersion(), digest, canonicalJson);
         try {
             DurableIntegrationDeploymentService deployments =
-                    new IntegrationDeploymentService(deploymentStore, runtimeProviderId);
+                    new DurableIntegrationDeploymentService(deploymentStore, runtimeProviderId);
             DeploymentReceipt receipt = deployments.deploy(principal, artifact, runtimes::runtime)
                     .toCompletableFuture().join();
             return Response.status(Response.Status.CREATED).entity(receipt).build();
