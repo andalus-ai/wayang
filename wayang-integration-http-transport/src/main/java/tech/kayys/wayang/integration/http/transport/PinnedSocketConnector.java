@@ -8,7 +8,6 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.concurrent.CompletionException;
 import javax.net.SocketFactory;
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLSocket;
@@ -102,7 +101,7 @@ public final class PinnedSocketConnector {
                 throw new SecurityException("destination is no longer authorized by the current egress policy");
             }
             requireFresh(destination);
-        } catch (CompletionException | RuntimeException exception) {
+        } catch (RuntimeException exception) {
             throw new PolicyAuthorizationException("current egress policy could not authorize destination", exception);
         }
     }
