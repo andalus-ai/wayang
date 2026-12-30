@@ -2,7 +2,6 @@ package tech.kayys.wayang.integration.http.transport;
 
 import java.io.IOException;
 import java.net.Socket;
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
