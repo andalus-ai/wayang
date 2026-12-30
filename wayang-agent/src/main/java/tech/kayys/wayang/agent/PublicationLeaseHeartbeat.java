@@ -38,19 +38,19 @@ final class PublicationLeaseHeartbeat implements AutoCloseable {
                 intervalMillis, TimeUnit.MILLISECONDS);
     }
 
-    AgentPackageArtifactCatalog.PublicationReservation currentReservation() {
+    synchronized AgentPackageArtifactCatalog.PublicationReservation currentReservation() {
         assertActive();
         return reservation.get();
     }
 
-    void assertActive() {
+    synchronized void assertActive() {
         RuntimeException problem = failure.get();
         if (problem != null) {
             throw new IllegalStateException("Agent Package publication reservation lease was lost", problem);
         }
     }
 
-    private void renew() {
+    private synchronized void renew() {
         if (failure.get() != null) return;
         try {
             Optional<AgentPackageArtifactCatalog.PublicationReservation> renewed =
