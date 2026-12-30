@@ -77,12 +77,22 @@ class _AgentBlueprintToolInspectorState
 
   Widget _buildDelegationSettings(BuildContext context) {
     if (widget.loadSavedAgents == null || _savedAgentsFuture == null) {
-      return Text(
-        widget.node.delegationAgentId == null
-            ? 'No saved agent is selected. Choose the callee in the Basic or Pro tool configuration. Saved-agent discovery is not connected in this host.'
-            : 'Saved agent reference: ${widget.node.delegationAgentId}. Saved-agent discovery is not connected in this host; the existing reference is preserved.',
-        key: const ValueKey('blueprint-delegation-discovery-unavailable'),
-        style: const TextStyle(fontSize: 11),
+      final selectedId = widget.node.delegationAgentId;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (selectedId == null)
+            const Text(
+              'No saved agent is selected. Choose the callee in the Basic or Pro tool configuration.',
+            )
+          else
+            Text('Saved agent reference: $selectedId'),
+          const Text(
+            'Saved-agent discovery is not connected in this host; the existing reference is preserved.',
+            key: ValueKey('blueprint-delegation-discovery-unavailable'),
+            style: TextStyle(fontSize: 11),
+          ),
+        ],
       );
     }
     final selectedId = widget.node.delegationAgentId;
