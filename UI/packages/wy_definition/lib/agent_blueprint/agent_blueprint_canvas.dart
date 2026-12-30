@@ -75,6 +75,7 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
   String? _selectedId;
   final TransformationController _viewportController =
       TransformationController();
+  final GlobalKey _canvasViewportKey = GlobalKey();
   double _zoom = 1;
   bool _hasInitializedViewport = false;
   final List<Map<String, Offset>> _undoLayouts = [];
@@ -291,6 +292,11 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
           ),
         ),
         IconButton(
+          tooltip: 'Find block',
+          onPressed: _showNodeNavigator,
+          icon: const Icon(Icons.search),
+        ),
+        IconButton(
           tooltip: 'Zoom out',
           onPressed: () => _setZoom(_zoom - .1),
           icon: const Icon(Icons.remove),
@@ -389,6 +395,7 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
                   });
                 }
                 return Container(
+                  key: _canvasViewportKey,
                   clipBehavior: Clip.hardEdge,
                   decoration: BoxDecoration(
                     border: Border.all(color: Theme.of(context).dividerColor),
@@ -524,6 +531,102 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
         ),
       ),
     );
+  }
+
+  Future<void> _showNodeNavigator() async {
+    if (_nodes.isEmpty) return;
+    final queryController = TextEditingController();
+    final selectedNode = await showDialog<AgentBlueprintNode>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) {
+          final query = queryController.text.trim().toLowerCase();
+          final matches = _nodes.where((node) {
+            if (query.isEmpty) return true;
+            return node.title.toLowerCase().contains(query) ||
+                node.description.toLowerCase().contains(query) ||
+                node.kind.name.toLowerCase().contains(query) ||
+                node.statusLabel.toLowerCase().contains(query);
+          }).toList(growable: false);
+          return AlertDialog(
+            title: const Text('Find a block'),
+            content: SizedBox(
+              width: 440,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(
+                    controller: queryController,
+                    autofocus: true,
+                    decoration: const InputDecoration(
+                      prefixIcon: Icon(Icons.search),
+                      hintText: 'Search name, description, type or status',
+                      border: OutlineInputBorder(),
+                    ),
+                    onChanged: (_) => setDialogState(() {}),
+                  ),
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    height: 320,
+                    child: matches.isEmpty
+                        ? const Center(child: Text('No matching blocks'))
+                        : ListView.separated(
+                            itemCount: matches.length,
+                            separatorBuilder: (_, __) => const Divider(height: 1),
+                            itemBuilder: (context, index) {
+                              final node = matches[index];
+                              return ListTile(
+                                leading: Icon(_iconFor(node.kind)),
+                                title: Text(node.title),
+                                subtitle: Text('${node.kind.name} · ${node.statusLabel}'),
+                                onTap: () => Navigator.of(dialogContext).pop(node),
+                              );
+                            },
+                          ),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(),
+                child: const Text('Close'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+    queryController.dispose();
+    if (!mounted || selectedNode == null) return;
+    _selectAndCenterNode(selectedNode.id);
+  }
+
+  void _selectAndCenterNode(String id) {
+    AgentBlueprintNode? node;
+    for (final candidate in _nodes) {
+      if (candidate.id == id) {
+        node = candidate;
+        break;
+      }
+    }
+    if (node == null) return;
+    setState(() => _selectedId = id);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final renderObject = _canvasViewportKey.currentContext?.findRenderObject();
+      if (renderObject is! RenderBox || !renderObject.hasSize) return;
+      final scale = _viewportController.value.getMaxScaleOnAxis();
+      final position = _positions[id] ?? const Offset(365, 32);
+      final center = position + Offset(_nodeSize.width / 2, _nodeSize.height / 2);
+      final translation = Offset(
+        renderObject.size.width / 2 - center.dx * scale,
+        renderObject.size.height / 2 - center.dy * scale,
+      );
+      _viewportController.value = Matrix4.identity()
+        ..translate(translation.dx, translation.dy)
+        ..scale(scale);
+    });
   }
 
   void _recordLayoutUndo() {
@@ -717,6 +820,34 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
                               ),
                             ],
                           ),
+                        ),
+                        PopupMenuButton<String>(
+                          tooltip: 'Block actions',
+                          iconSize: 18,
+                          padding: EdgeInsets.zero,
+                          onSelected: (action) {
+                            if (action == 'center' || action == 'configure') {
+                              _selectAndCenterNode(node.id);
+                            }
+                          },
+                          itemBuilder: (context) => const [
+                            PopupMenuItem(
+                              value: 'center',
+                              child: ListTile(
+                                dense: true,
+                                leading: Icon(Icons.center_focus_strong),
+                                title: Text('Center in canvas'),
+                              ),
+                            ),
+                            PopupMenuItem(
+                              value: 'configure',
+                              child: ListTile(
+                                dense: true,
+                                leading: Icon(Icons.tune),
+                                title: Text('Open configuration'),
+                              ),
+                            ),
+                          ],
                         ),
                         const Icon(Icons.drag_indicator, size: 16),
                       ],
