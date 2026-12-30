@@ -601,7 +601,7 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
     return KeyEventResult.ignored;
   }
 
-  KeyEventResult _handleCanvasShortcut(FocusNode node, KeyEvent event) {
+  KeyEventResult _handleCanvasShortcut(FocusNode _, KeyEvent event) {
     if (event is! KeyDownEvent) return KeyEventResult.ignored;
     final keyboard = HardwareKeyboard.instance;
     final commandPressed = keyboard.isControlPressed || keyboard.isMetaPressed;
