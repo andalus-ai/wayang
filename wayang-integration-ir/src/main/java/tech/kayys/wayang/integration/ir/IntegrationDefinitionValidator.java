@@ -10,6 +10,22 @@ public final class IntegrationDefinitionValidator {
    EndpointDefinition e=definition.endpoints().get(i); String p="endpoints["+i+"]";
    if(endpoints.putIfAbsent(e.endpointId(),e)!=null) add(errors,"WIR_DUPLICATE_ENDPOINT",p,"Duplicate endpoint id: "+e.endpointId());
    if(!catalog.supportsEndpoint(e.componentId())) add(errors,"WIR_ENDPOINT_NOT_ALLOWED",p+".componentId","Endpoint component is not allowlisted: "+e.componentId());
+   if (definition.schemaVersion() >= 4) {
+    if ("kafka".equals(e.componentId())) {
+     if (e.kafkaConfiguration()==null) add(errors,"WIR_KAFKA_CONFIGURATION_REQUIRED",p+".kafkaConfiguration","Kafka endpoint requires typed Kafka configuration");
+     else {
+      try { e.kafkaConfiguration().validateForRole(e.role()); }
+      catch (IllegalArgumentException invalid) { add(errors,"WIR_KAFKA_CONFIGURATION_INVALID",p+".kafkaConfiguration",invalid.getMessage()); }
+     }
+     if (!e.properties().isEmpty()) add(errors,"WIR_KAFKA_GENERIC_PROPERTIES",p+".properties","Kafka endpoint does not accept generic string properties");
+     if (!e.secretReferences().isEmpty()) add(errors,"WIR_KAFKA_SECRET_MAPPING_UNSUPPORTED",p+".secretReferences","Kafka credentials must be resolved through the administrator-owned cluster policy");
+     if (e.httpConfiguration()!=null) add(errors,"WIR_KAFKA_HTTP_CONFIGURATION",p+".httpConfiguration","Kafka endpoint cannot define HTTP configuration");
+    } else if (e.kafkaConfiguration()!=null) {
+     add(errors,"WIR_KAFKA_CONFIGURATION_COMPONENT",p+".kafkaConfiguration","Typed Kafka configuration is valid only for componentId kafka");
+    }
+   } else if (e.kafkaConfiguration()!=null) {
+    add(errors,"WIR_KAFKA_SCHEMA_VERSION",p+".kafkaConfiguration","Typed Kafka configuration requires Integration IR schema v4");
+   }
    if ("http".equals(e.componentId())) {
     if (definition.schemaVersion() < 2) add(errors,"WIR_HTTP_SCHEMA_VERSION",p,"HTTP endpoint configuration requires Integration IR schema v2");
     if (e.httpConfiguration()==null) add(errors,"WIR_HTTP_CONFIGURATION_REQUIRED",p+".httpConfiguration","HTTP endpoint requires typed HTTP configuration");

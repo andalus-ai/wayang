@@ -1,6 +1,6 @@
 # Canonical Integration Intermediate Representation
 
-**Status:** Typed model, graph validator, schema v1/v2, deterministic serializer, and governed egress SPI authored. Maven execution and CI verification remain pending unless explicitly reported otherwise.
+**Status:** Typed model, graph validator, schemas v1-v4, deterministic serializer, and governed egress SPI authored. Kafka schema v4 is a definition contract only; the Camel Kafka runtime remains disabled pending policy resolution and broker-backed verification. Maven execution and CI verification remain pending unless explicitly reported otherwise.
 
 ## Ownership
 Wayang owns the versioned, engine-neutral Integration IR shared by Studio, validation, packaging, and execution adapters. Apache Camel is the selected EIP runtime; the future Camel adapter compiles the IR into Camel routes. Camel implementation classes and syntax are not part of this contract.
@@ -11,7 +11,7 @@ The JSON Schema is published with the `wayang-integration-ir` artifact at `schem
 The schema validates document shape and basic value constraints. It does not replace semantic validation: duplicate IDs, reference integrity, endpoint directions, runtime allowlists, and graph reachability are checked by `IntegrationDefinitionValidator`.
 
 ## Canonical JSON and digest
-`CanonicalIntegrationJson` defines version-specific canonical representations for schema v1, v2, and v3:
+`CanonicalIntegrationJson` defines version-specific canonical representations for schema v1, v2, v3, and v4:
 - Object fields use the serializer's explicit fixed order.
 - Keys inside property and secret-reference objects are sorted by Java String ordering.
 - Array order is preserved; route/node/edge order is not silently normalized.
@@ -27,8 +27,21 @@ Schema v3 adds a top-level `conditionExpressions` registry and explicit `conditi
 
 Header lookup is case-insensitive. Equality is exact string equality; missing or non-string values do not match. No numeric, boolean, locale, regex, or expression-language coercion is permitted. See [ADR: Governed condition contract for content-based routing](../decisions/ADR-CONTENT-BASED-ROUTING-CONDITION-CONTRACT.md).
 
-Schema v1/v2 documents retain their legacy nullable condition field and are not reinterpreted. The canonical serializer emits `conditionExpressions`, `conditionExpressionId`, and `defaultBranch` only for v3. The Camel adapter maps HEADER_EQUALS to a Java predicate over message headers and uses Camel Choice for ordered first-match selection with an explicit default. Missing/non-string values fall through; expression operands are never compiled as Camel language source. Runtime tests are authored; Maven/CI verification remains pending.
+Schema v1/v2 documents retain their legacy nullable condition field and are not reinterpreted. The canonical serializer emits `conditionExpressions`, `conditionExpressionId`, and `defaultBranch` only for v3 and later. The Kafka endpoint field is emitted only for v4, preserving the canonical bytes of v1-v3. The Camel adapter maps HEADER_EQUALS to a Java predicate over message headers and uses Camel Choice for ordered first-match selection with an explicit default. Missing/non-string values fall through; expression operands are never compiled as Camel language source. Runtime tests are authored; Maven/CI verification remains pending.
 The serializer is deliberately dependency-free and is not a general JSON parser. Schema v1 and v2 have separate canonicalization behavior; v1 bytes remain frozen. Unsupported schema versions fail closed. Every future schema version must define its own canonicalization contract and test vectors.
+
+## Schema v4 — governed Kafka endpoint declaration
+
+Schema v4 adds an optional typed `kafkaConfiguration` field to endpoint records. For `componentId: "kafka"`, the field is required and constrained to:
+- An administrator-owned `clusterPolicyId` reference and a topic name; no broker address or raw Kafka/Camel URI is accepted.
+- Producer or consumer role. Consumer definitions require a bounded consumer group and a closed offset-reset choice; producer definitions cannot set consumer-only fields.
+- Closed UTF-8/Base64 key and value encoding choices.
+- Bounded poll and message-size settings.
+- No generic endpoint properties, endpoint secret references, or HTTP configuration. Broker authentication material remains owned by the runtime cluster policy and secret provider.
+
+`KafkaEndpointConfiguration` enforces the same identifier and resource bounds in Java, while `IntegrationDefinitionValidator` enforces role and schema-version rules. Schema v1-v3 constructors and canonical JSON output remain unchanged. Schema v4 does not itself enable a Kafka route: the Camel compiler still allowlists only its implemented direct-endpoint slice, and the runtime descriptor does not advertise Kafka.
+
+The next implementation gates are the tenant-aware cluster-policy/secret resolver, Camel producer and consumer implementations, delivery-boundary tests, and broker-backed CI. The existing `wayang-endpoints-kafka` extension remains separate and supported.
 
 ## Security and compatibility
 - Endpoint component IDs and pattern IDs are logical identifiers, not Camel class names.
