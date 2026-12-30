@@ -79,7 +79,7 @@ The Integration Runtime SPI now has an explicit inspection result with three mea
 
 The Camel Core provider advertises `lifecycle:inspect` and reports entries from its process-local deployment registry. A newly created Camel Core runtime reports an identifier from a previous runtime instance as `NOT_FOUND`; it does not reattach or recreate routes. This is authoritative only for that in-process Camel runtime instance. It does not establish whether an independently running remote provider has stopped, and it is not a tenant authorization boundary.
 
-No durable `UNKNOWN` record is automatically resolved by this change. A later reconciliation service must first verify the stored provider ID and runtime ID against the selected runtime, then apply explicit provider-specific rules. A provider returning `UNSUPPORTED` or an ambiguous result must leave the durable record `UNKNOWN`. No status or undeploy REST endpoint is added here.
+No durable `UNKNOWN` record is automatically resolved by this change. A later reconciliation service must first verify the stored provider ID, concrete runtime instance ID, and runtime deployment ID against the selected runtime, then apply explicit provider-specific rules. A provider returning `UNSUPPORTED` or an ambiguous result must leave the durable record `UNKNOWN`. No status or undeploy REST endpoint is added here.
 
 
 ## Concrete runtime instance identity — 2026-12-30
