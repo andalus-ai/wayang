@@ -136,6 +136,7 @@ class PublishSubAgentsTest {
             assertNotNull(assessment, target + " has an explicit delegation assessment");
             assertEquals("SUPPORTED", assessment.get("status"), target + ": " + assessment);
             assertEquals(target.name(), assessment.get("target"));
+            assertFalse(assessment.containsKey("engine"), "non-Gamelan targets have no Gamelan engine selection");
             assertTrue(project.notes().stream().anyMatch(n -> n.startsWith("Agent delegation compatibility: SUPPORTED")), project.notes().toString());
         }
     }
