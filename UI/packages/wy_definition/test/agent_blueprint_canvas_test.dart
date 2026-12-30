@@ -127,6 +127,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Find a block'), findsNothing);
     expect(controller.text, original);
+
+    await tester.tap(find.byTooltip('Block actions').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Center in canvas'), findsOneWidget);
+    expect(find.text('Select for inspector'), findsOneWidget);
+    await tester.tap(find.text('Select for inspector'));
+    await tester.pumpAndSettle();
+    expect(controller.text, original);
   });
 
   testWidgets('uses compact tabs for canvas, configuration and catalog', (tester) async {
