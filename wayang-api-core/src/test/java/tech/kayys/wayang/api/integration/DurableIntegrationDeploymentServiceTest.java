@@ -99,6 +99,7 @@ class DurableIntegrationDeploymentServiceTest {
 
         var saved = store.findByIdentity("tenant-a", "orders", "1").orElseThrow();
         assertEquals(IntegrationDeploymentState.UNKNOWN, saved.state());
+        assertEquals("test-instance", saved.runtimeInstanceId());
         assertNotNull(saved.failureReason());
         assertThrows(ApiException.class,
                 () -> service.deploy(principal("tenant-a"), artifact, RecordingRuntime::new));
