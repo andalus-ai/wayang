@@ -8,6 +8,9 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import javax.net.SocketFactory;
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLSocket;
@@ -57,7 +60,7 @@ public final class PinnedSocketConnector {
         IOException failure = null;
         for (InetSocketAddress target : destination.socketAddresses()) {
             requireFresh(destination);
-            requireCurrentPolicy(destination);
+            requireCurrentPolicy(destination, connectMillis);
             Socket raw = socketFactory.createSocket();
             try {
                 raw.setSoTimeout(readMillis);
@@ -86,11 +89,11 @@ public final class PinnedSocketConnector {
         throw new IOException("validated destination contained no socket targets");
     }
 
-    private void requireCurrentPolicy(ValidatedDestination destination) throws IOException {
+    private void requireCurrentPolicy(ValidatedDestination destination, int timeoutMillis) throws IOException {
         try {
             Optional<EgressPolicy> current = Objects.requireNonNull(
                     policies.findPolicy(destination.tenantId(), destination.policyId()),
-                    "egress policy provider returned null stage").toCompletableFuture().join();
+                    "egress policy provider returned null stage").toCompletableFuture().get(timeoutMillis, TimeUnit.MILLISECONDS);
             EgressPolicy policy = Objects.requireNonNull(current, "egress policy provider returned null result")
                     .orElseThrow(() -> new SecurityException("egress policy no longer exists"));
             if (!policy.tenantId().equals(destination.tenantId())
@@ -101,7 +104,10 @@ public final class PinnedSocketConnector {
                 throw new SecurityException("destination is no longer authorized by the current egress policy");
             }
             requireFresh(destination);
-        } catch (RuntimeException exception) {
+        } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
+            throw new PolicyAuthorizationException("interrupted while revalidating egress policy", exception);
+        } catch (ExecutionException | TimeoutException | RuntimeException exception) {
             throw new PolicyAuthorizationException("current egress policy could not authorize destination", exception);
         }
     }
