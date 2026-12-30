@@ -357,7 +357,7 @@ class ReleaseCenterPanel extends StatelessWidget {
             _metric(context, 'Connectors', '${plan.connectors.length}'),
           ],
         ),
-        const AgentDelegationCompatibilityCard(plan: plan),
+        AgentDelegationCompatibilityCard(plan: plan),
         const SizedBox(height: 12),
         if (plan.components.isNotEmpty)
           _detailList(context, 'Resolved runtime components', plan.components),
