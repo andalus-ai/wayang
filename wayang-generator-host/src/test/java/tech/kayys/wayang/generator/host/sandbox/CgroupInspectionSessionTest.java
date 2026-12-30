@@ -119,7 +119,7 @@ class CgroupInspectionSessionTest {
         Path cgroup = Files.createDirectory(temporaryDirectory.resolve("cgroup"));
         writeControls(cgroup, "100000 100000\n", "536870912\n", "128\n");
         CgroupInspectionSession session =
-                CgroupInspectionSession.open(nativeLibrary, cgroup, mountIdFor(cgroup));
+                CgroupInspectionSession.open(nativeLibrary, nativeLibrarySha256(), cgroup, mountIdFor(cgroup));
 
         assertThrows(IllegalArgumentException.class, () -> session.readControl("../etc/passwd"));
         session.close();
@@ -135,7 +135,7 @@ class CgroupInspectionSessionTest {
         Files.writeString(cgroup.resolve("pids.max"), "128\n", StandardCharsets.US_ASCII);
 
         try (CgroupInspectionSession session =
-                     CgroupInspectionSession.open(nativeLibrary, cgroup, mountIdFor(cgroup))) {
+                     CgroupInspectionSession.open(nativeLibrary, nativeLibrarySha256(), cgroup, mountIdFor(cgroup))) {
             assertThrows(IOException.class, () -> session.readControl("cpu.max"));
             assertThrows(IOException.class, () -> session.readControl("memory.max"));
         }
@@ -146,7 +146,7 @@ class CgroupInspectionSessionTest {
         Path cgroup = Files.createDirectory(temporaryDirectory.resolve("cgroup"));
         writeControls(cgroup, "100000 100000\n", "536870912\n", "128\n");
         CgroupInspectionSession session =
-                CgroupInspectionSession.open(nativeLibrary, cgroup, mountIdFor(cgroup));
+                CgroupInspectionSession.open(nativeLibrary, nativeLibrarySha256(), cgroup, mountIdFor(cgroup));
 
         int workers = 6;
         CountDownLatch ready = new CountDownLatch(workers);
