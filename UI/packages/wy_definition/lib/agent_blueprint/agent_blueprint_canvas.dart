@@ -61,7 +61,11 @@ class AgentBlueprintCanvas extends StatefulWidget {
 
 class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
   static const _canvasWidth = 920.0;
-  static const _nodeSize = Size(190, 92);
+  bool _compactNodes = false;
+
+  Size get _nodeSize => _compactNodes
+      ? const Size(190, 76)
+      : const Size(190, 92);
 
   double get _canvasHeight {
     final tools = _nodes.where((node) => node.kind == AgentBlueprintNodeKind.tool).length;
@@ -397,6 +401,10 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
                   break;
                 }
               }
+            } else if (value == 'density:compact') {
+              setState(() => _compactNodes = true);
+            } else if (value == 'density:comfortable') {
+              setState(() => _compactNodes = false);
             } else if (value == 'reset-layout') {
               _recordLayoutUndo();
               setState(() {
@@ -448,6 +456,15 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
                     trailing: Text('${_zoneCount(zone)}'),
                   ),
                 ),
+            const PopupMenuDivider(),
+            PopupMenuItem(
+              value: _compactNodes ? 'density:comfortable' : 'density:compact',
+              child: ListTile(
+                dense: true,
+                leading: Icon(_compactNodes ? Icons.view_agenda_outlined : Icons.view_compact_alt_outlined),
+                title: Text(_compactNodes ? 'Use comfortable blocks' : 'Use compact blocks'),
+              ),
+            ),
             const PopupMenuDivider(),
             PopupMenuItem(
               value: 'reset-layout',
@@ -1021,7 +1038,7 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
                     ),
                   ),
                   child: Padding(
-                    padding: const EdgeInsets.all(8),
+                    padding: EdgeInsets.all(_compactNodes ? 6 : 8),
                     child: Row(
                       children: [
                         Tooltip(
@@ -1069,7 +1086,7 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
                               const SizedBox(height: 3),
                               Text(
                                 node.description,
-                                maxLines: 2,
+                                maxLines: _compactNodes ? 1 : 2,
                                 overflow: TextOverflow.ellipsis,
                                 style: Theme.of(context).textTheme.bodySmall,
                               ),
