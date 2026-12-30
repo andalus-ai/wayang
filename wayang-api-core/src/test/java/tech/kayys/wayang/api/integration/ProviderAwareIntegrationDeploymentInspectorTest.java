@@ -133,9 +133,7 @@ class ProviderAwareIntegrationDeploymentInspectorTest {
     private static IntegrationDeploymentRecord record(String provider, String instance, String runtimeId,
             IntegrationDeploymentState state) {
         String json = "{\\"integrationId\\":\\"orders\\",\\"routes\\":[]}";
-        String digest = java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256")
-                .digest(json.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
-        return record(provider, instance, runtimeId, state, json, digest);
+        return record(provider, instance, runtimeId, state, json, digest(json));
     }
 
     private static String digest(String json) {
