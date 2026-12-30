@@ -55,6 +55,7 @@ public final class ActiveConnectionRegistry {
             if (!changing.add(key)) throw new IOException("egress policy update is already in progress");
             revision = revisions.merge(key, 1L, Math::addExact);
             leases = active.remove(key);
+            if (leases != null) leases.forEach(Lease::markRevoked);
         }
 
         if (leases != null) {
@@ -126,6 +127,7 @@ public final class ActiveConnectionRegistry {
         private final PolicyKey key;
         private final Socket socket;
         private final AtomicBoolean closed = new AtomicBoolean();
+        private final AtomicBoolean revoked = new AtomicBoolean();
 
         private Lease(ActiveConnectionRegistry owner, PolicyKey key, Socket socket) {
             this.owner = owner;
@@ -134,10 +136,15 @@ public final class ActiveConnectionRegistry {
         }
 
         public boolean isActive() {
-            return !closed.get() && !socket.isClosed();
+            return !revoked.get() && !closed.get() && !socket.isClosed();
+        }
+
+        private void markRevoked() {
+            revoked.set(true);
         }
 
         private void revoke() throws IOException {
+            markRevoked();
             closeSocket();
         }
 
