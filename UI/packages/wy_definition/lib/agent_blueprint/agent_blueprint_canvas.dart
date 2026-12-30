@@ -639,7 +639,14 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
   }
 
   void _selectAndCenterNode(String id) {
-    if (!_nodes.any((candidate) => candidate.id == id)) return;
+    AgentBlueprintNode? node;
+    for (final candidate in _nodes) {
+      if (candidate.id == id) {
+        node = candidate;
+        break;
+      }
+    }
+    if (node == null) return;
     setState(() => _selectedId = id);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -855,10 +862,8 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
                           iconSize: 18,
                           padding: EdgeInsets.zero,
                           onSelected: (action) {
-                            if (action == 'center') {
+                            if (action == 'center' || action == 'configure') {
                               _selectAndCenterNode(node.id);
-                            } else if (action == 'inspector') {
-                              setState(() => _selectedId = node.id);
                             }
                           },
                           itemBuilder: (context) => const [
@@ -871,11 +876,11 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
                               ),
                             ),
                             PopupMenuItem(
-                              value: 'inspector',
+                              value: 'configure',
                               child: ListTile(
                                 dense: true,
                                 leading: Icon(Icons.tune),
-                                title: Text('Select for inspector'),
+                                title: Text('Open configuration'),
                               ),
                             ),
                           ],
