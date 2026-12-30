@@ -17,6 +17,7 @@ import tech.kayys.wayang.api.ApiException;
 import tech.kayys.wayang.api.Permission;
 import tech.kayys.wayang.api.Principal;
 import tech.kayys.wayang.api.Role;
+import tech.kayys.wayang.api.integration.IntegrationDeploymentStore;
 import tech.kayys.wayang.integration.ir.IntegrationDefinition;
 import tech.kayys.wayang.integration.spi.runtime.DeploymentReceipt;
 import tech.kayys.wayang.integration.spi.runtime.DeploymentStatus;
@@ -99,6 +100,8 @@ class IntegrationResourceTest {
                 return runtime;
             }
         };
+        resource.deploymentStore = new IntegrationDeploymentStore.InMemory();
+        resource.runtimeProviderId = "test-provider";
 
         ApiException failure = assertThrows(ApiException.class, () -> resource.deploy(definition()));
 
@@ -125,6 +128,8 @@ class IntegrationResourceTest {
                 return runtime;
             }
         };
+        resource.deploymentStore = new IntegrationDeploymentStore.InMemory();
+        resource.runtimeProviderId = "test-provider";
         return resource;
     }
 
