@@ -171,4 +171,72 @@ void main() {
     expect(find.text('Select a block'), findsOneWidget);
   });
 
+  testWidgets('drops catalog tools and skills onto the canvas through add callbacks', (tester) async {
+    final controller = TextEditingController(
+      text: jsonEncode({'id': 'drag-agent', 'name': 'Drag agent'}),
+    );
+    addTearDown(controller.dispose);
+    final addedTools = <String>[];
+    final addedSkills = <String>[];
+
+    await tester.view.setPhysicalSize(const Size(1400, 1000));
+    await tester.view.setDevicePixelRatio(1);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: SizedBox(
+          width: 1300,
+          height: 900,
+          child: AgentBlueprintCanvas(
+            controller: controller,
+            toolCatalog: Future.value(const [
+              AgentBlueprintToolCatalogItem(
+                type: 'http', label: 'HTTP request', description: 'Call an endpoint',
+                category: 'Network', source: 'built-in',
+              ),
+            ]),
+            skillCatalog: Future.value(const ['research']),
+            onAddTool: addedTools.add,
+            onRemoveTool: (_) {},
+            onUpdateTool: (_, __, ___, ____) {},
+            onUpdateToolConfig: (_, __) {},
+            onUpdateAgent: ({required name, required role, required tone, required language, required boundaries, required systemPrompt, required inputTemplate}) {},
+            onUpdateModel: (_) {},
+            onUpdateRuntime: ({required maxSteps, required timeoutSeconds}) {},
+            onUpdateGuardrails: ({required maxOutputChars, required redact, required blockedTerms}) {},
+            mcpServers: null,
+            onUpdateMcpConfig: (_, __) {},
+            onAddSkill: addedSkills.add,
+            onRemoveSkill: (_) {},
+          ),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('blueprint-tool-catalog')));
+    await tester.pumpAndSettle();
+    final dropTarget = find.byKey(const ValueKey('agent-blueprint-canvas-drop-target'));
+    await tester.dragFrom(
+      tester.getCenter(find.byKey(const ValueKey('blueprint-drag-tool-http'))),
+      tester.getCenter(dropTarget),
+    );
+    await tester.pumpAndSettle();
+    expect(addedTools, ['http']);
+
+    await tester.ensureVisible(find.byKey(const ValueKey('blueprint-skill-catalog')));
+    await tester.tap(find.byKey(const ValueKey('blueprint-skill-catalog')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const ValueKey('blueprint-drag-skill-research')));
+    await tester.dragFrom(
+      tester.getCenter(find.byKey(const ValueKey('blueprint-drag-skill-research'))),
+      tester.getCenter(dropTarget),
+    );
+    await tester.pumpAndSettle();
+    expect(addedSkills, ['research']);
+    expect(jsonDecode(controller.text), {'id': 'drag-agent', 'name': 'Drag agent'});
+  });
+
 }
