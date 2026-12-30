@@ -124,7 +124,10 @@ public interface IntegrationDeploymentStore {
             return switch (from) {
                 case RESERVED -> to == IntegrationDeploymentState.DEPLOYING
                         || to == IntegrationDeploymentState.FAILED || to == IntegrationDeploymentState.UNKNOWN;
-                case DEPLOYING -> to == IntegrationDeploymentState.ACTIVE
+                // A DEPLOYING -> DEPLOYING checkpoint persists the runtime deployment ID
+                // returned by an asynchronous provider without falsely marking it ACTIVE.
+                case DEPLOYING -> to == IntegrationDeploymentState.DEPLOYING
+                        || to == IntegrationDeploymentState.ACTIVE
                         || to == IntegrationDeploymentState.FAILED || to == IntegrationDeploymentState.UNKNOWN;
                 case ACTIVE -> to == IntegrationDeploymentState.STOPPING || to == IntegrationDeploymentState.UNKNOWN;
                 case STOPPING -> to == IntegrationDeploymentState.STOPPED
