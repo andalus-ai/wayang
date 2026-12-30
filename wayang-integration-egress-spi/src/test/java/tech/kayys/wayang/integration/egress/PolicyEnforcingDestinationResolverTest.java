@@ -12,6 +12,8 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 
 class PolicyEnforcingDestinationResolverTest {
@@ -94,6 +96,30 @@ class PolicyEnforcingDestinationResolverTest {
         assertThrows(CompletionException.class, () -> resolver.resolve(request()).toCompletableFuture().join());
     }
 
+    @Test
+    void eachResolveReadsTheCurrentPolicyAndStopsDnsAfterRevocation() {
+        var currentPolicy = new AtomicReference<>(policy());
+        var dnsCalls = new AtomicInteger();
+        var resolver = new PolicyEnforcingDestinationResolver(
+                (tenant, id) -> CompletableFuture.completedFuture(Optional.of(currentPolicy.get())),
+                host -> {
+                    dnsCalls.incrementAndGet();
+                    return CompletableFuture.completedFuture(
+                            new AddressResolution(List.of(ip("8.8.8.8")), NOW.plusSeconds(20)));
+                },
+                CLOCK);
+
+        var firstPlan = resolver.resolve(request()).toCompletableFuture().join();
+        assertTrue(firstPlan.isFreshAt(NOW));
+        assertEquals(1, dnsCalls.get());
+
+        currentPolicy.set(new EgressPolicy("tenant-a", "public-api", Set.of("replacement.example.com"),
+                Set.of("https"), Set.of(443), Duration.ofSeconds(30)));
+
+        assertThrows(CompletionException.class,
+                () -> resolver.resolve(request()).toCompletableFuture().join());
+        assertEquals(1, dnsCalls.get(), "a revoked destination must be rejected before DNS resolution");
+    }
     @Test
     void rejectsExpiredAndOverlongDnsTtl() {
         var expired = resolver(policy(), List.of(ip("8.8.8.8")), NOW);
