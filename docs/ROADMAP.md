@@ -1634,3 +1634,15 @@ AB2.5 does not yet add a compatibility registry or change runtime behavior. The 
 - [ ] Pin compiler, linker, libc, build image and relevant build actions to immutable identifiers; hosted-runner labels and system packages remain mutable.
 - [ ] Establish independently administered builders and verify provenance, SBOMs and runtime trusted digests before production distribution.
 - Provider execution remains disabled. Native compile/repeatability success does not prove FFM runtime behavior, syscall correctness, process isolation, resource enforcement, or production readiness.
+
+### Integration deployment runtime-instance ownership — 2026-12-30
+
+**Status: implementation authored; Maven, PostgreSQL integration tests and CI verification pending.** This increment persists the concrete runtime instance separately from the configured logical runtime ID and provider ID.
+
+- `RuntimeDescriptor` now exposes a concrete `instanceId`; the compatibility constructor assigns a process-local UUID, while providers may supply a stronger provider-owned identity. Providers must keep the descriptor identity stable for the lifetime of a runtime object.
+- `IntegrationDeploymentRecord` stores nullable `runtimeInstanceId`. The durable deploy service captures it and persists it in the initial `RESERVED -> DEPLOYING` transition before calling `runtime.deploy`.
+- In-memory and JDBC stores preserve runtime instance identity and reject rebinding it to another instance. JDBC adds `runtime_instance_id` and upgrades existing tables with `ADD COLUMN IF NOT EXISTS`.
+- Existing rows remain null because their historical runtime instance cannot be inferred safely. Such records are not eligible for automatic reconciliation.
+- This is an ownership prerequisite only. It does not inspect provider state, reattach routes, resolve `UNKNOWN`, or expose status/undeploy APIs.
+
+**Next gate:** implement provider-aware, read-only inspection that requires an exact provider ID, persisted runtime instance ID and runtime deployment ID match. Only authoritative observations from that exact runtime may be considered for durable state transitions. Legacy null identities, mismatched instances and unsupported/ambiguous providers remain `UNKNOWN`.
