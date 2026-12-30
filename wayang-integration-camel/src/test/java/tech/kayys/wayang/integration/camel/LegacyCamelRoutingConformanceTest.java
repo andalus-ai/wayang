@@ -1,5 +1,6 @@
 package tech.kayys.wayang.integration.camel;
 
+import org.apache.camel.Exchange;
 import org.apache.camel.ProducerTemplate;
 import org.apache.camel.builder.RouteBuilder;
 import org.apache.camel.component.mock.MockEndpoint;
@@ -39,10 +40,14 @@ class LegacyCamelRoutingConformanceTest {
     @Test
     void legacyRouterAndCamelCbrSelectTheSameBranchForSharedCases() throws Exception {
         List<RoutingCase> cases = List.of(
-                new RoutingCase("matching string", Map.of("tier", "gold"), "priority"),
-                new RoutingCase("non-matching string", Map.of("tier", "silver"), "fallback"),
-                new RoutingCase("non-string value", Map.of("tier", 7), "fallback"),
-                new RoutingCase("missing header", Map.of(), "fallback"));
+                new RoutingCase("matching string",
+                        Map.of("tier", "gold", "correlationId", "corr-1"), "priority"),
+                new RoutingCase("non-matching string",
+                        Map.of("tier", "silver", "correlationId", "corr-2"), "fallback"),
+                new RoutingCase("non-string value",
+                        Map.of("tier", 7, "correlationId", "corr-3"), "fallback"),
+                new RoutingCase("missing header",
+                        Map.of("correlationId", "corr-4"), "fallback"));
 
         var legacy = EipLoader.load(
                 Map.of("steps", List.of(Map.of(
@@ -55,20 +60,27 @@ class LegacyCamelRoutingConformanceTest {
 
         List<String> expectedPriorityBodies = new ArrayList<>();
         List<String> expectedFallbackBodies = new ArrayList<>();
+        List<RoutingCase> expectedPriorityCases = new ArrayList<>();
+        List<RoutingCase> expectedFallbackCases = new ArrayList<>();
         for (RoutingCase testCase : cases) {
             Message message = Message.of(testCase.name());
             for (Map.Entry<String, Object> header : testCase.headers().entrySet()) {
                 message = message.withHeader(header.getKey(), header.getValue());
             }
-            String legacyRoute = String.valueOf(
-                    legacy.run(message, Scope.empty()).getFirst().headers().get("routeTo"));
-            assertEquals(testCase.expectedRoute(), legacyRoute,
+            Message legacyOutput = legacy.run(message, Scope.empty()).getFirst();
+            assertEquals(testCase.expectedRoute(), legacyOutput.headers().get("routeTo"),
                     "legacy route for fixture: " + testCase.name());
+            assertEquals(testCase.name(), legacyOutput.body(),
+                    "legacy router must preserve the message body");
+            testCase.headers().forEach((name, value) -> assertEquals(value, legacyOutput.headers().get(name),
+                    "legacy router must preserve header '" + name + "' for " + testCase.name()));
 
             if ("priority".equals(testCase.expectedRoute())) {
                 expectedPriorityBodies.add(testCase.name());
+                expectedPriorityCases.add(testCase);
             } else {
                 expectedFallbackBodies.add(testCase.name());
+                expectedFallbackCases.add(testCase);
             }
         }
 
@@ -114,11 +126,27 @@ class LegacyCamelRoutingConformanceTest {
                 }
                 priority.assertIsSatisfied();
                 fallback.assertIsSatisfied();
+                assertPreservedHeaders(priority, expectedPriorityCases);
+                assertPreservedHeaders(fallback, expectedFallbackCases);
             } finally {
                 producer.stop();
             }
 
             runtime.undeploy(receipt.deploymentId()).toCompletableFuture().join();
+        }
+    }
+
+    private static void assertPreservedHeaders(MockEndpoint endpoint, List<RoutingCase> expectedCases) {
+        List<Exchange> exchanges = endpoint.getExchanges();
+        assertEquals(expectedCases.size(), exchanges.size(), "unexpected exchange count");
+        for (int index = 0; index < expectedCases.size(); index++) {
+            RoutingCase expected = expectedCases.get(index);
+            Exchange actual = exchanges.get(index);
+            assertEquals(expected.name(), actual.getMessage().getBody(),
+                    "Camel route must preserve the message body");
+            expected.headers().forEach((name, value) -> assertEquals(value,
+                    actual.getMessage().getHeader(name),
+                    "Camel route must preserve header '" + name + "' for " + expected.name()));
         }
     }
 
