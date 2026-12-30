@@ -1,6 +1,6 @@
 # ADR: Durable Integration Deployment Registry
 
-- **Status:** Accepted; API-core contract and in-memory reference implementation are merged; JDBC adapter and schema are implemented in the current PR; authenticated service wiring and reconciliation remain incomplete
+- **Status:** Accepted; API-core contract, in-memory reference implementation, and JDBC adapter/schema are merged; a store-aware orchestration service is implemented but REST/JDBC wiring and startup reconciliation remain incomplete
 - **Date:** 2026-12-30
 - **Decision owners:** Wayang Integration / Runtime maintainers
 
@@ -56,3 +56,12 @@ For the current in-process Camel provider, a process restart means the old runti
 ## Consequences
 
 This preserves the existing engine-neutral runtime boundary and JDBC infrastructure while giving Integration IR deployments a first-class durable identity. It does not make Camel routes durable across process restart and does not provide distributed execution by itself. Recovery and cross-replica guarantees depend on the selected runtime provider's capabilities and the reconciliation implementation.
+
+
+## Implementation update: durable orchestration boundary
+
+The API-core module now contains `DurableIntegrationDeploymentService`, an engine-neutral orchestration service that accepts the existing `IntegrationDeploymentStore` contract and an explicitly selected runtime-provider ID. It performs principal permission and tenant checks before accessing the store or resolving the runtime, reserves the immutable tenant/integration/version identity, and persists `DEPLOYING` before invoking the runtime.
+
+A matching already-`ACTIVE` reservation returns the persisted runtime deployment receipt without invoking the runtime again. Identical reservations in unresolved/non-active states are rejected rather than replayed blindly. Runtime exceptions or mismatched receipts are treated as uncertain side effects and transition the record to `UNKNOWN`; this avoids claiming that an engine-side effect definitely did not occur. A successful receipt is persisted as `ACTIVE` with its runtime deployment ID.
+
+This service is not yet wired into the REST resource or a production CDI-managed JDBC store. The current REST endpoint remains on its existing service path until that wiring is completed. Startup reconciliation and status, undeploy, list, and invocation endpoints are not included. The database/runtime transaction gap remains; this is not an exactly-once guarantee.
