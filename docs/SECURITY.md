@@ -43,6 +43,12 @@ Not covered: it has never run against a real model.
 Responses carry `nosniff`, `X-Frame-Options: DENY`, `no-referrer`, `Cache-Control: no-store` and a restrictive CSP; CORS is closed unless configured. The headers are configuration,
 verified only by reading the properties (no running server in CI).
 
+## Human tasks and approval identity
+- A human task with a configured `assignee` can be completed only by the authenticated principal whose `userId` exactly matches that rendered assignee. Tenant/project `TASK_COMPLETE` permission remains required as well.
+- Tasks without an assignee remain governed by the existing tenant/project permission model; deployments that need individual accountability should configure an assignee. Group/role assignees are not inferred from this string field.
+- Task completion outputs are caller-controlled workflow data. They cannot supply the reserved `approvalReceipt` field; approval evidence must be minted and propagated by trusted server-side code, not by a form submission.
+- This is an authorization boundary, not the complete approval-receipt lifecycle: authenticated receipt issuance and trusted propagation into a resumed agent action are still outstanding.
+
 ## Tenants, triggers and chat channels
 - Every API call is scoped to the caller's tenant (runs, tasks, definitions, projects, secrets, triggers); a suspended tenant is refused before anything runs. Cross-tenant tests cover runs, tasks, cancel, subscribe, messages and sweeps.
 - **Messages:** waiting message events and early (buffered) messages are keyed by tenant + name + correlation key, so one tenant's message can never be delivered to, or consumed by, another tenant's run. (This was a known gap until the tenant-messages fix; waits stored by an older version keep their unscoped key, so drain or restart such runs when upgrading.)

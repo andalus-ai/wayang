@@ -23,6 +23,7 @@ import tech.kayys.wayang.integration.spi.runtime.RuntimeConfiguration;
 
 import java.lang.reflect.Modifier;
 import java.util.List;
+import java.util.ArrayList;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.CompletionException;
@@ -456,6 +457,57 @@ class CamelCoreIntegrationRuntimeTest {
                 producer.sendBody(sourceUri, "retry-me");
                 success.assertIsSatisfied();
                 assertEquals(3, attempts.get(), "maxAttempts includes the initial invocation");
+            } finally {
+                producer.stop();
+            }
+        }
+    }
+
+    @Test
+    void appliesCappedExponentialBackoffAndStopsAtAttemptBudget() throws Exception {
+        try (CamelCoreIntegrationRuntime runtime =
+                     new CamelCoreIntegrationRuntime(RuntimeConfiguration.empty())) {
+            ErrorPolicy policy = new ErrorPolicy(new RetryPolicy(3, 25, 40, 2.0d, false), null, true);
+            IntegrationDefinition definition = retryDefinition("exponential-backoff", policy);
+            var receipt = runtime.deploy(artifact(definition)).toCompletableFuture().join();
+            String sourceUri = CamelRouteCompiler.endpointUri("tenant-a", "exponential-backoff",
+                    receipt.deploymentId(), "in");
+            String targetUri = CamelRouteCompiler.endpointUri("tenant-a", "exponential-backoff",
+                    receipt.deploymentId(), "out");
+            AtomicInteger attempts = new AtomicInteger();
+            List<Long> attemptTimes = new ArrayList<>();
+
+            runtime.camelContext().addRoutes(new RouteBuilder() {
+                @Override
+                public void configure() {
+                    from(targetUri).routeId("exponential-backoff-target-" + receipt.deploymentId())
+                            .errorHandler(noErrorHandler())
+                            .process(exchange -> {
+                                attemptTimes.add(System.nanoTime());
+                                attempts.incrementAndGet();
+                                throw IntegrationFailureException.transientFailure(
+                                        "temporary failure until exhausted", null);
+                            });
+                }
+            });
+
+            ProducerTemplate producer = runtime.camelContext().createProducerTemplate();
+            try {
+                Exchange result = producer.send(sourceUri,
+                        exchange -> exchange.getMessage().setBody("exhaust-me"));
+                assertTrue(result.isFailed());
+                assertEquals(3, attempts.get(), "maxAttempts includes the initial invocation");
+                assertEquals(3, attemptTimes.size());
+                long firstDelayMillis = java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(
+                        attemptTimes.get(1) - attemptTimes.get(0));
+                long secondDelayMillis = java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(
+                        attemptTimes.get(2) - attemptTimes.get(1));
+                assertTrue(firstDelayMillis >= 15,
+                        "first redelivery should observe the configured initial delay");
+                assertTrue(secondDelayMillis >= 28,
+                        "second redelivery should observe exponential delay capped at 40ms");
+                assertTrue(secondDelayMillis < 1_000,
+                        "backoff must remain bounded rather than stalling the test indefinitely");
             } finally {
                 producer.stop();
             }
