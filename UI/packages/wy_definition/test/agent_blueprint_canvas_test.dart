@@ -319,7 +319,9 @@ void main() {
     final model = find.text('provider/model');
     final agentBefore = tester.getTopLeft(agent);
     final modelBefore = tester.getTopLeft(model);
-    await tester.drag(agent, const Offset(40, 32));
+    final zoomText = tester.widget<Text>(find.textContaining('%')).data!;
+    final zoomScale = int.parse(zoomText.replaceAll('%', '')) / 100;
+    await tester.drag(agent, Offset(315 * zoomScale, 138 * zoomScale));
     await tester.pumpAndSettle();
     final agentAfterMove = tester.getTopLeft(agent);
     expect(agentAfterMove.dx, greaterThan(agentBefore.dx));
@@ -337,6 +339,8 @@ void main() {
     expect(newTool, findsOneWidget);
     expect(tester.getRect(newTool).overlaps(tester.getRect(agent)), isFalse);
     expect(tester.getRect(newTool).overlaps(tester.getRect(model)), isFalse);
+    expect(tester.getTopLeft(newTool).dy,
+        greaterThanOrEqualTo(tester.getRect(agent).bottom + 15));
     expect(jsonDecode(controller.text)['tools'], [
       {'name': 'lookup', 'type': 'http', 'description': 'Find a record'},
     ]);
