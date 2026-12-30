@@ -65,7 +65,7 @@ public final class CamelCoreIntegrationRuntime implements IntegrationRuntime {
         String camelVersion = CamelContext.class.getPackage().getImplementationVersion();
         this.descriptor = new RuntimeDescriptor(runtimeId, ENGINE_ID,
                 camelVersion == null ? "4.22.3" : camelVersion,
-                Set.of("endpoint:direct", "pattern:wayang.send", "pattern:wayang.content-based-router", "lifecycle:deploy", "lifecycle:undeploy"));
+                Set.of("endpoint:direct", "pattern:wayang.send", "pattern:wayang.content-based-router", "lifecycle:deploy", "lifecycle:undeploy", "lifecycle:inspect"));
     }
 
     @Override
@@ -253,6 +253,18 @@ public final class CamelCoreIntegrationRuntime implements IntegrationRuntime {
     public Optional<DeploymentStatus> status(String deploymentId) {
         DeploymentEntry entry = deployments.get(deploymentId);
         return entry == null ? Optional.empty() : Optional.of(entry.status);
+    }
+
+    @Override
+    public tech.kayys.wayang.integration.spi.runtime.DeploymentInspection inspectDeployment(
+            String deploymentId) {
+        if (deploymentId == null || deploymentId.isBlank()) {
+            throw new IllegalArgumentException("deploymentId must not be blank");
+        }
+        DeploymentEntry entry = deployments.get(deploymentId);
+        return entry == null
+                ? tech.kayys.wayang.integration.spi.runtime.DeploymentInspection.notFound()
+                : tech.kayys.wayang.integration.spi.runtime.DeploymentInspection.present(entry.status);
     }
 
     @Override
