@@ -124,6 +124,7 @@ Kafka connector direction (staged; not yet implemented in the Camel adapter): th
 - [x] Select Apache Camel as the integration-engine direction.
 - [x] Introduce wayang-integration-spi as the engine-neutral runtime/provider boundary.
 - [x] Define and version canonical Integration IR, schema v1, canonical JSON, and route validation.
+- [x] Add the typed Kafka endpoint declaration in Integration IR schema v4, with bounded producer/consumer settings and no workflow-supplied broker or credential fields; preserve schema v1-v3 serialization.
 - [ ] Complete and production-harden the initial Camel Core runtime adapter/compiler (narrow direct/send slice authored; Maven/CI verification pending).
 - [ ] Verify Camel Quarkus compatibility with Quarkus 4.0.2 before adding a Quarkus adapter.
 - [ ] Add the policy-gated Camel Kafka endpoint contract and runtime adapter; retain the existing `wayang-endpoints-kafka` extension and require parity/security tests before enabling it.
