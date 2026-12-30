@@ -140,3 +140,15 @@ The workflow has since been strengthened to run two clean builds per architectur
 The repository-wide CI on that same commit was not green, but its failures were outside this native build job: the Studio BPMN plugin test suite reported 45 failures; Java/Core compilation failed at `PinnedSocketConnectorTest.java:93`; Andalus dependency bootstrap failed during schema-contract publication. These failures remain separately tracked and are not masked by the successful native jobs.
 
 This remains CI build qualification, not publisher authentication, a supported public release asset, runtime FFM/syscall verification, or proof of isolation. The checksum generated beside the binary is not an independent trust root. The runtime loader must continue to receive its expected digest from separately trusted operator/release configuration. Do not wire CI artifact download directly into runtime loading.
+
+
+## Native build repeatability and provenance — 2026-12-30
+
+**Status: same-runner-family repeatability passed on x86_64 and aarch64; signed provenance workflow added for trusted pushes to main; attestation execution pending.**
+
+- The corrected PR #1723 workflow completed four clean native builds: two on native x86_64 runners and two on native aarch64 runners. The separate verification job validated each artifact checksum and compared the two shared objects byte-for-byte per architecture.
+- Verified native library SHA-256 values from that run: x86_64 `3226ed5fe871818bf3d221f6b2627b1225b53869029b4d576b23e8f008239114`; aarch64 `7069bb8029de14c2c4f1bfa58010715372b3e4fb7bc0a29093fd229c80b24f5b`.
+- PR #1723 merged after the native workflow passed. The same run's broad repository CI remained red in unrelated core, Andalus dependency bootstrap, Studio, and Java jobs; DMN and Wayang Core adapter jobs passed. Those failures do not invalidate the isolated native workflow result.
+- The workflow now adds a separate attestation job that runs only after a trusted push to `main`, downloads the already-verified architecture artifacts, and requests GitHub/Sigstore build-provenance attestations. The action is pinned to an immutable commit SHA. Pull-request builds do not receive attestation permissions or mint release provenance.
+- This is a workflow change only until a trusted main-branch run succeeds and the attestations can be retrieved and verified. It does not yet provide an SBOM, immutable compiler/linker/libc inputs, an immutable runner image, independent builder infrastructure, or publisher verification at runtime.
+- Same-runner-family byte identity is repeatability evidence, not a claim of fully reproducible or hermetic builds. Provider execution remains disabled.
