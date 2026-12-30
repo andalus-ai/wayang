@@ -7,6 +7,8 @@ import java.security.MessageDigest;
 import java.time.Instant;
 import java.util.HexFormat;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.Test;
 
@@ -95,6 +97,40 @@ class JdbcIntegrationDeploymentStoreIT {
         var retry = store.transition(tenant, "dep-a", unknown.revision(), IntegrationDeploymentState.DEPLOYING,
                 null, null, T0.plusSeconds(3));
         assertNull(retry.failureReason());
+    }
+
+    @Test
+    void concurrentIdenticalReservationsHaveOneDatabaseWinner() throws Exception {
+        var store = store();
+        if (store == null) return;
+        String tenant = "tenant-" + UUID.randomUUID();
+        String definition = json("same-content");
+        var start = new CountDownLatch(1);
+        var created = new AtomicInteger();
+        var conflicts = new AtomicInteger();
+        var threads = new Thread[10];
+        for (int i = 0; i < threads.length; i++) {
+            final int index = i;
+            threads[i] = new Thread(() -> {
+                try {
+                    start.await();
+                    if (store.reserve(record("dep-" + index, tenant, "orders", "1", definition, T0)).created()) {
+                        created.incrementAndGet();
+                    }
+                } catch (IntegrationDeploymentConflictException conflict) {
+                    conflicts.incrementAndGet();
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    conflicts.incrementAndGet();
+                }
+            });
+            threads[i].start();
+        }
+        start.countDown();
+        for (Thread thread : threads) thread.join();
+        assertEquals(1, created.get());
+        assertEquals(0, conflicts.get());
+        assertEquals(1, store.findByIdentity(tenant, "orders", "1").orElseThrow().revision());
     }
 
     private static JdbcIntegrationDeploymentStore store() {
