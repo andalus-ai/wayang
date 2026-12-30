@@ -37,6 +37,20 @@ class IntegrationDeploymentStoreTest {
     }
 
     @Test
+    void sameDigestWithDifferentSchemaOrRuntimeProviderIsNotAnIdempotentReplay() {
+        var first = record("dep-a", "tenant-a", "orders", "1", json("v1"), T0);
+        store.reserve(first);
+        var differentProvider = new IntegrationDeploymentRecord("dep-b", "tenant-a", "orders", "1", 1,
+                first.definitionDigest(), first.canonicalDefinitionJson(), "another-provider", null,
+                IntegrationDeploymentState.RESERVED, 1, T0, T0, null);
+        assertThrows(IntegrationDeploymentConflictException.class, () -> store.reserve(differentProvider));
+        var differentSchema = new IntegrationDeploymentRecord("dep-c", "tenant-a", "orders", "1", 2,
+                first.definitionDigest(), first.canonicalDefinitionJson(), "apache-camel-core", null,
+                IntegrationDeploymentState.RESERVED, 1, T0, T0, null);
+        assertThrows(IntegrationDeploymentConflictException.class, () -> store.reserve(differentSchema));
+    }
+
+    @Test
     void deploymentIdsAreUniqueWithinTenantButMayRepeatAcrossTenants() {
         store.reserve(record("same-id", "tenant-a", "orders", "1", json("v1"), T0));
         assertThrows(IntegrationDeploymentConflictException.class,

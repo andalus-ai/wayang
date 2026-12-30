@@ -25,7 +25,7 @@ The database must enforce tenant-scoped identity and concurrency, not rely on ap
 - unique `(tenant_id, integration_id, integration_version)` for an immutable published integration version;
 - unique `(tenant_id, deployment_id)`;
 - atomic reservation and state transitions with optimistic revision/fencing;
-- same identity + same digest is an idempotent replay; same identity + different digest is a conflict;
+- same identity + same digest, schema version, canonical document, and runtime provider is an idempotent replay; any mismatch in those immutable deployment attributes is a conflict;
 - tenant-scoped lookup is mandatory for every read or mutation exposed by REST.
 
 ## Lifecycle and failure semantics
