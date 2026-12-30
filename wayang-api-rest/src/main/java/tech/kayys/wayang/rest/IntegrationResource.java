@@ -14,7 +14,7 @@ import jakarta.ws.rs.core.Response;
 import io.smallrye.common.annotation.Blocking;
 import tech.kayys.wayang.api.ApiException;
 import tech.kayys.wayang.api.Principal;
-import tech.kayys.wayang.api.integration.IntegrationDeploymentService;
+import tech.kayys.wayang.api.integration.DurableIntegrationDeploymentService;
 import tech.kayys.wayang.api.integration.IntegrationDeploymentStore;
 import tech.kayys.wayang.integration.ir.CanonicalIntegrationJson;
 import tech.kayys.wayang.integration.ir.IntegrationDefinition;
@@ -62,7 +62,7 @@ public class IntegrationResource {
                 definition.integrationId(), principal.tenantId(), definition.version(),
                 definition.schemaVersion(), digest, canonicalJson);
         try {
-            IntegrationDeploymentService deployments =
+            DurableIntegrationDeploymentService deployments =
                     new IntegrationDeploymentService(deploymentStore, runtimeProviderId);
             DeploymentReceipt receipt = deployments.deploy(principal, artifact, runtimes::runtime)
                     .toCompletableFuture().join();
