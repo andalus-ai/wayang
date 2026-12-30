@@ -299,3 +299,24 @@ per gesture. History is local to the mounted canvas and bounded; it is not
 persisted as agent configuration. Resetting block positions remains a separate
 explicit action. Do not bind these shortcuts to agent-document edits, capability
 changes, execution ordering or authorization.
+
+
+## Canvas block navigation and contextual actions
+
+The Agent Blueprint canvas provides a **Find block** navigator for the currently
+projected blocks. Search matches the displayed title, description, block kind
+and conservative configuration-status label. Selecting a result selects that
+existing block and brings its current visual position into the canvas viewport.
+An empty result set is explicit; the navigator never creates or changes blocks.
+
+Each block also exposes contextual actions to **Center in canvas** or **Open
+configuration**. Both actions select the existing block and focus its position;
+the existing inspector remains the only configuration-editing path. These
+actions do not duplicate, delete, reorder or otherwise mutate agent definition
+data.
+
+Navigation and contextual actions are presentation-only. They do not persist
+canvas coordinates, alter the canonical JSON controller, infer execution
+relationships, or grant capabilities. Search results are derived from the
+current read-only projection and are rebuilt from the canonical document when
+that document changes.
