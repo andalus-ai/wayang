@@ -71,6 +71,8 @@ public class WayangBeans {
     Instance<WayangRuntime> runtime;
     @Inject
     Instance<AgentToolOperationPolicy> agentToolOperationPolicy;
+    @Inject
+    Instance<AgentToolApprovalEvidenceVerifier> agentToolApprovalEvidenceVerifier;
 
     private volatile boolean schemaReady;
 
@@ -145,7 +147,10 @@ public class WayangBeans {
         AgentToolOperationPolicy policy = agentToolOperationPolicy.isResolvable()
                 ? agentToolOperationPolicy.get()
                 : (request, operation) -> false;
-        return new RestAgentToolInvocationAuthorizer(operations, projectConnections.get(), policy);
+        AgentToolApprovalEvidenceVerifier approvalVerifier = agentToolApprovalEvidenceVerifier.isResolvable()
+                ? agentToolApprovalEvidenceVerifier.get()
+                : null;
+        return new RestAgentToolInvocationAuthorizer(operations, projectConnections.get(), policy, approvalVerifier);
     }
 
     @Produces
