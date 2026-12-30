@@ -76,6 +76,7 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
   final TransformationController _viewportController =
       TransformationController();
   double _zoom = 1;
+  bool _hasInitializedViewport = false;
 
   void _setZoom(double value) {
     final next = value.clamp(.35, 2.5).toDouble();
@@ -322,22 +323,36 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Expanded(
-          child: Container(
-            clipBehavior: Clip.hardEdge,
-            decoration: BoxDecoration(
-              border: Border.all(color: Theme.of(context).dividerColor),
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: InteractiveViewer(
-              transformationController: _viewportController,
-              constrained: false,
-              boundaryMargin: const EdgeInsets.all(320),
-              minScale: .35,
-              maxScale: 2.5,
-              panEnabled: true,
-              scaleEnabled: true,
-              child: _buildBoard(context),
-            ),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              if (!_hasInitializedViewport) {
+                _hasInitializedViewport = true;
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (!mounted) return;
+                  final widthScale = constraints.maxWidth / _canvasSize.width;
+                  final heightScale = constraints.maxHeight / _canvasSize.height;
+                  _setZoom((widthScale < heightScale ? widthScale : heightScale)
+                      .clamp(.35, 1.0));
+                });
+              }
+              return Container(
+                clipBehavior: Clip.hardEdge,
+                decoration: BoxDecoration(
+                  border: Border.all(color: Theme.of(context).dividerColor),
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: InteractiveViewer(
+                  transformationController: _viewportController,
+                  constrained: false,
+                  boundaryMargin: const EdgeInsets.all(320),
+                  minScale: .35,
+                  maxScale: 2.5,
+                  panEnabled: true,
+                  scaleEnabled: true,
+                  child: _buildBoard(context),
+                ),
+              );
+            },
           ),
         ),
         const SizedBox(height: 6),
@@ -351,7 +366,8 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
   }
 
   Widget _buildCatalogPanel() {
-    return AgentBlueprintCapabilityCatalog(
+    return SingleChildScrollView(
+      child: AgentBlueprintCapabilityCatalog(
       toolCatalog: widget.toolCatalog,
       skillCatalog: widget.skillCatalog,
       configuredTools: _nodes
@@ -364,11 +380,13 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
       onRemoveTool: widget.onRemoveTool,
       onAddSkill: widget.onAddSkill,
       onRemoveSkill: widget.onRemoveSkill,
+      ),
     );
   }
 
   Widget _buildInspectorPanel() {
-    return AgentBlueprintInspector(
+    return SingleChildScrollView(
+      child: AgentBlueprintInspector(
       node: _selected,
       onMove: _moveSelected,
       onUpdateTool: widget.onUpdateTool,
@@ -379,6 +397,7 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
       onUpdateGuardrails: widget.onUpdateGuardrails,
       mcpServers: widget.mcpServers,
       onUpdateMcpConfig: widget.onUpdateMcpConfig,
+      ),
     );
   }
 
