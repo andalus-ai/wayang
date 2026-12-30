@@ -224,14 +224,15 @@ final class CgroupInspectionSession implements AutoCloseable {
             Path source = library.toAbsolutePath().normalize();
             readTrustedSourceAttributes(source);
 
+            // Stage and verify the supplied bytes before consulting the cache. A digest-keyed
+            // cache hit must not let a different, symlinked, or tampered source bypass validation.
+            Path stagedLibrary = stageVerifiedLibrary(source, expectedDigest);
             NativeBindings existing = NATIVE_BINDINGS.get(expectedDigest);
             if (existing != null) {
                 Files.deleteIfExists(stagedLibrary);
                 Files.deleteIfExists(stagedLibrary.getParent());
                 return existing;
             }
-
-            Path stagedLibrary = stageVerifiedLibrary(source, expectedDigest);
             NativeBindings loaded = loadUncached(stagedLibrary);
             NATIVE_BINDINGS.put(expectedDigest, loaded);
             return loaded;
