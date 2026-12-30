@@ -93,10 +93,12 @@ void main() {
     await tester.tap(find.text('Support agent'));
     await tester.pumpAndSettle();
     final beforeKeyboardMove = tester.getTopLeft(find.text('Support agent'));
+    final zoomText = tester.widget<Text>(find.textContaining('%')).data!;
+    final zoomScale = int.parse(zoomText.replaceAll('%', '')) / 100;
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
     await tester.pumpAndSettle();
     final afterKeyboardMove = tester.getTopLeft(find.text('Support agent'));
-    expect(afterKeyboardMove.dx, beforeKeyboardMove.dx + 8);
+    expect(afterKeyboardMove.dx, closeTo(beforeKeyboardMove.dx + 8 * zoomScale, .1));
 
     await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
     await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
