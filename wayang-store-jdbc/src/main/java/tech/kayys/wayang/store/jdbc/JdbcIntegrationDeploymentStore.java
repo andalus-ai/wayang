@@ -108,6 +108,33 @@ public final class JdbcIntegrationDeploymentStore implements IntegrationDeployme
     }
 
     @Override
+    public int markUnreconciledAsUnknown(Instant processStartedAt, Instant reconciledAt, String reason) {
+        java.util.Objects.requireNonNull(processStartedAt, "processStartedAt");
+        java.util.Objects.requireNonNull(reconciledAt, "reconciledAt");
+        if (reason == null || reason.isBlank() || reason.length() > 2048) {
+            throw new IllegalArgumentException("reason must contain 1-2048 characters");
+        }
+        if (reconciledAt.isBefore(processStartedAt)) {
+            throw new IllegalArgumentException("reconciledAt must not precede processStartedAt");
+        }
+        String sql = """
+                UPDATE wayang_integration_deployment
+                SET state = 'UNKNOWN', revision = revision + 1, updated_ms = ?, failure_reason = ?
+                WHERE state IN ('RESERVED', 'DEPLOYING', 'ACTIVE', 'STOPPING')
+                  AND updated_ms < ?
+                """;
+        try (Connection connection = dataSource.getConnection();
+                PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, reconciledAt.toEpochMilli());
+            statement.setString(2, reason);
+            statement.setLong(3, processStartedAt.toEpochMilli());
+            return statement.executeUpdate();
+        } catch (SQLException e) {
+            throw failure("reconcile startup state", e);
+        }
+    }
+
+    @Override
     public IntegrationDeploymentRecord transition(String tenantId, String deploymentId, long expectedRevision,
             IntegrationDeploymentState nextState, String runtimeDeploymentId, String failureReason, Instant updatedAt) {
         java.util.Objects.requireNonNull(nextState, "nextState");
@@ -236,7 +263,9 @@ public final class JdbcIntegrationDeploymentStore implements IntegrationDeployme
         return switch (from) {
             case RESERVED -> to == IntegrationDeploymentState.DEPLOYING
                     || to == IntegrationDeploymentState.FAILED || to == IntegrationDeploymentState.UNKNOWN;
-            case DEPLOYING -> to == IntegrationDeploymentState.ACTIVE
+            // Persisting a runtime ID is a revisioned checkpoint, not a lifecycle advance.
+            case DEPLOYING -> to == IntegrationDeploymentState.DEPLOYING
+                    || to == IntegrationDeploymentState.ACTIVE
                     || to == IntegrationDeploymentState.FAILED || to == IntegrationDeploymentState.UNKNOWN;
             case ACTIVE -> to == IntegrationDeploymentState.STOPPING || to == IntegrationDeploymentState.UNKNOWN;
             case STOPPING -> to == IntegrationDeploymentState.STOPPED

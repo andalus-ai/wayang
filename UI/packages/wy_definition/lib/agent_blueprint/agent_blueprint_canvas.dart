@@ -13,6 +13,7 @@ import 'agent_blueprint_tool_inspector.dart';
 import 'agent_blueprint_rag_search_inspector.dart';
 import 'agent_blueprint_mcp_inspector.dart';
 import 'agent_blueprint_model.dart';
+import 'agent_blueprint_node_style.dart';
 
 /// Spatial, non-semantic overview of the currently configured agent.
 ///
@@ -66,15 +67,23 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
     final tools = _nodes.where((node) => node.kind == AgentBlueprintNodeKind.tool).length;
     final skills = _nodes.where((node) => node.kind == AgentBlueprintNodeKind.skill).length;
     final runtimeTop = 390 + (tools > skills ? tools : skills) * 108.0;
-    return runtimeTop + 260 > 620 ? runtimeTop + 260 : 620;
+    final baseline = runtimeTop + 260 > 620 ? runtimeTop + 260 : 620;
+    var positionedBottom = 0.0;
+    for (final position in _positions.values) {
+      final bottom = position.dy + _nodeSize.height + 32;
+      if (bottom > positionedBottom) positionedBottom = bottom;
+    }
+    return positionedBottom > baseline ? positionedBottom : baseline;
   }
 
   Size get _canvasSize => Size(_canvasWidth, _canvasHeight);
   late List<AgentBlueprintNode> _nodes;
   final Map<String, Offset> _positions = {};
   String? _selectedId;
+  String? _focusedNodeId;
   final TransformationController _viewportController =
       TransformationController();
+  final GlobalKey _canvasViewportKey = GlobalKey();
   double _zoom = 1;
   bool _hasInitializedViewport = false;
   final List<Map<String, Offset>> _undoLayouts = [];
@@ -129,25 +138,68 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
     }
   }
 
+  String _layoutFingerprint(AgentBlueprintNode node) => switch (node.kind) {
+        AgentBlueprintNodeKind.tool => 'tool:${node.title}',
+        AgentBlueprintNodeKind.skill => 'skill:${node.title}',
+        _ => node.kind.name,
+      };
+
   void _onDocumentChanged() {
     final selectedBefore = _selected;
-    final selectedIndex = selectedBefore?.sourceIndex;
-    final selectedKind = selectedBefore?.kind;
+    final previousNodes = _nodes;
+    final previousPositions = Map<String, Offset>.from(_positions);
     final next = _readNodes();
-    final oldIds = _nodes.map((node) => node.id).join('|');
+    final oldIds = previousNodes.map((node) => node.id).join('|');
     final nextIds = next.map((node) => node.id).join('|');
     if (!mounted) return;
+
     setState(() {
       _nodes = next;
       if (oldIds != nextIds) {
-        _positions.clear();
-        _seedPositions();
+        final retained = <String, Offset>{};
+        final consumedOldIds = <String>{};
+
+        // Preserve exact identities first, then remap index-based tool/skill
+        // identities when an earlier item was removed from the source list.
+        for (final node in next) {
+          final position = previousPositions[node.id];
+          if (position != null) {
+            retained[node.id] = position;
+            consumedOldIds.add(node.id);
+          }
+        }
+
+        final oldByFingerprint = <String, List<AgentBlueprintNode>>{};
+        for (final oldNode in previousNodes) {
+          if (consumedOldIds.contains(oldNode.id) ||
+              !previousPositions.containsKey(oldNode.id)) {
+            continue;
+          }
+          oldByFingerprint
+              .putIfAbsent(_layoutFingerprint(oldNode), () => [])
+              .add(oldNode);
+        }
+
+        for (final node in next) {
+          if (retained.containsKey(node.id)) continue;
+          final candidates = oldByFingerprint[_layoutFingerprint(node)];
+          if (candidates == null || candidates.isEmpty) continue;
+          final previous = candidates.removeAt(0);
+          retained[node.id] = previousPositions[previous.id]!;
+        }
+
+        _positions
+          ..clear()
+          ..addAll(retained);
         _undoLayouts.clear();
         _redoLayouts.clear();
       }
-      if (selectedIndex != null && selectedKind != null) {
-        final replacement = next.where((node) =>
-            node.kind == selectedKind && node.sourceIndex == selectedIndex);
+
+      _seedPositions();
+      if (selectedBefore != null) {
+        final replacement = next.where(
+          (node) => _layoutFingerprint(node) == _layoutFingerprint(selectedBefore),
+        );
         _selectedId = replacement.isEmpty ? null : replacement.first.id;
       } else if (!_nodes.any((node) => node.id == _selectedId)) {
         _selectedId = null;
@@ -163,7 +215,7 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
     final trustTop = 390 + (toolCount > skillCount ? toolCount : skillCount) * 108.0;
 
     for (final node in _nodes) {
-      final position = switch (node.kind) {
+      final preferred = switch (node.kind) {
         AgentBlueprintNodeKind.agent => const Offset(365, 32),
         AgentBlueprintNodeKind.model => const Offset(40, 180),
         AgentBlueprintNodeKind.tool => Offset(680, 170 + toolIndex++ * 108.0),
@@ -171,8 +223,36 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
         AgentBlueprintNodeKind.guardrails => Offset(680, trustTop + 8),
         AgentBlueprintNodeKind.runtime => Offset(680, trustTop + 116),
       };
-      _positions.putIfAbsent(node.id, () => position);
+      _positions.putIfAbsent(node.id, () => _findAvailablePosition(preferred));
     }
+  }
+
+  Offset _findAvailablePosition(Offset preferred) {
+    var candidate = preferred;
+    const step = _nodeSize.height + 16.0;
+    while (_overlapsExistingNode(candidate)) {
+      candidate = Offset(preferred.dx, candidate.dy + step);
+    }
+    return candidate;
+  }
+
+  bool _overlapsExistingNode(Offset candidate) {
+    final proposed = Rect.fromLTWH(
+      candidate.dx,
+      candidate.dy,
+      _nodeSize.width,
+      _nodeSize.height,
+    ).inflate(8);
+    for (final position in _positions.values) {
+      final occupied = Rect.fromLTWH(
+        position.dx,
+        position.dy,
+        _nodeSize.width,
+        _nodeSize.height,
+      ).inflate(8);
+      if (proposed.overlaps(occupied)) return true;
+    }
+    return false;
   }
 
   AgentBlueprintNode? get _selected {
@@ -262,14 +342,6 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
     return '$needsSetup block${needsSetup == 1 ? '' : 's'} ${needsSetup == 1 ? 'needs' : 'need'} setup · authoring hint only.';
   }
 
-  Color _statusColor(AgentBlueprintNodeStatus status, BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return switch (status) {
-      AgentBlueprintNodeStatus.configured => colors.primary,
-      AgentBlueprintNodeStatus.needsConfiguration => colors.error,
-      AgentBlueprintNodeStatus.optional => colors.onSurfaceVariant,
-    };
-  }
 
   Widget _buildWorkspaceHeader(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
@@ -289,6 +361,11 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
               ),
             ],
           ),
+        ),
+        IconButton(
+          tooltip: 'Find block',
+          onPressed: _showNodeNavigator,
+          icon: const Icon(Icons.search),
         ),
         IconButton(
           tooltip: 'Zoom out',
@@ -389,6 +466,7 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
                   });
                 }
                 return Container(
+                  key: _canvasViewportKey,
                   clipBehavior: Clip.hardEdge,
                   decoration: BoxDecoration(
                     border: Border.all(color: Theme.of(context).dividerColor),
@@ -457,38 +535,80 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
 
   Widget _buildBoard(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    return Container(
-      width: _canvasSize.width,
-      height: _canvasSize.height,
-      clipBehavior: Clip.hardEdge,
-      decoration: BoxDecoration(
-        color: colors.surfaceContainerLowest,
-        border: Border.all(color: Theme.of(context).dividerColor),
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Stack(
-        children: [
-          const Positioned.fill(child: CustomPaint(painter: _BlueprintGridPainter())),
-          for (final zone in AgentBlueprintZone.values)
-            _zone(zone, context),
-          for (final node in _nodes) _node(node, context),
-          if (_nodes.isEmpty)
-            const Positioned.fill(
-              child: Center(child: Text('The current draft is not a valid agent JSON object. Switch to Pro to inspect and repair it.')),
+    return DragTarget<AgentBlueprintCatalogDragData>(
+      key: const ValueKey('agent-blueprint-canvas-drop-target'),
+      onWillAcceptWithDetails: (_) => true,
+      onAcceptWithDetails: (details) => _addCatalogCapability(details.data),
+      builder: (context, candidates, rejected) {
+        final accepting = candidates.isNotEmpty;
+        return AnimatedContainer(
+          duration: const Duration(milliseconds: 120),
+          width: _canvasSize.width,
+          height: _canvasSize.height,
+          decoration: BoxDecoration(
+            color: colors.surfaceContainerLowest,
+            border: Border.all(
+              color: accepting ? colors.primary : Theme.of(context).dividerColor,
+              width: accepting ? 2 : 1,
             ),
-          if (_nodes.length == 1)
-            const Positioned(
-              left: 24,
-              right: 24,
-              bottom: 18,
-              child: Text(
-                'Use the capability catalog below to add tools and published skills.',
-                textAlign: TextAlign.center,
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(16),
+            child: Stack(
+              children: [
+              Positioned.fill(
+                child: CustomPaint(
+                  painter: _BlueprintGridPainter(
+                    color: colors.outlineVariant.withValues(alpha: .28),
+                  ),
+                ),
               ),
+              for (final zone in AgentBlueprintZone.values) _zone(zone, context),
+              for (final node in _nodes) _node(node, context),
+              if (_nodes.isEmpty)
+                const Positioned.fill(
+                  child: Center(child: Text('The current draft is not a valid agent JSON object. Switch to Pro to inspect and repair it.')),
+                ),
+              if (_nodes.length == 1)
+                const Positioned(
+                  left: 24,
+                  right: 24,
+                  bottom: 18,
+                  child: Text(
+                    'Use the capability catalog below to add tools and published skills.',
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+              if (accepting)
+                Positioned(
+                  top: 16,
+                  right: 16,
+                  child: IgnorePointer(
+                    child: Chip(
+                      avatar: const Icon(Icons.add_circle_outline, size: 18),
+                      label: const Text('Release to add capability'),
+                      backgroundColor: colors.primaryContainer,
+                    ),
+                  ),
+                ),
+              ],
             ),
-        ],
-      ),
+          ),
+        );
+      },
     );
+  }
+
+  void _addCatalogCapability(AgentBlueprintCatalogDragData data) {
+    switch (data.kind) {
+      case AgentBlueprintCatalogItemKind.tool:
+        widget.onAddTool(data.identifier);
+        break;
+      case AgentBlueprintCatalogItemKind.skill:
+        widget.onAddSkill(data.identifier);
+        break;
+    }
   }
 
   Widget _zone(AgentBlueprintZone zone, BuildContext context) {
@@ -524,6 +644,102 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
         ),
       ),
     );
+  }
+
+  Future<void> _showNodeNavigator() async {
+    if (_nodes.isEmpty) return;
+    final queryController = TextEditingController();
+    final selectedNode = await showDialog<AgentBlueprintNode>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) {
+          final query = queryController.text.trim().toLowerCase();
+          final matches = _nodes.where((node) {
+            if (query.isEmpty) return true;
+            return node.title.toLowerCase().contains(query) ||
+                node.description.toLowerCase().contains(query) ||
+                node.kind.name.toLowerCase().contains(query) ||
+                node.statusLabel.toLowerCase().contains(query);
+          }).toList(growable: false);
+          return AlertDialog(
+            title: const Text('Find a block'),
+            content: SizedBox(
+              width: 440,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(
+                    controller: queryController,
+                    autofocus: true,
+                    decoration: const InputDecoration(
+                      prefixIcon: Icon(Icons.search),
+                      hintText: 'Search name, description, type or status',
+                      border: OutlineInputBorder(),
+                    ),
+                    onChanged: (_) => setDialogState(() {}),
+                  ),
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    height: 320,
+                    child: matches.isEmpty
+                        ? const Center(child: Text('No matching blocks'))
+                        : ListView.separated(
+                            itemCount: matches.length,
+                            separatorBuilder: (_, __) => const Divider(height: 1),
+                            itemBuilder: (context, index) {
+                              final node = matches[index];
+                              return ListTile(
+                                leading: Icon(_iconFor(node.kind)),
+                                title: Text(node.title),
+                                subtitle: Text('${node.kind.name} · ${node.statusLabel}'),
+                                onTap: () => Navigator.of(dialogContext).pop(node),
+                              );
+                            },
+                          ),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(),
+                child: const Text('Close'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+    queryController.dispose();
+    if (!mounted || selectedNode == null) return;
+    _selectAndCenterNode(selectedNode.id);
+  }
+
+  void _selectAndCenterNode(String id) {
+    AgentBlueprintNode? node;
+    for (final candidate in _nodes) {
+      if (candidate.id == id) {
+        node = candidate;
+        break;
+      }
+    }
+    if (node == null) return;
+    setState(() => _selectedId = id);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final renderObject = _canvasViewportKey.currentContext?.findRenderObject();
+      if (renderObject is! RenderBox || !renderObject.hasSize) return;
+      final scale = _viewportController.value.getMaxScaleOnAxis();
+      final position = _positions[id] ?? const Offset(365, 32);
+      final center = position + Offset(_nodeSize.width / 2, _nodeSize.height / 2);
+      final translation = Offset(
+        renderObject.size.width / 2 - center.dx * scale,
+        renderObject.size.height / 2 - center.dy * scale,
+      );
+      _viewportController.value = Matrix4.identity()
+        ..translate(translation.dx, translation.dy)
+        ..scale(scale);
+    });
   }
 
   void _recordLayoutUndo() {
@@ -624,6 +840,13 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
   Widget _node(AgentBlueprintNode node, BuildContext context) {
     final position = _positions[node.id] ?? const Offset(365, 32);
     final selected = node.id == _selectedId;
+    final focused = node.id == _focusedNodeId;
+    final colors = Theme.of(context).colorScheme;
+    final accent = AgentBlueprintNodeStyle.accentFor(node.kind, colors);
+    final family = node.isDelegation
+        ? 'Delegation'
+        : AgentBlueprintNodeStyle.familyLabel(node.kind);
+    final statusColor = AgentBlueprintNodeStyle.statusColor(node.status, colors);
     return Positioned(
       left: position.dx,
       top: position.dy,
@@ -634,13 +857,17 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
         focusable: true,
         selected: selected,
         label:
-            '${node.title}. ${node.description}. ${node.statusLabel}. Use arrow keys to move; hold Shift to move farther. Layout only.',
+            '$family capability. ${node.title}. ${node.description}. ${node.statusLabel}. Use arrow keys to move; hold Shift to move farther. Layout only.',
         child: Focus(
-          skipTraversal: true,
+          skipTraversal: false,
           onFocusChange: (hasFocus) {
-            if (hasFocus && mounted && _selectedId != node.id) {
-              setState(() => _selectedId = node.id);
-            }
+            if (!mounted) return;
+            setState(() {
+              _focusedNodeId = hasFocus
+                  ? node.id
+                  : (_focusedNodeId == node.id ? null : _focusedNodeId);
+              if (hasFocus) _selectedId = node.id;
+            });
           },
           onKeyEvent: (focusNode, event) =>
               _handleNodeKeyEvent(node, focusNode, event),
@@ -671,20 +898,51 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
                   margin: EdgeInsets.zero,
                   elevation: selected ? 4 : 1,
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(
+                      AgentBlueprintNodeStyle.cornerRadius(node.kind),
+                    ),
                     side: BorderSide(
-                      color: selected
-                          ? Theme.of(context).colorScheme.primary
-                          : Theme.of(context).dividerColor,
-                      width: selected ? 2 : 1,
+                      color: focused
+                          ? colors.primary
+                          : selected ? colors.primary : colors.outlineVariant,
+                      width: focused ? 3 : selected ? 2 : 1,
                     ),
                   ),
                   child: Padding(
-                    padding: const EdgeInsets.all(10),
+                    padding: const EdgeInsets.all(8),
                     child: Row(
                       children: [
-                        Icon(_iconFor(node.kind), size: 20),
-                        const SizedBox(width: 8),
+                        Tooltip(
+                          message: '$family capability',
+                          child: Container(
+                            width: 30,
+                            height: 30,
+                            decoration: BoxDecoration(
+                              color: accent.withValues(alpha: .12),
+                              borderRadius: BorderRadius.circular(9),
+                            ),
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(9),
+                              child: Row(
+                                children: [
+                                  Container(width: 3, color: accent),
+                                  Expanded(
+                                    child: Center(
+                                      child: Icon(
+                                        node.isDelegation
+                                            ? Icons.account_tree_outlined
+                                            : AgentBlueprintNodeStyle.iconFor(node.kind),
+                                        size: 18,
+                                        color: accent,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 7),
                         Expanded(
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
@@ -704,19 +962,61 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
                                 style: Theme.of(context).textTheme.bodySmall,
                               ),
                               const SizedBox(height: 2),
-                              Text(
-                                node.statusLabel,
-                                maxLines: 1,
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .labelSmall
-                                    ?.copyWith(
-                                      color: _statusColor(node.status, context),
-                                      fontWeight: FontWeight.w600,
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    AgentBlueprintNodeStyle.statusIcon(node.status),
+                                    size: 12,
+                                    color: statusColor,
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Flexible(
+                                    child: Text(
+                                      node.statusLabel,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .labelSmall
+                                          ?.copyWith(
+                                            color: statusColor,
+                                            fontWeight: FontWeight.w600,
+                                          ),
                                     ),
+                                  ),
+                                ],
                               ),
                             ],
                           ),
+                        ),
+                        PopupMenuButton<String>(
+                          tooltip: 'Block actions',
+                          iconSize: 18,
+                          padding: EdgeInsets.zero,
+                          onSelected: (action) {
+                            if (action == 'center' || action == 'configure') {
+                              _selectAndCenterNode(node.id);
+                            }
+                          },
+                          itemBuilder: (context) => const [
+                            PopupMenuItem(
+                              value: 'center',
+                              child: ListTile(
+                                dense: true,
+                                leading: Icon(Icons.center_focus_strong),
+                                title: Text('Center in canvas'),
+                              ),
+                            ),
+                            PopupMenuItem(
+                              value: 'configure',
+                              child: ListTile(
+                                dense: true,
+                                leading: Icon(Icons.tune),
+                                title: Text('Open configuration'),
+                              ),
+                            ),
+                          ],
                         ),
                         const Icon(Icons.drag_indicator, size: 16),
                       ],
@@ -731,23 +1031,18 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
     );
   }
 
-  IconData _iconFor(AgentBlueprintNodeKind kind) => switch (kind) {
-        AgentBlueprintNodeKind.agent => Icons.hub_outlined,
-        AgentBlueprintNodeKind.model => Icons.psychology_outlined,
-        AgentBlueprintNodeKind.tool => Icons.extension_outlined,
-        AgentBlueprintNodeKind.skill => Icons.auto_awesome_outlined,
-        AgentBlueprintNodeKind.runtime => Icons.tune_rounded,
-        AgentBlueprintNodeKind.guardrails => Icons.shield_outlined,
-      };
+
 }
 
 class _BlueprintGridPainter extends CustomPainter {
-  const _BlueprintGridPainter();
+  const _BlueprintGridPainter({required this.color});
+
+  final Color color;
 
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..color = const Color(0x18000000)
+      ..color = color
       ..strokeWidth = 1;
     const step = 24.0;
     for (var x = step; x < size.width; x += step) {
@@ -758,5 +1053,6 @@ class _BlueprintGridPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  bool shouldRepaint(covariant _BlueprintGridPainter oldDelegate) =>
+      color != oldDelegate.color;
 }

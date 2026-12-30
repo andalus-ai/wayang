@@ -1,6 +1,6 @@
 # Agent Blueprint Composition Contract
 
-**Status:** Implementation contract for the next Visual Agent Builder increment  
+**Status:** Maintained implementation contract; AB2.3.1–AB2.3.3 implemented, AB2.3.4 relationship discovery gated  
 **Scope:** Catalog-to-canvas composition and capability organization  
 **Repository:** `andalus-ai/wayang`
 
@@ -21,7 +21,7 @@ Implemented capabilities include:
 
 Important current limitations:
 
-- Catalog entries are added using an explicit add button; they are not yet dragged onto canvas drop targets.
+- Connector-tool and published-skill catalog entries support drag-to-canvas and explicit Add actions; both use the same canonical mutation callbacks.
 - Capability blocks are spatially arranged in zones, but zones are presentation groupings, not persisted domain containers.
 - There are currently no semantic relationship edges. Do not add decorative or inferred wires.
 - Model selection remains an opaque legacy identifier until a persisted provider/model selection contract is available.
@@ -152,22 +152,25 @@ The Agent Blueprint should develop a recognizable Wayang visual language rather 
 
 ### AB2.3.2 — Zone and layout ergonomics
 
-- Improve zone framing, empty guidance and adaptive layout.
-- Add collision-aware placement for newly added blocks.
-- Keep manual positions and movement behavior.
-- Test many tools/skills, long labels, zoom levels and narrow viewports.
+- Preserve positions of unchanged blocks across capability additions/removals; remap index-based tool/skill identities by stable display identity when source indices shift.
+- Place newly introduced blocks in the nearest available vertical slot in their presentation zone, with a consistent collision gap; grow the canvas when required.
+- Keep manual positions and movement behavior; structure changes clear stale undo/redo snapshots but do not reset surviving positions.
+- Test that additions preserve moved blocks and avoid overlap, plus removal/reindexing, many tools/skills, long labels, zoom levels and narrow viewports.
 
-### AB2.3.3 — Relationship contract discovery
+### AB2.3.3 — Visual grammar and accessibility
 
-- Inventory actual Andalus agent-definition contracts and runtime semantics.
-- Only implement a relationship after the runtime and schema owners confirm its meaning.
-- If no supported relation exists, retain a deliberately edge-free capability map.
+- Define a recognizable Wayang visual grammar for identity, reasoning, actions, skills, runtime and trust capability families.
+- Use semantic theme roles for family accents, surfaces, borders, status and focus; adapt to light and dark themes.
+- Keep authoring hints distinct from validation failures and never infer live runtime readiness from local configuration.
+- Provide visible keyboard focus, family-aware accessible labels and text-plus-icon status presentation.
+- Test family identity, theme adaptation, focus/semantics and responsive rendering.
 
-### AB2.3.4 — Design-system polish
+### AB2.3.4 — Relationship contract discovery
 
-- Define capability family tokens, node variants, status presentation and focus states.
-- Add golden tests for representative light/dark themes and responsive sizes.
-- Validate accessibility with semantics tests and keyboard-only journeys.
+- See [Agent Blueprint Relationship Contract Discovery](agent-blueprint-relationship-discovery.md) for the source-backed inventory.
+- The existing `type: agent` / `config.agent` sub-agent binding is a tool contract, not a generic canvas edge.
+- Do not add semantic edges until canonical schema, runtime interpretation, validation, ownership and round-trip evidence satisfy the admission gate.
+- If no supported generic relation exists, retain a deliberately edge-free capability map.
 
 ## 9. Acceptance criteria
 
@@ -194,3 +197,8 @@ Before implementation:
 - Run focused package tests, analyzer and relevant Studio tests.
 - Inspect the full diff for unrelated deletions and verify existing Basic/Pro behavior remains intact.
 - Report exact commands and results. Do not describe queued or unrun checks as passing.
+
+
+## 11. Relationship discovery authority
+
+The detailed source-backed inventory, sub-agent constraints and relationship visualization admission gate live in [Agent Blueprint Relationship Contract Discovery](agent-blueprint-relationship-discovery.md). That document is authoritative for AB2.3.4; this composition contract remains authoritative for canvas interactions, layout and mutation safety.

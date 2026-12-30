@@ -31,6 +31,7 @@ Required invariants:
 - Invalid drops and rejected mutations must not partially modify the draft; preserve duplicate checks and unknown fields.
 - Zone membership, proximity and spatial arrangement are presentation-only and must never imply execution order.
 - Do not add semantic edges or relationship fields without a documented canonical schema, runtime interpretation, validation rules and round-trip tests.
+- For the source-backed relationship inventory and admission gate, read [Agent Blueprint Relationship Contract Discovery](../../UI/design-system/docs/agent-blueprint-relationship-discovery.md). The existing sub-agent binding is a tool entry (`type: agent`, `config.agent`), not a generic canvas edge; do not duplicate the sub-agent runtime contract.
 - Catalog metadata is not proof of plugin installation, connection, credentials, authorization or runtime readiness.
 - Keep canvas layout, viewport, selection and undo history separate from runtime definition data unless an independently reviewed persistence contract is introduced.
 - Keep the canvas decomposed into focused components; do not grow a god file. Test pointer, keyboard, screen-reader, responsive and data-preservation paths.
@@ -200,3 +201,30 @@ Before changing Studio mode composition, cross-mode capability reuse, or mode-co
 - Bound inspection wall time, stdout and stderr independently. Drain both streams concurrently, retain only bounded stdout, discard stderr content, and terminate the process tree on timeout or unsafe stream behavior.
 - Treat inspect output as untrusted bytes. Do not deserialize it into `RuntimeObservation` or `IsolationAttestation` until a strict parser rejects duplicate/unknown or malformed security-relevant fields and independent cgroup/LSM/credential/quota inspectors establish effective controls.
 - The inspection client is not a launcher and does not authorize provider execution. Keep the execution gate closed until parser, effective-state inspectors, lease/mount integration, session lifecycle and real-container adversarial tests are complete.
+
+
+## Agent Blueprint visual grammar
+
+- Keep capability-family presentation in the focused
+  `agent_blueprint_node_style.dart` helper; do not grow the canvas widget
+  with another switch tree.
+- Use theme-derived color roles, family silhouettes and icons for Identity,
+  Reasoning, Action, Skill, Runtime and Trust blocks. Light and dark themes
+  must adapt without hard-coded canvas colors.
+- Keep status text and icon together. “Needs setup” is an authoring hint,
+  not a validation failure; do not use error styling unless a real validation
+  result says so.
+- Provide a visible focus outline and include the capability family in
+  accessibility labels. Keep keyboard traversal enabled for canvas blocks.
+- Keep the grid, zones, accents and shapes presentation-only. Never add
+  decorative edges or imply execution order, installation, authorization,
+  connectivity or runtime health.
+
+## Agent Blueprint layout invariants
+
+- Canvas coordinates, selection, viewport and layout history are presentation state, never agent execution semantics.
+- Adding/removing capabilities must not reset positions for surviving blocks. When source-index-based tool/skill IDs shift, preserve positions through a stable kind/name match where unambiguous.
+- Place newly introduced blocks in a non-overlapping slot; expand the presentation canvas when needed rather than clipping or silently overlapping a node.
+- Clear stale layout undo/redo snapshots after the underlying block set changes; do not replay snapshots containing removed node IDs.
+- Do not change the canonical agent document from layout code. Keep the existing mutation callbacks authoritative.
+- Add widget tests for preserved manual positions and non-overlapping placement. Keep layout helpers small and separate from document mutation code.

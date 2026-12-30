@@ -300,3 +300,22 @@ Preserve the audited boundaries:
 - Keep the staged native library alive for as long as its FFM SymbolLookup/downcall handles are live. Do not delete or replace it while the JVM may still execute native code from it.
 - Digest matching establishes byte integrity relative to the supplied digest, not publisher identity. Require signed release metadata/provenance, SBOM review, pinned reproducible builds, and architecture/libc compatibility verification before production distribution.
 - Keep the FFM bridge experimental and provider execution disabled until the native artifact pipeline, Linux adversarial tests, and complete runtime isolation evidence are independently verified.
+
+## Linux FFM native artifact build boundary
+
+- Build the experimental cgroup FFM shim only through `.github/workflows/generator-native-artifact.yml` on native x86_64 and aarch64 Linux runners; keep the architecture and build metadata attached to each artifact.
+- Treat CI SHA-256 files as integrity metadata, not publisher authentication. Never derive the runtime loader's trusted expected digest from an artifact downloaded from the same untrusted channel.
+- Do not treat a CI artifact as a supported release asset. Runtime distribution requires independently trusted release metadata and explicit architecture/libc compatibility validation.
+- The current hosted-runner build is repeatable qualification, not reproducible-build evidence: exact toolchain package revisions, immutable runner image, independent rebuild comparison, SBOM, signature and provenance verification remain required.
+- Keep provider execution disabled until the complete isolation, enforcement, lifecycle and independently verified attestation requirements are met.
+
+
+## Linux FFM native artifact build boundary
+
+- Build the experimental cgroup FFM shim only through `.github/workflows/generator-native-artifact.yml` on native x86_64 and aarch64 Linux runners; keep architecture and build metadata attached to every artifact.
+- The first workflow execution passed on both architectures. This is compile/ELF/checksum/upload evidence only; it does not prove FFM loading, syscall behavior, isolation or production libc compatibility.
+- The workflow must compare two clean builds per architecture byte-for-byte, verify the ELF machine, reject RPATH/RUNPATH and executable GNU_STACK, require the reviewed exported FFM symbols, and run dynamic relocation checks. A successful same-runner-family comparison is repeatability evidence, not proof from an independently administered build system.
+- Treat CI SHA-256 files as integrity metadata, not publisher authentication. Never derive the runtime loader's trusted expected digest from an artifact downloaded from the same untrusted channel.
+- Do not treat a CI artifact as a supported release asset. Runtime distribution requires independently trusted signed release metadata, SBOM validation and explicit architecture/libc compatibility validation.
+- The hosted-runner toolchain remains mutable until the complete compiler, linker, libc and build image inputs are pinned by immutable identifiers.
+- Keep provider execution disabled until the complete isolation, enforcement, lifecycle and independently verified attestation requirements are met.

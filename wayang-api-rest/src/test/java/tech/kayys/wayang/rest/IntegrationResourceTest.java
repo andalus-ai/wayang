@@ -17,6 +17,7 @@ import tech.kayys.wayang.api.ApiException;
 import tech.kayys.wayang.api.Permission;
 import tech.kayys.wayang.api.Principal;
 import tech.kayys.wayang.api.Role;
+import tech.kayys.wayang.api.integration.IntegrationDeploymentStore;
 import tech.kayys.wayang.integration.ir.IntegrationDefinition;
 import tech.kayys.wayang.integration.spi.runtime.DeploymentReceipt;
 import tech.kayys.wayang.integration.spi.runtime.DeploymentStatus;
@@ -43,6 +44,33 @@ class IntegrationResourceTest {
         assertEquals("1.0", runtime.artifact.version());
         assertEquals(64, runtime.artifact.definitionDigest().length());
         assertTrue(runtime.artifact.canonicalDefinitionJson().startsWith("{\"schemaVersion\":1"));
+    }
+
+
+    @Test
+    void acceptedRuntimeDeploymentReturnsAcceptedResponse() {
+        var runtime = new RecordingRuntime(DeploymentStatus.DEPLOYING);
+        var resource = resource(new Principal("trusted-tenant", "publisher", Set.of(),
+                Set.of(Permission.INTEGRATION_DEPLOY)), runtime);
+
+        Response response = resource.deploy(definition());
+
+        assertEquals(Response.Status.ACCEPTED.getStatusCode(), response.getStatus());
+        assertSame(runtime.receipt, response.getEntity());
+        assertEquals(1, runtime.deployCalls);
+    }
+
+    @Test
+    void runtimeReportedFailureReturnsBadGatewayResponse() {
+        var runtime = new RecordingRuntime(DeploymentStatus.FAILED);
+        var resource = resource(new Principal("trusted-tenant", "publisher", Set.of(),
+                Set.of(Permission.INTEGRATION_DEPLOY)), runtime);
+
+        Response response = resource.deploy(definition());
+
+        assertEquals(Response.Status.BAD_GATEWAY.getStatusCode(), response.getStatus());
+        assertSame(runtime.receipt, response.getEntity());
+        assertEquals(1, runtime.deployCalls);
     }
 
     @Test
@@ -99,6 +127,8 @@ class IntegrationResourceTest {
                 return runtime;
             }
         };
+        resource.deploymentStore = new IntegrationDeploymentStore.InMemory();
+        resource.runtimeProviderId = "test-provider";
 
         ApiException failure = assertThrows(ApiException.class, () -> resource.deploy(definition()));
 
@@ -125,13 +155,23 @@ class IntegrationResourceTest {
                 return runtime;
             }
         };
+        resource.deploymentStore = new IntegrationDeploymentStore.InMemory();
+        resource.runtimeProviderId = "test-provider";
         return resource;
     }
 
     private static final class RecordingRuntime implements IntegrationRuntime {
-        private final DeploymentReceipt receipt = new DeploymentReceipt(
-                "deployment-1", "orders", "1.0", DeploymentStatus.ACTIVE, Instant.parse("2026-12-27T00:00:00Z"));
+        private final DeploymentReceipt receipt;
         private int deployCalls;
+
+        private RecordingRuntime() {
+            this(DeploymentStatus.ACTIVE);
+        }
+
+        private RecordingRuntime(DeploymentStatus status) {
+            this.receipt = new DeploymentReceipt(
+                    "deployment-1", "orders", "1.0", status, Instant.parse("2026-12-27T00:00:00Z"));
+        }
         private IntegrationArtifact artifact;
 
         @Override

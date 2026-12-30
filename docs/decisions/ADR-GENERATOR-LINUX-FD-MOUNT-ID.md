@@ -121,3 +121,22 @@ This decision authorizes only a prototype. It does not authorize production enab
 - Focused tests cover digest mismatch and symbolic-link rejection, and existing FFM session tests now pass the expected digest explicitly.
 - The digest is only meaningful when obtained from an independent trusted channel. A caller that computes the expected digest from an untrusted downloaded library has not authenticated its publisher.
 - Release signatures, provenance attestations, SBOM verification, architecture/libc compatibility checks, reproducible pinned CI builds, and a supported native artifact publication pipeline remain open. Provider execution remains disabled. Maven/native tests and GitHub Actions have not been run for this increment; no pass is claimed.
+
+## Native artifact build qualification
+
+The `generator-native-artifact` GitHub Actions workflow compiles the bounded Linux C shim independently on native `ubuntu-24.04` x86_64 and `ubuntu-24.04-arm` aarch64 runners. It currently qualifies the compiler major version (GCC 13), compiles with warnings-as-errors, position-independent code, fortified libc calls, RELRO/NOW and no undefined symbols, rejects embedded RPATH/RUNPATH, and uploads the shared object with a SHA-256 checksum and build metadata. The artifact is architecture-specific and short-lived (14-day CI artifact), not a supported public release asset.
+
+This is a repeatable CI build qualification, **not yet a reproducible-build or signed-provenance claim**: GitHub-hosted runner images and package repositories are mutable, exact compiler package revisions are not locked, and no independent rebuild comparison, SBOM, signature, or provenance verification is implemented. The checksum generated beside the binary detects accidental corruption only; it is not an independent trust root. The runtime loader must continue to receive its expected digest from separately trusted operator/release configuration. Do not wire CI artifact download directly into runtime loading.
+
+Before production distribution, pin the complete toolchain/container by immutable digest, record exact compiler/linker/libc package revisions, compare independent rebuilds, generate and validate an SBOM, attest the build, sign release metadata, and publish an explicit supported architecture/libc matrix.
+
+
+## Native artifact build qualification
+
+The `generator-native-artifact` workflow's first execution passed on both native hosted runners. Commit `49aecb7fb6d36c9f3b7438b093fe36f577a8cd35` produced x86_64 job `163288222708` / artifact `18243930790` and aarch64 job `163288223678` / artifact `18243617788`. The ELF machine fields were x86-64 and AArch64 respectively. Both builds passed the compiler gate, compilation, RPATH/RUNPATH check, checksum generation/verification and artifact upload.
+
+The workflow has since been strengthened to run two clean builds per architecture, require the expected ELF machine, reject executable GNU_STACK, require all three FFM entry points, perform dynamic relocation checks with `ldd -r`, capture exact compiler/linker/libc version strings, and compare the two binaries byte-for-byte. Until this revised workflow passes, the first successful builds must not be described as reproducible.
+
+The repository-wide CI on that same commit was not green, but its failures were outside this native build job: the Studio BPMN plugin test suite reported 45 failures; Java/Core compilation failed at `PinnedSocketConnectorTest.java:93`; Andalus dependency bootstrap failed during schema-contract publication. These failures remain separately tracked and are not masked by the successful native jobs.
+
+This remains CI build qualification, not publisher authentication, a supported public release asset, runtime FFM/syscall verification, or proof of isolation. The checksum generated beside the binary is not an independent trust root. The runtime loader must continue to receive its expected digest from separately trusted operator/release configuration. Do not wire CI artifact download directly into runtime loading.

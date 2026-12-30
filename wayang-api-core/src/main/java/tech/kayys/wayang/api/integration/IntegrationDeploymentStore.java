@@ -20,6 +20,9 @@ public interface IntegrationDeploymentStore {
     /** Lookup is always tenant-scoped; an ID belonging to another tenant is indistinguishable from missing. */
     Optional<IntegrationDeploymentRecord> findByDeploymentId(String tenantId, String deploymentId);
 
+    /** Atomically invalidates process-bound records last updated before process startup. */
+    int markUnreconciledAsUnknown(Instant processStartedAt, Instant reconciledAt, String reason);
+
     /**
      * Performs an optimistic, tenant-scoped state transition. The expected revision must match.
      * A null runtimeDeploymentId/failureReason preserves the existing value, except successful
@@ -85,6 +88,34 @@ public interface IntegrationDeploymentStore {
         }
 
         @Override
+        public synchronized int markUnreconciledAsUnknown(Instant processStartedAt, Instant reconciledAt, String reason) {
+            java.util.Objects.requireNonNull(processStartedAt, "processStartedAt");
+            java.util.Objects.requireNonNull(reconciledAt, "reconciledAt");
+            if (reason == null || reason.isBlank() || reason.length() > 2048) {
+                throw new IllegalArgumentException("reason must contain 1-2048 characters");
+            }
+            if (reconciledAt.isBefore(processStartedAt)) throw new IllegalArgumentException("reconciledAt must not precede processStartedAt");
+            int changed = 0;
+            for (var entry : new java.util.ArrayList<>(deployments.entrySet())) {
+                IntegrationDeploymentRecord current = entry.getValue();
+                boolean processBound = switch (current.state()) {
+                    case RESERVED, DEPLOYING, ACTIVE, STOPPING -> true;
+                    default -> false;
+                };
+                if (!processBound || current.updatedAt().toEpochMilli() >= processStartedAt.toEpochMilli()) continue;
+                IntegrationDeploymentRecord updated = new IntegrationDeploymentRecord(
+                        current.deploymentId(), current.tenantId(), current.integrationId(), current.integrationVersion(),
+                        current.schemaVersion(), current.definitionDigest(), current.canonicalDefinitionJson(),
+                        current.runtimeProviderId(), current.runtimeDeploymentId(), IntegrationDeploymentState.UNKNOWN,
+                        current.revision() + 1, current.createdAt(), reconciledAt, reason);
+                deployments.put(entry.getKey(), updated);
+                identities.put(new IdentityKey(current.tenantId(), current.integrationId(), current.integrationVersion()), updated);
+                changed++;
+            }
+            return changed;
+        }
+
+        @Override
         public synchronized IntegrationDeploymentRecord transition(String tenantId, String deploymentId,
                 long expectedRevision, IntegrationDeploymentState nextState, String runtimeDeploymentId,
                 String failureReason, Instant updatedAt) {
@@ -124,7 +155,10 @@ public interface IntegrationDeploymentStore {
             return switch (from) {
                 case RESERVED -> to == IntegrationDeploymentState.DEPLOYING
                         || to == IntegrationDeploymentState.FAILED || to == IntegrationDeploymentState.UNKNOWN;
-                case DEPLOYING -> to == IntegrationDeploymentState.ACTIVE
+                // A DEPLOYING -> DEPLOYING checkpoint persists the runtime deployment ID
+                // returned by an asynchronous provider without falsely marking it ACTIVE.
+                case DEPLOYING -> to == IntegrationDeploymentState.DEPLOYING
+                        || to == IntegrationDeploymentState.ACTIVE
                         || to == IntegrationDeploymentState.FAILED || to == IntegrationDeploymentState.UNKNOWN;
                 case ACTIVE -> to == IntegrationDeploymentState.STOPPING || to == IntegrationDeploymentState.UNKNOWN;
                 case STOPPING -> to == IntegrationDeploymentState.STOPPED

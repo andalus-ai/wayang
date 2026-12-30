@@ -33,6 +33,7 @@ final class CamelRouteCompiler {
     static final String DIRECT_COMPONENT = "direct";
     static final String SEND_PATTERN = "wayang.send";
     static final String CBR_PATTERN = "wayang.content-based-router";
+    static final int MAX_RETRY_ATTEMPTS = 10;
 
     private final IntegrationDefinitionValidator validator;
 
@@ -109,6 +110,19 @@ final class CamelRouteCompiler {
                 if (node.targetEndpointId() != null) {
                     targets.add(node.targetEndpointId());
                 }
+            }
+        }
+
+        // A caller retry policy around a synchronous Direct dispatch can multiply with
+        // the callee route's own retry budget. Keep retries local to the route that owns
+        // the failing processing step until a cross-route retry contract is defined.
+        for (RouteDefinition route : routes) {
+            if (route.errorPolicy().retryPolicy().maxAttempts() > 1
+                    && endpointGraph.getOrDefault(route.sourceEndpointId(), Set.of())
+                            .stream().anyMatch(claimedSourceEndpoints::contains)) {
+                throw new IllegalArgumentException(
+                        "Retry cannot be configured on a route that dispatches to another compiled Direct route; "
+                                + "configure retry on the called route instead");
             }
         }
 
@@ -210,7 +224,7 @@ final class CamelRouteCompiler {
         validateErrorPolicy(route.errorPolicy());
         String routeId = compiledRouteId(tenantId, integrationId, deploymentId, route);
         String sourceUri = endpointUri(tenantId, integrationId, deploymentId, source.endpointId());
-        return new CompiledRoute(routeId, sourceUri, targetUris, null);
+        return new CompiledRoute(routeId, sourceUri, targetUris, null, route.errorPolicy().retryPolicy());
     }
 
     private CompiledRoute compileCbrRoute(RouteDefinition route, EndpointDefinition source,
@@ -265,15 +279,18 @@ final class CamelRouteCompiler {
         String compiledRouteId = compiledRouteId(tenantId, integrationId, deploymentId, route);
         String sourceUri = endpointUri(tenantId, integrationId, deploymentId, source.endpointId());
         return new CompiledRoute(compiledRouteId, sourceUri, List.of(),
-                new CompiledChoice(branches, defaultTargetUri));
+                new CompiledChoice(branches, defaultTargetUri), route.errorPolicy().retryPolicy());
     }
 
     private void validateErrorPolicy(ErrorPolicy errorPolicy) {
         RetryPolicy retry = errorPolicy.retryPolicy();
-        if (errorPolicy.deadLetterEndpointId() != null || !errorPolicy.stopOnPermanentFailure()
-                || retry.maxAttempts() != 1 || retry.initialDelayMillis() != 0
-                || retry.maxDelayMillis() != 0 || retry.multiplier() != 1.0d || retry.useJitter()) {
-            throw new IllegalArgumentException("Retry and dead-letter policies are not yet supported; non-default policies fail closed");
+        if (retry.maxAttempts() > MAX_RETRY_ATTEMPTS
+                || errorPolicy.deadLetterEndpointId() != null || !errorPolicy.stopOnPermanentFailure()
+                || retry.initialDelayMillis() != 0 || retry.maxDelayMillis() != 0
+                || retry.multiplier() != 1.0d || retry.useJitter()) {
+            throw new IllegalArgumentException(
+                    "Only transient retries up to " + MAX_RETRY_ATTEMPTS
+                            + " total attempts, without delay, jitter, or dead-letter routing, are supported");
         }
     }
 
@@ -298,15 +315,21 @@ final class CamelRouteCompiler {
         }
     }
 
-    record CompiledRoute(String routeId, String sourceUri, List<String> targetUris, CompiledChoice choice) {
+    record CompiledRoute(String routeId, String sourceUri, List<String> targetUris,
+                         CompiledChoice choice, RetryPolicy retryPolicy) {
         CompiledRoute {
             Objects.requireNonNull(routeId, "routeId");
             Objects.requireNonNull(sourceUri, "sourceUri");
             targetUris = List.copyOf(targetUris);
+            Objects.requireNonNull(retryPolicy, "retryPolicy");
+        }
+
+        CompiledRoute(String routeId, String sourceUri, List<String> targetUris, CompiledChoice choice) {
+            this(routeId, sourceUri, targetUris, choice, new RetryPolicy(1, 0, 0, 1.0d, false));
         }
 
         CompiledRoute(String routeId, String sourceUri, List<String> targetUris) {
-            this(routeId, sourceUri, targetUris, null);
+            this(routeId, sourceUri, targetUris, null, new RetryPolicy(1, 0, 0, 1.0d, false));
         }
     }
 

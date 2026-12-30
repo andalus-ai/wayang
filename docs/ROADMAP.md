@@ -127,6 +127,7 @@ Kafka connector direction (staged; not yet implemented in the Camel adapter): th
 - [x] Add the typed Kafka endpoint declaration in Integration IR schema v4, with bounded producer/consumer settings and no workflow-supplied broker or credential fields; preserve schema v1-v3 serialization.
 - [x] Define the engine-neutral Kafka cluster-policy SPI contract: authenticated tenant context, exact topic/operation request, bounded resolved policy, and fail-closed denial semantics. Provider wiring and secret resolution remain open.
 - [x] Define the tenant-scoped Kafka SASL credential resolver and short-lived closeable credential-material contract with defensive copies and owned-buffer zeroization. Trusted provider wiring, authenticated service integration, and end-to-end secret lifecycle verification remain open.
+- [x] Add an immutable, administrator-wired Kafka credential-provider registry: workflow references can select only pre-registered provider IDs; unknown providers deny, duplicates fail startup, and provider errors propagate. Concrete secret backend adapters and authenticated service wiring remain open.
 - [ ] Complete and production-harden the initial Camel Core runtime adapter/compiler (narrow direct/send slice authored; Maven/CI verification pending).
 - [ ] Verify Camel Quarkus compatibility with Quarkus 4.0.2 before adding a Quarkus adapter.
 - [ ] Add the policy-gated Camel Kafka endpoint contract and runtime adapter; retain the existing `wayang-endpoints-kafka` extension and require parity/security tests before enabling it.
@@ -1490,17 +1491,22 @@ This is in-process lifecycle hardening only. It does not add durable deployment 
 
 ### Integration deployment persistence — API-core contract and JDBC adapter — 2026-12-30
 
-**Status: API-core contract merged; PostgreSQL JDBC adapter, schema bootstrap, and database integration tests authored in the current PR. Maven/CI and live PostgreSQL verification pending.** See [ADR-DURABLE-INTEGRATION-DEPLOYMENT-REGISTRY.md](decisions/ADR-DURABLE-INTEGRATION-DEPLOYMENT-REGISTRY.md).
+**Status: API-core contract, PostgreSQL JDBC adapter/schema, authenticated REST orchestration, production JDBC default, and conservative startup invalidation are implemented on this branch. Maven/CI and live PostgreSQL verification for this increment are pending. Provider-specific runtime status/reattachment remains open.** See [ADR-DURABLE-INTEGRATION-DEPLOYMENT-REGISTRY.md](decisions/ADR-DURABLE-INTEGRATION-DEPLOYMENT-REGISTRY.md).
 
 - The merged API-core `IntegrationDeploymentStore` contract provides atomic reservation, tenant-scoped identity/deployment lookup, and optimistic revision transitions.
 - The immutable `IntegrationDeploymentRecord` verifies the supplied SHA-256 digest against the retained canonical definition. Lifecycle states are `RESERVED`, `DEPLOYING`, `ACTIVE`, `FAILED`, `UNKNOWN`, `STOPPING`, and `STOPPED`.
 - The merged in-memory reference implementation supports deterministic single-process tests only; it is not durable and does not coordinate replicas.
 - The current JDBC increment adds `JdbcIntegrationDeploymentStore` in the existing `wayang-store-jdbc` module, with database uniqueness for tenant/integration/version and tenant/deployment ID, transaction-backed reservation, tenant-scoped reads, and optimistic lifecycle updates.
 - Added idempotent schema bootstrap registration and PostgreSQL integration tests for digest replay/conflict, tenant isolation, duplicate deployment IDs, concurrent reservation, lifecycle transitions, stale revisions, and failure/retry context.
+- The REST deployment service now reserves the tenant-scoped identity before resolving/invoking the runtime, persists runtime IDs and lifecycle outcomes, returns the persisted receipt for duplicate ACTIVE submissions, and records ambiguous runtime failures as UNKNOWN. Non-ACTIVE existing records fail closed rather than causing a blind second runtime invocation.
+- The JDBC store and in-memory reference store allow a revisioned DEPLOYING-to-DEPLOYING checkpoint so asynchronous providers can persist their runtime ID without being falsely marked ACTIVE.
+- Startup reconciliation atomically changes pre-start RESERVED/DEPLOYING/ACTIVE/STOPPING rows to UNKNOWN, increments revisions, and preserves runtime IDs. Newer rows are excluded by a strict startup timestamp cutoff; JDBC uses one conditional UPDATE to avoid read/modify/write races.
+- The REST startup observer logs invalidated rows. It never auto-redeploys and does not claim remote runtime termination or Camel route recovery; provider-specific status/reattachment remains required.
+- The REST module provides the JDBC store and initializes only the Integration deployment ledger schema when the store bean is created.
 - No JDBC, Quarkus, Camel, or SQL dependencies were added to API Core. Existing generic deployment lifecycle modules and existing source paths remain intact.
 - PostgreSQL tests are gated by `WAYANG_TEST_JDBC_URL`; no live-database pass is claimed unless that environment is configured and the test actually executes.
 
-**Next implementation sequence:** validate CI and PostgreSQL behavior; wire durable reservation and runtime completion/failure transitions into the authenticated deployment service; add startup reconciliation; only then expose tenant-scoped status/undeploy/list APIs. No restart durability or cross-replica runtime guarantees are claimed until service integration and reconciliation are complete.
+**Next implementation sequence:** validate CI and live PostgreSQL behavior; define an engine-neutral provider capability for querying/reattaching runtime deployments and resolving UNKNOWN without blind redeployment; then add tenant-scoped status/undeploy operations with authorization and concurrency tests. This conservative startup step prevents stale ACTIVE claims but does not restore runtime execution or establish cross-replica runtime coordination.
 
 
 
@@ -1520,15 +1526,21 @@ This is in-process lifecycle hardening only. It does not add durable deployment 
 
 ### Agent Builder — Agent Blueprint composition — 2026-12-30
 
-**Status: current visual editor supports spatial rearrangement and button-driven capability insertion; catalog drag-to-canvas is planned, not implemented.** See [Agent Blueprint Composition Contract](../UI/design-system/docs/agent-blueprint-composition-contract.md).
+**Status: keyboard-first editing, catalog drag-to-canvas, adaptive collision-aware layout, theme-aware visual grammar/accessibility, and relationship-contract discovery are merged. AB2.4 delegation identity and configuration clarity is the current increment.** See [Agent Blueprint Composition Contract](../UI/design-system/docs/agent-blueprint-composition-contract.md) and [Relationship Contract Discovery](../UI/design-system/docs/agent-blueprint-relationship-discovery.md).
 
-- Existing Agent Blueprint blocks project supported fields from the canonical agent definition. Existing block movement is presentation-only; catalog tools and skills are currently inserted through explicit Add actions.
-- Next increment: add drag-to-canvas for connector tools and published skills, reusing the exact existing canonical add/mutation paths. Preserve Add buttons and keyboard/screen-reader alternatives.
+- Existing Agent Blueprint blocks project supported fields from the canonical agent definition. Catalog drag-to-canvas is merged; pointer drops and explicit Add buttons share the existing add callbacks.
+- The adaptive-layout increment preserves positions for unchanged blocks across document mutations, remaps index-based tool/skill identities where possible, and finds a non-overlapping slot for newly introduced blocks. Manual positions remain presentation-only; layout history is invalidated when the underlying block set changes.
 - Zones remain organizational presentation areas. Do not interpret zone membership, proximity, or layout as execution order.
 - Do not introduce semantic edges or canvas-only relationship fields until a canonical schema, runtime interpretation, validation contract and round-trip tests exist.
 - Preserve shared-draft ownership, duplicate handling, unknown-field retention, and honest distinction between configured references and installed/connected/authorized/runtime-ready capabilities.
-- **Open prerequisite:** PR #1682 (keyboard-first canvas editing) remains open; do not report its CI as passing until the exact head checks complete successfully.
-- **Next implementation gates:** catalog drag/drop; adaptive collision-aware placement; visual grammar/accessibility polish; runtime-backed relationship discovery only where supported.
+- Keyboard-first canvas editing (PR #1682) and the composition contract (PR #1683) are merged. Their merge status does not imply that Flutter tests or analyzer checks were executed in this environment.
+- **Merged foundation:** keyboard-first editing, catalog drag/drop and adaptive collision-aware layout with position preservation across add/remove mutations.
+- PR #1721 is merged, but its CI run was not green: the Studio Flutter test job and Java/Andalus build jobs failed; Studio analysis passed. Keep this verification gap visible until those failures are triaged.
+- **Merged foundation:** theme-aware capability-family grammar, textual/icon status and keyboard focus accessibility (PR #1725).
+- **Merged gate:** source-backed relationship contract discovery (PR #1726). The existing `type: agent` / `config.agent` sub-agent tool remains a canonical tool binding, not a generic canvas edge.
+- **Current increment:** AB2.4 gives saved-agent tool bindings a distinct Delegation identity in the Blueprint, exposes the configured callee reference without exposing arbitrary config, and marks a missing callee reference as Needs setup. It reuses the existing Basic/Pro picker and tool mutation path; it does not add a new schema, registry, runtime, or semantic edge.
+- Runtime support is target-dependent. The Blueprint must not imply that a configured delegation is runnable on Andalus; the adapter integration remains blocked/unverified in the source architecture contract.
+- Keep semantic edges disabled until canonical schema, runtime interpretation, validation, ownership and round-trip evidence satisfy the admission gate.
 ### WPF-004H3F7 — digest-verified native FFM library staging — 2026-12-30
 
 **Status: source implementation and focused rejection tests authored; Maven/native execution and CI verification pending. Prototype only.** See [Linux cgroup mount-ID and FFM decision](decisions/ADR-GENERATOR-LINUX-FD-MOUNT-ID.md).
@@ -1548,3 +1560,46 @@ This is in-process lifecycle hardening only. It does not add durable deployment 
 - Added regression cases at `3fff::/20` and its upper boundary, plus a positive boundary assertion for `3fff:1000::1` immediately outside the reserved `/20`.
 - Kept the existing IPv4/IPv6 classifier, egress policy contract, and socket-pinning behavior otherwise unchanged. No connector is enabled and no network policy is relaxed.
 - The classifier remains a conservative application-layer filter, not a replacement for firewall/cloud egress controls. Review the IANA special-purpose registries as part of future address-classifier changes.
+
+
+### Governed egress — DNS rebinding and in-flight expiry tests — 2026-12-30
+
+**Status: adversarial transport regression tests and ADR/roadmap updates authored; Maven/CI verification pending.**
+
+- Added a resolver-to-transport regression test where the DNS test double would return a public address first and loopback on a subsequent lookup. The transport must use only the validated numeric socket target and the resolver invocation count must remain one.
+- Added an in-flight expiry test that advances a controllable clock during socket connect; the connector must reject the expired plan and close the socket before returning a connection.
+- Kept the tests hermetic with recording sockets. No external network calls, live DNS, production egress changes, or Camel HTTP enablement.
+- Existing resolver, transport, TLS, and HTTP codec tests remain in place; no existing tests were removed.
+### Core adapter test compilation repair — 2026-12-30
+
+**Status: malformed JSON-escaping test fixture corrected; CI verification pending.**
+
+- Corrected the Java string literals in `WayangCoreMetadataMapperTest.canonicalJsonSortsMapKeysAndEscapesStrings` so the test supplies a value containing a line feed, quote, and trailing backslash and compares the expected canonical JSON representation.
+- No production mapper behavior, public API, or existing tests were removed or changed beyond correcting the invalid fixture syntax.
+- This fixes the test-compilation failure observed in the `wayang-core-adapter` CI job on main; the full CI matrix must still complete before considering the baseline green.
+
+
+### WPF-004H4 — Linux FFM native artifact build qualification — 2026-12-30
+
+**Status: CI workflow authored; execution and artifact inspection pending. Not a production release pipeline.**
+
+- Added a dedicated GitHub Actions workflow that builds the native cgroup FFM shim on native Linux x86_64 and aarch64 runners, requiring GCC 13 and compiling with warnings-as-errors, PIC, fortified calls, RELRO/NOW and no undefined symbols.
+- The workflow rejects RPATH/RUNPATH, emits an architecture-specific shared object, SHA-256 checksum and build metadata, and uploads each architecture as a 14-day CI artifact.
+- This provides build qualification and an inspectable digest, not reproducible-build proof, publisher authentication, signed provenance, SBOM validation or a supported public release. The hosted runner image and package repositories remain mutable.
+- The runtime loader's independently trusted expected digest remains mandatory; do not automatically trust/download the CI artifact into runtime execution. Provider execution remains disabled.
+
+**Next gates:** execute both architecture jobs; inspect ELF dependencies and artifact metadata; pin immutable toolchain inputs; compare independent rebuilds; add SBOM generation/validation and signed provenance; define and test the supported libc/architecture matrix before publishing release assets.
+
+
+### WPF-004H4 — Linux FFM native artifact build qualification — 2026-12-30
+
+**Status: first x86_64 and aarch64 CI builds passed; independent clean-rebuild comparison added and pending. Not a production release pipeline.**
+
+- PR #1718 merged the dedicated workflow. On commit `49aecb7fb6d36c9f3b7438b093fe36f577a8cd35`, both native build jobs passed: x86_64 job `163288222708` and aarch64 job `163288223678`. Each produced an architecture-specific shared object, SHA-256 file and build metadata (artifact IDs `18243930790` and `18243617788` respectively).
+- The observed ELF headers matched x86-64 and AArch64. Both artifacts passed the workflow's compiler gate, warnings-as-errors build, no-RPATH/RUNPATH check, checksum generation/verification and artifact upload.
+- This proves successful compilation on those two hosted runners only. It does not establish runtime FFM loading, kernel syscall compatibility, libc support beyond the build hosts, reproducibility, publisher authentication or production isolation.
+- The same commit's repository-wide CI was not green: Studio's Flutter test job reported 290 passed / 45 failed, including unresolved symbols/import ambiguity in the BPMN plugin; Java/Core failed test compilation in `PinnedSocketConnectorTest.java:93`; Andalus dependency bootstrap failed while publishing schema contracts. These are outside this native workflow increment and remain separate baseline work.
+- Follow-up workflow adds two clean runner builds per architecture, explicit ELF machine and non-executable-stack checks, required exported-symbol checks, `ldd -r`, exact compiler/linker/libc metadata, and byte-for-byte comparison of each architecture's two outputs. This is a stronger repeatability check, not an immutable-toolchain or independently administered reproducible-build claim; execution is pending.
+- The runtime loader's independently trusted expected digest remains mandatory. CI artifacts are not trusted runtime inputs. Provider execution remains disabled.
+
+**Next gates:** execute and pass the two-build comparison for both architectures; pin immutable toolchain inputs; add SBOM generation/validation and signed provenance; test the supported libc/architecture matrix; separately verify actual FFM loading and syscall behavior before any production distribution.

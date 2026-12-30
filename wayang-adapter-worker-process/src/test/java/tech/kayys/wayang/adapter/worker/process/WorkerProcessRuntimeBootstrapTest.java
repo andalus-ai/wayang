@@ -112,12 +112,38 @@ class WorkerProcessRuntimeBootstrapTest {
                 List.of(definition), events::add);
 
         manager.close();
+        // A repeated close must be a no-op and must not duplicate lifecycle events.
+        manager.close();
 
         assertEquals(List.of(
                 RuntimeLifecycleEvent.Type.COMPONENT_READY,
                 RuntimeLifecycleEvent.Type.COMPONENT_DRAINING,
                 RuntimeLifecycleEvent.Type.COMPONENT_CLOSED),
                 events.stream().map(RuntimeLifecycleEvent::type).toList());
+        assertTrue(events.stream().allMatch(event -> COMPONENT.equals(event.componentId())));
+    }
+
+    @Test
+    void reportsUnhealthyAndRetriesCleanupWhenWorkerDoesNotAcknowledgeDrain() throws Exception {
+        var definition = new WorkerProcessExecutorDefinition(configuration("no-drain-ack"),
+                new WorkerProcessComponentBinding(COMPONENT, "1.0.0",
+                        "wayang-host", "adapter-worker", "math.solve", "1.0.0",
+                        "impl.adapter", List.of(), Set.of("safe"), Set.of()));
+        List<RuntimeLifecycleEvent> events = new ArrayList<>();
+        WorkerProcessExecutorManager manager = WorkerProcessExecutorManager.start(
+                List.of(definition), events::add);
+
+        java.io.IOException failure = assertThrows(java.io.IOException.class, manager::close);
+
+        assertTrue(manager.isClosed());
+        assertTrue(failure.getMessage().contains("did not acknowledge"));
+        List<RuntimeLifecycleEvent.Type> types = events.stream()
+                .map(RuntimeLifecycleEvent::type).toList();
+        assertEquals(List.of(
+                RuntimeLifecycleEvent.Type.COMPONENT_READY,
+                RuntimeLifecycleEvent.Type.COMPONENT_DRAINING,
+                RuntimeLifecycleEvent.Type.COMPONENT_UNHEALTHY,
+                RuntimeLifecycleEvent.Type.COMPONENT_CLOSED), types);
         assertTrue(events.stream().allMatch(event -> COMPONENT.equals(event.componentId())));
     }
 

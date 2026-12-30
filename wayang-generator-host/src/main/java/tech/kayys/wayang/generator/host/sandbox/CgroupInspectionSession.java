@@ -226,6 +226,8 @@ final class CgroupInspectionSession implements AutoCloseable {
 
             NativeBindings existing = NATIVE_BINDINGS.get(expectedDigest);
             if (existing != null) {
+                Files.deleteIfExists(stagedLibrary);
+                Files.deleteIfExists(stagedLibrary.getParent());
                 return existing;
             }
 
