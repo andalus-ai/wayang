@@ -131,7 +131,7 @@ void main() {
 
     await tester.tap(find.text('Configure'));
     await tester.pumpAndSettle();
-    expect(find.text('Select a block to inspect its configuration.'), findsOneWidget);
+    expect(find.text('Select a block'), findsOneWidget);
   });
 
 }
