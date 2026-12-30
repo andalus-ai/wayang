@@ -26,7 +26,7 @@ public final class AgentDelegationCompatibility {
             document.put("runtimePath", runtimePath);
             document.put("reason", reason);
             document.put("evidence", evidence);
-            return Map.copyOf(document);
+            return java.util.Collections.unmodifiableMap(document);
         }
 
         public String releaseNote() {
