@@ -152,7 +152,13 @@ class PinnedSocketConnectorTest {
                 addresses, expiry);
     }
 
-    private static InetAddress ip(String value) throws Exception { return InetAddress.getByName(value); }
+    private static InetAddress ip(String value) {
+        try {
+            return InetAddress.getByName(value);
+        } catch (IOException failure) {
+            throw new IllegalArgumentException("Invalid numeric IP fixture: " + value, failure);
+        }
+    }
 
     private static final class RecordingSocketFactory extends SocketFactory {
         private final List<RecordingSocket> available;
