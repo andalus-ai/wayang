@@ -57,7 +57,7 @@ class PinnedSocketConnectorTest {
         first.failConnect = true;
         var second = new RecordingSocket();
         var factory = new RecordingSocketFactory(first, second);
-        var connector = new PinnedSocketConnector(factory, SSLContext.getDefault().getSocketFactory(),
+        var connector = new PinnedSocketConnector(testPolicyProvider(), factory, SSLContext.getDefault().getSocketFactory(),
                 Clock.fixed(NOW, ZoneOffset.UTC));
         var destination = destination("http", List.of(ip("8.8.8.8"), ip("1.1.1.1")), NOW.plusSeconds(30));
 
