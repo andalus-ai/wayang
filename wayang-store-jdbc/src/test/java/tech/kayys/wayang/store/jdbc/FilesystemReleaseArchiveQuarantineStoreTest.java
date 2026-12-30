@@ -18,8 +18,9 @@ class FilesystemReleaseArchiveQuarantineStoreTest {
 
     @Test
     void quarantinesWithoutReplacingAndIsSafeToRetry() throws Exception {
-        Path active = Files.createDirectory(temporary.resolve("active"));
-        Path quarantine = Files.createDirectory(temporary.resolve("quarantine"));
+        Path root = temporary.toRealPath();
+        Path active = Files.createDirectory(root.resolve("active"));
+        Path quarantine = Files.createDirectory(root.resolve("quarantine"));
         byte[] bytes = "immutable archive".getBytes(java.nio.charset.StandardCharsets.UTF_8);
         String digest = sha256(bytes);
         Path source = active.resolve("objects").resolve("archive.zip");
@@ -38,8 +39,9 @@ class FilesystemReleaseArchiveQuarantineStoreTest {
 
     @Test
     void refusesDigestMismatchAndTraversal() throws Exception {
-        Path active = Files.createDirectory(temporary.resolve("active"));
-        Path quarantine = Files.createDirectory(temporary.resolve("quarantine"));
+        Path root = temporary.toRealPath();
+        Path active = Files.createDirectory(root.resolve("active"));
+        Path quarantine = Files.createDirectory(root.resolve("quarantine"));
         Path source = active.resolve("archive.zip");
         Files.writeString(source, "not the expected content");
         var store = new FilesystemReleaseArchiveQuarantineStore(active, quarantine);
@@ -52,8 +54,9 @@ class FilesystemReleaseArchiveQuarantineStoreTest {
 
     @Test
     void refusesSymlinkedQuarantinePrefixWithoutRemovingActiveObject() throws Exception {
-        Path active = Files.createDirectory(temporary.resolve("active"));
-        Path quarantine = Files.createDirectory(temporary.resolve("quarantine"));
+        Path root = temporary.toRealPath();
+        Path active = Files.createDirectory(root.resolve("active"));
+        Path quarantine = Files.createDirectory(root.resolve("quarantine"));
         Path outside = Files.createDirectory(temporary.resolve("outside"));
         byte[] bytes = "still active".getBytes(java.nio.charset.StandardCharsets.UTF_8);
         String digest = sha256(bytes);
@@ -73,8 +76,9 @@ class FilesystemReleaseArchiveQuarantineStoreTest {
 
     @Test
     void refusesSymlinksAndOverlappingRoots() throws Exception {
-        Path active = Files.createDirectory(temporary.resolve("active"));
-        Path quarantine = Files.createDirectory(temporary.resolve("quarantine"));
+        Path root = temporary.toRealPath();
+        Path active = Files.createDirectory(root.resolve("active"));
+        Path quarantine = Files.createDirectory(root.resolve("quarantine"));
         Path outside = Files.writeString(temporary.resolve("outside.zip"), "outside");
         Files.createSymbolicLink(active.resolve("link.zip"), outside);
         var store = new FilesystemReleaseArchiveQuarantineStore(active, quarantine);

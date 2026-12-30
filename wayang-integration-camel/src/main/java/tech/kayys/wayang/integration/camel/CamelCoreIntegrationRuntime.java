@@ -134,7 +134,12 @@ public final class CamelCoreIntegrationRuntime implements IntegrationRuntime {
                                 var retry = route.retryPolicy();
                                 var errorHandler = defaultErrorHandler()
                                         .maximumRedeliveries(retry.maxAttempts() - 1)
-                                        .retryWhile((org.apache.camel.Predicate) exchange -> shouldRetry(exchange, retry.maxAttempts()));
+                                        .retryWhile(new org.apache.camel.support.ExpressionAdapter() {
+                                            @Override
+                                            public Object evaluate(org.apache.camel.Exchange exchange) {
+                                                return shouldRetry(exchange, retry.maxAttempts());
+                                            }
+                                        });
                                 if (retry.initialDelayMillis() > 0) {
                                     errorHandler.redeliveryDelay(retry.initialDelayMillis())
                                             .maximumRedeliveryDelay(retry.maxDelayMillis())
