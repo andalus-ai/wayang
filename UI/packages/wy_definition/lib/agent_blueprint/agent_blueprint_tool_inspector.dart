@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 
 import 'agent_blueprint_model.dart';
+import 'agent_blueprint_catalog_model.dart';
+
+typedef AgentBlueprintSavedAgentLoader = Future<List<AgentBlueprintSavedAgent>> Function();
+typedef AgentBlueprintDelegationChanged = void Function(int sourceIndex, String agentId);
 
 typedef AgentBlueprintToolChanged = void Function(
   int sourceIndex,
@@ -16,10 +20,14 @@ class AgentBlueprintToolInspector extends StatefulWidget {
     super.key,
     required this.node,
     required this.onChanged,
+    this.loadSavedAgents,
+    this.onDelegationChanged,
   });
 
   final AgentBlueprintNode node;
   final AgentBlueprintToolChanged onChanged;
+  final AgentBlueprintSavedAgentLoader? loadSavedAgents;
+  final AgentBlueprintDelegationChanged? onDelegationChanged;
 
   @override
   State<AgentBlueprintToolInspector> createState() =>
@@ -30,6 +38,7 @@ class _AgentBlueprintToolInspectorState
     extends State<AgentBlueprintToolInspector> {
   late final TextEditingController _name;
   late final TextEditingController _description;
+  Future<List<AgentBlueprintSavedAgent>>? _savedAgentsFuture;
 
   @override
   void initState() {
@@ -38,6 +47,9 @@ class _AgentBlueprintToolInspectorState
     _description = TextEditingController(
       text: _descriptionFromNode(widget.node),
     );
+    _savedAgentsFuture = widget.node.isDelegation
+        ? widget.loadSavedAgents?.call()
+        : null;
   }
 
   @override
@@ -47,6 +59,13 @@ class _AgentBlueprintToolInspectorState
       _name.text = widget.node.title;
       _description.text = _descriptionFromNode(widget.node);
     }
+    if (!widget.node.isDelegation) {
+      _savedAgentsFuture = null;
+    } else if (!oldWidget.node.isDelegation ||
+        oldWidget.node.id != widget.node.id ||
+        oldWidget.loadSavedAgents != widget.loadSavedAgents) {
+      _savedAgentsFuture = widget.loadSavedAgents?.call();
+    }
   }
 
   @override
@@ -54,6 +73,181 @@ class _AgentBlueprintToolInspectorState
     _name.dispose();
     _description.dispose();
     super.dispose();
+  }
+
+  Widget _buildDelegationSettings(BuildContext context) {
+    if (widget.loadSavedAgents == null || _savedAgentsFuture == null) {
+      final selectedId = widget.node.delegationAgentId;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (selectedId == null)
+            const Text(
+              'No saved agent is selected. Choose the callee in the Basic or Pro tool configuration.',
+            )
+          else
+            Text('Saved agent reference: $selectedId'),
+          const Text(
+            'Saved-agent discovery is not connected in this host; the existing reference is preserved.',
+            key: ValueKey('blueprint-delegation-discovery-unavailable'),
+            style: TextStyle(fontSize: 11),
+          ),
+        ],
+      );
+    }
+    final selectedId = widget.node.delegationAgentId;
+    return FutureBuilder<List<AgentBlueprintSavedAgent>>(
+      future: _savedAgentsFuture,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Padding(
+            padding: EdgeInsets.symmetric(vertical: 8),
+            child: LinearProgressIndicator(minHeight: 2),
+          );
+        }
+        if (snapshot.hasError) {
+          return const Text(
+            'Could not load saved agents. Your existing reference is unchanged.',
+            key: ValueKey('blueprint-delegation-catalog-error'),
+            style: TextStyle(fontSize: 11),
+          );
+        }
+        final choices = snapshot.data ?? const <AgentBlueprintSavedAgent>[];
+        final available = choices
+            .where((choice) => choice.id != widget.node.delegationAgentId)
+            .toList();
+        final exists = selectedId != null &&
+            choices.any((choice) => choice.id == selectedId);
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (selectedId == null)
+              const Text('No saved agent is selected.')
+            else
+              Text(
+                'Saved agent reference: $selectedId',
+                key: const ValueKey('blueprint-delegation-selected-id'),
+              ),
+            if (selectedId != null && !exists)
+              const Padding(
+                padding: EdgeInsets.only(top: 6),
+                child: Text(
+                  'This reference is not in the available catalog. It has been kept unchanged; server validation is authoritative.',
+                  key: ValueKey('blueprint-delegation-unavailable'),
+                  style: TextStyle(fontSize: 11),
+                ),
+              ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              key: const ValueKey('blueprint-delegation-agent-picker'),
+              onPressed: available.isEmpty || widget.onDelegationChanged == null
+                  ? null
+                  : () async {
+                      final picked = await _chooseSavedAgent(available);
+                      if (!mounted || picked == null) return;
+                      final index = widget.node.sourceIndex;
+                      if (index != null) {
+                        widget.onDelegationChanged!(index, picked.id);
+                      }
+                    },
+              icon: const Icon(Icons.search, size: 16),
+              label: Text(selectedId == null
+                  ? 'Choose saved agent'
+                  : 'Change saved agent'),
+            ),
+            if (available.isEmpty)
+              const Text(
+                'No other saved agents are available in this workspace.',
+                style: TextStyle(fontSize: 11),
+              ),
+            const Padding(
+              padding: EdgeInsets.only(top: 6),
+              child: Text(
+                'Availability in this list does not prove that the selected release target supports delegation.',
+                style: TextStyle(fontSize: 11),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Future<AgentBlueprintSavedAgent?> _chooseSavedAgent(
+    List<AgentBlueprintSavedAgent> choices,
+  ) {
+    return showDialog<AgentBlueprintSavedAgent>(
+      context: context,
+      builder: (dialogContext) {
+        var query = '';
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            final normalized = query.trim().toLowerCase();
+            final filtered = choices.where((choice) {
+              final haystack = [
+                choice.name,
+                choice.id,
+                choice.projectName ?? '',
+                choice.projectId ?? '',
+              ].join(' ').toLowerCase();
+              return normalized.isEmpty || haystack.contains(normalized);
+            }).toList();
+            return AlertDialog(
+              title: const Text('Choose a saved agent'),
+              content: SizedBox(
+                width: 440,
+                height: 420,
+                child: Column(
+                  children: [
+                    TextField(
+                      key: const ValueKey('blueprint-delegation-agent-search'),
+                      autofocus: true,
+                      decoration: const InputDecoration(
+                        prefixIcon: Icon(Icons.search),
+                        hintText: 'Search by name, ID or project',
+                        border: OutlineInputBorder(),
+                      ),
+                      onChanged: (value) => setDialogState(() => query = value),
+                    ),
+                    const SizedBox(height: 8),
+                    Expanded(
+                      child: filtered.isEmpty
+                          ? Center(
+                              child: Text(normalized.isEmpty
+                                  ? 'No saved agents are available.'
+                                  : 'No agents match "$query".'),
+                            )
+                          : ListView.builder(
+                              itemCount: filtered.length,
+                              itemBuilder: (context, index) {
+                                final choice = filtered[index];
+                                return ListTile(
+                                  key: ValueKey('blueprint-delegation-choice-${choice.id}'),
+                                  leading: const Icon(Icons.smart_toy_outlined),
+                                  title: Text(choice.name),
+                                  subtitle: Text([
+                                    if (choice.projectName != null) choice.projectName!,
+                                    'ID: ${choice.id}',
+                                  ].join(' · ')),
+                                  onTap: () => Navigator.pop(dialogContext, choice),
+                                );
+                              },
+                            ),
+                    ),
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogContext),
+                  child: const Text('Cancel'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
   }
 
   String _descriptionFromNode(AgentBlueprintNode node) {
@@ -78,6 +272,8 @@ class _AgentBlueprintToolInspectorState
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (widget.node.isDelegation) ...[
+          _buildDelegationSettings(context),
+          const SizedBox(height: 10),
           DecoratedBox(
             decoration: BoxDecoration(
               color: Theme.of(context).colorScheme.secondaryContainer,
@@ -95,13 +291,6 @@ class _AgentBlueprintToolInspectorState
                       const SizedBox(width: 6),
                       Text('Delegation', style: Theme.of(context).textTheme.labelLarge),
                     ],
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    widget.node.delegationAgentId == null
-                        ? 'No saved agent is selected. Choose the callee in the Basic or Pro tool configuration.'
-                        : 'Saved agent reference: ${widget.node.delegationAgentId}',
-                    style: Theme.of(context).textTheme.bodySmall,
                   ),
                   const SizedBox(height: 6),
                   Text(

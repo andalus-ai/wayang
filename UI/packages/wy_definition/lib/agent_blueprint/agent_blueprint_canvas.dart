@@ -37,6 +37,8 @@ class AgentBlueprintCanvas extends StatefulWidget {
     required this.onUpdateMcpConfig,
     required this.onAddSkill,
     required this.onRemoveSkill,
+    this.loadSavedAgents,
+    this.onDelegationChanged,
   });
 
   final TextEditingController controller;
@@ -54,6 +56,8 @@ class AgentBlueprintCanvas extends StatefulWidget {
   final AgentBlueprintMcpConfigChanged onUpdateMcpConfig;
   final ValueChanged<String> onAddSkill;
   final ValueChanged<int> onRemoveSkill;
+  final AgentBlueprintSavedAgentLoader? loadSavedAgents;
+  final AgentBlueprintDelegationChanged? onDelegationChanged;
 
   @override
   State<AgentBlueprintCanvas> createState() => _AgentBlueprintCanvasState();
@@ -576,6 +580,8 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
       onUpdateGuardrails: widget.onUpdateGuardrails,
       mcpServers: widget.mcpServers,
       onUpdateMcpConfig: widget.onUpdateMcpConfig,
+      loadSavedAgents: widget.loadSavedAgents,
+      onDelegationChanged: widget.onDelegationChanged,
       ),
     );
   }

@@ -29,3 +29,22 @@ class AgentBlueprintCatalogDragData {
   final String identifier;
   final String label;
 }
+
+/// Safe, display-only projection of a saved agent offered for delegation.
+class AgentBlueprintSavedAgent {
+  const AgentBlueprintSavedAgent({
+    required this.id,
+    required this.name,
+    this.projectId,
+    this.projectName,
+  });
+
+  final String id;
+  final String name;
+  final String? projectId;
+  final String? projectName;
+
+  String get label => projectName == null || projectName!.isEmpty
+      ? name
+      : '$name · $projectName';
+}
