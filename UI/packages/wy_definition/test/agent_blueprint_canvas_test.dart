@@ -71,6 +71,7 @@ void main() {
     expect(find.text('provider/model'), findsOneWidget);
     expect(find.text('lookup'), findsOneWidget);
     expect(find.text('refund-policy'), findsOneWidget);
+    expect(find.text('Needs setup'), findsNothing);
     expect(find.textContaining('must-not-be-rendered'), findsNothing);
 
     await tester.tap(find.text('lookup'));
@@ -131,6 +132,8 @@ void main() {
     expect(find.text('Canvas'), findsOneWidget);
     expect(find.text('Configure'), findsOneWidget);
     expect(find.text('Catalog'), findsOneWidget);
+    expect(find.text('Needs setup'), findsOneWidget);
+    expect(find.text('Optional'), findsNWidgets(2));
 
     await tester.tap(find.text('Catalog'));
     await tester.pumpAndSettle();
