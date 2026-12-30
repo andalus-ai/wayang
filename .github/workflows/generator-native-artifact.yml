@@ -21,7 +21,7 @@ concurrency:
 
 jobs:
   build-linux-native:
-    name: build Linux native shim (${{ matrix.arch }})
+    name: build ${{ matrix.arch }} (clean rebuild ${{ matrix.rebuild }})
     strategy:
       fail-fast: false
       matrix:
@@ -29,9 +29,19 @@ jobs:
           - arch: x86_64
             runner: ubuntu-24.04
             expected_uname: x86_64
+            rebuild: 1
+          - arch: x86_64
+            runner: ubuntu-24.04
+            expected_uname: x86_64
+            rebuild: 2
           - arch: aarch64
             runner: ubuntu-24.04-arm
             expected_uname: aarch64
+            rebuild: 1
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+            expected_uname: aarch64
+            rebuild: 2
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 15
     steps:
@@ -42,7 +52,7 @@ jobs:
         run: |
           set -euo pipefail
           test "$(uname -m)" = "$EXPECTED_UNAME"
-          gcc --version | head -n 1
+          gcc --version | sed -n '1p'
           gcc -dumpfullversion -dumpversion | grep -E '^13\.'
       - name: Compile the bounded Linux FFM shim
         run: |
@@ -56,6 +66,7 @@ jobs:
             -D_FORTIFY_SOURCE=2 \
             -shared \
             -Wl,-z,relro,-z,now \
+            -Wl,-z,noexecstack \
             -Wl,--no-undefined \
             -o build/native/libwayang_cgroup_ffm.so \
             wayang-generator-host/src/main/native/linux/wayang_cgroup_ffm.c
@@ -64,7 +75,24 @@ jobs:
             echo "Unexpected runtime search path in native artifact" >&2
             exit 1
           fi
-          file build/native/libwayang_cgroup_ffm.so
+          machine="$(readelf -h build/native/libwayang_cgroup_ffm.so | awk -F: '/Machine:/{sub(/^[[:space:]]+/, "", $2); print $2}')"
+          case "$EXPECTED_UNAME:$machine" in
+            x86_64:*X86-64*) ;;
+            aarch64:*AArch64*) ;;
+            *) echo "ELF machine '$machine' does not match runner '$EXPECTED_UNAME'" >&2; exit 1 ;;
+          esac
+          if readelf -l build/native/libwayang_cgroup_ffm.so | awk '/GNU_STACK/ && /RWE/ { found=1 } END { exit !found }'; then
+            echo "Executable GNU_STACK is forbidden" >&2
+            exit 1
+          fi
+          nm -D --defined-only build/native/libwayang_cgroup_ffm.so > build/native/EXPORTED-SYMBOLS.txt
+          for symbol in wayang_cgroup_session_open wayang_cgroup_session_read_control wayang_cgroup_session_close; do
+            grep -Eq "[[:space:]]$symbol$" build/native/EXPORTED-SYMBOLS.txt || {
+              echo "Missing required FFM symbol: $symbol" >&2
+              exit 1
+            }
+          done
+          ldd -r build/native/libwayang_cgroup_ffm.so
       - name: Generate artifact digest and build metadata
         env:
           TARGET_ARCH: ${{ matrix.arch }}
@@ -72,23 +100,56 @@ jobs:
           set -euo pipefail
           cd build/native
           sha256sum libwayang_cgroup_ffm.so > SHA256SUMS
+          ldd --version > libc-version.txt 2>&1
           {
             printf 'artifact=libwayang_cgroup_ffm.so\n'
             printf 'sha256=%s\n' "$(cut -d ' ' -f 1 SHA256SUMS)"
             printf 'architecture=%s\n' "$TARGET_ARCH"
             printf 'kernel=%s\n' "$(uname -sr)"
             printf 'compiler=%s\n' "$(gcc -dumpfullversion -dumpversion)"
-            printf 'libc=%s\n' "$(ldd --version | head -n 1)"
+            printf 'linker=%s\n' "$(ld --version | sed -n '1p')"
+            printf 'libc=%s\n' "$(sed -n '1p' libc-version.txt)"
             printf 'source_commit=%s\n' "${GITHUB_SHA}"
           } > BUILD-METADATA.txt
           sha256sum --check SHA256SUMS
       - name: Upload architecture-specific native artifact
         uses: actions/upload-artifact@v4
         with:
-          name: wayang-cgroup-ffm-linux-${{ matrix.arch }}
+          name: wayang-cgroup-ffm-linux-${{ matrix.arch }}-rebuild-${{ matrix.rebuild }}
           path: |
             build/native/libwayang_cgroup_ffm.so
             build/native/SHA256SUMS
             build/native/BUILD-METADATA.txt
+            build/native/EXPORTED-SYMBOLS.txt
           if-no-files-found: error
           retention-days: 14
+
+  verify-independent-rebuilds:
+    name: verify clean rebuild reproducibility
+    needs: build-linux-native
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Download all architecture rebuilds
+        uses: actions/download-artifact@v4
+        with:
+          pattern: wayang-cgroup-ffm-linux-*
+          path: artifacts
+      - name: Verify checksums and compare independent outputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          for arch in x86_64 aarch64; do
+            mapfile -t binaries < <(find "artifacts/wayang-cgroup-ffm-linux-${arch}-rebuild-"* -type f -name libwayang_cgroup_ffm.so | sort)
+            test "${#binaries[@]}" -eq 2
+            for binary in "${binaries[@]}"; do
+              (cd "$(dirname "$binary")" && sha256sum --check SHA256SUMS)
+            done
+            cmp --silent "${binaries[0]}" "${binaries[1]}" || {
+              echo "Independent ${arch} builds are not byte-identical" >&2
+              sha256sum "${binaries[@]}"
+              exit 1
+            }
+            echo "${arch}: two clean builds are byte-identical"
+            sha256sum "${binaries[0]}"
+          done
