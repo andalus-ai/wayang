@@ -33,7 +33,7 @@ The existing `EipLoader` / pipeline catalog includes substantially more behavior
 |---|---|
 | Filter, transform, map, parse, serialize | Not implemented in the Camel compiler |
 | Splitter, router, recipient list, choice, multicast | Not implemented; graph branching/fan-out is rejected |
-| Guard, retry, error handler, dead-letter routing | Bounded retries for explicitly classified transient failures only; delay, jitter and DLQ are not implemented |
+| Guard, retry, error handler, dead-letter routing | Bounded retries for explicitly classified transient failures; bounded exponential delay is supported; jitter and DLQ are not implemented |
 | Aggregate, resequence, idempotent | Not implemented |
 | Validate, content filter, envelope, claim check | Not implemented |
 | Loop, routing slip, switch, load balance | Not implemented |
@@ -56,7 +56,7 @@ The legacy `Patterns.Retry` step has observable semantics that a replacement mus
 
 The Integration IR `RetryPolicy` is a separate, more general data contract (`maxAttempts`, initial/max delay, multiplier and jitter), with `ErrorPolicy` carrying dead-letter endpoint and permanent-failure behavior. There is not yet a verified mapping from the legacy step's `backoffMs` / handler pipeline to every IR field.
 
-**Current Camel behavior:** `CamelRouteCompiler` accepts a bounded `maxAttempts` of at most 10 total attempts when delay, jitter and dead-letter routing are disabled and `stopOnPermanentFailure=true`. The configured count includes the initial invocation. The Camel route retries the failed processing step only when the exception chain contains an `IntegrationFailureException` classified as `TRANSIENT`; `PERMANENT` and unclassified failures are terminal. The retry predicate also enforces the attempt budget. The adapter does not currently promise delay/backoff, jitter, dead-letter delivery, whole-route replay, or exactly-once delivery.
+**Current Camel behavior:** `CamelRouteCompiler` accepts at most 10 total attempts when `stopOnPermanentFailure=true`. Optional synchronous exponential backoff is bounded to a 60-second maximum delay and a multiplier no greater than 10; jitter and dead-letter routing remain unsupported. The configured count includes the initial invocation. The Camel route retries the failed processing step only when the exception chain contains an `IntegrationFailureException` classified as `TRANSIENT`; `PERMANENT` and unclassified failures are terminal. The retry predicate also enforces the attempt budget. The adapter does not currently promise asynchronous redelivery, cooperative cancellation during a delay, jitter, dead-letter delivery, whole-route replay, or exactly-once delivery. Delayed redelivery is synchronous and occupies the processing thread until the next attempt or terminal failure.
 
 The route uses Camel's route-scoped Default Error Handler and `retryWhile` predicate. Camel redelivery resumes at the failed step. For synchronous Direct calls into another compiled route, the called route owns the downstream processing step and its retry policy. To avoid nested error handlers multiplying attempt budgets, the compiler rejects a retry-enabled caller route when it dispatches to another compiled Direct route; configure retries on the called route instead. A caller with the default single-attempt policy may still dispatch to a retry-enabled callee. This is a deliberately narrow local contract, not generalized cross-route retry.
 
@@ -68,7 +68,7 @@ Before enabling delay/backoff, jitter or DLQ in Camel, add an explicit IR-to-eng
 
 ## Fail-closed behavior
 
-The adapter must reject unsupported behavior rather than silently approximate it. In particular, the current compiler rejects unsupported schema versions, unknown pattern IDs, unsupported graph shapes, endpoint options/secrets, retry delay/jitter, dead-letter policies, policies that do not stop on permanent failure, and retry-enabled caller routes that synchronously dispatch to another compiled Direct route. The CBR condition language is the closed typed `HEADER_EQUALS` form; do not replace it with user-provided Simple, OGNL, scripting, or raw Camel expressions.
+The adapter must reject unsupported behavior rather than silently approximate it. In particular, the current compiler rejects unsupported schema versions, unknown pattern IDs, unsupported graph shapes, endpoint options/secrets, retry delays above the 60-second cap, multipliers above 10, jitter, dead-letter policies, policies that do not stop on permanent failure, and retry-enabled caller routes that synchronously dispatch to another compiled Direct route. The CBR condition language is the closed typed `HEADER_EQUALS` form; do not replace it with user-provided Simple, OGNL, scripting, or raw Camel expressions.
 
 HTTP and Kafka are not enabled Camel endpoint capabilities in this slice. Existing independently supported endpoint/trigger integrations must remain intact; adding a Camel component is a separate, policy-governed extension with its own contract tests.
 
