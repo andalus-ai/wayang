@@ -1,6 +1,6 @@
 # ADR: Durable Integration Deployment Registry
 
-- **Status:** Accepted; API-core contract, in-memory reference implementation, and JDBC adapter/schema are merged; a store-aware orchestration service is implemented but REST/JDBC wiring and startup reconciliation remain incomplete
+- **Status:** Accepted; API-core contract, JDBC adapter/schema, and store-aware orchestration service are on main; this increment wires the service to the authenticated REST deployment path and configured store. Startup reconciliation remains incomplete; PR CI and live PostgreSQL verification are pending
 - **Date:** 2026-12-30
 - **Decision owners:** Wayang Integration / Runtime maintainers
 
@@ -48,8 +48,8 @@ For the current in-process Camel provider, a process restart means the old runti
 ## Implementation sequence
 
 1. [x] Add the API-core store contract, immutable record/state types, and in-memory reference implementation with contract tests. The in-memory implementation is single-process only and is not a production persistence adapter.
-2. [ ] Add a JDBC implementation and idempotent schema bootstrap in `wayang-store-jdbc`; test uniqueness, transaction rollback, tenant isolation, optimistic concurrency, and same/different digest replay. The current implementation adds the PostgreSQL table, schema bootstrap registration, transaction-backed reservation/transitions, and environment-gated PostgreSQL integration tests; execution against a live database remains environment-dependent.
-3. Integrate reservation/completion/failure transitions into the authenticated deployment service and REST endpoint.
+2. [x] Add the JDBC implementation and idempotent schema bootstrap in `wayang-store-jdbc`; tests cover uniqueness, transaction rollback, tenant isolation, optimistic concurrency, and same/different digest replay. PostgreSQL integration execution remains environment-dependent and must be verified against a live database.
+3. [x] Wire the existing `DurableIntegrationDeploymentService` into the authenticated REST endpoint and configured store. The default `wayang.store=memory` profile remains compatible; `wayang.store=jdbc` selects the PostgreSQL adapter and initializes only this ledger schema. Runtime receipt states are persisted accurately, including asynchronous `DEPLOYING` and explicit `FAILED` results.
 4. Add startup/runtime reconciliation for stale `DEPLOYING` / `ACTIVE` records, distinguishing in-process Camel from remote providers.
 5. Only then add tenant-scoped list/status/undeploy APIs and HTTP-level authorization tests.
 
@@ -60,8 +60,8 @@ This preserves the existing engine-neutral runtime boundary and JDBC infrastruct
 
 ## Implementation update: durable orchestration boundary
 
-The API-core module now contains `DurableIntegrationDeploymentService`, an engine-neutral orchestration service that accepts the existing `IntegrationDeploymentStore` contract and an explicitly selected runtime-provider ID. It performs principal permission and tenant checks before accessing the store or resolving the runtime, reserves the immutable tenant/integration/version identity, and persists `DEPLOYING` before invoking the runtime.
+The API-core module contains `DurableIntegrationDeploymentService`, an engine-neutral orchestration service that accepts the existing `IntegrationDeploymentStore` contract and an explicitly selected runtime-provider ID. This increment wires it into `IntegrationResource` and provides a configured store producer: the existing in-memory default is preserved, while `wayang.store=jdbc` selects the PostgreSQL adapter and initializes the integration deployment ledger schema. The service performs principal permission and tenant checks before accessing the store or resolving the runtime, reserves the immutable tenant/integration/version identity, and persists `DEPLOYING` before invoking the runtime.
 
-A matching already-`ACTIVE` reservation returns the persisted runtime deployment receipt without invoking the runtime again. Identical reservations in unresolved/non-active states are rejected rather than replayed blindly. Runtime exceptions or mismatched receipts are treated as uncertain side effects and transition the record to `UNKNOWN`; this avoids claiming that an engine-side effect definitely did not occur. A successful receipt is persisted as `ACTIVE` with its runtime deployment ID.
+A matching already-`ACTIVE` reservation returns the persisted runtime deployment receipt without invoking the runtime again. Identical reservations in unresolved/non-active states are rejected rather than replayed blindly. Runtime exceptions or mismatched receipts are treated as uncertain side effects and transition the record to `UNKNOWN`; explicit runtime receipt statuses are persisted as `ACTIVE`, `DEPLOYING`, `FAILED`, or `UNKNOWN` with the runtime deployment ID where available. Asynchronous `DEPLOYING -> DEPLOYING` checkpoints persist accepted runtime identity without claiming the deployment is active.
 
-This service is not yet wired into the REST resource or a production CDI-managed JDBC store. The current REST endpoint remains on its existing service path until that wiring is completed. Startup reconciliation and status, undeploy, list, and invocation endpoints are not included. The database/runtime transaction gap remains; this is not an exactly-once guarantee.
+Startup reconciliation and status, undeploy, list, and invocation endpoints are not included in this increment. The default in-memory profile is single-process only; durable ownership requires `wayang.store=jdbc` and a configured PostgreSQL datasource. The database/runtime transaction gap remains; this is not an exactly-once guarantee.
