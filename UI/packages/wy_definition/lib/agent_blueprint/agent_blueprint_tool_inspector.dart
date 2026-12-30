@@ -47,7 +47,9 @@ class _AgentBlueprintToolInspectorState
     _description = TextEditingController(
       text: _descriptionFromNode(widget.node),
     );
-    _savedAgentsFuture = widget.loadSavedAgents?.call();
+    _savedAgentsFuture = widget.node.isDelegation
+        ? widget.loadSavedAgents?.call()
+        : null;
   }
 
   @override
@@ -57,7 +59,11 @@ class _AgentBlueprintToolInspectorState
       _name.text = widget.node.title;
       _description.text = _descriptionFromNode(widget.node);
     }
-    if (oldWidget.loadSavedAgents != widget.loadSavedAgents) {
+    if (!widget.node.isDelegation) {
+      _savedAgentsFuture = null;
+    } else if (!oldWidget.node.isDelegation ||
+        oldWidget.node.id != widget.node.id ||
+        oldWidget.loadSavedAgents != widget.loadSavedAgents) {
       _savedAgentsFuture = widget.loadSavedAgents?.call();
     }
   }
@@ -71,10 +77,12 @@ class _AgentBlueprintToolInspectorState
 
   Widget _buildDelegationSettings(BuildContext context) {
     if (widget.loadSavedAgents == null || _savedAgentsFuture == null) {
-      return const Text(
-        'Saved-agent discovery is not connected in this host. The existing reference is preserved; configure config.agent in Advanced configuration.',
-        key: ValueKey('blueprint-delegation-discovery-unavailable'),
-        style: TextStyle(fontSize: 11),
+      return Text(
+        widget.node.delegationAgentId == null
+            ? 'No saved agent is selected. Choose the callee in the Basic or Pro tool configuration. Saved-agent discovery is not connected in this host.'
+            : 'Saved agent reference: ${widget.node.delegationAgentId}. Saved-agent discovery is not connected in this host; the existing reference is preserved.',
+        key: const ValueKey('blueprint-delegation-discovery-unavailable'),
+        style: const TextStyle(fontSize: 11),
       );
     }
     final selectedId = widget.node.delegationAgentId;
