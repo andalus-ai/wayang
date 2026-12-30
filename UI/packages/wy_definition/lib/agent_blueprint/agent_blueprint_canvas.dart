@@ -692,7 +692,7 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
     final skillsHeight = skillCount == 0
         ? 150.0
         : (skillCount - 1) * _nodeStep + _nodeSize.height + 40;
-    return switch (zone) {
+    final fallback = switch (zone) {
       AgentBlueprintZone.identity => const Rect.fromLTWH(330, 12, 260, 132),
       AgentBlueprintZone.reasoning => const Rect.fromLTWH(18, 150, 260, 150),
       AgentBlueprintZone.knowledge => const Rect.fromLTWH(18, 340, 260, 150),
@@ -700,6 +700,21 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
       AgentBlueprintZone.skills => Rect.fromLTWH(330, 340, 260, skillsHeight),
       AgentBlueprintZone.trust => Rect.fromLTWH(642, _trustZoneTop, 260, 260),
     };
+    return _includePositionedNodes(zone, fallback);
+  }
+
+  Rect _includePositionedNodes(AgentBlueprintZone zone, Rect fallback) {
+    var top = fallback.top;
+    var bottom = fallback.bottom;
+    for (final node in _nodes.where((node) => node.zone == zone)) {
+      final position = _positions[node.id];
+      if (position == null) continue;
+      final nodeTop = position.dy - 20;
+      final nodeBottom = position.dy + _nodeSize.height + 20;
+      if (nodeTop < top) top = nodeTop;
+      if (nodeBottom > bottom) bottom = nodeBottom;
+    }
+    return Rect.fromLTRB(fallback.left, top, fallback.right, bottom);
   }
 
   void _focusZone(AgentBlueprintZone zone) {
