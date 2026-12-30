@@ -196,7 +196,9 @@ class CamelCoreIntegrationRuntimeTest {
                     .toList();
             assertEquals(2, routeIds.size());
 
-            assertTrue(runtime.camelContext().removeRoute(routeIds.getFirst()));
+            String externallyRemovedRouteId = routeIds.getFirst();
+            runtime.camelContext().getRouteController().stopRoute(externallyRemovedRouteId);
+            assertTrue(runtime.camelContext().removeRoute(externallyRemovedRouteId));
             runtime.undeploy(receipt.deploymentId()).toCompletableFuture().join();
 
             assertEquals(DeploymentStatus.STOPPED, runtime.status(receipt.deploymentId()).orElseThrow());
