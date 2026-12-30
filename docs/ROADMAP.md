@@ -1487,14 +1487,30 @@ This is in-process lifecycle hardening only. It does not add durable deployment 
 **Limits:** deploy-only; no durable registry, tenant-scoped status/undeploy, cross-replica coordination, restart recovery, or public invocation endpoint. The Camel runtime remains in-process and volatile. Do not describe this endpoint as production-grade durable deployment until a persistent tenant-scoped ownership registry and its concurrency/recovery tests exist. Maven and GitHub Actions have not been run; no pass is claimed.
 
 
-### Integration deployment persistence — architecture decision — 2026-12-30
+### Integration deployment persistence — API-core store contract — 2026-12-30
 
-**Status: ADR accepted; implementation not yet started.** See [ADR-DURABLE-INTEGRATION-DEPLOYMENT-REGISTRY.md](decisions/ADR-DURABLE-INTEGRATION-DEPLOYMENT-REGISTRY.md).
+**Status: API-core contract, immutable record/state model, in-memory reference implementation, and focused tests authored; Maven execution and CI verification pending.** See [ADR-DURABLE-INTEGRATION-DEPLOYMENT-REGISTRY.md](decisions/ADR-DURABLE-INTEGRATION-DEPLOYMENT-REGISTRY.md).
 
-- Audited the existing `wayang-deployment` lifecycle ledger and `wayang-store-jdbc` schema/store infrastructure.
-- Decision: add an Integration-specific persistence contract and JDBC adapter using the existing JDBC module, rather than create a second general deployment engine or overload generic release/target identity fields.
-- Required database guarantees: tenant-scoped immutable integration identity, digest-aware idempotency, uniqueness under concurrent reservation, optimistic/fenced state transitions, and recoverable lifecycle states.
-- Explicitly separate durable ownership/history from runtime-observed state. A persisted ACTIVE record cannot prove an in-process Camel route survived a process restart.
-- Keep the Integration Runtime SPI engine-neutral and authentication at the API service boundary.
+- Added `IntegrationDeploymentStore` with atomic reservation, tenant-scoped identity/deployment lookup, and optimistic revision transitions.
+- Added immutable `IntegrationDeploymentRecord` and explicit lifecycle states: `RESERVED`, `DEPLOYING`, `ACTIVE`, `FAILED`, `UNKNOWN`, `STOPPING`, and `STOPPED`. The record verifies that the supplied SHA-256 digest matches the retained canonical definition.
+- Added an in-memory reference implementation with synchronized identity reservation and transition operations. Same tenant/integration/version plus the same digest is an idempotent replay; different content conflicts. Tenant-scoped deployment IDs are unique.
+- Added focused tests for tenant isolation, digest replay/conflict, duplicate deployment IDs, optimistic revisions, invalid transitions, failure/retry semantics, digest verification, and concurrent reservation.
+- The contract stays in API Core and adds no JDBC, Quarkus, Camel, or runtime-SPI dependency. No existing modules or paths were removed or renamed.
+- The in-memory implementation is only a single-process reference/test implementation; it does not provide restart durability or multi-replica coordination.
 
 **Next implementation sequence:** API-core store contract and in-memory contract tests; JDBC adapter/schema and concurrency tests; authenticated REST integration; startup reconciliation; only then tenant-scoped status/undeploy/list APIs. No new runtime guarantees are claimed by this design-only increment.
+
+
+
+### Wayang Core consumption audit — 2026-12-30
+
+**Status: source-backed audit recorded; existing adapters remain opt-in; no Core release or consumer migration claimed.** See [Core consumption audit](architecture/CORE-CONSUMPTION-AUDIT.md).
+
+- Verified the current Core reactor: `wayang-core-model`, `wayang-core-plugin-manifest`, `wayang-core-plugin-package`, `wayang-core-plugin-package-testkit`, and `wayang-worker-process`.
+- Verified Wayang's existing optional `wayang-adapter-core` metadata projection and `wayang-adapter-worker-process` transport bridge. These are the migration seams; preserve Wayang runtime contracts and behavior behind them.
+- Core's immutable component/plugin metadata overlaps with Wayang runtime descriptors, but is not a drop-in replacement. Wayang-only fields are preserved under namespaced metadata with diagnostics; typed ports and schema references are not inferred.
+- Keep `NodeDescriptor` / capability-pack registry distinct from Core's deployable component metadata and typed plugin contribution inventory. They describe different layers.
+- Keep BPMN, DMN, EIP, agent/workflow semantics, runtime execution, WEM error catalog, and Console persistence/application services in their owning products. Core currently has no implemented Java management-contract artifact in the inspected reactor.
+- Core remains `0.1.0-SNAPSHOT` with Java 17 baseline; Wayang main targets Java 25 / Quarkus 4.0.2. Core worker-process dependency pins also differ from parent Jackson/NetworkNT properties and require convergence review.
+- **Next gates:** preserve/add lossless-or-diagnostic adapter tests; characterize manifest v1/v2 parity; reconcile dependency versions; publish an immutable Core release only after explicit version selection; build Wayang from a clean cache with authenticated package resolution; run full CI on the exact consumer head.
+- Console management contract extraction remains blocked on a separate source-backed Console audit and golden wire fixtures. Do not migrate protobuf/DTOs or remove local implementations before mixed-version interoperability is proven.
