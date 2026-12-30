@@ -55,6 +55,8 @@ jobs:
           gcc --version | sed -n '1p'
           gcc -dumpfullversion -dumpversion | grep -E '^13\.'
       - name: Compile the bounded Linux FFM shim
+        env:
+          EXPECTED_UNAME: ${{ matrix.expected_uname }}
         run: |
           set -euo pipefail
           mkdir -p build/native
