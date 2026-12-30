@@ -31,7 +31,7 @@ class CanonicalIntegrationJsonTest {
 
         String canonical = CanonicalIntegrationJson.serialize(definition);
 
-        assertTrue(canonical.contains("quote \\\" slash \\\\ line\\n雪"));
+        assertTrue(canonical.contains("quote \\" slash \\\\ line\\n雪"));
     }
 
     @Test
@@ -116,14 +116,14 @@ class CanonicalIntegrationJsonTest {
 
         String canonical = CanonicalIntegrationJson.serialize(v4);
 
-        assertTrue(canonical.contains("\\"kafkaConfiguration\\":{"));
-        assertTrue(canonical.contains("\\"clusterPolicyId\\":\\"approved-cluster\\""));
-        assertTrue(canonical.contains("\\"topic\\":\\"orders.created\\""));
-        assertTrue(canonical.contains("\\"offsetReset\\":null"));
-        assertTrue(canonical.contains("\\"valueEncoding\\":\\"BASE64\\""));
+        assertTrue(canonical.contains("\"kafkaConfiguration\":{"));
+        assertTrue(canonical.contains("\"clusterPolicyId\":\"approved-cluster\""));
+        assertTrue(canonical.contains("\"topic\":\"orders.created\""));
+        assertTrue(canonical.contains("\"offsetReset\":null"));
+        assertTrue(canonical.contains("\"valueEncoding\":\"BASE64\""));
         assertTrue(CanonicalIntegrationJson.serialize(new IntegrationDefinition(3, "orders", "3.0.0",
                 List.of(new EndpointDefinition("legacy", "kafka", EndpointRole.PRODUCER, Map.of(), Map.of())),
-                List.of(), List.of())).contains("\\"schemaVersion\\":3"));
+                List.of(), List.of())).contains("\"schemaVersion\":3"));
     }
 
     private static IntegrationDefinition definition(Map<String, String> properties) {
