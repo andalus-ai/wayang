@@ -247,6 +247,13 @@ void main() {
     final secondSkill = tester.getTopLeft(find.text('bulk-skill-1'));
     expect(secondTool.dy - firstTool.dy, greaterThan(24));
     expect(secondSkill.dy, greaterThan(firstSkill.dy + 24));
+
+    final firstToolPosition = tester.getTopLeft(find.text('bulk-tool-0'));
+    await tester.tap(find.byTooltip('Canvas options'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Use compact blocks'));
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(find.text('bulk-tool-0')), firstToolPosition);
     expect(controller.text, original);
   });
 
