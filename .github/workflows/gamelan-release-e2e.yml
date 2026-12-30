@@ -12,6 +12,7 @@ on:
     paths:
       - ".github/workflows/gamelan-release-e2e.yml"
       - ".github/scripts/e2e-gamelan-release.sh"
+      - ".github/scripts/e2e-gamelan-delegation.sh"
       - ".github/scripts/e2e-gamelan-embedded.sh"
       - ".github/scripts/fake-otlp.py"
       - "wayang-publish/src/main/resources/tech/kayys/wayang/publish/templates/gamelan-embedded/**"
