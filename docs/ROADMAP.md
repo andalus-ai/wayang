@@ -1522,8 +1522,8 @@ This is in-process lifecycle hardening only. It does not add durable deployment 
 
 **Status: keyboard-first spatial editing and the composition contract are merged; catalog drag-to-canvas is the current implementation increment.** See [Agent Blueprint Composition Contract](../UI/design-system/docs/agent-blueprint-composition-contract.md).
 
-- Existing Agent Blueprint blocks project supported fields from the canonical agent definition. Existing block movement is presentation-only; catalog tools and skills are currently inserted through explicit Add actions.
-- Next increment: add drag-to-canvas for connector tools and published skills, reusing the exact existing canonical add/mutation paths. Preserve Add buttons and keyboard/screen-reader alternatives.
+- Existing Agent Blueprint blocks project supported fields from the canonical agent definition. Existing block movement is presentation-only. This increment adds pointer drag for catalog tools and published skills while retaining explicit Add buttons and their keyboard/screen-reader path.
+- Accepted drops delegate to the same existing `onAddTool` / `onAddSkill` callbacks as the Add buttons; the canvas does not write the canonical document directly.
 - Zones remain organizational presentation areas. Do not interpret zone membership, proximity, or layout as execution order.
 - Do not introduce semantic edges or canvas-only relationship fields until a canonical schema, runtime interpretation, validation contract and round-trip tests exist.
 - Preserve shared-draft ownership, duplicate handling, unknown-field retention, and honest distinction between configured references and installed/connected/authorized/runtime-ready capabilities.
