@@ -113,6 +113,34 @@ class WayangApiTest {
     }
 
     @Test
+    void onlyConfiguredHumanTaskAssigneeCanCompleteTask() {
+        api.saveDraft(acme, DefinitionKind.PROCESS, "assigned-loan", Map.of(
+                "id", "assigned-loan",
+                "name", "Assigned loan",
+                "elements", List.of(
+                        Map.of("id", "start", "type", "START_EVENT"),
+                        Map.of("id", "approval", "type", "USER_TASK",
+                                "config", Map.of("title", "Approve", "assignee", "ann")),
+                        Map.of("id", "end", "type", "END_EVENT")),
+                "flows", List.of(
+                        Map.of("id", "f1", "source", "start", "target", "approval"),
+                        Map.of("id", "f2", "source", "approval", "target", "end"))), null);
+        api.publish(acme, DefinitionKind.PROCESS, "assigned-loan");
+        RunView run = api.startRun(acme, "assigned-loan", null, Map.of());
+        String token = api.listTasks(acme, 10).get(0).token();
+        Principal otherAdmin = new Principal("acme", "bob", java.util.Set.of(Role.ADMIN));
+
+        ApiException rejected = assertThrows(ApiException.class,
+                () -> api.completeTask(otherAdmin, token, Map.of("approved", true)));
+        assertEquals(403, rejected.code().httpStatus());
+        assertEquals(RunStatus.WAITING, api.getRun(acme, run.id()).status());
+        assertEquals(1, api.listTasks(acme, 10).size());
+
+        api.completeTask(acme, token, Map.of("approved", true));
+        assertEquals(RunStatus.COMPLETED, api.getRun(acme, run.id()).status());
+    }
+
+    @Test
     void tenantsAreIsolated() {
         deploy(acme);
         RunView run = api.startRun(acme, "loan", null, Map.of("amount", 1));

@@ -71,8 +71,22 @@ final class WorkerProcessHealthMonitor implements AutoCloseable {
 
     @Override
     public void close() {
-        if (closed.compareAndSet(false, true)) {
-            scheduler.shutdownNow();
+        if (!closed.compareAndSet(false, true)) {
+            return;
+        }
+        scheduler.shutdownNow();
+        boolean interrupted = false;
+        try {
+            // Do not begin draining worker processes while a health poll is still
+            // reading their sessions. The wait is bounded so shutdown cannot hang
+            // indefinitely if a monitor task is unexpectedly stuck.
+            scheduler.awaitTermination(2, TimeUnit.SECONDS);
+        } catch (InterruptedException failure) {
+            interrupted = true;
+        } finally {
+            if (interrupted) {
+                Thread.currentThread().interrupt();
+            }
         }
     }
 }

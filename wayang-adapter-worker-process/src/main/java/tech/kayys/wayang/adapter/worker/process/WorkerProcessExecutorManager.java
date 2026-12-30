@@ -112,7 +112,7 @@ public final class WorkerProcessExecutorManager implements AutoCloseable {
     }
 
     @Override
-    public void close() throws IOException {
+    public synchronized void close() throws IOException {
         if (!closed.compareAndSet(false, true)) {
             return;
         }
