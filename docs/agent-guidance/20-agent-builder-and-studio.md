@@ -202,6 +202,23 @@ Before changing Studio mode composition, cross-mode capability reuse, or mode-co
 - The inspection client is not a launcher and does not authorize provider execution. Keep the execution gate closed until parser, effective-state inspectors, lease/mount integration, session lifecycle and real-container adversarial tests are complete.
 
 
+## Agent Blueprint visual grammar
+
+- Keep capability-family presentation in the focused
+  `agent_blueprint_node_style.dart` helper; do not grow the canvas widget
+  with another switch tree.
+- Use theme-derived color roles, family silhouettes and icons for Identity,
+  Reasoning, Action, Skill, Runtime and Trust blocks. Light and dark themes
+  must adapt without hard-coded canvas colors.
+- Keep status text and icon together. “Needs setup” is an authoring hint,
+  not a validation failure; do not use error styling unless a real validation
+  result says so.
+- Provide a visible focus outline and include the capability family in
+  accessibility labels. Keep keyboard traversal enabled for canvas blocks.
+- Keep the grid, zones, accents and shapes presentation-only. Never add
+  decorative edges or imply execution order, installation, authorization,
+  connectivity or runtime health.
+
 ## Agent Blueprint layout invariants
 
 - Canvas coordinates, selection, viewport and layout history are presentation state, never agent execution semantics.
