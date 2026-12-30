@@ -41,7 +41,7 @@ public record RuntimeDescriptor(
 
     private static String instanceId(String value) {
         String identity = text(value, "instanceId");
-        if (identity.length() > 128 || identity.indexOf('\\n') >= 0 || identity.indexOf('\\r') >= 0) {
+        if (identity.length() > 128 || identity.indexOf('\n') >= 0 || identity.indexOf('\r') >= 0) {
             throw new IllegalArgumentException("instanceId must contain 1-128 single-line characters");
         }
         return identity;
