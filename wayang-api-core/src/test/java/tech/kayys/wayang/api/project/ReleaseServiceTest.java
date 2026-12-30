@@ -128,6 +128,7 @@ class ReleaseServiceTest {
     void aReleaseCarriesItsDigestAndASignatureOnlyWhenTheServerHoldsAKey() throws Exception {
         String pid = project();
         var plain = releases.release(acme, pid, null);
+        assertTrue(plain.plan().agentDelegation().isEmpty(), "no delegation calls: no compatibility claim");
         assertEquals(WorkspaceBundle.sha256Hex(plain.zip()), plain.sha256());
         assertEquals(64, plain.sha256().length());
         assertNull(plain.signature(), "no signing key: no signature");

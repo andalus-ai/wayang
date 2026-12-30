@@ -1672,6 +1672,13 @@ Publisher now derives delegation compatibility from the actual generated release
 
 The assessment is emitted only for bundles containing agent-to-agent calls. Studio/release tooling should consume this manifest field rather than infer capability from the tool catalog or saved-agent reference. This increment adds the publisher-side source of truth and regression coverage; Studio rendering of the assessment remains a follow-up.
 
+
+## AB2.7 — Studio delegation compatibility display
+
+The Release Center now receives the publisher's `agentDelegation` assessment through the release-plan response and displays its status, target, optional engine, runtime path, reason and evidence. `UNVERIFIED` is explicitly distinguished from production-verified support. When the publisher omits the field (no delegation calls), Studio displays no compatibility claim. Studio does not infer compatibility from the Blueprint or tool catalog. The assessment is copied from the generated release manifest; publisher remains the source of truth.
+
+Verification: focused Flutter widget tests were added for Supported, Unverified and absent assessment states. They have not yet run locally; CI status is pending. The server plan DTO now exposes the same assessment; backend tests/CI remain to be verified.
+
 ## Linux FFM native artifact SBOM — 2026-12-30
 
 - [x] Generate and upload signed GitHub/Sigstore build provenance for both architecture-specific native library subjects on trusted main push (workflow run 52782873995; attestation record 88980008; Rekor log index 4653664064).
