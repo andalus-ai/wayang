@@ -9,14 +9,14 @@ import java.util.Objects;
 import java.util.TreeMap;
 
 /**
- * Deterministic JSON representation for Integration IR schema versions 1, 2, and 3.
+ * Deterministic JSON representation for Integration IR schema versions 1, 2, 3, and 4.
  *
  * <p>This deliberately has no JSON-library dependency: field order is explicit, map keys are
  * sorted by Java String order, and list order is preserved. This is a canonicalization contract,
  * not a general-purpose JSON parser or serializer.</p>
  */
 public final class CanonicalIntegrationJson {
-    public static final int SUPPORTED_SCHEMA_VERSION = 3;
+    public static final int SUPPORTED_SCHEMA_VERSION = 4;
 
     private CanonicalIntegrationJson() {
     }
@@ -112,6 +112,37 @@ public final class CanonicalIntegrationJson {
             field(json, "httpConfiguration");
             appendHttpConfiguration(json, endpoint.httpConfiguration());
         }
+        if (schemaVersion >= 4) {
+            json.append(',');
+            field(json, "kafkaConfiguration");
+            appendKafkaConfiguration(json, endpoint.kafkaConfiguration());
+        }
+        json.append('}');
+    }
+
+    private static void appendKafkaConfiguration(StringBuilder json, KafkaEndpointConfiguration configuration) {
+        if (configuration == null) {
+            json.append("null");
+            return;
+        }
+        json.append('{');
+        field(json, "clusterPolicyId");
+        string(json, configuration.clusterPolicyId()).append(',');
+        field(json, "topic");
+        string(json, configuration.topic()).append(',');
+        field(json, "consumerGroup");
+        nullableString(json, configuration.consumerGroup()).append(',');
+        field(json, "offsetReset");
+        if (configuration.offsetReset() == null) json.append("null");
+        else string(json, configuration.offsetReset().name());
+        json.append(',');
+        field(json, "keyEncoding");
+        string(json, configuration.keyEncoding().name()).append(',');
+        field(json, "valueEncoding");
+        string(json, configuration.valueEncoding().name()).append(',');
+        field(json, "maxPollRecords").append(configuration.maxPollRecords()).append(',');
+        field(json, "maxPollIntervalMillis").append(configuration.maxPollIntervalMillis()).append(',');
+        field(json, "maxMessageBytes").append(configuration.maxMessageBytes());
         json.append('}');
     }
 
