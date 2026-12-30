@@ -152,8 +152,6 @@ class JdbcReleaseArchiveOwnerLifecycleStoreTest {
 
             start.countDown();
             var releaseResult = release.get();
-            boolean referenceReleased = releaseResult.outcome()
-                    == JdbcReleaseArchiveOwnerLifecycleStore.Outcome.RELEASED;
             boolean claimCreated = claim.get().isPresent();
 
             // If GC wins the archive-object lock first, owner release must observe
