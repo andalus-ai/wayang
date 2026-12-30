@@ -28,7 +28,8 @@ public final class JdbcSchema {
             "/wayang/schema-release-archive-governance.sql",
             "/wayang/schema-release-archive-owner-lifecycle.sql",
             "/wayang/schema-project-oauth-reference.sql",
-            "/wayang/schema-agent-approval-receipts.sql");
+            "/wayang/schema-agent-approval-receipts.sql",
+            "/wayang/schema-integration-deployments.sql");
 
     private JdbcSchema() {
     }
