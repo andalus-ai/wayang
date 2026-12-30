@@ -23,9 +23,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * Documents the current fail-closed boundary for Integration IR error policies.
  *
- * <p>This slice supports only a bounded attempt count for explicitly classified
- * transient failures. Delay, jitter, dead-letter routing, and legacy EIP parity
- * remain outside the supported contract.</p>
+ * <p>This slice supports bounded attempts and bounded synchronous exponential
+ * backoff for explicitly classified transient failures. Jitter, dead-letter
+ * routing, cancellation guarantees, and legacy EIP parity remain unsupported.</p>
  */
 class CamelRetryPolicyContractTest {
 
@@ -59,6 +59,8 @@ class CamelRetryPolicyContractTest {
                         new ErrorPolicy(new RetryPolicy(2, 100, 60_001, 2.0d, false), null, true)),
                 new PolicyCase("retry-delay-missing-initial",
                         new ErrorPolicy(new RetryPolicy(2, 0, 100, 2.0d, false), null, true)),
+                new PolicyCase("retry-multiplier-without-delay",
+                        new ErrorPolicy(new RetryPolicy(2, 0, 0, 2.0d, false), null, true)),
                 new PolicyCase("retry-multiplier-over-limit",
                         new ErrorPolicy(new RetryPolicy(2, 100, 500, 10.1d, false), null, true)),
                 new PolicyCase("retry-jitter",
