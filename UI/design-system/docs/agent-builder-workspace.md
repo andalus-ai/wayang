@@ -236,3 +236,29 @@ Search is presentation-only. It must not modify configured references, remove
 unavailable entries, install plugins, establish external connections or grant
 permissions. The server-provided catalog remains authoritative, and catalog
 loading failures must leave existing agent references unchanged.
+
+## Responsive Agent Blueprint workspace
+
+The Visual Agent Builder uses a responsive three-area workspace:
+
+- **Capability catalog** — discover and attach published tools and skills.
+- **Canvas** — arrange the spatial projection of configured agent blocks.
+- **Inspector** — edit the selected block using the existing typed inspectors.
+
+At wide desktop widths, these areas appear side by side. At intermediate widths,
+the catalog moves below the canvas and inspector. At compact widths, Canvas,
+Configure and Catalog become separate tabs so the author can focus on one task
+without horizontal overflow. The catalog and inspector retain independent
+vertical scrolling.
+
+The canvas supports pointer/touch pan and zoom, plus explicit zoom controls and
+a reset-view action. The initial view scales to the available workspace. Reset
+block positions is separate from resetting the viewport: neither action edits
+the canonical agent JSON. Block dragging and keyboard directional movement
+remain presentation-only and must not be interpreted as execution ordering or
+authorization.
+
+Keep the canonical JSON controller and the existing inspector callbacks as the
+only editing path. Do not introduce a second draft, persist visual coordinates
+into the agent document, draw semantic execution edges, or infer new runtime
+capabilities from the visual layout.
