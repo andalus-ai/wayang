@@ -60,6 +60,13 @@ void main() {
     ));
 
     expect(find.text('Agent Blueprint'), findsOneWidget);
+    expect(find.text('Capability catalog'), findsOneWidget);
+    expect(find.byTooltip('Zoom in'), findsOneWidget);
+    final zoomBefore = tester.widget<Text>(find.textContaining('%')).data;
+    await tester.tap(find.byTooltip('Zoom in'));
+    await tester.pumpAndSettle();
+    final zoomAfter = tester.widget<Text>(find.textContaining('%')).data;
+    expect(zoomAfter, isNot(zoomBefore));
     expect(find.text('Support agent'), findsOneWidget);
     expect(find.text('provider/model'), findsOneWidget);
     expect(find.text('lookup'), findsOneWidget);
