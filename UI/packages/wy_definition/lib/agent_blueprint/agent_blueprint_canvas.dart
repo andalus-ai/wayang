@@ -843,7 +843,9 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
     final focused = node.id == _focusedNodeId;
     final colors = Theme.of(context).colorScheme;
     final accent = AgentBlueprintNodeStyle.accentFor(node.kind, colors);
-    final family = AgentBlueprintNodeStyle.familyLabel(node.kind);
+    final family = node.isDelegation
+        ? 'Delegation'
+        : AgentBlueprintNodeStyle.familyLabel(node.kind);
     final statusColor = AgentBlueprintNodeStyle.statusColor(node.status, colors);
     return Positioned(
       left: position.dx,
@@ -927,7 +929,9 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
                                   Expanded(
                                     child: Center(
                                       child: Icon(
-                                        AgentBlueprintNodeStyle.iconFor(node.kind),
+                                        node.isDelegation
+                                            ? Icons.account_tree_outlined
+                                            : AgentBlueprintNodeStyle.iconFor(node.kind),
                                         size: 18,
                                         color: accent,
                                       ),
