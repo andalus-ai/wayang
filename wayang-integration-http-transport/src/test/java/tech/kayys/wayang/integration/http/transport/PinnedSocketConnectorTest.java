@@ -211,24 +211,27 @@ class PinnedSocketConnectorTest {
     }
 
     @Test
-    void policyChangeBetweenLookupAndRegistrationRejectsTheSocket() throws Exception {
+    void policyChangeBetweenPolicyCheckAndRegistrationClosesUnregisteredSocket() throws Exception {
         var registry = new ActiveConnectionRegistry();
         var socket = new RecordingSocket();
-        socket.afterConnect = () -> {
+        EgressPolicy allowed = new EgressPolicy("tenant-test", "policy-test", Set.of("api.example.com"),
+                Set.of("http"), Set.of(80), Duration.ofSeconds(30));
+        var provider = (EgressPolicyProvider) (tenant, id) -> {
             try {
-                registry.policyChanged("tenant-test", "policy-test");
+                registry.policyChanged(tenant, id);
             } catch (IOException exception) {
                 throw new IllegalStateException(exception);
             }
+            return CompletableFuture.completedFuture(Optional.of(allowed));
         };
-        var connector = new PinnedSocketConnector(testPolicyProvider(), registry,
+        var connector = new PinnedSocketConnector(provider, registry,
                 new RecordingSocketFactory(socket), SSLContext.getDefault().getSocketFactory(),
                 Clock.fixed(NOW, ZoneOffset.UTC));
 
         assertThrows(IOException.class,
                 () -> connector.connect(destination("http", List.of(ip("8.8.8.8")), NOW.plusSeconds(30)),
                         Duration.ofSeconds(1), Duration.ofSeconds(2)));
-        assertTrue(socket.closed, "revocation during connect must close the registered socket");
+        assertTrue(socket.closed, "a stale policy revision must not be registered or connected");
     }
 
     @Test
