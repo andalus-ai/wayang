@@ -211,3 +211,24 @@ List<AgentChoice> agentChoices(
       if (seen.add(c.id)) c
   ];
 }
+
+/** Maps the Studio's project-aware agent list to the schema package's picker contract. */
+List<AgentBuilderAgentChoice> agentBuilderChoices(
+  List<DefinitionSummary> definitions,
+  List<Project> projects, {
+  String? currentProject,
+}) =>
+    [
+      for (final choice in agentChoices(
+        definitions,
+        projects,
+        currentProject: currentProject,
+      ))
+        AgentBuilderAgentChoice(
+          id: choice.id,
+          name: choice.name,
+          projectId: choice.projectId,
+          projectName: choice.projectName,
+        ),
+    ];
+
