@@ -1,6 +1,6 @@
 # ADR: Governed Apache Camel Kafka connector boundary
 
-- Status: proposed contract; implementation not yet enabled
+- Status: Integration IR schema v4 contract implemented; Camel Kafka runtime remains proposed and disabled
 - Date: 2026-12-25
 - Scope: `wayang-integration-camel` and the engine-neutral Integration IR
 
@@ -46,7 +46,7 @@ The first implementation should prefer a narrow, testable subset over exposing e
 
 ## Implementation gates
 
-1. Add schema-versioned Kafka endpoint configuration while preserving schema v1-v3 canonical bytes and constructors.
+1. [x] Add schema-versioned Kafka endpoint configuration in schema v4 while preserving schema v1-v3 canonical bytes and constructors.
 2. Add a runtime-owned cluster-policy/secret-resolution seam and deterministic policy tests.
 3. Add Camel producer support with Camel Mock tests plus a broker-backed integration test.
 4. Add consumer support with explicit acknowledgement/offset-commit tests, bounded shutdown and broker-backed tests.
