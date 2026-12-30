@@ -93,6 +93,19 @@ class IntegrationDeploymentStoreTest {
     }
 
     @Test
+    void unknownStateRetainsFailureContextUntilARecoveryTransition() {
+        store.reserve(record("dep-a", "tenant-a", "orders", "1", json("v1"), T0));
+        var failed = store.transition("tenant-a", "dep-a", 1, IntegrationDeploymentState.FAILED,
+                null, "runtime unavailable", T0.plusSeconds(1));
+        var unknown = store.transition("tenant-a", "dep-a", failed.revision(), IntegrationDeploymentState.UNKNOWN,
+                null, null, T0.plusSeconds(2));
+        assertEquals("runtime unavailable", unknown.failureReason());
+        var retry = store.transition("tenant-a", "dep-a", unknown.revision(), IntegrationDeploymentState.DEPLOYING,
+                null, null, T0.plusSeconds(3));
+        assertNull(retry.failureReason());
+    }
+
+    @Test
     void concurrentReservationsProduceExactlyOneNewReservation() throws Exception {
         var start = new CountDownLatch(1);
         var created = new AtomicInteger();
