@@ -46,7 +46,7 @@
 
 ## Kafka secret-material boundary
 
-- Treat `KafkaCredentialResolver` as a contract only until a trusted provider and authenticated application-service wiring are implemented.
+- `wayang-api-core` now supplies `WayangSecretStoreKafkaCredentialProvider` over the existing tenant-scoped encrypted `SecretService`, plus `PrincipalTenantContext` for an already-authenticated `Principal`. This is a concrete provider adapter, not automatic authentication or runtime registration; callers must pass the server-resolved principal only after deployment authorization.
 - Resolve only tenant-authorized `KafkaCredentialReference` values for a closed SASL authentication mode; never accept secret values, JAAS text, or secret-provider configuration from Integration IR.
 - Close `KafkaCredentialMaterial` immediately after creating the client authentication configuration. Wipe every caller-owned character-array copy in a `finally` block; never log, stringify, cache, or retain credential material.
 - Provider failures, missing credentials, tenant mismatch, and unsupported authentication modes must fail closed. Do not use permissive environment/configuration fallbacks.
@@ -55,6 +55,7 @@
 
 ## Kafka credential provider registry
 
+- The API server exposes an application-scoped `KafkaCredentialResolver` through `KafkaCredentialResolverProducer`. It registers the Wayang secret provider only when the existing encrypted `SecretsConfig` service is configured; otherwise the registry is empty and denies all references.
 - Register credential providers from trusted administrator/runtime configuration only; never create providers from workflow-supplied class names, URLs, plugin IDs, or credential references.
 - Use `RegistryKafkaCredentialResolver` as an allowlisted dispatcher only. Unknown provider IDs deny; duplicate or malformed provider IDs must prevent startup.
 - Every concrete provider must independently authorize the authenticated tenant for the exact credential reference and requested SASL mode before returning material.

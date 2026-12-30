@@ -321,3 +321,47 @@ canvas coordinates, alter the canonical JSON controller, infer execution
 relationships, or grant capabilities. Search results are derived from the
 current read-only projection and are rebuilt from the canonical document when
 that document changes.
+
+
+## Large Blueprint zone navigation and overview
+
+The Agent Blueprint canvas groups its existing projected blocks into the
+established visual zones: Identity & behavior, Reasoning & model, Knowledge &
+memory, Actions, Skills, and Trust & limits. Each zone label includes the
+current number of projected blocks. The count is descriptive only; it is not a
+readiness score, execution count, dependency count or permission indicator.
+
+The **Navigate zones** menu lists populated zones and their current block
+counts. Choosing a zone pans the viewport to that visual group. **Fit entire
+blueprint** returns to a scale and position that shows the overall canvas.
+These controls operate only on the viewport; they do not change block
+positions, selection data in the agent document, configuration, or execution
+semantics.
+
+Zone membership comes only from the existing read-only
+`AgentBlueprintNode.zone` projection. Do not infer relationships between
+zones, draw execution edges, or reorder nodes based on their screen position.
+The zone map and counts must remain derived from the current projection so
+unknown JSON and future node kinds remain preserved by the canonical document.
+
+
+## Blueprint overview and block density
+
+The Agent Blueprint canvas offers **Compact blocks** and **Comfortable blocks**
+as presentation choices in the Canvas options menu. Compact blocks reduce the
+card height and use a shorter description preview to make dense blueprints
+easier to scan. Comfortable blocks retain the more spacious description
+preview. Both modes keep each block's title, description preview and
+configuration-status label visible; the complete configuration remains
+available through the existing inspector.
+
+Density changes affect only the visual card footprint. They do not rewrite
+the canonical agent JSON, change block identities, reorder blocks, persist
+canvas coordinates, or alter execution, dependency, permission or publishing
+semantics. Existing block positions are retained when switching density.
+Authors can use the existing Find block and zone navigation controls to locate
+blocks, and the inspector remains the authoritative editing surface.
+
+Do not use compact presentation to conceal configuration fields, warnings or
+capability requirements. If additional information cannot fit on a canvas
+card, keep it available in the inspector rather than silently dropping it.

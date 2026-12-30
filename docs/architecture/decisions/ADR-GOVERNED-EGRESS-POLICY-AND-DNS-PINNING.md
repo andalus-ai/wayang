@@ -44,7 +44,7 @@ The follow-up `wayang-integration-http-transport` module provides a pinned TCP/T
 - DNS-plan expiry during connection: if the plan expires after socket creation/connect but before the connection is returned, the socket must be closed and the connection rejected.
 - Mixed public/private answer sets are rejected.
 - IPv4, IPv6, IPv4-mapped IPv6, loopback, RFC1918, CGNAT, link-local, ULA, multicast, unspecified, documentation, transition and metadata destinations are covered.
-- Expired DNS results and policy changes invalidate the connection plan.
+- Expired DNS results invalidate the connection plan. Every new resolution must fetch the current tenant-scoped policy and reject a destination removed from its allowlist before performing DNS.
 - TLS SNI and certificate hostname verification use the approved hostname while TCP connects to the numeric address.
 - Redirects are denied; any future redirect support must repeat policy and DNS validation.
 - Connection pooling, retry, failover, cancellation, timeout, payload, header-injection and cleanup behavior are tested.
@@ -60,3 +60,12 @@ The IPv6 public-unicast filter explicitly rejects the documentation prefix `3fff
 ## DNS rebinding and in-flight expiry regression coverage — 2026-12-30
 
 The HTTP transport test suite now includes a resolver-to-socket regression scenario: the injected DNS resolver would return a public address on its first call and loopback on a hypothetical second call. The test validates once, connects through `PinnedSocketConnector`, and asserts that only the original numeric address was used and DNS was invoked exactly once. A second scenario advances a controllable clock during socket connect and verifies that a plan expiring in-flight causes the socket to be closed and the connection to fail. These are test-only socket fixtures; they do not make a live public-network connection or relax production egress policy. Maven and CI verification remain pending until the PR completes.
+
+
+## Policy-change invalidation boundary
+
+The resolver does not cache policy results: every `resolve` call obtains the current tenant-scoped policy before DNS. Regression coverage verifies that removing a hostname from the policy causes the next resolution to fail before DNS is invoked.
+
+The pinned connector now requires an `EgressPolicyProvider` and re-reads the current tenant-scoped policy immediately before every numeric socket attempt and again after TCP/TLS establishment before returning the connection. A missing policy, provider failure, tenant/policy identity mismatch, or revoked host/scheme/port fails closed. A policy denial aborts the current connection operation rather than trying another address. Regression tests cover revocation before socket creation, revocation between failed-address failover attempts, and revocation during connect (the newly opened socket must close).
+
+This is a bounded connection-time revocation check, not continuous revocation of an already-returned active socket. A policy change after the final post-connect check cannot retroactively close a socket already handed to the caller. The HTTP producer therefore remains disabled until active-connection lifetime semantics, caller ownership, and the remaining adversarial transport/CI gates are explicitly addressed.

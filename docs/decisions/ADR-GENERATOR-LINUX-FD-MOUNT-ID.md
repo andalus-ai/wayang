@@ -152,3 +152,14 @@ This remains CI build qualification, not publisher authentication, a supported p
 - The workflow now adds a separate attestation job that runs only after a trusted push to `main`, downloads the already-verified architecture artifacts, and requests GitHub/Sigstore build-provenance attestations. The action is pinned to an immutable commit SHA. Pull-request builds do not receive attestation permissions or mint release provenance.
 - This is a workflow change only until a trusted main-branch run succeeds and the attestations can be retrieved and verified. It does not yet provide an SBOM, immutable compiler/linker/libc inputs, an immutable runner image, independent builder infrastructure, or publisher verification at runtime.
 - Same-runner-family byte identity is repeatability evidence, not a claim of fully reproducible or hermetic builds. Provider execution remains disabled.
+
+
+## Native artifact SBOM — 2026-12-30
+
+**Status: SPDX SBOM generation and validation added to the trusted-main provenance job; execution pending.**
+
+- After the native artifact checksums and byte-for-byte rebuild comparison pass, the provenance job downloads the four architecture/rebuild artifacts and generates an SPDX 2.3 JSON SBOM with Syft through Anchore's SBOM action, pinned to immutable commit `dfcb83b97731532d72be422cbc51ee64adb6fd56`.
+- The SBOM scans the downloaded native artifacts and their attached build metadata. A validation gate requires SPDX 2.3 and an inventory entry for the cgroup FFM shared library before attestation.
+- The workflow separately attests the two architecture-specific native library subjects and the generated SBOM. The SBOM is not represented as a complete source dependency graph: it inventories the delivered native artifact/build metadata, while compiler, linker, libc and runner image pinning remain open.
+- The previous trusted-main run successfully created two Sigstore-signed Build Provenance subjects, uploaded them to GitHub attestations, and recorded the signature in the public Rekor transparency log (workflow run 52782873995; GitHub attestation record 88980008; Rekor log index 4653664064). This proves the attestation step executed for that run; consumer-side verification policy and SBOM attestation are the next gates.
+- Provider execution remains disabled.

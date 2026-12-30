@@ -321,7 +321,7 @@ class _AgentBuilderState extends State<AgentBuilder> {
               }
               final withPersonaFields = withPersona(
                 current,
-                _persona(
+                this._persona(
                   role: template.role,
                   tone: template.tone,
                   language: template.language,
@@ -350,7 +350,7 @@ class _AgentBuilderState extends State<AgentBuilder> {
           child: Text(
               'The JSON is not an object. Fix it in the JSON view, then come back.'));
     }
-    if (widget.skill) return _skillView(doc);
+    if (widget.skill) return this._skillView(doc);
 
     final persona = AgentPersonaForm.read(doc);
     final guard = AgentGuardrailsForm.read(doc);
@@ -360,64 +360,64 @@ class _AgentBuilderState extends State<AgentBuilder> {
 
     final behavior = <Widget>[
       _starterTemplatePicker(doc),
-      _section('Basics'),
-      _field('model', doc['model'], 'Model (e.g. openai/gpt-4o)',
+      this._section('Basics'),
+      this._field('model', doc['model'], 'Model (e.g. openai/gpt-4o)',
           (v) => _put(withText(_doc ?? doc, 'model', v))),
-      _field('name', doc['name'], 'Name',
+      this._field('name', doc['name'], 'Name',
           (v) => _put(withText(_doc ?? doc, 'name', v))),
-      _section('Persona'),
-      _field('role', persona.role, 'Role',
-          (v) => _put(withPersona(_doc ?? doc, _persona(role: v)))),
-      _field('tone', persona.tone, 'Tone',
-          (v) => _put(withPersona(_doc ?? doc, _persona(tone: v)))),
-      _field('language', persona.language, 'Reply language',
-          (v) => _put(withPersona(_doc ?? doc, _persona(language: v)))),
-      _field(
+      this._section('Persona'),
+      this._field('role', persona.role, 'Role',
+          (v) => _put(withPersona(_doc ?? doc, this._persona(role: v)))),
+      this._field('tone', persona.tone, 'Tone',
+          (v) => _put(withPersona(_doc ?? doc, this._persona(tone: v)))),
+      this._field('language', persona.language, 'Reply language',
+          (v) => _put(withPersona(_doc ?? doc, this._persona(language: v)))),
+      this._field(
           'boundaries',
           persona.boundaries.join('\n'),
           'Boundaries, one per line (never do these)',
           (v) => _put(
-              withPersona(_doc ?? doc, _persona(boundaries: v.split('\n')))),
+              withPersona(_doc ?? doc, this._persona(boundaries: v.split('\n')))),
           lines: 3),
-      _section('Instructions'),
-      _field(
+      this._section('Instructions'),
+      this._field(
           'systemPrompt',
           system,
           'System prompt ({{ variable }} placeholders allowed)',
           (v) => _put(withText(_doc ?? doc, 'systemPrompt', v)),
           lines: 5),
-      _field(
+      this._field(
           'inputTemplate',
           doc['inputTemplate'],
           'Input template (default {{ input }})',
           (v) => _put(withText(_doc ?? doc, 'inputTemplate', v)),
           lines: 2),
-      _preview(persona.compose(system)),
+      this._preview(persona.compose(system)),
     ];
 
     final capabilities = <Widget>[
-      _section('Skills'),
+      this._section('Skills'),
       const Text(
         'Published skills add reusable instructions and tools to this agent.',
         style: TextStyle(fontSize: 12, color: AppColors.textMutedDark),
       ),
-      _field('skills', readSkills(doc).join('\n'), 'Skill ids',
+      this._field('skills', readSkills(doc).join('\n'), 'Skill ids',
           (v) => _put(withSkills(_doc ?? doc, v.split('\n'))),
           lines: 2),
-      _skillSuggestions(doc),
-      _skillCompatibility(doc),
-      _section('Tools'),
+      this._skillSuggestions(doc),
+      this._skillCompatibility(doc),
+      this._section('Tools'),
       if (tools.isEmpty)
         const Text(
           'No tools added yet. Add only the actions this agent needs.',
           style: TextStyle(fontSize: 12, color: AppColors.textMutedDark),
         ),
-      for (var i = 0; i < tools.length; i++) _tool(doc, tools, i),
-      _addTools(doc),
+      for (var i = 0; i < tools.length; i++) this._tool(doc, tools, i),
+      this._addTools(doc),
     ];
 
     final guardrails = <Widget>[
-      _section('Guardrails (enforced on what the agent returns)'),
+      this._section('Guardrails (enforced on what the agent returns)'),
       Wrap(spacing: 8, children: [
         for (final k in agentRedactKinds)
           FilterChip(
@@ -441,7 +441,7 @@ class _AgentBuilderState extends State<AgentBuilder> {
             },
           ),
       ]),
-      _field('maxOutputChars', guard.maxOutputChars,
+      this._field('maxOutputChars', guard.maxOutputChars,
           'Max output characters (1-100000, empty = no cap)', (v) {
         final cur = AgentGuardrailsForm.read(_doc ?? doc);
         final n = int.tryParse(v.trim());
@@ -452,7 +452,7 @@ class _AgentBuilderState extends State<AgentBuilder> {
                 redact: cur.redact,
                 blockedTerms: cur.blockedTerms)));
       }, number: true),
-      _field('blockedTerms', guard.blockedTerms.join('\n'),
+      this._field('blockedTerms', guard.blockedTerms.join('\n'),
           'Blocked terms, one per line (the whole answer is withheld if one appears)',
           (v) {
         final cur = AgentGuardrailsForm.read(_doc ?? doc);
@@ -476,7 +476,7 @@ class _AgentBuilderState extends State<AgentBuilder> {
         'Optional execution limits. Leaving a value empty keeps the runtime default.',
         style: TextStyle(fontSize: 12, color: AppColors.textMutedDark),
       ),
-      _runtimeLimits(doc),
+      this._runtimeLimits(doc),
     ];
 
     final sections = <AgentBuilderSection, List<Widget>>{
@@ -535,8 +535,7 @@ class _AgentBuilderState extends State<AgentBuilder> {
       ],
     );
   }
-
-
+}
 
 /// A tool's free-form config as JSON: written back only while it parses as an object.
 class _ConfigField extends StatefulWidget {

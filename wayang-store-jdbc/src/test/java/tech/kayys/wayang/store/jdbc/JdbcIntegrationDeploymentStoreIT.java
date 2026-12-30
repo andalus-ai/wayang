@@ -77,10 +77,16 @@ class JdbcIntegrationDeploymentStoreIT {
                 () -> store.transition(tenant, "dep-a", 1, IntegrationDeploymentState.ACTIVE,
                         "runtime-a", null, T0.plusSeconds(1)));
         var deploying = store.transition(tenant, "dep-a", 1, IntegrationDeploymentState.DEPLOYING,
-                null, null, T0.plusSeconds(1));
+                null, "camel-runtime-a", null, T0.plusSeconds(1));
         var active = store.transition(tenant, "dep-a", deploying.revision(), IntegrationDeploymentState.ACTIVE,
                 "runtime-a", null, T0.plusSeconds(2));
         assertEquals("runtime-a", active.runtimeDeploymentId());
+        assertEquals("camel-runtime-a", active.runtimeInstanceId());
+        assertEquals("camel-runtime-a",
+                store.findByDeploymentId(tenant, "dep-a").orElseThrow().runtimeInstanceId());
+        assertThrows(IntegrationDeploymentConcurrencyException.class,
+                () -> store.transition(tenant, "dep-a", active.revision(), IntegrationDeploymentState.UNKNOWN,
+                        null, "camel-runtime-b", null, T0.plusSeconds(3)));
         assertThrows(IntegrationDeploymentConcurrencyException.class,
                 () -> store.transition(tenant, "dep-a", 1, IntegrationDeploymentState.STOPPING,
                         null, null, T0.plusSeconds(3)));
@@ -120,7 +126,7 @@ class JdbcIntegrationDeploymentStoreIT {
         var stale = record("dep-stale", tenant, "orders", "1", json("stale"), startup.minusSeconds(20));
         store.reserve(stale);
         var deploying = store.transition(tenant, stale.deploymentId(), 1,
-                IntegrationDeploymentState.DEPLOYING, null, null, startup.minusSeconds(19));
+                IntegrationDeploymentState.DEPLOYING, null, "camel-runtime-stale", null, startup.minusSeconds(19));
         store.transition(tenant, stale.deploymentId(), deploying.revision(),
                 IntegrationDeploymentState.ACTIVE, "runtime-stale", null, startup.minusSeconds(18));
 
@@ -140,6 +146,7 @@ class JdbcIntegrationDeploymentStoreIT {
         assertEquals(IntegrationDeploymentState.UNKNOWN, staleAfter.state());
         assertEquals(4, staleAfter.revision());
         assertEquals("runtime-stale", staleAfter.runtimeDeploymentId());
+        assertEquals("camel-runtime-stale", staleAfter.runtimeInstanceId());
         assertEquals(IntegrationDeploymentState.ACTIVE, recentAfter.state());
         assertEquals(3, recentAfter.revision());
     }

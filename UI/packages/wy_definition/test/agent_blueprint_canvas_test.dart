@@ -163,6 +163,89 @@ void main() {
     await tester.tap(find.text('Select for inspector'));
     await tester.pumpAndSettle();
     expect(controller.text, original);
+
+    await tester.tap(find.byTooltip('Canvas options'));
+    await tester.pumpAndSettle();
+    expect(find.text('Fit entire blueprint'), findsOneWidget);
+    expect(find.text('Actions'), findsWidgets);
+    expect(find.text('Skills'), findsWidgets);
+    await tester.tap(find.text('Actions').last);
+    await tester.pumpAndSettle();
+    expect(controller.text, original);
+
+    await tester.tap(find.byTooltip('Canvas options'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Fit entire blueprint'));
+    await tester.pumpAndSettle();
+    expect(controller.text, original);
+  });
+
+  testWidgets('compact block density preserves block labels and canonical JSON', (tester) async {
+    final controller = TextEditingController(
+      text: jsonEncode({
+        'id': 'density-agent',
+        'name': 'Density agent',
+        'model': 'provider/model',
+        'tools': [
+          {'name': 'lookup', 'type': 'http', 'description': 'Find an order'},
+        ],
+      }),
+    );
+    addTearDown(controller.dispose);
+    final original = controller.text;
+
+    await tester.view.setPhysicalSize(const Size(1400, 1000));
+    await tester.view.setDevicePixelRatio(1);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: SizedBox(
+          width: 1300,
+          height: 900,
+          child: AgentBlueprintCanvas(
+            controller: controller,
+            toolCatalog: Future.value(const []),
+            skillCatalog: Future.value(const []),
+            onAddTool: (_) {},
+            onRemoveTool: (_) {},
+            onUpdateTool: (_, __, ___, ____) {},
+            onUpdateToolConfig: (_, __) {},
+            onUpdateAgent: ({required name, required role, required tone, required language, required boundaries, required systemPrompt, required inputTemplate}) {},
+            onUpdateModel: (_) {},
+            onUpdateRuntime: ({required maxSteps, required timeoutSeconds}) {},
+            onUpdateGuardrails: ({required maxOutputChars, required redact, required blockedTerms}) {},
+            mcpServers: null,
+            onUpdateMcpConfig: (_, __) {},
+            onAddSkill: (_) {},
+            onRemoveSkill: (_) {},
+          ),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(find.text('lookup'), findsOneWidget);
+    expect(find.text('Find an order'), findsOneWidget);
+    expect(find.text('Needs setup'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Canvas options'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Use compact blocks'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('lookup'), findsOneWidget);
+    expect(find.text('Find an order'), findsOneWidget);
+    expect(find.text('Needs setup'), findsOneWidget);
+    expect(controller.text, original);
+
+    await tester.tap(find.byTooltip('Canvas options'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Use comfortable blocks'));
+    await tester.pumpAndSettle();
+    expect(find.text('Find an order'), findsOneWidget);
+    expect(controller.text, original);
   });
 
   testWidgets('uses compact tabs for canvas, configuration and catalog', (tester) async {

@@ -18,7 +18,7 @@ The store must retain at least:
 - tenant ID (always derived from the authenticated principal at the service boundary);
 - integration ID, version, schema version, and canonical definition SHA-256 digest;
 - canonical definition document or an immutable reference to a separately persisted artifact;
-- Wayang deployment ID and runtime provider/runtime deployment identity;
+- Wayang deployment ID, runtime provider ID, concrete runtime instance ID, and runtime deployment ID;
 - lifecycle state, optimistic revision, created/updated timestamps, and failure/reconciliation metadata.
 
 The database must enforce tenant-scoped identity and concurrency, not rely on application-level check-then-insert:
@@ -51,7 +51,9 @@ For the current in-process Camel provider, a process restart means the old runti
 2. [x] Add the JDBC implementation and idempotent schema bootstrap in `wayang-store-jdbc`; tests cover uniqueness, transaction rollback, tenant isolation, optimistic concurrency, and same/different digest replay. PostgreSQL integration execution remains environment-dependent and must be verified against a live database.
 3. [x] Wire the existing `DurableIntegrationDeploymentService` into the authenticated REST endpoint and configured store. Development/test retains the `wayang.store=memory` default; the Quarkus `prod` profile defaults to `wayang.store=jdbc` and initializes only this ledger schema. Production must provide a PostgreSQL datasource; startup must fail rather than silently falling back to volatile in-memory deployment ownership. Runtime receipt states are persisted accurately, including asynchronous `DEPLOYING` and explicit `FAILED` results.
 4. [x] Add conservative startup invalidation: atomically move pre-start `RESERVED`, `DEPLOYING`, `ACTIVE`, and `STOPPING` records to `UNKNOWN`, preserving runtime deployment IDs and revision history. Provider-specific status/reattachment reconciliation remains open; no automatic redeploy is performed.
-5. Only then add tenant-scoped list/status/undeploy APIs and HTTP-level authorization tests.
+5. [ ] Persist the concrete runtime instance identity before invoking the provider; reject identity changes and keep legacy records without an instance ID unreconciled.
+6. [ ] Add provider-aware read-only inspection using exact provider + runtime-instance + runtime-deployment identity; only then define safe state reconciliation.
+7. [ ] Only then add tenant-scoped list/status/undeploy APIs and HTTP-level authorization tests.
 
 ## Startup reconciliation safety boundary
 
@@ -77,4 +79,15 @@ The Integration Runtime SPI now has an explicit inspection result with three mea
 
 The Camel Core provider advertises `lifecycle:inspect` and reports entries from its process-local deployment registry. A newly created Camel Core runtime reports an identifier from a previous runtime instance as `NOT_FOUND`; it does not reattach or recreate routes. This is authoritative only for that in-process Camel runtime instance. It does not establish whether an independently running remote provider has stopped, and it is not a tenant authorization boundary.
 
-No durable `UNKNOWN` record is automatically resolved by this change. A later reconciliation service must first verify the stored provider ID and runtime ID against the selected runtime, then apply explicit provider-specific rules. A provider returning `UNSUPPORTED` or an ambiguous result must leave the durable record `UNKNOWN`. No status or undeploy REST endpoint is added here.
+No durable `UNKNOWN` record is automatically resolved by this change. A later reconciliation service must first verify the stored provider ID, concrete runtime instance ID, and runtime deployment ID against the selected runtime, then apply explicit provider-specific rules. A provider returning `UNSUPPORTED` or an ambiguous result must leave the durable record `UNKNOWN`. No status or undeploy REST endpoint is added here.
+
+
+## Concrete runtime instance identity — 2026-12-30
+
+The runtime SPI descriptor distinguishes the configured logical `runtimeId` from a concrete `instanceId`. The compatibility constructor creates a unique process-local instance ID; providers may supply a stronger provider-owned value through the canonical constructor. A provider must retain one descriptor/instance ID for the lifetime of the runtime object rather than generating a new identity on each descriptor read.
+
+The durable deployment record now stores nullable `runtime_instance_id` separately from `runtime_provider_id` and `runtime_deployment_id`. The deployment service resolves the runtime after authorization and reservation, reads its concrete instance ID, and persists that identity in the initial `RESERVED -> DEPLOYING` transition before invoking the runtime side effect. Store implementations reject attempts to bind an instance after initial deployment or change an already-bound instance. Startup invalidation preserves this field.
+
+The JDBC schema adds the nullable column and an idempotent `ALTER TABLE ... ADD COLUMN IF NOT EXISTS` for existing installations. Existing rows are intentionally left null: the migration cannot infer which runtime instance accepted a historical deployment. Such rows must remain ineligible for automatic provider reconciliation until an explicit operator/provider recovery path establishes ownership. The compatibility record constructor likewise leaves the instance ID null.
+
+This is an ownership prerequisite, not reconciliation itself. No provider inspection result changes durable state in this increment; unsupported providers, mismatched runtime instances, and legacy null identities must remain unresolved.
