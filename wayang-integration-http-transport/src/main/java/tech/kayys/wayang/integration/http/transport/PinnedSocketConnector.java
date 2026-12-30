@@ -41,6 +41,12 @@ public final class PinnedSocketConnector {
     }
 
     PinnedSocketConnector(
+            EgressPolicyProvider policies, SocketFactory socketFactory,
+            SSLSocketFactory sslSocketFactory, Clock clock) {
+        this(policies, new ActiveConnectionRegistry(), socketFactory, sslSocketFactory, clock);
+    }
+
+    PinnedSocketConnector(
             EgressPolicyProvider policies, ActiveConnectionRegistry activeConnections, SocketFactory socketFactory,
             SSLSocketFactory sslSocketFactory, Clock clock) {
         this.policies = Objects.requireNonNull(policies, "policies");
