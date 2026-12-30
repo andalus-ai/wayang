@@ -77,6 +77,43 @@ class _AgentBlueprintToolInspectorState
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (widget.node.isDelegation) ...[
+          DecoratedBox(
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.secondaryContainer,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(Icons.account_tree_outlined, size: 16,
+                          color: Theme.of(context).colorScheme.onSecondaryContainer),
+                      const SizedBox(width: 6),
+                      Text('Delegation', style: Theme.of(context).textTheme.labelLarge),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    widget.node.delegationAgentId == null
+                        ? 'No saved agent is selected. Choose the callee in the Basic or Pro tool configuration.'
+                        : 'Saved agent reference: ${widget.node.delegationAgentId}',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'This remains a tool call, not a canvas connection. Runtime support depends on the selected release target.',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+        ],
         TextFormField(
           key: ValueKey('blueprint-tool-name-${widget.node.id}'),
           controller: _name,
