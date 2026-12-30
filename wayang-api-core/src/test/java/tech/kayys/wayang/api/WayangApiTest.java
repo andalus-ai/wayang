@@ -95,6 +95,24 @@ class WayangApiTest {
     }
 
     @Test
+    void taskCompletionRejectsCallerSuppliedApprovalReceiptWithoutCompletingTask() {
+        deploy(acme);
+        RunView run = api.startRun(acme, "loan", null, Map.of("amount", 1));
+        String token = api.listTasks(acme, 10).get(0).token();
+
+        ApiException rejected = assertThrows(ApiException.class,
+                () -> api.completeTask(acme, token, Map.of("approved", true, "approvalReceipt", "attacker-value")));
+
+        assertEquals(400, rejected.code().httpStatus());
+        assertEquals(RunStatus.WAITING, api.getRun(acme, run.id()).status(),
+                "rejecting a caller-supplied receipt must leave the human task waiting");
+        assertEquals(1, api.listTasks(acme, 10).size());
+
+        api.completeTask(acme, token, Map.of("approved", true));
+        assertEquals(RunStatus.COMPLETED, api.getRun(acme, run.id()).status());
+    }
+
+    @Test
     void tenantsAreIsolated() {
         deploy(acme);
         RunView run = api.startRun(acme, "loan", null, Map.of("amount", 1));
