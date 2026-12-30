@@ -218,11 +218,11 @@ final class CgroupInspectionSession implements AutoCloseable {
 
         static synchronized NativeBindings load(Path library, String expectedSha256) throws IOException {
             String expectedDigest = expectedSha256.toLowerCase();
-            // Validate every caller-supplied path even when bindings for this digest
-            // are already cached. Otherwise a later symlink or unsafe path silently
-            // bypasses the native-library source policy on cache hits.
+            // Stage and verify every supplied library before consulting the cache.
+            // A cache hit must not bypass symlink, file-type, permission, size, or
+            // trusted-digest validation for the caller's current path.
             Path source = library.toAbsolutePath().normalize();
-            readTrustedSourceAttributes(source);
+            Path stagedLibrary = stageVerifiedLibrary(source, expectedDigest);
 
             // Stage and verify the supplied bytes before consulting the cache. A digest-keyed
             // cache hit must not let a different, symlinked, or tampered source bypass validation.

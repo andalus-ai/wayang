@@ -321,3 +321,25 @@ canvas coordinates, alter the canonical JSON controller, infer execution
 relationships, or grant capabilities. Search results are derived from the
 current read-only projection and are rebuilt from the canonical document when
 that document changes.
+
+
+## Large Blueprint zone navigation and overview
+
+The Agent Blueprint canvas groups its existing projected blocks into the
+established visual zones: Identity & behavior, Reasoning & model, Knowledge &
+memory, Actions, Skills, and Trust & limits. Each zone label includes the
+current number of projected blocks. The count is descriptive only; it is not a
+readiness score, execution count, dependency count or permission indicator.
+
+The **Navigate zones** menu lists populated zones and their current block
+counts. Choosing a zone pans the viewport to that visual group. **Fit entire
+blueprint** returns to a scale and position that shows the overall canvas.
+These controls operate only on the viewport; they do not change block
+positions, selection data in the agent document, configuration, or execution
+semantics.
+
+Zone membership comes only from the existing read-only
+`AgentBlueprintNode.zone` projection. Do not infer relationships between
+zones, draw execution edges, or reorder nodes based on their screen position.
+The zone map and counts must remain derived from the current projection so
+unknown JSON and future node kinds remain preserved by the canonical document.

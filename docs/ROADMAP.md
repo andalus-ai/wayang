@@ -125,9 +125,10 @@ Kafka connector direction (staged; not yet implemented in the Camel adapter): th
 - [x] Introduce wayang-integration-spi as the engine-neutral runtime/provider boundary.
 - [x] Define and version canonical Integration IR, schema v1, canonical JSON, and route validation.
 - [x] Add the typed Kafka endpoint declaration in Integration IR schema v4, with bounded producer/consumer settings and no workflow-supplied broker or credential fields; preserve schema v1-v3 serialization.
-- [x] Define the engine-neutral Kafka cluster-policy SPI contract: authenticated tenant context, exact topic/operation request, bounded resolved policy, and fail-closed denial semantics. Provider wiring and secret resolution remain open.
+- [x] Define the engine-neutral Kafka cluster-policy SPI contract: authenticated tenant context, exact topic/operation request, bounded resolved policy, and fail-closed denial semantics. Runtime policy-provider wiring and deployment-time orchestration remain open.
 - [x] Define the tenant-scoped Kafka SASL credential resolver and short-lived closeable credential-material contract with defensive copies and owned-buffer zeroization. Trusted provider wiring, authenticated service integration, and end-to-end secret lifecycle verification remain open.
-- [x] Add an immutable, administrator-wired Kafka credential-provider registry: workflow references can select only pre-registered provider IDs; unknown providers deny, duplicates fail startup, and provider errors propagate. Concrete secret backend adapters and authenticated service wiring remain open.
+- [x] Add an immutable, administrator-wired Kafka credential-provider registry: workflow references can select only pre-registered provider IDs; unknown providers deny, duplicates fail startup, and provider errors propagate.
+- [x] Add the Wayang API-core adapter from the authenticated `Principal` to `AuthenticatedTenantContext` and a concrete Kafka credential provider backed by the existing tenant-scoped encrypted `SecretService`. The reference key selects a base name with `.username` and `.password` secret entries; missing halves deny. CDI/runtime registration, deployment-time policy/credential orchestration, and end-to-end secret lifecycle verification remain open.
 - [ ] Complete and production-harden the initial Camel Core runtime adapter/compiler (narrow direct/send slice authored; Maven/CI verification pending).
 - [ ] Verify Camel Quarkus compatibility with Quarkus 4.0.2 before adding a Quarkus adapter.
 - [ ] Add the policy-gated Camel Kafka endpoint contract and runtime adapter; retain the existing `wayang-endpoints-kafka` extension and require parity/security tests before enabling it.
@@ -1526,7 +1527,7 @@ This is in-process lifecycle hardening only. It does not add durable deployment 
 
 ### Agent Builder — Agent Blueprint composition — 2026-12-30
 
-**Status: keyboard-first editing, catalog drag-to-canvas, adaptive collision-aware layout, theme-aware visual grammar/accessibility, and relationship-contract discovery are merged. AB2.4.2 searchable saved-agent selection and unavailable-reference handling is the current increment.** See [Agent Blueprint Composition Contract](../UI/design-system/docs/agent-blueprint-composition-contract.md) and [Relationship Contract Discovery](../UI/design-system/docs/agent-blueprint-relationship-discovery.md).
+**Status: keyboard-first editing, catalog drag-to-canvas, adaptive collision-aware layout, theme-aware visual grammar/accessibility, relationship-contract discovery, and searchable saved-agent selection are merged. AB2.4.3 Studio host discovery wiring is the current increment.** See [Agent Blueprint Composition Contract](../UI/design-system/docs/agent-blueprint-composition-contract.md) and [Relationship Contract Discovery](../UI/design-system/docs/agent-blueprint-relationship-discovery.md).
 
 - Existing Agent Blueprint blocks project supported fields from the canonical agent definition. Catalog drag-to-canvas is merged; pointer drops and explicit Add buttons share the existing add callbacks.
 - The adaptive-layout increment preserves positions for unchanged blocks across document mutations, remaps index-based tool/skill identities where possible, and finds a non-overlapping slot for newly introduced blocks. Manual positions remain presentation-only; layout history is invalidated when the underlying block set changes.
@@ -1539,7 +1540,8 @@ This is in-process lifecycle hardening only. It does not add durable deployment 
 - **Merged foundation:** theme-aware capability-family grammar, textual/icon status and keyboard focus accessibility (PR #1725).
 - **Merged gate:** source-backed relationship contract discovery (PR #1726). The existing `type: agent` / `config.agent` sub-agent tool remains a canonical tool binding, not a generic canvas edge.
 - **Merged increment:** AB2.4 distinguishes saved-agent tool bindings as Delegation in the Blueprint and exposes the configured callee reference without exposing arbitrary config (PR #1728).
-- **Current increment:** the Basic Agent Builder gains a searchable saved-agent picker for `type: agent`, excludes the agent being edited, searches name/ID/project, and preserves unavailable references and catalog-load failures without rewriting them. Selection writes only `config.agent`, retaining other connector config. The picker is supplied through an explicit host callback; hosts that do not wire discovery retain the manual advanced-config path.
+- **Merged increment (PR #1733):** the Basic Agent Builder gains a searchable saved-agent picker for `type: agent`, excludes the agent being edited, searches name/ID/project, and preserves unavailable references and catalog-load failures without rewriting them. Selection writes only `config.agent`, retaining other connector config.
+- **Current increment:** wire `loadAgentChoices` in the actual Studio `DefinitionsScreen` host. Reuse the authenticated repository's tenant-scoped `listDefinitions(agent)` and `listProjects()` calls plus the existing project-aware `agentChoices` projection; rank the active project first, retain readable project labels, and pass the current agent ID for self-exclusion. This is discovery only: the server remains authoritative for tenant access, cycles, missing callees and release validity. No new endpoint, registry or runtime behavior is introduced.
 - This remains the existing canonical tool contract; no new schema, registry, runtime, or semantic edge is introduced.
 - Runtime support is target-dependent. The Blueprint must not imply that a configured delegation is runnable on Andalus; the adapter integration remains blocked/unverified in the source architecture contract.
 - Keep semantic edges disabled until canonical schema, runtime interpretation, validation, ownership and round-trip evidence satisfy the admission gate.
@@ -1634,3 +1636,46 @@ AB2.5 does not yet add a compatibility registry or change runtime behavior. The 
 - [ ] Pin compiler, linker, libc, build image and relevant build actions to immutable identifiers; hosted-runner labels and system packages remain mutable.
 - [ ] Establish independently administered builders and verify provenance, SBOMs and runtime trusted digests before production distribution.
 - Provider execution remains disabled. Native compile/repeatability success does not prove FFM runtime behavior, syscall correctness, process isolation, resource enforcement, or production readiness.
+
+
+### Egress policy-change refresh boundary — 2026-12-30
+
+**Status: next-resolution policy refresh regression authored; immediate revocation of already-issued plans remains open.**
+
+- Added a resolver test that changes the tenant-scoped policy between calls and verifies the next resolution rejects the revoked hostname before DNS is invoked.
+- The resolver fetches policy on each resolution; this is not an immediate revocation mechanism for a `ValidatedDestination` already issued before the policy change.
+- Updated the egress ADR to state the limitation explicitly. The current socket connector does not re-query policy before each socket attempt/failover; this remains a hard gate before HTTP producer enablement.
+- No production policy, DNS, or transport behavior changed. Existing tests remain in place.
+### Integration deployment runtime-instance ownership — 2026-12-30
+
+**Status: implementation authored; Maven, PostgreSQL integration tests and CI verification pending.** This increment persists the concrete runtime instance separately from the configured logical runtime ID and provider ID.
+
+- `RuntimeDescriptor` now exposes a concrete `instanceId`; the compatibility constructor assigns a process-local UUID, while providers may supply a stronger provider-owned identity. Providers must keep the descriptor identity stable for the lifetime of a runtime object.
+- `IntegrationDeploymentRecord` stores nullable `runtimeInstanceId`. The durable deploy service captures it and persists it in the initial `RESERVED -> DEPLOYING` transition before calling `runtime.deploy`.
+- In-memory and JDBC stores preserve runtime instance identity and reject rebinding it to another instance. JDBC adds `runtime_instance_id` and upgrades existing tables with `ADD COLUMN IF NOT EXISTS`.
+- Existing rows remain null because their historical runtime instance cannot be inferred safely. Such records are not eligible for automatic reconciliation.
+- This is an ownership prerequisite only. It does not inspect provider state, reattach routes, resolve `UNKNOWN`, or expose status/undeploy APIs.
+
+**Next gate:** implement provider-aware, read-only inspection that requires an exact provider ID, persisted runtime instance ID and runtime deployment ID match. Only authoritative observations from that exact runtime may be considered for durable state transitions. Legacy null identities, mismatched instances and unsupported/ambiguous providers remain `UNKNOWN`.
+
+### DNS-rebinding fixture compilation repair — 2026-12-30
+
+**Status: test-source correction authored; CI verification pending.**
+
+- Resolve the public and hypothetical rebound addresses before entering the DNS resolver lambda. This keeps checked address-resolution exceptions in the test method (which declares them) rather than in a resolver callback that cannot throw them.
+- Preserve the security assertion: the resolver is invoked once and the connector uses the first validated numeric address; the hypothetical second answer remains loopback.
+- No production resolver/connector behavior, existing test assertions, or security policy is changed. HTTP producer remains disabled pending full transport and integration verification.
+## AB2.6 — Agent Delegation target capability metadata
+
+Publisher now derives delegation compatibility from the actual generated release target and records it in `wayang/release-manifest.json` (`agentDelegation`) and release notes. The generated `STANDALONE` and `SERVICE` targets use the tested `wayang-embed` agent loop and are **Supported**. Both Gamelan engine modes remain **Unverified** until the generated worker is verified against a real Gamelan deployment. The server's `ReferenceRunEngine` and the proposed Andalus adapter are separate runtime paths, not `ReleaseOptions.Target` values, and remain **Unsupported** as documented in [Agent-as-Tool architecture](architecture/AGENT-AS-TOOL.md).
+
+The assessment is emitted only for bundles containing agent-to-agent calls. Studio/release tooling should consume this manifest field rather than infer capability from the tool catalog or saved-agent reference. This increment adds the publisher-side source of truth and regression coverage; Studio rendering of the assessment remains a follow-up.
+
+## Linux FFM native artifact SBOM — 2026-12-30
+
+- [x] Generate and upload signed GitHub/Sigstore build provenance for both architecture-specific native library subjects on trusted main push (workflow run 52782873995; attestation record 88980008; Rekor log index 4653664064).
+- [ ] Generate SPDX 2.3 SBOM from the verified native artifacts and their build metadata; validate that the expected shared-library entries are present.
+- [ ] Generate and verify a separate signed provenance attestation for the SBOM.
+- [ ] Verify both binary and SBOM attestations against the expected repository, workflow identity, main ref and subject digests using the consumer-side verification procedure.
+- [ ] Add complete source/build dependency inventory, immutable compiler/linker/libc/runner inputs, and independent builder verification.
+- Provider execution remains disabled. Provenance and SBOMs describe artifact origin/inventory; they do not prove runtime FFM correctness or process isolation.

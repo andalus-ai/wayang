@@ -35,7 +35,10 @@ public final class WorkerProcessAdapterChild {
                 return;
             }
             if (!"INVOKE".equals(firstFrame.path("type").asText())) return;
-            if ("unknown".equals(mode)) {
+            if ("unknown".equals(mode) || "slow".equals(mode)) {
+                // Keep the invocation active while the host initiates shutdown.
+                // The child intentionally does not read the queued DRAIN frame
+                // until this work finishes, exercising the bounded drain/kill path.
                 Thread.sleep(10_000);
                 return;
             }

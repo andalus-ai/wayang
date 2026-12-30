@@ -82,6 +82,8 @@ class PinnedSocketConnectorTest {
     @Test
     void dnsRebindingAfterValidationCannotChangeTheNumericSocketTarget() throws Exception {
         var dnsCalls = new AtomicInteger();
+        var firstResolvedAddress = ip("8.8.8.8");
+        var reboundAddress = ip("127.0.0.1");
         var policy = new EgressPolicy("tenant-a", "public-api", Set.of("api.example.com"),
                 Set.of("http"), Set.of(80), Duration.ofSeconds(30));
         var resolver = new PolicyEnforcingDestinationResolver(
@@ -90,7 +92,7 @@ class PinnedSocketConnectorTest {
                     int call = dnsCalls.incrementAndGet();
                     // A hypothetical later lookup now points to loopback. The transport must never ask again.
                     return CompletableFuture.completedFuture(new AddressResolution(
-                            List.of(ip(call == 1 ? "8.8.8.8" : "127.0.0.1")), NOW.plusSeconds(30)));
+                            List.of(call == 1 ? firstResolvedAddress : reboundAddress), NOW.plusSeconds(30)));
                 },
                 Clock.fixed(NOW, ZoneOffset.UTC));
         var validated = resolver.resolve(

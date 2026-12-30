@@ -93,6 +93,23 @@ class IntegrationDeploymentStoreTest {
     }
 
     @Test
+    void bindsRuntimeInstanceOnceAndRejectsOwnershipChanges() {
+        store.reserve(record("dep-runtime", "tenant-a", "orders", "runtime", json("v1"), T0));
+        var deploying = store.transition("tenant-a", "dep-runtime", 1,
+                IntegrationDeploymentState.DEPLOYING, null, "camel-runtime-a", null, T0.plusSeconds(1));
+        assertEquals("camel-runtime-a", deploying.runtimeInstanceId());
+
+        var checkpoint = store.transition("tenant-a", "dep-runtime", deploying.revision(),
+                IntegrationDeploymentState.DEPLOYING, "runtime-deployment-a", null, null, T0.plusSeconds(2));
+        assertEquals("camel-runtime-a", checkpoint.runtimeInstanceId());
+        assertEquals("runtime-deployment-a", checkpoint.runtimeDeploymentId());
+
+        assertThrows(IntegrationDeploymentConcurrencyException.class,
+                () -> store.transition("tenant-a", "dep-runtime", checkpoint.revision(),
+                        IntegrationDeploymentState.DEPLOYING, null, "camel-runtime-b", null, T0.plusSeconds(3)));
+    }
+
+    @Test
     void failedTransitionRequiresReasonAndCanBeRetried() {
         store.reserve(record("dep-a", "tenant-a", "orders", "1", json("v1"), T0));
         assertThrows(IllegalArgumentException.class,
