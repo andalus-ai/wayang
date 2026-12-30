@@ -25,8 +25,9 @@ public interface IntegrationDeploymentStore {
 
     /**
      * Performs an optimistic, tenant-scoped state transition. The expected revision must match.
-     * A null runtimeDeploymentId/failureReason preserves the existing value, except successful
-     * transitions clear a previous failure reason.
+     * Null runtimeDeploymentId/runtimeInstanceId/failureReason values preserve existing values,
+     * except successful transitions clear a previous failure reason. The concrete runtime instance
+     * may only be bound during the initial RESERVED -> DEPLOYING transition.
      */
     IntegrationDeploymentRecord transition(String tenantId, String deploymentId, long expectedRevision,
             IntegrationDeploymentState nextState, String runtimeDeploymentId, String failureReason, Instant updatedAt);
