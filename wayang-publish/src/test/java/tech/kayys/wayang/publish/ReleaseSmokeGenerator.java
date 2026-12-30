@@ -83,8 +83,8 @@ class ReleaseSmokeGenerator {
     }
 
     /**
-     * A GAMELAN release whose helper agent calls a second agent: the {@code java} job (which has Gamelan installed) builds it with
-     * {@code mvn package}, which compiles the generated worker sources against the real Gamelan SDK. It is not started: that needs a Gamelan server.
+     * A GAMELAN/REMOTE release whose helper agent calls a second agent. The exploratory
+     * {@code gamelan-release-e2e} workflow builds and starts this generated artifact against a real Gamelan runtime.
      */
     @Test
     void writesAGamelanRelease() throws Exception {
