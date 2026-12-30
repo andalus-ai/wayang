@@ -28,6 +28,7 @@ import 'agent_blueprint/agent_blueprint_agent_mutations.dart';
 import 'agent_blueprint/agent_blueprint_model_mutations.dart';
 import 'agent_blueprint/agent_blueprint_rag_search_config.dart';
 import 'agent_blueprint/agent_blueprint_mcp_config.dart';
+import 'agent_blueprint/agent_blueprint_delegation_config.dart';
 import 'agent_blueprint/agent_blueprint_mcp_inspector.dart';
 
 class DefinitionsScreen extends ConsumerStatefulWidget {
@@ -123,6 +124,37 @@ class _DefinitionsScreenState extends ConsumerState<DefinitionsScreen> {
       description: description,
       needsApproval: needsApproval,
     )) {
+      _writeBlueprintDocument(document);
+    }
+  }
+
+  Future<List<AgentBlueprintSavedAgent>> _loadBlueprintSavedAgents() async {
+    final repository = ref.read(repositoryProvider);
+    final definitions =
+        await repository.listDefinitions(DefinitionKind.agent);
+    final projects = await repository
+        .listProjects()
+        .catchError((Object _) => <Project>[]);
+    return [
+      for (final choice in agentBuilderChoices(
+        definitions,
+        projects,
+        currentProject: ref.read(activeProjectIdProvider),
+      ))
+        if (choice.id != _id)
+          AgentBlueprintSavedAgent(
+            id: choice.id,
+            name: choice.name,
+            projectId: choice.projectId,
+            projectName: choice.projectName,
+          ),
+    ];
+  }
+
+  void _updateBlueprintDelegationAgent(int index, String agentId) {
+    final document = tryParseJsonObject(_text.text);
+    if (document == null) return;
+    if (updateBlueprintDelegationAgent(document, index, agentId)) {
       _writeBlueprintDocument(document);
     }
   }
@@ -746,6 +778,8 @@ class _DefinitionsScreenState extends ConsumerState<DefinitionsScreen> {
                   onUpdateGuardrails: _updateBlueprintGuardrails,
                   mcpServers: _blueprintMcpServers ??= _loadBlueprintMcpServers(),
                   onUpdateMcpConfig: _updateBlueprintMcpConfig,
+                  loadSavedAgents: _loadBlueprintSavedAgents,
+                  onDelegationChanged: _updateBlueprintDelegationAgent,
                   onAddSkill: _addBlueprintSkill,
                   onRemoveSkill: _removeBlueprintSkill,
                 )
