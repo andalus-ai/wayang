@@ -71,7 +71,7 @@ class PinnedSocketConnectorTest {
     @Test
     void rejectsExpiredDestinationBeforeCreatingSocket() throws Exception {
         var factory = new RecordingSocketFactory(new RecordingSocket());
-        var connector = new PinnedSocketConnector(factory, SSLContext.getDefault().getSocketFactory(),
+        var connector = new PinnedSocketConnector(testPolicyProvider(), factory, SSLContext.getDefault().getSocketFactory(),
                 Clock.fixed(NOW, ZoneOffset.UTC));
         var destination = destination("http", List.of(ip("8.8.8.8")), NOW);
 
@@ -149,7 +149,7 @@ class PinnedSocketConnectorTest {
         assertThrows(IOException.class,
                 () -> connector.connect(destination("http", List.of(ip("8.8.8.8")), NOW.plusSeconds(30)),
                         Duration.ofSeconds(1), Duration.ofSeconds(2)));
-        assertTrue(socket.closed == false, "no socket should be created or closed when policy rejects before connect");
+        assertFalse(socket.closed, "no socket should be created or closed when policy rejects before connect");
     }
 
     @Test
@@ -193,6 +193,7 @@ class PinnedSocketConnectorTest {
                         Duration.ofSeconds(1), Duration.ofSeconds(2)));
         assertTrue(socket.closed, "a socket established across a policy change must not be returned");
     }
+
     @Test
     void enforcesTimeoutBounds() throws Exception {
         var connector = new PinnedSocketConnector(testPolicyProvider(), new RecordingSocketFactory(new RecordingSocket()),
@@ -210,6 +211,7 @@ class PinnedSocketConnectorTest {
                 new EgressPolicy(tenant, id, Set.of("api.example.com"),
                         Set.of("http", "https"), Set.of(80, 443), Duration.ofSeconds(30))));
     }
+
     private static ValidatedDestination destination(String scheme, List<InetAddress> addresses, Instant expiry) {
         return ValidatedDestinationFixture.create(scheme, "api.example.com", scheme.equals("https") ? 443 : 80,
                 addresses, expiry);
