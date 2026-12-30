@@ -8,6 +8,8 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermission;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.security.MessageDigest;
 import java.util.HexFormat;
 import java.util.ArrayList;
@@ -210,6 +212,24 @@ class CgroupInspectionSessionTest {
                 IOException.class,
                 () -> CgroupInspectionSession.open(
                         libraryLink, nativeLibrarySha256(), cgroup, mountIdFor(cgroup)));
+    }
+
+
+    @Test
+    void rejectsGroupWritableNativeLibrarySources() throws Exception {
+        Path cgroup = Files.createDirectory(temporaryDirectory.resolve("cgroup"));
+        writeControls(cgroup, "100000 100000\\n", "536870912\\n", "128\\n");
+        Path writableLibrary = temporaryDirectory.resolve("group-writable.so");
+        Files.copy(nativeLibrary, writableLibrary);
+        var permissions = PosixFilePermissions.fromString("rwxr-xr-x");
+        permissions.add(PosixFilePermission.GROUP_WRITE);
+        Files.setPosixFilePermissions(writableLibrary, permissions);
+
+        IOException failure = assertThrows(
+                IOException.class,
+                () -> CgroupInspectionSession.open(
+                        writableLibrary, nativeLibrarySha256(), cgroup, mountIdFor(cgroup)));
+        assertTrue(failure.getMessage().contains("group- or world-writable"));
     }
 
     private static String nativeLibrarySha256() throws Exception {
