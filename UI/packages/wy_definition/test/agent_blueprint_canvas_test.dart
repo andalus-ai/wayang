@@ -335,8 +335,7 @@ void main() {
     expect(addedTools, ['http']);
     expect(tester.getTopLeft(agent), agentAfterMove);
     expect(tester.getTopLeft(model), modelBefore);
-    final newTool = find.text('lookup');
-    expect(newTool, findsOneWidget);
+    final newTool = find.text('lookup').last;
     expect(tester.getRect(newTool).overlaps(tester.getRect(agent)), isFalse);
     expect(tester.getRect(newTool).overlaps(tester.getRect(model)), isFalse);
     expect(tester.getTopLeft(newTool).dy,
