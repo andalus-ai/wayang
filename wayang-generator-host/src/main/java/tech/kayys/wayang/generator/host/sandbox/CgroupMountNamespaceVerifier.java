@@ -14,7 +14,7 @@ import java.util.Objects;
 public final class CgroupMountNamespaceVerifier {
     public record VerifiedCgroupMount(
             long mountNamespaceInode,
-            int mountId,
+            long mountId,
             Path mountRoot,
             Path hostMountPoint,
             Path processCgroupPath,
