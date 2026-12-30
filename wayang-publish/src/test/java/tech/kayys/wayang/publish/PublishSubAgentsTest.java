@@ -111,9 +111,14 @@ class PublishSubAgentsTest {
 
     @Test
     @SuppressWarnings("unchecked")
-    void releasesWithoutAgentCallsHaveNoSuchNote() {
+    @SuppressWarnings("unchecked")
+    void releasesWithoutAgentCallsHaveNoDelegationAssessment() {
         var p = Publisher.generate(bundle(agent("helper", List.of(), List.of())), OPTS);
         assertTrue(p.notes().stream().noneMatch(n -> n.startsWith("Agents call other agents")));
+        assertTrue(p.notes().stream().noneMatch(n -> n.startsWith("Agent delegation compatibility:")));
+        Map<String, Object> manifest = (Map<String, Object>) Json.read(
+                new String(p.files().get("src/main/resources/wayang/release-manifest.json"), StandardCharsets.UTF_8));
+        assertFalse(manifest.containsKey("agentDelegation"), "no capability assessment is emitted when no agent calls another agent");
     }
 
     @Test
