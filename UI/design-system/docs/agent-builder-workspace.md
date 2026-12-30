@@ -343,3 +343,25 @@ Zone membership comes only from the existing read-only
 zones, draw execution edges, or reorder nodes based on their screen position.
 The zone map and counts must remain derived from the current projection so
 unknown JSON and future node kinds remain preserved by the canonical document.
+
+
+## Blueprint overview and block density
+
+The Agent Blueprint canvas offers **Compact blocks** and **Comfortable blocks**
+as presentation choices in the Canvas options menu. Compact blocks reduce the
+card height and use a shorter description preview to make dense blueprints
+easier to scan. Comfortable blocks retain the more spacious description
+preview. Both modes keep each block's title, description preview and
+configuration-status label visible; the complete configuration remains
+available through the existing inspector.
+
+Density changes affect only the visual card footprint. They do not rewrite
+the canonical agent JSON, change block identities, reorder blocks, persist
+canvas coordinates, or alter execution, dependency, permission or publishing
+semantics. Existing block positions are retained when switching density.
+Authors can use the existing Find block and zone navigation controls to locate
+blocks, and the inspector remains the authoritative editing surface.
+
+Do not use compact presentation to conceal configuration fields, warnings or
+capability requirements. If additional information cannot fit on a canvas
+card, keep it available in the inspector rather than silently dropping it.

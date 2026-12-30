@@ -6,7 +6,7 @@ import 'package:wayang_studio/features/release/models/release_plan.dart';
 import 'package:wayang_studio/features/release/widgets/release_center_panel.dart';
 
 void main() {
-  Widget buildPanel({String? error, WemErrorPresentation? failure}) {
+  Widget buildPanel({String? error, WemErrorPresentation? failure, ReleasePlan? plan}) {
     return MaterialApp(
       home: Scaffold(
         body: SingleChildScrollView(
@@ -20,7 +20,7 @@ void main() {
             onDownload: () async {},
             downloading: false,
             busy: false,
-            plan: null,
+            plan: plan,
             error: error,
             failure: failure,
             baseUrl: 'http://localhost:8080',
@@ -29,6 +29,97 @@ void main() {
       ),
     );
   }
+
+  testWidgets('renders publisher-backed supported delegation assessment',
+      (tester) async {
+    const plan = ReleasePlan(
+      target: 'SERVICE',
+      artifactId: 'demo',
+      version: '1.0.0',
+      processes: [],
+      components: [],
+      connectors: [],
+      usesAgents: true,
+      requiredSecrets: [],
+      requiredConfig: [],
+      files: [],
+      notes: [],
+      bundleSha256: '',
+      agentDelegation: {
+        'status': 'SUPPORTED',
+        'target': 'SERVICE',
+        'runtimePath': 'wayang-embed/EmbeddedRuntime',
+        'reason': 'Generated service uses the embedded agent tool loop.',
+        'evidence': 'GeneratedReleaseRunsTest verifies a parent calling a child.',
+      },
+    );
+
+    await tester.pumpWidget(buildPanel(plan: plan));
+
+    expect(find.text('Agent delegation compatibility'), findsOneWidget);
+    expect(find.text('Supported'), findsOneWidget);
+    expect(find.text('SERVICE'), findsOneWidget);
+    expect(find.text('wayang-embed/EmbeddedRuntime'), findsOneWidget);
+    expect(find.textContaining('GeneratedReleaseRunsTest'), findsOneWidget);
+    expect(find.textContaining('not been verified against'), findsNothing);
+  });
+
+  testWidgets('clearly marks Gamelan delegation as unverified',
+      (tester) async {
+    const plan = ReleasePlan(
+      target: 'GAMELAN',
+      artifactId: 'demo',
+      version: '1.0.0',
+      processes: [],
+      components: [],
+      connectors: [],
+      usesAgents: true,
+      requiredSecrets: [],
+      requiredConfig: [],
+      files: [],
+      notes: [],
+      bundleSha256: '',
+      agentDelegation: {
+        'status': 'UNVERIFIED',
+        'target': 'GAMELAN',
+        'engine': 'REMOTE',
+        'runtimePath': 'wayang-gamelan-worker/ReleaseComponents',
+        'reason': 'Generated worker has not been verified against a live Gamelan deployment.',
+        'evidence': 'ReleaseComponentsSubAgentsTest exercises worker wiring.',
+      },
+    );
+
+    await tester.pumpWidget(buildPanel(plan: plan));
+
+    expect(find.text('Unverified'), findsOneWidget);
+    expect(find.text('REMOTE'), findsOneWidget);
+    expect(find.textContaining('Do not treat it as production-verified'),
+        findsOneWidget);
+  });
+
+  testWidgets('does not invent delegation status when publisher omits it',
+      (tester) async {
+    const plan = ReleasePlan(
+      target: 'STANDALONE',
+      artifactId: 'demo',
+      version: '1.0.0',
+      processes: [],
+      components: [],
+      connectors: [],
+      usesAgents: false,
+      requiredSecrets: [],
+      requiredConfig: [],
+      files: [],
+      notes: [],
+      bundleSha256: '',
+    );
+
+    await tester.pumpWidget(buildPanel(plan: plan));
+
+    expect(find.text('Agent delegation compatibility'), findsNothing);
+    expect(find.text('Supported'), findsNothing);
+    expect(find.text('Unverified'), findsNothing);
+  });
 
   testWidgets('renders structured preview failure diagnostics and reference',
       (tester) async {
