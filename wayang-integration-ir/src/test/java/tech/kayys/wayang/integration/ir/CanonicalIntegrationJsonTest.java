@@ -31,7 +31,7 @@ class CanonicalIntegrationJsonTest {
 
         String canonical = CanonicalIntegrationJson.serialize(definition);
 
-        assertTrue(canonical.contains("quote \\\" slash \\\\ line\\n雪"));
+        assertTrue(canonical.contains("quote \\" slash \\\\ line\\n雪"));
     }
 
     @Test
@@ -45,7 +45,7 @@ class CanonicalIntegrationJsonTest {
 
     @Test
     void rejectsUnknownSchemaVersions() {
-        IntegrationDefinition unsupported = new IntegrationDefinition(4, "orders", "1.0.0",
+        IntegrationDefinition unsupported = new IntegrationDefinition(5, "orders", "1.0.0",
                 List.of(), List.of());
 
         assertThrows(IllegalArgumentException.class,
@@ -101,6 +101,29 @@ class CanonicalIntegrationJsonTest {
         assertTrue(canonical.contains("\"defaultBranch\":true"));
         assertTrue(!canonical.contains("\"expressions\":[{"));
         assertTrue(!canonical.contains("\"branchKind\":"));
+    }
+
+    @Test
+    void schemaV4SerializesGovernedKafkaConfigurationAndRetainsV3Shape() {
+        KafkaEndpointConfiguration kafka = new KafkaEndpointConfiguration(
+                "approved-cluster", "orders.created", null, null,
+                KafkaPayloadEncoding.UTF8, KafkaPayloadEncoding.BASE64,
+                100, 30_000, 1_048_576);
+        EndpointDefinition endpoint = new EndpointDefinition("orders-out", "kafka",
+                EndpointRole.PRODUCER, Map.of(), Map.of(), null, kafka);
+        IntegrationDefinition v4 = new IntegrationDefinition(4, "orders", "4.0.0",
+                List.of(endpoint), List.of(), List.of());
+
+        String canonical = CanonicalIntegrationJson.serialize(v4);
+
+        assertTrue(canonical.contains("\"kafkaConfiguration\":{"));
+        assertTrue(canonical.contains("\"clusterPolicyId\":\"approved-cluster\""));
+        assertTrue(canonical.contains("\"topic\":\"orders.created\""));
+        assertTrue(canonical.contains("\"offsetReset\":null"));
+        assertTrue(canonical.contains("\"valueEncoding\":\"BASE64\""));
+        assertTrue(CanonicalIntegrationJson.serialize(new IntegrationDefinition(3, "orders", "3.0.0",
+                List.of(new EndpointDefinition("legacy", "kafka", EndpointRole.PRODUCER, Map.of(), Map.of())),
+                List.of(), List.of())).contains("\"schemaVersion\":3"));
     }
 
     private static IntegrationDefinition definition(Map<String, String> properties) {
