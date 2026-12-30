@@ -8,6 +8,7 @@ import 'bpmn.dart';
 import 'minimap_geometry.dart';
 import 'bpmn_canvas.dart';
 import 'selection.dart';
+import 'node_geometry.dart';
 
 /// Small overview of the diagram. Tap or drag to move the view there.
 class BpmnMinimap extends StatelessWidget {
