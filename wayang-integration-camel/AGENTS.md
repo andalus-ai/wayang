@@ -37,6 +37,7 @@
 - Treat [Camel adapter and legacy EIP compatibility](../docs/architecture/integration/CAMEL-EIP-COMPATIBILITY.md) as the current reviewed capability inventory; update it whenever the compiler, IR, or legacy EIP catalog changes.
 - Never infer Wayang legacy EIP parity from Camel's general EIP catalog. Only claim a capability after the IR contract, compiler implementation, and focused conformance tests all exist.
 - For each migrated pattern, compare legacy and Camel behavior for payload/body, headers, ordering, fan-out, errors, retry/delivery semantics, state scope and resource bounds. Record intentional differences.
+- For retry/DLQ work, test attempt counting, transient/permanent failure classification, delay bounds/jitter, interruption/cancellation, exhaustion, dead-letter delivery failure, idempotency and acknowledgement boundaries. Keep all non-default retry/DLQ policies rejected until those contracts are implemented and verified.
 - Keep unsupported pattern IDs and graph shapes fail-closed. Do not silently route unsupported IR to the legacy executor or silently approximate semantics.
 - Migration remains opt-in until the conformance evidence, operational rollout/rollback plan, and explicit migration decision are approved.
 

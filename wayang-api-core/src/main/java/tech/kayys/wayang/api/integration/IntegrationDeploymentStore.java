@@ -12,7 +12,7 @@ import java.util.Optional;
  */
 public interface IntegrationDeploymentStore {
 
-    /** Atomically reserves (tenant, integration, version); identical digest replay returns the original record. */
+    /** Atomically reserves (tenant, integration, version); an identical digest, schema version, canonical document, and runtime provider replay returns the original record. */
     Reservation reserve(IntegrationDeploymentRecord proposed);
 
     Optional<IntegrationDeploymentRecord> findByIdentity(String tenantId, String integrationId, String integrationVersion);
@@ -52,7 +52,7 @@ public interface IntegrationDeploymentStore {
             IdentityKey identity = new IdentityKey(proposed.tenantId(), proposed.integrationId(), proposed.integrationVersion());
             IntegrationDeploymentRecord existing = identities.get(identity);
             if (existing != null) {
-                if (!existing.definitionDigest().equals(proposed.definitionDigest())) {
+                if (!sameReservation(existing, proposed)) {
                     throw new IntegrationDeploymentConflictException("Integration version already reserved with different content");
                 }
                 return new Reservation(existing, false);
@@ -64,6 +64,13 @@ public interface IntegrationDeploymentStore {
             identities.put(identity, proposed);
             deployments.put(deployment, proposed);
             return new Reservation(proposed, true);
+        }
+
+        private static boolean sameReservation(IntegrationDeploymentRecord existing, IntegrationDeploymentRecord proposed) {
+            return existing.definitionDigest().equals(proposed.definitionDigest())
+                    && existing.schemaVersion() == proposed.schemaVersion()
+                    && existing.canonicalDefinitionJson().equals(proposed.canonicalDefinitionJson())
+                    && existing.runtimeProviderId().equals(proposed.runtimeProviderId());
         }
 
         @Override
