@@ -109,7 +109,7 @@ class DurableIntegrationDeploymentServiceTest {
     void acceptedAsyncReceiptPersistsRuntimeIdWithoutClaimingActive() throws Exception {
         var store = new IntegrationDeploymentStore.InMemory();
         var service = new DurableIntegrationDeploymentService(store, PROVIDER);
-        var runtime = new RecordingRuntime();
+        var runtime = new RecordingRuntime(false);
         runtime.result.complete(new DeploymentReceipt("runtime-pending", "orders", "1",
                 DeploymentStatus.DEPLOYING, ACCEPTED));
 
@@ -126,7 +126,7 @@ class DurableIntegrationDeploymentServiceTest {
     void runtimeReportedFailureIsPersistedAsFailedNotActive() throws Exception {
         var store = new IntegrationDeploymentStore.InMemory();
         var service = new DurableIntegrationDeploymentService(store, PROVIDER);
-        var runtime = new RecordingRuntime();
+        var runtime = new RecordingRuntime(false);
         runtime.result.complete(new DeploymentReceipt("runtime-failed", "orders", "1",
                 DeploymentStatus.FAILED, ACCEPTED));
 
