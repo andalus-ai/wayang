@@ -1526,7 +1526,7 @@ This is in-process lifecycle hardening only. It does not add durable deployment 
 
 ### Agent Builder — Agent Blueprint composition — 2026-12-30
 
-**Status: keyboard-first editing, composition contract, catalog drag-to-canvas and adaptive collision-aware placement are merged; visual grammar and accessibility polish is the current implementation increment.** See [Agent Blueprint Composition Contract](../UI/design-system/docs/agent-blueprint-composition-contract.md).
+**Status: keyboard-first editing, catalog drag-to-canvas, adaptive collision-aware layout, and theme-aware visual grammar/accessibility are merged. AB2.3.4 relationship contract discovery is the current gate.** See [Agent Blueprint Composition Contract](../UI/design-system/docs/agent-blueprint-composition-contract.md) and [Relationship Contract Discovery](../UI/design-system/docs/agent-blueprint-relationship-discovery.md).
 
 - Existing Agent Blueprint blocks project supported fields from the canonical agent definition. Catalog drag-to-canvas is merged; pointer drops and explicit Add buttons share the existing add callbacks.
 - The adaptive-layout increment preserves positions for unchanged blocks across document mutations, remaps index-based tool/skill identities where possible, and finds a non-overlapping slot for newly introduced blocks. Manual positions remain presentation-only; layout history is invalidated when the underlying block set changes.
@@ -1536,8 +1536,9 @@ This is in-process lifecycle hardening only. It does not add durable deployment 
 - Keyboard-first canvas editing (PR #1682) and the composition contract (PR #1683) are merged. Their merge status does not imply that Flutter tests or analyzer checks were executed in this environment.
 - **Merged foundation:** keyboard-first editing, catalog drag/drop and adaptive collision-aware layout with position preservation across add/remove mutations.
 - PR #1721 is merged, but its CI run was not green: the Studio Flutter test job and Java/Andalus build jobs failed; Studio analysis passed. Keep this verification gap visible until those failures are triaged.
-- **Current implementation gate:** theme-aware capability-family visual grammar, textual/icon status and keyboard focus accessibility.
-- **Following gate:** runtime-backed relationship discovery only where supported; no semantic edges without canonical schema and runtime contracts.
+- **Merged foundation:** theme-aware capability-family grammar, textual/icon status and keyboard focus accessibility (PR #1725).
+- **Current gate:** source-backed relationship contract discovery. The existing `type: agent` / `config.agent` sub-agent tool is documented; it is not a generic canvas edge.
+- No semantic edges are authorized until canonical schema, runtime interpretation, validation, ownership and round-trip evidence satisfy the admission gate. Keep the Blueprint edge-free meanwhile.
 ### WPF-004H3F7 — digest-verified native FFM library staging — 2026-12-30
 
 **Status: source implementation and focused rejection tests authored; Maven/native execution and CI verification pending. Prototype only.** See [Linux cgroup mount-ID and FFM decision](decisions/ADR-GENERATOR-LINUX-FD-MOUNT-ID.md).
