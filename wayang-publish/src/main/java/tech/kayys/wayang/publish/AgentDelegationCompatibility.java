@@ -22,7 +22,9 @@ public final class AgentDelegationCompatibility {
             Map<String, Object> document = new LinkedHashMap<>();
             document.put("status", status.name());
             document.put("target", target);
-            if (engine != null) {\n                document.put("engine", engine);\n            }
+            if (engine != null) {
+                document.put("engine", engine);
+            }
             document.put("runtimePath", runtimePath);
             document.put("reason", reason);
             document.put("evidence", evidence);
