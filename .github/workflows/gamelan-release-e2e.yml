@@ -52,7 +52,7 @@ jobs:
           mvn -B -q -f target/release-smoke/gamelan-embedded/pom.xml package
           mvn -B -q -f target/release-smoke/gamelan-subagents/pom.xml package
       - name: Remote Gamelan worker executes parent-to-child agent delegation
-        run: .github/scripts/e2e-gamelan-delegation.sh target/release-smoke/gamelan-subagents
+        run: bash .github/scripts/e2e-gamelan-delegation.sh target/release-smoke/gamelan-subagents
       - name: Embedded engine, one process, kill -9 and restart
         run: .github/scripts/e2e-gamelan-embedded.sh target/release-smoke/gamelan-embedded
       - name: "Embedded engine, native waits (WAYANG_WAIT_DURABILITY=native; the node must not run again)"
