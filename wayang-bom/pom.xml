@@ -36,6 +36,31 @@
             </dependency>
             <dependency>
                 <groupId>tech.kayys.wayang</groupId>
+                <artifactId>wayang-integration-spi</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>tech.kayys.wayang</groupId>
+                <artifactId>wayang-integration-egress-spi</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>tech.kayys.wayang</groupId>
+                <artifactId>wayang-integration-http-transport</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>tech.kayys.wayang</groupId>
+                <artifactId>wayang-integration-ir</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>tech.kayys.wayang</groupId>
+                <artifactId>wayang-integration-camel</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>tech.kayys.wayang</groupId>
                 <artifactId>wayang-agent</artifactId>
                 <version>${project.version}</version>
             </dependency>

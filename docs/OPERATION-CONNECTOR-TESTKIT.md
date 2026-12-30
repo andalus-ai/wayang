@@ -73,3 +73,8 @@ The kit does not grant authorization, validate OAuth token ownership, or replace
 - The helper is a public class in a dedicated Maven artifact, not a package-private helper under `wayang-connectors/src/test`.
 - The test-kit module has its own negative and edge-case JUnit coverage for descriptor parity, metadata matching, dispatch probes, invalid inputs and fail-before-I/O behavior.
 - External extension adoption and remote Maven publication remain separate release/distribution tasks. A reactor build does not prove remote publication.
+
+
+## Artifact distribution
+
+The test kit is published through the two registries described in [Maven Publishing](MAVEN-PUBLISHING.md). Keep this artifact in Maven `test` scope. A published GitHub Release triggers the GitHub Packages deployment; Maven Central publication is separately gated and requires maintainer approval in the Central Portal.

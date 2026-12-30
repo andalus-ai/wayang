@@ -48,9 +48,9 @@ class TemplateServiceTest {
     private final EventBus bus = new EventBus();
     private final RunEngine engine = new ReferenceRunEngine(store, waits, Map.of(), (spec, in) -> Map.of(), bus, clock);
     /**
-     * The calendar assistant binds an OAuth-backed tool. Publication fails closed without a live
-     * operation catalog and connection resolver, which the REST layer supplies (see WayangBeans and its
-     * tests), so this embedded-engine fixture accepts the bindings and tests the template and run flow.
+     * Calendar-enabled starter projects are saved as drafts until their project OAuth alias is bound.
+     * This fixture's publication check is deliberately permissive so the embedded-runtime fail-closed
+     * behavior can be exercised independently of the REST host's live connection registry.
      */
     private final WayangApi api = new WayangApi(store, projects, engine, waits, bus, clock,
             tech.kayys.wayang.api.definition.DefinitionTypeRegistry.load(), (principal, projectId, agent) -> List.of());
@@ -705,12 +705,20 @@ class TemplateServiceTest {
 
     @Test
     @SuppressWarnings("unchecked")
-    void theCalendarAssistantProposesAnEventAndCreatesItOnlyAfterTheYes() throws Exception {
+    void embeddedRuntimeRefusesBoundOAuthCalendarActionsWithoutTrustedHostAuthorization() throws Exception {
         var r = templates.instantiate(acme, "assistant-telegram", Map.of("chatId", "123456", "calendar", "true", "calendarConnection", "work"), false);
         assertTrue(r.ok(), r.problems().toString());
+        assertTrue(r.warnings().stream().anyMatch(w -> w.contains("saved as drafts")), r.warnings().toString());
+        // The fixture deliberately bypasses publication binding checks so this test can exercise standalone refusal.
+        for (DefinitionKind kind : List.of(DefinitionKind.DECISION, DefinitionKind.SKILL, DefinitionKind.AGENT,
+                DefinitionKind.PIPELINE, DefinitionKind.PROCESS)) {
+            for (DefinitionSummary definition : api.list(acme, kind, r.project())) {
+                api.publish(acme, kind, definition.id());
+            }
+        }
         var rel = new ReleaseService(ws, api, "0.0.1").release(acme, r.project(), Map.of("target", "STANDALONE"));
         assertTrue(rel.plan().connectors().contains("gcal") && rel.plan().connectors().contains("telegram"), rel.plan().connectors().toString());
-        assertTrue(rel.plan().requiredSecrets().contains("oauth.work"), rel.plan().requiredSecrets().toString());
+        assertFalse(rel.plan().requiredSecrets().contains("oauth.work"), rel.plan().requiredSecrets().toString());
         String json = null;
         try (var z = new ZipInputStream(new ByteArrayInputStream(rel.zip()))) {
             for (ZipEntry e = z.getNextEntry(); e != null; e = z.getNextEntry()) {
@@ -721,6 +729,10 @@ class TemplateServiceTest {
         }
         assertNotNull(json);
         assertFalse(json.contains("token-work"), "a bundle never carries secret values");
+        assertFalse(json.contains("oauth.work"), "the template must not resolve OAuth tokens through raw secret names");
+        assertTrue(json.contains("\"operationId\":\"create\""), "calendar create is pinned to its operation descriptor");
+        assertTrue(json.contains("\"operationVersion\":\"1.0.0\""), "calendar operations are version-pinned");
+        assertTrue(json.contains("\"connectionRef\":\"work\""), "calendar tools refer to the project-owned alias");
 
         List<Map<String, Object>> sent = new java.util.ArrayList<>();
         List<Map<String, Object>> gcalConfigs = new java.util.ArrayList<>();
@@ -744,8 +756,12 @@ class TemplateServiceTest {
                     }
                 });
         tech.kayys.wayang.runtime.SecretResolver sec = (t, n) -> n.equals("oauth.work") ? "token-work" : n.equals("llm.openai.api-key") ? "sk-test" : n.equals("TELEGRAM_TOKEN") ? "tg" : null;
+
+        // EmbeddedRuntime has no trusted project/actor invocation authorizer. Approval by itself
+        // must therefore never turn a legacy, unbound OAuth connector into an executable action.
         for (boolean approve : new boolean[] {true, false}) {
             sent.clear();
+            gcalConfigs.clear();
             gcalCalls.clear();
             var model = script("x");
             var invoker = new tech.kayys.wayang.embed.LlmAgentInvoker(connectors, sec, null, k -> null, model);
@@ -757,18 +773,25 @@ class TemplateServiceTest {
             String ask = String.valueOf(sent.get(0).get("text"));
             assertTrue(ask.contains("Lunch is waiting for your yes.") && ask.contains("calendar_create") && ask.contains("Lunch"), ask);
             assertFalse(String.valueOf(run.variables()).contains("token-work"), "the run holds references only");
+
             assertTrue(rt.completeWait(String.valueOf(run.waiting().get(0).get("token")), Map.of("approved", approve)));
+            var completed = rt.get(run.id()).orElseThrow();
+            assertEquals("COMPLETED", completed.status());
+            assertTrue(gcalCalls.isEmpty(), "an OAuth action without an explicit operation/connection binding is never invoked");
+            assertTrue(gcalConfigs.isEmpty(), "the OAuth credential is never resolved for an unbound action");
+
             if (approve) {
-                assertEquals(1, gcalCalls.size(), "created after the yes");
-                assertEquals("Lunch", gcalCalls.get(0).get("summary"));
-                assertEquals("create", gcalConfigs.get(0).get("operation"));
-                assertEquals("token-work", gcalConfigs.get(0).get("accessToken"));
-                assertEquals(2, sent.size(), "and the reply goes out");
+                assertEquals(1, ((Number) completed.variables().get("actions.failed")).intValue());
+                List<Map<String, Object>> results = (List<Map<String, Object>>) completed.variables().get("actions.results");
+                assertEquals(1, results.size());
+                assertEquals(Boolean.FALSE, results.get(0).get("ok"));
+                assertEquals("per-invocation authorization is not configured for this bound action",
+                        results.get(0).get("error"));
+                assertEquals(2, sent.size(), "the process still sends its completion response");
             } else {
-                assertTrue(gcalCalls.isEmpty(), "a no creates nothing");
-                assertEquals(1, sent.size());
+                assertEquals(1, sent.size(), "a rejected action does not execute or send a second response");
             }
-            assertEquals("COMPLETED", rt.get(run.id()).orElseThrow().status());
+            assertFalse(String.valueOf(completed.variables()).contains("token-work"), "the run never retains the resolved OAuth token");
         }
     }
 
@@ -779,9 +802,20 @@ class TemplateServiceTest {
         var agent = TemplateService.agent("openai/gpt-4o-mini", "", "", "", "", "", 0);
         assertNull(agent.get("tools"));
         assertNull(agent.get("requireApproval"));
-        var cal = TemplateService.agent("openai/gpt-4o-mini", "", "", "", "", "", 0, "google");
+        var cal = TemplateService.agent("openai/gpt-4o-mini", "", "", "", "", "", 0, "work");
         assertEquals(List.of("calendar_create"), cal.get("requireApproval"));
-        assertEquals(2, ((List<?>) cal.get("tools")).size());
+        List<?> calendarTools = (List<?>) cal.get("tools");
+        assertEquals(2, calendarTools.size());
+        Map<?, ?> listTool = (Map<?, ?>) calendarTools.get(0);
+        Map<?, ?> listConfig = (Map<?, ?>) listTool.get("config");
+        assertFalse(listConfig.containsKey("accessToken"));
+        assertFalse(listConfig.containsKey("operation"));
+        assertEquals(Map.of("operationId", "list", "operationVersion", "1.0.0", "connectionRef", "work"),
+                listConfig.get("binding"));
+        Map<?, ?> createTool = (Map<?, ?>) calendarTools.get(1);
+        Map<?, ?> createConfig = (Map<?, ?>) createTool.get("config");
+        assertEquals(Map.of("operationId", "create", "operationVersion", "1.0.0", "connectionRef", "work"),
+                createConfig.get("binding"));
     }
 
     @Test

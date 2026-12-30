@@ -243,6 +243,9 @@ mixin _AgentBuilderTools on _AgentBuilderState {
           ),
           if (t.type.trim() == 'rag-search') this._ragSearchSettings(t, update),
           if (t.type.trim() == 'mcp') this._mcpSettings(t, update),
+          if (t.type.trim() == 'agent') _agentSettings(t, update),
+          if (t.type.trim() == 'rag-search') _ragSearchSettings(t, update),
+          if (t.type.trim() == 'mcp') _mcpSettings(t, update),
           ExpansionTile(
             key: ValueKey('tool$i-advanced-config'),
             tilePadding: EdgeInsets.zero,
@@ -272,6 +275,195 @@ mixin _AgentBuilderTools on _AgentBuilderState {
                         fontSize: 11, color: AppColors.warning))),
         ]),
       ),
+    );
+  }
+
+
+  /// Selects a saved agent for the canonical type: agent tool binding.
+  /// A missing catalog entry never clears an existing reference.
+  Widget _agentSettings(
+      AgentToolForm tool,
+      void Function(AgentToolForm, {bool rebuild}) update) {
+    final rawId = tool.config['agent'];
+    final selectedId = rawId is String && rawId.trim().isNotEmpty
+        ? rawId.trim()
+        : null;
+
+    void select(AgentBuilderAgentChoice choice) {
+      final config = Map<String, dynamic>.from(tool.config)
+        ..['agent'] = choice.id;
+      update(AgentToolForm(
+        name: tool.name,
+        type: tool.type,
+        description: tool.description,
+        config: config,
+        needsApproval: tool.needsApproval,
+      ), rebuild: true);
+    }
+
+    return Card(
+      key: ValueKey('agent-tool-settings-' + tool.name),
+      margin: const EdgeInsets.only(top: 8, bottom: 8),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Row(children: [
+            Icon(Icons.account_tree_outlined, size: 17),
+            SizedBox(width: 7),
+            Text('Call another saved agent',
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+          ]),
+          const SizedBox(height: 4),
+          const Text(
+            'The selected agent is invoked as a tool, not as a workflow sequence or shared-memory relationship.',
+            style: TextStyle(fontSize: 11, color: AppColors.textMutedDark),
+          ),
+          const SizedBox(height: 10),
+          if (selectedId == null)
+            const Text('Choose the agent this tool should call.')
+          else
+            Text('Configured agent ID: ' + selectedId,
+                key: const ValueKey('agent-tool-selected-id')),
+          if (_agentChoicesFuture == null)
+            const Padding(
+              padding: EdgeInsets.only(top: 8),
+              child: Text(
+                'Saved-agent discovery is not connected in this host. The reference is preserved; configure config.agent in Advanced configuration.',
+                style: TextStyle(fontSize: 11, color: AppColors.warning),
+              ),
+            )
+          else
+            FutureBuilder<List<AgentBuilderAgentChoice>>(
+              future: _agentChoicesFuture,
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 8),
+                    child: LinearProgressIndicator(minHeight: 2),
+                  );
+                }
+                if (snapshot.hasError) {
+                  return const Padding(
+                    padding: EdgeInsets.only(top: 8),
+                    child: Text(
+                      'Could not load saved agents. Your existing reference is unchanged.',
+                      key: ValueKey('agent-tool-catalog-error'),
+                      style: TextStyle(fontSize: 11, color: AppColors.warning),
+                    ),
+                  );
+                }
+                final available = (snapshot.data ?? const <AgentBuilderAgentChoice>[])
+                    .where((choice) => choice.id != widget.id)
+                    .toList();
+                final exists = available.any((choice) => choice.id == selectedId);
+                return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  if (selectedId != null && !exists)
+                    const Padding(
+                      padding: EdgeInsets.only(bottom: 8),
+                      child: Text(
+                        'This saved-agent reference is not in the available catalog. It has been kept unchanged; server validation is authoritative.',
+                        key: ValueKey('agent-tool-unavailable'),
+                        style: TextStyle(fontSize: 11, color: AppColors.warning),
+                      ),
+                    ),
+                  OutlinedButton.icon(
+                    key: const ValueKey('agent-tool-agent-picker'),
+                    onPressed: available.isEmpty
+                        ? null
+                        : () async {
+                            final picked = await _chooseSavedAgent(available);
+                            if (picked != null) select(picked);
+                          },
+                    icon: const Icon(Icons.search, size: 16),
+                    label: Text(selectedId == null ? 'Choose saved agent' : 'Change saved agent'),
+                  ),
+                  if (available.isEmpty)
+                    const Text('No other saved agents are available in this workspace.',
+                        style: TextStyle(fontSize: 11, color: AppColors.textMutedDark)),
+                ]);
+              },
+            ),
+          const Padding(
+            padding: EdgeInsets.only(top: 8),
+            child: Text(
+              'Availability in this list does not prove that the selected release target supports delegation.',
+              style: TextStyle(fontSize: 11, color: AppColors.textMutedDark),
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
+
+  Future<AgentBuilderAgentChoice?> _chooseSavedAgent(
+      List<AgentBuilderAgentChoice> choices) {
+    return showDialog<AgentBuilderAgentChoice>(
+      context: context,
+      builder: (dialogContext) {
+        var query = '';
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            final normalized = query.trim().toLowerCase();
+            final filtered = choices.where((choice) {
+              final haystack = [
+                choice.name,
+                choice.id,
+                choice.projectName ?? '',
+                choice.projectId ?? '',
+              ].join(' ').toLowerCase();
+              return normalized.isEmpty || haystack.contains(normalized);
+            }).toList();
+            return AlertDialog(
+              title: const Text('Choose a saved agent'),
+              content: SizedBox(
+                width: 440,
+                height: 420,
+                child: Column(children: [
+                  TextField(
+                    key: const ValueKey('agent-tool-agent-search'),
+                    autofocus: true,
+                    decoration: const InputDecoration(
+                      prefixIcon: Icon(Icons.search),
+                      hintText: 'Search by name, ID or project',
+                      border: OutlineInputBorder(),
+                    ),
+                    onChanged: (value) => setDialogState(() => query = value),
+                  ),
+                  const SizedBox(height: 8),
+                  Expanded(
+                    child: filtered.isEmpty
+                        ? Center(child: Text(normalized.isEmpty
+                            ? 'No saved agents are available.'
+                            : 'No agents match "' + query + '".'))
+                        : ListView.builder(
+                            itemCount: filtered.length,
+                            itemBuilder: (context, index) {
+                              final choice = filtered[index];
+                              return ListTile(
+                                key: ValueKey('agent-tool-choice-' + choice.id),
+                                leading: const Icon(Icons.smart_toy_outlined),
+                                title: Text(choice.name),
+                                subtitle: Text([
+                                  if (choice.projectName != null) choice.projectName!,
+                                  'ID: ' + choice.id,
+                                ].join(' · ')),
+                                onTap: () => Navigator.pop(dialogContext, choice),
+                              );
+                            },
+                          ),
+                  ),
+                ]),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogContext),
+                  child: const Text('Cancel'),
+                ),
+              ],
+            );
+          },
+        );
+      },
     );
   }
 

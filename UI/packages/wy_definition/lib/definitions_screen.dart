@@ -5,6 +5,13 @@ import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../studio/lib/features/api/api_client.dart';
+import '../../../studio/lib/features/projects/provider/project_provider.dart';
+import '../../../studio/lib/features/studio/studio_helper.dart';
+import '../../../studio/lib/providers/definition_provider.dart';
+import '../../../studio/lib/providers/repository_provider.dart';
+import '../../../studio/lib/providers/tools_provider.dart';
+import '../../wy_schema/lib/definitions/definition/definition_summary.dart';
+import '../../wy_schema/lib/definitions/definition/project.dart';
 import '../../wy_schema/lib/definitions/definition/definition_kind.dart';
 import '../../wy_schema/lib/definitions/definition/validation_item.dart';
 import 'definition_edit.dart';
@@ -21,6 +28,7 @@ import 'agent_blueprint/agent_blueprint_agent_mutations.dart';
 import 'agent_blueprint/agent_blueprint_model_mutations.dart';
 import 'agent_blueprint/agent_blueprint_rag_search_config.dart';
 import 'agent_blueprint/agent_blueprint_mcp_config.dart';
+import 'agent_blueprint/agent_blueprint_delegation_config.dart';
 import 'agent_blueprint/agent_blueprint_mcp_inspector.dart';
 
 class DefinitionsScreen extends ConsumerStatefulWidget {
@@ -116,6 +124,37 @@ class _DefinitionsScreenState extends ConsumerState<DefinitionsScreen> {
       description: description,
       needsApproval: needsApproval,
     )) {
+      _writeBlueprintDocument(document);
+    }
+  }
+
+  Future<List<AgentBlueprintSavedAgent>> _loadBlueprintSavedAgents() async {
+    final repository = ref.read(repositoryProvider);
+    final definitions =
+        await repository.listDefinitions(DefinitionKind.agent);
+    final projects = await repository
+        .listProjects()
+        .catchError((Object _) => <Project>[]);
+    return [
+      for (final choice in agentBuilderChoices(
+        definitions,
+        projects,
+        currentProject: ref.read(activeProjectIdProvider),
+      ))
+        if (choice.id != _id)
+          AgentBlueprintSavedAgent(
+            id: choice.id,
+            name: choice.name,
+            projectId: choice.projectId,
+            projectName: choice.projectName,
+          ),
+    ];
+  }
+
+  void _updateBlueprintDelegationAgent(int index, String agentId) {
+    final document = tryParseJsonObject(_text.text);
+    if (document == null) return;
+    if (updateBlueprintDelegationAgent(document, index, agentId)) {
       _writeBlueprintDocument(document);
     }
   }
@@ -643,6 +682,22 @@ class _DefinitionsScreenState extends ConsumerState<DefinitionsScreen> {
                     _agentWorkspaceMode == AgentWorkspaceMode.basic
               ? AgentBuilder(
                   controller: _text,
+                  id: _id ?? '',
+                  loadAgentChoices: () async {
+                    final repository = ref.read(repositoryProvider);
+                    final definitions =
+                        await repository.listDefinitions(DefinitionKind.agent);
+                    // Project names are presentation metadata; keep the agent
+                    // picker useful if the project catalogue is temporarily unavailable.
+                    final projects = await repository
+                        .listProjects()
+                        .catchError((Object _) => <Project>[]);
+                    return agentBuilderChoices(
+                      definitions,
+                      projects,
+                      currentProject: ref.read(activeProjectIdProvider),
+                    );
+                  },
                   loadReusable: () => ref.read(reusableToolsProvider.future),
                   loadToolTypes: () => ref.read(toolTypesProvider.future),
                   loadMcpServers: () async => [
@@ -710,6 +765,7 @@ class _DefinitionsScreenState extends ConsumerState<DefinitionsScreen> {
               : widget.kind == DefinitionKind.agent &&
                     _agentWorkspaceMode == AgentWorkspaceMode.visual
               ? AgentBlueprintCanvas(
+                  key: ValueKey('agent-blueprint-$_id'),
                   controller: _text,
                   toolCatalog: _blueprintToolCatalog ??= _loadBlueprintToolCatalog(),
                   skillCatalog: _blueprintSkillCatalog ??= _loadBlueprintSkillCatalog(),
@@ -723,6 +779,8 @@ class _DefinitionsScreenState extends ConsumerState<DefinitionsScreen> {
                   onUpdateGuardrails: _updateBlueprintGuardrails,
                   mcpServers: _blueprintMcpServers ??= _loadBlueprintMcpServers(),
                   onUpdateMcpConfig: _updateBlueprintMcpConfig,
+                  loadSavedAgents: _loadBlueprintSavedAgents,
+                  onDelegationChanged: _updateBlueprintDelegationAgent,
                   onAddSkill: _addBlueprintSkill,
                   onRemoveSkill: _removeBlueprintSkill,
                 )

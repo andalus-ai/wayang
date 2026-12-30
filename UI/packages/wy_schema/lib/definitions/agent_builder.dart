@@ -33,6 +33,22 @@ enum AgentBuilderSection { behavior, capabilities, guardrails, runtime }
 
 /// A Wayang-managed MCP endpoint offered as a convenience when authoring an agent.
 /// This is endpoint metadata only; it does not imply connectivity or authorization.
+/// A saved agent offered by the Studio picker. The ID is the canonical value
+/// written to tools[].config.agent; labels are presentation-only.
+class AgentBuilderAgentChoice {
+  const AgentBuilderAgentChoice({
+    required this.id,
+    required this.name,
+    this.projectId,
+    this.projectName,
+  });
+  final String id;
+  final String name;
+  final String? projectId;
+  final String? projectName;
+  String get label => projectName == null ? name : '$name · $projectName';
+}
+
 class McpToolChoice {
   const McpToolChoice({
     required this.name,
@@ -152,7 +168,8 @@ class AgentBuilder extends StatefulWidget {
       this.loadSkillIds,
       this.loadSkillRequirements,
       this.loadToolTypes,
-      this.loadMcpServers});
+      this.loadMcpServers,
+      this.loadAgentChoices});
   final TextEditingController controller;
 
   /// Edit a skill (name, markdown instructions, tools) instead of an agent.
@@ -167,6 +184,9 @@ class AgentBuilder extends StatefulWidget {
 
   /// Saved Wayang MCP endpoints, offered as URL shortcuts; null keeps manual entry only.
   final Future<List<McpServerChoice>> Function()? loadMcpServers;
+
+  /// Saved agents offered to agent tools. Optional for embedded hosts.
+  final Future<List<AgentBuilderAgentChoice>> Function()? loadAgentChoices;
 
   /// Ids of the skills that exist, offered as one-tap suggestions in the agent form; null hides them.
   final Future<List<String>> Function()? loadSkillIds;
@@ -188,12 +208,14 @@ class _AgentBuilderState extends State<AgentBuilder>
   String? _requirementsCacheKey;
   Future<Map<String, List<String>>>? _requirementsCache;
   Future<List<McpServerChoice>>? _mcpServersFuture;
+  Future<List<AgentBuilderAgentChoice>>? _agentChoicesFuture;
 
   @override
   void initState() {
     super.initState();
     widget.controller.addListener(_onController);
     _mcpServersFuture = widget.loadMcpServers?.call();
+    _agentChoicesFuture = widget.loadAgentChoices?.call();
     final load = widget.loadToolTypes;
     if (load != null) {
       load().then((v) {
@@ -205,6 +227,9 @@ class _AgentBuilderState extends State<AgentBuilder>
   @override
   void didUpdateWidget(covariant AgentBuilder oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.loadAgentChoices != widget.loadAgentChoices) {
+      _agentChoicesFuture = widget.loadAgentChoices?.call();
+    }
     if (oldWidget.controller != widget.controller) {
       oldWidget.controller.removeListener(_onController);
       widget.controller.addListener(_onController);

@@ -20,6 +20,22 @@ Required invariants:
 - Keep the current implementation/target gap honest: registered connector-type catalog, agent/skill tool definitions, skill expansion and release carrying AGENT/SKILL definitions exist; connected-account operation discovery, operation-level lock resolution and minimal connector dependency pruning remain planned until tested.
 - Before changing shared tool/connection/operation DTOs, inspect `andalus-ai/wayang-core` for an existing canonical contract. Do not create a competing shared schema.
 
+## Agent Blueprint visual composition
+
+Before changing the Visual Agent Blueprint canvas, capability catalog, drag/drop interactions, canvas layout or semantic relationships, read [Agent Blueprint Composition Contract](../../UI/design-system/docs/agent-blueprint-composition-contract.md).
+
+Required invariants:
+
+- The canonical agent definition and shared draft session remain authoritative; the canvas is a projection/editor, not a parallel agent graph.
+- Catalog drag-to-add must use the same canonical mutation paths as the explicit Add controls. Keep button and keyboard/screen-reader alternatives.
+- Invalid drops and rejected mutations must not partially modify the draft; preserve duplicate checks and unknown fields.
+- Zone membership, proximity and spatial arrangement are presentation-only and must never imply execution order.
+- Do not add semantic edges or relationship fields without a documented canonical schema, runtime interpretation, validation rules and round-trip tests.
+- For the source-backed relationship inventory and admission gate, read [Agent Blueprint Relationship Contract Discovery](../../UI/design-system/docs/agent-blueprint-relationship-discovery.md). The existing sub-agent binding is a tool entry (`type: agent`, `config.agent`), not a generic canvas edge; do not duplicate the sub-agent runtime contract.
+- Catalog metadata is not proof of plugin installation, connection, credentials, authorization or runtime readiness.
+- Keep canvas layout, viewport, selection and undo history separate from runtime definition data unless an independently reviewed persistence contract is introduced.
+- Keep the canvas decomposed into focused components; do not grow a god file. Test pointer, keyboard, screen-reader, responsive and data-preservation paths.
+
 ## Sub-agents (agent as tool)
 
 Before changing the `agent` tool type, `SubAgentGraph`, `SubAgents`, the publisher's sub-agent check, the Studio callee picker or anything that lets one agent run another, read `docs/architecture/AGENT-AS-TOOL.md`.
@@ -185,3 +201,56 @@ Before changing Studio mode composition, cross-mode capability reuse, or mode-co
 - Bound inspection wall time, stdout and stderr independently. Drain both streams concurrently, retain only bounded stdout, discard stderr content, and terminate the process tree on timeout or unsafe stream behavior.
 - Treat inspect output as untrusted bytes. Do not deserialize it into `RuntimeObservation` or `IsolationAttestation` until a strict parser rejects duplicate/unknown or malformed security-relevant fields and independent cgroup/LSM/credential/quota inspectors establish effective controls.
 - The inspection client is not a launcher and does not authorize provider execution. Keep the execution gate closed until parser, effective-state inspectors, lease/mount integration, session lifecycle and real-container adversarial tests are complete.
+
+
+## Agent Blueprint delegation presentation
+
+- Treat `type: agent` with `config.agent` as the existing saved-agent tool binding. It remains an Action/tool definition, with a distinct Delegation label/icon only.
+- Reuse the Basic/Pro callee picker and canonical tool mutation path; do not add a second picker, registry, schema or execution mechanism.
+- In Blueprint surfaces, expose only the callee identifier/approved summary. Never render arbitrary `config` values, credential references or secret-like fields.
+- A missing or blank callee is a local “Needs setup” authoring hint, not proof of a server-side validation failure or runtime unavailability.
+- Keep the target-dependent runtime warning visible. A configured callee does not prove that the selected release target supports delegation.
+- Test the canvas label/icon/semantics and inspector's safe summary, missing-callee guidance and non-disclosure of arbitrary tool configuration.
+
+## Agent Blueprint visual grammar
+
+- Keep capability-family presentation in the focused
+  `agent_blueprint_node_style.dart` helper; do not grow the canvas widget
+  with another switch tree.
+- Use theme-derived color roles, family silhouettes and icons for Identity,
+  Reasoning, Action, Skill, Runtime and Trust blocks. Light and dark themes
+  must adapt without hard-coded canvas colors.
+- Keep status text and icon together. “Needs setup” is an authoring hint,
+  not a validation failure; do not use error styling unless a real validation
+  result says so.
+- Provide a visible focus outline and include the capability family in
+  accessibility labels. Keep keyboard traversal enabled for canvas blocks.
+- Keep the grid, zones, accents and shapes presentation-only. Never add
+  decorative edges or imply execution order, installation, authorization,
+  connectivity or runtime health.
+
+## Agent Blueprint layout invariants
+
+- Canvas coordinates, selection, viewport and layout history are presentation state, never agent execution semantics.
+- Adding/removing capabilities must not reset positions for surviving blocks. When source-index-based tool/skill IDs shift, preserve positions through a stable kind/name match where unambiguous.
+- Place newly introduced blocks in a non-overlapping slot; expand the presentation canvas when needed rather than clipping or silently overlapping a node.
+- Clear stale layout undo/redo snapshots after the underlying block set changes; do not replay snapshots containing removed node IDs.
+- Do not change the canonical agent document from layout code. Keep the existing mutation callbacks authoritative.
+- Add widget tests for preserved manual positions and non-overlapping placement. Keep layout helpers small and separate from document mutation code.
+
+## Agent Delegation target compatibility
+
+- Read the compatibility matrix in [Agent-as-Tool architecture](../../docs/architecture/AGENT-AS-TOOL.md) before changing target-aware diagnostics or publication validation.
+- Resolve support from the exact release target plus runtime/adapter configuration; never infer it from `type: agent`, `config.agent`, a catalog entry or a selected callee.
+- Keep **Supported**, **Unverified** and **Unsupported** distinct. Show the reason and evidence boundary. An unverified path must not be described as production-ready.
+- Keep authoring graph validation (callee existence, cycles and approval restrictions) separate from runtime compatibility validation.
+- Do not introduce a new agent-definition field, registry, tool loop or Blueprint edge merely to express target support.
+- A status promotion requires a focused generated-release test against the actual target environment. Compilation or connector unit tests alone are insufficient.
+
+- For published releases, consume `agentDelegation` from `wayang/release-manifest.json`; do not infer runtime support from the agent tool catalog or `config.agent`.
+- Render `SUPPORTED`, `UNVERIFIED` and `UNSUPPORTED` distinctly with the supplied target, engine, reason and evidence. Never upgrade `UNVERIFIED` to a production-ready claim.
+- The generated `SERVICE` target is not the server's `ReferenceRunEngine`; it uses the embedded release runtime and has a generated-release parent/child test.
+
+
+- For Gamelan delegation verification, distinguish the worker's scripted-model unit test from the generated-artifact/live-engine probe. The generated remote artifact must start against a Gamelan runtime with the gRPC server enabled, register the `wayang-agent` executor, execute the parent process, and return the child's deterministic result. Keep the publisher status `UNVERIFIED` until this probe passes against the supported Gamelan runtime/version. Do not infer success from artifact compilation or a plain process smoke test.
+- The Release Center must render the publisher-derived `agentDelegation` object returned by the release-plan API. Show status, target, optional engine, runtime path, reason and evidence; keep `UNVERIFIED` visibly distinct from `SUPPORTED`. If the field is absent, show no compatibility claim. Never infer release compatibility from Blueprint contents, tool catalog entries, or saved-agent references.
