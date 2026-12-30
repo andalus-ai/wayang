@@ -236,7 +236,9 @@ public final class JdbcIntegrationDeploymentStore implements IntegrationDeployme
         return switch (from) {
             case RESERVED -> to == IntegrationDeploymentState.DEPLOYING
                     || to == IntegrationDeploymentState.FAILED || to == IntegrationDeploymentState.UNKNOWN;
-            case DEPLOYING -> to == IntegrationDeploymentState.ACTIVE
+            // Persisting a runtime ID is a revisioned checkpoint, not a lifecycle advance.
+            case DEPLOYING -> to == IntegrationDeploymentState.DEPLOYING
+                    || to == IntegrationDeploymentState.ACTIVE
                     || to == IntegrationDeploymentState.FAILED || to == IntegrationDeploymentState.UNKNOWN;
             case ACTIVE -> to == IntegrationDeploymentState.STOPPING || to == IntegrationDeploymentState.UNKNOWN;
             case STOPPING -> to == IntegrationDeploymentState.STOPPED
