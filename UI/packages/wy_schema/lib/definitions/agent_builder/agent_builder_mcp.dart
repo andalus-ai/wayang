@@ -1,5 +1,7 @@
 part of '../agent_builder.dart';
 
+mixin _AgentBuilderMcp on _AgentBuilderStateBase {
+
   Widget _mcpSettings(
       AgentToolForm tool, void Function(AgentToolForm, {bool rebuild}) update) {
     final operation = tool.config['operation'] is String
@@ -70,7 +72,7 @@ part of '../agent_builder.dart';
               'Connects to a remote MCP server over Streamable HTTP. This config does not create, authenticate or health-check that server.',
               style: TextStyle(fontSize: 11, color: AppColors.textMutedDark)),
           const SizedBox(height: 10),
-          _field('mcp-${tool.name}-url', tool.config['url'], 'MCP endpoint URL',
+          this._field('mcp-${tool.name}-url', tool.config['url'], 'MCP endpoint URL',
               (v) => changeConfig(url: v)),
           if (_mcpServersFuture != null)
             FutureBuilder<List<McpServerChoice>>(
@@ -149,7 +151,7 @@ part of '../agent_builder.dart';
           ),
           if (operation != 'listTools') ...[
             const SizedBox(height: 8),
-            _mcpRemoteToolPicker(tool, changeConfig),
+            this._mcpRemoteToolPicker(tool, changeConfig),
           ],
           SwitchListTile(
               dense: true,
@@ -176,14 +178,14 @@ part of '../agent_builder.dart';
     void Function({String? url, String? selectedOperation, String? toolName, Map<String, dynamic>? inputSchema, bool? fail}) changeConfig,
   ) {
     if (_mcpServersFuture == null) {
-      return _field('mcp-${tool.name}-tool', tool.config['tool'],
+      return this._field('mcp-${tool.name}-tool', tool.config['tool'],
           'Remote tool name', (v) => changeConfig(toolName: v));
     }
     return FutureBuilder<List<McpServerChoice>>(
       future: _mcpServersFuture,
       builder: (context, snapshot) {
         if (snapshot.hasError || !snapshot.hasData) {
-          return _field('mcp-${tool.name}-tool', tool.config['tool'],
+          return this._field('mcp-${tool.name}-tool', tool.config['tool'],
               'Remote tool name', (v) => changeConfig(toolName: v));
         }
         final url = tool.config['url'] is String ? tool.config['url'] as String : '';
@@ -199,7 +201,7 @@ part of '../agent_builder.dart';
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _field('mcp-${tool.name}-tool', tool.config['tool'],
+              this._field('mcp-${tool.name}-tool', tool.config['tool'],
                   'Remote tool name', (v) => changeConfig(toolName: v)),
               if (server != null)
                 const Padding(
@@ -296,7 +298,7 @@ part of '../agent_builder.dart';
                 style: TextStyle(fontSize: 10, color: AppColors.textMutedDark),
               ),
             ] else ...[
-              _field('mcp-${tool.name}-tool-manual', current,
+              this._field('mcp-${tool.name}-tool-manual', current,
                   'Custom remote tool name', (v) => changeConfig(toolName: v)),
               const Text(
                 'This name is not in the imported catalog. You can still enter a custom remote tool name; runtime validation remains authoritative.',
@@ -308,3 +310,5 @@ part of '../agent_builder.dart';
       },
     );
   }
+
+}

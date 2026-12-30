@@ -1,5 +1,7 @@
 part of '../agent_builder.dart';
 
+mixin _AgentBuilderTools on _AgentBuilderStateBase {
+
   Widget _addTools(Map<String, dynamic> doc) {
     void add(AgentToolForm t) {
       final cur = readTools(_doc ?? doc);
@@ -13,12 +15,12 @@ part of '../agent_builder.dart';
       children: [
         TextButton.icon(
           onPressed: () =>
-              add(AgentToolForm(name: _freshToolName(readTools(_doc ?? doc)))),
+              add(AgentToolForm(name: this._freshToolName(readTools(_doc ?? doc)))),
           icon: const Icon(Icons.add_rounded, size: 18),
           label: const Text('Add tool'),
         ),
-        _catalogMenu(add),
-        if (widget.loadReusable != null) _reuseButton(add),
+        this._catalogMenu(add),
+        if (widget.loadReusable != null) this._reuseButton(add),
       ],
     );
   }
@@ -184,7 +186,7 @@ part of '../agent_builder.dart';
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
             Expanded(
-                child: _field(
+                child: this._field(
                     'tool$i-name',
                     t.name,
                     'Tool name',
@@ -196,7 +198,7 @@ part of '../agent_builder.dart';
                         needsApproval: t.needsApproval)))),
             const SizedBox(width: 12),
             Expanded(
-                child: _typeField(
+                child: this._typeField(
                     i,
                     t,
                     (v) => update(AgentToolForm(
@@ -214,7 +216,7 @@ part of '../agent_builder.dart';
               },
             ),
           ]),
-          _field(
+          this._field(
               'tool$i-desc',
               t.description,
               'Description the model sees',
@@ -239,8 +241,8 @@ part of '../agent_builder.dart';
                     needsApproval: on),
                 rebuild: true),
           ),
-          if (t.type.trim() == 'rag-search') _ragSearchSettings(t, update),
-          if (t.type.trim() == 'mcp') _mcpSettings(t, update),
+          if (t.type.trim() == 'rag-search') this._ragSearchSettings(t, update),
+          if (t.type.trim() == 'mcp') this._mcpSettings(t, update),
           ExpansionTile(
             key: ValueKey('tool$i-advanced-config'),
             tilePadding: EdgeInsets.zero,
@@ -335,7 +337,7 @@ part of '../agent_builder.dart';
               'Searches documents already ingested into this knowledge base. It does not upload or ingest files.',
               style: TextStyle(fontSize: 11, color: AppColors.textMutedDark)),
           const SizedBox(height: 10),
-          _field('rag-${tool.name}-knowledge', tool.config['knowledge'],
+          this._field('rag-${tool.name}-knowledge', tool.config['knowledge'],
               'Knowledge base name', (v) => changeConfig(knowledge: v)),
           DropdownButtonFormField<String>(
             key: ValueKey('rag-${tool.name}-method'),
@@ -359,7 +361,7 @@ part of '../agent_builder.dart';
             },
           ),
           const SizedBox(height: 8),
-          _field('rag-${tool.name}-topk', topK, 'Maximum passages (1–50)',
+          this._field('rag-${tool.name}-topk', topK, 'Maximum passages (1–50)',
               (v) => changeConfig(topKText: v),
               number: true),
           const Text(
@@ -396,3 +398,5 @@ part of '../agent_builder.dart';
   }
 
   /// Less frequently changed execution limits stay available without dominating the first-run form.
+
+}

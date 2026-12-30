@@ -372,4 +372,87 @@ void main() {
   });
 
 
+
+
+  testWidgets('required signature policy blocks a correctly checksummed unsigned archive',
+      (tester) async {
+    final bytes = Uint8List.fromList([1, 2, 3]);
+    var saveAttempted = false;
+    final client = MockClient((request) async {
+      if (request.url.path.endsWith('/release/plan')) {
+        return jsonResponse(200, successfulReleasePlan());
+      }
+      return http.Response.bytes(bytes, 200, headers: {
+        'content-type': 'application/zip',
+        'x-wayang-release-sha256': sha256.convert(bytes).toString(),
+      });
+    });
+    final repository = WayangRepository(
+      ApiClient(const ApiConfig(baseUrl: 'http://localhost:8080'),
+          client: client),
+    );
+
+    await tester.pumpWidget(releaseApp(
+      repository,
+      signatureVerifier: ReleaseSignatureVerifier(
+        trustedPublicKeys: const {},
+        requireSignature: true,
+      ),
+      saveArchive: (_, __) async {
+        saveAttempted = true;
+        return '/tmp/should-not-be-saved.zip';
+      },
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Preview release'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Download release ZIP'));
+    await tester.pumpAndSettle();
+
+    expect(saveAttempted, isFalse);
+    expect(
+      find.textContaining('signature verification is required'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('invalid trusted publisher signature blocks archive saving',
+      (tester) async {
+    final bytes = Uint8List.fromList([1, 2, 3]);
+    final signed = await signedArchiveHeaders(bytes);
+    final tamperedHeaders = {
+      ...signed.headers,
+      'x-wayang-release-signature-ed25519':
+          base64.encode(List<int>.filled(64, 0)),
+    };
+    var saveAttempted = false;
+    final client = MockClient((request) async {
+      if (request.url.path.endsWith('/release/plan')) {
+        return jsonResponse(200, successfulReleasePlan());
+      }
+      return http.Response.bytes(bytes, 200, headers: tamperedHeaders);
+    });
+    final repository = WayangRepository(
+      ApiClient(const ApiConfig(baseUrl: 'http://localhost:8080'),
+          client: client),
+    );
+
+    await tester.pumpWidget(releaseApp(
+      repository,
+      signatureVerifier: signed.verifier,
+      saveArchive: (_, __) async {
+        saveAttempted = true;
+        return '/tmp/should-not-be-saved.zip';
+      },
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Preview release'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Download release ZIP'));
+    await tester.pumpAndSettle();
+
+    expect(saveAttempted, isFalse);
+    expect(find.textContaining('release signature is invalid'), findsOneWidget);
+  });
+
 }

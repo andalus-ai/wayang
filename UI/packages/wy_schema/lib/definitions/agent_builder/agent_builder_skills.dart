@@ -1,5 +1,7 @@
 part of '../agent_builder.dart';
 
+mixin _AgentBuilderSkills on _AgentBuilderStateBase {
+
   Widget _skillView(Map<String, dynamic> doc) {
     final tools = readTools(doc);
     final ins =
@@ -7,13 +9,13 @@ part of '../agent_builder.dart';
     final hints = skillHints(doc);
     return ListView(
       children: [
-        _section('Basics'),
-        _field(
+        this._section('Basics'),
+        this._field(
             'name',
             doc['name'],
             'Name (shown in the prompt as "Skill: name")',
             (v) => _put(withText(_doc ?? doc, 'name', v))),
-        _section('Instructions'),
+        this._section('Instructions'),
         Padding(
           padding: const EdgeInsets.only(bottom: 8),
           child: TextFormField(
@@ -39,24 +41,24 @@ part of '../agent_builder.dart';
               child: Text(h,
                   style:
                       const TextStyle(fontSize: 11, color: AppColors.warning))),
-        _preview(skillPreview(doc, widget.id)),
-        _section('Needs (connector types, one per line)'),
+        this._preview(skillPreview(doc, widget.id)),
+        this._section('Needs (connector types, one per line)'),
         const Padding(
           padding: EdgeInsets.only(bottom: 8),
           child: Text(
               'Tools this skill expects the agent to have, e.g. slack. It does not add or authorise them: an agent that lists this skill without such a tool fails validation.',
               style: TextStyle(fontSize: 11, color: AppColors.textMutedDark)),
         ),
-        _skillRequirements(doc),
-        _section('Tools this skill gives the agent'),
+        this._skillRequirements(doc),
+        this._section('Tools this skill gives the agent'),
         const Padding(
           padding: EdgeInsets.only(bottom: 8),
           child: Text(
               'Tool names must not clash with the agent\'s own or another skill\'s. Tools that need approval are run only after a person approves.',
               style: TextStyle(fontSize: 11, color: AppColors.textMutedDark)),
         ),
-        for (var i = 0; i < tools.length; i++) _tool(doc, tools, i),
-        _addTools(doc),
+        for (var i = 0; i < tools.length; i++) this._tool(doc, tools, i),
+        this._addTools(doc),
         const SizedBox(height: 24),
       ],
     );
@@ -124,7 +126,7 @@ part of '../agent_builder.dart';
             'Add published skill ids to attach reusable instructions and tools.',
             style: TextStyle(fontSize: 11, color: AppColors.textMutedDark));
       }
-      return _selectedSkillChips(doc, selected, unavailable: const {});
+      return this._selectedSkillChips(doc, selected, unavailable: const {});
     }
     return FutureBuilder<List<String>>(
       key: ValueKey('skill-suggestions-$_epoch'),
@@ -145,7 +147,7 @@ part of '../agent_builder.dart';
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (chosen.isNotEmpty) ...[
-              _selectedSkillChips(doc, chosen, unavailable: unavailable),
+              this._selectedSkillChips(doc, chosen, unavailable: unavailable),
               const SizedBox(height: 8),
             ],
             if (snap.connectionState == ConnectionState.waiting)
@@ -232,7 +234,7 @@ part of '../agent_builder.dart';
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _section('Skill compatibility'),
+              this._section('Skill compatibility'),
               const Text(
                 'Compares each published Skill prerequisite with connector types configured on this Agent.',
                 style: TextStyle(fontSize: 11, color: AppColors.textMutedDark),
@@ -334,3 +336,5 @@ part of '../agent_builder.dart';
   }
 
   /// Add a blank tool, a ready-made suggestion, or a tool another agent or skill already defines.
+
+}
