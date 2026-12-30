@@ -345,3 +345,13 @@ Preserve the audited boundaries:
 - Attest the SBOM itself separately from the binary subjects. Preserve the subject digest and provenance for both architecture-specific libraries.
 - Do not overstate a filesystem SBOM as a complete source dependency graph. Record compiler, linker, libc, runner-image and action versions separately until those inputs are immutably pinned and represented in provenance.
 - Do not enable provider execution based on build provenance or SBOM completion; those do not establish runtime isolation, syscall correctness, resource enforcement or sandbox lifecycle safety.
+
+
+### Native artifact attestation verification
+
+- After trusted-main attestation generation, verify every downloaded architecture-specific native shared object and the SPDX SBOM with `gh attestation verify`.
+- Require the exact repository (`andalus-ai/wayang`), signer workflow (`andalus-ai/wayang/.github/workflows/generator-native-artifact.yml`), and source ref (`refs/heads/main`). Do not treat a successful attestation-generation action as consumer-side verification.
+- Use the workflow's scoped `attestations: write` token for verification (write includes read); do not grant additional permissions to build or pull-request jobs.
+- Verify all four downloaded library files, not only one representative file, and separately verify the SBOM subject.
+- A verified provenance statement authenticates the attested subject and signer identity under the selected policy; it does not make workflow-controlled predicate fields independently trustworthy or prove runtime sandbox isolation.
+- Keep provider execution disabled until runtime FFM, syscall, adversarial path/mount, resource-enforcement, and lifecycle evidence is independently established.
