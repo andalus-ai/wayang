@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 
 import 'agent_blueprint_model.dart';
+import 'agent_blueprint_catalog_model.dart';
+
+typedef AgentBlueprintSavedAgentLoader = Future<List<AgentBlueprintSavedAgent>> Function();
+typedef AgentBlueprintDelegationChanged = void Function(int sourceIndex, String agentId);
 
 typedef AgentBlueprintToolChanged = void Function(
   int sourceIndex,
@@ -16,10 +20,14 @@ class AgentBlueprintToolInspector extends StatefulWidget {
     super.key,
     required this.node,
     required this.onChanged,
+    this.loadSavedAgents,
+    this.onDelegationChanged,
   });
 
   final AgentBlueprintNode node;
   final AgentBlueprintToolChanged onChanged;
+  final AgentBlueprintSavedAgentLoader? loadSavedAgents;
+  final AgentBlueprintDelegationChanged? onDelegationChanged;
 
   @override
   State<AgentBlueprintToolInspector> createState() =>
@@ -30,6 +38,7 @@ class _AgentBlueprintToolInspectorState
     extends State<AgentBlueprintToolInspector> {
   late final TextEditingController _name;
   late final TextEditingController _description;
+  Future<List<AgentBlueprintSavedAgent>>? _savedAgentsFuture;
 
   @override
   void initState() {
@@ -38,6 +47,7 @@ class _AgentBlueprintToolInspectorState
     _description = TextEditingController(
       text: _descriptionFromNode(widget.node),
     );
+    _savedAgentsFuture = widget.loadSavedAgents?.call();
   }
 
   @override
@@ -46,6 +56,9 @@ class _AgentBlueprintToolInspectorState
     if (oldWidget.node.id != widget.node.id) {
       _name.text = widget.node.title;
       _description.text = _descriptionFromNode(widget.node);
+    }
+    if (oldWidget.loadSavedAgents != widget.loadSavedAgents) {
+      _savedAgentsFuture = widget.loadSavedAgents?.call();
     }
   }
 
@@ -78,6 +91,8 @@ class _AgentBlueprintToolInspectorState
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (widget.node.isDelegation) ...[
+          _buildDelegationSettings(context),
+          const SizedBox(height: 10),
           DecoratedBox(
             decoration: BoxDecoration(
               color: Theme.of(context).colorScheme.secondaryContainer,
@@ -95,13 +110,6 @@ class _AgentBlueprintToolInspectorState
                       const SizedBox(width: 6),
                       Text('Delegation', style: Theme.of(context).textTheme.labelLarge),
                     ],
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    widget.node.delegationAgentId == null
-                        ? 'No saved agent is selected. Choose the callee in the Basic or Pro tool configuration.'
-                        : 'Saved agent reference: ${widget.node.delegationAgentId}',
-                    style: Theme.of(context).textTheme.bodySmall,
                   ),
                   const SizedBox(height: 6),
                   Text(
