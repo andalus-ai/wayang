@@ -124,6 +124,43 @@ class PublishSubAgentsTest {
     }
 
     @Test
+    @SuppressWarnings("unchecked")
+    void generatedJarTargetsPublishAnExplicitSupportedDelegationAssessment() {
+        for (ReleaseOptions.Target target : List.of(ReleaseOptions.Target.STANDALONE, ReleaseOptions.Target.SERVICE)) {
+            var project = Publisher.generate(bundle(agent("helper", List.of(ask("specialist")), List.of()),
+                    agent("specialist", List.of(), List.of())), new ReleaseOptions(target, "com.acme", "sub-release",
+                            "1.0.0", "com.acme.release", "0.0.1", 8080));
+            Map<String, Object> manifest = (Map<String, Object>) Json.read(
+                    new String(project.files().get("src/main/resources/wayang/release-manifest.json"), StandardCharsets.UTF_8));
+            Map<String, Object> assessment = (Map<String, Object>) manifest.get("agentDelegation");
+            assertNotNull(assessment, target + " has an explicit delegation assessment");
+            assertEquals("SUPPORTED", assessment.get("status"), target + ": " + assessment);
+            assertEquals(target.name(), assessment.get("target"));
+            assertTrue(project.notes().stream().anyMatch(n -> n.startsWith("Agent delegation compatibility: SUPPORTED")), project.notes().toString());
+        }
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void gamelanRemoteAndEmbeddedTargetsRemainUnverifiedUntilTheGeneratedWorkerIsProven() {
+        for (ReleaseOptions.Engine engine : List.of(ReleaseOptions.Engine.REMOTE, ReleaseOptions.Engine.EMBEDDED)) {
+            var options = new ReleaseOptions(ReleaseOptions.Target.GAMELAN, "com.acme", "sub-release",
+                    "1.0.0", "com.acme.release", "0.0.1", 8080, ReleaseOptions.DEFAULT_GAMELAN_VERSION,
+                    ReleaseOptions.DEFAULT_QUARKUS_VERSION, "full", engine);
+            var project = Publisher.generate(bundle(agent("helper", List.of(ask("specialist")), List.of()),
+                    agent("specialist", List.of(), List.of())), options);
+            Map<String, Object> manifest = (Map<String, Object>) Json.read(
+                    new String(project.files().get("src/main/resources/wayang/release-manifest.json"), StandardCharsets.UTF_8));
+            Map<String, Object> assessment = (Map<String, Object>) manifest.get("agentDelegation");
+            assertNotNull(assessment, engine + " has an explicit delegation assessment");
+            assertEquals("UNVERIFIED", assessment.get("status"), engine + ": " + assessment);
+            assertEquals("GAMELAN", assessment.get("target"));
+            assertEquals(engine.name(), assessment.get("engine"));
+            assertTrue(String.valueOf(assessment.get("evidence")).contains("live Gamelan server"), String.valueOf(assessment));
+        }
+    }
+
+    @Test
     void theGamelanTargetStillRefusesAnUnsoundGraph() {
         var gamelan = new ReleaseOptions(ReleaseOptions.Target.GAMELAN, "com.acme", "sub-release", "1.0.0", "com.acme.release", "0.0.1", 8080);
         var e = assertThrows(IllegalArgumentException.class, () -> Publisher.generate(
