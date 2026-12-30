@@ -47,7 +47,7 @@ Add this repository to a consumer POM:
 </repositories>
 ```
 
-For a private package, use a GitHub personal access token (classic) with `read:packages` in the consumer's Maven `settings.xml`:
+GitHub Packages Maven registry clients must authenticate for Maven package downloads, including when a package has public visibility. For local development, use a GitHub personal access token (classic) with `read:packages` in the consumer's Maven `settings.xml`:
 
 ```xml
 <settings>
@@ -61,7 +61,11 @@ For a private package, use a GitHub personal access token (classic) with `read:p
 </settings>
 ```
 
-If the package is public, consumers can resolve it without private-package credentials. After the first publication, maintainers must review the package's inherited access and visibility in GitHub Packages and explicitly set public visibility if public consumption is intended. Do not assume a successful upload made the package public.
+The `<server><id>` must exactly match the repository ID (`wayang-github`) in the consumer POM. Keep the token outside source control and do not commit a credential-bearing `settings.xml`.
+
+For GitHub Actions consumers, configure Maven credentials through `actions/setup-java` (or an equivalent protected settings setup) and provide a token that has `read:packages` and access to the package. A consuming repository's `GITHUB_TOKEN` can be used only when the package's access settings grant that repository access. Do not assume that same-organization membership alone grants workflow access.
+
+After the first publication, maintainers must review the package's inherited access and visibility in GitHub Packages and explicitly set public visibility if public consumption is intended. Public visibility controls who can access the package, but does not remove the Maven client's authentication requirement. Do not assume a successful upload made the package public.
 
 ## Maven Central
 
