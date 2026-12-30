@@ -5,6 +5,7 @@ import com.fasterxml.jackson.core.StreamReadFeature;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.apache.camel.CamelContext;
+import org.apache.camel.Exchange;
 import org.apache.camel.builder.RouteBuilder;
 import org.apache.camel.impl.DefaultCamelContext;
 import tech.kayys.wayang.integration.ir.CanonicalIntegrationJson;
@@ -12,12 +13,15 @@ import tech.kayys.wayang.integration.ir.IntegrationDefinition;
 import tech.kayys.wayang.integration.spi.runtime.DeploymentReceipt;
 import tech.kayys.wayang.integration.spi.runtime.DeploymentStatus;
 import tech.kayys.wayang.integration.spi.runtime.IntegrationArtifact;
+import tech.kayys.wayang.integration.spi.runtime.IntegrationFailureException;
 import tech.kayys.wayang.integration.spi.runtime.IntegrationRuntime;
 import tech.kayys.wayang.integration.spi.runtime.RuntimeConfiguration;
 import tech.kayys.wayang.integration.spi.runtime.RuntimeDescriptor;
 
 import java.time.Instant;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Set;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -127,6 +131,12 @@ public final class CamelCoreIntegrationRuntime implements IntegrationRuntime {
                         for (CamelRouteCompiler.CompiledRoute route : routes) {
                             org.apache.camel.model.RouteDefinition camelRoute = from(route.sourceUri())
                                     .routeId(route.routeId());
+                            if (route.retryPolicy().maxAttempts() > 1) {
+                                int maxAttempts = route.retryPolicy().maxAttempts();
+                                camelRoute.errorHandler(defaultErrorHandler()
+                                        .maximumRedeliveries(maxAttempts - 1)
+                                        .retryWhile(exchange -> shouldRetry(exchange, maxAttempts)));
+                            }
                             if (route.choice() == null) {
                                 route.targetUris().forEach(camelRoute::to);
                             } else {
@@ -162,6 +172,27 @@ public final class CamelCoreIntegrationRuntime implements IntegrationRuntime {
             activeDeployments.put(identity, entry);
             return receipt;
         }
+    }
+
+    private static boolean shouldRetry(Exchange exchange, int maxAttempts) {
+        Integer redeliveryCounter = exchange.getMessage()
+                .getHeader(Exchange.REDELIVERY_COUNTER, Integer.class);
+        if (redeliveryCounter == null || redeliveryCounter >= maxAttempts) {
+            return false;
+        }
+
+        Throwable failure = exchange.getException();
+        if (failure == null) {
+            failure = exchange.getProperty(Exchange.EXCEPTION_CAUGHT, Throwable.class);
+        }
+        Set<Throwable> visited = java.util.Collections.newSetFromMap(new IdentityHashMap<>());
+        while (failure != null && visited.add(failure)) {
+            if (failure instanceof IntegrationFailureException classified) {
+                return classified.disposition() == IntegrationFailureException.Disposition.TRANSIENT;
+            }
+            failure = failure.getCause();
+        }
+        return false;
     }
 
     @Override
