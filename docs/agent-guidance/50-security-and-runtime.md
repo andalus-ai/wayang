@@ -328,3 +328,12 @@ Preserve the audited boundaries:
 - Attest the exact architecture-specific shared-object files that passed checksum and byte-for-byte rebuild comparison.
 - An attestation workflow definition is not evidence that an attestation exists. Record successful main-branch run IDs and verify each subject digest with the GitHub CLI before claiming provenance is operational.
 - Provenance does not replace an SBOM, immutable toolchain inputs, independent reproducible builders, runtime digest pinning, ABI compatibility testing, or sandbox isolation proof.
+
+
+### Native artifact SBOM requirements
+
+- Generate an SPDX 2.3 JSON SBOM only after the verified native artifacts have been downloaded from the successful architecture rebuild/comparison jobs.
+- Inventory the exact native shared objects and accompanying build metadata; fail the job if the SPDX document is malformed, the SPDX version is unexpected, or the expected shared-library file entries are absent.
+- Attest the SBOM itself separately from the binary subjects. Preserve the subject digest and provenance for both architecture-specific libraries.
+- Do not overstate a filesystem SBOM as a complete source dependency graph. Record compiler, linker, libc, runner-image and action versions separately until those inputs are immutably pinned and represented in provenance.
+- Do not enable provider execution based on build provenance or SBOM completion; those do not establish runtime isolation, syscall correctness, resource enforcement or sandbox lifecycle safety.
