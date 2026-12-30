@@ -1613,13 +1613,17 @@ This is in-process lifecycle hardening only. It does not add durable deployment 
 
 ### Integration runtime inspection contract — 2026-12-30
 
-**Status: engine-neutral inspection result and Camel Core process-local implementation authored; durable reconciliation and REST status operations remain open.**
+**Status: engine-neutral inspection SPI, Camel Core process-local implementation, and API-core provider/instance-aware read-only inspector are implemented; durable state reconciliation and REST status operations remain open.**
 
 - Added explicit inspection outcomes: `PRESENT`, `NOT_FOUND`, and `UNSUPPORTED`. The default SPI implementation is `UNSUPPORTED`; an empty legacy status lookup is not treated as proof of absence.
 - Camel Core advertises `lifecycle:inspect` and reports active/stopped deployment entries from its own process-local registry.
 - A newly created Camel Core runtime reports identifiers from an earlier runtime instance as `NOT_FOUND`. It does not restore routes, reattach deployments, or automatically resolve durable `UNKNOWN` records.
 - This result is authoritative only within the selected Camel Core runtime instance. It does not prove remote runtime termination, establish tenant authorization, or provide cross-replica coordination.
-- Next gate: build a provider-aware reconciliation service that verifies provider/runtime identity and only resolves durable state when the provider can make an authoritative observation. Unsupported or ambiguous results must remain `UNKNOWN`. Keep tenant-scoped status/undeploy REST endpoints gated on that work.
+- Added `ProviderAwareIntegrationDeploymentInspector` for durable `UNKNOWN` records. It requires exact persisted provider ID, concrete runtime instance ID, and runtime deployment ID; a provider is not invoked when provider or legacy identity checks fail.
+- A `NOT_FOUND` observation is accepted only after the selected runtime descriptor matches the exact persisted instance. A different/new Camel process cannot resolve the old instance's deployment as stopped.
+- The inspector is read-only. It does not mutate the durable ledger, redeploy, or own/close the supplied runtime. Unsupported, unavailable, mismatched, and legacy-unbound records remain unresolved.
+- Focused API-core tests cover exact identity matching, cross-instance NOT_FOUND rejection, same-instance NOT_FOUND, provider mismatch, legacy/missing IDs, unsupported/unavailable providers, and non-UNKNOWN records. Maven and CI execution are pending; no passing result is claimed.
+- Next gate: define and test an explicit reconciliation policy that maps only authoritative observations to legal optimistic store transitions. Keep tenant-scoped status/undeploy REST endpoints gated on that work.
 ## AB2.5 — Agent Delegation release-target compatibility
 
 **Current increment: compatibility contract and evidence baseline.** The saved-agent tool remains one canonical `type: agent` / `config.agent` binding. Studio must distinguish runtime support from authoring completeness and must not infer support from a configured callee or catalog entry.
