@@ -109,7 +109,7 @@ class DurableIntegrationDeploymentServiceTest {
     }
 
     private static IntegrationArtifact artifact(String tenant) throws Exception {
-        String json = "{\\"integrationId\\":\\"orders\\",\\"routes\\":[]}";
+        String json = "{\"integrationId\":\"orders\",\"routes\":[]}";
         String digest = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
                 .digest(json.getBytes(StandardCharsets.UTF_8)));
         return new IntegrationArtifact("orders", tenant, "1", 1, digest, json);
