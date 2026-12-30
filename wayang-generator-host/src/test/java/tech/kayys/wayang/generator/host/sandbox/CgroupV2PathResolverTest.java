@@ -20,8 +20,8 @@ class CgroupV2PathResolverTest {
 
     @Test
     void preservesMountIdsBeyondTheSignedIntRange() {
-        String mountInfo = "4294967311 23 0:26 / /sys/fs/cgroup rw - cgroup2 cgroup rw\\n";
-        var result = resolver.resolve(mountInfo, "0::/worker\\n");
+        String mountInfo = "4294967311 23 0:26 / /sys/fs/cgroup rw - cgroup2 cgroup rw\n";
+        var result = resolver.resolve(mountInfo, "0::/worker\n");
         assertEquals(4_294_967_311L, result.mountId());
     }
 
