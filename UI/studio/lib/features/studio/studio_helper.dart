@@ -1,4 +1,6 @@
 import 'package:wy_schema/wy_schema.dart';
+import 'package:wy_schema/definitions/agent_builder.dart'
+    show AgentBuilderAgentChoice;
 
 import '../release/models/template_info.dart';
 import 'kpi.dart';
@@ -212,7 +214,7 @@ List<AgentChoice> agentChoices(
   ];
 }
 
-/** Maps the Studio's project-aware agent list to the schema package's picker contract. */
+/// Maps the Studio's project-aware agent list to the schema package's picker contract.
 List<AgentBuilderAgentChoice> agentBuilderChoices(
   List<DefinitionSummary> definitions,
   List<Project> projects, {
