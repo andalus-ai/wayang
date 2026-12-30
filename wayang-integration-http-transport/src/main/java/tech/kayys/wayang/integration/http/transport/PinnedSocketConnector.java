@@ -36,6 +36,15 @@ public final class PinnedSocketConnector {
     private final SSLSocketFactory sslSocketFactory;
     private final Clock clock;
 
+    /**
+     * Backward-compatible convenience constructor. Production policy administration should prefer
+     * the shared-registry constructor or obtain this connector's registry via
+     * {@link #activeConnectionRegistry()}.
+     */
+    public PinnedSocketConnector(EgressPolicyProvider policies) {
+        this(policies, new ActiveConnectionRegistry());
+    }
+
     public PinnedSocketConnector(EgressPolicyProvider policies, ActiveConnectionRegistry activeConnections) {
         this(policies, activeConnections, SocketFactory.getDefault(), defaultSslSocketFactory(), Clock.systemUTC());
     }
@@ -54,6 +63,11 @@ public final class PinnedSocketConnector {
         this.socketFactory = Objects.requireNonNull(socketFactory, "socketFactory");
         this.sslSocketFactory = Objects.requireNonNull(sslSocketFactory, "sslSocketFactory");
         this.clock = Objects.requireNonNull(clock, "clock");
+    }
+
+    /** Registry used by this connector; share it with the policy administration lifecycle. */
+    public ActiveConnectionRegistry activeConnectionRegistry() {
+        return activeConnections;
     }
 
     public PinnedConnection connect(
