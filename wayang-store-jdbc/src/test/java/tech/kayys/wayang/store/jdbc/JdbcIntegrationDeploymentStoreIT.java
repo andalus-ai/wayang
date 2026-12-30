@@ -112,6 +112,39 @@ class JdbcIntegrationDeploymentStoreIT {
     }
 
     @Test
+    void startupReconciliationAtomicallyMarksOnlyPreStartupProcessBoundRowsUnknown() {
+        var store = store();
+        if (store == null) return;
+        String tenant = "tenant-" + UUID.randomUUID();
+        Instant startup = T0.plusSeconds(100);
+        var stale = record("dep-stale", tenant, "orders", "1", json("stale"), startup.minusSeconds(20));
+        store.reserve(stale);
+        var deploying = store.transition(tenant, stale.deploymentId(), 1,
+                IntegrationDeploymentState.DEPLOYING, null, null, startup.minusSeconds(19));
+        store.transition(tenant, stale.deploymentId(), deploying.revision(),
+                IntegrationDeploymentState.ACTIVE, "runtime-stale", null, startup.minusSeconds(18));
+
+        var recent = record("dep-recent", tenant, "invoices", "1", json("recent"), startup.plusMillis(1));
+        store.reserve(recent);
+        var recentDeploying = store.transition(tenant, recent.deploymentId(), 1,
+                IntegrationDeploymentState.DEPLOYING, null, null, startup.plusMillis(2));
+        store.transition(tenant, recent.deploymentId(), recentDeploying.revision(),
+                IntegrationDeploymentState.ACTIVE, "runtime-recent", null, startup.plusMillis(3));
+
+        int changed = store.markUnreconciledAsUnknown(startup, startup.plusSeconds(1),
+                "Process restart detected; runtime state requires provider-specific reconciliation");
+
+        var staleAfter = store.findByDeploymentId(tenant, stale.deploymentId()).orElseThrow();
+        var recentAfter = store.findByDeploymentId(tenant, recent.deploymentId()).orElseThrow();
+        assertEquals(1, changed);
+        assertEquals(IntegrationDeploymentState.UNKNOWN, staleAfter.state());
+        assertEquals(4, staleAfter.revision());
+        assertEquals("runtime-stale", staleAfter.runtimeDeploymentId());
+        assertEquals(IntegrationDeploymentState.ACTIVE, recentAfter.state());
+        assertEquals(3, recentAfter.revision());
+    }
+
+    @Test
     void concurrentIdenticalReservationsHaveOneDatabaseWinner() throws Exception {
         var store = store();
         if (store == null) return;

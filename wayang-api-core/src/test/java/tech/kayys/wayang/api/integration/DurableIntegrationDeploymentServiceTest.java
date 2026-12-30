@@ -186,6 +186,9 @@ class DurableIntegrationDeploymentServiceTest {
         @Override public Optional<IntegrationDeploymentRecord> findByDeploymentId(String tenantId, String deploymentId) {
             throw new AssertionError("store must not be touched before authorization");
         }
+        @Override public int markUnreconciledAsUnknown(Instant processStartedAt, Instant reconciledAt, String reason) {
+            throw new AssertionError("store must not be touched before authorization");
+        }
         @Override public IntegrationDeploymentRecord transition(String tenantId, String deploymentId, long revision,
                 IntegrationDeploymentState state, String runtimeId, String failure, Instant updatedAt) {
             throw new AssertionError("store must not be touched before authorization");
