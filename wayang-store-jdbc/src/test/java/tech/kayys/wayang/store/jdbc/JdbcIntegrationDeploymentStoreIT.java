@@ -77,10 +77,16 @@ class JdbcIntegrationDeploymentStoreIT {
                 () -> store.transition(tenant, "dep-a", 1, IntegrationDeploymentState.ACTIVE,
                         "runtime-a", null, T0.plusSeconds(1)));
         var deploying = store.transition(tenant, "dep-a", 1, IntegrationDeploymentState.DEPLOYING,
-                null, null, T0.plusSeconds(1));
+                null, "camel-runtime-a", null, T0.plusSeconds(1));
         var active = store.transition(tenant, "dep-a", deploying.revision(), IntegrationDeploymentState.ACTIVE,
                 "runtime-a", null, T0.plusSeconds(2));
         assertEquals("runtime-a", active.runtimeDeploymentId());
+        assertEquals("camel-runtime-a", active.runtimeInstanceId());
+        assertEquals("camel-runtime-a",
+                store.findByDeploymentId(tenant, "dep-a").orElseThrow().runtimeInstanceId());
+        assertThrows(IntegrationDeploymentConcurrencyException.class,
+                () -> store.transition(tenant, "dep-a", active.revision(), IntegrationDeploymentState.UNKNOWN,
+                        null, "camel-runtime-b", null, T0.plusSeconds(3)));
         assertThrows(IntegrationDeploymentConcurrencyException.class,
                 () -> store.transition(tenant, "dep-a", 1, IntegrationDeploymentState.STOPPING,
                         null, null, T0.plusSeconds(3)));
