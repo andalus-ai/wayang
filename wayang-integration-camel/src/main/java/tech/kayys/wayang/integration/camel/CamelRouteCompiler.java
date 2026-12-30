@@ -34,7 +34,6 @@ final class CamelRouteCompiler {
     static final String SEND_PATTERN = "wayang.send";
     static final String CBR_PATTERN = "wayang.content-based-router";
     static final int MAX_RETRY_ATTEMPTS = 10;
-    static final int MAX_RETRY_ATTEMPTS = 10;
 
     private final IntegrationDefinitionValidator validator;
 
