@@ -246,6 +246,11 @@ public final class AgentDefinitionRevisionResolver {
             Objects.requireNonNull(spec, "spec");
             Objects.requireNonNull(definition, "definition");
         }
+
+        /** Portable coordinate to pass with the mapped definition into Andalus Runtime. */
+        public AgentDefinitionRevision runtimeRevision() {
+            return AgentDefinitionRevisionResolver.toRuntimeRevision(revision);
+        }
     }
 
     public static final class RevisionResolutionException extends RuntimeException {
