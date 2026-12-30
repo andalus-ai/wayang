@@ -164,7 +164,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(controller.text, original);
 
-    await tester.tap(find.byTooltip('Navigate zones'));
+    await tester.tap(find.byTooltip('Canvas options'));
     await tester.pumpAndSettle();
     expect(find.text('Fit entire blueprint'), findsOneWidget);
     expect(find.text('Actions'), findsWidgets);
@@ -173,7 +173,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(controller.text, original);
 
-    await tester.tap(find.byTooltip('Navigate zones'));
+    await tester.tap(find.byTooltip('Canvas options'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Fit entire blueprint'));
     await tester.pumpAndSettle();
