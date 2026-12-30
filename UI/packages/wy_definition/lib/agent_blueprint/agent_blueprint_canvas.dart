@@ -71,11 +71,20 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
       ? const Size(190, 76)
       : const Size(190, 92);
 
-  double get _canvasHeight {
+  static const _nodeGap = 16.0;
+
+  double get _nodeStep => _nodeSize.height + _nodeGap;
+
+  int get _capabilityRowCount {
     final tools = _nodes.where((node) => node.kind == AgentBlueprintNodeKind.tool).length;
     final skills = _nodes.where((node) => node.kind == AgentBlueprintNodeKind.skill).length;
-    final runtimeTop = 390 + (tools > skills ? tools : skills) * 108.0;
-    final baseline = runtimeTop + 260 > 620 ? runtimeTop + 260 : 620;
+    return tools > skills ? tools : skills;
+  }
+
+  double get _trustZoneTop => 390 + _capabilityRowCount * _nodeStep;
+
+  double get _canvasHeight {
+    final baseline = _trustZoneTop + 260 > 620 ? _trustZoneTop + 260 : 620;
     var positionedBottom = 0.0;
     for (final position in _positions.values) {
       final bottom = position.dy + _nodeSize.height + 32;
@@ -220,14 +229,14 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
     var skillIndex = 0;
     final toolCount = _nodes.where((node) => node.kind == AgentBlueprintNodeKind.tool).length;
     final skillCount = _nodes.where((node) => node.kind == AgentBlueprintNodeKind.skill).length;
-    final trustTop = 390 + (toolCount > skillCount ? toolCount : skillCount) * 108.0;
+    final trustTop = _trustZoneTop;
 
     for (final node in _nodes) {
       final preferred = switch (node.kind) {
         AgentBlueprintNodeKind.agent => const Offset(365, 32),
         AgentBlueprintNodeKind.model => const Offset(40, 180),
-        AgentBlueprintNodeKind.tool => Offset(680, 170 + toolIndex++ * 108.0),
-        AgentBlueprintNodeKind.skill => Offset(365, 360 + skillIndex++ * 108.0),
+        AgentBlueprintNodeKind.tool => Offset(680, 170 + toolIndex++ * _nodeStep),
+        AgentBlueprintNodeKind.skill => Offset(365, 360 + skillIndex++ * _nodeStep),
         AgentBlueprintNodeKind.guardrails => Offset(680, trustTop + 8),
         AgentBlueprintNodeKind.runtime => Offset(680, trustTop + 116),
       };
@@ -237,7 +246,7 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
 
   Offset _findAvailablePosition(Offset preferred) {
     var candidate = preferred;
-    const step = _nodeSize.height + 16.0;
+    final step = _nodeStep;
     while (_overlapsExistingNode(candidate)) {
       candidate = Offset(preferred.dx, candidate.dy + step);
     }
@@ -679,17 +688,19 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
   Rect _zoneBounds(AgentBlueprintZone zone) {
     final toolCount = _nodes.where((node) => node.kind == AgentBlueprintNodeKind.tool).length;
     final skillCount = _nodes.where((node) => node.kind == AgentBlueprintNodeKind.skill).length;
-    final capabilityRows = toolCount > skillCount ? toolCount : skillCount;
-    final trustTop = 390 + capabilityRows * 108.0;
+    final actionsHeight = toolCount == 0
+        ? 150.0
+        : (toolCount - 1) * _nodeStep + _nodeSize.height + 40;
+    final skillsHeight = skillCount == 0
+        ? 150.0
+        : (skillCount - 1) * _nodeStep + _nodeSize.height + 40;
     return switch (zone) {
       AgentBlueprintZone.identity => const Rect.fromLTWH(330, 12, 260, 132),
       AgentBlueprintZone.reasoning => const Rect.fromLTWH(18, 150, 260, 150),
       AgentBlueprintZone.knowledge => const Rect.fromLTWH(18, 340, 260, 150),
-      AgentBlueprintZone.actions => Rect.fromLTWH(
-          642, 150, 260, toolCount == 0 ? 150 : toolCount * 108.0 + 24),
-      AgentBlueprintZone.skills => Rect.fromLTWH(
-          330, 340, 260, skillCount == 0 ? 150 : skillCount * 108.0 + 24),
-      AgentBlueprintZone.trust => Rect.fromLTWH(642, trustTop, 260, 260),
+      AgentBlueprintZone.actions => Rect.fromLTWH(642, 150, 260, actionsHeight),
+      AgentBlueprintZone.skills => Rect.fromLTWH(330, 340, 260, skillsHeight),
+      AgentBlueprintZone.trust => Rect.fromLTWH(642, _trustZoneTop, 260, 260),
     };
   }
 
