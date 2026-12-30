@@ -1491,7 +1491,7 @@ This is in-process lifecycle hardening only. It does not add durable deployment 
 
 ### Integration deployment persistence — API-core contract and JDBC adapter — 2026-12-30
 
-**Status: API-core contract and PostgreSQL JDBC adapter/schema are on main; authenticated REST service wiring and durable runtime outcome transitions are implemented in the current PR. Maven/CI and live PostgreSQL verification for this increment are pending. Startup reconciliation remains open.** See [ADR-DURABLE-INTEGRATION-DEPLOYMENT-REGISTRY.md](decisions/ADR-DURABLE-INTEGRATION-DEPLOYMENT-REGISTRY.md).
+**Status: API-core contract, PostgreSQL JDBC adapter/schema, and authenticated REST orchestration are on main. Production profile now defaults to JDBC; development/test retains the in-memory default. Maven/CI and live PostgreSQL verification for the latest wiring remain pending. Startup reconciliation remains open.** See [ADR-DURABLE-INTEGRATION-DEPLOYMENT-REGISTRY.md](decisions/ADR-DURABLE-INTEGRATION-DEPLOYMENT-REGISTRY.md).
 
 - The merged API-core `IntegrationDeploymentStore` contract provides atomic reservation, tenant-scoped identity/deployment lookup, and optimistic revision transitions.
 - The immutable `IntegrationDeploymentRecord` verifies the supplied SHA-256 digest against the retained canonical definition. Lifecycle states are `RESERVED`, `DEPLOYING`, `ACTIVE`, `FAILED`, `UNKNOWN`, `STOPPING`, and `STOPPED`.
