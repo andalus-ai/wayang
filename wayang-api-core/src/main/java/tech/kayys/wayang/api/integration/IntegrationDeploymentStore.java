@@ -20,6 +20,9 @@ public interface IntegrationDeploymentStore {
     /** Lookup is always tenant-scoped; an ID belonging to another tenant is indistinguishable from missing. */
     Optional<IntegrationDeploymentRecord> findByDeploymentId(String tenantId, String deploymentId);
 
+    /** Atomically invalidates process-bound records last updated before process startup. */
+    int markUnreconciledAsUnknown(Instant processStartedAt, Instant reconciledAt, String reason);
+
     /**
      * Performs an optimistic, tenant-scoped state transition. The expected revision must match.
      * A null runtimeDeploymentId/failureReason preserves the existing value, except successful
