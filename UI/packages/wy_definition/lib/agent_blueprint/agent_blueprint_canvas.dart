@@ -410,7 +410,7 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
         ),
         const SizedBox(height: 6),
         Text(
-          'Drag blocks to arrange them · Scroll or pinch to zoom · Select a block to edit. Layout does not define execution order.',
+          'Drag to arrange · Tab to focus · Arrow keys move · Shift+Arrow moves farther · Ctrl/⌘ Z undo. Layout does not define execution order.',
           style: Theme.of(context).textTheme.bodySmall,
           maxLines: 2,
         ),
