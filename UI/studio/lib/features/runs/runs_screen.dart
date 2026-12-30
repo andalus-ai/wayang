@@ -17,7 +17,6 @@ import 'package:wy_bpmn_plugin/provider/run_highlight_provider.dart';
 import 'package:wy_feedback_plugin/feedback/feedback_dialog.dart';
 
 import 'core/run_view.dart';
-import 'core/task_view.dart';
 import '../../providers/api_config_provider.dart';
 import '../../providers/definition_provider.dart';
 import '../../providers/navigation_provider.dart';
@@ -30,7 +29,6 @@ import '../surfaces/models/surface_check.dart';
 import '../surfaces/models/surface_action.dart';
 import '../surfaces/surface_view.dart';
 import '../projects/project_contents.dart' show modeForOpening;
-import '../studio/studio_modes.dart';
 import '../surfaces/models/surface_helper.dart';
 
 final runsProvider = FutureProvider.autoDispose<List<RunView>>(
