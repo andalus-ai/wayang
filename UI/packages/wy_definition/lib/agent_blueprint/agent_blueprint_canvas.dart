@@ -467,7 +467,7 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
           duration: const Duration(milliseconds: 120),
           width: _canvasSize.width,
           height: _canvasSize.height,
-          decoration: BoxDecoration,
+          decoration: BoxDecoration(
             color: colors.surfaceContainerLowest,
             border: Border.all(
               color: accepting ? colors.primary : Theme.of(context).dividerColor,
@@ -520,8 +520,10 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
     switch (data.kind) {
       case AgentBlueprintCatalogItemKind.tool:
         widget.onAddTool(data.identifier);
+        break;
       case AgentBlueprintCatalogItemKind.skill:
         widget.onAddSkill(data.identifier);
+        break;
     }
   }
 
