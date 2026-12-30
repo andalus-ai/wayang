@@ -1487,18 +1487,19 @@ This is in-process lifecycle hardening only. It does not add durable deployment 
 **Limits:** deploy-only; no durable registry, tenant-scoped status/undeploy, cross-replica coordination, restart recovery, or public invocation endpoint. The Camel runtime remains in-process and volatile. Do not describe this endpoint as production-grade durable deployment until a persistent tenant-scoped ownership registry and its concurrency/recovery tests exist. Maven and GitHub Actions have not been run; no pass is claimed.
 
 
-### Integration deployment persistence — API-core store contract — 2026-12-30
+### Integration deployment persistence — API-core contract and JDBC adapter — 2026-12-30
 
-**Status: API-core contract, immutable record/state model, in-memory reference implementation, and focused tests authored; Maven execution and CI verification pending.** See [ADR-DURABLE-INTEGRATION-DEPLOYMENT-REGISTRY.md](decisions/ADR-DURABLE-INTEGRATION-DEPLOYMENT-REGISTRY.md).
+**Status: API-core contract merged; PostgreSQL JDBC adapter, schema bootstrap, and database integration tests authored in the current PR. Maven/CI and live PostgreSQL verification pending.** See [ADR-DURABLE-INTEGRATION-DEPLOYMENT-REGISTRY.md](decisions/ADR-DURABLE-INTEGRATION-DEPLOYMENT-REGISTRY.md).
 
-- Added `IntegrationDeploymentStore` with atomic reservation, tenant-scoped identity/deployment lookup, and optimistic revision transitions.
-- Added immutable `IntegrationDeploymentRecord` and explicit lifecycle states: `RESERVED`, `DEPLOYING`, `ACTIVE`, `FAILED`, `UNKNOWN`, `STOPPING`, and `STOPPED`. The record verifies that the supplied SHA-256 digest matches the retained canonical definition.
-- Added an in-memory reference implementation with synchronized identity reservation and transition operations. Same tenant/integration/version plus the same digest is an idempotent replay; different content conflicts. Tenant-scoped deployment IDs are unique.
-- Added focused tests for tenant isolation, digest replay/conflict, duplicate deployment IDs, optimistic revisions, invalid transitions, failure/retry semantics, digest verification, and concurrent reservation.
-- The contract stays in API Core and adds no JDBC, Quarkus, Camel, or runtime-SPI dependency. No existing modules or paths were removed or renamed.
-- The in-memory implementation is only a single-process reference/test implementation; it does not provide restart durability or multi-replica coordination.
+- The merged API-core `IntegrationDeploymentStore` contract provides atomic reservation, tenant-scoped identity/deployment lookup, and optimistic revision transitions.
+- The immutable `IntegrationDeploymentRecord` verifies the supplied SHA-256 digest against the retained canonical definition. Lifecycle states are `RESERVED`, `DEPLOYING`, `ACTIVE`, `FAILED`, `UNKNOWN`, `STOPPING`, and `STOPPED`.
+- The merged in-memory reference implementation supports deterministic single-process tests only; it is not durable and does not coordinate replicas.
+- The current JDBC increment adds `JdbcIntegrationDeploymentStore` in the existing `wayang-store-jdbc` module, with database uniqueness for tenant/integration/version and tenant/deployment ID, transaction-backed reservation, tenant-scoped reads, and optimistic lifecycle updates.
+- Added idempotent schema bootstrap registration and PostgreSQL integration tests for digest replay/conflict, tenant isolation, duplicate deployment IDs, concurrent reservation, lifecycle transitions, stale revisions, and failure/retry context.
+- No JDBC, Quarkus, Camel, or SQL dependencies were added to API Core. Existing generic deployment lifecycle modules and existing source paths remain intact.
+- PostgreSQL tests are gated by `WAYANG_TEST_JDBC_URL`; no live-database pass is claimed unless that environment is configured and the test actually executes.
 
-**Next implementation sequence:** API-core store contract and in-memory contract tests; JDBC adapter/schema and concurrency tests; authenticated REST integration; startup reconciliation; only then tenant-scoped status/undeploy/list APIs. No new runtime guarantees are claimed by this design-only increment.
+**Next implementation sequence:** validate CI and PostgreSQL behavior; wire durable reservation and runtime completion/failure transitions into the authenticated deployment service; add startup reconciliation; only then expose tenant-scoped status/undeploy/list APIs. No restart durability or cross-replica runtime guarantees are claimed until service integration and reconciliation are complete.
 
 
 
