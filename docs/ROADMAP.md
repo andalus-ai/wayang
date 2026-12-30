@@ -1707,3 +1707,15 @@ Status: harness added; CI has not yet executed this branch. **GAMELAN delegation
 - Added regression coverage for policy revocation before socket creation, between failed-address failover attempts, and during connect (the new socket must be closed). Existing DNS pinning and in-flight expiry tests remain.
 - This is connection-time revocation, not continuous revocation of a socket already returned to its caller. Active-connection lifetime/revocation semantics remain open; do not claim that an already-active socket is forcibly terminated by a policy update.
 - No Camel HTTP producer, redirect support, credential handling, connection pooling, or automatic retries were enabled.
+
+
+### WPF-004H5 — Native artifact consumer-side provenance verification
+
+**Status: verification gate added to the trusted-main workflow; execution pending.**
+
+- [x] Generate and validate SPDX 2.3 SBOM for verified native artifacts on trusted main (workflow run 52790456819).
+- [x] Create signed provenance attestations for both architecture-specific native library subjects and the SBOM on trusted main (workflow run 52790456819).
+- [ ] Execute consumer-side verification for all four downloaded native library files and the SBOM, enforcing repository, signer workflow and `refs/heads/main`.
+- [ ] Record verified subject digests and certificate/source identity evidence from the consumer-side verifier.
+- [ ] Pin compiler, linker, libc, runner image and relevant build actions to immutable identifiers; establish independent builder verification and complete source/build dependency inventory.
+- Provider execution remains disabled. Producer-side attestation success is not consumer-side verification, and neither proves runtime FFM correctness or process isolation.
