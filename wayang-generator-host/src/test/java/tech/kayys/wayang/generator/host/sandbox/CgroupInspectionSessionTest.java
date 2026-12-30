@@ -190,6 +190,30 @@ class CgroupInspectionSessionTest {
 
 
     @Test
+    void rejectsDifferentLibraryContentsEvenWhenTheExpectedDigestIsAlreadyCached() throws Exception {
+        Path cgroup = Files.createDirectory(temporaryDirectory.resolve("cgroup"));
+        writeControls(cgroup, "100000 100000\\n", "536870912\\n", "128\\n");
+        String trustedDigest = nativeLibrarySha256();
+
+        // Prime the digest-keyed binding cache with the legitimate library.
+        try (CgroupInspectionSession ignored =
+                     CgroupInspectionSession.open(nativeLibrary, trustedDigest, cgroup, mountIdFor(cgroup))) {
+            assertTrue(ignored != null);
+        }
+
+        // This is a regular, non-group/world-writable file, but it does not contain
+        // the bytes represented by trustedDigest. A cache hit must not skip hashing.
+        Path differentLibrary = temporaryDirectory.resolve("different-native-library.so");
+        Files.writeString(differentLibrary, "not the trusted native library", StandardCharsets.US_ASCII);
+
+        IOException failure = assertThrows(
+                IOException.class,
+                () -> CgroupInspectionSession.open(
+                        differentLibrary, trustedDigest, cgroup, mountIdFor(cgroup)));
+        assertTrue(failure.getMessage().contains("SHA-256"));
+    }
+
+    @Test
     void rejectsNativeLibraryWhenItsDigestDoesNotMatchTheTrustedValue() throws Exception {
         Path cgroup = Files.createDirectory(temporaryDirectory.resolve("cgroup"));
         writeControls(cgroup, "100000 100000\\n", "536870912\\n", "128\\n");
