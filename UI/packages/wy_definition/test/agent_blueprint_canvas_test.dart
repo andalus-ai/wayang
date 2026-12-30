@@ -116,6 +116,17 @@ void main() {
     final afterRedo = tester.getTopLeft(find.text('Support agent'));
     expect(afterRedo.dx, afterKeyboardMove.dx);
     expect(controller.text, original);
+
+    await tester.tap(find.byTooltip('Find block'));
+    await tester.pumpAndSettle();
+    expect(find.text('Find a block'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'refund-policy');
+    await tester.pumpAndSettle();
+    expect(find.text('No matching blocks'), findsNothing);
+    await tester.tap(find.text('refund-policy').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Find a block'), findsNothing);
+    expect(controller.text, original);
   });
 
   testWidgets('uses compact tabs for canvas, configuration and catalog', (tester) async {
