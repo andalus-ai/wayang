@@ -281,3 +281,21 @@ Do not expand these checks by guessing required fields or connector-specific
 configuration. Add a new status rule only when the corresponding contract is
 explicitly documented and covered by tests. Unknown JSON and unsupported fields
 remain outside the projection and must be preserved by the canonical document.
+
+
+## Keyboard-first canvas interaction
+
+Canvas blocks participate in keyboard focus traversal. Focusing a block selects
+it for the existing inspector; Enter or Space confirms selection. Arrow keys
+move the focused block by a small visual increment, and Shift+Arrow moves it by
+a larger increment. These operations change only in-memory canvas positions and
+never update the canonical agent JSON. The block's accessible label describes
+its keyboard movement controls and clarifies that the operation is layout-only.
+
+Layout changes support undo and redo through the canvas options menu and the
+standard Ctrl/Command+Z, Ctrl/Command+Shift+Z and Ctrl+Y shortcuts while focus
+is within the canvas. Pointer drag is recorded as one undoable layout operation
+per gesture. History is local to the mounted canvas and bounded; it is not
+persisted as agent configuration. Resetting block positions remains a separate
+explicit action. Do not bind these shortcuts to agent-document edits, capability
+changes, execution ordering or authorization.
