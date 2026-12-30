@@ -156,11 +156,12 @@ class JdbcReleaseArchiveOwnerLifecycleStoreTest {
                     == JdbcReleaseArchiveOwnerLifecycleStore.Outcome.RELEASED;
             boolean claimCreated = claim.get().isPresent();
 
-            assertNotEquals(referenceReleased, claimCreated,
-                    "exactly one transition must win: owner release or GC claim");
-            if (claimCreated) {
-                assertEquals(JdbcReleaseArchiveOwnerLifecycleStore.Outcome.CLAIM_ALREADY_EXISTS,
-                        releaseResult.outcome());
+            // If GC wins the archive-object lock first, owner release must observe
+            // the durable claim. If owner release wins first, GC may legitimately claim
+            // the now-unreferenced archive in the next serialized transaction.
+            if (releaseResult.outcome()
+                    == JdbcReleaseArchiveOwnerLifecycleStore.Outcome.CLAIM_ALREADY_EXISTS) {
+                assertTrue(claimCreated, "a reported existing claim must be durable");
             } else {
                 assertEquals(JdbcReleaseArchiveOwnerLifecycleStore.Outcome.RELEASED,
                         releaseResult.outcome());
