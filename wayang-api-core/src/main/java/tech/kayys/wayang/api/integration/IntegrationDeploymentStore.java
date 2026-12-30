@@ -38,8 +38,8 @@ public interface IntegrationDeploymentStore {
     default IntegrationDeploymentRecord transition(String tenantId, String deploymentId, long expectedRevision,
             IntegrationDeploymentState nextState, String runtimeDeploymentId, String runtimeInstanceId,
             String failureReason, Instant updatedAt) {
-        return transition(tenantId, deploymentId, expectedRevision, nextState, runtimeDeploymentId,
-                failureReason, updatedAt);
+        throw new UnsupportedOperationException(
+                "IntegrationDeploymentStore must persist runtime instance ownership");
     }
 
     record Reservation(IntegrationDeploymentRecord record, boolean created) {
