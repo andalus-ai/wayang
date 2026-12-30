@@ -17,7 +17,7 @@ class IntegrationDeploymentStartupReconcilerTest {
         Instant processStartedAt = Instant.parse("2026-12-30T10:00:00Z");
         var stale = reserve(store, "tenant-a", "orders", "1", processStartedAt.minusSeconds(20));
         stale = store.transition("tenant-a", stale.deploymentId(), stale.revision(),
-                IntegrationDeploymentState.DEPLOYING, null, null, processStartedAt.minusSeconds(19));
+                IntegrationDeploymentState.DEPLOYING, null, "camel-runtime-stale", null, processStartedAt.minusSeconds(19));
         stale = store.transition("tenant-a", stale.deploymentId(), stale.revision(),
                 IntegrationDeploymentState.ACTIVE, "runtime-orders-1", null, processStartedAt.minusSeconds(18));
 
@@ -36,6 +36,7 @@ class IntegrationDeploymentStartupReconcilerTest {
         assertEquals(IntegrationDeploymentState.UNKNOWN, staleAfter.state());
         assertEquals(stale.revision() + 1, staleAfter.revision());
         assertEquals("runtime-orders-1", staleAfter.runtimeDeploymentId());
+        assertEquals("camel-runtime-stale", staleAfter.runtimeInstanceId());
         assertEquals(IntegrationDeploymentStartupReconciler.RESTART_REASON, staleAfter.failureReason());
         assertEquals(IntegrationDeploymentState.ACTIVE, recentAfter.state());
         assertEquals(recent.revision(), recentAfter.revision());
