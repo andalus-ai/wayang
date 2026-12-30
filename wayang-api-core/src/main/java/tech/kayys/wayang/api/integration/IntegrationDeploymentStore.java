@@ -98,8 +98,8 @@ public interface IntegrationDeploymentStore {
                         "Invalid deployment transition " + current.state() + " -> " + nextState);
             }
             String runtimeId = runtimeDeploymentId == null ? current.runtimeDeploymentId() : runtimeDeploymentId;
-            String failure = nextState == IntegrationDeploymentState.FAILED
-                    ? failureReason : (nextState == IntegrationDeploymentState.UNKNOWN ? failureReason : null);
+            String failure = nextState == IntegrationDeploymentState.FAILED || nextState == IntegrationDeploymentState.UNKNOWN
+                    ? (failureReason == null ? current.failureReason() : failureReason) : null;
             if (nextState == IntegrationDeploymentState.FAILED && (failure == null || failure.isBlank())) {
                 throw new IllegalArgumentException("FAILED transition requires failureReason");
             }
