@@ -10,12 +10,20 @@ public record EndpointDefinition(
         EndpointRole role,
         Map<String, String> properties,
         Map<String, SecretReference> secretReferences,
-        HttpEndpointConfiguration httpConfiguration) {
+        HttpEndpointConfiguration httpConfiguration,
+        KafkaEndpointConfiguration kafkaConfiguration) {
 
-    /** Backwards-compatible constructor for existing schema-v1 endpoint definitions. */
+    /** Backwards-compatible constructor for schema-v1 endpoint definitions. */
     public EndpointDefinition(String endpointId, String componentId, EndpointRole role,
             Map<String, String> properties, Map<String, SecretReference> secretReferences) {
-        this(endpointId, componentId, role, properties, secretReferences, null);
+        this(endpointId, componentId, role, properties, secretReferences, null, null);
+    }
+
+    /** Backwards-compatible constructor for schema-v2/v3 endpoint definitions. */
+    public EndpointDefinition(String endpointId, String componentId, EndpointRole role,
+            Map<String, String> properties, Map<String, SecretReference> secretReferences,
+            HttpEndpointConfiguration httpConfiguration) {
+        this(endpointId, componentId, role, properties, secretReferences, httpConfiguration, null);
     }
 
     public EndpointDefinition {
