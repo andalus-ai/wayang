@@ -20,6 +20,7 @@
 - Keep the CamelContext private to the adapter. Do not add public accessors, public producer/template handles, endpoint-URI invocation methods, or Camel types to public runtime signatures.
 - Treat `IntegrationArtifact.tenantId` as a claim supplied by the trusted deployment caller, not proof of authenticated tenant identity. The adapter has no authentication principal and must not be described as enforcing tenant authorization.
 - Any future invocation/deployment service must derive tenant identity from an authenticated, server-established execution context; never accept a caller-selected tenant ID as the authorization decision.
+- Keep generated direct endpoints internal. Do not expose their URI or a shared CamelContext to REST, Studio, plugins, or untrusted application code.
 
 ## Authenticated application-service boundary
 
