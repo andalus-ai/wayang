@@ -5,6 +5,7 @@ import 'package:wds/wds.dart';
 import 'package:wayang_studio/features/api/wem_error_presentation.dart';
 import '../models/release_form.dart';
 import '../models/release_plan.dart';
+import 'agent_delegation_compatibility_card.dart';
 import '../services/release_helper.dart';
 
 /// A focused release workspace. It presents the server's release plan as the
@@ -356,6 +357,7 @@ class ReleaseCenterPanel extends StatelessWidget {
             _metric(context, 'Connectors', '${plan.connectors.length}'),
           ],
         ),
+        const AgentDelegationCompatibilityCard(plan: plan),
         const SizedBox(height: 12),
         if (plan.components.isNotEmpty)
           _detailList(context, 'Resolved runtime components', plan.components),
