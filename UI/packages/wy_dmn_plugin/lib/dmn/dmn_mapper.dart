@@ -1,7 +1,30 @@
-import '../../../wds_dmn/lib/dmn.dart';
-import '../../../../studio/lib/models/wayang.dart';
-import '../../../wds_bpmn/lib/bpmn/bpmn_mapper.dart'
-    show DocumentFormatException;
+import '../dmn.dart';
+
+/// Raised when a stored DMN document cannot be represented by the table editor.
+class DmnDocumentFormatException implements Exception {
+  const DmnDocumentFormatException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
+/// Tolerant JSON readers owned by the DMN package. These keep the mapper
+/// independent from Studio transport models and other plugin packages.
+Map<String, dynamic> _asMap(Object? value) {
+  if (value is Map<String, dynamic>) return value;
+  if (value is Map) {
+    return {
+      for (final entry in value.entries)
+        if (entry.key is String) entry.key as String: entry.value,
+    };
+  }
+  return const <String, dynamic>{};
+}
+
+List<dynamic> _asList(Object? value) =>
+    value is List ? value : const <dynamic>[];
 
 /// Lower-case identifier safe to use as a decision/output name in expressions (`score.risk_class`).
 String dmnIdentifier(String label, {String fallback = 'value'}) {
@@ -96,40 +119,40 @@ DmnType _type(Object? v) => DmnType.values.firstWhere(
 /// The server's decision model document -> table. Only single-table models are editable here; a model with
 /// several decisions (or a literal decision) is refused with a clear message instead of being half-shown.
 DmnDecisionTable dmnFromDocument(Map<String, dynamic> doc, {int? revision}) {
-  final decisions = asList(doc['decisions']);
+  final decisions = _asList(doc['decisions']);
   final id = (doc['id'] as String?) ?? '';
   if (decisions.length != 1) {
-    throw DocumentFormatException(
+    throw DmnDocumentFormatException(
       'Decision model "$id" has ${decisions.length} decisions; '
       'the table editor edits models with exactly one decision table.',
     );
   }
-  final d = asMap(decisions.first);
+  final d = _asMap(decisions.first);
   if ((d['type'] ?? 'table') != 'table') {
-    throw DocumentFormatException(
+    throw DmnDocumentFormatException(
       'Decision "${d['name']}" is a ${d['type']} decision; the table editor only edits tables.',
     );
   }
   final policy = DmnHitPolicy.tryFromWire('${d['hitPolicy'] ?? 'UNIQUE'}');
   if (policy == null) {
-    throw DocumentFormatException('Unknown hit policy "${d['hitPolicy']}".');
+    throw DmnDocumentFormatException('Unknown hit policy "${d['hitPolicy']}".');
   }
-  final studio = asMap(doc['studio']);
-  final meta = asMap(studio['meta']);
-  final cols = asMap(meta['columns']);
-  final inExprs = [for (final e in asList(d['inputs'])) '$e'];
-  final outNames = [for (final e in asList(d['outputs'])) '$e'];
+  final studio = _asMap(doc['studio']);
+  final meta = _asMap(studio['meta']);
+  final cols = _asMap(meta['columns']);
+  final inExprs = [for (final e in _asList(d['inputs'])) '$e'];
+  final outNames = [for (final e in _asList(d['outputs'])) '$e'];
 
   List<DmnColumn> columns(
     String key,
     List<String> fallbackLabels, {
     required bool isInput,
   }) {
-    final stored = asList(cols[key]);
+    final stored = _asList(cols[key]);
     return [
       for (var i = 0; i < fallbackLabels.length; i++)
         () {
-          final m = i < stored.length ? asMap(stored[i]) : <String, dynamic>{};
+          final m = i < stored.length ? _asMap(stored[i]) : <String, dynamic>{};
           return DmnColumn(
             id: (m['id'] as String?) ?? '${isInput ? 'in' : 'out'}${i + 1}',
             label: (m['label'] as String?) ?? fallbackLabels[i],
@@ -140,16 +163,16 @@ DmnDecisionTable dmnFromDocument(Map<String, dynamic> doc, {int? revision}) {
     ];
   }
 
-  final ruleIds = [for (final r in asList(meta['ruleIds'])) '$r'];
+  final ruleIds = [for (final r in _asList(meta['ruleIds'])) '$r'];
   final rules = <DmnRule>[];
   var ri = 0;
-  for (final r in asList(d['rules'])) {
-    final m = asMap(r);
+  for (final r in _asList(d['rules'])) {
+    final m = _asMap(r);
     rules.add(
       DmnRule(
         id: ri < ruleIds.length ? ruleIds[ri] : 'r${ri + 1}',
-        inputEntries: [for (final e in asList(m['when'])) '$e'],
-        outputEntries: [for (final e in asList(m['then'])) '$e'],
+        inputEntries: [for (final e in _asList(m['when'])) '$e'],
+        outputEntries: [for (final e in _asList(m['then'])) '$e'],
         annotation: (m['note'] as String?) ?? '',
       ),
     );
