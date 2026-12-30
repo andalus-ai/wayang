@@ -80,10 +80,13 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
 
   void _setZoom(double value) {
     final next = value.clamp(.35, 2.5).toDouble();
-    setState(() {
-      _zoom = next;
-      _viewportController.value = Matrix4.identity()..scale(next);
-    });
+    _viewportController.value = Matrix4.identity()..scale(next);
+  }
+
+  void _onViewportChanged() {
+    final next = _viewportController.value.getMaxScaleOnAxis();
+    if (!mounted || (next - _zoom).abs() < .005) return;
+    setState(() => _zoom = next);
   }
 
   @override
@@ -92,6 +95,7 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
     _nodes = _readNodes();
     _seedPositions();
     widget.controller.addListener(_onDocumentChanged);
+    _viewportController.addListener(_onViewportChanged);
   }
 
   @override
@@ -107,6 +111,7 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
   @override
   void dispose() {
     widget.controller.removeListener(_onDocumentChanged);
+    _viewportController.removeListener(_onViewportChanged);
     _viewportController.dispose();
     super.dispose();
   }
