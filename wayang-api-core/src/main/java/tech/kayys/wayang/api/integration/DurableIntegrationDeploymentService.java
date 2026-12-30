@@ -51,7 +51,7 @@ public final class DurableIntegrationDeploymentService {
 
         Instant now = clock.instant();
         IntegrationDeploymentRecord proposed = new IntegrationDeploymentRecord(
-                UUID.randomUUID().toString(), artifact.tenantId(), artifact.integrationId(),
+                UUID.randomUUID().toString(), principal.tenantId(), artifact.integrationId(),
                 artifact.version(), artifact.schemaVersion(), artifact.definitionDigest(),
                 artifact.canonicalDefinitionJson(), runtimeProviderId, null,
                 IntegrationDeploymentState.RESERVED, 1, now, now, null);
@@ -69,7 +69,7 @@ public final class DurableIntegrationDeploymentService {
                     && current.runtimeDeploymentId() != null) {
                 return java.util.concurrent.CompletableFuture.completedFuture(
                         new DeploymentReceipt(current.runtimeDeploymentId(), current.integrationId(),
-                                current.integrationVersion(), DeploymentStatus.ACTIVE, current.createdAt()));
+                                current.integrationVersion(), DeploymentStatus.ACTIVE, current.updatedAt()));
             }
             throw new ApiException(ApiException.Code.CONFLICT,
                     "An identical deployment already exists in state " + current.state()
@@ -91,8 +91,19 @@ public final class DurableIntegrationDeploymentService {
         IntegrationDeploymentRecord deploying = current;
         return deployment.thenApply(receipt -> {
             validateReceipt(artifact, receipt);
+            IntegrationDeploymentState nextState = switch (receipt.status()) {
+                case ACTIVE -> IntegrationDeploymentState.ACTIVE;
+                case DEPLOYING -> IntegrationDeploymentState.DEPLOYING;
+                case FAILED -> IntegrationDeploymentState.FAILED;
+                case UNKNOWN, STOPPING, STOPPED -> IntegrationDeploymentState.UNKNOWN;
+            };
+            String failureReason = switch (nextState) {
+                case FAILED -> "Runtime reported deployment failure";
+                case UNKNOWN -> "Runtime returned non-terminal deployment status " + receipt.status();
+                default -> null;
+            };
             store.transition(deploying.tenantId(), deploying.deploymentId(), deploying.revision(),
-                    IntegrationDeploymentState.ACTIVE, receipt.deploymentId(), null, clock.instant());
+                    nextState, receipt.deploymentId(), failureReason, clock.instant());
             return receipt;
         }).exceptionallyCompose(failure -> {
             Throwable cause = unwrap(failure);

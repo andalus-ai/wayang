@@ -104,6 +104,41 @@ class DurableIntegrationDeploymentServiceTest {
         assertEquals(1, runtime.deployCalls);
     }
 
+
+    @Test
+    void acceptedAsyncReceiptPersistsRuntimeIdWithoutClaimingActive() throws Exception {
+        var store = new IntegrationDeploymentStore.InMemory();
+        var service = new DurableIntegrationDeploymentService(store, PROVIDER);
+        var runtime = new RecordingRuntime(false);
+        runtime.result.complete(new DeploymentReceipt("runtime-pending", "orders", "1",
+                DeploymentStatus.DEPLOYING, ACCEPTED));
+
+        service.deploy(principal("tenant-a"), artifact("tenant-a"), () -> runtime)
+                .toCompletableFuture().join();
+
+        var saved = store.findByIdentity("tenant-a", "orders", "1").orElseThrow();
+        assertEquals(IntegrationDeploymentState.DEPLOYING, saved.state());
+        assertEquals("runtime-pending", saved.runtimeDeploymentId());
+        assertEquals(3, saved.revision());
+    }
+
+    @Test
+    void runtimeReportedFailureIsPersistedAsFailedNotActive() throws Exception {
+        var store = new IntegrationDeploymentStore.InMemory();
+        var service = new DurableIntegrationDeploymentService(store, PROVIDER);
+        var runtime = new RecordingRuntime(false);
+        runtime.result.complete(new DeploymentReceipt("runtime-failed", "orders", "1",
+                DeploymentStatus.FAILED, ACCEPTED));
+
+        service.deploy(principal("tenant-a"), artifact("tenant-a"), () -> runtime)
+                .toCompletableFuture().join();
+
+        var saved = store.findByIdentity("tenant-a", "orders", "1").orElseThrow();
+        assertEquals(IntegrationDeploymentState.FAILED, saved.state());
+        assertEquals("runtime-failed", saved.runtimeDeploymentId());
+        assertEquals("Runtime reported deployment failure", saved.failureReason());
+    }
+
     private static Principal principal(String tenant) {
         return new Principal(tenant, "operator", Set.of(), Set.of(Permission.INTEGRATION_DEPLOY));
     }
