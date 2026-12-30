@@ -98,4 +98,14 @@ The Java-facing session abstraction is independent of the transport mechanism. K
 - Native binary provenance, checksums, SBOM and signing are part of the artifact pipeline before any production distribution.
 - Java API tests prove no raw descriptor, arbitrary path or native pointer escapes the session boundary.
 
+## Incremental lifecycle hardening — 2026-12-30
+
+**Status: native output initialization and focused lifecycle regression tests added; execution and CI verification remain pending.**
+
+- The native read entry point now initializes the caller-provided byte count and bounded output buffer before opening or reading a control file. Failed reads therefore cannot leave a stale byte count or stale buffer contents for the Java caller.
+- Added Linux integration coverage for empty and oversized control values, concurrent reads racing with terminal close, idempotent close, and rejection of reads after close. The Java read/write lock remains the lifecycle authority: concurrent reads may proceed, while close waits for active reads and prevents later reads.
+- This is focused regression coverage, not proof of descriptor-leak freedom under all failure modes or of cross-architecture/libc compatibility.
+- Native library provenance/integrity verification and safe artifact distribution are still not implemented. A canonicalized path alone does not authenticate a shared library; do not treat this prototype loader as safe for untrusted or writable artifact locations.
+- Provider execution remains disabled. No sandbox attestation, process isolation, resource enforcement, or production native-artifact trust guarantee is claimed.
+
 This decision authorizes only a prototype. It does not authorize production enablement or claim resource isolation. The implementation must be reviewed against the actual `wayang-generator-host` module and its build; provider execution remains disabled.
