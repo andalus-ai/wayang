@@ -157,17 +157,19 @@ The Agent Blueprint should develop a recognizable Wayang visual language rather 
 - Keep manual positions and movement behavior; structure changes clear stale undo/redo snapshots but do not reset surviving positions.
 - Test that additions preserve moved blocks and avoid overlap, plus removal/reindexing, many tools/skills, long labels, zoom levels and narrow viewports.
 
-### AB2.3.3 — Relationship contract discovery
+### AB2.3.3 — Visual grammar and accessibility
+
+- Define a recognizable Wayang visual grammar for identity, reasoning, actions, skills, runtime and trust capability families.
+- Use semantic theme roles for family accents, surfaces, borders, status and focus; adapt to light and dark themes.
+- Keep authoring hints distinct from validation failures and never infer live runtime readiness from local configuration.
+- Provide visible keyboard focus, family-aware accessible labels and text-plus-icon status presentation.
+- Test family identity, theme adaptation, focus/semantics and responsive rendering.
+
+### AB2.3.4 — Relationship contract discovery
 
 - Inventory actual Andalus agent-definition contracts and runtime semantics.
 - Only implement a relationship after the runtime and schema owners confirm its meaning.
 - If no supported relation exists, retain a deliberately edge-free capability map.
-
-### AB2.3.4 — Design-system polish
-
-- Define capability family tokens, node variants, status presentation and focus states.
-- Add golden tests for representative light/dark themes and responsive sizes.
-- Validate accessibility with semantics tests and keyboard-only journeys.
 
 ## 9. Acceptance criteria
 
