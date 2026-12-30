@@ -1549,3 +1549,12 @@ This is in-process lifecycle hardening only. It does not add durable deployment 
 - Added regression cases at `3fff::/20` and its upper boundary, plus a positive boundary assertion for `3fff:1000::1` immediately outside the reserved `/20`.
 - Kept the existing IPv4/IPv6 classifier, egress policy contract, and socket-pinning behavior otherwise unchanged. No connector is enabled and no network policy is relaxed.
 - The classifier remains a conservative application-layer filter, not a replacement for firewall/cloud egress controls. Review the IANA special-purpose registries as part of future address-classifier changes.
+
+
+### Core adapter test compilation repair — 2026-12-30
+
+**Status: malformed JSON-escaping test fixture corrected; CI verification pending.**
+
+- Corrected the Java string literals in `WayangCoreMetadataMapperTest.canonicalJsonSortsMapKeysAndEscapesStrings` so the test supplies a value containing a line feed, quote, and trailing backslash and compares the expected canonical JSON representation.
+- No production mapper behavior, public API, or existing tests were removed or changed beyond correcting the invalid fixture syntax.
+- This fixes the test-compilation failure observed in the `wayang-core-adapter` CI job on main; the full CI matrix must still complete before considering the baseline green.
