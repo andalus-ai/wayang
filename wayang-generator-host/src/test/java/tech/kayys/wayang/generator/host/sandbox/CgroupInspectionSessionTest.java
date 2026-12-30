@@ -8,6 +8,10 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermission;
+import java.nio.file.attribute.PosixFilePermissions;
+import java.security.MessageDigest;
+import java.util.HexFormat;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -62,7 +66,7 @@ class CgroupInspectionSessionTest {
         writeControls(cgroup, "100000 100000\n", "536870912\n", "128\n");
         long mountId = mountIdFor(cgroup);
 
-        try (CgroupInspectionSession session = CgroupInspectionSession.open(nativeLibrary, cgroup, mountId)) {
+        try (CgroupInspectionSession session = CgroupInspectionSession.open(nativeLibrary, nativeLibrarySha256(), cgroup, mountId)) {
             Path moved = temporaryDirectory.resolve("original-cgroup");
             Files.move(cgroup, moved);
             Files.createDirectory(cgroup);
@@ -81,7 +85,7 @@ class CgroupInspectionSessionTest {
 
         IOException failure = assertThrows(
                 IOException.class,
-                () -> CgroupInspectionSession.open(nativeLibrary, cgroup, mountIdFor(cgroup) + 1));
+                () -> CgroupInspectionSession.open(nativeLibrary, nativeLibrarySha256(), cgroup, mountIdFor(cgroup) + 1));
         assertTrue(failure.getMessage().contains("mount ID"));
     }
 
@@ -94,7 +98,7 @@ class CgroupInspectionSessionTest {
 
         assertThrows(
                 IOException.class,
-                () -> CgroupInspectionSession.open(nativeLibrary, link, mountIdFor(cgroup)));
+                () -> CgroupInspectionSession.open(nativeLibrary, nativeLibrarySha256(), link, mountIdFor(cgroup)));
     }
 
     @Test
@@ -107,7 +111,7 @@ class CgroupInspectionSessionTest {
         Files.writeString(cgroup.resolve("pids.max"), "128\\n", StandardCharsets.US_ASCII);
 
         try (CgroupInspectionSession session =
-                     CgroupInspectionSession.open(nativeLibrary, cgroup, mountIdFor(cgroup))) {
+                     CgroupInspectionSession.open(nativeLibrary, nativeLibrarySha256(), cgroup, mountIdFor(cgroup))) {
             assertThrows(IOException.class, () -> session.readControl("cpu.max"));
         }
     }
@@ -117,7 +121,7 @@ class CgroupInspectionSessionTest {
         Path cgroup = Files.createDirectory(temporaryDirectory.resolve("cgroup"));
         writeControls(cgroup, "100000 100000\n", "536870912\n", "128\n");
         CgroupInspectionSession session =
-                CgroupInspectionSession.open(nativeLibrary, cgroup, mountIdFor(cgroup));
+                CgroupInspectionSession.open(nativeLibrary, nativeLibrarySha256(), cgroup, mountIdFor(cgroup));
 
         assertThrows(IllegalArgumentException.class, () -> session.readControl("../etc/passwd"));
         session.close();
@@ -133,7 +137,7 @@ class CgroupInspectionSessionTest {
         Files.writeString(cgroup.resolve("pids.max"), "128\n", StandardCharsets.US_ASCII);
 
         try (CgroupInspectionSession session =
-                     CgroupInspectionSession.open(nativeLibrary, cgroup, mountIdFor(cgroup))) {
+                     CgroupInspectionSession.open(nativeLibrary, nativeLibrarySha256(), cgroup, mountIdFor(cgroup))) {
             assertThrows(IOException.class, () -> session.readControl("cpu.max"));
             assertThrows(IOException.class, () -> session.readControl("memory.max"));
         }
@@ -144,7 +148,7 @@ class CgroupInspectionSessionTest {
         Path cgroup = Files.createDirectory(temporaryDirectory.resolve("cgroup"));
         writeControls(cgroup, "100000 100000\n", "536870912\n", "128\n");
         CgroupInspectionSession session =
-                CgroupInspectionSession.open(nativeLibrary, cgroup, mountIdFor(cgroup));
+                CgroupInspectionSession.open(nativeLibrary, nativeLibrarySha256(), cgroup, mountIdFor(cgroup));
 
         int workers = 6;
         CountDownLatch ready = new CountDownLatch(workers);
@@ -182,6 +186,55 @@ class CgroupInspectionSessionTest {
             executor.shutdownNow();
             assertTrue(executor.awaitTermination(5, TimeUnit.SECONDS));
         }
+    }
+
+
+    @Test
+    void rejectsNativeLibraryWhenItsDigestDoesNotMatchTheTrustedValue() throws Exception {
+        Path cgroup = Files.createDirectory(temporaryDirectory.resolve("cgroup"));
+        writeControls(cgroup, "100000 100000\\n", "536870912\\n", "128\\n");
+
+        IOException failure = assertThrows(
+                IOException.class,
+                () -> CgroupInspectionSession.open(
+                        nativeLibrary, "0".repeat(64), cgroup, mountIdFor(cgroup)));
+        assertTrue(failure.getMessage().contains("SHA-256"));
+    }
+
+    @Test
+    void rejectsSymbolicLinkAsNativeLibrary() throws Exception {
+        Path cgroup = Files.createDirectory(temporaryDirectory.resolve("cgroup"));
+        writeControls(cgroup, "100000 100000\\n", "536870912\\n", "128\\n");
+        Path libraryLink = temporaryDirectory.resolve("native-library-link.so");
+        Files.createSymbolicLink(libraryLink, nativeLibrary);
+
+        assertThrows(
+                IOException.class,
+                () -> CgroupInspectionSession.open(
+                        libraryLink, nativeLibrarySha256(), cgroup, mountIdFor(cgroup)));
+    }
+
+
+    @Test
+    void rejectsGroupWritableNativeLibrarySources() throws Exception {
+        Path cgroup = Files.createDirectory(temporaryDirectory.resolve("cgroup"));
+        writeControls(cgroup, "100000 100000\\n", "536870912\\n", "128\\n");
+        Path writableLibrary = temporaryDirectory.resolve("group-writable.so");
+        Files.copy(nativeLibrary, writableLibrary);
+        var permissions = PosixFilePermissions.fromString("rwxr-xr-x");
+        permissions.add(PosixFilePermission.GROUP_WRITE);
+        Files.setPosixFilePermissions(writableLibrary, permissions);
+
+        IOException failure = assertThrows(
+                IOException.class,
+                () -> CgroupInspectionSession.open(
+                        writableLibrary, nativeLibrarySha256(), cgroup, mountIdFor(cgroup)));
+        assertTrue(failure.getMessage().contains("group- or world-writable"));
+    }
+
+    private static String nativeLibrarySha256() throws Exception {
+        return HexFormat.of().formatHex(
+                MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(nativeLibrary)));
     }
 
     private static void writeControls(Path directory, String cpu, String memory, String pids) throws IOException {

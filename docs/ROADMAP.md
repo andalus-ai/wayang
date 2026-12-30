@@ -126,6 +126,7 @@ Kafka connector direction (staged; not yet implemented in the Camel adapter): th
 - [x] Define and version canonical Integration IR, schema v1, canonical JSON, and route validation.
 - [x] Add the typed Kafka endpoint declaration in Integration IR schema v4, with bounded producer/consumer settings and no workflow-supplied broker or credential fields; preserve schema v1-v3 serialization.
 - [x] Define the engine-neutral Kafka cluster-policy SPI contract: authenticated tenant context, exact topic/operation request, bounded resolved policy, and fail-closed denial semantics. Provider wiring and secret resolution remain open.
+- [x] Define the tenant-scoped Kafka SASL credential resolver and short-lived closeable credential-material contract with defensive copies and owned-buffer zeroization. Trusted provider wiring, authenticated service integration, and end-to-end secret lifecycle verification remain open.
 - [ ] Complete and production-harden the initial Camel Core runtime adapter/compiler (narrow direct/send slice authored; Maven/CI verification pending).
 - [ ] Verify Camel Quarkus compatibility with Quarkus 4.0.2 before adding a Quarkus adapter.
 - [ ] Add the policy-gated Camel Kafka endpoint contract and runtime adapter; retain the existing `wayang-endpoints-kafka` extension and require parity/security tests before enabling it.
@@ -1487,18 +1488,19 @@ This is in-process lifecycle hardening only. It does not add durable deployment 
 **Limits:** deploy-only; no durable registry, tenant-scoped status/undeploy, cross-replica coordination, restart recovery, or public invocation endpoint. The Camel runtime remains in-process and volatile. Do not describe this endpoint as production-grade durable deployment until a persistent tenant-scoped ownership registry and its concurrency/recovery tests exist. Maven and GitHub Actions have not been run; no pass is claimed.
 
 
-### Integration deployment persistence — API-core store contract — 2026-12-30
+### Integration deployment persistence — API-core contract and JDBC adapter — 2026-12-30
 
-**Status: API-core contract, immutable record/state model, in-memory reference implementation, and focused tests authored; Maven execution and CI verification pending.** See [ADR-DURABLE-INTEGRATION-DEPLOYMENT-REGISTRY.md](decisions/ADR-DURABLE-INTEGRATION-DEPLOYMENT-REGISTRY.md).
+**Status: API-core contract merged; PostgreSQL JDBC adapter, schema bootstrap, and database integration tests authored in the current PR. Maven/CI and live PostgreSQL verification pending.** See [ADR-DURABLE-INTEGRATION-DEPLOYMENT-REGISTRY.md](decisions/ADR-DURABLE-INTEGRATION-DEPLOYMENT-REGISTRY.md).
 
-- Added `IntegrationDeploymentStore` with atomic reservation, tenant-scoped identity/deployment lookup, and optimistic revision transitions.
-- Added immutable `IntegrationDeploymentRecord` and explicit lifecycle states: `RESERVED`, `DEPLOYING`, `ACTIVE`, `FAILED`, `UNKNOWN`, `STOPPING`, and `STOPPED`. The record verifies that the supplied SHA-256 digest matches the retained canonical definition.
-- Added an in-memory reference implementation with synchronized identity reservation and transition operations. Same tenant/integration/version plus the same digest is an idempotent replay; different content conflicts. Tenant-scoped deployment IDs are unique.
-- Added focused tests for tenant isolation, digest replay/conflict, duplicate deployment IDs, optimistic revisions, invalid transitions, failure/retry semantics, digest verification, and concurrent reservation.
-- The contract stays in API Core and adds no JDBC, Quarkus, Camel, or runtime-SPI dependency. No existing modules or paths were removed or renamed.
-- The in-memory implementation is only a single-process reference/test implementation; it does not provide restart durability or multi-replica coordination.
+- The merged API-core `IntegrationDeploymentStore` contract provides atomic reservation, tenant-scoped identity/deployment lookup, and optimistic revision transitions.
+- The immutable `IntegrationDeploymentRecord` verifies the supplied SHA-256 digest against the retained canonical definition. Lifecycle states are `RESERVED`, `DEPLOYING`, `ACTIVE`, `FAILED`, `UNKNOWN`, `STOPPING`, and `STOPPED`.
+- The merged in-memory reference implementation supports deterministic single-process tests only; it is not durable and does not coordinate replicas.
+- The current JDBC increment adds `JdbcIntegrationDeploymentStore` in the existing `wayang-store-jdbc` module, with database uniqueness for tenant/integration/version and tenant/deployment ID, transaction-backed reservation, tenant-scoped reads, and optimistic lifecycle updates.
+- Added idempotent schema bootstrap registration and PostgreSQL integration tests for digest replay/conflict, tenant isolation, duplicate deployment IDs, concurrent reservation, lifecycle transitions, stale revisions, and failure/retry context.
+- No JDBC, Quarkus, Camel, or SQL dependencies were added to API Core. Existing generic deployment lifecycle modules and existing source paths remain intact.
+- PostgreSQL tests are gated by `WAYANG_TEST_JDBC_URL`; no live-database pass is claimed unless that environment is configured and the test actually executes.
 
-**Next implementation sequence:** API-core store contract and in-memory contract tests; JDBC adapter/schema and concurrency tests; authenticated REST integration; startup reconciliation; only then tenant-scoped status/undeploy/list APIs. No new runtime guarantees are claimed by this design-only increment.
+**Next implementation sequence:** validate CI and PostgreSQL behavior; wire durable reservation and runtime completion/failure transitions into the authenticated deployment service; add startup reconciliation; only then expose tenant-scoped status/undeploy/list APIs. No restart durability or cross-replica runtime guarantees are claimed until service integration and reconciliation are complete.
 
 
 
@@ -1516,6 +1518,28 @@ This is in-process lifecycle hardening only. It does not add durable deployment 
 - Console management contract extraction remains blocked on a separate source-backed Console audit and golden wire fixtures. Do not migrate protobuf/DTOs or remove local implementations before mixed-version interoperability is proven.
 
 
+### Agent Builder — Agent Blueprint composition — 2026-12-30
+
+**Status: current visual editor supports spatial rearrangement and button-driven capability insertion; catalog drag-to-canvas is planned, not implemented.** See [Agent Blueprint Composition Contract](../UI/design-system/docs/agent-blueprint-composition-contract.md).
+
+- Existing Agent Blueprint blocks project supported fields from the canonical agent definition. Existing block movement is presentation-only; catalog tools and skills are currently inserted through explicit Add actions.
+- Next increment: add drag-to-canvas for connector tools and published skills, reusing the exact existing canonical add/mutation paths. Preserve Add buttons and keyboard/screen-reader alternatives.
+- Zones remain organizational presentation areas. Do not interpret zone membership, proximity, or layout as execution order.
+- Do not introduce semantic edges or canvas-only relationship fields until a canonical schema, runtime interpretation, validation contract and round-trip tests exist.
+- Preserve shared-draft ownership, duplicate handling, unknown-field retention, and honest distinction between configured references and installed/connected/authorized/runtime-ready capabilities.
+- **Open prerequisite:** PR #1682 (keyboard-first canvas editing) remains open; do not report its CI as passing until the exact head checks complete successfully.
+- **Next implementation gates:** catalog drag/drop; adaptive collision-aware placement; visual grammar/accessibility polish; runtime-backed relationship discovery only where supported.
+### WPF-004H3F7 — digest-verified native FFM library staging — 2026-12-30
+
+**Status: source implementation and focused rejection tests authored; Maven/native execution and CI verification pending. Prototype only.** See [Linux cgroup mount-ID and FFM decision](decisions/ADR-GENERATOR-LINUX-FD-MOUNT-ID.md).
+
+- Changed the experimental `CgroupInspectionSession.open` contract to require a separately supplied SHA-256 digest for the native library.
+- Rejects symlinked/non-regular sources, group/world-writable source files, malformed digests and oversized artifacts. Opens the source with no-follow semantics, hashes while copying, and checks source metadata before and after staging.
+- Stages bytes in a private owner-only directory, verifies the staged bytes against the expected digest, and loads only that staged copy to avoid a hash-then-load path replacement race. The staged library remains present for the JVM lifetime while global FFM lookup handles may be live.
+- Added focused tests for digest mismatch, symlink rejection and group-writable source rejection; existing FFM session tests now provide the expected digest explicitly.
+- The digest must originate from an independent trusted release/operator configuration. This proves byte equality to that digest, not publisher identity.
+
+**Still open:** signed release metadata and provenance verification, SBOM validation, reproducible pinned native builds, architecture/libc compatibility checks, native artifact publication and distribution, and Linux x86_64/aarch64 adversarial CI. The loader remains experimental; provider execution remains disabled. Maven, native compilation and GitHub Actions have not been run for this increment; no passing result is claimed.
 ### Egress address classification — RFC 9637 IPv6 documentation prefix — 2026-12-30
 
 **Status: focused code/test/doc change authored; Maven and CI verification pending.**
