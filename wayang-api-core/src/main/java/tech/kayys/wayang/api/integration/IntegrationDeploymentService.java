@@ -67,8 +67,7 @@ public final class IntegrationDeploymentService {
         if (store == null) {
             return Objects.requireNonNull(runtimeSupplier.get(), "runtimeSupplier returned null").deploy(artifact);
         }
-        return deployDurably(principal, artifact,
-                Objects.requireNonNull(runtimeSupplier.get(), "runtimeSupplier returned null"));
+        return deployDurably(principal, artifact, runtimeSupplier);
     }
 
     private static void authorize(Principal principal, IntegrationArtifact artifact) {
@@ -85,7 +84,7 @@ public final class IntegrationDeploymentService {
     }
 
     private CompletionStage<DeploymentReceipt> deployDurably(
-            Principal principal, IntegrationArtifact artifact, IntegrationRuntime runtime) {
+            Principal principal, IntegrationArtifact artifact, Supplier<? extends IntegrationRuntime> runtimeSupplier) {
         Instant now = clock.instant();
         IntegrationDeploymentRecord proposed = new IntegrationDeploymentRecord(
                 UUID.randomUUID().toString(), principal.tenantId(), artifact.integrationId(), artifact.version(),
@@ -103,6 +102,18 @@ public final class IntegrationDeploymentService {
             throw new ApiException(ApiException.Code.CONFLICT,
                     "An integration deployment already exists in state " + reserved.state()
                             + "; use deployment recovery or status operations instead of submitting it again");
+        }
+
+        final IntegrationRuntime runtime;
+        try {
+            // Reserve first: even runtime-provider initialization happens only after durable ownership.
+            runtime = Objects.requireNonNull(runtimeSupplier.get(), "runtimeSupplier returned null");
+        } catch (RuntimeException failure) {
+            String reason = failure.getClass().getSimpleName() + ": " + String.valueOf(failure.getMessage());
+            if (reason.length() > 2048) reason = reason.substring(0, 2048);
+            store.transition(principal.tenantId(), reserved.deploymentId(), reserved.revision(),
+                    IntegrationDeploymentState.FAILED, null, reason, clock.instant());
+            throw failure;
         }
 
         IntegrationDeploymentRecord deploying = store.transition(
