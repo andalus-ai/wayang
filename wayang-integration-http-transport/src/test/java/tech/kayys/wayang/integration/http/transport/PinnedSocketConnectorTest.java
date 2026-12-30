@@ -205,8 +205,11 @@ class PinnedSocketConnectorTest {
                 destination("http", List.of(ip("8.8.8.8")), NOW.plusSeconds(30)),
                 Duration.ofSeconds(1), Duration.ofSeconds(2));
 
-        assertEquals(1, registry.policyChanged("tenant-test", "policy-test"));
+        var change = registry.beginPolicyChange("tenant-test", "policy-test");
         assertTrue(socket.closed, "policy change must close the active transport socket");
+        assertThrows(IOException.class, () -> registry.revision("tenant-test", "policy-test"),
+                "new connections remain blocked until the policy update is committed");
+        change.complete();
         connection.close();
     }
 
@@ -218,7 +221,7 @@ class PinnedSocketConnectorTest {
                 Set.of("http"), Set.of(80), Duration.ofSeconds(30));
         var provider = (EgressPolicyProvider) (tenant, id) -> {
             try {
-                registry.policyChanged(tenant, id);
+                registry.beginPolicyChange(tenant, id);
             } catch (IOException exception) {
                 throw new IllegalStateException(exception);
             }
