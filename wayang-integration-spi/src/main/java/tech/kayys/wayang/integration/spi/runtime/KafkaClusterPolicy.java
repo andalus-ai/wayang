@@ -17,7 +17,7 @@ public record KafkaClusterPolicy(
         String consumerGroup,
         List<String> bootstrapServers,
         KafkaAuthentication authentication,
-        String credentialReference,
+        KafkaCredentialReference credentialReference,
         int maxConnections,
         int requestTimeoutMillis,
         int maxInFlightRequests,
@@ -64,8 +64,7 @@ public record KafkaClusterPolicy(
             if (credentialReference != null) {
                 throw new IllegalArgumentException("TLS-only policy must not define a SASL credential reference");
             }
-        } else if (credentialReference == null || credentialReference.isBlank()
-                || credentialReference.length() > 512) {
+        } else if (credentialReference == null) {
             throw new IllegalArgumentException("SASL policy requires a bounded credential reference");
         }
         if (maxConnections < 1 || maxConnections > 100) {
