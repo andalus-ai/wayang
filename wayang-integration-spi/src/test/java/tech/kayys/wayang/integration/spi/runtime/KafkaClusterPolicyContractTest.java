@@ -60,10 +60,12 @@ class KafkaClusterPolicyContractTest {
                 KafkaAuthentication.SASL_SCRAM_SHA_512, null, 4, 10_000, 1, 10, 30_000, 1024));
         assertThrows(IllegalArgumentException.class, () -> new KafkaClusterPolicy(
                 "prod", "orders", KafkaOperation.PRODUCE, null, List.of("broker:9093"),
-                KafkaAuthentication.TLS, "vault/path", 4, 10_000, 1, 10, 30_000, 1024));
+                KafkaAuthentication.TLS, new KafkaCredentialReference("vault", "kafka/prod"), 4, 10_000, 1, 10, 30_000, 1024));
+        assertThrows(IllegalArgumentException.class, () ->
+                new KafkaCredentialReference("vault", "password with spaces"));
         assertEquals(KafkaAuthentication.SASL_SCRAM_SHA_512, new KafkaClusterPolicy(
                 "prod", "orders", KafkaOperation.PRODUCE, null, List.of("broker:9093"),
-                KafkaAuthentication.SASL_SCRAM_SHA_512, "secret://kafka/prod",
+                KafkaAuthentication.SASL_SCRAM_SHA_512, new KafkaCredentialReference("vault", "kafka/prod"),
                 4, 10_000, 1, 10, 30_000, 1024).authentication());
     }
 

@@ -290,3 +290,13 @@ Preserve the audited boundaries:
 
 ### Podman command construction (WPF-004H3B)
 - Build Podman invocations only as immutable argument vectors; never concatenate a shell command or invoke a shell. Do not accept executable paths, worker commands, environment maps, image names or host paths from provider/worker payloads.\n- Require a digest-pinned worker image, a non-root numeric container identity, a readable regular seccomp profile whose bytes match the configured SHA-256, and exact ordered package digest-to-mount correspondence.\n- Package mounts must be read-only; staging is the only writable bind mount and must come from a trusted host quota adapter that has already enforced a finite ceiling no greater than SandboxPolicy.maxWritableBytes. A boolean supplied by a caller is not runtime proof; the production launcher must independently verify the quota and attest the effective ceiling.\n- Reject symlinked mount paths and Podman mount-option delimiters. Keep host paths inside the trusted launcher boundary; never serialize them into SandboxLaunchRequest or worker frames.\n- PodmanCommandBuilder is argument construction only. It does not invoke Podman, enforce runtime controls, establish rootless mode, or produce IsolationAttestation. Provider execution remains disabled until runtime inspection, lifecycle and real-container adversarial tests pass.\n
+
+
+### Native FFM library loading for the Linux generator prototype
+
+- A native library path is not a trust decision. Require an expected SHA-256 digest obtained from an independent trusted operator/release configuration; never derive the expected digest from the same untrusted download being loaded.
+- Reject symbolic links, non-regular files, group/world-writable source files and artifacts over the configured size ceiling. Open the source with no-follow semantics and verify its metadata around the copy.
+- Copy the exact bytes into an owner-only private staging directory, verify the staged copy against the trusted digest, and load only the staged path. Do not hash a path and then load the original path; that leaves a replacement race.
+- Keep the staged native library alive for as long as its FFM SymbolLookup/downcall handles are live. Do not delete or replace it while the JVM may still execute native code from it.
+- Digest matching establishes byte integrity relative to the supplied digest, not publisher identity. Require signed release metadata/provenance, SBOM review, pinned reproducible builds, and architecture/libc compatibility verification before production distribution.
+- Keep the FFM bridge experimental and provider execution disabled until the native artifact pipeline, Linux adversarial tests, and complete runtime isolation evidence are independently verified.

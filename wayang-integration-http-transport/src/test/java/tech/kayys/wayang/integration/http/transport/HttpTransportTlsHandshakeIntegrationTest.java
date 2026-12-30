@@ -59,8 +59,8 @@ class HttpTransportTlsHandshakeIntegrationTest {
 
     @Test
     void rejectsCertificateWhenApprovedHostnameDoesNotMatchSan() throws Exception {
-        try (SSLServerSocket server = server(serverContext());
-             ExecutorService executor = Executors.newSingleThreadExecutor()) {
+        try (ExecutorService executor = Executors.newSingleThreadExecutor();
+             SSLServerSocket server = server(serverContext())) {
             Future<List<String>> serverHandshake = acceptAndHandshake(server, executor);
             PinnedSocketConnector connector = connector(trustedClientContext());
 
@@ -73,8 +73,8 @@ class HttpTransportTlsHandshakeIntegrationTest {
 
     @Test
     void rejectsSelfSignedCertificateWhenItIsNotInClientTrustStore() throws Exception {
-        try (SSLServerSocket server = server(serverContext());
-             ExecutorService executor = Executors.newSingleThreadExecutor()) {
+        try (ExecutorService executor = Executors.newSingleThreadExecutor();
+             SSLServerSocket server = server(serverContext())) {
             Future<List<String>> serverHandshake = acceptAndHandshake(server, executor);
             PinnedSocketConnector connector = connector(SSLContext.getDefault());
 

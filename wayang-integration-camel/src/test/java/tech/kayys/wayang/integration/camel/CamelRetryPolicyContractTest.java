@@ -1,0 +1,88 @@
+package tech.kayys.wayang.integration.camel;
+
+import org.junit.jupiter.api.Test;
+import tech.kayys.wayang.integration.ir.CanonicalIntegrationJson;
+import tech.kayys.wayang.integration.ir.EndpointDefinition;
+import tech.kayys.wayang.integration.ir.EndpointRole;
+import tech.kayys.wayang.integration.ir.ErrorPolicy;
+import tech.kayys.wayang.integration.ir.IntegrationDefinition;
+import tech.kayys.wayang.integration.ir.RetryPolicy;
+import tech.kayys.wayang.integration.ir.RouteDefinition;
+import tech.kayys.wayang.integration.ir.RouteNode;
+import tech.kayys.wayang.integration.spi.runtime.IntegrationArtifact;
+import tech.kayys.wayang.integration.spi.runtime.RuntimeConfiguration;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CompletionException;
+
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * Documents the current fail-closed boundary for Integration IR error policies.
+ *
+ * <p>The legacy EIP retry step has richer semantics, but the Camel adapter must
+ * not imply those semantics until its own retry and delivery contract is implemented.</p>
+ */
+class CamelRetryPolicyContractTest {
+
+    private static final String UNSUPPORTED_POLICY_MESSAGE =
+            "Retry and dead-letter policies are not yet supported";
+
+    private record PolicyCase(String integrationId, ErrorPolicy policy) {
+    }
+
+    @Test
+    void rejectsEveryNonDefaultRetryAndDeadLetterPolicyBeforeInstallingRoutes() {
+        List<PolicyCase> cases = List.of(
+                new PolicyCase("retry-attempts",
+                        new ErrorPolicy(new RetryPolicy(3, 0, 0, 1.0d, false), null, true)),
+                new PolicyCase("retry-backoff",
+                        new ErrorPolicy(new RetryPolicy(2, 100, 1_000, 2.0d, false), null, true)),
+                new PolicyCase("retry-jitter",
+                        new ErrorPolicy(new RetryPolicy(2, 0, 0, 1.0d, true), null, true)),
+                new PolicyCase("dead-letter",
+                        new ErrorPolicy(new RetryPolicy(1, 0, 0, 1.0d, false), "dead-letter", true)),
+                new PolicyCase("permanent-failure-policy",
+                        new ErrorPolicy(new RetryPolicy(1, 0, 0, 1.0d, false), null, false)));
+
+        try (CamelCoreIntegrationRuntime runtime =
+                     new CamelCoreIntegrationRuntime(RuntimeConfiguration.empty())) {
+            for (PolicyCase policyCase : cases) {
+                CompletionException failure = assertThrows(CompletionException.class,
+                        () -> runtime.deploy(artifact(definition(policyCase.integrationId(), policyCase.policy())))
+                                .toCompletableFuture().join(),
+                        "policy must be rejected: " + policyCase.integrationId());
+
+                assertTrue(failure.getCause().getMessage().contains(UNSUPPORTED_POLICY_MESSAGE),
+                        "unexpected rejection for " + policyCase.integrationId() + ": "
+                                + failure.getCause().getMessage());
+                assertTrue(runtime.camelContext().getRoutes().isEmpty(),
+                        "rejected policy must not install Camel routes: " + policyCase.integrationId());
+            }
+        }
+    }
+
+    private static IntegrationDefinition definition(String integrationId, ErrorPolicy policy) {
+        List<EndpointDefinition> endpoints = new ArrayList<>(List.of(
+                new EndpointDefinition("in", "direct", EndpointRole.CONSUMER, Map.of(), Map.of()),
+                new EndpointDefinition("out", "direct", EndpointRole.PRODUCER, Map.of(), Map.of())));
+        if (policy.deadLetterEndpointId() != null) {
+            endpoints.add(new EndpointDefinition(
+                    policy.deadLetterEndpointId(), "direct", EndpointRole.PRODUCER, Map.of(), Map.of()));
+        }
+        return new IntegrationDefinition(1, integrationId, "1.0.0", endpoints,
+                List.of(new RouteDefinition(integrationId + "-route", "in", "send",
+                        List.of(new RouteNode("send", "wayang.send", Map.of(), "out")),
+                        List.of(), policy)));
+    }
+
+    private static IntegrationArtifact artifact(IntegrationDefinition definition) {
+        String canonical = CanonicalIntegrationJson.serialize(definition);
+        return new IntegrationArtifact(definition.integrationId(), "tenant-retry-contract",
+                definition.version(), definition.schemaVersion(),
+                CanonicalIntegrationJson.sha256(canonical), canonical);
+    }
+}

@@ -77,6 +77,9 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
       TransformationController();
   double _zoom = 1;
   bool _hasInitializedViewport = false;
+  final List<Map<String, Offset>> _undoLayouts = [];
+  final List<Map<String, Offset>> _redoLayouts = [];
+  static const int _maxLayoutHistory = 50;
 
   void _setZoom(double value) {
     final next = value.clamp(.35, 2.5).toDouble();
@@ -139,6 +142,8 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
       if (oldIds != nextIds) {
         _positions.clear();
         _seedPositions();
+        _undoLayouts.clear();
+        _redoLayouts.clear();
       }
       if (selectedIndex != null && selectedKind != null) {
         final replacement = next.where((node) =>
@@ -248,6 +253,24 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
     );
   }
 
+  String _workspaceStatusSummary() {
+    final needsSetup = _nodes.where((node) =>
+        node.status == AgentBlueprintNodeStatus.needsConfiguration).length;
+    if (needsSetup == 0) {
+      return 'Required identifiers are present · server validation remains authoritative.';
+    }
+    return '$needsSetup block${needsSetup == 1 ? '' : 's'} ${needsSetup == 1 ? 'needs' : 'need'} setup · authoring hint only.';
+  }
+
+  Color _statusColor(AgentBlueprintNodeStatus status, BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return switch (status) {
+      AgentBlueprintNodeStatus.configured => colors.primary,
+      AgentBlueprintNodeStatus.needsConfiguration => colors.error,
+      AgentBlueprintNodeStatus.optional => colors.onSurfaceVariant,
+    };
+  }
+
   Widget _buildWorkspaceHeader(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     return Row(
@@ -261,7 +284,7 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
               Text('Agent Blueprint',
                   style: Theme.of(context).textTheme.titleMedium),
               Text(
-                'Compose capabilities, select a block to configure it.',
+                _workspaceStatusSummary(),
                 style: Theme.of(context).textTheme.bodySmall,
               ),
             ],
@@ -288,6 +311,7 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
           tooltip: 'Canvas options',
           onSelected: (value) {
             if (value == 'reset-layout') {
+              _recordLayoutUndo();
               setState(() {
                 _positions.clear();
                 _seedPositions();
@@ -296,7 +320,28 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
               _setZoom(1);
             }
           },
-          itemBuilder: (context) => const [
+          itemBuilder: (context) => [
+            PopupMenuItem(
+              enabled: _undoLayouts.isNotEmpty,
+              onTap: _undoLayout,
+              child: const ListTile(
+                dense: true,
+                leading: Icon(Icons.undo),
+                title: Text('Undo layout change'),
+                trailing: Text('Ctrl/⌘ Z'),
+              ),
+            ),
+            PopupMenuItem(
+              enabled: _redoLayouts.isNotEmpty,
+              onTap: _redoLayout,
+              child: const ListTile(
+                dense: true,
+                leading: Icon(Icons.redo),
+                title: Text('Redo layout change'),
+                trailing: Text('Ctrl/⌘ ⇧ Z'),
+              ),
+            ),
+            const PopupMenuDivider(),
             PopupMenuItem(
               value: 'reset-layout',
               child: ListTile(
@@ -324,49 +369,53 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
   }
 
   Widget _buildCanvasWorkspace(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Expanded(
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              if (!_hasInitializedViewport) {
-                _hasInitializedViewport = true;
-                WidgetsBinding.instance.addPostFrameCallback((_) {
-                  if (!mounted) return;
-                  final widthScale = constraints.maxWidth / _canvasSize.width;
-                  final heightScale = constraints.maxHeight / _canvasSize.height;
-                  _setZoom((widthScale < heightScale ? widthScale : heightScale)
-                      .clamp(.35, 1.0));
-                });
-              }
-              return Container(
-                clipBehavior: Clip.hardEdge,
-                decoration: BoxDecoration(
-                  border: Border.all(color: Theme.of(context).dividerColor),
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: InteractiveViewer(
-                  transformationController: _viewportController,
-                  constrained: false,
-                  boundaryMargin: const EdgeInsets.all(320),
-                  minScale: .35,
-                  maxScale: 2.5,
-                  panEnabled: true,
-                  scaleEnabled: true,
-                  child: _buildBoard(context),
-                ),
-              );
-            },
+    return Focus(
+      canRequestFocus: false,
+      onKeyEvent: _handleCanvasShortcut,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                if (!_hasInitializedViewport) {
+                  _hasInitializedViewport = true;
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    if (!mounted) return;
+                    final widthScale = constraints.maxWidth / _canvasSize.width;
+                    final heightScale = constraints.maxHeight / _canvasSize.height;
+                    _setZoom((widthScale < heightScale ? widthScale : heightScale)
+                        .clamp(.35, 1.0));
+                  });
+                }
+                return Container(
+                  clipBehavior: Clip.hardEdge,
+                  decoration: BoxDecoration(
+                    border: Border.all(color: Theme.of(context).dividerColor),
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: InteractiveViewer(
+                    transformationController: _viewportController,
+                    constrained: false,
+                    boundaryMargin: const EdgeInsets.all(320),
+                    minScale: .35,
+                    maxScale: 2.5,
+                    panEnabled: true,
+                    scaleEnabled: true,
+                    child: _buildBoard(context),
+                  ),
+                );
+              },
+            ),
           ),
-        ),
-        const SizedBox(height: 6),
-        Text(
-          'Drag blocks to arrange them · Scroll or pinch to zoom · Select a block to edit. Layout does not define execution order.',
-          style: Theme.of(context).textTheme.bodySmall,
-          maxLines: 2,
-        ),
-      ],
+          const SizedBox(height: 6),
+          Text(
+            'Drag to arrange · Tab to focus · Arrow keys move · Shift+Arrow moves farther · Ctrl/⌘ Z undo, Shift+Z redo. Layout does not define execution order.',
+            style: Theme.of(context).textTheme.bodySmall,
+            maxLines: 2,
+          ),
+        ],
+      ),
     );
   }
 
@@ -477,16 +526,99 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
     );
   }
 
+  void _recordLayoutUndo() {
+    _undoLayouts.add(Map<String, Offset>.from(_positions));
+    if (_undoLayouts.length > _maxLayoutHistory) {
+      _undoLayouts.removeAt(0);
+    }
+    _redoLayouts.clear();
+  }
+
+  void _restoreLayout(Map<String, Offset> layout) {
+    setState(() {
+      _positions
+        ..clear()
+        ..addAll(layout);
+    });
+  }
+
+  void _undoLayout() {
+    if (_undoLayouts.isEmpty) return;
+    _redoLayouts.add(Map<String, Offset>.from(_positions));
+    _restoreLayout(_undoLayouts.removeLast());
+  }
+
+  void _redoLayout() {
+    if (_redoLayouts.isEmpty) return;
+    _undoLayouts.add(Map<String, Offset>.from(_positions));
+    _restoreLayout(_redoLayouts.removeLast());
+  }
+
+  void _moveNode(String id, Offset delta) {
+    final current = _positions[id] ?? const Offset(365, 32);
+    final next = Offset(
+      (current.dx + delta.dx).clamp(0, _canvasSize.width - _nodeSize.width).toDouble(),
+      (current.dy + delta.dy).clamp(0, _canvasSize.height - _nodeSize.height).toDouble(),
+    );
+    if (next == current) return;
+    _recordLayoutUndo();
+    setState(() {
+      _positions[id] = next;
+      _selectedId = id;
+    });
+  }
+
   void _moveSelected(Offset delta) {
     final id = _selectedId;
     if (id == null) return;
-    final current = _positions[id] ?? const Offset(365, 32);
-    setState(() {
-      _positions[id] = Offset(
-        (current.dx + delta.dx).clamp(0, _canvasSize.width - _nodeSize.width).toDouble(),
-        (current.dy + delta.dy).clamp(0, _canvasSize.height - _nodeSize.height).toDouble(),
-      );
-    });
+    _moveNode(id, delta);
+  }
+
+  KeyEventResult _handleNodeKeyEvent(
+    AgentBlueprintNode node,
+    FocusNode focusNode,
+    KeyEvent event,
+  ) {
+    if (event is! KeyDownEvent) return KeyEventResult.ignored;
+    final distance = HardwareKeyboard.instance.isShiftPressed ? 24.0 : 8.0;
+    final delta = switch (event.logicalKey) {
+      LogicalKeyboardKey.arrowLeft => Offset(-distance, 0),
+      LogicalKeyboardKey.arrowRight => Offset(distance, 0),
+      LogicalKeyboardKey.arrowUp => Offset(0, -distance),
+      LogicalKeyboardKey.arrowDown => Offset(0, distance),
+      _ => null,
+    };
+    if (delta != null) {
+      _moveNode(node.id, delta);
+      return KeyEventResult.handled;
+    }
+    if (event.logicalKey == LogicalKeyboardKey.enter ||
+        event.logicalKey == LogicalKeyboardKey.space) {
+      setState(() => _selectedId = node.id);
+      focusNode.requestFocus();
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
+  KeyEventResult _handleCanvasShortcut(FocusNode _, KeyEvent event) {
+    if (event is! KeyDownEvent) return KeyEventResult.ignored;
+    final keyboard = HardwareKeyboard.instance;
+    final commandPressed = keyboard.isControlPressed || keyboard.isMetaPressed;
+    if (!commandPressed) return KeyEventResult.ignored;
+    if (event.logicalKey == LogicalKeyboardKey.keyZ) {
+      if (keyboard.isShiftPressed) {
+        _redoLayout();
+      } else {
+        _undoLayout();
+      }
+      return KeyEventResult.handled;
+    }
+    if (event.logicalKey == LogicalKeyboardKey.keyY) {
+      _redoLayout();
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
   }
 
   Widget _node(AgentBlueprintNode node, BuildContext context) {
@@ -499,58 +631,102 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
       height: _nodeSize.height,
       child: Semantics(
         button: true,
+        focusable: true,
         selected: selected,
-        label: '${node.title}. ${node.description}. Drag to rearrange.',
-        child: GestureDetector(
-        onPanUpdate: (details) {
-          setState(() {
-            final next = position + details.delta;
-            _positions[node.id] = Offset(
-              next.dx.clamp(0, _canvasSize.width - _nodeSize.width).toDouble(),
-              next.dy.clamp(0, _canvasSize.height - _nodeSize.height).toDouble(),
-            );
-            _selectedId = node.id;
-          });
-        },
-        child: InkWell(
-          borderRadius: BorderRadius.circular(12),
-          onTap: () => setState(() => _selectedId = node.id),
-          child: Card(
-          margin: EdgeInsets.zero,
-          elevation: selected ? 4 : 1,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-            side: BorderSide(
-              color: selected ? Theme.of(context).colorScheme.primary : Theme.of(context).dividerColor,
-              width: selected ? 2 : 1,
-            ),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(10),
-            child: Row(
-              children: [
-                Icon(_iconFor(node.kind), size: 20),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(node.title, maxLines: 1, overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.labelLarge),
-                      const SizedBox(height: 3),
-                      Text(node.description, maxLines: 2, overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.bodySmall),
-                    ],
+        label:
+            '${node.title}. ${node.description}. ${node.statusLabel}. Use arrow keys to move; hold Shift to move farther. Layout only.',
+        child: Focus(
+          skipTraversal: true,
+          onFocusChange: (hasFocus) {
+            if (hasFocus && mounted && _selectedId != node.id) {
+              setState(() => _selectedId = node.id);
+            }
+          },
+          onKeyEvent: (focusNode, event) =>
+              _handleNodeKeyEvent(node, focusNode, event),
+          child: Builder(
+            builder: (nodeContext) => GestureDetector(
+              onPanStart: (_) => _recordLayoutUndo(),
+              onPanUpdate: (details) {
+                setState(() {
+                  final next = position + details.delta;
+                  _positions[node.id] = Offset(
+                    next.dx
+                        .clamp(0, _canvasSize.width - _nodeSize.width)
+                        .toDouble(),
+                    next.dy
+                        .clamp(0, _canvasSize.height - _nodeSize.height)
+                        .toDouble(),
+                  );
+                  _selectedId = node.id;
+                });
+              },
+              child: InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onTap: () {
+                  Focus.of(nodeContext).requestFocus();
+                  setState(() => _selectedId = node.id);
+                },
+                child: Card(
+                  margin: EdgeInsets.zero,
+                  elevation: selected ? 4 : 1,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    side: BorderSide(
+                      color: selected
+                          ? Theme.of(context).colorScheme.primary
+                          : Theme.of(context).dividerColor,
+                      width: selected ? 2 : 1,
+                    ),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(10),
+                    child: Row(
+                      children: [
+                        Icon(_iconFor(node.kind), size: 20),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                node.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.labelLarge,
+                              ),
+                              const SizedBox(height: 3),
+                              Text(
+                                node.description,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                node.statusLabel,
+                                maxLines: 1,
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .labelSmall
+                                    ?.copyWith(
+                                      color: _statusColor(node.status, context),
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const Icon(Icons.drag_indicator, size: 16),
+                      ],
+                    ),
                   ),
                 ),
-                const Icon(Icons.drag_indicator, size: 16),
-              ],
+              ),
             ),
           ),
-          ),
         ),
-      ),
       ),
     );
   }

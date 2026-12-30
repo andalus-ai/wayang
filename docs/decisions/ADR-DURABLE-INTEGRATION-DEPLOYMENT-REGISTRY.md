@@ -1,6 +1,6 @@
 # ADR: Durable Integration Deployment Registry
 
-- **Status:** Accepted design; implementation not yet complete
+- **Status:** Accepted; API-core contract and in-memory reference implementation are merged; JDBC adapter and schema are implemented in the current PR; authenticated service wiring and reconciliation remain incomplete
 - **Date:** 2026-12-30
 - **Decision owners:** Wayang Integration / Runtime maintainers
 
@@ -25,7 +25,7 @@ The database must enforce tenant-scoped identity and concurrency, not rely on ap
 - unique `(tenant_id, integration_id, integration_version)` for an immutable published integration version;
 - unique `(tenant_id, deployment_id)`;
 - atomic reservation and state transitions with optimistic revision/fencing;
-- same identity + same digest is an idempotent replay; same identity + different digest is a conflict;
+- same identity + same digest, schema version, canonical document, and runtime provider is an idempotent replay; any mismatch in those immutable deployment attributes is a conflict;
 - tenant-scoped lookup is mandatory for every read or mutation exposed by REST.
 
 ## Lifecycle and failure semantics
@@ -47,8 +47,8 @@ For the current in-process Camel provider, a process restart means the old runti
 
 ## Implementation sequence
 
-1. Add the API-core store contract and immutable record/state types, with in-memory contract tests.
-2. Add a JDBC implementation and idempotent schema bootstrap in `wayang-store-jdbc`; test uniqueness, transaction rollback, tenant isolation, optimistic concurrency, and same/different digest replay.
+1. [x] Add the API-core store contract, immutable record/state types, and in-memory reference implementation with contract tests. The in-memory implementation is single-process only and is not a production persistence adapter.
+2. [ ] Add a JDBC implementation and idempotent schema bootstrap in `wayang-store-jdbc`; test uniqueness, transaction rollback, tenant isolation, optimistic concurrency, and same/different digest replay. The current implementation adds the PostgreSQL table, schema bootstrap registration, transaction-backed reservation/transitions, and environment-gated PostgreSQL integration tests; execution against a live database remains environment-dependent.
 3. Integrate reservation/completion/failure transitions into the authenticated deployment service and REST endpoint.
 4. Add startup/runtime reconciliation for stale `DEPLOYING` / `ACTIVE` records, distinguishing in-process Camel from remote providers.
 5. Only then add tenant-scoped list/status/undeploy APIs and HTTP-level authorization tests.

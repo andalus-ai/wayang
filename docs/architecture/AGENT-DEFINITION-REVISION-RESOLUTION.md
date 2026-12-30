@@ -24,17 +24,32 @@ Draft revision counters are mutable optimistic-concurrency tokens and must never
 
 The adapter depends on `wayang-api-core` because that is where the host-owned `DefinitionStore` contract lives. Runtime remains independent of Wayang.
 
+## Revision-aware invocation
+
+`RevisionAwareAndalusAgentInvoker` is an additive invocation path alongside the existing `AndalusAgentInvoker`:
+
+- It resolves a `ResolvedAgentDefinition` from a host-supplied `PublishedAgentDefinitionProvider`. The provider must use the exact revision selected by the workflow/deployment binding; it must not silently resolve latest.
+- It obtains `AgentCallerContext` from a host-supplied `AgentCallerContextProvider` backed by the authenticated request boundary. Caller identity is never read from workflow input.
+- It verifies tenant and logical agent ID consistency before calling Runtime.
+- It calls `AgentExecutionService.create(definition, request, budget, caller, revision)`, passing the portable `AgentDefinitionRevision` as a typed argument rather than encoding it in arbitrary input parameters.
+- It maps Wayang's step and timeout limits to the Runtime `ExecutionBudget`, and carries the rendered prompt and workflow inputs in the typed `AgentRequest`.
+- The existing generic `AndalusAgentInvoker` and generic workflow `ExecutionService` path remain unchanged for compatibility.
+
+The adapter adds a direct `andalus-runtime-core` dependency because it invokes the Runtime lifecycle service. Deployments must provide a compatible Andalus version containing the additive revision-aware creation overload.
+
 ## Security and current limits
 
-The revision reference is an identity claim, not an authorization grant. The caller must authenticate the principal, verify tenant access and apply current execution permission/revocation policy before invoking this resolver or starting an agent. The current `DefinitionStore` contract has no revision-revocation query; this adapter therefore does not claim to enforce revocation. Do not infer authorization from `tenantId` in a checkpoint.
+The revision reference is an identity claim, not an authorization grant. The caller must authenticate the principal, verify tenant access and apply current execution permission/revocation policy before invoking this adapter. The current `DefinitionStore` contract has no revision-revocation query; this adapter therefore does not claim to enforce revocation. Do not infer authorization from `tenantId` in a checkpoint.
 
-This slice is not yet wired into Andalus checkpoint creation or `AgentExecutionService.resume`. The reference is not yet encoded into `AgentContinuationSnapshot`; that requires a versioned snapshot-schema migration in the Andalus repository. Provider/model configuration and tool implementation revisions are also not pinned by this adapter. Consequently this work does not enable durable agent continuation and must not be described as completing M1.3.
+The `PublishedAgentDefinitionProvider` is an explicit host integration seam, not a registry or a fallback policy. Production wiring must resolve the exact immutable `RevisionReference` from trusted workflow/deployment state and then call `AgentDefinitionRevisionResolver.resolve(reference)`. Do not derive revision coordinates from untrusted invocation input or call `getLatest` for recovery.
+
+This invocation slice passes the host revision into Andalus execution creation and lifecycle checkpoint metadata. It does not yet assemble the revision into `AgentContinuationSnapshot`, implement exact-revision resume, or enable continuation. Provider/model configuration and tool implementation revisions are also not pinned by this adapter. Consequently this work does not enable durable agent continuation and must not be described as completing M1.3.
 
 Definitions that reference Wayang skills are rejected by the existing `AgentSpecLoader.fromMap` unless a host skill-resolution function is provided. Recovery must not silently omit skills or substitute current skill content. A later slice must pin skill revisions or explicitly reject such definitions at publication/recovery.
 
 ## Tests added
 
-The resolver tests cover:
+Resolver tests cover:
 
 - Revision A remains resolvable after revision B is published.
 - A different tenant's same-ID definition cannot satisfy the captured digest.
@@ -43,13 +58,11 @@ The resolver tests cover:
 - Unsupported mapper compatibility versions fail closed.
 - Canonical digests do not depend on object-key insertion order.
 
+Revision-aware invoker tests cover:
+
+- Exact published revision and authenticated caller are passed to Runtime creation.
+- Tenant mismatch is rejected before Runtime execution creation.
+- Step and timeout limits are transferred into the Runtime budget.
+- The final response content is mapped to Wayang's `output` convention.
+
 These tests are committed but require CI execution. They do not prove authorization/revocation integration, snapshot persistence, provider/tool pinning, or ReAct continuation.
-
-
-## Portable Andalus handoff update (2026-12-30)
-
-The adapter now exposes `ResolvedAgentDefinition.runtimeRevision()`, converting the Wayang-owned `RevisionReference` into Andalus Runtime SPI's `AgentDefinitionRevision`. This value preserves the exact host namespace, tenant, AGENT kind, logical definition ID, published version, canonical digest and mapper compatibility version. The Wayang adapter declares `andalus-runtime-spi` directly rather than depending on Wayang-specific types in Andalus Runtime.
-
-Andalus Runtime now has an additive `AgentExecutionService.create(..., caller, revision)` handoff and validates tenant + logical agent identity. At a pause safe point it persists the portable coordinate in lifecycle checkpoint metadata.
-
-**Integration status remains partial:** the Wayang generic `AndalusAgentInvoker` still uses the generic workflow `ExecutionService` and does not yet pass this revision to the Runtime execution service. Andalus REST `RuntimeAgentClient` also still uses its legacy resolver result. The coordinate is not yet assembled into the schema-3 `AgentContinuationSnapshot`, and no resume path is enabled. Keep these gaps explicit; conversion availability is not equivalent to end-to-end recovery.

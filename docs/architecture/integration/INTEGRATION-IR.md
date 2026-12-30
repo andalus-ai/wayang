@@ -43,7 +43,7 @@ Schema v4 adds an optional typed `kafkaConfiguration` field to endpoint records.
 
 ### Kafka cluster-policy SPI (contract only)
 
-The engine-neutral `wayang-integration-spi` defines an operation-scoped `KafkaClusterPolicyResolver`. A caller supplies an `AuthenticatedTenantContext` established by the authenticated server-side application boundary and a typed request containing only the policy ID, exact topic, operation, consumer group (for consume), and workload ceilings. The resolver returns either no policy (deny) or a bounded `KafkaClusterPolicy` containing administrator-owned broker addresses, a closed TLS/SASL mode, a secret reference (never secret material), and effective resource limits.
+The engine-neutral `wayang-integration-spi` defines an operation-scoped `KafkaClusterPolicyResolver`. A caller supplies an `AuthenticatedTenantContext` established by the authenticated server-side application boundary and a typed request containing only the policy ID, exact topic, operation, consumer group (for consume), and workload ceilings. The resolver returns either no policy (deny) or a bounded `KafkaClusterPolicy` containing administrator-owned broker addresses, a closed TLS/SASL mode, a typed `KafkaCredentialReference` (provider ID and key only, never secret material), and effective resource limits.
 
 The resolved policy is checked against the exact request with `isScopedTo`; it cannot widen the requested poll/message limits or change the policy, topic, operation, or consumer group. The resolver contract requires tenant ownership and exact topic/operation/group authorization. Implementations must fail closed.
 

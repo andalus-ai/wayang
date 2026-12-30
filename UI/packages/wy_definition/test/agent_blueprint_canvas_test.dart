@@ -71,6 +71,7 @@ void main() {
     expect(find.text('provider/model'), findsOneWidget);
     expect(find.text('lookup'), findsOneWidget);
     expect(find.text('refund-policy'), findsOneWidget);
+    expect(find.text('Needs setup'), findsNothing);
     expect(find.textContaining('must-not-be-rendered'), findsNothing);
 
     await tester.tap(find.text('lookup'));
@@ -87,6 +88,33 @@ void main() {
 
     await tester.tap(find.byTooltip('Move right'));
     await tester.pumpAndSettle();
+    expect(controller.text, original);
+
+    await tester.tap(find.text('Support agent'));
+    await tester.pumpAndSettle();
+    final beforeKeyboardMove = tester.getTopLeft(find.text('Support agent'));
+    final zoomText = tester.widget<Text>(find.textContaining('%')).data!;
+    final zoomScale = int.parse(zoomText.replaceAll('%', '')) / 100;
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pumpAndSettle();
+    final afterKeyboardMove = tester.getTopLeft(find.text('Support agent'));
+    expect(afterKeyboardMove.dx, closeTo(beforeKeyboardMove.dx + 8 * zoomScale, .1));
+
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pumpAndSettle();
+    final afterUndo = tester.getTopLeft(find.text('Support agent'));
+    expect(afterUndo.dx, beforeKeyboardMove.dx);
+
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pumpAndSettle();
+    final afterRedo = tester.getTopLeft(find.text('Support agent'));
+    expect(afterRedo.dx, afterKeyboardMove.dx);
     expect(controller.text, original);
   });
 
@@ -131,6 +159,8 @@ void main() {
     expect(find.text('Canvas'), findsOneWidget);
     expect(find.text('Configure'), findsOneWidget);
     expect(find.text('Catalog'), findsOneWidget);
+    expect(find.text('Needs setup'), findsOneWidget);
+    expect(find.text('Optional'), findsNWidgets(2));
 
     await tester.tap(find.text('Catalog'));
     await tester.pumpAndSettle();
