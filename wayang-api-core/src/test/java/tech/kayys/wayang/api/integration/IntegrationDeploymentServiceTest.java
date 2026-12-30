@@ -127,6 +127,26 @@ class IntegrationDeploymentServiceTest {
         assertEquals(3, record.revision());
     }
 
+
+    @Test
+    void durableReservationExistsBeforeRuntimeProviderIsResolved() throws Exception {
+        var store = new IntegrationDeploymentStore.InMemory();
+        var durable = new IntegrationDeploymentService(store, "apache-camel-core");
+        var artifact = artifact("acme");
+        var principal = new Principal("acme", "operator", Set.of(), Set.of(Permission.INTEGRATION_DEPLOY));
+        var runtime = new RecordingRuntime();
+        runtime.result.complete(new DeploymentReceipt(
+                "runtime-deployment-reserved", "orders", "1", DeploymentStatus.ACTIVE, Instant.now()));
+
+        durable.deploy(principal, artifact, () -> {
+            var reserved = store.findByIdentity("acme", "orders", "1").orElseThrow();
+            assertEquals(IntegrationDeploymentState.RESERVED, reserved.state());
+            return runtime;
+        }).toCompletableFuture().join();
+
+        assertEquals(1, runtime.deployCalls);
+    }
+
     @Test
     void activeDuplicateReturnsOriginalReceiptWithoutCallingRuntimeAgain() throws Exception {
         var store = new IntegrationDeploymentStore.InMemory();
