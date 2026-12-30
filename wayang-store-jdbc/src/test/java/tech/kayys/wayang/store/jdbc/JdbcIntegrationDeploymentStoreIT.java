@@ -45,10 +45,22 @@ class JdbcIntegrationDeploymentStoreIT {
         if (store == null) return;
         String tenant = "tenant-" + UUID.randomUUID();
         store.reserve(record("dep-a", tenant, "orders", "1", json("v1"), T0));
+        var original = record("dep-a", tenant, "orders", "1", json("v1"), T0);
+        store.reserve(original);
         assertThrows(IntegrationDeploymentConflictException.class,
                 () -> store.reserve(record("dep-b", tenant, "orders", "1", json("v2"), T0)));
+        var providerMismatch = new IntegrationDeploymentRecord("dep-c", tenant, "orders", "1", 1,
+                original.definitionDigest(), original.canonicalDefinitionJson(), "another-provider", null,
+                IntegrationDeploymentState.RESERVED, 1, T0, T0, null);
+        assertThrows(IntegrationDeploymentConflictException.class, () -> store.reserve(providerMismatch));
+        var schemaMismatch = new IntegrationDeploymentRecord("dep-d", tenant, "orders", "1", 2,
+                original.definitionDigest(), original.canonicalDefinitionJson(), "apache-camel-core", null,
+                IntegrationDeploymentState.RESERVED, 1, T0, T0, null);
+        assertThrows(IntegrationDeploymentConflictException.class, () -> store.reserve(schemaMismatch));
         assertThrows(IntegrationDeploymentConflictException.class,
                 () -> store.reserve(record("dep-a", tenant, "invoices", "1", json("v1"), T0)));
+        assertTrue(store.findByIdentity(tenant, "invoices", "1").isEmpty(),
+                "a duplicate deployment ID must not leave an orphan identity reservation");
         assertTrue(store.reserve(record("dep-a", "other-" + tenant, "orders", "1", json("v1"), T0)).created());
     }
 
