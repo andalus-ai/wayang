@@ -33,7 +33,7 @@ The existing `EipLoader` / pipeline catalog includes substantially more behavior
 |---|---|
 | Filter, transform, map, parse, serialize | Not implemented in the Camel compiler |
 | Splitter, router, recipient list, choice, multicast | Not implemented; graph branching/fan-out is rejected |
-| Guard, retry, error handler, dead-letter routing | Not implemented; non-default retry/DLQ policy is rejected |
+| Guard, retry, error handler, dead-letter routing | Bounded retries for explicitly classified transient failures only; delay, jitter and DLQ are not implemented |
 | Aggregate, resequence, idempotent | Not implemented |
 | Validate, content filter, envelope, claim check | Not implemented |
 | Loop, routing slip, switch, load balance | Not implemented |
@@ -56,17 +56,19 @@ The legacy `Patterns.Retry` step has observable semantics that a replacement mus
 
 The Integration IR `RetryPolicy` is a separate, more general data contract (`maxAttempts`, initial/max delay, multiplier and jitter), with `ErrorPolicy` carrying dead-letter endpoint and permanent-failure behavior. There is not yet a verified mapping from the legacy step's `backoffMs` / handler pipeline to every IR field.
 
-**Current Camel behavior:** `CamelRouteCompiler.validateErrorPolicy` accepts only the default single-attempt/no-delay/no-jitter/no-DLQ policy with `stopOnPermanentFailure=true`. Every non-default retry or dead-letter policy is rejected during compilation, before Camel routes are installed. The adapter does not currently promise retry, dead-letter delivery, transient/permanent exception classification, or replay semantics.
+**Current Camel behavior:** `CamelRouteCompiler` accepts a bounded `maxAttempts` of at most 10 total attempts when delay, jitter and dead-letter routing are disabled and `stopOnPermanentFailure=true`. The configured count includes the initial invocation. The Camel route retries the failed processing step only when the exception chain contains an `IntegrationFailureException` classified as `TRANSIENT`; `PERMANENT` and unclassified failures are terminal. The retry predicate also enforces the attempt budget. The adapter does not currently promise delay/backoff, jitter, dead-letter delivery, whole-route replay, or exactly-once delivery.
 
-`CamelRetryPolicyContractTest` protects this boundary by checking that attempt-count, backoff, jitter, dead-letter and permanent-failure policy variations fail closed and do not install routes. This is rejection coverage, not retry implementation or cross-engine parity.
+The route uses Camel's route-scoped Default Error Handler and `retryWhile` predicate. Camel redelivery resumes at the failed step. For synchronous Direct calls into another route, that called route's own error handler governs its failures; the caller's handler does not automatically retry a failure already handled by the callee. Retry behavior therefore depends on the failure propagating to the compiled route (for example, a called route using `noErrorHandler`). This boundary must be addressed before general cross-route retry claims.
 
-The Integration SPI now defines `IntegrationFailureException` with explicit `TRANSIENT` and `PERMANENT` dispositions. This is a transport-neutral classification contract only: the Camel compiler does not yet consume it, and unclassified exceptions must remain terminal by default. It does not itself enable retries or establish delivery guarantees.
+`CamelRetryPolicyContractTest` now verifies that bounded attempt counts are accepted while delay, jitter, dead-letter and `stopOnPermanentFailure=false` remain rejected. Runtime tests cover transient retries up to the configured total attempt count, and verify permanent/unclassified failures are not retried. This is a narrow local processing contract, not legacy EIP parity or transport delivery guarantees.
 
-Before enabling retry/DLQ in Camel, add an explicit IR-to-engine policy mapping and tests for: initial attempt counting; transient vs permanent classification; exact backoff/cap/jitter behavior; interruption/cancellation; exhausted retry; handler/DLQ delivery and its failure; original body/header preservation; duplicate delivery and idempotency; and acknowledgement/commit boundaries for each transport. Do not claim exactly-once delivery from retry tests alone.
+The Integration SPI `IntegrationFailureException` supplies explicit `TRANSIENT` and `PERMANENT` dispositions. Camel walks the exception cause chain and uses the first such classification; an unclassified chain is terminal. Applications and connectors must classify only failures they know are safe to retry. Do not infer transience from generic runtime exception types or message text.
+
+Before enabling delay/backoff, jitter or DLQ in Camel, add an explicit IR-to-engine mapping and tests for exact delay/cap/jitter behavior; interruption/cancellation; exhausted retry; handler/DLQ delivery and its failure; original body/header preservation; duplicate delivery and idempotency; and acknowledgement/commit boundaries for each transport. Do not claim exactly-once delivery from retry tests alone.
 
 ## Fail-closed behavior
 
-The adapter must reject unsupported behavior rather than silently approximate it. In particular, the current compiler rejects unsupported schema versions, unknown pattern IDs, unsupported graph shapes, endpoint options/secrets, and non-default retry/dead-letter policies. The CBR condition language is the closed typed `HEADER_EQUALS` form; do not replace it with user-provided Simple, OGNL, scripting, or raw Camel expressions.
+The adapter must reject unsupported behavior rather than silently approximate it. In particular, the current compiler rejects unsupported schema versions, unknown pattern IDs, unsupported graph shapes, endpoint options/secrets, retry delay/jitter, dead-letter policies, and policies that do not stop on permanent failure. The CBR condition language is the closed typed `HEADER_EQUALS` form; do not replace it with user-provided Simple, OGNL, scripting, or raw Camel expressions.
 
 HTTP and Kafka are not enabled Camel endpoint capabilities in this slice. Existing independently supported endpoint/trigger integrations must remain intact; adding a Camel component is a separate, policy-governed extension with its own contract tests.
 
