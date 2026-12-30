@@ -20,6 +20,15 @@ void main() {
             'needsApproval': true,
             'config': {'apiKey': 'must-not-be-rendered'},
           },
+          {
+            'name': 'call_support_agent',
+            'type': 'agent',
+            'description': 'Ask the support agent for help',
+            'config': {
+              'agent': 'support-agent-id',
+              'apiKey': 'delegation-secret-must-not-render',
+            },
+          },
         ],
         'skills': ['refund-policy'],
       }),
@@ -73,9 +82,18 @@ void main() {
     expect(find.text('Support agent'), findsOneWidget);
     expect(find.text('provider/model'), findsOneWidget);
     expect(find.text('lookup'), findsOneWidget);
+    expect(find.text('call_support_agent'), findsOneWidget);
+    expect(find.byTooltip('Delegation capability'), findsOneWidget);
+    expect(find.byIcon(Icons.account_tree_outlined), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('Delegation capability')), findsOneWidget);
     expect(find.text('refund-policy'), findsOneWidget);
     expect(find.text('Needs setup'), findsNothing);
     expect(find.textContaining('must-not-be-rendered'), findsNothing);
+
+    await tester.tap(find.text('call_support_agent'));
+    await tester.pumpAndSettle();
+    expect(find.text('Saved agent reference: support-agent-id'), findsOneWidget);
+    expect(find.textContaining('delegation-secret-must-not-render'), findsNothing);
 
     await tester.tap(find.text('lookup'));
     await tester.pumpAndSettle();

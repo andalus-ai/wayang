@@ -140,3 +140,15 @@ The workflow has since been strengthened to run two clean builds per architectur
 The repository-wide CI on that same commit was not green, but its failures were outside this native build job: the Studio BPMN plugin test suite reported 45 failures; Java/Core compilation failed at `PinnedSocketConnectorTest.java:93`; Andalus dependency bootstrap failed during schema-contract publication. These failures remain separately tracked and are not masked by the successful native jobs.
 
 This remains CI build qualification, not publisher authentication, a supported public release asset, runtime FFM/syscall verification, or proof of isolation. The checksum generated beside the binary is not an independent trust root. The runtime loader must continue to receive its expected digest from separately trusted operator/release configuration. Do not wire CI artifact download directly into runtime loading.
+
+
+## Native build repeatability and provenance — 2026-12-30
+
+**Status: same-runner-family repeatability passed on x86_64 and aarch64; signed provenance workflow added for trusted pushes to main; attestation execution pending.**
+
+- PR #1723 completed four clean native builds: two native x86_64 and two native aarch64. The separate verification job validated each artifact checksum and compared the two shared objects byte-for-byte per architecture.
+- Verified native library SHA-256 values: x86_64 `3226ed5fe871818bf3d221f6b2627b1225b53869029b4d576b23e8f008239114`; aarch64 `7069bb8029de14c2c4f1bfa58010715372b3e4fb7bc0a29093fd229c80b24f5b`.
+- The same workflow run's broad repository CI remained red in separate core, Andalus dependency bootstrap, Studio and Java jobs; DMN and Wayang Core adapter jobs passed. Those failures are separate from the successful native qualification.
+- Provenance is requested only after verification on a trusted push to `main`; pull-request builds do not receive attestation permissions. The action is pinned to an immutable commit SHA.
+- This workflow change is not evidence that an attestation exists until a trusted main-branch run succeeds and its subject digest is independently verified.
+- SBOM generation, immutable compiler/linker/libc and runner-image inputs, independently administered builders, and runtime publisher verification remain open. Provider execution remains disabled.

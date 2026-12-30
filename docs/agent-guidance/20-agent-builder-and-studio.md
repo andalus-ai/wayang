@@ -203,6 +203,15 @@ Before changing Studio mode composition, cross-mode capability reuse, or mode-co
 - The inspection client is not a launcher and does not authorize provider execution. Keep the execution gate closed until parser, effective-state inspectors, lease/mount integration, session lifecycle and real-container adversarial tests are complete.
 
 
+## Agent Blueprint delegation presentation
+
+- Treat `type: agent` with `config.agent` as the existing saved-agent tool binding. It remains an Action/tool definition, with a distinct Delegation label/icon only.
+- Reuse the Basic/Pro callee picker and canonical tool mutation path; do not add a second picker, registry, schema or execution mechanism.
+- In Blueprint surfaces, expose only the callee identifier/approved summary. Never render arbitrary `config` values, credential references or secret-like fields.
+- A missing or blank callee is a local “Needs setup” authoring hint, not proof of a server-side validation failure or runtime unavailability.
+- Keep the target-dependent runtime warning visible. A configured callee does not prove that the selected release target supports delegation.
+- Test the canvas label/icon/semantics and inspector's safe summary, missing-callee guidance and non-disclosure of arbitrary tool configuration.
+
 ## Agent Blueprint visual grammar
 
 - Keep capability-family presentation in the focused
@@ -228,3 +237,12 @@ Before changing Studio mode composition, cross-mode capability reuse, or mode-co
 - Clear stale layout undo/redo snapshots after the underlying block set changes; do not replay snapshots containing removed node IDs.
 - Do not change the canonical agent document from layout code. Keep the existing mutation callbacks authoritative.
 - Add widget tests for preserved manual positions and non-overlapping placement. Keep layout helpers small and separate from document mutation code.
+
+## Agent Delegation target compatibility
+
+- Read the compatibility matrix in [Agent-as-Tool architecture](../../docs/architecture/AGENT-AS-TOOL.md) before changing target-aware diagnostics or publication validation.
+- Resolve support from the exact release target plus runtime/adapter configuration; never infer it from `type: agent`, `config.agent`, a catalog entry or a selected callee.
+- Keep **Supported**, **Unverified** and **Unsupported** distinct. Show the reason and evidence boundary. An unverified path must not be described as production-ready.
+- Keep authoring graph validation (callee existence, cycles and approval restrictions) separate from runtime compatibility validation.
+- Do not introduce a new agent-definition field, registry, tool loop or Blueprint edge merely to express target support.
+- A status promotion requires a focused generated-release test against the actual target environment. Compilation or connector unit tests alone are insufficient.

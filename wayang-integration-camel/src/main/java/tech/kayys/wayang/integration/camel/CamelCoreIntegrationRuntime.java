@@ -131,10 +131,17 @@ public final class CamelCoreIntegrationRuntime implements IntegrationRuntime {
                             org.apache.camel.model.RouteDefinition camelRoute = from(route.sourceUri())
                                     .routeId(route.routeId());
                             if (route.retryPolicy().maxAttempts() > 1) {
-                                int maxAttempts = route.retryPolicy().maxAttempts();
-                                camelRoute.errorHandler(defaultErrorHandler()
-                                        .maximumRedeliveries(maxAttempts - 1)
-                                        .retryWhile(exchange -> shouldRetry(exchange, maxAttempts)));
+                                var retry = route.retryPolicy();
+                                var errorHandler = defaultErrorHandler()
+                                        .maximumRedeliveries(retry.maxAttempts() - 1)
+                                        .retryWhile(exchange -> shouldRetry(exchange, retry.maxAttempts()));
+                                if (retry.initialDelayMillis() > 0) {
+                                    errorHandler.redeliveryDelay(retry.initialDelayMillis())
+                                            .maximumRedeliveryDelay(retry.maxDelayMillis())
+                                            .useExponentialBackOff()
+                                            .backOffMultiplier(retry.multiplier());
+                                }
+                                camelRoute.errorHandler(errorHandler);
                             }
                             if (route.choice() == null) {
                                 route.targetUris().forEach(camelRoute::to);

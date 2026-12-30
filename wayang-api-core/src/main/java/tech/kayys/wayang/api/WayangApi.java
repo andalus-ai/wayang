@@ -763,6 +763,13 @@ public final class WayangApi {
                 || !canOnRun(p, Permission.TASK_COMPLETE, reg.get().runId())) {
             throw ApiException.notFound("Task");
         }
+        Object configuredAssignee = reg.get().ticket().info().get("assignee");
+        if (configuredAssignee != null
+                && (!(configuredAssignee instanceof String assignee)
+                        || assignee.isBlank()
+                        || !assignee.equals(p.userId()))) {
+            throw ApiException.forbidden(Permission.TASK_COMPLETE);
+        }
         if (!engine.completeWait(p.tenantId(), token, outputs == null ? Map.of() : outputs)) {
             throw new ApiException(ApiException.Code.CONFLICT, "Task was already completed");
         }
