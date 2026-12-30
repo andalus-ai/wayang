@@ -309,11 +309,12 @@ and conservative configuration-status label. Selecting a result selects that
 existing block and brings its current visual position into the canvas viewport.
 An empty result set is explicit; the navigator never creates or changes blocks.
 
-Each block also exposes contextual actions to **Center in canvas** or **Open
-configuration**. Both actions select the existing block and focus its position;
-the existing inspector remains the only configuration-editing path. These
-actions do not duplicate, delete, reorder or otherwise mutate agent definition
-data.
+Each block also exposes contextual actions to **Center in canvas** or
+**Select for inspector**. Centering selects the block and brings its current
+position into view; selecting for the inspector changes only the current
+selection. The existing inspector remains the only configuration-editing path.
+These actions do not duplicate, delete, reorder or otherwise mutate agent
+definition data.
 
 Navigation and contextual actions are presentation-only. They do not persist
 canvas coordinates, alter the canonical JSON controller, infer execution
