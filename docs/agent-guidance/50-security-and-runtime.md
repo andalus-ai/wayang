@@ -323,8 +323,8 @@ Preserve the audited boundaries:
 
 ### Signed provenance for Linux FFM native artifacts
 
-- Mint native-library build provenance only from a trusted push to the protected default branch, after the separate native artifact verification job has passed. Do not attest pull-request artifacts or treat PR validation as release provenance.
+- Mint native-library build provenance only from a trusted push to the protected default branch, after the separate native artifact verification job has passed. Do not attest pull-request artifacts.
 - Use GitHub artifact attestations with a full immutable action commit SHA and minimum job-scoped permissions: `id-token: write`, `attestations: write`, and only the artifact-read permissions needed to retrieve verified build outputs.
-- Attest the exact architecture-specific shared-object files that passed checksum and byte-for-byte rebuild comparison; do not attest a mutable directory or an unrelated workspace tree as a substitute for the actual binaries.
+- Attest the exact architecture-specific shared-object files that passed checksum and byte-for-byte rebuild comparison.
 - An attestation workflow definition is not evidence that an attestation exists. Record successful main-branch run IDs and verify each subject digest with the GitHub CLI before claiming provenance is operational.
-- Provenance does not replace an SBOM, immutable toolchain inputs, independent reproducible builders, runtime digest pinning, signature verification, ABI compatibility testing, or sandbox isolation proof.
+- Provenance does not replace an SBOM, immutable toolchain inputs, independent reproducible builders, runtime digest pinning, ABI compatibility testing, or sandbox isolation proof.

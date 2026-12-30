@@ -1,6 +1,6 @@
 # Design: an agent that calls another saved agent (sub-agent)
 
-> Status: **increments 1-5 built.** `SubAgentGraph` (`wayang-agent`) checks the graph; `SubAgents` (`wayang-embed`) is the connector plus the depth/fan-out/time guard, and `EmbeddedRuntime` registers it only when some agent has an `agent` tool and refuses to start on a bad graph. The publisher refuses a release with a cycle, a missing callee or an approval-gated callee, lists who can call whom in the release notes, and records each call as an `AGENT_AS_TOOL` reference in the dependency graph (no outside connector). The tool catalog lists "Call another agent" (`agent`), the server's validate and publish checks the call graph of an agent being edited against the tenant's saved agents (an import accepts a callee that arrives in the same bundle), and a GAMELAN release with agent calls is built like the others (the worker's `ReleaseComponents` checks the graph at start-up and runs the call behind the same guard; the callee runs in the worker process inside the parent's agent step, so Gamelan sees one durable step for the whole conversation). In Studio an `agent` tool gets a "Call another agent" card: a picker of the saved agents (any project, never the agent being edited, from `agentChoices`) that sets `config.agent`, with a warning for an unsaved id or a self call, and `toolHints` asks for a callee. **Not built:** the server's in-memory engine does not run agent tools (it has no tool loop at all: agents run only when an `AgentInvoker` such as Andalus is wired, and then the tools are that invoker's business), nested approvals (6); the Gamelan target is built but its generated sources and worker have not run against a Gamelan server. It is written against the current seams (checked in the source on 2026-12-03) so it can be built in small, separately testable steps. The Studio side (agents from any project in the process agent-task picker, `agentChoices`) already exists; see [Studio modes](../STUDIO-MODES.md).
+> Status: **increments 1-5 built.** `SubAgentGraph` (`wayang-agent`) checks the graph; `SubAgents` (`wayang-embed`) is the connector plus the depth/fan-out/time guard, and `EmbeddedRuntime` registers it only when some agent has an `agent` tool and refuses to start on a bad graph. The publisher refuses a release with a cycle, a missing callee or an approval-gated callee, lists who can call whom in the release notes, and records each call as an `AGENT_AS_TOOL` reference in the dependency graph (no outside connector). The tool catalog lists "Call another agent" (`agent`), the server's validate and publish checks the call graph of an agent being edited against the tenant's saved agents (an import accepts a callee that arrives in the same bundle), and a GAMELAN release with agent calls is built like the others (the worker's `ReleaseComponents` checks the graph at start-up and runs the call behind the same guard; the callee runs in the worker process inside the parent's agent step, so Gamelan sees one durable step for the whole conversation). In Studio an `agent` tool gets a "Call another agent" card: the Basic Agent Builder exposes a searchable saved-agent picker (any project, never the agent being edited) supplied through `loadAgentChoices`; selection sets only `config.agent`, and an unavailable saved ID is warned about and preserved. Hosts that do not supply the callback retain the advanced JSON path. Server validation remains authoritative. **Not built:** the server's in-memory engine does not run agent tools (it has no tool loop at all: agents run only when an `AgentInvoker` such as Andalus is wired, and then the tools are that invoker's business), nested approvals (6); the Gamelan target is built but its generated sources and worker have not run against a Gamelan server. It is written against the current seams (checked in the source on 2026-12-03) so it can be built in small, separately testable steps. The Studio side (agents from any project in the process agent-task picker, `agentChoices`) already exists; see [Studio modes](../STUDIO-MODES.md).
 
 ## Why a tool type, not a new mechanism
 
@@ -71,3 +71,35 @@ A parent agent can call a callee saved in another project in a STANDALONE releas
 ## Not decided here
 
 Whether the owners accept the three Andalus changes above (item 5), (Gamelan: answered, the callee runs inside the parent's agent step in the worker); whether a callee's `usage` should be added to the parent's; whether a "project" (not one agent) should be callable as a unit with a designated entry agent.
+
+## Release-target compatibility for agent delegation — AB2.5
+
+This section is the current compatibility decision for `type: agent` / `config.agent`. It supersedes any broader wording above that could be read as saying every generated target can execute sub-agents. A configured callee proves only that the author supplied a reference; it does not prove that the selected runtime can execute it.
+
+### Status vocabulary
+
+- **Supported** — the implementation is present for the exact target/runtime path and a focused test exercises the delegated call through that path.
+- **Unverified** — implementation or adapter wiring exists, but the complete generated artifact/worker path has not been exercised against its actual target environment. Do not present this as release-ready support.
+- **Unsupported** — the required execution mechanism is absent or known integration blockers prevent safe execution. Do not silently fall back to another runtime.
+
+### Current evidence matrix
+
+| Release/runtime path | Status | Evidence and authoring behavior |
+|---|---|---|
+| `STANDALONE` embedded runtime | **Supported** | `SubAgentsReleaseTest` runs a parent and child through `EmbeddedRuntime` and the real `LlmAgentInvoker` tool loop using a scripted local model. Publisher graph validation and runtime guard are part of this path. |
+| `GAMELAN` target / worker | **Unverified** | Worker-side `ReleaseComponents` registration and graph checks are implemented, but the generated sources and worker have not been exercised against a live Gamelan server. Do not describe this as verified deployment support. |
+| `SERVICE` reference/in-memory engine | **Unsupported** | The reference engine does not own an agent tool loop. An optional agent runtime for ordinary agent tasks does not, by itself, prove the `agent` tool connector is installed and callable. |
+| Andalus adapter path | **Unsupported (blocked)** | The Wayang-owned sub-agent tool is not implemented. The documented blockers include the `ExecutionService` bridge to the current Andalus execution entry point and agreed trusted per-run context propagation. Do not map this to A2A messaging or handoff. |
+
+The Andalus adapter is a runtime integration path, not a `ReleaseOptions.Target` enum value. Keep it separate from the three release targets above.
+
+### Required Studio and Publisher behavior
+
+1. Resolve compatibility from the selected release target **and** its concrete runtime/adapter configuration. Never derive it from the presence of an `agent` tool, catalog entry, or saved-agent reference alone.
+2. Show the status using the vocabulary above, with a concise reason and the evidence boundary. `Unverified` must remain visibly distinct from `Supported`.
+3. A release targeting a path marked **Unsupported** must fail validation before artifact generation. A path marked **Unverified** must not be silently promoted to supported; until a target-specific verification gate exists, publication must report that the path is not verified and block a production-ready claim.
+4. Keep authoring-time graph checks (missing callee, cycles, approval-gated callee) independent from target compatibility. Passing one check must not imply the other passed.
+5. Do not add a second agent registry, tool schema, execution loop, or semantic Blueprint edge to express target support. This is release capability metadata and validation, not a new agent-definition field.
+6. Any future status promotion requires a focused test of the generated release against the actual target runtime, plus documented version/configuration scope. A unit test of a connector or generated-source compilation alone is insufficient.
+
+This is a conservative evidence snapshot, not a claim that a target-specific capability registry or Studio status UI already exists.

@@ -1526,7 +1526,7 @@ This is in-process lifecycle hardening only. It does not add durable deployment 
 
 ### Agent Builder — Agent Blueprint composition — 2026-12-30
 
-**Status: keyboard-first editing, catalog drag-to-canvas, adaptive collision-aware layout, theme-aware visual grammar/accessibility, and relationship-contract discovery are merged. AB2.4 delegation identity and configuration clarity is the current increment.** See [Agent Blueprint Composition Contract](../UI/design-system/docs/agent-blueprint-composition-contract.md) and [Relationship Contract Discovery](../UI/design-system/docs/agent-blueprint-relationship-discovery.md).
+**Status: keyboard-first editing, catalog drag-to-canvas, adaptive collision-aware layout, theme-aware visual grammar/accessibility, and relationship-contract discovery are merged. AB2.4.2 searchable saved-agent selection and unavailable-reference handling is the current increment.** See [Agent Blueprint Composition Contract](../UI/design-system/docs/agent-blueprint-composition-contract.md) and [Relationship Contract Discovery](../UI/design-system/docs/agent-blueprint-relationship-discovery.md).
 
 - Existing Agent Blueprint blocks project supported fields from the canonical agent definition. Catalog drag-to-canvas is merged; pointer drops and explicit Add buttons share the existing add callbacks.
 - The adaptive-layout increment preserves positions for unchanged blocks across document mutations, remaps index-based tool/skill identities where possible, and finds a non-overlapping slot for newly introduced blocks. Manual positions remain presentation-only; layout history is invalidated when the underlying block set changes.
@@ -1538,7 +1538,9 @@ This is in-process lifecycle hardening only. It does not add durable deployment 
 - PR #1721 is merged, but its CI run was not green: the Studio Flutter test job and Java/Andalus build jobs failed; Studio analysis passed. Keep this verification gap visible until those failures are triaged.
 - **Merged foundation:** theme-aware capability-family grammar, textual/icon status and keyboard focus accessibility (PR #1725).
 - **Merged gate:** source-backed relationship contract discovery (PR #1726). The existing `type: agent` / `config.agent` sub-agent tool remains a canonical tool binding, not a generic canvas edge.
-- **Current increment:** AB2.4 gives saved-agent tool bindings a distinct Delegation identity in the Blueprint, exposes the configured callee reference without exposing arbitrary config, and marks a missing callee reference as Needs setup. It reuses the existing Basic/Pro picker and tool mutation path; it does not add a new schema, registry, runtime, or semantic edge.
+- **Merged increment:** AB2.4 distinguishes saved-agent tool bindings as Delegation in the Blueprint and exposes the configured callee reference without exposing arbitrary config (PR #1728).
+- **Current increment:** the Basic Agent Builder gains a searchable saved-agent picker for `type: agent`, excludes the agent being edited, searches name/ID/project, and preserves unavailable references and catalog-load failures without rewriting them. Selection writes only `config.agent`, retaining other connector config. The picker is supplied through an explicit host callback; hosts that do not wire discovery retain the manual advanced-config path.
+- This remains the existing canonical tool contract; no new schema, registry, runtime, or semantic edge is introduced.
 - Runtime support is target-dependent. The Blueprint must not imply that a configured delegation is runnable on Andalus; the adapter integration remains blocked/unverified in the source architecture contract.
 - Keep semantic edges disabled until canonical schema, runtime interpretation, validation, ownership and round-trip evidence satisfy the admission gate.
 ### WPF-004H3F7 — digest-verified native FFM library staging — 2026-12-30
@@ -1605,13 +1607,30 @@ This is in-process lifecycle hardening only. It does not add durable deployment 
 **Next gates:** execute and pass the two-build comparison for both architectures; pin immutable toolchain inputs; add SBOM generation/validation and signed provenance; test the supported libc/architecture matrix; separately verify actual FFM loading and syscall behavior before any production distribution.
 
 
+### Integration runtime inspection contract — 2026-12-30
+
+**Status: engine-neutral inspection result and Camel Core process-local implementation authored; durable reconciliation and REST status operations remain open.**
+
+- Added explicit inspection outcomes: `PRESENT`, `NOT_FOUND`, and `UNSUPPORTED`. The default SPI implementation is `UNSUPPORTED`; an empty legacy status lookup is not treated as proof of absence.
+- Camel Core advertises `lifecycle:inspect` and reports active/stopped deployment entries from its own process-local registry.
+- A newly created Camel Core runtime reports identifiers from an earlier runtime instance as `NOT_FOUND`. It does not restore routes, reattach deployments, or automatically resolve durable `UNKNOWN` records.
+- This result is authoritative only within the selected Camel Core runtime instance. It does not prove remote runtime termination, establish tenant authorization, or provide cross-replica coordination.
+- Next gate: build a provider-aware reconciliation service that verifies provider/runtime identity and only resolves durable state when the provider can make an authoritative observation. Unsupported or ambiguous results must remain `UNKNOWN`. Keep tenant-scoped status/undeploy REST endpoints gated on that work.
+## AB2.5 — Agent Delegation release-target compatibility
+
+**Current increment: compatibility contract and evidence baseline.** The saved-agent tool remains one canonical `type: agent` / `config.agent` binding. Studio must distinguish runtime support from authoring completeness and must not infer support from a configured callee or catalog entry.
+
+The current evidence is intentionally asymmetric: Standalone's embedded runtime has a focused parent-to-child release test; Gamelan worker support remains unverified against a live server; the in-memory Service path has no agent tool loop; the Andalus adapter remains blocked by its execution bridge and trusted run-context integration. See [Agent-as-Tool architecture](architecture/AGENT-AS-TOOL.md) for the status vocabulary, evidence matrix and promotion gate.
+
+AB2.5 does not yet add a compatibility registry or change runtime behavior. The next implementation step is to derive Studio/Publisher diagnostics from explicit target/runtime capability metadata, block unsupported paths, and keep unverified paths from being represented as production-ready. Promotion to Supported requires target-specific generated-release execution evidence.
+
 ## Linux FFM native artifact qualification — 2026-12-30
 
-- [x] Build the bounded C shim on native Linux x86_64 and aarch64 runners with ELF, export, linker, relocation, and checksum checks (PR #1718).
-- [x] Run two clean builds per architecture and compare the resulting shared objects byte-for-byte; both architectures passed (PR #1723, workflow run 52773555579).
-- [x] Record the verified shared-object digests: x86_64 `3226ed5fe871818bf3d221f6b2627b1225b53869029b4d576b23e8f008239114`; aarch64 `7069bb8029de14c2c4f1bfa58010715372b3e4fb7bc0a29093fd229c80b24f5b`.
-- [ ] Verify signed GitHub/Sigstore provenance from a trusted push to main; the attestation job is now defined but has not yet completed successfully.
+- [x] Build the bounded C shim on native Linux x86_64 and aarch64 runners with ELF, export, linker, relocation and checksum checks (PR #1718).
+- [x] Run two clean builds per architecture and compare shared objects byte-for-byte; both architectures passed (PR #1723, workflow run 52773555579).
+- [x] Record verified library digests: x86_64 `3226ed5fe871818bf3d221f6b2627b1225b53869029b4d576b23e8f008239114`; aarch64 `7069bb8029de14c2c4f1bfa58010715372b3e4fb7bc0a29093fd229c80b24f5b`.
+- [ ] Verify signed GitHub/Sigstore provenance from a trusted push to main; the attestation job is defined but has not yet completed successfully.
 - [ ] Generate and validate SPDX or CycloneDX SBOMs for each native artifact and its build/runtime dependencies.
-- [ ] Pin compiler, linker, libc, build image and relevant build actions to immutable identifiers; current hosted-runner labels and system packages remain mutable.
-- [ ] Establish independently administered builders and verify provenance/SBOMs and runtime trusted digests before production distribution.
+- [ ] Pin compiler, linker, libc, build image and relevant build actions to immutable identifiers; hosted-runner labels and system packages remain mutable.
+- [ ] Establish independently administered builders and verify provenance, SBOMs and runtime trusted digests before production distribution.
 - Provider execution remains disabled. Native compile/repeatability success does not prove FFM runtime behavior, syscall correctness, process isolation, resource enforcement, or production readiness.
