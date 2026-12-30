@@ -362,44 +362,6 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
             ],
           ),
         ),
-        PopupMenuButton<String>(
-          tooltip: 'Navigate zones',
-          icon: const Icon(Icons.explore_outlined),
-          onSelected: (value) {
-            if (value == 'overview') {
-              _fitOverview();
-            } else {
-              for (final zone in AgentBlueprintZone.values) {
-                if (zone.name == value) {
-                  _focusZone(zone);
-                  break;
-                }
-              }
-            }
-          },
-          itemBuilder: (context) => [
-            const PopupMenuItem(
-              value: 'overview',
-              child: ListTile(
-                dense: true,
-                leading: Icon(Icons.fit_screen),
-                title: Text('Fit entire blueprint'),
-              ),
-            ),
-            const PopupMenuDivider(),
-            for (final zone in AgentBlueprintZone.values)
-              if (_zoneCount(zone) > 0)
-                PopupMenuItem(
-                  value: zone.name,
-                  child: ListTile(
-                    dense: true,
-                    leading: Icon(_zoneIcon(zone)),
-                    title: Text(zone.label),
-                    trailing: Text('${_zoneCount(zone)}'),
-                  ),
-                ),
-          ],
-        ),
         IconButton(
           tooltip: 'Find block',
           onPressed: _showNodeNavigator,
@@ -425,7 +387,17 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
         PopupMenuButton<String>(
           tooltip: 'Canvas options',
           onSelected: (value) {
-            if (value == 'reset-layout') {
+            if (value == 'overview') {
+              _fitOverview();
+            } else if (value.startsWith('zone:')) {
+              final zoneName = value.substring('zone:'.length);
+              for (final zone in AgentBlueprintZone.values) {
+                if (zone.name == zoneName) {
+                  _focusZone(zone);
+                  break;
+                }
+              }
+            } else if (value == 'reset-layout') {
               _recordLayoutUndo();
               setState(() {
                 _positions.clear();
@@ -456,6 +428,26 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
                 trailing: Text('Ctrl/⌘ ⇧ Z'),
               ),
             ),
+            const PopupMenuDivider(),
+            const PopupMenuItem(
+              value: 'overview',
+              child: ListTile(
+                dense: true,
+                leading: Icon(Icons.fit_screen),
+                title: Text('Fit entire blueprint'),
+              ),
+            ),
+            for (final zone in AgentBlueprintZone.values)
+              if (_zoneCount(zone) > 0)
+                PopupMenuItem(
+                  value: 'zone:${zone.name}',
+                  child: ListTile(
+                    dense: true,
+                    leading: Icon(_zoneIcon(zone)),
+                    title: Text(zone.label),
+                    trailing: Text('${_zoneCount(zone)}'),
+                  ),
+                ),
             const PopupMenuDivider(),
             PopupMenuItem(
               value: 'reset-layout',
@@ -706,13 +698,12 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
       if (!mounted) return;
       final viewport = _canvasViewportKey.currentContext?.findRenderObject();
       if (viewport is! RenderBox || !viewport.hasSize) return;
-      final currentScale = _viewportController.value.getMaxScaleOnAxis();
       final widthScale = viewport.size.width / rect.width;
       final heightScale = viewport.size.height / rect.height;
       final targetScale = (widthScale < heightScale ? widthScale : heightScale)
           .clamp(.35, 1.8)
           .toDouble();
-      final scale = targetScale > currentScale ? targetScale : currentScale;
+      final scale = targetScale;
       final center = rect.center;
       final translation = Offset(
         viewport.size.width / 2 - center.dx * scale,
