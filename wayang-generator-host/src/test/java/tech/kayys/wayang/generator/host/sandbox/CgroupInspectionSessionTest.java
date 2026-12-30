@@ -8,7 +8,14 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -116,6 +123,65 @@ class CgroupInspectionSessionTest {
         session.close();
         session.close();
         assertThrows(IOException.class, () -> session.readControl("cpu.max"));
+    }
+
+    @Test
+    void rejectsEmptyAndOversizedControlValues() throws Exception {
+        Path cgroup = Files.createDirectory(temporaryDirectory.resolve("cgroup"));
+        Files.writeString(cgroup.resolve("cpu.max"), "x".repeat(4_097), StandardCharsets.US_ASCII);
+        Files.writeString(cgroup.resolve("memory.max"), "", StandardCharsets.US_ASCII);
+        Files.writeString(cgroup.resolve("pids.max"), "128\n", StandardCharsets.US_ASCII);
+
+        try (CgroupInspectionSession session =
+                     CgroupInspectionSession.open(nativeLibrary, cgroup, mountIdFor(cgroup))) {
+            assertThrows(IOException.class, () -> session.readControl("cpu.max"));
+            assertThrows(IOException.class, () -> session.readControl("memory.max"));
+        }
+    }
+
+    @Test
+    void serializesCloseAgainstConcurrentReadsAndRejectsReadsAfterClose() throws Exception {
+        Path cgroup = Files.createDirectory(temporaryDirectory.resolve("cgroup"));
+        writeControls(cgroup, "100000 100000\n", "536870912\n", "128\n");
+        CgroupInspectionSession session =
+                CgroupInspectionSession.open(nativeLibrary, cgroup, mountIdFor(cgroup));
+
+        int workers = 6;
+        CountDownLatch ready = new CountDownLatch(workers);
+        CountDownLatch start = new CountDownLatch(1);
+        ExecutorService executor = Executors.newFixedThreadPool(workers);
+        List<Future<Integer>> reads = new ArrayList<>();
+        try {
+            for (int worker = 0; worker < workers; worker++) {
+                reads.add(executor.submit(() -> {
+                    ready.countDown();
+                    assertTrue(start.await(5, TimeUnit.SECONDS));
+                    int successfulReads = 0;
+                    for (int attempt = 0; attempt < 100; attempt++) {
+                        try {
+                            assertEquals("100000 100000\n", session.readControl("cpu.max"));
+                            successfulReads++;
+                        } catch (IOException closed) {
+                            assertTrue(closed.getMessage().contains("closed"));
+                            return successfulReads;
+                        }
+                    }
+                    return successfulReads;
+                }));
+            }
+
+            assertTrue(ready.await(5, TimeUnit.SECONDS), "Reader threads did not become ready");
+            start.countDown();
+            session.close();
+            for (Future<Integer> read : reads) {
+                assertTrue(read.get(10, TimeUnit.SECONDS) >= 0);
+            }
+            assertThrows(IOException.class, () -> session.readControl("cpu.max"));
+        } finally {
+            session.close();
+            executor.shutdownNow();
+            assertTrue(executor.awaitTermination(5, TimeUnit.SECONDS));
+        }
     }
 
     private static void writeControls(Path directory, String cpu, String memory, String pids) throws IOException {

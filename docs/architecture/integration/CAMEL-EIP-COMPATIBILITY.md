@@ -79,9 +79,8 @@ Review these implementation and test locations together when updating this inven
 
 This inventory is documentation of the reviewed subset, not a substitute for executable conformance tests. Maven/CI results must be reported separately and must not be inferred from the presence of test source files.
 
-
 ## Initial executable conformance slice
 
-`LegacyCamelRoutingConformanceTest` runs the legacy `EipLoader` router and the Camel schema-v3 CBR adapter against the same cases in one test: matching String header, non-matching String, non-String value, and missing header. It compares branch selection and then verifies the Camel messages arrive at the corresponding target endpoints.
+`LegacyCamelRoutingConformanceTest` runs the legacy `EipLoader` router and the Camel schema-v3 CBR adapter against the same cases: matching String header, non-matching String, non-String value, and missing routing header. It compares branch selection and verifies that both paths preserve the original body and supplied headers, including a correlation header; the Camel assertions also verify that the missing routing header remains absent.
 
-This is intentionally a narrow overlap test. The legacy expression uses the exact same header spelling as the IR condition; it does not claim parity for case-insensitive header-name lookup, arbitrary legacy expressions, nested choice pipelines, branch fan-out, or delivery guarantees. The Camel module therefore has a test-scope dependency on `wayang-integration`; production dependencies and runtime ownership remain unchanged. The test source is authored, but its Maven execution and CI result must be checked before treating it as passing.
+This is intentionally a narrow overlap test. The legacy expression uses the exact same header spelling as the IR condition; it does not claim parity for case-insensitive header-name lookup, arbitrary legacy expressions, nested choice pipelines, branch fan-out, or delivery guarantees. The Camel module therefore has a test-scope dependency on `wayang-integration`; production dependencies and runtime ownership remain unchanged. Test execution and CI results must be checked before treating this slice as passing.
