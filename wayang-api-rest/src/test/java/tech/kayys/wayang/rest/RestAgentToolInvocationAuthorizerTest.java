@@ -92,7 +92,7 @@ class RestAgentToolInvocationAuthorizerTest {
     void requiresHostVerifierToAcceptAndConsumeApprovalReceiptBeforePolicy() {
         var fixture = fixture(List.of("gmail.readonly"));
         var approved = new AgentToolInvocationAuthorizer.Request("tenant-a", "project-a", "mail-agent", "search_mail",
-                "gmail", "messages.search", "1", "project.mail", Map.of("query", "hello"), true, "operator-a", "receipt-123");
+                "gmail", "messages.search", "1", "project.mail", Map.of("query", "hello"), true, "operator-a", "receipt-123", "run-123");
         var verifierCalled = new java.util.concurrent.atomic.AtomicBoolean();
         var authorizer = new RestAgentToolInvocationAuthorizer(
                 List.of(descriptor(ToolOperationDescriptor.Access.READ, Set.of("gmail.readonly"))),
