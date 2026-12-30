@@ -254,12 +254,13 @@ public final class JdbcIntegrationDeploymentStore implements IntegrationDeployme
         statement.setString(6, record.definitionDigest());
         statement.setString(7, record.canonicalDefinitionJson());
         statement.setString(8, record.runtimeProviderId());
-        statement.setString(9, record.runtimeDeploymentId());
-        statement.setString(10, record.state().name());
-        statement.setLong(11, record.revision());
-        statement.setLong(12, record.createdAt().toEpochMilli());
-        statement.setLong(13, record.updatedAt().toEpochMilli());
-        statement.setString(14, record.failureReason());
+        statement.setString(9, record.runtimeInstanceId());
+        statement.setString(10, record.runtimeDeploymentId());
+        statement.setString(11, record.state().name());
+        statement.setLong(12, record.revision());
+        statement.setLong(13, record.createdAt().toEpochMilli());
+        statement.setLong(14, record.updatedAt().toEpochMilli());
+        statement.setString(15, record.failureReason());
     }
 
     private static IntegrationDeploymentRecord record(ResultSet result) throws SQLException {
