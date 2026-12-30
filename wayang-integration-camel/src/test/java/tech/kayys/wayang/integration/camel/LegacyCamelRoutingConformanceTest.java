@@ -147,6 +147,8 @@ class LegacyCamelRoutingConformanceTest {
             expected.headers().forEach((name, value) -> assertEquals(value,
                     actual.getMessage().getHeader(name),
                     "Camel route must preserve header '" + name + "' for " + expected.name()));
+            assertEquals(expected.headers().get("tier"), actual.getMessage().getHeader("tier"),
+                    "Camel route must not introduce a missing routing header");
         }
     }
 
