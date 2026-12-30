@@ -14,6 +14,7 @@ class ReleasePlan {
     required this.notes,
     required this.bundleSha256,
     this.dependencyGraph = const {},
+    this.agentDelegation = const {},
   });
 
   final String target;
@@ -31,6 +32,23 @@ class ReleasePlan {
 
   /// Auditable, schema-versioned project graph returned by the publisher.
   final Map<String, dynamic> dependencyGraph;
+
+  /// Publisher-derived compatibility assessment for agent-to-agent calls.
+  /// Empty when the released bundle contains no delegation calls.
+  final Map<String, dynamic> agentDelegation;
+
+  String get delegationStatus =>
+      (agentDelegation['status'] ?? '').toString().toUpperCase();
+  String get delegationTarget =>
+      (agentDelegation['target'] ?? target).toString();
+  String? get delegationEngine {
+    final value = agentDelegation['engine'];
+    return value is String && value.trim().isNotEmpty ? value : null;
+  }
+  String get delegationRuntimePath =>
+      (agentDelegation['runtimePath'] ?? '').toString();
+  String get delegationReason => (agentDelegation['reason'] ?? '').toString();
+  String get delegationEvidence => (agentDelegation['evidence'] ?? '').toString();
 
   List<dynamic> get definitionReferences =>
       dependencyGraph['references'] is List
@@ -65,6 +83,9 @@ class ReleasePlan {
         bundleSha256: '${j['bundleSha256'] ?? ''}',
         dependencyGraph: j['dependencyGraph'] is Map
             ? Map<String, dynamic>.from(j['dependencyGraph'] as Map)
+            : const {},
+        agentDelegation: j['agentDelegation'] is Map
+            ? Map<String, dynamic>.from(j['agentDelegation'] as Map)
             : const {},
       );
 
