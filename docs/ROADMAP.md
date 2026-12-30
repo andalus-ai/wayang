@@ -1679,3 +1679,15 @@ The assessment is emitted only for bundles containing agent-to-agent calls. Stud
 - [ ] Verify both binary and SBOM attestations against the expected repository, workflow identity, main ref and subject digests using the consumer-side verification procedure.
 - [ ] Add complete source/build dependency inventory, immutable compiler/linker/libc/runner inputs, and independent builder verification.
 - Provider execution remains disabled. Provenance and SBOMs describe artifact origin/inventory; they do not prove runtime FFM correctness or process isolation.
+
+
+### HTTP transport connection-time policy revalidation — 2026-12-30
+
+**Status: implementation and focused regression tests authored; CI/Maven verification pending. HTTP producer remains disabled.**
+
+- `PinnedSocketConnector` now requires an `EgressPolicyProvider`; there is no public policy-free constructor or connect path.
+- Re-reads the current tenant-scoped policy before every numeric address attempt and again after TCP/TLS establishment before returning a `PinnedConnection`.
+- Fails closed for missing/failed policy lookup, tenant or policy identity mismatch, or revoked hostname/scheme/port. A policy denial aborts the operation rather than falling through to another address.
+- Added regression coverage for policy revocation before socket creation, between failed-address failover attempts, and during connect (the new socket must be closed). Existing DNS pinning and in-flight expiry tests remain.
+- This is connection-time revocation, not continuous revocation of a socket already returned to its caller. Active-connection lifetime/revocation semantics remain open; do not claim that an already-active socket is forcibly terminated by a policy update.
+- No Camel HTTP producer, redirect support, credential handling, connection pooling, or automatic retries were enabled.
