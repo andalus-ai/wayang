@@ -65,7 +65,7 @@ public final class CamelCoreIntegrationRuntime implements IntegrationRuntime {
         String camelVersion = CamelContext.class.getPackage().getImplementationVersion();
         this.descriptor = new RuntimeDescriptor(runtimeId, ENGINE_ID,
                 camelVersion == null ? "4.22.3" : camelVersion,
-                Set.of("endpoint:direct", "pattern:wayang.send", "pattern:wayang.content-based-router", "lifecycle:deploy", "lifecycle:undeploy"));
+                Set.of("endpoint:direct", "pattern:wayang.send", "pattern:wayang.content-based-router", "lifecycle:deploy", "lifecycle:undeploy", "lifecycle:inspect"));
     }
 
     @Override
