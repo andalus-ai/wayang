@@ -337,3 +337,11 @@ Preserve the audited boundaries:
 - Preserve nullable runtime instance IDs on historical rows. Never infer or backfill ownership from provider ID, logical runtime ID, timestamps, or a missing deployment in a different runtime instance.
 - Provider reconciliation must match the exact provider, persisted runtime instance, and runtime deployment ID. Unsupported, mismatched, ambiguous, or legacy-unbound records remain UNKNOWN; never auto-redeploy to resolve uncertainty.
 - Follow [ADR: Durable Integration Deployment Registry](../decisions/ADR-DURABLE-INTEGRATION-DEPLOYMENT-REGISTRY.md) before changing this lifecycle or exposing status/undeploy APIs.
+
+### Native artifact SBOM requirements
+
+- Generate an SPDX 2.3 JSON SBOM only after the verified native artifacts have been downloaded from the successful architecture rebuild/comparison jobs.
+- Inventory the exact native shared objects and accompanying build metadata; fail the job if the SPDX document is malformed, the SPDX version is unexpected, or the expected shared-library file entries are absent.
+- Attest the SBOM itself separately from the binary subjects. Preserve the subject digest and provenance for both architecture-specific libraries.
+- Do not overstate a filesystem SBOM as a complete source dependency graph. Record compiler, linker, libc, runner-image and action versions separately until those inputs are immutably pinned and represented in provenance.
+- Do not enable provider execution based on build provenance or SBOM completion; those do not establish runtime isolation, syscall correctness, resource enforcement or sandbox lifecycle safety.

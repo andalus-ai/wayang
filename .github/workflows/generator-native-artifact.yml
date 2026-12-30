@@ -174,7 +174,28 @@ jobs:
         with:
           pattern: wayang-cgroup-ffm-linux-*
           path: artifacts
-      - name: Create signed build provenance attestations
+      - name: Generate SPDX SBOM for verified native artifacts
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56
+        with:
+          path: artifacts
+          format: spdx-json
+          output-file: wayang-native-artifacts.spdx.json
+          artifact-name: wayang-native-artifacts.spdx.json
+          upload-artifact: false
+          upload-release-assets: false
+      - name: Validate native artifact SBOM
+        run: |
+          set -euo pipefail
+          jq -e '
+            .spdxVersion == "SPDX-2.3"
+            and any(.files[]?; (.fileName | endswith("libwayang_cgroup_ffm.so")))
+          ' wayang-native-artifacts.spdx.json >/dev/null
+          sha256sum wayang-native-artifacts.spdx.json
+      - name: Create signed build provenance attestations for native libraries
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8
         with:
           subject-path: artifacts/**/libwayang_cgroup_ffm.so
+      - name: Attest the SPDX SBOM
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8
+        with:
+          subject-path: wayang-native-artifacts.spdx.json
