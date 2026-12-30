@@ -47,7 +47,7 @@ The first implementation should prefer a narrow, testable subset over exposing e
 ## Implementation gates
 
 1. [x] Add schema-versioned Kafka endpoint configuration in schema v4 while preserving schema v1-v3 canonical bytes and constructors.
-2. Add a runtime-owned cluster-policy/secret-resolution seam and deterministic policy tests.
+2. [x] Define the engine-neutral, tenant-context-aware Kafka policy resolver/request/result SPI and deterministic contract tests. Runtime provider wiring and secret material resolution remain open.
 3. Add Camel producer support with Camel Mock tests plus a broker-backed integration test.
 4. Add consumer support with explicit acknowledgement/offset-commit tests, bounded shutdown and broker-backed tests.
 5. Advertise the Kafka endpoint capability only after the above behavior and the full Maven reactor pass.
