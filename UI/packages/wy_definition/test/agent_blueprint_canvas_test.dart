@@ -346,4 +346,74 @@ void main() {
     ]);
   });
 
+  testWidgets('retains a surviving tool position when removal shifts its source index', (tester) async {
+    final initialDocument = <String, dynamic>{
+      'id': 'reindex-agent',
+      'name': 'Reindex agent',
+      'tools': [
+        {'name': 'First', 'type': 'http', 'description': 'First tool'},
+        {'name': 'Second', 'type': 'http', 'description': 'Second tool'},
+      ],
+    };
+    final controller = TextEditingController(text: jsonEncode(initialDocument));
+    addTearDown(controller.dispose);
+
+    await tester.view.setPhysicalSize(const Size(1400, 1000));
+    await tester.view.setDevicePixelRatio(1);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: SizedBox(
+          width: 1300,
+          height: 900,
+          child: AgentBlueprintCanvas(
+            controller: controller,
+            toolCatalog: Future.value(const []),
+            skillCatalog: Future.value(const []),
+            onAddTool: (_) {},
+            onRemoveTool: (index) {
+              final next = Map<String, dynamic>.from(initialDocument);
+              final tools = List<Map<String, dynamic>>.from(
+                initialDocument['tools'] as List,
+              );
+              tools.removeAt(index);
+              next['tools'] = tools;
+              controller.text = jsonEncode(next);
+            },
+            onUpdateTool: (_, __, ___, ____) {},
+            onUpdateToolConfig: (_, __) {},
+            onUpdateAgent: ({required name, required role, required tone, required language, required boundaries, required systemPrompt, required inputTemplate}) {},
+            onUpdateModel: (_) {},
+            onUpdateRuntime: ({required maxSteps, required timeoutSeconds}) {},
+            onUpdateGuardrails: ({required maxOutputChars, required redact, required blockedTerms}) {},
+            mcpServers: null,
+            onUpdateMcpConfig: (_, __) {},
+            onAddSkill: (_) {},
+            onRemoveSkill: (_) {},
+          ),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    final secondBlock = find.text('Second').last;
+    final zoomText = tester.widget<Text>(find.textContaining('%')).data!;
+    final zoomScale = int.parse(zoomText.replaceAll('%', '')) / 100;
+    await tester.drag(secondBlock, Offset(40 * zoomScale, 100 * zoomScale));
+    await tester.pumpAndSettle();
+    final positionAfterMove = tester.getTopLeft(find.text('Second').last);
+
+    await tester.tap(find.byKey(const ValueKey('blueprint-tool-catalog')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Remove First'));
+    await tester.pumpAndSettle();
+
+    expect(jsonDecode(controller.text)['tools'], [
+      {'name': 'Second', 'type': 'http', 'description': 'Second tool'},
+    ]);
+    expect(tester.getTopLeft(find.text('Second').last), positionAfterMove);
+  });
+
 }
