@@ -90,7 +90,7 @@ class DurableIntegrationDeploymentServiceTest {
         var store = new IntegrationDeploymentStore.InMemory();
         var service = new DurableIntegrationDeploymentService(store, PROVIDER);
         var artifact = artifact("tenant-a");
-        var runtime = new RecordingRuntime();
+        var runtime = new RecordingRuntime(false);
         runtime.result.completeExceptionally(new IllegalStateException("connection lost"));
 
         assertThrows(CompletionException.class,
@@ -119,8 +119,9 @@ class DurableIntegrationDeploymentServiceTest {
         private final CompletableFuture<DeploymentReceipt> result = new CompletableFuture<>();
         private int deployCalls;
 
-        private RecordingRuntime() {
-            result.complete(new DeploymentReceipt("runtime-deployment-1", "orders", "1",
+        private RecordingRuntime() { this(true); }
+        private RecordingRuntime(boolean succeeds) {
+            if (succeeds) result.complete(new DeploymentReceipt("runtime-deployment-1", "orders", "1",
                     DeploymentStatus.ACTIVE, ACCEPTED));
         }
 
