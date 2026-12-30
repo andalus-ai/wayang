@@ -44,13 +44,23 @@ class CamelRetryPolicyContractTest {
                     .toCompletableFuture().join();
             assertTrue(runtime.status(receipt.deploymentId()).isPresent());
             assertTrue(runtime.camelContext().getRoutes().size() == 1);
+
+            var delayedReceipt = runtime.deploy(artifact(definition("retry-bounded-backoff",
+                    new ErrorPolicy(new RetryPolicy(3, 100, 500, 2.0d, false), null, true))))
+                    .toCompletableFuture().join();
+            assertTrue(runtime.status(delayedReceipt.deploymentId()).isPresent());
+            assertTrue(runtime.camelContext().getRoutes().size() == 2);
         }
 
         List<PolicyCase> cases = List.of(
                 new PolicyCase("retry-attempt-limit",
                         new ErrorPolicy(new RetryPolicy(11, 0, 0, 1.0d, false), null, true)),
-                new PolicyCase("retry-backoff",
-                        new ErrorPolicy(new RetryPolicy(2, 100, 1_000, 2.0d, false), null, true)),
+                new PolicyCase("retry-delay-over-limit",
+                        new ErrorPolicy(new RetryPolicy(2, 100, 60_001, 2.0d, false), null, true)),
+                new PolicyCase("retry-delay-missing-initial",
+                        new ErrorPolicy(new RetryPolicy(2, 0, 100, 2.0d, false), null, true)),
+                new PolicyCase("retry-multiplier-over-limit",
+                        new ErrorPolicy(new RetryPolicy(2, 100, 500, 10.1d, false), null, true)),
                 new PolicyCase("retry-jitter",
                         new ErrorPolicy(new RetryPolicy(2, 0, 0, 1.0d, true), null, true)),
                 new PolicyCase("dead-letter",
