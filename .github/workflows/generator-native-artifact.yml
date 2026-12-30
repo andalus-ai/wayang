@@ -155,3 +155,26 @@ jobs:
             echo "${arch}: two clean builds are byte-identical"
             sha256sum "${binaries[0]}"
           done
+
+
+  attest-verified-native-artifacts:
+    name: attest verified native artifacts
+    needs: verify-independent-rebuilds
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - name: Download verified architecture artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: wayang-cgroup-ffm-linux-*
+          path: artifacts
+      - name: Create signed build provenance attestations
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8
+        with:
+          subject-path: artifacts/**/libwayang_cgroup_ffm.so

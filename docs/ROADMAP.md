@@ -1605,3 +1605,15 @@ This is in-process lifecycle hardening only. It does not add durable deployment 
 - The runtime loader's independently trusted expected digest remains mandatory. CI artifacts are not trusted runtime inputs. Provider execution remains disabled.
 
 **Next gates:** execute and pass the two-build comparison for both architectures; pin immutable toolchain inputs; add SBOM generation/validation and signed provenance; test the supported libc/architecture matrix; separately verify actual FFM loading and syscall behavior before any production distribution.
+
+
+## Linux FFM native artifact qualification — 2026-12-30
+
+- [x] Build the bounded C shim on native Linux x86_64 and aarch64 runners with ELF, export, linker, relocation and checksum checks (PR #1718).
+- [x] Run two clean builds per architecture and compare shared objects byte-for-byte; both architectures passed (PR #1723, workflow run 52773555579).
+- [x] Record verified library digests: x86_64 `3226ed5fe871818bf3d221f6b2627b1225b53869029b4d576b23e8f008239114`; aarch64 `7069bb8029de14c2c4f1bfa58010715372b3e4fb7bc0a29093fd229c80b24f5b`.
+- [ ] Verify signed GitHub/Sigstore provenance from a trusted push to main; the attestation job is defined but has not yet completed successfully.
+- [ ] Generate and validate SPDX or CycloneDX SBOMs for each native artifact and its build/runtime dependencies.
+- [ ] Pin compiler, linker, libc, build image and relevant build actions to immutable identifiers; hosted-runner labels and system packages remain mutable.
+- [ ] Establish independently administered builders and verify provenance, SBOMs and runtime trusted digests before production distribution.
+- Provider execution remains disabled. Native compile/repeatability success does not prove FFM runtime behavior, syscall correctness, process isolation, resource enforcement, or production readiness.
