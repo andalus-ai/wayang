@@ -128,6 +128,9 @@ public final class WorkerProcessExecutorManager implements AutoCloseable {
                         aggregate = new IOException("One or more workers did not acknowledge graceful drain");
                     }
                     aggregate.addSuppressed(new IOException(result.detail()));
+                    // Core has already attempted bounded cleanup. Retry the idempotent
+                    // session close in case that cleanup could not reap the process.
+                    closeAfterDrainFailure(executor, aggregate);
                 }
             } catch (InterruptedException failure) {
                 interrupted = true;
