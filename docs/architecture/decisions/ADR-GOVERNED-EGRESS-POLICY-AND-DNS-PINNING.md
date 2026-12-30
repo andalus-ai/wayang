@@ -49,3 +49,8 @@ The follow-up `wayang-integration-http-transport` module provides a pinned TCP/T
 - Connection pooling, retry, failover, cancellation, timeout, payload, header-injection and cleanup behavior are tested.
 
 **Current implementation status:** policy and resolver contracts, pinned socket/TLS foundation, and a narrow HTTP/1.1 codec are authored in `wayang-integration-http-transport`. The codec is single-exchange, uses a fixed request-header allowlist, enforces body/header limits, emits the complete Host authority including the pinned port, supports Content-Length/chunked responses without chunk extensions/trailers, denies redirects, and closes the connection on every exit path. Focused tests are authored but Maven execution and CI verification are pending. Blocking socket writes do not have a native write timeout; cancellation is by closing the socket. No Camel HTTP producer is enabled.
+
+
+## Address-registry maintenance
+
+The IPv6 public-unicast filter explicitly rejects the documentation prefix `3fff::/20` defined by [RFC 9637](https://www.rfc-editor.org/rfc/rfc9637) and recorded as not globally reachable in the [IANA IPv6 Special-Purpose Address Registry](https://www.iana.org/assignments/iana-ipv6-special-registry). Keep regression coverage on both sides of the `/20` boundary; do not broaden the rejection to the surrounding `3fff::/16` space. Review the IANA special-purpose registries when updating the address classifier. A hand-maintained classifier is a security boundary and must not be described as a complete substitute for deployment-level network egress controls.
