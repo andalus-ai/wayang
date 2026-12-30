@@ -180,6 +180,76 @@ void main() {
     expect(controller.text, original);
   });
 
+  testWidgets('large capability groups receive adaptive spacing without hiding blocks', (tester) async {
+    final tools = List.generate(
+      9,
+      (index) => {
+        'name': 'bulk-tool-$index',
+        'type': 'http',
+        'description': 'Capability number $index',
+      },
+    );
+    final skills = List.generate(8, (index) => 'bulk-skill-$index');
+    final controller = TextEditingController(
+      text: jsonEncode({
+        'id': 'crowded-agent',
+        'name': 'Crowded agent',
+        'model': 'provider/model',
+        'tools': tools,
+        'skills': skills,
+      }),
+    );
+    addTearDown(controller.dispose);
+    final original = controller.text;
+
+    await tester.view.setPhysicalSize(const Size(1600, 1200));
+    await tester.view.setDevicePixelRatio(1);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: SizedBox(
+          width: 1500,
+          height: 1100,
+          child: AgentBlueprintCanvas(
+            controller: controller,
+            toolCatalog: Future.value(const []),
+            skillCatalog: Future.value(const []),
+            onAddTool: (_) {},
+            onRemoveTool: (_) {},
+            onUpdateTool: (_, __, ___, ____) {},
+            onUpdateToolConfig: (_, __) {},
+            onUpdateAgent: ({required name, required role, required tone, required language, required boundaries, required systemPrompt, required inputTemplate}) {},
+            onUpdateModel: (_) {},
+            onUpdateRuntime: ({required maxSteps, required timeoutSeconds}) {},
+            onUpdateGuardrails: ({required maxOutputChars, required redact, required blockedTerms}) {},
+            mcpServers: null,
+            onUpdateMcpConfig: (_, __) {},
+            onAddSkill: (_) {},
+            onRemoveSkill: (_) {},
+          ),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    for (var index = 0; index < tools.length; index++) {
+      expect(find.text('bulk-tool-$index'), findsOneWidget);
+    }
+    for (var index = 0; index < skills.length; index++) {
+      expect(find.text('bulk-skill-$index'), findsOneWidget);
+    }
+
+    final firstTool = tester.getTopLeft(find.text('bulk-tool-0'));
+    final secondTool = tester.getTopLeft(find.text('bulk-tool-1'));
+    final firstSkill = tester.getTopLeft(find.text('bulk-skill-0'));
+    final secondSkill = tester.getTopLeft(find.text('bulk-skill-1'));
+    expect(secondTool.dy - firstTool.dy, greaterThanOrEqualTo(108));
+    expect(secondSkill.dy - firstSkill.dy, greaterThanOrEqualTo(108));
+    expect(controller.text, original);
+  });
+
   testWidgets('compact block density preserves block labels and canonical JSON', (tester) async {
     final controller = TextEditingController(
       text: jsonEncode({
