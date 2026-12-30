@@ -252,4 +252,5 @@ Before changing Studio mode composition, cross-mode capability reuse, or mode-co
 - The generated `SERVICE` target is not the server's `ReferenceRunEngine`; it uses the embedded release runtime and has a generated-release parent/child test.
 
 
+- For Gamelan delegation verification, distinguish the worker's scripted-model unit test from the generated-artifact/live-engine probe. The generated remote artifact must start against a Gamelan runtime with the gRPC server enabled, register the `wayang-agent` executor, execute the parent process, and return the child's deterministic result. Keep the publisher status `UNVERIFIED` until this probe passes against the supported Gamelan runtime/version. Do not infer success from artifact compilation or a plain process smoke test.
 - The Release Center must render the publisher-derived `agentDelegation` object returned by the release-plan API. Show status, target, optional engine, runtime path, reason and evidence; keep `UNVERIFIED` visibly distinct from `SUPPORTED`. If the field is absent, show no compatibility claim. Never infer release compatibility from Blueprint contents, tool catalog entries, or saved-agent references.

@@ -1690,6 +1690,13 @@ Verification: focused Flutter widget tests were added for Supported, Unverified 
 - Provider execution remains disabled. Provenance and SBOMs describe artifact origin/inventory; they do not prove runtime FFM correctness or process isolation.
 
 
+## AB2.8 — Real Gamelan delegation E2E probe
+
+Added a generated `GAMELAN/REMOTE` release fixture containing the real parent-to-child agent tool call, plus an exploratory CI probe that starts a Gamelan standalone runtime with its opt-in gRPC server, starts the generated Wayang worker, verifies the `wayang-agent` executor registration, triggers the `ask-1` process, and requires the child model result to appear in the completed run. The probe uses the existing deterministic fake OpenAI-compatible model; no external model credentials or network service are required.
+
+The Gamelan runtime reactor is now built with the standalone module's `remote-grpc` profile (`-f pom.xml -pl runtime/gamelan-runtime-standalone -am -Premote-grpc`). This is necessary because the default standalone artifact intentionally excludes the Quarkus gRPC server. The new probe is exploratory/non-required and does not alter the main CI gate.
+
+Status: harness added; CI has not yet executed this branch. **GAMELAN delegation remains UNVERIFIED** until the generated artifact passes the live runtime probe. The scripted worker unit test alone is not sufficient evidence. No production compatibility status is upgraded by this change.
 ### HTTP transport connection-time policy revalidation — 2026-12-30
 
 **Status: implementation and focused regression tests authored; CI/Maven verification pending. HTTP producer remains disabled.**
