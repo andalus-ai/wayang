@@ -14,11 +14,12 @@ public interface AgentToolInvocationAuthorizer {
 
     record Request(String tenantId, String projectId, String agentId, String toolName,
             String connectorType, String operationId, String operationVersion, String connectionRef,
-            Map<String, Object> arguments, boolean humanApproved, String actorId, String approvalReceipt) {
+            Map<String, Object> arguments, boolean humanApproved, String actorId, String approvalReceipt, String runId) {
         public Request {
             arguments = arguments == null ? Map.of() : java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(arguments));
             actorId = actorId == null || actorId.isBlank() ? null : actorId.trim();
             approvalReceipt = approvalReceipt == null || approvalReceipt.isBlank() ? null : approvalReceipt.trim();
+            runId = runId == null || runId.isBlank() ? null : runId.trim();
         }
 
         /** Source-compatible constructor for callers that have not yet established a trusted actor context. */
@@ -26,7 +27,7 @@ public interface AgentToolInvocationAuthorizer {
                 String operationId, String operationVersion, String connectionRef, Map<String, Object> arguments,
                 boolean humanApproved, String actorId) {
             this(tenantId, projectId, agentId, toolName, connectorType, operationId, operationVersion,
-                    connectionRef, arguments, humanApproved, actorId, null);
+                    connectionRef, arguments, humanApproved, actorId, null, null);
         }
 
         /** Source-compatible constructor for callers without actor or approval context. */
@@ -34,7 +35,15 @@ public interface AgentToolInvocationAuthorizer {
                 String operationId, String operationVersion, String connectionRef, Map<String, Object> arguments,
                 boolean humanApproved) {
             this(tenantId, projectId, agentId, toolName, connectorType, operationId, operationVersion,
-                    connectionRef, arguments, humanApproved, null, null);
+                    connectionRef, arguments, humanApproved, null, null, null);
+        }
+
+        /** Source-compatible constructor for callers with receipt but no run context. */
+        public Request(String tenantId, String projectId, String agentId, String toolName, String connectorType,
+                String operationId, String operationVersion, String connectionRef, Map<String, Object> arguments,
+                boolean humanApproved, String actorId, String approvalReceipt) {
+            this(tenantId, projectId, agentId, toolName, connectorType, operationId, operationVersion,
+                    connectionRef, arguments, humanApproved, actorId, approvalReceipt, null);
         }
     }
 
