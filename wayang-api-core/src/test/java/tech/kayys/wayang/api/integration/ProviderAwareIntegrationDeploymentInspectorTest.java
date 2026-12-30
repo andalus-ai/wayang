@@ -132,7 +132,7 @@ class ProviderAwareIntegrationDeploymentInspectorTest {
 
     private static IntegrationDeploymentRecord record(String provider, String instance, String runtimeId,
             IntegrationDeploymentState state) {
-        String json = "{\\"integrationId\\":\\"orders\\",\\"routes\\":[]}";
+        String json = "{\"integrationId\":\"orders\",\"routes\":[]}";
         return record(provider, instance, runtimeId, state, json, digest(json));
     }
 
