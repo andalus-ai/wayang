@@ -132,7 +132,105 @@
             }
           ]
         }
-      }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "componentId": {
+                "const": "kafka"
+              }
+            },
+            "required": [
+              "componentId"
+            ]
+          },
+          "then": {
+            "properties": {
+              "role": {
+                "enum": [
+                  "CONSUMER",
+                  "PRODUCER"
+                ]
+              },
+              "properties": {
+                "maxProperties": 0
+              },
+              "secretReferences": {
+                "maxProperties": 0
+              },
+              "httpConfiguration": {
+                "type": "null"
+              },
+              "kafkaConfiguration": {
+                "$ref": "#/$defs/kafkaEndpointConfiguration"
+              }
+            },
+            "required": [
+              "kafkaConfiguration"
+            ],
+            "allOf": [
+              {
+                "if": {
+                  "properties": {
+                    "role": {
+                      "const": "CONSUMER"
+                    }
+                  },
+                  "required": [
+                    "role"
+                  ]
+                },
+                "then": {
+                  "properties": {
+                    "kafkaConfiguration": {
+                      "properties": {
+                        "consumerGroup": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "offsetReset": {
+                          "enum": [
+                            "EARLIEST",
+                            "LATEST",
+                            "NONE"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "if": {
+                  "properties": {
+                    "role": {
+                      "const": "PRODUCER"
+                    }
+                  },
+                  "required": [
+                    "role"
+                  ]
+                },
+                "then": {
+                  "properties": {
+                    "kafkaConfiguration": {
+                      "properties": {
+                        "consumerGroup": {
+                          "type": "null"
+                        },
+                        "offsetReset": {
+                          "type": "null"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ]
     },
     "httpEndpointConfiguration": {
       "type": "object",
@@ -396,7 +494,17 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 249,
-          "pattern": "^[A-Za-z0-9._-]+$"
+          "pattern": "^[A-Za-z0-9._-]+$",
+          "allOf": [
+            {
+              "not": {
+                "enum": [
+                  ".",
+                  ".."
+                ]
+              }
+            }
+          ]
         },
         "consumerGroup": {
           "type": [
