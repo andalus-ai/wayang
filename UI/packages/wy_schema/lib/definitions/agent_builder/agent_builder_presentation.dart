@@ -1,5 +1,7 @@
 part of '../agent_builder.dart';
 
+mixin _AgentBuilderPresentation on _AgentBuilderState {
+
   Widget _runtimeLimits(Map<String, dynamic> doc) => ExpansionTile(
         key: const ValueKey('agent-runtime-limits'),
         tilePadding: const EdgeInsets.symmetric(horizontal: 2),
@@ -11,12 +13,12 @@ part of '../agent_builder.dart';
         children: [
           Row(children: [
             Expanded(
-                child: _field('maxSteps', doc['maxSteps'], 'Max steps (1-50)',
+                child: this._field('maxSteps', doc['maxSteps'], 'Max steps (1-50)',
                     (v) => _put(withInt(_doc ?? doc, 'maxSteps', v, 1, 50)),
                     number: true)),
             const SizedBox(width: 12),
             Expanded(
-                child: _field(
+                child: this._field(
                     'timeoutSeconds',
                     doc['timeoutSeconds'],
                     'Timeout seconds (1-3600)',
