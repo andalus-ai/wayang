@@ -66,7 +66,12 @@ public class IntegrationResource {
                     new DurableIntegrationDeploymentService(deploymentStore, runtimeProviderId);
             DeploymentReceipt receipt = deployments.deploy(principal, artifact, runtimes::runtime)
                     .toCompletableFuture().join();
-            return Response.status(Response.Status.CREATED).entity(receipt).build();
+            Response.Status responseStatus = switch (receipt.status()) {
+                case ACTIVE -> Response.Status.CREATED;
+                case DEPLOYING, UNKNOWN, STOPPING, STOPPED -> Response.Status.ACCEPTED;
+                case FAILED -> Response.Status.BAD_GATEWAY;
+            };
+            return Response.status(responseStatus).entity(receipt).build();
         } catch (IllegalArgumentException failure) {
             throw new ApiException(ApiException.Code.VALIDATION_FAILED, failure.getMessage());
         } catch (CompletionException failure) {
