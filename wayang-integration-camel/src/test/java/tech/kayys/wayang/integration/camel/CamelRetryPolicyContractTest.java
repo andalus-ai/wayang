@@ -23,30 +23,24 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * Documents the current fail-closed boundary for Integration IR error policies.
  *
- * <p>This slice supports only a bounded attempt count for explicitly classified
- * transient failures. Delay, jitter, dead-letter routing, and legacy EIP parity
- * remain outside the supported contract.</p>
+ * <p>The legacy EIP retry step has richer semantics, but the Camel adapter must
+ * not imply those semantics until its own retry and delivery contract is implemented.</p>
  */
 class CamelRetryPolicyContractTest {
 
     private static final String UNSUPPORTED_POLICY_MESSAGE =
-            "Only bounded transient retries without delay, jitter, or dead-letter routing are supported";
+            "Retry and dead-letter policies are not yet supported";
 
     private record PolicyCase(String integrationId, ErrorPolicy policy) {
     }
 
     @Test
-    void acceptsBoundedAttemptCountAndRejectsUnsupportedRetryFeatures() {
-        try (CamelCoreIntegrationRuntime runtime =
-                     new CamelCoreIntegrationRuntime(RuntimeConfiguration.empty())) {
-            var receipt = runtime.deploy(artifact(definition("retry-attempts",
-                    new ErrorPolicy(new RetryPolicy(3, 0, 0, 1.0d, false), null, true))))
-                    .toCompletableFuture().join();
-            assertTrue(runtime.status(receipt.deploymentId()).isPresent());
-            assertTrue(runtime.camelContext().getRoutes().size() == 1);
-        }
-
+    void rejectsEveryNonDefaultRetryAndDeadLetterPolicyBeforeInstallingRoutes() {
         List<PolicyCase> cases = List.of(
+                new PolicyCase("retry-attempts",
+                        new ErrorPolicy(new RetryPolicy(3, 0, 0, 1.0d, false), null, true)),
+                new PolicyCase("retry-attempt-limit",
+                        new ErrorPolicy(new RetryPolicy(11, 0, 0, 1.0d, false), null, true)),
                 new PolicyCase("retry-backoff",
                         new ErrorPolicy(new RetryPolicy(2, 100, 1_000, 2.0d, false), null, true)),
                 new PolicyCase("retry-jitter",
