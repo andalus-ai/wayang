@@ -765,6 +765,7 @@ class _DefinitionsScreenState extends ConsumerState<DefinitionsScreen> {
               : widget.kind == DefinitionKind.agent &&
                     _agentWorkspaceMode == AgentWorkspaceMode.visual
               ? AgentBlueprintCanvas(
+                  key: ValueKey('agent-blueprint-$_id'),
                   controller: _text,
                   toolCatalog: _blueprintToolCatalog ??= _loadBlueprintToolCatalog(),
                   skillCatalog: _blueprintSkillCatalog ??= _loadBlueprintSkillCatalog(),
