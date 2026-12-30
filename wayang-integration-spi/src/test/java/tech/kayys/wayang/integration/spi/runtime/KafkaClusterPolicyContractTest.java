@@ -3,6 +3,7 @@ package tech.kayys.wayang.integration.spi.runtime;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -41,6 +42,11 @@ class KafkaClusterPolicyContractTest {
         brokers.add("attacker.example:9092");
 
         assertEquals(2, policy.bootstrapServers().size());
+        assertTrue(policy.isScopedTo(consumerRequest()));
+        assertFalse(policy.isScopedTo(producerRequest()));
+        assertFalse(policy.isScopedTo(new KafkaClusterPolicyRequest("prod", "orders.created",
+                KafkaOperation.CONSUME, "orders-workers", 50, 30_000, 1_048_576)));
+
         assertThrows(UnsupportedOperationException.class,
                 () -> policy.bootstrapServers().add("other.internal:9093"));
         assertThrows(IllegalArgumentException.class, () -> policy(List.of("https://broker:9093")));
@@ -51,14 +57,14 @@ class KafkaClusterPolicyContractTest {
     void enforcesCredentialReferenceOnlyForSaslModes() {
         assertThrows(IllegalArgumentException.class, () -> new KafkaClusterPolicy(
                 "prod", "orders", KafkaOperation.PRODUCE, null, List.of("broker:9093"),
-                KafkaAuthentication.SASL_SCRAM_SHA_512, null, 4, 10_000, 1, 1024));
+                KafkaAuthentication.SASL_SCRAM_SHA_512, null, 4, 10_000, 1, 10, 30_000, 1024));
         assertThrows(IllegalArgumentException.class, () -> new KafkaClusterPolicy(
                 "prod", "orders", KafkaOperation.PRODUCE, null, List.of("broker:9093"),
                 KafkaAuthentication.TLS, "vault/path", 4, 10_000, 1, 1024));
         assertEquals(KafkaAuthentication.SASL_SCRAM_SHA_512, new KafkaClusterPolicy(
                 "prod", "orders", KafkaOperation.PRODUCE, null, List.of("broker:9093"),
                 KafkaAuthentication.SASL_SCRAM_SHA_512, "secret://kafka/prod",
-                4, 10_000, 1, 1024).authentication());
+                4, 10_000, 1, 10, 30_000, 1024).authentication());
     }
 
     @Test
@@ -87,6 +93,6 @@ class KafkaClusterPolicyContractTest {
     private static KafkaClusterPolicy policy(List<String> brokers) {
         return new KafkaClusterPolicy("prod", "orders.created", KafkaOperation.CONSUME,
                 "orders-workers", brokers, KafkaAuthentication.TLS, null,
-                4, 10_000, 1, 1_048_576);
+                4, 10_000, 1, 100, 30_000, 1_048_576);
     }
 }
