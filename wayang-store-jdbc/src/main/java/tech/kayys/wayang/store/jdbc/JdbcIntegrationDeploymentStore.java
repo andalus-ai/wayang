@@ -20,7 +20,7 @@ public final class JdbcIntegrationDeploymentStore implements IntegrationDeployme
 
     private static final String COLUMNS = """
             tenant_id, deployment_id, integration_id, integration_version, schema_version,
-            definition_digest, canonical_definition_json, runtime_provider_id, runtime_deployment_id,
+            definition_digest, canonical_definition_json, runtime_provider_id, runtime_instance_id, runtime_deployment_id,
             state, revision, created_ms, updated_ms, failure_reason
             """;
 
@@ -34,15 +34,15 @@ public final class JdbcIntegrationDeploymentStore implements IntegrationDeployme
     public Reservation reserve(IntegrationDeploymentRecord proposed) {
         java.util.Objects.requireNonNull(proposed, "proposed");
         if (proposed.state() != IntegrationDeploymentState.RESERVED || proposed.revision() != 1
-                || proposed.runtimeDeploymentId() != null || proposed.failureReason() != null) {
+                || proposed.runtimeInstanceId() != null || proposed.runtimeDeploymentId() != null || proposed.failureReason() != null) {
             throw new IllegalArgumentException("A new deployment must start RESERVED at revision 1 without runtime identity or failure");
         }
         String insert = """
                 INSERT INTO wayang_integration_deployment
                     (tenant_id, deployment_id, integration_id, integration_version, schema_version,
-                     definition_digest, canonical_definition_json, runtime_provider_id, runtime_deployment_id,
+                     definition_digest, canonical_definition_json, runtime_provider_id, runtime_instance_id, runtime_deployment_id,
                      state, revision, created_ms, updated_ms, failure_reason)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT (tenant_id, integration_id, integration_version) DO NOTHING
                 """;
         try (Connection connection = dataSource.getConnection()) {
@@ -137,6 +137,14 @@ public final class JdbcIntegrationDeploymentStore implements IntegrationDeployme
     @Override
     public IntegrationDeploymentRecord transition(String tenantId, String deploymentId, long expectedRevision,
             IntegrationDeploymentState nextState, String runtimeDeploymentId, String failureReason, Instant updatedAt) {
+        return transition(tenantId, deploymentId, expectedRevision, nextState, runtimeDeploymentId,
+                null, failureReason, updatedAt);
+    }
+
+    @Override
+    public IntegrationDeploymentRecord transition(String tenantId, String deploymentId, long expectedRevision,
+            IntegrationDeploymentState nextState, String runtimeDeploymentId, String runtimeInstanceId,
+            String failureReason, Instant updatedAt) {
         java.util.Objects.requireNonNull(nextState, "nextState");
         java.util.Objects.requireNonNull(updatedAt, "updatedAt");
         try (Connection connection = dataSource.getConnection()) {
@@ -156,6 +164,11 @@ public final class JdbcIntegrationDeploymentStore implements IntegrationDeployme
                             "Invalid deployment transition " + current.state() + " -> " + nextState);
                 }
                 String runtimeId = runtimeDeploymentId == null ? current.runtimeDeploymentId() : runtimeDeploymentId;
+                String instanceId = runtimeInstanceId == null ? current.runtimeInstanceId() : runtimeInstanceId;
+                if (current.runtimeInstanceId() != null && runtimeInstanceId != null
+                        && !current.runtimeInstanceId().equals(runtimeInstanceId)) {
+                    throw new IntegrationDeploymentConcurrencyException("Runtime instance ownership cannot be changed");
+                }
                 String failure = nextState == IntegrationDeploymentState.FAILED || nextState == IntegrationDeploymentState.UNKNOWN
                         ? (failureReason == null ? current.failureReason() : failureReason) : null;
                 if (nextState == IntegrationDeploymentState.FAILED && (failure == null || failure.isBlank())) {
@@ -164,22 +177,23 @@ public final class JdbcIntegrationDeploymentStore implements IntegrationDeployme
                 IntegrationDeploymentRecord updated = new IntegrationDeploymentRecord(
                         current.deploymentId(), current.tenantId(), current.integrationId(), current.integrationVersion(),
                         current.schemaVersion(), current.definitionDigest(), current.canonicalDefinitionJson(),
-                        current.runtimeProviderId(), runtimeId, nextState, current.revision() + 1,
+                        current.runtimeProviderId(), instanceId, runtimeId, nextState, current.revision() + 1,
                         current.createdAt(), updatedAt, failure);
                 String update = """
                         UPDATE wayang_integration_deployment
-                        SET runtime_deployment_id = ?, state = ?, revision = ?, updated_ms = ?, failure_reason = ?
+                        SET runtime_instance_id = ?, runtime_deployment_id = ?, state = ?, revision = ?, updated_ms = ?, failure_reason = ?
                         WHERE tenant_id = ? AND deployment_id = ? AND revision = ?
                         """;
                 try (PreparedStatement statement = connection.prepareStatement(update)) {
-                    statement.setString(1, updated.runtimeDeploymentId());
-                    statement.setString(2, updated.state().name());
-                    statement.setLong(3, updated.revision());
-                    statement.setLong(4, updated.updatedAt().toEpochMilli());
-                    statement.setString(5, updated.failureReason());
-                    statement.setString(6, tenantId);
-                    statement.setString(7, deploymentId);
-                    statement.setLong(8, expectedRevision);
+                    statement.setString(1, updated.runtimeInstanceId());
+                    statement.setString(2, updated.runtimeDeploymentId());
+                    statement.setString(3, updated.state().name());
+                    statement.setLong(4, updated.revision());
+                    statement.setLong(5, updated.updatedAt().toEpochMilli());
+                    statement.setString(6, updated.failureReason());
+                    statement.setString(7, tenantId);
+                    statement.setString(8, deploymentId);
+                    statement.setLong(9, expectedRevision);
                     if (statement.executeUpdate() != 1) {
                         throw new IntegrationDeploymentConcurrencyException("Deployment revision changed during transition");
                     }
@@ -253,7 +267,7 @@ public final class JdbcIntegrationDeploymentStore implements IntegrationDeployme
                 result.getString("integration_id"), result.getString("integration_version"),
                 result.getInt("schema_version"), result.getString("definition_digest").trim(),
                 result.getString("canonical_definition_json"), result.getString("runtime_provider_id"),
-                result.getString("runtime_deployment_id"),
+                result.getString("runtime_instance_id"), result.getString("runtime_deployment_id"),
                 IntegrationDeploymentState.valueOf(result.getString("state")), result.getLong("revision"),
                 Instant.ofEpochMilli(result.getLong("created_ms")), Instant.ofEpochMilli(result.getLong("updated_ms")),
                 result.getString("failure_reason"));
