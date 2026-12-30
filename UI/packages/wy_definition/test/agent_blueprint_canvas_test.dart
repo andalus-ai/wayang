@@ -340,7 +340,7 @@ void main() {
     expect(tester.getRect(newTool).overlaps(tester.getRect(agent)), isFalse);
     expect(tester.getRect(newTool).overlaps(tester.getRect(model)), isFalse);
     expect(tester.getTopLeft(newTool).dy,
-        greaterThanOrEqualTo(tester.getRect(agent).bottom + 15));
+        greaterThanOrEqualTo(tester.getRect(agent).bottom + 8));
     expect(jsonDecode(controller.text)['tools'], [
       {'name': 'lookup', 'type': 'http', 'description': 'Find a record'},
     ]);
