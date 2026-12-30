@@ -250,3 +250,6 @@ Before changing Studio mode composition, cross-mode capability reuse, or mode-co
 - For published releases, consume `agentDelegation` from `wayang/release-manifest.json`; do not infer runtime support from the agent tool catalog or `config.agent`.
 - Render `SUPPORTED`, `UNVERIFIED` and `UNSUPPORTED` distinctly with the supplied target, engine, reason and evidence. Never upgrade `UNVERIFIED` to a production-ready claim.
 - The generated `SERVICE` target is not the server's `ReferenceRunEngine`; it uses the embedded release runtime and has a generated-release parent/child test.
+
+
+- For Gamelan delegation verification, distinguish the worker's scripted-model unit test from the generated-artifact/live-engine probe. The generated remote artifact must start against a Gamelan runtime with the gRPC server enabled, register the `wayang-agent` executor, execute the parent process, and return the child's deterministic result. Keep the publisher status `UNVERIFIED` until this probe passes against the supported Gamelan runtime/version. Do not infer success from artifact compilation or a plain process smoke test.
