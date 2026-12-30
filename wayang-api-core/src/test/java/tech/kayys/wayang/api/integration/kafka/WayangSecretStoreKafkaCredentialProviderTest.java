@@ -1,8 +1,8 @@
 package tech.kayys.wayang.api.integration.kafka;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -85,6 +85,8 @@ class WayangSecretStoreKafkaCredentialProviderTest {
     @Test
     void requiresAnAuthenticatedPrincipalForTenantContext() {
         assertThrows(NullPointerException.class, () -> new PrincipalTenantContext(null));
+        assertEquals("tenant-a", new PrincipalTenantContext(
+                new Principal("tenant-a", "operator", Set.of(Role.OPERATOR))).tenantId());
         assertFalse(provider.providerId().isBlank());
     }
 }
