@@ -146,7 +146,7 @@ class CgroupInspectionSessionTest {
     @Test
     void serializesCloseAgainstConcurrentReadsAndRejectsReadsAfterClose() throws Exception {
         Path cgroup = Files.createDirectory(temporaryDirectory.resolve("cgroup"));
-        writeControls(cgroup, "100000 100000\\n", "536870912\\n", "128\\n");
+        writeControls(cgroup, "100000 100000\n", "536870912\n", "128\n");
         CgroupInspectionSession session =
                 CgroupInspectionSession.open(nativeLibrary, nativeLibrarySha256(), cgroup, mountIdFor(cgroup));
 
@@ -164,7 +164,7 @@ class CgroupInspectionSessionTest {
                     int successfulReads = 0;
                     for (int attempt = 0; attempt < 10_000; attempt++) {
                         try {
-                            assertEquals("100000 100000\\n", session.readControl("cpu.max"));
+                            assertEquals("100000 100000\n", session.readControl("cpu.max"));
                             successfulReads++;
                             if (successfulReads == 1) {
                                 firstSuccessfulReads.countDown();
