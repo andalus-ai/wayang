@@ -282,15 +282,25 @@ final class CamelRouteCompiler {
                 new CompiledChoice(branches, defaultTargetUri), route.errorPolicy().retryPolicy());
     }
 
+    private static final long MAX_RETRY_DELAY_MILLIS = 60_000L;
+    private static final double MAX_RETRY_MULTIPLIER = 10.0d;
+
     private void validateErrorPolicy(ErrorPolicy errorPolicy) {
         RetryPolicy retry = errorPolicy.retryPolicy();
+        boolean delayDisabled = retry.initialDelayMillis() == 0 && retry.maxDelayMillis() == 0;
+        boolean delayEnabled = retry.initialDelayMillis() > 0
+                && retry.maxDelayMillis() >= retry.initialDelayMillis()
+                && retry.maxDelayMillis() <= MAX_RETRY_DELAY_MILLIS
+                && retry.multiplier() <= MAX_RETRY_MULTIPLIER;
+        boolean delayValid = delayDisabled || (retry.maxAttempts() > 1 && delayEnabled);
         if (retry.maxAttempts() > MAX_RETRY_ATTEMPTS
                 || errorPolicy.deadLetterEndpointId() != null || !errorPolicy.stopOnPermanentFailure()
-                || retry.initialDelayMillis() != 0 || retry.maxDelayMillis() != 0
-                || retry.multiplier() != 1.0d || retry.useJitter()) {
+                || !delayValid || retry.useJitter()) {
             throw new IllegalArgumentException(
                     "Only transient retries up to " + MAX_RETRY_ATTEMPTS
-                            + " total attempts, without delay, jitter, or dead-letter routing, are supported");
+                            + " total attempts, with optional bounded exponential delay up to "
+                            + MAX_RETRY_DELAY_MILLIS + "ms and multiplier up to "
+                            + MAX_RETRY_MULTIPLIER + ", without jitter or dead-letter routing, are supported");
         }
     }
 
