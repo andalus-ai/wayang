@@ -16,6 +16,24 @@ import tech.kayys.wayang.api.definition.StoredDefinition;
 class AgentDefinitionRevisionResolverTest {
 
     @Test
+    void portableRuntimeRevisionPreservesTheExactHostCoordinate() {
+        DefinitionStore.InMemory store = new DefinitionStore.InMemory();
+        StoredDefinition published = publish(store, "tenant-a", "assistant", "A");
+        AgentDefinitionRevisionResolver resolver = new AgentDefinitionRevisionResolver(store);
+        var reference = resolver.capture(published);
+
+        var runtimeRevision = AgentDefinitionRevisionResolver.toRuntimeRevision(reference);
+
+        assertEquals("wayang", runtimeRevision.hostNamespace());
+        assertEquals("tenant-a", runtimeRevision.tenantId());
+        assertEquals("AGENT", runtimeRevision.definitionKind());
+        assertEquals("assistant", runtimeRevision.definitionId());
+        assertEquals(reference.publishedVersion(), runtimeRevision.publishedVersion());
+        assertEquals(reference.documentSha256(), runtimeRevision.documentSha256());
+        assertEquals(reference.mapperCompatibilityVersion(), runtimeRevision.mapperCompatibilityVersion());
+    }
+
+    @Test
     void recoveryResolvesCapturedVersionAfterNewerVersionIsPublished() {
         DefinitionStore.InMemory store = new DefinitionStore.InMemory();
         StoredDefinition revisionA = publish(store, "tenant-a", "assistant", "A");

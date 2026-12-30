@@ -44,3 +44,12 @@ The resolver tests cover:
 - Canonical digests do not depend on object-key insertion order.
 
 These tests are committed but require CI execution. They do not prove authorization/revocation integration, snapshot persistence, provider/tool pinning, or ReAct continuation.
+
+
+## Portable Andalus handoff update (2026-12-30)
+
+The adapter now exposes `ResolvedAgentDefinition.runtimeRevision()`, converting the Wayang-owned `RevisionReference` into Andalus Runtime SPI's `AgentDefinitionRevision`. This value preserves the exact host namespace, tenant, AGENT kind, logical definition ID, published version, canonical digest and mapper compatibility version. The Wayang adapter declares `andalus-runtime-spi` directly rather than depending on Wayang-specific types in Andalus Runtime.
+
+Andalus Runtime now has an additive `AgentExecutionService.create(..., caller, revision)` handoff and validates tenant + logical agent identity. At a pause safe point it persists the portable coordinate in lifecycle checkpoint metadata.
+
+**Integration status remains partial:** the Wayang generic `AndalusAgentInvoker` still uses the generic workflow `ExecutionService` and does not yet pass this revision to the Runtime execution service. Andalus REST `RuntimeAgentClient` also still uses its legacy resolver result. The coordinate is not yet assembled into the schema-3 `AgentContinuationSnapshot`, and no resume path is enabled. Keep these gaps explicit; conversion availability is not equivalent to end-to-end recovery.
