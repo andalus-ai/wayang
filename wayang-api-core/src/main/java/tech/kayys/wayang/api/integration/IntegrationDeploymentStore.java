@@ -156,6 +156,11 @@ public interface IntegrationDeploymentStore {
             }
             String runtimeId = runtimeDeploymentId == null ? current.runtimeDeploymentId() : runtimeDeploymentId;
             String instanceId = runtimeInstanceId == null ? current.runtimeInstanceId() : runtimeInstanceId;
+            if (current.runtimeInstanceId() == null && runtimeInstanceId != null
+                    && current.state() != IntegrationDeploymentState.RESERVED) {
+                throw new IntegrationDeploymentConcurrencyException(
+                        "Runtime instance ownership can only be bound during initial deployment");
+            }
             if (current.runtimeInstanceId() != null && runtimeInstanceId != null
                     && !current.runtimeInstanceId().equals(runtimeInstanceId)) {
                 throw new IntegrationDeploymentConcurrencyException("Runtime instance ownership cannot be changed");
