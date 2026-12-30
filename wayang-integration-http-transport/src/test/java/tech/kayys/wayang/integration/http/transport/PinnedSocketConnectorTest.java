@@ -195,6 +195,43 @@ class PinnedSocketConnectorTest {
     }
 
     @Test
+    void policyChangeClosesAnAlreadyReturnedConnection() throws Exception {
+        var registry = new ActiveConnectionRegistry();
+        var socket = new RecordingSocket();
+        var connector = new PinnedSocketConnector(testPolicyProvider(), registry,
+                new RecordingSocketFactory(socket), SSLContext.getDefault().getSocketFactory(),
+                Clock.fixed(NOW, ZoneOffset.UTC));
+        PinnedConnection connection = connector.connect(
+                destination("http", List.of(ip("8.8.8.8")), NOW.plusSeconds(30)),
+                Duration.ofSeconds(1), Duration.ofSeconds(2));
+
+        assertEquals(1, registry.policyChanged("tenant-test", "policy-test"));
+        assertTrue(socket.closed, "policy change must close the active transport socket");
+        connection.close();
+    }
+
+    @Test
+    void policyChangeBetweenLookupAndRegistrationRejectsTheSocket() throws Exception {
+        var registry = new ActiveConnectionRegistry();
+        var socket = new RecordingSocket();
+        socket.afterConnect = () -> {
+            try {
+                registry.policyChanged("tenant-test", "policy-test");
+            } catch (IOException exception) {
+                throw new IllegalStateException(exception);
+            }
+        };
+        var connector = new PinnedSocketConnector(testPolicyProvider(), registry,
+                new RecordingSocketFactory(socket), SSLContext.getDefault().getSocketFactory(),
+                Clock.fixed(NOW, ZoneOffset.UTC));
+
+        assertThrows(IOException.class,
+                () -> connector.connect(destination("http", List.of(ip("8.8.8.8")), NOW.plusSeconds(30)),
+                        Duration.ofSeconds(1), Duration.ofSeconds(2)));
+        assertTrue(socket.closed, "revocation during connect must close the registered socket");
+    }
+
+    @Test
     void enforcesTimeoutBounds() throws Exception {
         var connector = new PinnedSocketConnector(testPolicyProvider(), new RecordingSocketFactory(new RecordingSocket()),
                 SSLContext.getDefault().getSocketFactory(), Clock.fixed(NOW, ZoneOffset.UTC));
