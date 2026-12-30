@@ -39,8 +39,8 @@ class WayangCoreMetadataMapperTest {
 
     @Test
     void canonicalJsonSortsMapKeysAndEscapesStrings() {
-        assertEquals("{\"a\":[1,true],\"z\":\"line\\nquote\\\"\\\\\"}",
-                WayangCoreMetadataMapper.json(Map.of("z", "line\nquote\"\\", "a", List.of(1, true))));
+        assertEquals("{\"a\":[1,true],\"z\":\"line\\nquote\\"\\\\"}",
+                WayangCoreMetadataMapper.json(Map.of("z", "line\nquote\"\", "a", List.of(1, true))));
     }
 
     @Test
@@ -76,7 +76,7 @@ class WayangCoreMetadataMapperTest {
         second.put("z", 1);
 
         assertEquals(WayangCoreMetadataMapper.json(first), WayangCoreMetadataMapper.json(second));
-        assertEquals("{\\"a\\":{\\"b\\":2,\\"y\\":true},\\"z\\":1}",
+        assertEquals("{\"a\":{\"b\":2,\"y\":true},\"z\":1}",
                 WayangCoreMetadataMapper.json(first));
     }
 
@@ -99,7 +99,7 @@ class WayangCoreMetadataMapperTest {
     @Test
     void canonicalJsonSupportsPrimitiveAndObjectArrays() {
         assertEquals("[1,2,3]", WayangCoreMetadataMapper.json(new int[] {1, 2, 3}));
-        assertEquals("[\\"x\\",true]", WayangCoreMetadataMapper.json(new Object[] {"x", true}));
+        assertEquals("[\"x\",true]", WayangCoreMetadataMapper.json(new Object[] {"x", true}));
     }
 
     @Test
@@ -148,9 +148,9 @@ class WayangCoreMetadataMapperTest {
         assertTrue(component.execution().payloadPortable());
         assertFalse(component.execution().cancellationSupported());
         assertTrue(component.execution().idempotent());
-        assertEquals("[\\"gpu\\",\\"media.decode\\"]",
+        assertEquals("[\"gpu\",\"media.decode\"]",
                 component.metadata().get("wayang:required-capabilities"));
-        assertEquals("{\\"memory\\":\\"4Gi\\"}", component.metadata().get("wayang:resource-hints"));
+        assertEquals("{\"memory\":\"4Gi\"}", component.metadata().get("wayang:resource-hints"));
     }
 
     @Test
@@ -160,11 +160,11 @@ class WayangCoreMetadataMapperTest {
 
         assertEquals("media", component.metadata().get("wayang:category"));
         assertEquals("IN_PROCESS", component.metadata().get("wayang:isolation-level"));
-        assertEquals("[\\"media.fetch\\"]", component.metadata().get("wayang:capabilities"));
+        assertEquals("[\"media.fetch\"]", component.metadata().get("wayang:capabilities"));
         assertEquals("download", component.metadata().get("wayang:icon"));
-        assertEquals("{\\"properties\\":{\\"url\\":{\\"type\\":\\"string\\"}},\\"type\\":\\"object\\"}",
+        assertEquals("{\"properties\":{\"url\":{\"type\":\"string\"}},\"type\":\"object\"}",
                 component.metadata().get("wayang:config-schema"));
-        assertEquals("{\\"widget\\":\\"url\\"}", component.metadata().get("wayang:ui-hints"));
+        assertEquals("{\"widget\":\"url\"}", component.metadata().get("wayang:ui-hints"));
     }
 
     @Test
