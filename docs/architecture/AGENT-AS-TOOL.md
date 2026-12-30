@@ -86,12 +86,15 @@ This section is the current compatibility decision for `type: agent` / `config.a
 
 | Release/runtime path | Status | Evidence and authoring behavior |
 |---|---|---|
-| `STANDALONE` embedded runtime | **Supported** | `SubAgentsReleaseTest` runs a parent and child through `EmbeddedRuntime` and the real `LlmAgentInvoker` tool loop using a scripted local model. Publisher graph validation and runtime guard are part of this path. |
-| `GAMELAN` target / worker | **Unverified** | Worker-side `ReleaseComponents` registration and graph checks are implemented, but the generated sources and worker have not been exercised against a live Gamelan server. Do not describe this as verified deployment support. |
-| `SERVICE` reference/in-memory engine | **Unsupported** | The reference engine does not own an agent tool loop. An optional agent runtime for ordinary agent tasks does not, by itself, prove the `agent` tool connector is installed and callable. |
+| `STANDALONE` generated release | **Supported** | Uses the `wayang-embed` / `EmbeddedRuntime` agent tool loop. `SubAgentsReleaseTest` exercises the embedded runtime and `GeneratedReleaseRunsTest` exercises the generated SERVICE artifact using the same runtime path. |
+| `GAMELAN` target (`REMOTE` and `EMBEDDED` engines) | **Unverified** | `ReleaseComponentsSubAgentsTest` exercises worker connector wiring and the parent/child tool loop with a scripted model, but the generated project and worker have not been verified against the actual Gamelan deployment path. |
+| `SERVICE` generated release | **Supported** | The generated HTTP service uses the same `wayang-embed` / `EmbeddedRuntime` agent tool loop. `GeneratedReleaseRunsTest` starts a generated SERVICE artifact and exercises a parent calling a child. |
+| `ReferenceRunEngine` (server in-memory execution path; not a `ReleaseOptions.Target`) | **Unsupported** | The reference engine does not own an agent tool loop. An optional agent runtime for ordinary agent tasks does not, by itself, prove the `agent` tool connector is installed and callable. |
 | Andalus adapter path | **Unsupported (blocked)** | The Wayang-owned sub-agent tool is not implemented. The documented blockers include the `ExecutionService` bridge to the current Andalus execution entry point and agreed trusted per-run context propagation. Do not map this to A2A messaging or handoff. |
 
 The Andalus adapter is a runtime integration path, not a `ReleaseOptions.Target` enum value. Keep it separate from the three release targets above.
+
+The Publisher writes the assessed result to `wayang/release-manifest.json` as `agentDelegation` and adds the same status to its release notes. This is the machine-readable source for Studio/release tooling; it is emitted only when the bundle actually contains agent-to-agent calls. `UNVERIFIED` is not a release failure, but it must remain visible and must not be presented as production-verified. The current `ReleaseOptions.Target` values do not select the unsupported reference-engine or Andalus-adapter paths.
 
 ### Required Studio and Publisher behavior
 
