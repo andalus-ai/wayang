@@ -256,6 +256,8 @@ jobs:
           repository: andalus-ai/andalus
           path: deps/andalus-framework
           ref: main
+      - name: Publish Andalus schema contracts to Maven Local
+        run: cd deps/andalus-framework && ./mvnw -B -ntp -pl framework/andalus-schema-core -am install -DskipTests -q
       - name: Install the framework modules the adapter needs
         run: cd deps/andalus-framework && ./mvnw -B -q install -DskipTests -pl runtime/andalus-runtime-core,framework/andalus-runtime-spi -am
       - name: Build and test the Andalus adapter
