@@ -11,6 +11,7 @@ import '../../../studio/lib/providers/definition_provider.dart';
 import '../../../studio/lib/providers/repository_provider.dart';
 import '../../../studio/lib/providers/tools_provider.dart';
 import '../../wy_schema/lib/definitions/definition/definition_summary.dart';
+import '../../wy_schema/lib/definitions/definition/project.dart';
 import '../../wy_schema/lib/definitions/definition/definition_kind.dart';
 import '../../wy_schema/lib/definitions/definition/validation_item.dart';
 import 'definition_edit.dart';
@@ -654,7 +655,11 @@ class _DefinitionsScreenState extends ConsumerState<DefinitionsScreen> {
                     final repository = ref.read(repositoryProvider);
                     final definitions =
                         await repository.listDefinitions(DefinitionKind.agent);
-                    final projects = await repository.listProjects();
+                    // Project names are presentation metadata; keep the agent
+                    // picker useful if the project catalogue is temporarily unavailable.
+                    final projects = await repository
+                        .listProjects()
+                        .catchError((Object _) => <Project>[]);
                     return agentBuilderChoices(
                       definitions,
                       projects,
