@@ -10,11 +10,26 @@ void main() {
       expect(AgentBlueprintNodeStyle.familyLabel(kind), isNotEmpty);
       expect(AgentBlueprintNodeStyle.cornerRadius(kind), greaterThan(0));
     }
-    expect(AgentBlueprintNodeStyle.familyLabel(AgentBlueprintNodeKind.agent), 'Identity');
-    expect(AgentBlueprintNodeStyle.familyLabel(AgentBlueprintNodeKind.model), 'Reasoning');
-    expect(AgentBlueprintNodeStyle.familyLabel(AgentBlueprintNodeKind.tool), 'Action');
-    expect(AgentBlueprintNodeStyle.familyLabel(AgentBlueprintNodeKind.skill), 'Skill');
-    expect(AgentBlueprintNodeStyle.familyLabel(AgentBlueprintNodeKind.guardrails), 'Trust');
+    expect(
+      AgentBlueprintNodeStyle.familyLabel(AgentBlueprintNodeKind.agent),
+      'Identity',
+    );
+    expect(
+      AgentBlueprintNodeStyle.familyLabel(AgentBlueprintNodeKind.model),
+      'Reasoning',
+    );
+    expect(
+      AgentBlueprintNodeStyle.familyLabel(AgentBlueprintNodeKind.tool),
+      'Action',
+    );
+    expect(
+      AgentBlueprintNodeStyle.familyLabel(AgentBlueprintNodeKind.skill),
+      'Skill',
+    );
+    expect(
+      AgentBlueprintNodeStyle.familyLabel(AgentBlueprintNodeKind.guardrails),
+      'Trust',
+    );
   });
 
   test('family accents adapt to the active light and dark color schemes', () {
@@ -28,9 +43,32 @@ void main() {
 
   test('authoring statuses remain distinct from validation failures', () {
     final colors = ColorScheme.light();
-    expect(AgentBlueprintNodeStyle.statusColor(AgentBlueprintNodeStatus.configured, colors), colors.primary);
-    expect(AgentBlueprintNodeStyle.statusColor(AgentBlueprintNodeStatus.needsConfiguration, colors), colors.tertiary);
-    expect(AgentBlueprintNodeStyle.statusColor(AgentBlueprintNodeStatus.optional, colors), colors.onSurfaceVariant);
-    expect(AgentBlueprintNodeStyle.statusIcon(AgentBlueprintNodeStatus.needsConfiguration), Icons.build_circle_outlined);
+    expect(
+      AgentBlueprintNodeStyle.statusColor(
+        AgentBlueprintNodeStatus.configured,
+        colors,
+      ),
+      colors.primary,
+    );
+    expect(
+      AgentBlueprintNodeStyle.statusColor(
+        AgentBlueprintNodeStatus.needsConfiguration,
+        colors,
+      ),
+      colors.tertiary,
+    );
+    expect(
+      AgentBlueprintNodeStyle.statusColor(
+        AgentBlueprintNodeStatus.optional,
+        colors,
+      ),
+      colors.onSurfaceVariant,
+    );
+    expect(
+      AgentBlueprintNodeStyle.statusIcon(
+        AgentBlueprintNodeStatus.needsConfiguration,
+      ),
+      Icons.build_circle_outlined,
+    );
   });
 }
