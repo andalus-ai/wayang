@@ -1,6 +1,10 @@
 import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:wy_core/core/utils.dart' show tryParseJsonObject;
+
+import 'agent_builder_models.dart';
+export 'agent_builder_models.dart';
 
 part 'agent_builder/agent_builder_skills.dart';
 part 'agent_builder/agent_builder_tools.dart';
@@ -199,8 +203,7 @@ class AgentBuilder extends StatefulWidget {
   State<AgentBuilder> createState() => _AgentBuilderState();
 }
 
-class _AgentBuilderState extends State<AgentBuilder>
-    with _AgentBuilderSkills, _AgentBuilderTools, _AgentBuilderMcp, _AgentBuilderPresentation {
+class _AgentBuilderState extends State<AgentBuilder> {
   AgentBuilderSection _activeSection = AgentBuilderSection.behavior;
   String? _written;
   int _epoch = 0;
