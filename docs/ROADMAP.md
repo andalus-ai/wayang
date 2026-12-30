@@ -1716,6 +1716,6 @@ Status: harness added; CI has not yet executed this branch. **GAMELAN delegation
 - Added `ActiveConnectionRegistry` to track connecting and established sockets by tenant and policy.
 - Connector captures a policy generation before provider lookup and registers the socket before TCP connect. A generation change before registration fails closed; a policy-change event closes every registered socket, including already-returned connections.
 - `PinnedConnection` owns the revocation lease and closes/deregisters it at exchange completion.
-- Policy administration must share the registry across connectors and synchronously invoke `policyChanged(tenantId, policyId)` before publishing a policy update/deletion. Multi-process deployments need delivery to every process; this registry is process-local.
+- Policy administration must share the registry across connectors, call `beginPolicyChange(tenantId, policyId)` before changing policy state, and call the returned `PolicyChange.complete()` only after the provider sees the committed policy. New connections remain blocked during the update. Multi-process deployments need the barrier in every process; this registry is process-local.
 - Tests cover active socket closure and the revision-check/registration race. Tests are authored; no passing Maven or CI result is claimed.
 - This does not enable HTTP execution, add pooling/retries/redirects/credentials, or provide distributed revocation.
