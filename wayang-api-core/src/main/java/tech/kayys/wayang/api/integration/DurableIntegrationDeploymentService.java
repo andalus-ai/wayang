@@ -81,8 +81,8 @@ public final class DurableIntegrationDeploymentService {
         try {
             runtime = Objects.requireNonNull(runtimeSupplier.get(), "runtimeSupplier returned null");
             runtimeInstanceId = requireText(
-                    Objects.requireNonNull(runtime.descriptor(), "runtime descriptor must not be null").runtimeId(),
-                    "runtime descriptor runtimeId");
+                    Objects.requireNonNull(runtime.descriptor(), "runtime descriptor must not be null").instanceId(),
+                    "runtime descriptor instanceId");
         } catch (RuntimeException failure) {
             markUnknown(current, failure);
             return java.util.concurrent.CompletableFuture.failedFuture(failure);
