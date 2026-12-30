@@ -1483,3 +1483,16 @@ This is in-process lifecycle hardening only. It does not add durable deployment 
 - No existing modules, classes, tests, or routes were removed or renamed.
 
 **Limits:** deploy-only; no durable registry, tenant-scoped status/undeploy, cross-replica coordination, restart recovery, or public invocation endpoint. The Camel runtime remains in-process and volatile. Do not describe this endpoint as production-grade durable deployment until a persistent tenant-scoped ownership registry and its concurrency/recovery tests exist. Maven and GitHub Actions have not been run; no pass is claimed.
+
+
+### Integration deployment persistence — architecture decision — 2026-12-30
+
+**Status: ADR accepted; implementation not yet started.** See [ADR-DURABLE-INTEGRATION-DEPLOYMENT-REGISTRY.md](decisions/ADR-DURABLE-INTEGRATION-DEPLOYMENT-REGISTRY.md).
+
+- Audited the existing `wayang-deployment` lifecycle ledger and `wayang-store-jdbc` schema/store infrastructure.
+- Decision: add an Integration-specific persistence contract and JDBC adapter using the existing JDBC module, rather than create a second general deployment engine or overload generic release/target identity fields.
+- Required database guarantees: tenant-scoped immutable integration identity, digest-aware idempotency, uniqueness under concurrent reservation, optimistic/fenced state transitions, and recoverable lifecycle states.
+- Explicitly separate durable ownership/history from runtime-observed state. A persisted ACTIVE record cannot prove an in-process Camel route survived a process restart.
+- Keep the Integration Runtime SPI engine-neutral and authentication at the API service boundary.
+
+**Next implementation sequence:** API-core store contract and in-memory contract tests; JDBC adapter/schema and concurrency tests; authenticated REST integration; startup reconciliation; only then tenant-scoped status/undeploy/list APIs. No new runtime guarantees are claimed by this design-only increment.
