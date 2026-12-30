@@ -76,12 +76,22 @@ public final class DurableIntegrationDeploymentService {
                             + "; automatic replay is blocked until reconciliation resolves it");
         }
 
-        current = store.transition(current.tenantId(), current.deploymentId(), current.revision(),
-                IntegrationDeploymentState.DEPLOYING, null, null, clock.instant());
         final IntegrationRuntime runtime;
-        final CompletionStage<DeploymentReceipt> deployment;
+        final String runtimeInstanceId;
         try {
             runtime = Objects.requireNonNull(runtimeSupplier.get(), "runtimeSupplier returned null");
+            runtimeInstanceId = requireText(
+                    Objects.requireNonNull(runtime.descriptor(), "runtime descriptor must not be null").runtimeId(),
+                    "runtime descriptor runtimeId");
+        } catch (RuntimeException failure) {
+            markUnknown(current, failure);
+            return java.util.concurrent.CompletableFuture.failedFuture(failure);
+        }
+
+        current = store.transition(current.tenantId(), current.deploymentId(), current.revision(),
+                IntegrationDeploymentState.DEPLOYING, null, runtimeInstanceId, null, clock.instant());
+        final CompletionStage<DeploymentReceipt> deployment;
+        try {
             deployment = Objects.requireNonNull(runtime.deploy(artifact), "runtime deploy returned null");
         } catch (RuntimeException failure) {
             markUnknown(current, failure);
