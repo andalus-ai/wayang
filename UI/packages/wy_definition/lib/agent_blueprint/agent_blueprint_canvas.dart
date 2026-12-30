@@ -248,6 +248,24 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
     );
   }
 
+  String _workspaceStatusSummary() {
+    final needsSetup = _nodes.where((node) =>
+        node.status == AgentBlueprintNodeStatus.needsConfiguration).length;
+    if (needsSetup == 0) {
+      return 'Required identifiers are present · server validation remains authoritative.';
+    }
+    return '$needsSetup block${needsSetup == 1 ? '' : 's'} need setup · authoring hint only.';
+  }
+
+  Color _statusColor(AgentBlueprintNodeStatus status, BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return switch (status) {
+      AgentBlueprintNodeStatus.configured => colors.primary,
+      AgentBlueprintNodeStatus.needsConfiguration => colors.error,
+      AgentBlueprintNodeStatus.optional => colors.onSurfaceVariant,
+    };
+  }
+
   Widget _buildWorkspaceHeader(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     return Row(
@@ -261,7 +279,7 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
               Text('Agent Blueprint',
                   style: Theme.of(context).textTheme.titleMedium),
               Text(
-                'Compose capabilities, select a block to configure it.',
+                _workspaceStatusSummary(),
                 style: Theme.of(context).textTheme.bodySmall,
               ),
             ],
@@ -500,7 +518,7 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
       child: Semantics(
         button: true,
         selected: selected,
-        label: '${node.title}. ${node.description}. Drag to rearrange.',
+        label: '${node.title}. ${node.description}. ${node.statusLabel}. Drag to rearrange.',
         child: GestureDetector(
         onPanUpdate: (details) {
           setState(() {
@@ -541,6 +559,15 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
                       const SizedBox(height: 3),
                       Text(node.description, maxLines: 2, overflow: TextOverflow.ellipsis,
                           style: Theme.of(context).textTheme.bodySmall),
+                      const SizedBox(height: 2),
+                      Text(
+                        node.statusLabel,
+                        maxLines: 1,
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          color: _statusColor(node.status, context),
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
                     ],
                   ),
                 ),
