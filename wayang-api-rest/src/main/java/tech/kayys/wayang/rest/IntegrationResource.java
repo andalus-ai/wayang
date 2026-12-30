@@ -14,7 +14,7 @@ import jakarta.ws.rs.core.Response;
 import io.smallrye.common.annotation.Blocking;
 import tech.kayys.wayang.api.ApiException;
 import tech.kayys.wayang.api.Principal;
-import tech.kayys.wayang.api.integration.IntegrationDeploymentService;
+import tech.kayys.wayang.api.integration.DurableIntegrationDeploymentService;
 import tech.kayys.wayang.api.integration.IntegrationDeploymentStore;
 import tech.kayys.wayang.integration.ir.CanonicalIntegrationJson;
 import tech.kayys.wayang.integration.ir.IntegrationDefinition;
@@ -62,11 +62,16 @@ public class IntegrationResource {
                 definition.integrationId(), principal.tenantId(), definition.version(),
                 definition.schemaVersion(), digest, canonicalJson);
         try {
-            IntegrationDeploymentService deployments =
-                    new IntegrationDeploymentService(deploymentStore, runtimeProviderId);
+            DurableIntegrationDeploymentService deployments =
+                    new DurableIntegrationDeploymentService(deploymentStore, runtimeProviderId);
             DeploymentReceipt receipt = deployments.deploy(principal, artifact, runtimes::runtime)
                     .toCompletableFuture().join();
-            return Response.status(Response.Status.CREATED).entity(receipt).build();
+            Response.Status responseStatus = switch (receipt.status()) {
+                case ACTIVE -> Response.Status.CREATED;
+                case DEPLOYING, UNKNOWN, STOPPING, STOPPED -> Response.Status.ACCEPTED;
+                case FAILED -> Response.Status.BAD_GATEWAY;
+            };
+            return Response.status(responseStatus).entity(receipt).build();
         } catch (IllegalArgumentException failure) {
             throw new ApiException(ApiException.Code.VALIDATION_FAILED, failure.getMessage());
         } catch (CompletionException failure) {

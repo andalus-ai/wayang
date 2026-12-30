@@ -31,7 +31,9 @@ public record KafkaClusterPolicyRequest(
         }
         Objects.requireNonNull(operation, "operation");
         if (operation == KafkaOperation.CONSUME) {
-            Objects.requireNonNull(consumerGroup, "consumerGroup is required for consume");
+            if (consumerGroup == null) {
+                throw new IllegalArgumentException("consumerGroup is required for consume");
+            }
             if (!GROUP.matcher(consumerGroup).matches()
                     || consumerGroup.equals(".") || consumerGroup.equals("..")) {
                 throw new IllegalArgumentException("consumerGroup has an invalid format");

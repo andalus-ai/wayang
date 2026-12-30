@@ -127,6 +127,7 @@ Kafka connector direction (staged; not yet implemented in the Camel adapter): th
 - [x] Add the typed Kafka endpoint declaration in Integration IR schema v4, with bounded producer/consumer settings and no workflow-supplied broker or credential fields; preserve schema v1-v3 serialization.
 - [x] Define the engine-neutral Kafka cluster-policy SPI contract: authenticated tenant context, exact topic/operation request, bounded resolved policy, and fail-closed denial semantics. Provider wiring and secret resolution remain open.
 - [x] Define the tenant-scoped Kafka SASL credential resolver and short-lived closeable credential-material contract with defensive copies and owned-buffer zeroization. Trusted provider wiring, authenticated service integration, and end-to-end secret lifecycle verification remain open.
+- [x] Add an immutable, administrator-wired Kafka credential-provider registry: workflow references can select only pre-registered provider IDs; unknown providers deny, duplicates fail startup, and provider errors propagate. Concrete secret backend adapters and authenticated service wiring remain open.
 - [ ] Complete and production-harden the initial Camel Core runtime adapter/compiler (narrow direct/send slice authored; Maven/CI verification pending).
 - [ ] Verify Camel Quarkus compatibility with Quarkus 4.0.2 before adding a Quarkus adapter.
 - [ ] Add the policy-gated Camel Kafka endpoint contract and runtime adapter; retain the existing `wayang-endpoints-kafka` extension and require parity/security tests before enabling it.
@@ -1523,15 +1524,16 @@ This is in-process lifecycle hardening only. It does not add durable deployment 
 
 ### Agent Builder — Agent Blueprint composition — 2026-12-30
 
-**Status: current visual editor supports spatial rearrangement and button-driven capability insertion; catalog drag-to-canvas is planned, not implemented.** See [Agent Blueprint Composition Contract](../UI/design-system/docs/agent-blueprint-composition-contract.md).
+**Status: keyboard-first spatial editing and the composition contract are merged; catalog drag-to-canvas is the current implementation increment.** See [Agent Blueprint Composition Contract](../UI/design-system/docs/agent-blueprint-composition-contract.md).
 
-- Existing Agent Blueprint blocks project supported fields from the canonical agent definition. Existing block movement is presentation-only; catalog tools and skills are currently inserted through explicit Add actions.
-- Next increment: add drag-to-canvas for connector tools and published skills, reusing the exact existing canonical add/mutation paths. Preserve Add buttons and keyboard/screen-reader alternatives.
+- Existing Agent Blueprint blocks project supported fields from the canonical agent definition. Existing block movement is presentation-only. This increment adds pointer drag for catalog tools and published skills while retaining explicit Add buttons and their keyboard/screen-reader path.
+- Accepted drops delegate to the same existing `onAddTool` / `onAddSkill` callbacks as the Add buttons; the canvas does not write the canonical document directly.
 - Zones remain organizational presentation areas. Do not interpret zone membership, proximity, or layout as execution order.
 - Do not introduce semantic edges or canvas-only relationship fields until a canonical schema, runtime interpretation, validation contract and round-trip tests exist.
 - Preserve shared-draft ownership, duplicate handling, unknown-field retention, and honest distinction between configured references and installed/connected/authorized/runtime-ready capabilities.
-- **Open prerequisite:** PR #1682 (keyboard-first canvas editing) remains open; do not report its CI as passing until the exact head checks complete successfully.
-- **Next implementation gates:** catalog drag/drop; adaptive collision-aware placement; visual grammar/accessibility polish; runtime-backed relationship discovery only where supported.
+- Keyboard-first canvas editing (PR #1682) and the composition contract (PR #1683) are merged. Their merge status does not imply that Flutter tests or analyzer checks were executed in this environment.
+- **Current implementation gate:** catalog drag/drop for connector tools and published skills, reusing the existing add callbacks.
+- **Following gates:** adaptive collision-aware placement; visual grammar/accessibility polish; runtime-backed relationship discovery only where supported.
 ### WPF-004H3F7 — digest-verified native FFM library staging — 2026-12-30
 
 **Status: source implementation and focused rejection tests authored; Maven/native execution and CI verification pending. Prototype only.** See [Linux cgroup mount-ID and FFM decision](decisions/ADR-GENERATOR-LINUX-FD-MOUNT-ID.md).
@@ -1551,3 +1553,20 @@ This is in-process lifecycle hardening only. It does not add durable deployment 
 - Added regression cases at `3fff::/20` and its upper boundary, plus a positive boundary assertion for `3fff:1000::1` immediately outside the reserved `/20`.
 - Kept the existing IPv4/IPv6 classifier, egress policy contract, and socket-pinning behavior otherwise unchanged. No connector is enabled and no network policy is relaxed.
 - The classifier remains a conservative application-layer filter, not a replacement for firewall/cloud egress controls. Review the IANA special-purpose registries as part of future address-classifier changes.
+
+
+### Governed egress — DNS rebinding and in-flight expiry tests — 2026-12-30
+
+**Status: adversarial transport regression tests and ADR/roadmap updates authored; Maven/CI verification pending.**
+
+- Added a resolver-to-transport regression test where the DNS test double would return a public address first and loopback on a subsequent lookup. The transport must use only the validated numeric socket target and the resolver invocation count must remain one.
+- Added an in-flight expiry test that advances a controllable clock during socket connect; the connector must reject the expired plan and close the socket before returning a connection.
+- Kept the tests hermetic with recording sockets. No external network calls, live DNS, production egress changes, or Camel HTTP enablement.
+- Existing resolver, transport, TLS, and HTTP codec tests remain in place; no existing tests were removed.
+### Core adapter test compilation repair — 2026-12-30
+
+**Status: malformed JSON-escaping test fixture corrected; CI verification pending.**
+
+- Corrected the Java string literals in `WayangCoreMetadataMapperTest.canonicalJsonSortsMapKeysAndEscapesStrings` so the test supplies a value containing a line feed, quote, and trailing backslash and compares the expected canonical JSON representation.
+- No production mapper behavior, public API, or existing tests were removed or changed beyond correcting the invalid fixture syntax.
+- This fixes the test-compilation failure observed in the `wayang-core-adapter` CI job on main; the full CI matrix must still complete before considering the baseline green.

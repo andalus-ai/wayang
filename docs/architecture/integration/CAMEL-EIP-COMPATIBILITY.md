@@ -60,6 +60,8 @@ The Integration IR `RetryPolicy` is a separate, more general data contract (`max
 
 `CamelRetryPolicyContractTest` protects this boundary by checking that attempt-count, backoff, jitter, dead-letter and permanent-failure policy variations fail closed and do not install routes. This is rejection coverage, not retry implementation or cross-engine parity.
 
+The Integration SPI now defines `IntegrationFailureException` with explicit `TRANSIENT` and `PERMANENT` dispositions. This is a transport-neutral classification contract only: the Camel compiler does not yet consume it, and unclassified exceptions must remain terminal by default. It does not itself enable retries or establish delivery guarantees.
+
 Before enabling retry/DLQ in Camel, add an explicit IR-to-engine policy mapping and tests for: initial attempt counting; transient vs permanent classification; exact backoff/cap/jitter behavior; interruption/cancellation; exhausted retry; handler/DLQ delivery and its failure; original body/header preservation; duplicate delivery and idempotency; and acknowledgement/commit boundaries for each transport. Do not claim exactly-once delivery from retry tests alone.
 
 ## Fail-closed behavior

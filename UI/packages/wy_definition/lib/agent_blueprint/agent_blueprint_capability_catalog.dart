@@ -87,6 +87,83 @@ class _AgentBlueprintCapabilityCatalogState
     );
   }
 
+  Widget _toolCatalogItem(AgentBlueprintToolCatalogItem entry) {
+    final tile = ListTile(
+      dense: true,
+      contentPadding: EdgeInsets.zero,
+      title: Text(entry.label),
+      subtitle: Text([
+        entry.category,
+        entry.type,
+        if (entry.source.isNotEmpty) entry.source,
+        if (entry.description.isNotEmpty) entry.description,
+      ].join(' · '), maxLines: 2, overflow: TextOverflow.ellipsis),
+      trailing: IconButton(
+        key: ValueKey('blueprint-add-tool-${entry.type}'),
+        tooltip: 'Add ${entry.label}',
+        onPressed: () => widget.onAddTool(entry.type),
+        icon: const Icon(Icons.add_circle_outline),
+      ),
+    );
+    return Draggable<AgentBlueprintCatalogDragData>(
+      key: ValueKey('blueprint-drag-tool-${entry.type}'),
+      data: AgentBlueprintCatalogDragData(
+        kind: AgentBlueprintCatalogItemKind.tool,
+        identifier: entry.type,
+        label: entry.label,
+      ),
+      feedback: _dragFeedback(entry.label, Icons.extension_outlined),
+      childWhenDragging: Opacity(opacity: .45, child: tile),
+      child: tile,
+    );
+  }
+
+  Widget _skillCatalogItem(String id) {
+    final tile = ListTile(
+      dense: true,
+      contentPadding: EdgeInsets.zero,
+      title: Text(id),
+      trailing: IconButton(
+        key: ValueKey('blueprint-add-skill-$id'),
+        tooltip: 'Attach $id',
+        onPressed: () => widget.onAddSkill(id),
+        icon: const Icon(Icons.add_circle_outline),
+      ),
+    );
+    return Draggable<AgentBlueprintCatalogDragData>(
+      key: ValueKey('blueprint-drag-skill-$id'),
+      data: AgentBlueprintCatalogDragData(
+        kind: AgentBlueprintCatalogItemKind.skill,
+        identifier: id,
+        label: id,
+      ),
+      feedback: _dragFeedback(id, Icons.auto_awesome_outlined),
+      childWhenDragging: Opacity(opacity: .45, child: tile),
+      child: tile,
+    );
+  }
+
+  Widget _dragFeedback(String label, IconData icon) {
+    return Material(
+      elevation: 6,
+      borderRadius: BorderRadius.circular(10),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 240),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 18),
+              const SizedBox(width: 8),
+              Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Card(
@@ -178,24 +255,7 @@ class _AgentBlueprintCapabilityCatalogState
                             style: Theme.of(context).textTheme.labelSmall,
                           ),
                         ),
-                        for (final entry in entries)
-                          ListTile(
-                            dense: true,
-                            contentPadding: EdgeInsets.zero,
-                            title: Text(entry.label),
-                            subtitle: Text([
-                              entry.category,
-                              entry.type,
-                              if (entry.source.isNotEmpty) entry.source,
-                              if (entry.description.isNotEmpty) entry.description,
-                            ].join(' · '), maxLines: 2, overflow: TextOverflow.ellipsis),
-                            trailing: IconButton(
-                              key: ValueKey('blueprint-add-tool-${entry.type}'),
-                              tooltip: 'Add ${entry.label}',
-                              onPressed: () => widget.onAddTool(entry.type),
-                              icon: const Icon(Icons.add_circle_outline),
-                            ),
-                          ),
+                        for (final entry in entries) _toolCatalogItem(entry),
                       ],
                     );
                   },
@@ -265,18 +325,7 @@ class _AgentBlueprintCapabilityCatalogState
                             style: Theme.of(context).textTheme.labelSmall,
                           ),
                         ),
-                        for (final id in available)
-                          ListTile(
-                            dense: true,
-                            contentPadding: EdgeInsets.zero,
-                            title: Text(id),
-                            trailing: IconButton(
-                              key: ValueKey('blueprint-add-skill-$id'),
-                              tooltip: 'Attach $id',
-                              onPressed: () => widget.onAddSkill(id),
-                              icon: const Icon(Icons.add_circle_outline),
-                            ),
-                          ),
+                        for (final id in available) _skillCatalogItem(id),
                       ],
                     );
                   },
