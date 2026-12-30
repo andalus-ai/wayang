@@ -1515,3 +1515,13 @@ This is in-process lifecycle hardening only. It does not add durable deployment 
 - Core remains `0.1.0-SNAPSHOT` with Java 17 baseline; Wayang main targets Java 25 / Quarkus 4.0.2. Core worker-process dependency pins also differ from parent Jackson/NetworkNT properties and require convergence review.
 - **Next gates:** preserve/add lossless-or-diagnostic adapter tests; characterize manifest v1/v2 parity; reconcile dependency versions; publish an immutable Core release only after explicit version selection; build Wayang from a clean cache with authenticated package resolution; run full CI on the exact consumer head.
 - Console management contract extraction remains blocked on a separate source-backed Console audit and golden wire fixtures. Do not migrate protobuf/DTOs or remove local implementations before mixed-version interoperability is proven.
+
+
+### Egress address classification — RFC 9637 IPv6 documentation prefix — 2026-12-30
+
+**Status: focused code/test/doc change authored; Maven and CI verification pending.**
+
+- Added explicit rejection for `3fff::/20`, the IPv6 documentation prefix registered by RFC 9637 and marked not globally reachable by IANA.
+- Added regression cases at `3fff::/20` and its upper boundary, plus a positive boundary assertion for `3fff:1000::1` immediately outside the reserved `/20`.
+- Kept the existing IPv4/IPv6 classifier, egress policy contract, and socket-pinning behavior otherwise unchanged. No connector is enabled and no network policy is relaxed.
+- The classifier remains a conservative application-layer filter, not a replacement for firewall/cloud egress controls. Review the IANA special-purpose registries as part of future address-classifier changes.
