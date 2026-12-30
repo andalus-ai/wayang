@@ -60,6 +60,13 @@ void main() {
     ));
 
     expect(find.text('Agent Blueprint'), findsOneWidget);
+    expect(find.text('Capability catalog'), findsOneWidget);
+    expect(find.byTooltip('Zoom in'), findsOneWidget);
+    final zoomBefore = tester.widget<Text>(find.textContaining('%')).data;
+    await tester.tap(find.byTooltip('Zoom in'));
+    await tester.pumpAndSettle();
+    final zoomAfter = tester.widget<Text>(find.textContaining('%')).data;
+    expect(zoomAfter, isNot(zoomBefore));
     expect(find.text('Support agent'), findsOneWidget);
     expect(find.text('provider/model'), findsOneWidget);
     expect(find.text('lookup'), findsOneWidget);
@@ -82,4 +89,56 @@ void main() {
     await tester.pumpAndSettle();
     expect(controller.text, original);
   });
+
+  testWidgets('uses compact tabs for canvas, configuration and catalog', (tester) async {
+    final controller = TextEditingController(
+      text: jsonEncode({'id': 'compact-agent', 'name': 'Compact agent'}),
+    );
+    addTearDown(controller.dispose);
+
+    await tester.view.setPhysicalSize(const Size(640, 900));
+    await tester.view.setDevicePixelRatio(1);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: SizedBox(
+          width: 600,
+          height: 820,
+          child: AgentBlueprintCanvas(
+            controller: controller,
+            toolCatalog: Future.value(const []),
+            skillCatalog: Future.value(const []),
+            onAddTool: (_) {},
+            onRemoveTool: (_) {},
+            onUpdateTool: (_, __, ___, ____) {},
+            onUpdateToolConfig: (_, __) {},
+            onUpdateAgent: ({required name, required role, required tone, required language, required boundaries, required systemPrompt, required inputTemplate}) {},
+            onUpdateModel: (_) {},
+            onUpdateRuntime: ({required maxSteps, required timeoutSeconds}) {},
+            onUpdateGuardrails: ({required maxOutputChars, required redact, required blockedTerms}) {},
+            mcpServers: null,
+            onUpdateMcpConfig: (_, __) {},
+            onAddSkill: (_) {},
+            onRemoveSkill: (_) {},
+          ),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Canvas'), findsOneWidget);
+    expect(find.text('Configure'), findsOneWidget);
+    expect(find.text('Catalog'), findsOneWidget);
+
+    await tester.tap(find.text('Catalog'));
+    await tester.pumpAndSettle();
+    expect(find.text('Capability catalog'), findsOneWidget);
+
+    await tester.tap(find.text('Configure'));
+    await tester.pumpAndSettle();
+    expect(find.text('Select a block'), findsOneWidget);
+  });
+
 }

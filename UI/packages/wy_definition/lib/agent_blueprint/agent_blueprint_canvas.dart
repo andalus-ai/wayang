@@ -73,6 +73,21 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
   late List<AgentBlueprintNode> _nodes;
   final Map<String, Offset> _positions = {};
   String? _selectedId;
+  final TransformationController _viewportController =
+      TransformationController();
+  double _zoom = 1;
+  bool _hasInitializedViewport = false;
+
+  void _setZoom(double value) {
+    final next = value.clamp(.35, 2.5).toDouble();
+    _viewportController.value = Matrix4.identity()..scale(next);
+  }
+
+  void _onViewportChanged() {
+    final next = _viewportController.value.getMaxScaleOnAxis();
+    if (!mounted || (next - _zoom).abs() < .005) return;
+    setState(() => _zoom = next);
+  }
 
   @override
   void initState() {
@@ -80,6 +95,7 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
     _nodes = _readNodes();
     _seedPositions();
     widget.controller.addListener(_onDocumentChanged);
+    _viewportController.addListener(_onViewportChanged);
   }
 
   @override
@@ -95,6 +111,8 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
   @override
   void dispose() {
     widget.controller.removeListener(_onDocumentChanged);
+    _viewportController.removeListener(_onViewportChanged);
+    _viewportController.dispose();
     super.dispose();
   }
 
@@ -164,111 +182,227 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          children: [
-            Icon(Icons.hub_outlined, color: Theme.of(context).colorScheme.primary),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text('Agent Blueprint',
-                  style: Theme.of(context).textTheme.titleMedium),
-            ),
-            TextButton.icon(
-              onPressed: () => setState(() {
-                _positions.clear();
-                _seedPositions();
-              }),
-              icon: const Icon(Icons.center_focus_strong, size: 16),
-              label: const Text('Reset layout'),
-            ),
-          ],
-        ),
-        const SizedBox(height: 4),
-        Text(
-          'Arrange configured capability blocks. Their placement is visual organization, not execution order or authorization.',
-          style: Theme.of(context).textTheme.bodySmall,
-        ),
-        const SizedBox(height: 12),
+        _buildWorkspaceHeader(context),
+        const SizedBox(height: 10),
         Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(
-                child: LayoutBuilder(builder: (context, constraints) {
-                  final compact = constraints.maxWidth < 760;
-                  final board = _buildBoard(context);
-                  if (compact) {
-                    return SingleChildScrollView(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              if (constraints.maxWidth >= 1120) {
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SizedBox(width: 264, child: _buildCatalogPanel()),
+                    const SizedBox(width: 12),
+                    Expanded(child: _buildCanvasWorkspace(context)),
+                    const SizedBox(width: 12),
+                    SizedBox(width: 296, child: _buildInspectorPanel()),
+                  ],
+                );
+              }
+              if (constraints.maxWidth >= 760) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          SingleChildScrollView(
-                            scrollDirection: Axis.horizontal,
-                            child: board,
-                          ),
-                          const SizedBox(height: 10),
-                          AgentBlueprintInspector(
-                            node: _selected,
-                            onMove: _moveSelected,
-                            onUpdateTool: widget.onUpdateTool,
-                            onUpdateToolConfig: widget.onUpdateToolConfig,
-                            onUpdateAgent: widget.onUpdateAgent,
-                            onUpdateModel: widget.onUpdateModel,
-                            onUpdateRuntime: widget.onUpdateRuntime,
-                            onUpdateGuardrails: widget.onUpdateGuardrails,
-                            mcpServers: widget.mcpServers,
-                            onUpdateMcpConfig: widget.onUpdateMcpConfig,
-                          ),
+                          Expanded(child: _buildCanvasWorkspace(context)),
+                          const SizedBox(width: 12),
+                          SizedBox(width: 272, child: _buildInspectorPanel()),
                         ],
                       ),
-                    );
-                  }
-                  return Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Expanded(
-                        child: SingleChildScrollView(
-                          child: SingleChildScrollView(
-                            scrollDirection: Axis.horizontal,
-                            child: board,
-                          ),
-                        ),
+                    ),
+                    const SizedBox(height: 10),
+                    SizedBox(height: 208, child: _buildCatalogPanel()),
+                  ],
+                );
+              }
+              return DefaultTabController(
+                length: 3,
+                child: Column(
+                  children: [
+                    const TabBar(
+                      tabs: [
+                        Tab(icon: Icon(Icons.dashboard_outlined), text: 'Canvas'),
+                        Tab(icon: Icon(Icons.tune_outlined), text: 'Configure'),
+                        Tab(icon: Icon(Icons.widgets_outlined), text: 'Catalog'),
+                      ],
+                    ),
+                    Expanded(
+                      child: TabBarView(
+                        children: [
+                          _buildCanvasWorkspace(context),
+                          _buildInspectorPanel(),
+                          _buildCatalogPanel(),
+                        ],
                       ),
-                      const SizedBox(width: 12),
-                      AgentBlueprintInspector(
-                        node: _selected,
-                        onMove: _moveSelected,
-                        onUpdateTool: widget.onUpdateTool,
-                        onUpdateToolConfig: widget.onUpdateToolConfig,
-                        onUpdateAgent: widget.onUpdateAgent,
-                        onUpdateModel: widget.onUpdateModel,
-                        onUpdateRuntime: widget.onUpdateRuntime,
-                        mcpServers: widget.mcpServers,
-                        onUpdateMcpConfig: widget.onUpdateMcpConfig,
-                      ),
-                    ],
-                  );
-                }),
-              ),
-              const SizedBox(height: 10),
-              SizedBox(
-                height: 220,
-                child: SingleChildScrollView(
-                  child: AgentBlueprintCapabilityCatalog(
-                    toolCatalog: widget.toolCatalog,
-                    skillCatalog: widget.skillCatalog,
-                    configuredTools: _nodes.where((node) => node.kind == AgentBlueprintNodeKind.tool).toList(),
-                    configuredSkills: _nodes.where((node) => node.kind == AgentBlueprintNodeKind.skill).toList(),
-                    onAddTool: widget.onAddTool,
-                    onRemoveTool: widget.onRemoveTool,
-                    onAddSkill: widget.onAddSkill,
-                    onRemoveSkill: widget.onRemoveSkill,
-                  ),
+                    ),
+                  ],
                 ),
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildWorkspaceHeader(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Row(
+      children: [
+        Icon(Icons.hub_outlined, color: colors.primary),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Agent Blueprint',
+                  style: Theme.of(context).textTheme.titleMedium),
+              Text(
+                'Compose capabilities, select a block to configure it.',
+                style: Theme.of(context).textTheme.bodySmall,
               ),
             ],
           ),
         ),
+        IconButton(
+          tooltip: 'Zoom out',
+          onPressed: () => _setZoom(_zoom - .1),
+          icon: const Icon(Icons.remove),
+        ),
+        Text('${(_zoom * 100).round()}%',
+            style: Theme.of(context).textTheme.labelMedium),
+        IconButton(
+          tooltip: 'Zoom in',
+          onPressed: () => _setZoom(_zoom + .1),
+          icon: const Icon(Icons.add),
+        ),
+        IconButton(
+          tooltip: 'Reset zoom and pan',
+          onPressed: () => _setZoom(1),
+          icon: const Icon(Icons.center_focus_strong),
+        ),
+        PopupMenuButton<String>(
+          tooltip: 'Canvas options',
+          onSelected: (value) {
+            if (value == 'reset-layout') {
+              setState(() {
+                _positions.clear();
+                _seedPositions();
+              });
+            } else if (value == 'reset-view') {
+              _setZoom(1);
+            }
+          },
+          itemBuilder: (context) => const [
+            PopupMenuItem(
+              value: 'reset-layout',
+              child: ListTile(
+                dense: true,
+                leading: Icon(Icons.restart_alt),
+                title: Text('Reset block positions'),
+              ),
+            ),
+            PopupMenuItem(
+              value: 'reset-view',
+              child: ListTile(
+                dense: true,
+                leading: Icon(Icons.center_focus_strong),
+                title: Text('Reset zoom and pan'),
+              ),
+            ),
+          ],
+          child: const Padding(
+            padding: EdgeInsets.all(8),
+            child: Icon(Icons.more_vert),
+          ),
+        ),
       ],
+    );
+  }
+
+  Widget _buildCanvasWorkspace(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              if (!_hasInitializedViewport) {
+                _hasInitializedViewport = true;
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (!mounted) return;
+                  final widthScale = constraints.maxWidth / _canvasSize.width;
+                  final heightScale = constraints.maxHeight / _canvasSize.height;
+                  _setZoom((widthScale < heightScale ? widthScale : heightScale)
+                      .clamp(.35, 1.0));
+                });
+              }
+              return Container(
+                clipBehavior: Clip.hardEdge,
+                decoration: BoxDecoration(
+                  border: Border.all(color: Theme.of(context).dividerColor),
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: InteractiveViewer(
+                  transformationController: _viewportController,
+                  constrained: false,
+                  boundaryMargin: const EdgeInsets.all(320),
+                  minScale: .35,
+                  maxScale: 2.5,
+                  panEnabled: true,
+                  scaleEnabled: true,
+                  child: _buildBoard(context),
+                ),
+              );
+            },
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          'Drag blocks to arrange them · Scroll or pinch to zoom · Select a block to edit. Layout does not define execution order.',
+          style: Theme.of(context).textTheme.bodySmall,
+          maxLines: 2,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildCatalogPanel() {
+    return SingleChildScrollView(
+      child: AgentBlueprintCapabilityCatalog(
+      toolCatalog: widget.toolCatalog,
+      skillCatalog: widget.skillCatalog,
+      configuredTools: _nodes
+          .where((node) => node.kind == AgentBlueprintNodeKind.tool)
+          .toList(),
+      configuredSkills: _nodes
+          .where((node) => node.kind == AgentBlueprintNodeKind.skill)
+          .toList(),
+      onAddTool: widget.onAddTool,
+      onRemoveTool: widget.onRemoveTool,
+      onAddSkill: widget.onAddSkill,
+      onRemoveSkill: widget.onRemoveSkill,
+      ),
+    );
+  }
+
+  Widget _buildInspectorPanel() {
+    return SingleChildScrollView(
+      child: AgentBlueprintInspector(
+      node: _selected,
+      onMove: _moveSelected,
+      onUpdateTool: widget.onUpdateTool,
+      onUpdateToolConfig: widget.onUpdateToolConfig,
+      onUpdateAgent: widget.onUpdateAgent,
+      onUpdateModel: widget.onUpdateModel,
+      onUpdateRuntime: widget.onUpdateRuntime,
+      onUpdateGuardrails: widget.onUpdateGuardrails,
+      mcpServers: widget.mcpServers,
+      onUpdateMcpConfig: widget.onUpdateMcpConfig,
+      ),
     );
   }
 
