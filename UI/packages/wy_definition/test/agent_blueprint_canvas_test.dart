@@ -163,6 +163,21 @@ void main() {
     await tester.tap(find.text('Select for inspector'));
     await tester.pumpAndSettle();
     expect(controller.text, original);
+
+    await tester.tap(find.byTooltip('Canvas options'));
+    await tester.pumpAndSettle();
+    expect(find.text('Fit entire blueprint'), findsOneWidget);
+    expect(find.text('Actions'), findsWidgets);
+    expect(find.text('Skills'), findsWidgets);
+    await tester.tap(find.text('Actions').last);
+    await tester.pumpAndSettle();
+    expect(controller.text, original);
+
+    await tester.tap(find.byTooltip('Canvas options'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Fit entire blueprint'));
+    await tester.pumpAndSettle();
+    expect(controller.text, original);
   });
 
   testWidgets('uses compact tabs for canvas, configuration and catalog', (tester) async {

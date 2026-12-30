@@ -95,6 +95,8 @@ public final class Publisher {
         used.remove(tech.kayys.wayang.embed.AgentActions.NAME); // built in: it only needs the other connectors and the secrets
         used.remove(tech.kayys.wayang.embed.ApprovalLinks.NAME); // built in: the release signs links with its own secret and serves /approve
         String subAgents = subAgentNote(bundle, o);
+        AgentDelegationCompatibility.Assessment delegationCompatibility = subAgents == null ? null
+                : AgentDelegationCompatibility.forRelease(o);
         List<String> unknown = used.stream().filter(c -> !known.contains(c)).toList();
         if (!unknown.isEmpty()) {
             throw new IllegalArgumentException("These connectors are not available in a release: " + unknown);
@@ -176,6 +178,7 @@ public final class Publisher {
         }
         if (subAgents != null) {
             notes.add(subAgents);
+            notes.add(delegationCompatibility.releaseNote());
         }
         if (!bundle.triggers().isEmpty()) {
             notes.add("Triggers run in `serve` only. Webhooks are served at /hooks/<id> (shared-secret ones read the secret trigger.<id>, i.e. WAYANG_SECRET_TRIGGER_<ID>; "
@@ -273,7 +276,7 @@ public final class Publisher {
             f.put("src/main/resources/wayang/typed-definitions.json",
                     Json.write(typedDocument).getBytes(StandardCharsets.UTF_8));
         }
-        f.put("src/main/resources/wayang/release-manifest.json", releaseManifest(bundle, o, componentLock, dependencyGraph, artifactLock, used, secrets, f).getBytes(StandardCharsets.UTF_8));
+        f.put("src/main/resources/wayang/release-manifest.json", releaseManifest(bundle, o, componentLock, dependencyGraph, artifactLock, used, secrets, f, delegationCompatibility).getBytes(StandardCharsets.UTF_8));
         return new Project(f, List.copyOf(processes), componentLock.componentIds(), List.copyOf(used), agents, secrets, List.copyOf(notes));
     }
 
@@ -301,7 +304,8 @@ public final class Publisher {
      */
     private static String releaseManifest(ReleaseBundle bundle, ReleaseOptions options,
             ComponentLockfile.Result componentLock, ProjectDependencyGraph.Result dependencyGraph,
-            ReleaseArtifactLockfile.Result artifactLock, Set<String> connectors, List<String> secretRefs, Map<String, byte[]> releaseFiles) {
+            ReleaseArtifactLockfile.Result artifactLock, Set<String> connectors, List<String> secretRefs, Map<String, byte[]> releaseFiles,
+            AgentDelegationCompatibility.Assessment delegationCompatibility) {
         Map<String, Object> manifest = new LinkedHashMap<>();
         manifest.put("format", "wayang.release-manifest");
         manifest.put("formatVersion", 1);
@@ -344,6 +348,9 @@ public final class Publisher {
                         .map(a -> Map.of("groupId", ReleaseArtifactCatalog.GROUP_ID,
                                 "artifactId", a.artifactId(), "version", a.version()))
                         .toList()));
+        if (delegationCompatibility != null) {
+            manifest.put("agentDelegation", delegationCompatibility.toDocument());
+        }
         manifest.put("resolvedComponents", componentLock.componentIds().stream().sorted().toList());
         manifest.put("connectors", connectors.stream().sorted().toList());
         manifest.put("requiredSecretRefs", secretRefs.stream().distinct().sorted().toList());
