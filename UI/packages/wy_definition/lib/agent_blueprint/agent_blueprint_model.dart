@@ -1,3 +1,5 @@
+enum AgentBlueprintNodeStatus { configured, needsConfiguration, optional }
+
 /// Read-only projection of supported agent definition fields for Agent Blueprint.
 ///
 /// The projection deliberately does not invent edges or interpret unknown JSON.
@@ -45,6 +47,44 @@ class AgentBlueprintNode {
   final Object? guardrailMaxOutputChars;
   final List<String> guardrailRedact;
   final List<String> guardrailBlockedTerms;
+
+  /// True when this tool uses the canonical saved-agent connector contract.
+  bool get isDelegation =>
+      kind == AgentBlueprintNodeKind.tool && toolType == 'agent';
+
+  /// The opaque saved-agent ID configured for a delegation tool, if present.
+  String? get delegationAgentId {
+    if (!isDelegation) return null;
+    final value = toolConfig['agent'];
+    return value is String && value.trim().isNotEmpty ? value.trim() : null;
+  }
+
+  /// A conservative authoring hint, not a server validation result.
+  AgentBlueprintNodeStatus get status => switch (kind) {
+        AgentBlueprintNodeKind.agent => agentName.trim().isEmpty
+            ? AgentBlueprintNodeStatus.needsConfiguration
+            : AgentBlueprintNodeStatus.configured,
+        AgentBlueprintNodeKind.model => modelIdentifier.trim().isEmpty
+            ? AgentBlueprintNodeStatus.needsConfiguration
+            : AgentBlueprintNodeStatus.configured,
+        AgentBlueprintNodeKind.tool => toolType == null ||
+                toolType!.trim().isEmpty ||
+                (isDelegation && delegationAgentId == null)
+            ? AgentBlueprintNodeStatus.needsConfiguration
+            : AgentBlueprintNodeStatus.configured,
+        AgentBlueprintNodeKind.skill => AgentBlueprintNodeStatus.configured,
+        AgentBlueprintNodeKind.runtime => AgentBlueprintNodeStatus.optional,
+        AgentBlueprintNodeKind.guardrails => guardrailMaxOutputChars == null &&
+                guardrailRedact.isEmpty && guardrailBlockedTerms.isEmpty
+            ? AgentBlueprintNodeStatus.optional
+            : AgentBlueprintNodeStatus.configured,
+      };
+
+  String get statusLabel => switch (status) {
+        AgentBlueprintNodeStatus.configured => 'Configured',
+        AgentBlueprintNodeStatus.needsConfiguration => 'Needs setup',
+        AgentBlueprintNodeStatus.optional => 'Optional',
+      };
 }
 
 enum AgentBlueprintZone {
@@ -102,8 +142,13 @@ List<AgentBlueprintNode> agentBlueprintNodes(Map<String, dynamic> document) {
       final approval = (approvalNames is List &&
               approvalNames.whereType<String>().contains(name)) ||
           raw['needsApproval'] == true;
+      final config = raw['config'] is Map ? raw['config'] as Map : const <Object?, Object?>{};
+      final delegationId = _text(config['agent']);
       final details = <String>[
-        if (type != null) type,
+        if (type == 'agent') 'Delegation',
+        if (type != 'agent' && type != null) type,
+        if (type == 'agent')
+          delegationId == null ? 'Choose a saved agent' : 'Saved agent configured',
         if (description != null) description,
         if (approval) 'Human approval required',
       ];

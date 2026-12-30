@@ -34,7 +34,8 @@ public final class PodmanInspectParser {
             Boolean running,
             String status,
             Long pid,
-            Long exitCode) {}
+            Long exitCode,
+            String cgroupPath) {}
 
     public record HostConfiguration(
             String networkMode,
@@ -113,7 +114,8 @@ public final class PodmanInspectParser {
                 optionalBoolean(stateNode, "Running", "State"),
                 optionalText(stateNode, "Status", "State"),
                 optionalLong(stateNode, "Pid", "State"),
-                optionalLong(stateNode, "ExitCode", "State"));
+                optionalLong(stateNode, "ExitCode", "State"),
+                optionalText(stateNode, "CgroupPath", "State"));
 
         JsonNode hostNode = requiredObject(root, "HostConfig", "container");
         HostConfiguration host = new HostConfiguration(

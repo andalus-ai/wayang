@@ -47,6 +47,15 @@ public final class ServiceHandler implements DomainHandler {
     }
 
     /**
+     * Optional connector contract for calls that need the engine-owned run identity.
+     * The run id is supplied by the engine, never copied from workflow variables.
+     */
+    public interface RunContextConnector extends Connector {
+        Map<String, Object> callWithRunContext(String runId, Map<String, Object> config,
+                Map<String, Object> inputs) throws Exception;
+    }
+
+    /**
      * Connector contract for version-pinned agent tool operations.
      *
      * <p>Bound agent tools are dispatched only through this method. The operation identity is
@@ -147,7 +156,9 @@ public final class ServiceHandler implements DomainHandler {
                     warnings.add("mandatory input '" + spec.name() + "' was not provided");
                 }
             }
-            Map<String, Object> out = c.call(cfg, in);
+            Map<String, Object> out = c instanceof RunContextConnector contextual
+                    ? contextual.callWithRunContext(runId, cfg, in)
+                    : c.call(cfg, in);
             out = out == null ? Map.of() : out;
             if (!warnings.isEmpty()) {
                 Map<String, Object> withWarnings = new LinkedHashMap<>(out);

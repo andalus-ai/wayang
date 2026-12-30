@@ -290,3 +290,58 @@ Preserve the audited boundaries:
 
 ### Podman command construction (WPF-004H3B)
 - Build Podman invocations only as immutable argument vectors; never concatenate a shell command or invoke a shell. Do not accept executable paths, worker commands, environment maps, image names or host paths from provider/worker payloads.\n- Require a digest-pinned worker image, a non-root numeric container identity, a readable regular seccomp profile whose bytes match the configured SHA-256, and exact ordered package digest-to-mount correspondence.\n- Package mounts must be read-only; staging is the only writable bind mount and must come from a trusted host quota adapter that has already enforced a finite ceiling no greater than SandboxPolicy.maxWritableBytes. A boolean supplied by a caller is not runtime proof; the production launcher must independently verify the quota and attest the effective ceiling.\n- Reject symlinked mount paths and Podman mount-option delimiters. Keep host paths inside the trusted launcher boundary; never serialize them into SandboxLaunchRequest or worker frames.\n- PodmanCommandBuilder is argument construction only. It does not invoke Podman, enforce runtime controls, establish rootless mode, or produce IsolationAttestation. Provider execution remains disabled until runtime inspection, lifecycle and real-container adversarial tests pass.\n
+
+
+### Native FFM library loading for the Linux generator prototype
+
+- A native library path is not a trust decision. Require an expected SHA-256 digest obtained from an independent trusted operator/release configuration; never derive the expected digest from the same untrusted download being loaded.
+- Reject symbolic links, non-regular files, group/world-writable source files and artifacts over the configured size ceiling. Open the source with no-follow semantics and verify its metadata around the copy.
+- Copy the exact bytes into an owner-only private staging directory, verify the staged copy against the trusted digest, and load only the staged path. Do not hash a path and then load the original path; that leaves a replacement race.
+- Keep the staged native library alive for as long as its FFM SymbolLookup/downcall handles are live. Do not delete or replace it while the JVM may still execute native code from it.
+- Digest matching establishes byte integrity relative to the supplied digest, not publisher identity. Require signed release metadata/provenance, SBOM review, pinned reproducible builds, and architecture/libc compatibility verification before production distribution.
+- Keep the FFM bridge experimental and provider execution disabled until the native artifact pipeline, Linux adversarial tests, and complete runtime isolation evidence are independently verified.
+
+## Linux FFM native artifact build boundary
+
+- Build the experimental cgroup FFM shim only through `.github/workflows/generator-native-artifact.yml` on native x86_64 and aarch64 Linux runners; keep the architecture and build metadata attached to each artifact.
+- Treat CI SHA-256 files as integrity metadata, not publisher authentication. Never derive the runtime loader's trusted expected digest from an artifact downloaded from the same untrusted channel.
+- Do not treat a CI artifact as a supported release asset. Runtime distribution requires independently trusted release metadata and explicit architecture/libc compatibility validation.
+- The current hosted-runner build is repeatable qualification, not reproducible-build evidence: exact toolchain package revisions, immutable runner image, independent rebuild comparison, SBOM, signature and provenance verification remain required.
+- Keep provider execution disabled until the complete isolation, enforcement, lifecycle and independently verified attestation requirements are met.
+
+
+## Linux FFM native artifact build boundary
+
+- Build the experimental cgroup FFM shim only through `.github/workflows/generator-native-artifact.yml` on native x86_64 and aarch64 Linux runners; keep architecture and build metadata attached to every artifact.
+- The first workflow execution passed on both architectures. This is compile/ELF/checksum/upload evidence only; it does not prove FFM loading, syscall behavior, isolation or production libc compatibility.
+- The workflow must compare two clean builds per architecture byte-for-byte, verify the ELF machine, reject RPATH/RUNPATH and executable GNU_STACK, require the reviewed exported FFM symbols, and run dynamic relocation checks. A successful same-runner-family comparison is repeatability evidence, not proof from an independently administered build system.
+- Treat CI SHA-256 files as integrity metadata, not publisher authentication. Never derive the runtime loader's trusted expected digest from an artifact downloaded from the same untrusted channel.
+- Do not treat a CI artifact as a supported release asset. Runtime distribution requires independently trusted signed release metadata, SBOM validation and explicit architecture/libc compatibility validation.
+- The hosted-runner toolchain remains mutable until the complete compiler, linker, libc and build image inputs are pinned by immutable identifiers.
+- Keep provider execution disabled until the complete isolation, enforcement, lifecycle and independently verified attestation requirements are met.
+
+
+### Signed provenance for Linux FFM native artifacts
+
+- Mint native-library build provenance only from a trusted push to the protected default branch, after the separate native artifact verification job has passed. Do not attest pull-request artifacts.
+- Use GitHub artifact attestations with a full immutable action commit SHA and minimum job-scoped permissions: `id-token: write`, `attestations: write`, and only the artifact-read permissions needed to retrieve verified build outputs.
+- Attest the exact architecture-specific shared-object files that passed checksum and byte-for-byte rebuild comparison.
+- An attestation workflow definition is not evidence that an attestation exists. Record successful main-branch run IDs and verify each subject digest with the GitHub CLI before claiming provenance is operational.
+- Provenance does not replace an SBOM, immutable toolchain inputs, independent reproducible builders, runtime digest pinning, ABI compatibility testing, or sandbox isolation proof.
+
+## Durable Integration deployment ownership
+
+- Keep the logical runtime ID, provider ID, concrete runtime instance ID, and provider deployment ID distinct; never use one as a substitute for another.
+- Bind the concrete runtime instance ID in the durable deployment record before invoking the runtime side effect. Store implementations must reject post-deployment binding or changing an existing instance owner.
+- Runtime descriptors must expose a stable concrete instance ID for the lifetime of the runtime object. The compatibility-generated UUID is process-local; do not claim it survives restart or proves remote provider ownership.
+- Preserve nullable runtime instance IDs on historical rows. Never infer or backfill ownership from provider ID, logical runtime ID, timestamps, or a missing deployment in a different runtime instance.
+- Provider reconciliation must match the exact provider, persisted runtime instance, and runtime deployment ID. Unsupported, mismatched, ambiguous, or legacy-unbound records remain UNKNOWN; never auto-redeploy to resolve uncertainty.
+- Follow [ADR: Durable Integration Deployment Registry](../decisions/ADR-DURABLE-INTEGRATION-DEPLOYMENT-REGISTRY.md) before changing this lifecycle or exposing status/undeploy APIs.
+
+### Native artifact SBOM requirements
+
+- Generate an SPDX 2.3 JSON SBOM only after the verified native artifacts have been downloaded from the successful architecture rebuild/comparison jobs.
+- Inventory the exact native shared objects and accompanying build metadata; fail the job if the SPDX document is malformed, the SPDX version is unexpected, or the expected shared-library file entries are absent.
+- Attest the SBOM itself separately from the binary subjects. Preserve the subject digest and provenance for both architecture-specific libraries.
+- Do not overstate a filesystem SBOM as a complete source dependency graph. Record compiler, linker, libc, runner-image and action versions separately until those inputs are immutably pinned and represented in provenance.
+- Do not enable provider execution based on build provenance or SBOM completion; those do not establish runtime isolation, syscall correctness, resource enforcement or sandbox lifecycle safety.

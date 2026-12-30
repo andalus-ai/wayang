@@ -14,6 +14,7 @@ import java.util.Optional;
 import java.util.TreeMap;
 
 import tech.kayys.andalus.core.AgentDefinition;
+import tech.kayys.andalus.execution.AgentDefinitionRevision;
 import tech.kayys.wayang.agent.AgentSpec;
 import tech.kayys.wayang.agent.AgentSpecLoader;
 import tech.kayys.wayang.api.definition.DefinitionKind;
@@ -54,6 +55,22 @@ public final class AgentDefinitionRevisionResolver {
         return new RevisionReference(HOST_NAMESPACE, published.tenantId(), DefinitionKind.AGENT,
                 published.id(), published.version(), sha256(canonicalJson(published.document())),
                 MAPPER_COMPATIBILITY_VERSION);
+    }
+
+    /**
+     * Converts the host-owned reference to Andalus's portable checkpoint value.
+     * This conversion does not resolve, authorize or re-read the definition.
+     */
+    public static AgentDefinitionRevision toRuntimeRevision(RevisionReference reference) {
+        Objects.requireNonNull(reference, "reference");
+        return new AgentDefinitionRevision(
+                reference.hostNamespace(),
+                reference.tenantId(),
+                reference.kind().name(),
+                reference.definitionId(),
+                reference.publishedVersion(),
+                reference.documentSha256(),
+                reference.mapperCompatibilityVersion());
     }
 
     /**
@@ -228,6 +245,11 @@ public final class AgentDefinitionRevisionResolver {
             Objects.requireNonNull(revision, "revision");
             Objects.requireNonNull(spec, "spec");
             Objects.requireNonNull(definition, "definition");
+        }
+
+        /** Portable coordinate to pass with the mapped definition into Andalus Runtime. */
+        public AgentDefinitionRevision runtimeRevision() {
+            return AgentDefinitionRevisionResolver.toRuntimeRevision(revision);
         }
     }
 

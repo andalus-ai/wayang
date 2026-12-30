@@ -9,10 +9,16 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
 import org.junit.jupiter.api.Test;
 
 import tech.kayys.wayang.runtime.ComponentDescriptor;
+import tech.kayys.wayang.runtime.ComponentExecutionResult;
+import tech.kayys.wayang.runtime.ExecutionMetadata;
+import tech.kayys.wayang.runtime.ExecutionRequest;
 import tech.kayys.wayang.runtime.Extensions;
 import tech.kayys.wayang.runtime.Profile;
 import tech.kayys.wayang.runtime.RuntimeLifecycleEvent;
@@ -112,12 +118,79 @@ class WorkerProcessRuntimeBootstrapTest {
                 List.of(definition), events::add);
 
         manager.close();
+        // A repeated close must be a no-op and must not duplicate lifecycle events.
+        manager.close();
 
         assertEquals(List.of(
                 RuntimeLifecycleEvent.Type.COMPONENT_READY,
                 RuntimeLifecycleEvent.Type.COMPONENT_DRAINING,
                 RuntimeLifecycleEvent.Type.COMPONENT_CLOSED),
                 events.stream().map(RuntimeLifecycleEvent::type).toList());
+        assertTrue(events.stream().allMatch(event -> COMPONENT.equals(event.componentId())));
+    }
+
+    @Test
+    void shutdownBoundsAnInvocationThatIsStillRunningInTheWorker() throws Exception {
+        var definition = new WorkerProcessExecutorDefinition(configuration("slow"),
+                new WorkerProcessComponentBinding(COMPONENT, "1.0.0",
+                        "wayang-host", "adapter-worker", "math.solve", "1.0.0",
+                        "impl.adapter", List.of(), Set.of("safe"), Set.of()));
+        WorkerProcessExecutorManager manager = WorkerProcessExecutorManager.start(List.of(definition));
+        ExecutorService caller = Executors.newSingleThreadExecutor();
+        try {
+            var executor = manager.componentExecutorBindings().get(0).executor();
+            Future<ComponentExecutionResult> invocation = caller.submit(() -> executor.execute(
+                    new ExecutionRequest("run-active", COMPONENT, "1.0.0", "execute",
+                            Map.of("safe", "value"), Map.of(),
+                            new ExecutionMetadata("tenant-a", "test", "shutdown-race", "idem-active", Map.of()))));
+
+            // Give the child time to receive INVOKE and enter its deliberately slow work.
+            Thread.sleep(75);
+            long shutdownStarted = System.nanoTime();
+            try {
+                manager.close();
+            } catch (java.io.IOException expectedWhenDrainCannotCompleteDuringActiveWork) {
+                // The worker intentionally cannot acknowledge DRAIN until its active work ends.
+            }
+            long shutdownMillis = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - shutdownStarted);
+
+            assertTrue(manager.isClosed());
+            assertTrue(shutdownMillis < 5_000,
+                    "shutdown must remain bounded while an invocation is active");
+            ComponentExecutionResult result = invocation.get(5, TimeUnit.SECONDS);
+            assertInstanceOf(ComponentExecutionResult.Failed.class, result,
+                    "an invocation interrupted by process shutdown must not be reported as completed");
+        } finally {
+            caller.shutdownNow();
+            try {
+                manager.close();
+            } catch (java.io.IOException ignored) {
+                // The first close may have reported the expected active-invocation drain failure.
+            }
+        }
+    }
+
+    @Test
+    void reportsUnhealthyAndRetriesCleanupWhenWorkerDoesNotAcknowledgeDrain() throws Exception {
+        var definition = new WorkerProcessExecutorDefinition(configuration("no-drain-ack"),
+                new WorkerProcessComponentBinding(COMPONENT, "1.0.0",
+                        "wayang-host", "adapter-worker", "math.solve", "1.0.0",
+                        "impl.adapter", List.of(), Set.of("safe"), Set.of()));
+        List<RuntimeLifecycleEvent> events = new ArrayList<>();
+        WorkerProcessExecutorManager manager = WorkerProcessExecutorManager.start(
+                List.of(definition), events::add);
+
+        java.io.IOException failure = assertThrows(java.io.IOException.class, manager::close);
+
+        assertTrue(manager.isClosed());
+        assertTrue(failure.getMessage().contains("did not acknowledge"));
+        List<RuntimeLifecycleEvent.Type> types = events.stream()
+                .map(RuntimeLifecycleEvent::type).toList();
+        assertEquals(List.of(
+                RuntimeLifecycleEvent.Type.COMPONENT_READY,
+                RuntimeLifecycleEvent.Type.COMPONENT_DRAINING,
+                RuntimeLifecycleEvent.Type.COMPONENT_UNHEALTHY,
+                RuntimeLifecycleEvent.Type.COMPONENT_CLOSED), types);
         assertTrue(events.stream().allMatch(event -> COMPONENT.equals(event.componentId())));
     }
 

@@ -60,14 +60,21 @@ class ReleaseSignatureVerifier {
     if ((signature == null || signature.isEmpty) && (id == null || id.isEmpty)) {
       return const ReleaseSignatureVerification(ReleaseSignatureStatus.unsigned);
     }
-    if (signature == null || signature.isEmpty || id == null || id.isEmpty ||
+    if (signature == null ||
+        signature.isEmpty ||
+        id == null ||
+        id.isEmpty ||
         !RegExp(r'^[0-9a-f]{16}$').hasMatch(id)) {
-      return ReleaseSignatureVerification(ReleaseSignatureStatus.malformed, keyId: id);
+      return ReleaseSignatureVerification(ReleaseSignatureStatus.malformed,
+          keyId: id);
     }
-    final trustedKey = _trustedKeys[id];
-    if (trustedKey == null) {
-      return ReleaseSignatureVerification(ReleaseSignatureStatus.unknownKey, keyId: id);
+
+    final publicKey = _trustedKeys[id];
+    if (publicKey == null) {
+      return ReleaseSignatureVerification(ReleaseSignatureStatus.unknownKey,
+          keyId: id);
     }
+
     try {
       final bytes = base64.decode(signature);
       if (bytes.length != 64) {
@@ -77,7 +84,7 @@ class ReleaseSignatureVerifier {
       final statement = utf8.encode('wayang-release-v1:' + digest);
       final valid = await Ed25519().verify(
         statement,
-        signature: Signature(bytes, publicKey: trustedKey),
+        signature: Signature(bytes, publicKey: publicKey),
       );
       return ReleaseSignatureVerification(
         valid ? ReleaseSignatureStatus.verified : ReleaseSignatureStatus.invalid,

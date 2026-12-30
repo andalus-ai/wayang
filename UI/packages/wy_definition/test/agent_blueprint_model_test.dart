@@ -66,6 +66,25 @@ void main() {
     expect(nodes.first.agentPersona['role'], 'Support agent');
   });
 
+  test('identifies saved-agent tool bindings as delegation without creating edges', () {
+    final nodes = agentBlueprintNodes({
+      'tools': [
+        {'name': 'delegate', 'type': 'agent', 'config': {'agent': 'support-agent'}},
+        {'name': 'incomplete_delegate', 'type': 'agent', 'config': {}},
+      ],
+    });
+    final tools = nodes.where((node) => node.kind == AgentBlueprintNodeKind.tool).toList();
+
+    expect(tools[0].isDelegation, isTrue);
+    expect(tools[0].delegationAgentId, 'support-agent');
+    expect(tools[0].status, AgentBlueprintNodeStatus.configured);
+    expect(tools[0].description, contains('Delegation'));
+    expect(tools[1].isDelegation, isTrue);
+    expect(tools[1].delegationAgentId, isNull);
+    expect(tools[1].status, AgentBlueprintNodeStatus.needsConfiguration);
+    expect(nodes.every((node) => node.id != 'edge:delegate'), isTrue);
+  });
+
   test('projects canonical guardrail fields without sharing mutable lists', () {
     final redact = <String>['email', 'phone'];
     final blockedTerms = <String>['internal only'];

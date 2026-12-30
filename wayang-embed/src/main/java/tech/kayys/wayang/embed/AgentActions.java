@@ -31,7 +31,7 @@ import tech.kayys.wayang.runtime.ServiceHandler;
  * {@code parameters} schema: what arrives in {@code calls} is data from a process, not trusted. A tenant-scoped connector is given the
  * run's tenant, as for an agent's own tool calls. Built without agents (library use) it keeps the older permissive behaviour for non-OAuth, unbound actions; OAuth/bound actions still require live authorization.
  */
-public final class AgentActions implements ServiceHandler.Connector {
+public final class AgentActions implements ServiceHandler.RunContextConnector {
 
     public static final String NAME = "agent-actions";
     static final int MAX_CALLS = 10;
@@ -123,6 +123,11 @@ public final class AgentActions implements ServiceHandler.Connector {
 
     @Override
     public Map<String, Object> call(Map<String, Object> nodeConfig, Map<String, Object> inputs) {
+        return callWithRunContext(null, nodeConfig, inputs);
+    }
+
+    @Override
+    public Map<String, Object> callWithRunContext(String runId, Map<String, Object> nodeConfig, Map<String, Object> inputs) {
         Object tenant = nodeConfig.get(SecretResolver.TENANT_VARIABLE);
         Object raw = inputs.get("calls");
         if (raw == null) {
@@ -193,9 +198,11 @@ public final class AgentActions implements ServiceHandler.Connector {
                         continue;
                     }
                     AgentToolBinding b = binding.get();
+                    Object receiptValue = inputs.get("approvalReceipt");
+                    String approvalReceipt = receiptValue instanceof String receipt ? receipt : null;
                     authorized = invocationAuthorizer.authorize(new AgentToolInvocationAuthorizer.Request(
                             tenantId, projectId, agentId, declaredTool.name(), b.connectorType(), b.operationId(),
-                            b.operationVersion(), b.connectionRef(), a, true, actorId));
+                            b.operationVersion(), b.connectionRef(), a, true, actorId, approvalReceipt, runId));
                     if (oauthProvider.isPresent() && !oauthProvider.get().equals(authorized.provider())) {
                         r.put("ok", false);
                         r.put("error", "authorized connection provider does not match the connector");

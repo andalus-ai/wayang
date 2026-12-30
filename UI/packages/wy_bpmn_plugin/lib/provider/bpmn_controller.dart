@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wy_core/wy_core.dart';
+import 'package:wy_core/core/utils.dart';
 
 import '../auto_layout.dart';
 import '../bpmn.dart';
@@ -28,6 +29,7 @@ class BpmnController extends StateNotifier<BpmnEditorState> {
   int _saveGeneration = 0;
   bool _disposed = false;
   BpmnDiagram? _noteDragBefore;
+  BpmnDiagram? _nodeDragBefore;
   String _savedContentKey = _contentKey(BpmnDiagram.empty);
   String? _publishedContentKey;
   int? _publishedVersion;
