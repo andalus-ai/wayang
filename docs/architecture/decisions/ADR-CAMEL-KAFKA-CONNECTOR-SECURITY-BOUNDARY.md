@@ -55,17 +55,17 @@ The SPI also includes `KafkaCredentialProvider` and `RegistryKafkaCredentialReso
 
 A concrete API-core provider adapter now reads credentials from Wayang's existing tenant-scoped encrypted `SecretService`: for base reference `kafka.orders`, it resolves `kafka.orders.username` and `kafka.orders.password` under the supplied authenticated tenant. `PrincipalTenantContext` adapts a server-resolved Wayang `Principal` to the engine-neutral tenant context; it does not authenticate callers and must only be constructed after the application service has authorized deployment and matched the artifact tenant. The provider rejects malformed/reserved secret names, unsupported TLS credential requests, unknown provider IDs, and incomplete pairs. Temporary character arrays are wiped after `KafkaCredentialMaterial` takes its defensive copies.
 
-This reuses Wayang's current encrypted secret store; it does not add a Vault/KMS backend. The API server now exposes an application-scoped `KafkaCredentialResolver` through `KafkaCredentialResolverProducer`. The provider is registered only when the existing `SecretsConfig` service is configured; without it, the producer supplies an empty registry that denies every credential reference. This is CDI resolver registration only: no deployment-time policy/credential orchestration, Camel Kafka route, or broker connection is enabled. `SecretService` currently returns immutable Java Strings, so the adapter cannot claim complete zeroization of plaintext copies. Empty results and failures are denials; no secret fallback is permitted.
+This reuses Wayang's current encrypted secret store; it does not add a Vault/KMS backend. The API server exposes an application-scoped `KafkaCredentialResolver` through `KafkaCredentialResolverProducer`. The provider is registered only when the existing `SecretsConfig` service is configured; without it, the producer supplies an empty registry that denies every credential reference. API core now also contains `KafkaDeploymentSecurityCoordinator`, which enforces authenticated principal permission and artifact-tenant equality before any provider call, validates the exact resolved policy scope, and resolves SASL credentials only after policy approval. TLS-only policies skip SASL resolution. The coordinator returns closeable credential material for immediate client-configuration use. It is not yet wired into `IntegrationDeploymentService` or a REST deployment flow; no Camel Kafka route or broker connection is enabled. `SecretService` currently returns immutable Java Strings, so the adapter cannot claim complete zeroization of plaintext copies. Empty results and failures are denials; no secret fallback is permitted.
 
 ## Implementation gates
 
 1. [x] Add schema-versioned Kafka endpoint configuration in schema v4 while preserving schema v1-v3 canonical bytes and constructors.
 2. [x] Define the engine-neutral, tenant-context-aware Kafka policy resolver/request/result SPI and deterministic contract tests.
 3. [x] Define the tenant-scoped SASL credential resolver and closeable, defensive-copy credential material contract with focused tests. Provider wiring and end-to-end secret lifecycle verification remain open.
-4. Add Camel producer support with Camel Mock tests plus a broker-backed integration test.
-5. Add consumer support with explicit acknowledgement/offset-commit tests, bounded shutdown and broker-backed tests.
-6. Advertise the Kafka endpoint capability only after the above behavior and the full Maven reactor pass.
-7. Verify the Quarkus 4 integration path separately; do not add Camel Quarkus based on Camel Core compatibility alone.
+4. Wire `KafkaDeploymentSecurityCoordinator` into the authenticated integration deployment path and configure a trusted administrator-owned policy resolver; prove that no provider is called before authorization.
+5. Add Camel producer support with Camel Mock tests plus a broker-backed integration test.
+6. Add consumer support with explicit acknowledgement/offset-commit tests, bounded shutdown and broker-backed tests.
+7. Advertise the Kafka endpoint capability only after the above behavior and the full Maven reactor pass. Verify the Quarkus 4 integration path separately; do not add Camel Quarkus based on Camel Core compatibility alone.
 
 ## Consequences
 
