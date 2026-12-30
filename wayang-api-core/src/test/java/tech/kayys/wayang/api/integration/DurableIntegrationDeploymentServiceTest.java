@@ -46,6 +46,7 @@ class DurableIntegrationDeploymentServiceTest {
         var saved = store.findByIdentity("tenant-a", "orders", "1").orElseThrow();
         assertEquals(IntegrationDeploymentState.ACTIVE, saved.state());
         assertEquals(receipt.deploymentId(), saved.runtimeDeploymentId());
+        assertEquals("test-runtime", saved.runtimeInstanceId());
         assertEquals(3, saved.revision());
     }
 
