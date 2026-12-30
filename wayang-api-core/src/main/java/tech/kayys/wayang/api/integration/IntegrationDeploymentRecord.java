@@ -61,7 +61,7 @@ public record IntegrationDeploymentRecord(
 
     private static String require(String value, String field, int max) {
         Objects.requireNonNull(value, field);
-        if (value.isBlank() || value.length() > max || value.indexOf('\\n') >= 0 || value.indexOf('\\r') >= 0) {
+        if (value.isBlank() || value.length() > max || value.indexOf('\n') >= 0 || value.indexOf('\r') >= 0) {
             throw new IllegalArgumentException("Invalid " + field);
         }
         return value;
