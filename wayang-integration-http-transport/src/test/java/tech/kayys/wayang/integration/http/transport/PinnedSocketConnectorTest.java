@@ -214,6 +214,26 @@ class PinnedSocketConnectorTest {
     }
 
     @Test
+    void failedSocketCloseKeepsPolicyBlockedAndCanBeRetried() throws Exception {
+        var registry = new ActiveConnectionRegistry();
+        var socket = new RecordingSocket();
+        socket.failCloseCount = 1;
+        var connector = new PinnedSocketConnector(testPolicyProvider(), registry,
+                new RecordingSocketFactory(socket), SSLContext.getDefault().getSocketFactory(),
+                Clock.fixed(NOW, ZoneOffset.UTC));
+        PinnedConnection connection = connector.connect(
+                destination("http", List.of(ip("8.8.8.8")), NOW.plusSeconds(30)),
+                Duration.ofSeconds(1), Duration.ofSeconds(2));
+
+        assertThrows(IOException.class, () -> registry.beginPolicyChange("tenant-test", "policy-test"));
+        assertThrows(IOException.class, () -> registry.revision("tenant-test", "policy-test"));
+        var retry = registry.beginPolicyChange("tenant-test", "policy-test");
+        assertTrue(socket.closed);
+        retry.complete();
+        connection.close();
+    }
+
+    @Test
     void policyChangeBetweenPolicyCheckAndRegistrationClosesUnregisteredSocket() throws Exception {
         var registry = new ActiveConnectionRegistry();
         var socket = new RecordingSocket();
@@ -290,6 +310,7 @@ class PinnedSocketConnectorTest {
         private SocketAddress connectedTo;
         private boolean closed;
         private boolean failConnect;
+        private int failCloseCount;
         private Runnable afterConnect;
 
         @Override public void connect(SocketAddress endpoint, int timeout) throws IOException {
@@ -297,6 +318,12 @@ class PinnedSocketConnectorTest {
             if (failConnect) throw new IOException("simulated connect failure");
             if (afterConnect != null) afterConnect.run();
         }
-        @Override public synchronized void close() { closed = true; }
+        @Override public synchronized void close() throws IOException {
+            if (failCloseCount > 0) {
+                failCloseCount--;
+                throw new IOException("simulated socket close failure");
+            }
+            closed = true;
+        }
     }
 }
