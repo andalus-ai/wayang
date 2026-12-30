@@ -1707,3 +1707,15 @@ Status: harness added; CI has not yet executed this branch. **GAMELAN delegation
 - Added regression coverage for policy revocation before socket creation, between failed-address failover attempts, and during connect (the new socket must be closed). Existing DNS pinning and in-flight expiry tests remain.
 - This is connection-time revocation, not continuous revocation of a socket already returned to its caller. Active-connection lifetime/revocation semantics remain open; do not claim that an already-active socket is forcibly terminated by a policy update.
 - No Camel HTTP producer, redirect support, credential handling, connection pooling, or automatic retries were enabled.
+
+
+### HTTP active-connection policy revocation — 2026-12-31
+
+**Status: implementation and focused regression tests authored; Maven/CI verification pending. HTTP producer remains disabled.**
+
+- Added `ActiveConnectionRegistry` to track connecting and established sockets by tenant and policy.
+- Connector captures a policy generation before provider lookup and registers the socket before TCP connect. A generation change before registration fails closed; a policy-change event closes every registered socket, including already-returned connections.
+- `PinnedConnection` owns the revocation lease and closes/deregisters it at exchange completion.
+- Policy administration must share the registry across connectors and synchronously invoke `policyChanged(tenantId, policyId)` before publishing a policy update/deletion. Multi-process deployments need delivery to every process; this registry is process-local.
+- Tests cover active socket closure and the revision-check/registration race. Tests are authored; no passing Maven or CI result is claimed.
+- This does not enable HTTP execution, add pooling/retries/redirects/credentials, or provide distributed revocation.
