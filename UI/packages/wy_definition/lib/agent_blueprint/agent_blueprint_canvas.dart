@@ -373,48 +373,48 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
       canRequestFocus: false,
       onKeyEvent: _handleCanvasShortcut,
       child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Expanded(
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              if (!_hasInitializedViewport) {
-                _hasInitializedViewport = true;
-                WidgetsBinding.instance.addPostFrameCallback((_) {
-                  if (!mounted) return;
-                  final widthScale = constraints.maxWidth / _canvasSize.width;
-                  final heightScale = constraints.maxHeight / _canvasSize.height;
-                  _setZoom((widthScale < heightScale ? widthScale : heightScale)
-                      .clamp(.35, 1.0));
-                });
-              }
-              return Container(
-                clipBehavior: Clip.hardEdge,
-                decoration: BoxDecoration(
-                  border: Border.all(color: Theme.of(context).dividerColor),
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: InteractiveViewer(
-                  transformationController: _viewportController,
-                  constrained: false,
-                  boundaryMargin: const EdgeInsets.all(320),
-                  minScale: .35,
-                  maxScale: 2.5,
-                  panEnabled: true,
-                  scaleEnabled: true,
-                  child: _buildBoard(context),
-                ),
-              );
-            },
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                if (!_hasInitializedViewport) {
+                  _hasInitializedViewport = true;
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    if (!mounted) return;
+                    final widthScale = constraints.maxWidth / _canvasSize.width;
+                    final heightScale = constraints.maxHeight / _canvasSize.height;
+                    _setZoom((widthScale < heightScale ? widthScale : heightScale)
+                        .clamp(.35, 1.0));
+                  });
+                }
+                return Container(
+                  clipBehavior: Clip.hardEdge,
+                  decoration: BoxDecoration(
+                    border: Border.all(color: Theme.of(context).dividerColor),
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: InteractiveViewer(
+                    transformationController: _viewportController,
+                    constrained: false,
+                    boundaryMargin: const EdgeInsets.all(320),
+                    minScale: .35,
+                    maxScale: 2.5,
+                    panEnabled: true,
+                    scaleEnabled: true,
+                    child: _buildBoard(context),
+                  ),
+                );
+              },
+            ),
           ),
-        ),
-        const SizedBox(height: 6),
-        Text(
-          'Drag to arrange · Tab to focus · Arrow keys move · Shift+Arrow moves farther · Ctrl/⌘ Z undo. Layout does not define execution order.',
-          style: Theme.of(context).textTheme.bodySmall,
-          maxLines: 2,
-        ),
-      ],
+          const SizedBox(height: 6),
+          Text(
+            'Drag to arrange · Tab to focus · Arrow keys move · Shift+Arrow moves farther · Ctrl/⌘ Z undo, Shift+Z redo. Layout does not define execution order.',
+            style: Theme.of(context).textTheme.bodySmall,
+            maxLines: 2,
+          ),
+        ],
       ),
     );
   }
@@ -633,8 +633,10 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
         button: true,
         focusable: true,
         selected: selected,
-        label: '${node.title}. ${node.description}. ${node.statusLabel}. Use arrow keys to move; hold Shift to move farther. Layout only.',
+        label:
+            '${node.title}. ${node.description}. ${node.statusLabel}. Use arrow keys to move; hold Shift to move farther. Layout only.',
         child: Focus(
+          skipTraversal: true,
           onFocusChange: (hasFocus) {
             if (hasFocus && mounted && _selectedId != node.id) {
               setState(() => _selectedId = node.id);
@@ -649,8 +651,12 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
                 setState(() {
                   final next = position + details.delta;
                   _positions[node.id] = Offset(
-                    next.dx.clamp(0, _canvasSize.width - _nodeSize.width).toDouble(),
-                    next.dy.clamp(0, _canvasSize.height - _nodeSize.height).toDouble(),
+                    next.dx
+                        .clamp(0, _canvasSize.width - _nodeSize.width)
+                        .toDouble(),
+                    next.dy
+                        .clamp(0, _canvasSize.height - _nodeSize.height)
+                        .toDouble(),
                   );
                   _selectedId = node.id;
                 });
@@ -661,48 +667,62 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
                   Focus.of(nodeContext).requestFocus();
                   setState(() => _selectedId = node.id);
                 },
-          child: Card(
-          margin: EdgeInsets.zero,
-          elevation: selected ? 4 : 1,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-            side: BorderSide(
-              color: selected ? Theme.of(context).colorScheme.primary : Theme.of(context).dividerColor,
-              width: selected ? 2 : 1,
-            ),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(10),
-            child: Row(
-              children: [
-                Icon(_iconFor(node.kind), size: 20),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(node.title, maxLines: 1, overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.labelLarge),
-                      const SizedBox(height: 3),
-                      Text(node.description, maxLines: 2, overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.bodySmall),
-                      const SizedBox(height: 2),
-                      Text(
-                        node.statusLabel,
-                        maxLines: 1,
-                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                          color: _statusColor(node.status, context),
-                          fontWeight: FontWeight.w600,
+                child: Card(
+                  margin: EdgeInsets.zero,
+                  elevation: selected ? 4 : 1,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    side: BorderSide(
+                      color: selected
+                          ? Theme.of(context).colorScheme.primary
+                          : Theme.of(context).dividerColor,
+                      width: selected ? 2 : 1,
+                    ),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(10),
+                    child: Row(
+                      children: [
+                        Icon(_iconFor(node.kind), size: 20),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                node.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.labelLarge,
+                              ),
+                              const SizedBox(height: 3),
+                              Text(
+                                node.description,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                node.statusLabel,
+                                maxLines: 1,
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .labelSmall
+                                    ?.copyWith(
+                                      color: _statusColor(node.status, context),
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                              ),
+                            ],
+                          ),
                         ),
-                      ),
-                    ],
+                        const Icon(Icons.drag_indicator, size: 16),
+                      ],
+                    ),
                   ),
                 ),
-                const Icon(Icons.drag_indicator, size: 16),
-              ],
-            ),
-          ),
               ),
             ),
           ),
