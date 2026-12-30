@@ -1497,3 +1497,18 @@ This is in-process lifecycle hardening only. It does not add durable deployment 
 - Keep the Integration Runtime SPI engine-neutral and authentication at the API service boundary.
 
 **Next implementation sequence:** API-core store contract and in-memory contract tests; JDBC adapter/schema and concurrency tests; authenticated REST integration; startup reconciliation; only then tenant-scoped status/undeploy/list APIs. No new runtime guarantees are claimed by this design-only increment.
+
+
+
+### Wayang Core consumption audit — 2026-12-30
+
+**Status: source-backed audit recorded; existing adapters remain opt-in; no Core release or consumer migration claimed.** See [Core consumption audit](architecture/CORE-CONSUMPTION-AUDIT.md).
+
+- Verified the current Core reactor: `wayang-core-model`, `wayang-core-plugin-manifest`, `wayang-core-plugin-package`, `wayang-core-plugin-package-testkit`, and `wayang-worker-process`.
+- Verified Wayang's existing optional `wayang-adapter-core` metadata projection and `wayang-adapter-worker-process` transport bridge. These are the migration seams; preserve Wayang runtime contracts and behavior behind them.
+- Core's immutable component/plugin metadata overlaps with Wayang runtime descriptors, but is not a drop-in replacement. Wayang-only fields are preserved under namespaced metadata with diagnostics; typed ports and schema references are not inferred.
+- Keep `NodeDescriptor` / capability-pack registry distinct from Core's deployable component metadata and typed plugin contribution inventory. They describe different layers.
+- Keep BPMN, DMN, EIP, agent/workflow semantics, runtime execution, WEM error catalog, and Console persistence/application services in their owning products. Core currently has no implemented Java management-contract artifact in the inspected reactor.
+- Core remains `0.1.0-SNAPSHOT` with Java 17 baseline; Wayang main targets Java 25 / Quarkus 4.0.2. Core worker-process dependency pins also differ from parent Jackson/NetworkNT properties and require convergence review.
+- **Next gates:** preserve/add lossless-or-diagnostic adapter tests; characterize manifest v1/v2 parity; reconcile dependency versions; publish an immutable Core release only after explicit version selection; build Wayang from a clean cache with authenticated package resolution; run full CI on the exact consumer head.
+- Console management contract extraction remains blocked on a separate source-backed Console audit and golden wire fixtures. Do not migrate protobuf/DTOs or remove local implementations before mixed-version interoperability is proven.
