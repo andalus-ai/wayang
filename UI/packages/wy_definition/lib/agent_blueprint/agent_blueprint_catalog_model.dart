@@ -14,3 +14,18 @@ class AgentBlueprintToolCatalogItem {
   final String category;
   final String source;
 }
+
+/// A typed, display-only drag payload from the capability catalog.
+enum AgentBlueprintCatalogItemKind { tool, skill }
+
+class AgentBlueprintCatalogDragData {
+  const AgentBlueprintCatalogDragData({
+    required this.kind,
+    required this.identifier,
+    required this.label,
+  });
+
+  final AgentBlueprintCatalogItemKind kind;
+  final String identifier;
+  final String label;
+}

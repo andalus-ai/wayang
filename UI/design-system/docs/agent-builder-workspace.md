@@ -262,3 +262,62 @@ Keep the canonical JSON controller and the existing inspector callbacks as the
 only editing path. Do not introduce a second draft, persist visual coordinates
 into the agent document, draw semantic execution edges, or infer new runtime
 capabilities from the visual layout.
+
+
+## Agent Blueprint configuration status hints
+
+The canvas labels each projected block as **Configured**, **Needs setup** or
+**Optional** using only fields whose meaning is explicitly represented in the
+current projection. The current checks are deliberately narrow: agent name,
+model identifier and connector type are shown as needing setup when absent;
+selected skill references are shown as configured; runtime limits and empty
+output guardrails are optional. These labels are not publish validation and do
+not claim that a model, connector, credential, remote endpoint or skill is
+available or usable. The workspace summary reports only missing identifiers
+and explicitly calls the result an authoring hint. Server-side validation,
+authorization and runtime checks remain authoritative.
+
+Do not expand these checks by guessing required fields or connector-specific
+configuration. Add a new status rule only when the corresponding contract is
+explicitly documented and covered by tests. Unknown JSON and unsupported fields
+remain outside the projection and must be preserved by the canonical document.
+
+
+## Keyboard-first canvas interaction
+
+Canvas blocks participate in keyboard focus traversal. Focusing a block selects
+it for the existing inspector; Enter or Space confirms selection. Arrow keys
+move the focused block by a small visual increment, and Shift+Arrow moves it by
+a larger increment. These operations change only in-memory canvas positions and
+never update the canonical agent JSON. The block's accessible label describes
+its keyboard movement controls and clarifies that the operation is layout-only.
+
+Layout changes support undo and redo through the canvas options menu and the
+standard Ctrl/Command+Z, Ctrl/Command+Shift+Z and Ctrl+Y shortcuts while focus
+is within the canvas. Pointer drag is recorded as one undoable layout operation
+per gesture. History is local to the mounted canvas and bounded; it is not
+persisted as agent configuration. Resetting block positions remains a separate
+explicit action. Do not bind these shortcuts to agent-document edits, capability
+changes, execution ordering or authorization.
+
+
+## Canvas block navigation and contextual actions
+
+The Agent Blueprint canvas provides a **Find block** navigator for the currently
+projected blocks. Search matches the displayed title, description, block kind
+and conservative configuration-status label. Selecting a result selects that
+existing block and brings its current visual position into the canvas viewport.
+An empty result set is explicit; the navigator never creates or changes blocks.
+
+Each block also exposes contextual actions to **Center in canvas** or
+**Select for inspector**. Centering selects the block and brings its current
+position into view; selecting for the inspector changes only the current
+selection. The existing inspector remains the only configuration-editing path.
+These actions do not duplicate, delete, reorder or otherwise mutate agent
+definition data.
+
+Navigation and contextual actions are presentation-only. They do not persist
+canvas coordinates, alter the canonical JSON controller, infer execution
+relationships, or grant capabilities. Search results are derived from the
+current read-only projection and are rebuilt from the canonical document when
+that document changes.

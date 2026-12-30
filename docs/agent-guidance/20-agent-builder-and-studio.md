@@ -20,6 +20,21 @@ Required invariants:
 - Keep the current implementation/target gap honest: registered connector-type catalog, agent/skill tool definitions, skill expansion and release carrying AGENT/SKILL definitions exist; connected-account operation discovery, operation-level lock resolution and minimal connector dependency pruning remain planned until tested.
 - Before changing shared tool/connection/operation DTOs, inspect `andalus-ai/wayang-core` for an existing canonical contract. Do not create a competing shared schema.
 
+## Agent Blueprint visual composition
+
+Before changing the Visual Agent Blueprint canvas, capability catalog, drag/drop interactions, canvas layout or semantic relationships, read [Agent Blueprint Composition Contract](../../UI/design-system/docs/agent-blueprint-composition-contract.md).
+
+Required invariants:
+
+- The canonical agent definition and shared draft session remain authoritative; the canvas is a projection/editor, not a parallel agent graph.
+- Catalog drag-to-add must use the same canonical mutation paths as the explicit Add controls. Keep button and keyboard/screen-reader alternatives.
+- Invalid drops and rejected mutations must not partially modify the draft; preserve duplicate checks and unknown fields.
+- Zone membership, proximity and spatial arrangement are presentation-only and must never imply execution order.
+- Do not add semantic edges or relationship fields without a documented canonical schema, runtime interpretation, validation rules and round-trip tests.
+- Catalog metadata is not proof of plugin installation, connection, credentials, authorization or runtime readiness.
+- Keep canvas layout, viewport, selection and undo history separate from runtime definition data unless an independently reviewed persistence contract is introduced.
+- Keep the canvas decomposed into focused components; do not grow a god file. Test pointer, keyboard, screen-reader, responsive and data-preservation paths.
+
 ## Sub-agents (agent as tool)
 
 Before changing the `agent` tool type, `SubAgentGraph`, `SubAgents`, the publisher's sub-agent check, the Studio callee picker or anything that lets one agent run another, read `docs/architecture/AGENT-AS-TOOL.md`.

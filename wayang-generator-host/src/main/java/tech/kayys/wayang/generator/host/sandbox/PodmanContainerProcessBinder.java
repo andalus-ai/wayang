@@ -32,7 +32,7 @@ public final class PodmanContainerProcessBinder {
             long startTimeTicks,
             Path processCgroupPath,
             Path resolvedCgroupPath,
-            int cgroupMountId) {
+            long cgroupMountId) {
         public BoundProcess {
             Objects.requireNonNull(containerId, "containerId");
             Objects.requireNonNull(processCgroupPath, "processCgroupPath");

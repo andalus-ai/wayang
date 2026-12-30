@@ -9,19 +9,18 @@
 - Do not add Camel Quarkus without verified compatibility with Quarkus 4.0.2.
 - Tests must use Camel Mock endpoints where possible and state what is not covered.
 
-
 ## Kafka connector extension boundary
 
 - Treat `wayang-endpoints-kafka` as an existing, independently supported extension; do not duplicate or remove its producer/trigger implementation.
 - Camel Kafka support is additive and belongs only in this adapter module. Keep Kafka client/Camel endpoint types out of Integration IR, Integration SPI, persistence, REST contracts and Studio models.
 - Integration definitions may identify only a typed Kafka cluster-policy reference and constrained topic/consumer settings. Never accept bootstrap server addresses, raw Kafka/Camel URIs, JAAS text, credentials, arbitrary client properties or arbitrary Camel options from an artifact.
 - Resolve cluster policy and secret references from a trusted runtime-owned provider. Fail closed when no provider is configured or a policy/topic/operation is not approved.
+- The `KafkaClusterPolicyResolver` SPI is a contract only until trusted application-service wiring exists. Never derive `AuthenticatedTenantContext` from `IntegrationArtifact.tenantId`; require a server-authenticated principal and tenant authorization before resolution. Do not open broker connections while this boundary is absent.
 - Do not advertise Kafka endpoint capabilities until producer and consumer behavior, acknowledgement/offset commit boundaries, bounded concurrency/timeouts, shutdown and failure handling have contract tests. Do not claim exactly-once delivery.
 - Keep the CamelContext private to the adapter. Do not add public accessors, public producer/template handles, endpoint-URI invocation methods, or Camel types to public runtime signatures.
 - Treat `IntegrationArtifact.tenantId` as a claim supplied by the trusted deployment caller, not proof of authenticated tenant identity. The adapter has no authentication principal and must not be described as enforcing tenant authorization.
 - Any future invocation/deployment service must derive tenant identity from an authenticated, server-established execution context; never accept a caller-selected tenant ID as the authorization decision.
 - Keep generated direct endpoints internal. Do not expose their URI or a shared CamelContext to REST, Studio, plugins, or untrusted application code.
-
 
 ## Authenticated application-service boundary
 
@@ -30,11 +29,31 @@
 - Never derive a principal from `IntegrationArtifact.tenantId`, request JSON, deployment IDs, generated endpoint URIs, or Camel context state.
 - Keep auth-provider and transport types out of Integration SPI and Camel. Camel receives an artifact only after the trusted application boundary has authorized it.
 - Do not add tenant-sensitive undeploy/status/invocation methods until a trusted deployment-ownership lookup is available; a deployment ID alone is not an authorization check.
+
 ## Legacy EIP compatibility and migration discipline
 
 - Keep `WayangEipExecutor` and the existing `wayang-integration` pipeline implementation operational unless a separately approved migration explicitly retires them.
 - Treat [Camel adapter and legacy EIP compatibility](../docs/architecture/integration/CAMEL-EIP-COMPATIBILITY.md) as the current reviewed capability inventory; update it whenever the compiler, IR, or legacy EIP catalog changes.
 - Never infer Wayang legacy EIP parity from Camel's general EIP catalog. Only claim a capability after the IR contract, compiler implementation, and focused conformance tests all exist.
 - For each migrated pattern, compare legacy and Camel behavior for payload/body, headers, ordering, fan-out, errors, retry/delivery semantics, state scope and resource bounds. Record intentional differences.
+- For retry/DLQ work, test attempt counting, transient/permanent failure classification, delay bounds/jitter, interruption/cancellation, exhaustion, dead-letter delivery failure, idempotency and acknowledgement boundaries. Keep all non-default retry/DLQ policies rejected until those contracts are implemented and verified.
+- Model retry classification in engine-neutral Integration SPI; do not make Integration SPI or IR depend on Camel or the legacy `wayang-integration` module.
+- Retry only explicitly classified transient failures. Treat unclassified exceptions as terminal by default; do not infer transience from a generic runtime exception or transport message text.
 - Keep unsupported pattern IDs and graph shapes fail-closed. Do not silently route unsupported IR to the legacy executor or silently approximate semantics.
 - Migration remains opt-in until the conformance evidence, operational rollout/rollback plan, and explicit migration decision are approved.
+
+## Kafka secret-material boundary
+
+- Treat `KafkaCredentialResolver` as a contract only until a trusted provider and authenticated application-service wiring are implemented.
+- Resolve only tenant-authorized `KafkaCredentialReference` values for a closed SASL authentication mode; never accept secret values, JAAS text, or secret-provider configuration from Integration IR.
+- Close `KafkaCredentialMaterial` immediately after creating the client authentication configuration. Wipe every caller-owned character-array copy in a `finally` block; never log, stringify, cache, or retain credential material.
+- Provider failures, missing credentials, tenant mismatch, and unsupported authentication modes must fail closed. Do not use permissive environment/configuration fallbacks.
+- Do not claim zeroization of JVM copies, provider buffers, Kafka client internals, or immutable strings; the SPI can only zero its own owned arrays and require callers to minimize copies.
+
+
+## Kafka credential provider registry
+
+- Register credential providers from trusted administrator/runtime configuration only; never create providers from workflow-supplied class names, URLs, plugin IDs, or credential references.
+- Use `RegistryKafkaCredentialResolver` as an allowlisted dispatcher only. Unknown provider IDs deny; duplicate or malformed provider IDs must prevent startup.
+- Every concrete provider must independently authorize the authenticated tenant for the exact credential reference and requested SASL mode before returning material.
+- Do not treat registry membership as tenant authorization. Do not add a default/environment fallback provider. Provider errors remain errors and must fail deployment before any broker connection.

@@ -40,7 +40,8 @@ The follow-up `wayang-integration-http-transport` module provides a pinned TCP/T
 
 ## Verification requirements before HTTP enablement
 
-- DNS rebinding: resolve a public address, then change DNS to a private address; the actual connection must remain pinned to the original validated address or fail.
+- DNS rebinding: resolve a public address, then make a subsequent lookup return a private address; the transport must not perform that second lookup and must connect only to the original validated numeric address or fail. The connector test must assert one resolver invocation and the actual numeric socket target.
+- DNS-plan expiry during connection: if the plan expires after socket creation/connect but before the connection is returned, the socket must be closed and the connection rejected.
 - Mixed public/private answer sets are rejected.
 - IPv4, IPv6, IPv4-mapped IPv6, loopback, RFC1918, CGNAT, link-local, ULA, multicast, unspecified, documentation, transition and metadata destinations are covered.
 - Expired DNS results and policy changes invalidate the connection plan.
@@ -49,3 +50,13 @@ The follow-up `wayang-integration-http-transport` module provides a pinned TCP/T
 - Connection pooling, retry, failover, cancellation, timeout, payload, header-injection and cleanup behavior are tested.
 
 **Current implementation status:** policy and resolver contracts, pinned socket/TLS foundation, and a narrow HTTP/1.1 codec are authored in `wayang-integration-http-transport`. The codec is single-exchange, uses a fixed request-header allowlist, enforces body/header limits, emits the complete Host authority including the pinned port, supports Content-Length/chunked responses without chunk extensions/trailers, denies redirects, and closes the connection on every exit path. Focused tests are authored but Maven execution and CI verification are pending. Blocking socket writes do not have a native write timeout; cancellation is by closing the socket. No Camel HTTP producer is enabled.
+
+
+## Address-registry maintenance
+
+The IPv6 public-unicast filter explicitly rejects the documentation prefix `3fff::/20` defined by [RFC 9637](https://www.rfc-editor.org/rfc/rfc9637) and recorded as not globally reachable in the [IANA IPv6 Special-Purpose Address Registry](https://www.iana.org/assignments/iana-ipv6-special-registry). Keep regression coverage on both sides of the `/20` boundary; do not broaden the rejection to the surrounding `3fff::/16` space. Review the IANA special-purpose registries when updating the address classifier. A hand-maintained classifier is a security boundary and must not be described as a complete substitute for deployment-level network egress controls.
+
+
+## DNS rebinding and in-flight expiry regression coverage — 2026-12-30
+
+The HTTP transport test suite now includes a resolver-to-socket regression scenario: the injected DNS resolver would return a public address on its first call and loopback on a hypothetical second call. The test validates once, connects through `PinnedSocketConnector`, and asserts that only the original numeric address was used and DNS was invoked exactly once. A second scenario advances a controllable clock during socket connect and verifies that a plan expiring in-flight causes the socket to be closed and the connection to fail. These are test-only socket fixtures; they do not make a live public-network connection or relax production egress policy. Maven and CI verification remain pending until the PR completes.

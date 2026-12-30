@@ -1,6 +1,8 @@
 package tech.kayys.wayang.generator.host.sandbox;
 
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.lang.foreign.Arena;
 import java.lang.foreign.FunctionDescriptor;
 import java.lang.foreign.Linker;
@@ -8,12 +10,23 @@ import java.lang.foreign.MemorySegment;
 import java.lang.foreign.SymbolLookup;
 import java.lang.foreign.ValueLayout;
 import java.lang.invoke.MethodHandle;
+import java.nio.channels.Channels;
+import java.nio.channels.SeekableByteChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
+import java.nio.file.attribute.PosixFileAttributeView;
+import java.nio.file.attribute.PosixFileAttributes;
+import java.nio.file.attribute.PosixFilePermission;
+import java.nio.file.attribute.PosixFilePermissions;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
+import java.util.HexFormat;
 import java.util.concurrent.locks.Lock;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
 
@@ -26,16 +39,16 @@ import java.util.concurrent.locks.ReentrantReadWriteLock;
  * and is not wired into provider execution.</p>
  *
  * <p>Run with {@code --enable-native-access=ALL-UNNAMED}. The supplied native
- * library must be built from the reviewed Linux source for the current
- * architecture and libc environment.</p>
+ * library must match an externally trusted SHA-256 digest. The verified bytes
+ * are staged in a private directory before loading to avoid a hash-then-load
+ * path replacement race.</p>
  */
 final class CgroupInspectionSession implements AutoCloseable {
     private static final int MAX_CONTROL_BYTES = 4_096;
     private static final int NATIVE_BUFFER_BYTES = MAX_CONTROL_BYTES + 1;
+    private static final long MAX_NATIVE_LIBRARY_BYTES = 64L * 1024 * 1024;
     private static final Set<String> ALLOWED_CONTROLS =
             Set.of("cpu.max", "memory.max", "pids.max");
-
-    private static final Map<Path, NativeBindings> NATIVE_BINDINGS = new HashMap<>();
 
     private final NativeBindings bindings;
     private final ReentrantReadWriteLock lifecycle = new ReentrantReadWriteLock();
@@ -48,20 +61,22 @@ final class CgroupInspectionSession implements AutoCloseable {
 
     static CgroupInspectionSession open(
             Path nativeLibrary,
+            String expectedSha256,
             Path absoluteCgroupDirectory,
             long expectedMountId) throws IOException {
         if (!System.getProperty("os.name", "").toLowerCase().contains("linux")) {
             throw new IOException("The FFM cgroup inspection prototype is Linux-only");
         }
-        if (nativeLibrary == null || !Files.isRegularFile(nativeLibrary)) {
-            throw new IOException("The FFM cgroup native library does not exist");
+        if (nativeLibrary == null) {
+            throw new IOException("The FFM cgroup native library path is required");
         }
+        validateSha256(expectedSha256);
         validateAbsolutePath(absoluteCgroupDirectory);
         if (expectedMountId <= 0) {
             throw new IllegalArgumentException("expectedMountId must be positive");
         }
 
-        NativeBindings bindings = NativeBindings.load(nativeLibrary.toAbsolutePath().normalize());
+        NativeBindings bindings = NativeBindings.load(nativeLibrary, expectedSha256);
         try (Arena callArena = Arena.ofConfined()) {
             MemorySegment path = callArena.allocateFrom(absoluteCgroupDirectory.toString());
             MemorySegment error = callArena.allocate(ValueLayout.JAVA_INT);
@@ -146,6 +161,12 @@ final class CgroupInspectionSession implements AutoCloseable {
         }
     }
 
+    private static void validateSha256(String digest) {
+        if (digest == null || !digest.matches("(?i)[0-9a-f]{64}")) {
+            throw new IllegalArgumentException("A 64-character SHA-256 digest is required");
+        }
+    }
+
     private static void validateAbsolutePath(Path path) {
         if (path == null || !path.isAbsolute() || path.getNameCount() == 0) {
             throw new IllegalArgumentException("Cgroup directory must be a non-root absolute path");
@@ -183,6 +204,8 @@ final class CgroupInspectionSession implements AutoCloseable {
     }
 
     private static final class NativeBindings {
+        private static final Map<String, NativeBindings> NATIVE_BINDINGS = new HashMap<>();
+
         private final MethodHandle open;
         private final MethodHandle readControl;
         private final MethodHandle close;
@@ -193,15 +216,138 @@ final class CgroupInspectionSession implements AutoCloseable {
             this.close = close;
         }
 
-        static synchronized NativeBindings load(Path library) throws IOException {
-            Path canonicalLibrary = library.toAbsolutePath().normalize().toRealPath();
-            NativeBindings existing = NATIVE_BINDINGS.get(canonicalLibrary);
+        static synchronized NativeBindings load(Path library, String expectedSha256) throws IOException {
+            String expectedDigest = expectedSha256.toLowerCase();
+            // Validate the supplied path and bytes even when a binding for this digest is cached.
+            // Otherwise a symlink or a different file could bypass the native-library input policy.
+            Path stagedLibrary = stageVerifiedLibrary(library, expectedDigest);
+            NativeBindings existing = NATIVE_BINDINGS.get(expectedDigest);
             if (existing != null) {
+                Files.deleteIfExists(stagedLibrary);
+                Files.deleteIfExists(stagedLibrary.getParent());
                 return existing;
             }
-            NativeBindings loaded = loadUncached(canonicalLibrary);
-            NATIVE_BINDINGS.put(canonicalLibrary, loaded);
+
+            NativeBindings loaded = loadUncached(stagedLibrary);
+            NATIVE_BINDINGS.put(expectedDigest, loaded);
             return loaded;
+        }
+
+        private static Path stageVerifiedLibrary(Path library, String expectedDigest) throws IOException {
+            Path source = library.toAbsolutePath().normalize();
+            PosixFileAttributes before = readTrustedSourceAttributes(source);
+            if (before.size() <= 0 || before.size() > MAX_NATIVE_LIBRARY_BYTES) {
+                throw new IOException("Native cgroup library size is outside the allowed range");
+            }
+
+            Path stagingDirectory = Files.createTempDirectory(
+                    "wayang-cgroup-native-",
+                    PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------")));
+            Path stagedLibrary = stagingDirectory.resolve("libwayang_cgroup_ffm.so");
+            boolean staged = false;
+            try {
+                MessageDigest digest = sha256();
+                try (SeekableByteChannel channel = Files.newByteChannel(
+                                source, Set.of(StandardOpenOption.READ, LinkOption.NOFOLLOW_LINKS));
+                        InputStream input = Channels.newInputStream(channel);
+                        OutputStream output = Files.newOutputStream(
+                                stagedLibrary,
+                                StandardOpenOption.CREATE_NEW,
+                                StandardOpenOption.WRITE)) {
+                    byte[] buffer = new byte[16 * 1024];
+                    long total = 0;
+                    int count;
+                    while ((count = input.read(buffer)) != -1) {
+                        total += count;
+                        if (total > MAX_NATIVE_LIBRARY_BYTES) {
+                            throw new IOException("Native cgroup library exceeds the size limit");
+                        }
+                        digest.update(buffer, 0, count);
+                        output.write(buffer, 0, count);
+                    }
+                }
+
+                PosixFileAttributes after = readTrustedSourceAttributes(source);
+                if (!sameFileSnapshot(before, after)) {
+                    throw new IOException("Native cgroup library changed while it was being staged");
+                }
+                String actualDigest = HexFormat.of().formatHex(digest.digest());
+                if (!MessageDigest.isEqual(
+                        actualDigest.getBytes(StandardCharsets.US_ASCII),
+                        expectedDigest.getBytes(StandardCharsets.US_ASCII))) {
+                    throw new IOException("Native cgroup library SHA-256 digest does not match the trusted digest");
+                }
+
+                String stagedDigest = sha256Hex(stagedLibrary);
+                if (!MessageDigest.isEqual(
+                        stagedDigest.getBytes(StandardCharsets.US_ASCII),
+                        expectedDigest.getBytes(StandardCharsets.US_ASCII))) {
+                    throw new IOException("Staged native cgroup library failed SHA-256 verification");
+                }
+
+                Files.setPosixFilePermissions(stagedLibrary, PosixFilePermissions.fromString("r-x------"));
+                staged = true;
+                // Register the directory first: deleteOnExit processes entries in reverse order.
+                stagingDirectory.toFile().deleteOnExit();
+                stagedLibrary.toFile().deleteOnExit();
+                return stagedLibrary;
+            } finally {
+                if (!staged) {
+                    Files.deleteIfExists(stagedLibrary);
+                    Files.deleteIfExists(stagingDirectory);
+                }
+            }
+        }
+
+        private static PosixFileAttributes readTrustedSourceAttributes(Path source) throws IOException {
+            if (Files.isSymbolicLink(source)) {
+                throw new IOException("Native cgroup library must not be a symbolic link");
+            }
+            PosixFileAttributeView view = Files.getFileAttributeView(
+                    source, PosixFileAttributeView.class, LinkOption.NOFOLLOW_LINKS);
+            if (view == null) {
+                throw new IOException("Native cgroup library requires POSIX file attributes");
+            }
+            PosixFileAttributes attributes = view.readAttributes();
+            if (!attributes.isRegularFile()) {
+                throw new IOException("Native cgroup library must be a regular file");
+            }
+            Set<PosixFilePermission> permissions = attributes.permissions();
+            if (permissions.contains(PosixFilePermission.GROUP_WRITE)
+                    || permissions.contains(PosixFilePermission.OTHERS_WRITE)) {
+                throw new IOException("Native cgroup library must not be group- or world-writable");
+            }
+            return attributes;
+        }
+
+        private static boolean sameFileSnapshot(PosixFileAttributes before, PosixFileAttributes after) {
+            return before.isRegularFile()
+                    && after.isRegularFile()
+                    && before.size() == after.size()
+                    && before.lastModifiedTime().equals(after.lastModifiedTime())
+                    && (before.fileKey() == null
+                            ? after.fileKey() == null
+                            : before.fileKey().equals(after.fileKey()));
+        }
+
+        private static MessageDigest sha256() throws IOException {
+            try {
+                return MessageDigest.getInstance("SHA-256");
+            } catch (NoSuchAlgorithmException impossible) {
+                throw new IOException("SHA-256 is unavailable", impossible);
+            }
+        }
+
+        private static String sha256Hex(Path path) throws IOException {
+            MessageDigest digest = sha256();
+            try (InputStream input = Files.newInputStream(path, StandardOpenOption.READ)) {
+                byte[] buffer = new byte[16 * 1024];
+                int count;
+                while ((count = input.read(buffer)) != -1) {
+                    digest.update(buffer, 0, count);
+                }
+            }
+            return HexFormat.of().formatHex(digest.digest());
         }
 
         private static NativeBindings loadUncached(Path library) throws IOException {

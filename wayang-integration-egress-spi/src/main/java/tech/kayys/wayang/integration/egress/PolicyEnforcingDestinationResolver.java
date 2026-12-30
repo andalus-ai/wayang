@@ -99,7 +99,11 @@ public final class PolicyEnforcingDestinationResolver implements DestinationReso
                     && (((bytes[3] & 0xfe) == 0x00) || ((bytes[3] & 0xf0) == 0x10)
                         || (bytes[3] & 0xff) == 0x02);
             boolean sixToFour = first == 0x20 && second == 0x02;
-            return globalUnicast && !uniqueLocal && !documentation && !specialPurpose2001 && !sixToFour;
+            // RFC 9637 reserves 3fff::/20 for documentation; it is not globally reachable.
+            boolean ipv6Documentation = first == 0x3f && second == 0xff
+                    && (bytes[2] & 0xf0) == 0x00;
+            return globalUnicast && !uniqueLocal && !documentation && !specialPurpose2001
+                    && !sixToFour && !ipv6Documentation;
         }
         return false;
     }
