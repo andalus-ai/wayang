@@ -203,6 +203,15 @@ Before changing Studio mode composition, cross-mode capability reuse, or mode-co
 - The inspection client is not a launcher and does not authorize provider execution. Keep the execution gate closed until parser, effective-state inspectors, lease/mount integration, session lifecycle and real-container adversarial tests are complete.
 
 
+## Agent Blueprint delegation presentation
+
+- Treat `type: agent` with `config.agent` as the existing saved-agent tool binding. It remains an Action/tool definition, with a distinct Delegation label/icon only.
+- Reuse the Basic/Pro callee picker and canonical tool mutation path; do not add a second picker, registry, schema or execution mechanism.
+- In Blueprint surfaces, expose only the callee identifier/approved summary. Never render arbitrary `config` values, credential references or secret-like fields.
+- A missing or blank callee is a local “Needs setup” authoring hint, not proof of a server-side validation failure or runtime unavailability.
+- Keep the target-dependent runtime warning visible. A configured callee does not prove that the selected release target supports delegation.
+- Test the canvas label/icon/semantics and inspector's safe summary, missing-callee guidance and non-disclosure of arbitrary tool configuration.
+
 ## Agent Blueprint visual grammar
 
 - Keep capability-family presentation in the focused
