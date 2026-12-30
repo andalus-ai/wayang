@@ -56,6 +56,8 @@ class AgentBlueprintCanvas extends StatefulWidget {
   final AgentBlueprintMcpConfigChanged onUpdateMcpConfig;
   final ValueChanged<String> onAddSkill;
   final ValueChanged<int> onRemoveSkill;
+  final AgentBlueprintSavedAgentLoader? loadSavedAgents;
+  final AgentBlueprintDelegationChanged? onDelegationChanged;
 
   @override
   State<AgentBlueprintCanvas> createState() => _AgentBlueprintCanvasState();
