@@ -22,6 +22,8 @@ class AgentBlueprintInspector extends StatelessWidget {
     required this.onUpdateGuardrails,
     required this.mcpServers,
     required this.onUpdateMcpConfig,
+    this.loadSavedAgents,
+    this.onDelegationChanged,
   });
 
   final AgentBlueprintNode? node;
@@ -34,6 +36,8 @@ class AgentBlueprintInspector extends StatelessWidget {
   final AgentBlueprintGuardrailsChanged onUpdateGuardrails;
   final Future<List<AgentBlueprintMcpServer>>? mcpServers;
   final AgentBlueprintMcpConfigChanged onUpdateMcpConfig;
+  final AgentBlueprintSavedAgentLoader? loadSavedAgents;
+  final AgentBlueprintDelegationChanged? onDelegationChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -93,6 +97,8 @@ class AgentBlueprintInspector extends StatelessWidget {
                       AgentBlueprintToolInspector(
                         node: selected,
                         onChanged: onUpdateTool,
+                        loadSavedAgents: loadSavedAgents,
+                        onDelegationChanged: onDelegationChanged,
                       ),
                       if (selected.toolType == 'mcp') ...[
                         const Divider(height: 20),
