@@ -254,7 +254,7 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
     if (needsSetup == 0) {
       return 'Required identifiers are present · server validation remains authoritative.';
     }
-    return '$needsSetup block${needsSetup == 1 ? '' : 's'} need setup · authoring hint only.';
+    return '$needsSetup block${needsSetup == 1 ? '' : 's'} ${needsSetup == 1 ? 'needs' : 'need'} setup · authoring hint only.';
   }
 
   Color _statusColor(AgentBlueprintNodeStatus status, BuildContext context) {
