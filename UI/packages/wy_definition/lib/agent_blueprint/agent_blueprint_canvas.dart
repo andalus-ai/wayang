@@ -227,8 +227,6 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
   void _seedPositions() {
     var toolIndex = 0;
     var skillIndex = 0;
-    final toolCount = _nodes.where((node) => node.kind == AgentBlueprintNodeKind.tool).length;
-    final skillCount = _nodes.where((node) => node.kind == AgentBlueprintNodeKind.skill).length;
     final trustTop = _trustZoneTop;
 
     for (final node in _nodes) {
