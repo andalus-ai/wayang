@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -14,6 +15,7 @@ import org.junit.jupiter.api.Test;
 import tech.kayys.wayang.runtime.ComponentExecutionResult;
 import tech.kayys.wayang.runtime.ExecutionMetadata;
 import tech.kayys.wayang.runtime.ExecutionRequest;
+import tech.kayys.wayang.runtime.RuntimeLifecycleEvent;
 import tech.kayys.wayang.worker.process.launch.WorkerProcessConfiguration;
 
 class WorkerProcessComponentExecutorTest {
@@ -74,6 +76,31 @@ class WorkerProcessComponentExecutorTest {
                     ComponentExecutionResult.Failed.class, result);
             assertFalse(failed.retryable());
             assertTrue(failed.message().contains("outcome is unknown"));
+        }
+    }
+
+    @Test
+    void unknownInvocationOutcomePublishesUnhealthyLifecycleEvent() throws Exception {
+        List<RuntimeLifecycleEvent> events = new ArrayList<>();
+        boolean windows = System.getProperty("os.name").toLowerCase().contains("win");
+        Path java = Path.of(System.getProperty("java.home"), "bin", windows ? "java.exe" : "java")
+                .toAbsolutePath();
+        WorkerProcessConfiguration configuration = new WorkerProcessConfiguration(java,
+                List.of("-cp", System.getProperty("java.class.path"),
+                        WorkerProcessAdapterChild.class.getName(), "unknown"),
+                null, Map.of("LANG", "C"), Duration.ofSeconds(3), Duration.ofMillis(300),
+                Duration.ofMillis(100), Duration.ofMillis(100), Duration.ofMillis(300), 8192, 1024);
+
+        try (WorkerProcessComponentExecutor executor = WorkerProcessComponentExecutor.start(
+                configuration, binding(), new WorkerRuntimeEventPublisher(events::add))) {
+            ComponentExecutionResult result = executor.execute(request("idem-6"));
+
+            ComponentExecutionResult.Failed failed = assertInstanceOf(
+                    ComponentExecutionResult.Failed.class, result);
+            assertFalse(failed.retryable());
+            assertTrue(events.stream().anyMatch(event ->
+                    event.type() == RuntimeLifecycleEvent.Type.COMPONENT_UNHEALTHY
+                            && binding().componentId().equals(event.componentId())));
         }
     }
 
