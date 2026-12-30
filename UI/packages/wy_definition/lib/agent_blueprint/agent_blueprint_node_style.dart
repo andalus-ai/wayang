@@ -45,7 +45,10 @@ abstract final class AgentBlueprintNodeStyle {
       };
 
   /// "Needs setup" is an authoring hint, not a validation failure.
-  static Color statusColor(AgentBlueprintNodeStatus status, ColorScheme colors) =>
+  static Color statusColor(
+    AgentBlueprintNodeStatus status,
+    ColorScheme colors,
+  ) =>
       switch (status) {
         AgentBlueprintNodeStatus.configured => colors.primary,
         AgentBlueprintNodeStatus.needsConfiguration => colors.tertiary,
