@@ -29,6 +29,7 @@ public final class WorkerProcessAdapterChild {
             if (invoke == null) return;
             JsonNode firstFrame = mapper.readTree(invoke);
             if ("DRAIN".equals(firstFrame.path("type").asText())) {
+                if ("no-drain-ack".equals(mode)) return;
                 System.out.println("{\"type\":\"DRAINED\"}");
                 System.out.flush();
                 return;
@@ -65,6 +66,7 @@ public final class WorkerProcessAdapterChild {
             while ((control = reader.readLine()) != null) {
                 JsonNode controlFrame = mapper.readTree(control);
                 if ("DRAIN".equals(controlFrame.path("type").asText())) {
+                    if ("no-drain-ack".equals(mode)) return;
                     System.out.println("{\"type\":\"DRAINED\"}");
                     System.out.flush();
                     return;
