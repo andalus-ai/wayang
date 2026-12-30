@@ -60,7 +60,7 @@ class KafkaClusterPolicyContractTest {
                 KafkaAuthentication.SASL_SCRAM_SHA_512, null, 4, 10_000, 1, 10, 30_000, 1024));
         assertThrows(IllegalArgumentException.class, () -> new KafkaClusterPolicy(
                 "prod", "orders", KafkaOperation.PRODUCE, null, List.of("broker:9093"),
-                KafkaAuthentication.TLS, "vault/path", 4, 10_000, 1, 1024));
+                KafkaAuthentication.TLS, "vault/path", 4, 10_000, 1, 10, 30_000, 1024));
         assertEquals(KafkaAuthentication.SASL_SCRAM_SHA_512, new KafkaClusterPolicy(
                 "prod", "orders", KafkaOperation.PRODUCE, null, List.of("broker:9093"),
                 KafkaAuthentication.SASL_SCRAM_SHA_512, "secret://kafka/prod",
