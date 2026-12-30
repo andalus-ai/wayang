@@ -70,7 +70,7 @@ public final class PinnedSocketConnector {
                         ? secure(raw, destination.hostname(), destination.port(), readMillis)
                         : raw;
                 requireFresh(destination);
-                requireCurrentPolicy(destination);
+                requireCurrentPolicy(destination, connectMillis);
                 return new PinnedConnection(connected, target, destination.hostname());
             } catch (IOException | RuntimeException exception) {
                 try { raw.close(); } catch (IOException closeFailure) { exception.addSuppressed(closeFailure); }
