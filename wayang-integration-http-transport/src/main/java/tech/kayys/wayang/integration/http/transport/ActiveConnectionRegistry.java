@@ -21,6 +21,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 public final class ActiveConnectionRegistry {
     private final Map<PolicyKey, Long> revisions = new HashMap<>();
     private final Map<PolicyKey, Set<Lease>> active = new HashMap<>();
+    private final Map<PolicyKey, Set<Lease>> pendingClose = new HashMap<>();
     private final Set<PolicyKey> changing = new HashSet<>();
 
     /** Current revocation generation; fails closed while a policy update is in progress. */
@@ -52,23 +53,35 @@ public final class ActiveConnectionRegistry {
         Set<Lease> leases;
         long revision;
         synchronized (this) {
-            if (!changing.add(key)) throw new IOException("egress policy update is already in progress");
-            revision = revisions.merge(key, 1L, Math::addExact);
-            leases = active.remove(key);
-            if (leases != null) leases.forEach(Lease::markRevoked);
+            if (changing.add(key)) {
+                revision = revisions.merge(key, 1L, Math::addExact);
+                leases = active.remove(key);
+                if (leases != null) leases.forEach(Lease::markRevoked);
+            } else {
+                leases = pendingClose.remove(key);
+                if (leases == null) throw new IOException("egress policy update is already in progress");
+                revision = revisions.getOrDefault(key, 0L);
+            }
         }
 
         if (leases != null) {
+            Set<Lease> failedLeases = new HashSet<>();
             IOException failure = null;
             for (Lease lease : leases) {
                 try {
                     lease.revoke();
                 } catch (IOException exception) {
+                    failedLeases.add(lease);
                     if (failure == null) failure = new IOException("one or more active sockets could not be closed");
                     failure.addSuppressed(exception);
                 }
             }
-            if (failure != null) throw failure;
+            if (failure != null) {
+                synchronized (this) {
+                    pendingClose.put(key, failedLeases);
+                }
+                throw failure;
+            }
         }
         return new PolicyChange(this, key, revision);
     }
@@ -155,7 +168,13 @@ public final class ActiveConnectionRegistry {
         }
 
         private void closeSocket() throws IOException {
-            if (closed.compareAndSet(false, true)) socket.close();
+            if (!closed.compareAndSet(false, true)) return;
+            try {
+                socket.close();
+            } catch (IOException exception) {
+                closed.set(false);
+                throw exception;
+            }
         }
     }
 }
