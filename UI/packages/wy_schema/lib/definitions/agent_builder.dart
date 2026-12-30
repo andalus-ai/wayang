@@ -179,8 +179,38 @@ class AgentBuilder extends StatefulWidget {
   State<AgentBuilder> createState() => _AgentBuilderState();
 }
 
-class _AgentBuilderState extends State<AgentBuilder>
-    with _AgentBuilderSkills, _AgentBuilderTools, _AgentBuilderMcp, _AgentBuilderPresentation {
+abstract class _AgentBuilderStateBase extends State<AgentBuilder> {
+  // Shared state contract used by the focused Agent Builder mixins.
+  Widget _skillView(Map<String, dynamic> doc);
+  Widget _skillRequirements(Map<String, dynamic> doc);
+  Widget _skillSuggestions(Map<String, dynamic> doc);
+  Future<Map<String, List<String>>> _requirementsFor(List<String> ids);
+  Widget _skillCompatibility(Map<String, dynamic> doc);
+  Widget _selectedSkillChips(Map<String, dynamic> doc, List<String> selected,
+      {required Set<String> unavailable});
+  Widget _addTools(Map<String, dynamic> doc);
+  Widget _catalogMenu(void Function(AgentToolForm) add);
+  Widget _reuseButton(void Function(AgentToolForm) add);
+  AgentPersonaForm _persona(
+      {String? role, String? tone, String? language, List<String>? boundaries});
+  String _freshToolName(List<AgentToolForm> tools);
+  Widget _tool(Map<String, dynamic> doc, List<AgentToolForm> tools, int i);
+  Widget _ragSearchSettings(
+      AgentToolForm tool, void Function(AgentToolForm, {bool rebuild}) update);
+  Widget _typeField(int i, AgentToolForm tool, void Function(String) onChanged);
+  Widget _mcpSettings(
+      AgentToolForm tool, void Function(AgentToolForm, {bool rebuild}) update);
+  Widget _mcpRemoteToolPicker(
+    AgentToolForm tool,
+    void Function({String? url, String? selectedOperation, String? toolName,
+      Map<String, dynamic>? inputSchema, bool? fail}) changeConfig,
+  );
+  Widget _runtimeLimits(Map<String, dynamic> doc);
+  Widget _section(String title);
+  Widget _field(String name, Object? value, String label,
+      void Function(String) onChanged, {int lines = 1, bool number = false});
+  Widget _preview(String composed);
+
   AgentBuilderSection _activeSection = AgentBuilderSection.behavior;
   String? _written;
   int _epoch = 0;
@@ -512,6 +542,9 @@ class _AgentBuilderState extends State<AgentBuilder>
     );
   }
 }
+
+class _AgentBuilderState extends _AgentBuilderStateBase
+    with _AgentBuilderSkills, _AgentBuilderTools, _AgentBuilderMcp, _AgentBuilderPresentation {}
 
 /// A tool's free-form config as JSON: written back only while it parses as an object.
 class _ConfigField extends StatefulWidget {
