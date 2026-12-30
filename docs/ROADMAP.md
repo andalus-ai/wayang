@@ -1490,17 +1490,20 @@ This is in-process lifecycle hardening only. It does not add durable deployment 
 
 ### Integration deployment persistence — API-core contract and JDBC adapter — 2026-12-30
 
-**Status: API-core contract merged; PostgreSQL JDBC adapter, schema bootstrap, and database integration tests authored in the current PR. Maven/CI and live PostgreSQL verification pending.** See [ADR-DURABLE-INTEGRATION-DEPLOYMENT-REGISTRY.md](decisions/ADR-DURABLE-INTEGRATION-DEPLOYMENT-REGISTRY.md).
+**Status: API-core contract and PostgreSQL JDBC adapter/schema are on main; authenticated REST service wiring and durable runtime outcome transitions are implemented in the current PR. Maven/CI and live PostgreSQL verification for this increment are pending. Startup reconciliation remains open.** See [ADR-DURABLE-INTEGRATION-DEPLOYMENT-REGISTRY.md](decisions/ADR-DURABLE-INTEGRATION-DEPLOYMENT-REGISTRY.md).
 
 - The merged API-core `IntegrationDeploymentStore` contract provides atomic reservation, tenant-scoped identity/deployment lookup, and optimistic revision transitions.
 - The immutable `IntegrationDeploymentRecord` verifies the supplied SHA-256 digest against the retained canonical definition. Lifecycle states are `RESERVED`, `DEPLOYING`, `ACTIVE`, `FAILED`, `UNKNOWN`, `STOPPING`, and `STOPPED`.
 - The merged in-memory reference implementation supports deterministic single-process tests only; it is not durable and does not coordinate replicas.
 - The current JDBC increment adds `JdbcIntegrationDeploymentStore` in the existing `wayang-store-jdbc` module, with database uniqueness for tenant/integration/version and tenant/deployment ID, transaction-backed reservation, tenant-scoped reads, and optimistic lifecycle updates.
 - Added idempotent schema bootstrap registration and PostgreSQL integration tests for digest replay/conflict, tenant isolation, duplicate deployment IDs, concurrent reservation, lifecycle transitions, stale revisions, and failure/retry context.
+- The REST deployment service now reserves the tenant-scoped identity before resolving/invoking the runtime, persists runtime IDs and lifecycle outcomes, returns the persisted receipt for duplicate ACTIVE submissions, and records ambiguous runtime failures as UNKNOWN. Non-ACTIVE existing records fail closed rather than causing a blind second runtime invocation.
+- The JDBC store and in-memory reference store allow a revisioned DEPLOYING-to-DEPLOYING checkpoint so asynchronous providers can persist their runtime ID without being falsely marked ACTIVE.
+- The REST module provides the JDBC store and initializes only the Integration deployment ledger schema when the store bean is created.
 - No JDBC, Quarkus, Camel, or SQL dependencies were added to API Core. Existing generic deployment lifecycle modules and existing source paths remain intact.
 - PostgreSQL tests are gated by `WAYANG_TEST_JDBC_URL`; no live-database pass is claimed unless that environment is configured and the test actually executes.
 
-**Next implementation sequence:** validate CI and PostgreSQL behavior; wire durable reservation and runtime completion/failure transitions into the authenticated deployment service; add startup reconciliation; only then expose tenant-scoped status/undeploy/list APIs. No restart durability or cross-replica runtime guarantees are claimed until service integration and reconciliation are complete.
+**Next implementation sequence:** validate CI and PostgreSQL behavior; add startup/runtime reconciliation for stale RESERVED/DEPLOYING/ACTIVE/UNKNOWN records with provider-specific rules; add tenant-scoped status and undeploy operations only after reconciliation semantics and authorization tests are complete. No restart durability or cross-replica runtime guarantees are claimed until reconciliation is implemented and verified.
 
 
 
