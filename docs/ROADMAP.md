@@ -1524,7 +1524,7 @@ This is in-process lifecycle hardening only. It does not add durable deployment 
 
 ### Agent Builder — Agent Blueprint composition — 2026-12-30
 
-**Status: keyboard-first editing, composition contract and catalog drag-to-canvas are merged; adaptive collision-aware placement is the current implementation increment.** See [Agent Blueprint Composition Contract](../UI/design-system/docs/agent-blueprint-composition-contract.md).
+**Status: keyboard-first editing, composition contract, catalog drag-to-canvas and adaptive collision-aware placement are merged; visual grammar and accessibility polish is the current implementation increment.** See [Agent Blueprint Composition Contract](../UI/design-system/docs/agent-blueprint-composition-contract.md).
 
 - Existing Agent Blueprint blocks project supported fields from the canonical agent definition. Catalog drag-to-canvas is merged; pointer drops and explicit Add buttons share the existing add callbacks.
 - The adaptive-layout increment preserves positions for unchanged blocks across document mutations, remaps index-based tool/skill identities where possible, and finds a non-overlapping slot for newly introduced blocks. Manual positions remain presentation-only; layout history is invalidated when the underlying block set changes.
@@ -1532,8 +1532,9 @@ This is in-process lifecycle hardening only. It does not add durable deployment 
 - Do not introduce semantic edges or canvas-only relationship fields until a canonical schema, runtime interpretation, validation contract and round-trip tests exist.
 - Preserve shared-draft ownership, duplicate handling, unknown-field retention, and honest distinction between configured references and installed/connected/authorized/runtime-ready capabilities.
 - Keyboard-first canvas editing (PR #1682) and the composition contract (PR #1683) are merged. Their merge status does not imply that Flutter tests or analyzer checks were executed in this environment.
-- **Current implementation gate:** adaptive collision-aware placement and position preservation across add/remove mutations.
-- **Following gates:** visual grammar/accessibility polish; runtime-backed relationship discovery only where supported.
+- **Merged foundation:** keyboard-first editing, catalog drag/drop and adaptive collision-aware layout with position preservation across add/remove mutations.
+- **Current implementation gate:** theme-aware capability-family visual grammar, textual/icon status and keyboard focus accessibility.
+- **Following gate:** runtime-backed relationship discovery only where supported; no semantic edges without canonical schema and runtime contracts.
 ### WPF-004H3F7 — digest-verified native FFM library staging — 2026-12-30
 
 **Status: source implementation and focused rejection tests authored; Maven/native execution and CI verification pending. Prototype only.** See [Linux cgroup mount-ID and FFM decision](decisions/ADR-GENERATOR-LINUX-FD-MOUNT-ID.md).
