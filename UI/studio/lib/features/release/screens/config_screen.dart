@@ -201,8 +201,6 @@ class ConfigScreen extends ConsumerWidget {
                 final presentation = e is WayangApiException
                     ? WemErrorPresentation.fromException(e)
                     : null;
-                final serverKeyError = presentation?.messageForField(
-                    const ['key', 'name', 'config.key']);
                 const keyAliases = ['key', 'name', 'config.key'];
                 const valueAliases = ['value', 'config.value'];
                 final serverValueError =
