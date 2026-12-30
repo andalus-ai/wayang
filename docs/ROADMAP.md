@@ -127,6 +127,7 @@ Kafka connector direction (staged; not yet implemented in the Camel adapter): th
 - [x] Add the typed Kafka endpoint declaration in Integration IR schema v4, with bounded producer/consumer settings and no workflow-supplied broker or credential fields; preserve schema v1-v3 serialization.
 - [x] Define the engine-neutral Kafka cluster-policy SPI contract: authenticated tenant context, exact topic/operation request, bounded resolved policy, and fail-closed denial semantics. Provider wiring and secret resolution remain open.
 - [x] Define the tenant-scoped Kafka SASL credential resolver and short-lived closeable credential-material contract with defensive copies and owned-buffer zeroization. Trusted provider wiring, authenticated service integration, and end-to-end secret lifecycle verification remain open.
+- [x] Add an immutable, administrator-wired Kafka credential-provider registry: workflow references can select only pre-registered provider IDs; unknown providers deny, duplicates fail startup, and provider errors propagate. Concrete secret backend adapters and authenticated service wiring remain open.
 - [ ] Complete and production-harden the initial Camel Core runtime adapter/compiler (narrow direct/send slice authored; Maven/CI verification pending).
 - [ ] Verify Camel Quarkus compatibility with Quarkus 4.0.2 before adding a Quarkus adapter.
 - [ ] Add the policy-gated Camel Kafka endpoint contract and runtime adapter; retain the existing `wayang-endpoints-kafka` extension and require parity/security tests before enabling it.
@@ -1559,3 +1560,10 @@ This is in-process lifecycle hardening only. It does not add durable deployment 
 - Added an in-flight expiry test that advances a controllable clock during socket connect; the connector must reject the expired plan and close the socket before returning a connection.
 - Kept the tests hermetic with recording sockets. No external network calls, live DNS, production egress changes, or Camel HTTP enablement.
 - Existing resolver, transport, TLS, and HTTP codec tests remain in place; no existing tests were removed.
+### Core adapter test compilation repair — 2026-12-30
+
+**Status: malformed JSON-escaping test fixture corrected; CI verification pending.**
+
+- Corrected the Java string literals in `WayangCoreMetadataMapperTest.canonicalJsonSortsMapKeysAndEscapesStrings` so the test supplies a value containing a line feed, quote, and trailing backslash and compares the expected canonical JSON representation.
+- No production mapper behavior, public API, or existing tests were removed or changed beyond correcting the invalid fixture syntax.
+- This fixes the test-compilation failure observed in the `wayang-core-adapter` CI job on main; the full CI matrix must still complete before considering the baseline green.

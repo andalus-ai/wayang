@@ -49,3 +49,11 @@
 - Close `KafkaCredentialMaterial` immediately after creating the client authentication configuration. Wipe every caller-owned character-array copy in a `finally` block; never log, stringify, cache, or retain credential material.
 - Provider failures, missing credentials, tenant mismatch, and unsupported authentication modes must fail closed. Do not use permissive environment/configuration fallbacks.
 - Do not claim zeroization of JVM copies, provider buffers, Kafka client internals, or immutable strings; the SPI can only zero its own owned arrays and require callers to minimize copies.
+
+
+## Kafka credential provider registry
+
+- Register credential providers from trusted administrator/runtime configuration only; never create providers from workflow-supplied class names, URLs, plugin IDs, or credential references.
+- Use `RegistryKafkaCredentialResolver` as an allowlisted dispatcher only. Unknown provider IDs deny; duplicate or malformed provider IDs must prevent startup.
+- Every concrete provider must independently authorize the authenticated tenant for the exact credential reference and requested SASL mode before returning material.
+- Do not treat registry membership as tenant authorization. Do not add a default/environment fallback provider. Provider errors remain errors and must fail deployment before any broker connection.

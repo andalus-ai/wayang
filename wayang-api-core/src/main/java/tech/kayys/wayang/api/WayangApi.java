@@ -751,6 +751,12 @@ public final class WayangApi {
     public void completeTask(Principal p, String token, Map<String, Object> outputs) {
         requireExecution();
         requireAnywhere(p, Permission.TASK_COMPLETE);
+        // Approval receipts are server-issued capabilities. Task outputs are supplied by the caller
+        // and are copied into workflow variables, so accepting this reserved key would let a caller
+        // smuggle a receipt into AgentActions through an ordinary process mapping.
+        if (outputs != null && outputs.containsKey("approvalReceipt")) {
+            throw ApiException.badRequest("approvalReceipt is server-managed and cannot be supplied in task outputs");
+        }
         var reg = waits.find(token);
         if (reg.isEmpty() || !"human".equals(reg.get().ticket().kind())
                 || engine.get(p.tenantId(), reg.get().runId()).isEmpty()
