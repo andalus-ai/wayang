@@ -112,7 +112,7 @@ class ProviderAwareIntegrationDeploymentInspectorTest {
 
     @Test
     void onlyUnknownRecordsAreEligibleForInspection() {
-        var active = record(PROVIDER, INSTANCE, "id").withState(IntegrationDeploymentState.ACTIVE);
+        var active = record(PROVIDER, INSTANCE, "id", IntegrationDeploymentState.ACTIVE);
         var resolved = new AtomicBoolean();
 
         var result = inspector.inspect(active, PROVIDER, () -> {
@@ -126,9 +126,23 @@ class ProviderAwareIntegrationDeploymentInspectorTest {
 
     private static IntegrationDeploymentRecord record(String provider, String instance, String runtimeId) {
         String json = "{\"integrationId\":\"orders\",\"routes\":[]}";
-        String digest = IntegrationDeploymentRecord.sha256(json);
+        String digest = java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256")
+                .digest(json.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        return record(provider, instance, runtimeId, IntegrationDeploymentState.UNKNOWN, json, digest);
+    }
+
+    private static IntegrationDeploymentRecord record(String provider, String instance, String runtimeId,
+            IntegrationDeploymentState state) {
+        String json = "{\\"integrationId\\":\\"orders\\",\\"routes\\":[]}";
+        String digest = java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256")
+                .digest(json.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        return record(provider, instance, runtimeId, state, json, digest);
+    }
+
+    private static IntegrationDeploymentRecord record(String provider, String instance, String runtimeId,
+            IntegrationDeploymentState state, String json, String digest) {
         return new IntegrationDeploymentRecord("wayang-deployment-1", "tenant-a", "orders", "1",
-                1, digest, json, provider, instance, runtimeId, IntegrationDeploymentState.UNKNOWN,
+                1, digest, json, provider, instance, runtimeId, state,
                 4, Instant.parse("2026-12-30T00:00:00Z"), Instant.parse("2026-12-30T00:01:00Z"),
                 "restart requires reconciliation");
     }
