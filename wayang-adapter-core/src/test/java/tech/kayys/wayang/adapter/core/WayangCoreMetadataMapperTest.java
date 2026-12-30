@@ -39,8 +39,8 @@ class WayangCoreMetadataMapperTest {
 
     @Test
     void canonicalJsonSortsMapKeysAndEscapesStrings() {
-        assertEquals("{\"a\":[1,true],\"z\":\"line\\nquote\\"\\\\"}",
-                WayangCoreMetadataMapper.json(Map.of("z", "line\nquote\"\", "a", List.of(1, true))));
+        assertEquals("{\"a\":[1,true],\"z\":\"line\\nquote\\\"\\\\\"}",
+                WayangCoreMetadataMapper.json(Map.of("z", "line\nquote\"\\", "a", List.of(1, true))));
     }
 
     @Test

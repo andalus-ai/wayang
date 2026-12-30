@@ -184,13 +184,82 @@ jobs:
           distribution: temurin
           java-version: "25"
           cache: maven
-      - name: Andalus framework
+      # Bootstrap the same unpublished inference dependencies used by the canonical
+      # Andalus CI before building the runtime modules consumed by this adapter.
+      - name: Checkout Aljabr (AQLI source dependency)
+        uses: actions/checkout@v4
+        with:
+          repository: andalus-ai/aljabr
+          path: deps/aljabr
+          ref: main
+      - name: Checkout AQLI (SPI/SDK bootstrap)
+        uses: actions/checkout@v4
+        with:
+          repository: andalus-ai/aqli
+          path: deps/aqli
+          ref: main
+      - name: Checkout Suling (AQLI runtime dependency)
+        uses: actions/checkout@v4
+        with:
+          repository: bhangun/suling
+          path: deps/aqli/suling
+          ref: main
+      - name: Checkout Gamelan (embedding dependency)
+        uses: actions/checkout@v4
+        with:
+          repository: andalus-ai/gamelan
+          path: deps/gamelan
+          ref: main
+      - name: Setup Gradle 9.6.0 for AQLI and Gamelan
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "9.6.0"
+      - name: Publish AQLI SPI and SDK to Maven Local
+        working-directory: deps/aqli
+        env:
+          GRADLE_OPTS: "-Xmx2G -Dorg.gradle.daemon=false"
+        run: |
+          TASKS=(
+            :spi:aqli-spi:publishToMavenLocal
+            :spi:aqli-spi-audio:publishToMavenLocal
+            :spi:aqli-spi-image:publishToMavenLocal
+            :spi:aqli-spi-inference:publishToMavenLocal
+            :spi:aqli-spi-multimodal:publishToMavenLocal
+            :spi:aqli-spi-plugin:publishToMavenLocal
+            :spi:aqli-spi-runtime:publishToMavenLocal
+            :sdk:aqli-sdk-api:publishToMavenLocal
+            :sdk:aqli-sdk-protobuf:publishToMavenLocal
+            :sdk:aqli-sdk-core:publishToMavenLocal
+            :sdk:aqli-sdk:publishToMavenLocal
+            :core:aqli-core:publishToMavenLocal
+            :tokenizer:aqli-tokenizer-core:publishToMavenLocal
+            :repository:aqli-model-database:publishToMavenLocal
+            :plugin:aqli-plugin-kernel-core:publishToMavenLocal
+          )
+          gradle "${TASKS[@]}" --no-daemon -x test --parallel
+      - name: Publish Gamelan SPI and executor SDK to Maven Local
+        working-directory: deps/gamelan
+        env:
+          GRADLE_OPTS: "-Xmx2G -Dorg.gradle.daemon=false"
+        run: |
+          gradle \
+            :gamelan-engine-spi:publishToMavenLocal \
+            :gamelan-sdk-client-core:publishToMavenLocal \
+            :gamelan-plugin-spi:publishToMavenLocal \
+            :gamelan-sdk-executor-core:publishToMavenLocal \
+            --no-daemon -x test --parallel \
+            -Pgamelan.publish.enabled=true \
+            -Pgamelan.version=1.0.0-SNAPSHOT
+      - name: Checkout Andalus framework
         uses: actions/checkout@v4
         with:
           repository: andalus-ai/andalus
           path: deps/andalus-framework
+          ref: main
+      - name: Publish Andalus schema contracts to Maven Local
+        run: cd deps/andalus-framework && ./mvnw -B -ntp -pl framework/andalus-schema-core -am install -DskipTests -q
       - name: Install the framework modules the adapter needs
-        run: mvn -B -q -f deps/andalus-framework/pom.xml install -DskipTests -pl framework/andalus-engine,framework/andalus-plugin -am
+        run: cd deps/andalus-framework && ./mvnw -B -q install -DskipTests -pl runtime/andalus-runtime-core,framework/andalus-runtime-spi -am
       - name: Build and test the Andalus adapter
         run: mvn -B -Pandalus -pl wayang-adapter-andalus -am verify
 

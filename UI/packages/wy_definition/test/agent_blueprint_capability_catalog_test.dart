@@ -45,6 +45,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('HTTP request'), findsOneWidget);
     expect(find.text('SQL query'), findsOneWidget);
+    final draggable = tester.widget<Draggable<AgentBlueprintCatalogDragData>>(
+      find.byKey(const ValueKey('blueprint-drag-tool-http')),
+    );
+    expect(draggable.data?.kind, AgentBlueprintCatalogItemKind.tool);
+    expect(draggable.data?.identifier, 'http');
 
     await tester.enterText(
       find.byKey(const ValueKey('blueprint-tool-search')),

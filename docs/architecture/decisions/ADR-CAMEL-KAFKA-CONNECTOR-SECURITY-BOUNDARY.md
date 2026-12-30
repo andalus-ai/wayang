@@ -51,7 +51,9 @@ The engine-neutral `wayang-integration-spi` defines:
 - `KafkaCredentialResolver`: resolves a typed `KafkaCredentialReference` for an authenticated tenant and closed SASL authentication mode. It returns optional, short-lived `KafkaCredentialMaterial`; callers must close it immediately after constructing client authentication configuration.
 - `KafkaCredentialMaterial`: owns defensive copies of username/password character arrays, returns caller-owned copies, and zeroes its owned arrays on idempotent close. Callers must also wipe every temporary copy they create.
 
-These are contracts, not provider implementations. No Vault/KMS adapter, authenticated application-service bridge, Camel Kafka route, or broker connection is enabled by these interfaces. Empty results and failures are denials; no secret fallback is permitted.
+The SPI also includes `KafkaCredentialProvider` and `RegistryKafkaCredentialResolver`: an immutable dispatch table built only from administrator-wired provider instances. A workflow reference can select only a registered provider ID; it cannot load a class, plugin, URL, or arbitrary backend. Unknown provider IDs return an empty denial, duplicate/invalid provider IDs are rejected at startup, and provider failures propagate as failures.
+
+These are provider adapter contracts and dispatch infrastructure, not a concrete Vault/KMS implementation. No secret backend, authenticated application-service bridge, Camel Kafka route, or broker connection is enabled by this registry. Each concrete provider remains responsible for exact tenant/reference authorization and returning short-lived material. Empty results and failures are denials; no secret fallback is permitted.
 
 ## Implementation gates
 

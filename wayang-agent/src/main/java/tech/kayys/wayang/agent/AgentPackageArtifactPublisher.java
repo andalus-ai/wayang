@@ -98,9 +98,8 @@ public final class AgentPackageArtifactPublisher {
                 throw new IllegalStateException("Stored Agent Package bytes failed publication read-back verification");
             }
 
-            AgentPackageArtifactCatalog.PublicationReservation commitReservation = heartbeat == null
-                    ? reservation : heartbeat.currentReservation();
-            AgentPackageArtifactCatalog.ArtifactReference committed = catalog.commitPublication(commitReservation);
+            AgentPackageArtifactCatalog.ArtifactReference committed = heartbeat == null
+                    ? catalog.commitPublication(reservation) : heartbeat.commitPublication();
             if (!coordinate.equals(committed)) {
                 throw new IllegalStateException("Artifact catalog committed a different package coordinate or digest");
             }

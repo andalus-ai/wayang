@@ -42,8 +42,8 @@ public final class KafkaCredentialMaterial implements AutoCloseable {
     @Override
     public synchronized void close() {
         if (!closed) {
-            Arrays.fill(username, '\\0');
-            Arrays.fill(password, '\\0');
+            Arrays.fill(username, '\0');
+            Arrays.fill(password, '\0');
             username = new char[0];
             password = new char[0];
             closed = true;
