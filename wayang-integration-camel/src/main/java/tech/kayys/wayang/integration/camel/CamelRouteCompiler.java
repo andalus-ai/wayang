@@ -287,7 +287,8 @@ final class CamelRouteCompiler {
 
     private void validateErrorPolicy(ErrorPolicy errorPolicy) {
         RetryPolicy retry = errorPolicy.retryPolicy();
-        boolean delayDisabled = retry.initialDelayMillis() == 0 && retry.maxDelayMillis() == 0;
+        boolean delayDisabled = retry.initialDelayMillis() == 0 && retry.maxDelayMillis() == 0
+                && retry.multiplier() == 1.0d;
         boolean delayEnabled = retry.initialDelayMillis() > 0
                 && retry.maxDelayMillis() >= retry.initialDelayMillis()
                 && retry.maxDelayMillis() <= MAX_RETRY_DELAY_MILLIS
