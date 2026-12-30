@@ -73,6 +73,25 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
   late List<AgentBlueprintNode> _nodes;
   final Map<String, Offset> _positions = {};
   String? _selectedId;
+  final TransformationController _viewportController =
+      TransformationController();
+  final GlobalKey _canvasViewportKey = GlobalKey();
+  double _zoom = 1;
+  bool _hasInitializedViewport = false;
+  final List<Map<String, Offset>> _undoLayouts = [];
+  final List<Map<String, Offset>> _redoLayouts = [];
+  static const int _maxLayoutHistory = 50;
+
+  void _setZoom(double value) {
+    final next = value.clamp(.35, 2.5).toDouble();
+    _viewportController.value = Matrix4.identity()..scale(next);
+  }
+
+  void _onViewportChanged() {
+    final next = _viewportController.value.getMaxScaleOnAxis();
+    if (!mounted || (next - _zoom).abs() < .005) return;
+    setState(() => _zoom = next);
+  }
 
   @override
   void initState() {
@@ -80,6 +99,7 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
     _nodes = _readNodes();
     _seedPositions();
     widget.controller.addListener(_onDocumentChanged);
+    _viewportController.addListener(_onViewportChanged);
   }
 
   @override
@@ -95,6 +115,8 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
   @override
   void dispose() {
     widget.controller.removeListener(_onDocumentChanged);
+    _viewportController.removeListener(_onViewportChanged);
+    _viewportController.dispose();
     super.dispose();
   }
 
@@ -121,6 +143,8 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
       if (oldIds != nextIds) {
         _positions.clear();
         _seedPositions();
+        _undoLayouts.clear();
+        _redoLayouts.clear();
       }
       if (selectedIndex != null && selectedKind != null) {
         final replacement = next.where((node) =>
@@ -164,148 +188,350 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          children: [
-            Icon(Icons.hub_outlined, color: Theme.of(context).colorScheme.primary),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text('Agent Blueprint',
-                  style: Theme.of(context).textTheme.titleMedium),
-            ),
-            TextButton.icon(
-              onPressed: () => setState(() {
-                _positions.clear();
-                _seedPositions();
-              }),
-              icon: const Icon(Icons.center_focus_strong, size: 16),
-              label: const Text('Reset layout'),
-            ),
-          ],
-        ),
-        const SizedBox(height: 4),
-        Text(
-          'Arrange configured capability blocks. Their placement is visual organization, not execution order or authorization.',
-          style: Theme.of(context).textTheme.bodySmall,
-        ),
-        const SizedBox(height: 12),
+        _buildWorkspaceHeader(context),
+        const SizedBox(height: 10),
         Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(
-                child: LayoutBuilder(builder: (context, constraints) {
-                  final compact = constraints.maxWidth < 760;
-                  final board = _buildBoard(context);
-                  if (compact) {
-                    return SingleChildScrollView(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              if (constraints.maxWidth >= 1120) {
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SizedBox(width: 264, child: _buildCatalogPanel()),
+                    const SizedBox(width: 12),
+                    Expanded(child: _buildCanvasWorkspace(context)),
+                    const SizedBox(width: 12),
+                    SizedBox(width: 296, child: _buildInspectorPanel()),
+                  ],
+                );
+              }
+              if (constraints.maxWidth >= 760) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          SingleChildScrollView(
-                            scrollDirection: Axis.horizontal,
-                            child: board,
-                          ),
-                          const SizedBox(height: 10),
-                          AgentBlueprintInspector(
-                            node: _selected,
-                            onMove: _moveSelected,
-                            onUpdateTool: widget.onUpdateTool,
-                            onUpdateToolConfig: widget.onUpdateToolConfig,
-                            onUpdateAgent: widget.onUpdateAgent,
-                            onUpdateModel: widget.onUpdateModel,
-                            onUpdateRuntime: widget.onUpdateRuntime,
-                            onUpdateGuardrails: widget.onUpdateGuardrails,
-                            mcpServers: widget.mcpServers,
-                            onUpdateMcpConfig: widget.onUpdateMcpConfig,
-                          ),
+                          Expanded(child: _buildCanvasWorkspace(context)),
+                          const SizedBox(width: 12),
+                          SizedBox(width: 272, child: _buildInspectorPanel()),
                         ],
                       ),
-                    );
-                  }
-                  return Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Expanded(
-                        child: SingleChildScrollView(
-                          child: SingleChildScrollView(
-                            scrollDirection: Axis.horizontal,
-                            child: board,
-                          ),
-                        ),
+                    ),
+                    const SizedBox(height: 10),
+                    SizedBox(height: 208, child: _buildCatalogPanel()),
+                  ],
+                );
+              }
+              return DefaultTabController(
+                length: 3,
+                child: Column(
+                  children: [
+                    const TabBar(
+                      tabs: [
+                        Tab(icon: Icon(Icons.dashboard_outlined), text: 'Canvas'),
+                        Tab(icon: Icon(Icons.tune_outlined), text: 'Configure'),
+                        Tab(icon: Icon(Icons.widgets_outlined), text: 'Catalog'),
+                      ],
+                    ),
+                    Expanded(
+                      child: TabBarView(
+                        children: [
+                          _buildCanvasWorkspace(context),
+                          _buildInspectorPanel(),
+                          _buildCatalogPanel(),
+                        ],
                       ),
-                      const SizedBox(width: 12),
-                      AgentBlueprintInspector(
-                        node: _selected,
-                        onMove: _moveSelected,
-                        onUpdateTool: widget.onUpdateTool,
-                        onUpdateToolConfig: widget.onUpdateToolConfig,
-                        onUpdateAgent: widget.onUpdateAgent,
-                        onUpdateModel: widget.onUpdateModel,
-                        onUpdateRuntime: widget.onUpdateRuntime,
-                        mcpServers: widget.mcpServers,
-                        onUpdateMcpConfig: widget.onUpdateMcpConfig,
-                      ),
-                    ],
-                  );
-                }),
-              ),
-              const SizedBox(height: 10),
-              SizedBox(
-                height: 220,
-                child: SingleChildScrollView(
-                  child: AgentBlueprintCapabilityCatalog(
-                    toolCatalog: widget.toolCatalog,
-                    skillCatalog: widget.skillCatalog,
-                    configuredTools: _nodes.where((node) => node.kind == AgentBlueprintNodeKind.tool).toList(),
-                    configuredSkills: _nodes.where((node) => node.kind == AgentBlueprintNodeKind.skill).toList(),
-                    onAddTool: widget.onAddTool,
-                    onRemoveTool: widget.onRemoveTool,
-                    onAddSkill: widget.onAddSkill,
-                    onRemoveSkill: widget.onRemoveSkill,
-                  ),
+                    ),
+                  ],
                 ),
-              ),
-            ],
+              );
+            },
           ),
         ),
       ],
     );
   }
 
-  Widget _buildBoard(BuildContext context) {
+  String _workspaceStatusSummary() {
+    final needsSetup = _nodes.where((node) =>
+        node.status == AgentBlueprintNodeStatus.needsConfiguration).length;
+    if (needsSetup == 0) {
+      return 'Required identifiers are present · server validation remains authoritative.';
+    }
+    return '$needsSetup block${needsSetup == 1 ? '' : 's'} ${needsSetup == 1 ? 'needs' : 'need'} setup · authoring hint only.';
+  }
+
+  Color _statusColor(AgentBlueprintNodeStatus status, BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    return Container(
-      width: _canvasSize.width,
-      height: _canvasSize.height,
-      clipBehavior: Clip.hardEdge,
-      decoration: BoxDecoration(
-        color: colors.surfaceContainerLowest,
-        border: Border.all(color: Theme.of(context).dividerColor),
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Stack(
-        children: [
-          const Positioned.fill(child: CustomPaint(painter: _BlueprintGridPainter())),
-          for (final zone in AgentBlueprintZone.values)
-            _zone(zone, context),
-          for (final node in _nodes) _node(node, context),
-          if (_nodes.isEmpty)
-            const Positioned.fill(
-              child: Center(child: Text('The current draft is not a valid agent JSON object. Switch to Pro to inspect and repair it.')),
-            ),
-          if (_nodes.length == 1)
-            const Positioned(
-              left: 24,
-              right: 24,
-              bottom: 18,
-              child: Text(
-                'Use the capability catalog below to add tools and published skills.',
-                textAlign: TextAlign.center,
+    return switch (status) {
+      AgentBlueprintNodeStatus.configured => colors.primary,
+      AgentBlueprintNodeStatus.needsConfiguration => colors.error,
+      AgentBlueprintNodeStatus.optional => colors.onSurfaceVariant,
+    };
+  }
+
+  Widget _buildWorkspaceHeader(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Row(
+      children: [
+        Icon(Icons.hub_outlined, color: colors.primary),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Agent Blueprint',
+                  style: Theme.of(context).textTheme.titleMedium),
+              Text(
+                _workspaceStatusSummary(),
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ],
+          ),
+        ),
+        IconButton(
+          tooltip: 'Find block',
+          onPressed: _showNodeNavigator,
+          icon: const Icon(Icons.search),
+        ),
+        IconButton(
+          tooltip: 'Zoom out',
+          onPressed: () => _setZoom(_zoom - .1),
+          icon: const Icon(Icons.remove),
+        ),
+        Text('${(_zoom * 100).round()}%',
+            style: Theme.of(context).textTheme.labelMedium),
+        IconButton(
+          tooltip: 'Zoom in',
+          onPressed: () => _setZoom(_zoom + .1),
+          icon: const Icon(Icons.add),
+        ),
+        IconButton(
+          tooltip: 'Reset zoom and pan',
+          onPressed: () => _setZoom(1),
+          icon: const Icon(Icons.center_focus_strong),
+        ),
+        PopupMenuButton<String>(
+          tooltip: 'Canvas options',
+          onSelected: (value) {
+            if (value == 'reset-layout') {
+              _recordLayoutUndo();
+              setState(() {
+                _positions.clear();
+                _seedPositions();
+              });
+            } else if (value == 'reset-view') {
+              _setZoom(1);
+            }
+          },
+          itemBuilder: (context) => [
+            PopupMenuItem(
+              enabled: _undoLayouts.isNotEmpty,
+              onTap: _undoLayout,
+              child: const ListTile(
+                dense: true,
+                leading: Icon(Icons.undo),
+                title: Text('Undo layout change'),
+                trailing: Text('Ctrl/⌘ Z'),
               ),
             ),
+            PopupMenuItem(
+              enabled: _redoLayouts.isNotEmpty,
+              onTap: _redoLayout,
+              child: const ListTile(
+                dense: true,
+                leading: Icon(Icons.redo),
+                title: Text('Redo layout change'),
+                trailing: Text('Ctrl/⌘ ⇧ Z'),
+              ),
+            ),
+            const PopupMenuDivider(),
+            PopupMenuItem(
+              value: 'reset-layout',
+              child: ListTile(
+                dense: true,
+                leading: Icon(Icons.restart_alt),
+                title: Text('Reset block positions'),
+              ),
+            ),
+            PopupMenuItem(
+              value: 'reset-view',
+              child: ListTile(
+                dense: true,
+                leading: Icon(Icons.center_focus_strong),
+                title: Text('Reset zoom and pan'),
+              ),
+            ),
+          ],
+          child: const Padding(
+            padding: EdgeInsets.all(8),
+            child: Icon(Icons.more_vert),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildCanvasWorkspace(BuildContext context) {
+    return Focus(
+      canRequestFocus: false,
+      onKeyEvent: _handleCanvasShortcut,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                if (!_hasInitializedViewport) {
+                  _hasInitializedViewport = true;
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    if (!mounted) return;
+                    final widthScale = constraints.maxWidth / _canvasSize.width;
+                    final heightScale = constraints.maxHeight / _canvasSize.height;
+                    _setZoom((widthScale < heightScale ? widthScale : heightScale)
+                        .clamp(.35, 1.0));
+                  });
+                }
+                return Container(
+                  key: _canvasViewportKey,
+                  clipBehavior: Clip.hardEdge,
+                  decoration: BoxDecoration(
+                    border: Border.all(color: Theme.of(context).dividerColor),
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: InteractiveViewer(
+                    transformationController: _viewportController,
+                    constrained: false,
+                    boundaryMargin: const EdgeInsets.all(320),
+                    minScale: .35,
+                    maxScale: 2.5,
+                    panEnabled: true,
+                    scaleEnabled: true,
+                    child: _buildBoard(context),
+                  ),
+                );
+              },
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Drag to arrange · Tab to focus · Arrow keys move · Shift+Arrow moves farther · Ctrl/⌘ Z undo, Shift+Z redo. Layout does not define execution order.',
+            style: Theme.of(context).textTheme.bodySmall,
+            maxLines: 2,
+          ),
         ],
       ),
     );
+  }
+
+  Widget _buildCatalogPanel() {
+    return SingleChildScrollView(
+      child: AgentBlueprintCapabilityCatalog(
+      toolCatalog: widget.toolCatalog,
+      skillCatalog: widget.skillCatalog,
+      configuredTools: _nodes
+          .where((node) => node.kind == AgentBlueprintNodeKind.tool)
+          .toList(),
+      configuredSkills: _nodes
+          .where((node) => node.kind == AgentBlueprintNodeKind.skill)
+          .toList(),
+      onAddTool: widget.onAddTool,
+      onRemoveTool: widget.onRemoveTool,
+      onAddSkill: widget.onAddSkill,
+      onRemoveSkill: widget.onRemoveSkill,
+      ),
+    );
+  }
+
+  Widget _buildInspectorPanel() {
+    return SingleChildScrollView(
+      child: AgentBlueprintInspector(
+      node: _selected,
+      onMove: _moveSelected,
+      onUpdateTool: widget.onUpdateTool,
+      onUpdateToolConfig: widget.onUpdateToolConfig,
+      onUpdateAgent: widget.onUpdateAgent,
+      onUpdateModel: widget.onUpdateModel,
+      onUpdateRuntime: widget.onUpdateRuntime,
+      onUpdateGuardrails: widget.onUpdateGuardrails,
+      mcpServers: widget.mcpServers,
+      onUpdateMcpConfig: widget.onUpdateMcpConfig,
+      ),
+    );
+  }
+
+  Widget _buildBoard(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return DragTarget<AgentBlueprintCatalogDragData>(
+      key: const ValueKey('agent-blueprint-canvas-drop-target'),
+      onWillAcceptWithDetails: (_) => true,
+      onAcceptWithDetails: (details) => _addCatalogCapability(details.data),
+      builder: (context, candidates, rejected) {
+        final accepting = candidates.isNotEmpty;
+        return AnimatedContainer(
+          duration: const Duration(milliseconds: 120),
+          width: _canvasSize.width,
+          height: _canvasSize.height,
+          decoration: BoxDecoration(
+            color: colors.surfaceContainerLowest,
+            border: Border.all(
+              color: accepting ? colors.primary : Theme.of(context).dividerColor,
+              width: accepting ? 2 : 1,
+            ),
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(16),
+            child: Stack(
+              children: [
+              const Positioned.fill(child: CustomPaint(painter: _BlueprintGridPainter())),
+              for (final zone in AgentBlueprintZone.values) _zone(zone, context),
+              for (final node in _nodes) _node(node, context),
+              if (_nodes.isEmpty)
+                const Positioned.fill(
+                  child: Center(child: Text('The current draft is not a valid agent JSON object. Switch to Pro to inspect and repair it.')),
+                ),
+              if (_nodes.length == 1)
+                const Positioned(
+                  left: 24,
+                  right: 24,
+                  bottom: 18,
+                  child: Text(
+                    'Use the capability catalog below to add tools and published skills.',
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+              if (accepting)
+                Positioned(
+                  top: 16,
+                  right: 16,
+                  child: IgnorePointer(
+                    child: Chip(
+                      avatar: const Icon(Icons.add_circle_outline, size: 18),
+                      label: const Text('Release to add capability'),
+                      backgroundColor: colors.primaryContainer,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  void _addCatalogCapability(AgentBlueprintCatalogDragData data) {
+    switch (data.kind) {
+      case AgentBlueprintCatalogItemKind.tool:
+        widget.onAddTool(data.identifier);
+        break;
+      case AgentBlueprintCatalogItemKind.skill:
+        widget.onAddSkill(data.identifier);
+        break;
+    }
   }
 
   Widget _zone(AgentBlueprintZone zone, BuildContext context) {
@@ -343,16 +569,195 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
     );
   }
 
+  Future<void> _showNodeNavigator() async {
+    if (_nodes.isEmpty) return;
+    final queryController = TextEditingController();
+    final selectedNode = await showDialog<AgentBlueprintNode>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) {
+          final query = queryController.text.trim().toLowerCase();
+          final matches = _nodes.where((node) {
+            if (query.isEmpty) return true;
+            return node.title.toLowerCase().contains(query) ||
+                node.description.toLowerCase().contains(query) ||
+                node.kind.name.toLowerCase().contains(query) ||
+                node.statusLabel.toLowerCase().contains(query);
+          }).toList(growable: false);
+          return AlertDialog(
+            title: const Text('Find a block'),
+            content: SizedBox(
+              width: 440,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(
+                    controller: queryController,
+                    autofocus: true,
+                    decoration: const InputDecoration(
+                      prefixIcon: Icon(Icons.search),
+                      hintText: 'Search name, description, type or status',
+                      border: OutlineInputBorder(),
+                    ),
+                    onChanged: (_) => setDialogState(() {}),
+                  ),
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    height: 320,
+                    child: matches.isEmpty
+                        ? const Center(child: Text('No matching blocks'))
+                        : ListView.separated(
+                            itemCount: matches.length,
+                            separatorBuilder: (_, __) => const Divider(height: 1),
+                            itemBuilder: (context, index) {
+                              final node = matches[index];
+                              return ListTile(
+                                leading: Icon(_iconFor(node.kind)),
+                                title: Text(node.title),
+                                subtitle: Text('${node.kind.name} · ${node.statusLabel}'),
+                                onTap: () => Navigator.of(dialogContext).pop(node),
+                              );
+                            },
+                          ),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(),
+                child: const Text('Close'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+    queryController.dispose();
+    if (!mounted || selectedNode == null) return;
+    _selectAndCenterNode(selectedNode.id);
+  }
+
+  void _selectAndCenterNode(String id) {
+    AgentBlueprintNode? node;
+    for (final candidate in _nodes) {
+      if (candidate.id == id) {
+        node = candidate;
+        break;
+      }
+    }
+    if (node == null) return;
+    setState(() => _selectedId = id);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final renderObject = _canvasViewportKey.currentContext?.findRenderObject();
+      if (renderObject is! RenderBox || !renderObject.hasSize) return;
+      final scale = _viewportController.value.getMaxScaleOnAxis();
+      final position = _positions[id] ?? const Offset(365, 32);
+      final center = position + Offset(_nodeSize.width / 2, _nodeSize.height / 2);
+      final translation = Offset(
+        renderObject.size.width / 2 - center.dx * scale,
+        renderObject.size.height / 2 - center.dy * scale,
+      );
+      _viewportController.value = Matrix4.identity()
+        ..translate(translation.dx, translation.dy)
+        ..scale(scale);
+    });
+  }
+
+  void _recordLayoutUndo() {
+    _undoLayouts.add(Map<String, Offset>.from(_positions));
+    if (_undoLayouts.length > _maxLayoutHistory) {
+      _undoLayouts.removeAt(0);
+    }
+    _redoLayouts.clear();
+  }
+
+  void _restoreLayout(Map<String, Offset> layout) {
+    setState(() {
+      _positions
+        ..clear()
+        ..addAll(layout);
+    });
+  }
+
+  void _undoLayout() {
+    if (_undoLayouts.isEmpty) return;
+    _redoLayouts.add(Map<String, Offset>.from(_positions));
+    _restoreLayout(_undoLayouts.removeLast());
+  }
+
+  void _redoLayout() {
+    if (_redoLayouts.isEmpty) return;
+    _undoLayouts.add(Map<String, Offset>.from(_positions));
+    _restoreLayout(_redoLayouts.removeLast());
+  }
+
+  void _moveNode(String id, Offset delta) {
+    final current = _positions[id] ?? const Offset(365, 32);
+    final next = Offset(
+      (current.dx + delta.dx).clamp(0, _canvasSize.width - _nodeSize.width).toDouble(),
+      (current.dy + delta.dy).clamp(0, _canvasSize.height - _nodeSize.height).toDouble(),
+    );
+    if (next == current) return;
+    _recordLayoutUndo();
+    setState(() {
+      _positions[id] = next;
+      _selectedId = id;
+    });
+  }
+
   void _moveSelected(Offset delta) {
     final id = _selectedId;
     if (id == null) return;
-    final current = _positions[id] ?? const Offset(365, 32);
-    setState(() {
-      _positions[id] = Offset(
-        (current.dx + delta.dx).clamp(0, _canvasSize.width - _nodeSize.width).toDouble(),
-        (current.dy + delta.dy).clamp(0, _canvasSize.height - _nodeSize.height).toDouble(),
-      );
-    });
+    _moveNode(id, delta);
+  }
+
+  KeyEventResult _handleNodeKeyEvent(
+    AgentBlueprintNode node,
+    FocusNode focusNode,
+    KeyEvent event,
+  ) {
+    if (event is! KeyDownEvent) return KeyEventResult.ignored;
+    final distance = HardwareKeyboard.instance.isShiftPressed ? 24.0 : 8.0;
+    final delta = switch (event.logicalKey) {
+      LogicalKeyboardKey.arrowLeft => Offset(-distance, 0),
+      LogicalKeyboardKey.arrowRight => Offset(distance, 0),
+      LogicalKeyboardKey.arrowUp => Offset(0, -distance),
+      LogicalKeyboardKey.arrowDown => Offset(0, distance),
+      _ => null,
+    };
+    if (delta != null) {
+      _moveNode(node.id, delta);
+      return KeyEventResult.handled;
+    }
+    if (event.logicalKey == LogicalKeyboardKey.enter ||
+        event.logicalKey == LogicalKeyboardKey.space) {
+      setState(() => _selectedId = node.id);
+      focusNode.requestFocus();
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
+  KeyEventResult _handleCanvasShortcut(FocusNode _, KeyEvent event) {
+    if (event is! KeyDownEvent) return KeyEventResult.ignored;
+    final keyboard = HardwareKeyboard.instance;
+    final commandPressed = keyboard.isControlPressed || keyboard.isMetaPressed;
+    if (!commandPressed) return KeyEventResult.ignored;
+    if (event.logicalKey == LogicalKeyboardKey.keyZ) {
+      if (keyboard.isShiftPressed) {
+        _redoLayout();
+      } else {
+        _undoLayout();
+      }
+      return KeyEventResult.handled;
+    }
+    if (event.logicalKey == LogicalKeyboardKey.keyY) {
+      _redoLayout();
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
   }
 
   Widget _node(AgentBlueprintNode node, BuildContext context) {
@@ -365,58 +770,130 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
       height: _nodeSize.height,
       child: Semantics(
         button: true,
+        focusable: true,
         selected: selected,
-        label: '${node.title}. ${node.description}. Drag to rearrange.',
-        child: GestureDetector(
-        onPanUpdate: (details) {
-          setState(() {
-            final next = position + details.delta;
-            _positions[node.id] = Offset(
-              next.dx.clamp(0, _canvasSize.width - _nodeSize.width).toDouble(),
-              next.dy.clamp(0, _canvasSize.height - _nodeSize.height).toDouble(),
-            );
-            _selectedId = node.id;
-          });
-        },
-        child: InkWell(
-          borderRadius: BorderRadius.circular(12),
-          onTap: () => setState(() => _selectedId = node.id),
-          child: Card(
-          margin: EdgeInsets.zero,
-          elevation: selected ? 4 : 1,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-            side: BorderSide(
-              color: selected ? Theme.of(context).colorScheme.primary : Theme.of(context).dividerColor,
-              width: selected ? 2 : 1,
-            ),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(10),
-            child: Row(
-              children: [
-                Icon(_iconFor(node.kind), size: 20),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(node.title, maxLines: 1, overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.labelLarge),
-                      const SizedBox(height: 3),
-                      Text(node.description, maxLines: 2, overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.bodySmall),
-                    ],
+        label:
+            '${node.title}. ${node.description}. ${node.statusLabel}. Use arrow keys to move; hold Shift to move farther. Layout only.',
+        child: Focus(
+          skipTraversal: true,
+          onFocusChange: (hasFocus) {
+            if (hasFocus && mounted && _selectedId != node.id) {
+              setState(() => _selectedId = node.id);
+            }
+          },
+          onKeyEvent: (focusNode, event) =>
+              _handleNodeKeyEvent(node, focusNode, event),
+          child: Builder(
+            builder: (nodeContext) => GestureDetector(
+              onPanStart: (_) => _recordLayoutUndo(),
+              onPanUpdate: (details) {
+                setState(() {
+                  final next = position + details.delta;
+                  _positions[node.id] = Offset(
+                    next.dx
+                        .clamp(0, _canvasSize.width - _nodeSize.width)
+                        .toDouble(),
+                    next.dy
+                        .clamp(0, _canvasSize.height - _nodeSize.height)
+                        .toDouble(),
+                  );
+                  _selectedId = node.id;
+                });
+              },
+              child: InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onTap: () {
+                  Focus.of(nodeContext).requestFocus();
+                  setState(() => _selectedId = node.id);
+                },
+                child: Card(
+                  margin: EdgeInsets.zero,
+                  elevation: selected ? 4 : 1,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    side: BorderSide(
+                      color: selected
+                          ? Theme.of(context).colorScheme.primary
+                          : Theme.of(context).dividerColor,
+                      width: selected ? 2 : 1,
+                    ),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(10),
+                    child: Row(
+                      children: [
+                        Icon(_iconFor(node.kind), size: 20),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                node.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.labelLarge,
+                              ),
+                              const SizedBox(height: 3),
+                              Text(
+                                node.description,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                node.statusLabel,
+                                maxLines: 1,
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .labelSmall
+                                    ?.copyWith(
+                                      color: _statusColor(node.status, context),
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        PopupMenuButton<String>(
+                          tooltip: 'Block actions',
+                          iconSize: 18,
+                          padding: EdgeInsets.zero,
+                          onSelected: (action) {
+                            if (action == 'center' || action == 'configure') {
+                              _selectAndCenterNode(node.id);
+                            }
+                          },
+                          itemBuilder: (context) => const [
+                            PopupMenuItem(
+                              value: 'center',
+                              child: ListTile(
+                                dense: true,
+                                leading: Icon(Icons.center_focus_strong),
+                                title: Text('Center in canvas'),
+                              ),
+                            ),
+                            PopupMenuItem(
+                              value: 'configure',
+                              child: ListTile(
+                                dense: true,
+                                leading: Icon(Icons.tune),
+                                title: Text('Open configuration'),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const Icon(Icons.drag_indicator, size: 16),
+                      ],
+                    ),
                   ),
                 ),
-                const Icon(Icons.drag_indicator, size: 16),
-              ],
+              ),
             ),
           ),
-          ),
         ),
-      ),
       ),
     );
   }

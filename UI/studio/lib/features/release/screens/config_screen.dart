@@ -203,6 +203,7 @@ class ConfigScreen extends ConsumerWidget {
                     : null;
                 const keyAliases = ['key', 'name', 'config.key'];
                 const valueAliases = ['value', 'config.value'];
+                final serverKeyError = presentation?.messageForField(keyAliases);
                 final serverValueError =
                     presentation?.messageForField(valueAliases);
                 final unmatched = presentation?.unmatchedFieldMessages([
@@ -212,7 +213,7 @@ class ConfigScreen extends ConsumerWidget {
                     const <String>[];
                 setState(() {
                   saving = false;
-                  keyError = presentation?.messageForField(keyAliases);
+                  keyError = serverKeyError;
                   valueError = serverValueError;
                   generalError = presentation == null
                       ? errText(e)

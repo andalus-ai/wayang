@@ -431,7 +431,7 @@ class _CreateTriggerDialogState extends ConsumerState<_CreateTriggerDialog> {
   Future<void> _submit() async {
     final cfg = _parseChannelConfig(_config.text);
     final existing =
-        ref.read(triggersProvider).valueOrNull?.map((t) => t.id) ??
+        ref.read(triggersProvider).value?.map((t) => t.id) ??
         const <String>[];
     final idProblem = triggerIdProblem(_id.text, existing);
     if (idProblem != null) return setState(() => _error = idProblem);
@@ -628,7 +628,7 @@ class _AccountsTab extends ConsumerWidget {
     String? error;
     var busy = false;
     final existing =
-        ref.read(oauthConnectionsProvider).valueOrNull?.map((c) => c.id) ??
+        ref.read(oauthConnectionsProvider).value?.map((c) => c.id) ??
         const <String>[];
     await showDialog<void>(
       context: context,

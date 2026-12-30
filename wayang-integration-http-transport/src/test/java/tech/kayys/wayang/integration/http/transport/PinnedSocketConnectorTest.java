@@ -1,0 +1,186 @@
+package tech.kayys.wayang.integration.http.transport;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import java.io.IOException;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.net.Socket;
+import java.net.SocketAddress;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
+import javax.net.SocketFactory;
+import javax.net.ssl.SSLContext;
+import org.junit.jupiter.api.Test;
+import tech.kayys.wayang.integration.egress.AddressResolution;
+import tech.kayys.wayang.integration.egress.DestinationRequest;
+import tech.kayys.wayang.integration.egress.EgressPolicy;
+import tech.kayys.wayang.integration.egress.PolicyEnforcingDestinationResolver;
+import tech.kayys.wayang.integration.egress.ValidatedDestination;
+import tech.kayys.wayang.integration.egress.ValidatedDestinationFixture;
+
+class PinnedSocketConnectorTest {
+    private static final Instant NOW = Instant.parse("2026-12-25T00:00:00Z");
+
+    @Test
+    void connectsOnlyToResolvedNumericAddressAndRetainsApprovedHostname() throws Exception {
+        var socket = new RecordingSocket();
+        var factory = new RecordingSocketFactory(socket);
+        var connector = new PinnedSocketConnector(factory, SSLContext.getDefault().getSocketFactory(),
+                Clock.fixed(NOW, ZoneOffset.UTC));
+        ValidatedDestination destination = destination("http", List.of(ip("8.8.8.8")), NOW.plusSeconds(30));
+
+        try (PinnedConnection connection = connector.connect(destination, Duration.ofSeconds(2), Duration.ofSeconds(5))) {
+            assertEquals(new InetSocketAddress(ip("8.8.8.8"), 80), socket.connectedTo);
+            assertEquals("api.example.com", connection.hostname());
+            assertEquals(socket.connectedTo, connection.remoteAddress());
+            assertTrue(socket.connectedTo instanceof InetSocketAddress, "connect target must be an IP socket address");
+            assertTrue(((InetSocketAddress) socket.connectedTo).getAddress() != null,
+                    "connect target must already be resolved");
+        }
+        assertTrue(socket.closed);
+    }
+
+    @Test
+    void triesOnlyTheValidatedAddressSetAndClosesFailedAttempt() throws Exception {
+        var first = new RecordingSocket();
+        first.failConnect = true;
+        var second = new RecordingSocket();
+        var factory = new RecordingSocketFactory(first, second);
+        var connector = new PinnedSocketConnector(factory, SSLContext.getDefault().getSocketFactory(),
+                Clock.fixed(NOW, ZoneOffset.UTC));
+        var destination = destination("http", List.of(ip("8.8.8.8"), ip("1.1.1.1")), NOW.plusSeconds(30));
+
+        try (PinnedConnection connection = connector.connect(destination, Duration.ofSeconds(1), Duration.ofSeconds(2))) {
+            assertEquals(new InetSocketAddress(ip("1.1.1.1"), 80), connection.remoteAddress());
+        }
+        assertTrue(first.closed);
+        assertEquals(2, factory.created.size());
+    }
+
+    @Test
+    void rejectsExpiredDestinationBeforeCreatingSocket() throws Exception {
+        var factory = new RecordingSocketFactory(new RecordingSocket());
+        var connector = new PinnedSocketConnector(factory, SSLContext.getDefault().getSocketFactory(),
+                Clock.fixed(NOW, ZoneOffset.UTC));
+        var destination = destination("http", List.of(ip("8.8.8.8")), NOW);
+
+        assertThrows(IOException.class,
+                () -> connector.connect(destination, Duration.ofSeconds(1), Duration.ofSeconds(1)));
+        assertTrue(factory.created.isEmpty());
+    }
+
+    @Test
+    void dnsRebindingAfterValidationCannotChangeTheNumericSocketTarget() throws Exception {
+        var dnsCalls = new AtomicInteger();
+        var policy = new EgressPolicy("tenant-a", "public-api", Set.of("api.example.com"),
+                Set.of("http"), Set.of(80), Duration.ofSeconds(30));
+        var resolver = new PolicyEnforcingDestinationResolver(
+                (tenant, id) -> CompletableFuture.completedFuture(Optional.of(policy)),
+                hostname -> {
+                    int call = dnsCalls.incrementAndGet();
+                    // A hypothetical later lookup now points to loopback. The transport must never ask again.
+                    return CompletableFuture.completedFuture(new AddressResolution(
+                            List.of(ip(call == 1 ? "8.8.8.8" : "127.0.0.1")), NOW.plusSeconds(30)));
+                },
+                Clock.fixed(NOW, ZoneOffset.UTC));
+        var validated = resolver.resolve(
+                new DestinationRequest("tenant-a", "public-api", "http", "api.example.com", 80))
+                .toCompletableFuture().join();
+
+        var socket = new RecordingSocket();
+        var connector = new PinnedSocketConnector(new RecordingSocketFactory(socket),
+                SSLContext.getDefault().getSocketFactory(), Clock.fixed(NOW, ZoneOffset.UTC));
+        try (PinnedConnection connection = connector.connect(
+                validated, Duration.ofSeconds(1), Duration.ofSeconds(2))) {
+            assertEquals("8.8.8.8", ((InetSocketAddress) connection.remoteAddress())
+                    .getAddress().getHostAddress());
+            assertEquals("api.example.com", connection.hostname());
+        }
+
+        assertEquals(1, dnsCalls.get(), "transport must not resolve the approved hostname a second time");
+        assertEquals("8.8.8.8", ((InetSocketAddress) socket.connectedTo).getAddress().getHostAddress());
+        assertTrue(socket.closed);
+    }
+
+    @Test
+    void closesSocketWhenDnsPlanExpiresDuringConnect() throws Exception {
+        var instant = new AtomicReference<>(NOW);
+        Clock advancingClock = new Clock() {
+            @Override public java.time.ZoneId getZone() { return ZoneOffset.UTC; }
+            @Override public Clock withZone(java.time.ZoneId zone) {
+                return zone.equals(ZoneOffset.UTC) ? this : Clock.fixed(instant.get(), zone);
+            }
+            @Override public Instant instant() { return instant.get(); }
+        };
+        var socket = new RecordingSocket();
+        socket.afterConnect = () -> instant.set(NOW.plusSeconds(31));
+        var connector = new PinnedSocketConnector(new RecordingSocketFactory(socket),
+                SSLContext.getDefault().getSocketFactory(), advancingClock);
+        var validated = destination("http", List.of(ip("8.8.8.8")), NOW.plusSeconds(30));
+
+        assertThrows(IOException.class,
+                () -> connector.connect(validated, Duration.ofSeconds(1), Duration.ofSeconds(2)));
+        assertTrue(socket.closed, "socket must be closed if the DNS plan expires while connecting");
+    }
+
+    @Test
+    void enforcesTimeoutBounds() throws Exception {
+        var connector = new PinnedSocketConnector(new RecordingSocketFactory(new RecordingSocket()),
+                SSLContext.getDefault().getSocketFactory(), Clock.fixed(NOW, ZoneOffset.UTC));
+        var destination = destination("http", List.of(ip("8.8.8.8")), NOW.plusSeconds(30));
+
+        assertThrows(IllegalArgumentException.class,
+                () -> connector.connect(destination, Duration.ZERO, Duration.ofSeconds(1)));
+        assertThrows(IllegalArgumentException.class,
+                () -> connector.connect(destination, Duration.ofSeconds(1), Duration.ofMinutes(6)));
+    }
+
+    private static ValidatedDestination destination(String scheme, List<InetAddress> addresses, Instant expiry) {
+        return ValidatedDestinationFixture.create(scheme, "api.example.com", scheme.equals("https") ? 443 : 80,
+                addresses, expiry);
+    }
+
+    private static InetAddress ip(String value) throws Exception { return InetAddress.getByName(value); }
+
+    private static final class RecordingSocketFactory extends SocketFactory {
+        private final List<RecordingSocket> available;
+        private final List<RecordingSocket> created = new ArrayList<>();
+        private int index;
+
+        private RecordingSocketFactory(RecordingSocket... sockets) { available = List.of(sockets); }
+        @Override public Socket createSocket() throws IOException {
+            if (index >= available.size()) throw new IOException("no test socket available");
+            RecordingSocket socket = available.get(index++);
+            created.add(socket);
+            return socket;
+        }
+        @Override public Socket createSocket(String host, int port) { throw new UnsupportedOperationException(); }
+        @Override public Socket createSocket(String host, int port, InetAddress local, int localPort) { throw new UnsupportedOperationException(); }
+        @Override public Socket createSocket(InetAddress host, int port) { throw new UnsupportedOperationException(); }
+        @Override public Socket createSocket(InetAddress host, int port, InetAddress local, int localPort) { throw new UnsupportedOperationException(); }
+    }
+
+    private static final class RecordingSocket extends Socket {
+        private SocketAddress connectedTo;
+        private boolean closed;
+        private boolean failConnect;
+        private Runnable afterConnect;
+
+        @Override public void connect(SocketAddress endpoint, int timeout) throws IOException {
+            connectedTo = endpoint;
+            if (failConnect) throw new IOException("simulated connect failure");
+            if (afterConnect != null) afterConnect.run();
+        }
+        @Override public synchronized void close() { closed = true; }
+    }
+}

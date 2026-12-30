@@ -1,3 +1,5 @@
+enum AgentBlueprintNodeStatus { configured, needsConfiguration, optional }
+
 /// Read-only projection of supported agent definition fields for Agent Blueprint.
 ///
 /// The projection deliberately does not invent edges or interpret unknown JSON.
@@ -45,6 +47,31 @@ class AgentBlueprintNode {
   final Object? guardrailMaxOutputChars;
   final List<String> guardrailRedact;
   final List<String> guardrailBlockedTerms;
+
+  /// A conservative authoring hint, not a server validation result.
+  AgentBlueprintNodeStatus get status => switch (kind) {
+        AgentBlueprintNodeKind.agent => agentName.trim().isEmpty
+            ? AgentBlueprintNodeStatus.needsConfiguration
+            : AgentBlueprintNodeStatus.configured,
+        AgentBlueprintNodeKind.model => modelIdentifier.trim().isEmpty
+            ? AgentBlueprintNodeStatus.needsConfiguration
+            : AgentBlueprintNodeStatus.configured,
+        AgentBlueprintNodeKind.tool => toolType == null || toolType!.trim().isEmpty
+            ? AgentBlueprintNodeStatus.needsConfiguration
+            : AgentBlueprintNodeStatus.configured,
+        AgentBlueprintNodeKind.skill => AgentBlueprintNodeStatus.configured,
+        AgentBlueprintNodeKind.runtime => AgentBlueprintNodeStatus.optional,
+        AgentBlueprintNodeKind.guardrails => guardrailMaxOutputChars == null &&
+                guardrailRedact.isEmpty && guardrailBlockedTerms.isEmpty
+            ? AgentBlueprintNodeStatus.optional
+            : AgentBlueprintNodeStatus.configured,
+      };
+
+  String get statusLabel => switch (status) {
+        AgentBlueprintNodeStatus.configured => 'Configured',
+        AgentBlueprintNodeStatus.needsConfiguration => 'Needs setup',
+        AgentBlueprintNodeStatus.optional => 'Optional',
+      };
 }
 
 enum AgentBlueprintZone {

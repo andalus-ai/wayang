@@ -7,12 +7,12 @@ set -uo pipefail
 REL_APP="$(cd "${1:?release project}" && pwd)/target/quarkus-app"
 RPORT=8085; GPORT=3100
 WORK="$(mktemp -d)"; DATA="$WORK/data"; mkdir -p "$DATA"
-RPID=""; APIKEY=""
-trap '[ -n "$RPID" ] && kill -9 "$RPID" 2>/dev/null; true' EXIT
+RPID=""; APIKEY=""; EXTRA_ENV=""; OPID=""
+trap '[ -n "$RPID" ] && kill -9 "$RPID" 2>/dev/null; [ -n "$OPID" ] && kill "$OPID" 2>/dev/null; true' EXIT
 
 start_release() {
   ( cd "$WORK" && exec env WAYANG_BIND=127.0.0.1 WAYANG_PORT="$RPORT" WAYANG_DATA_DIR="$DATA" WAYANG_STATE_DIR="$DATA/state" \
-    WAYANG_GAMELAN_INTERNAL_PORT="$GPORT" WAYANG_WAIT_DURABILITY="${WAIT_MODE:-redispatch}" ${APIKEY:+WAYANG_API_KEY=$APIKEY} GAMELAN_TENANT_DEFAULT_ID=release java -jar "$REL_APP/quarkus-run.jar" >>"$WORK/release.log" 2>&1 ) &
+    WAYANG_GAMELAN_INTERNAL_PORT="$GPORT" WAYANG_WAIT_DURABILITY="${WAIT_MODE:-redispatch}" ${APIKEY:+WAYANG_API_KEY=$APIKEY} GAMELAN_TENANT_DEFAULT_ID=release ${EXTRA_ENV:-} java -jar "$REL_APP/quarkus-run.jar" >>"$WORK/release.log" 2>&1 ) &
   RPID=$!
   for _ in $(seq 1 120); do
     [ "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$RPORT/healthz")" = 200 ] && return 0
@@ -223,6 +223,102 @@ grep -qF "$APIKEY" "$WORK/release.log" && fail "the API key appears in the relea
 echo "$M$OA" | grep -qF "$APIKEY" && fail "the API key appears in /metrics or the OpenAPI document"
 echo "  OK: the API key is not in the log, the metrics or the OpenAPI document"
 kill -TERM "$RPID" 2>/dev/null; for _ in $(seq 1 40); do kill -0 "$RPID" 2>/dev/null || break; sleep 1; done; RPID=""
+# ---- limits and traces (docs/RELEASE.md): a rate limit answers 429 with Retry-After and is not used up by unauthorised requests; one span per request
+# (never the probes) goes to an OTLP collector with the configured headers, route templates only (no ids), and never the API key.
+echo "== limits and traces: rate limit 5/min and a fake OTLP collector"
+OPORT=14318; ODIR="$WORK/otlp"; mkdir -p "$ODIR"
+python3 "$(dirname "$0")/fake-otlp.py" "$OPORT" "$ODIR" >"$WORK/otlp.log" 2>&1 &
+OPID=$!
+for _ in $(seq 1 20); do
+  [ "$(curl -s -o /dev/null -w '%{http_code}' -X POST "http://127.0.0.1:$OPORT/nope")" = 404 ] && break; sleep 0.5
+done
+[ "$(curl -s -o /dev/null -w '%{http_code}' -X POST "http://127.0.0.1:$OPORT/nope")" = 404 ] || fail "the fake OTLP collector did not start: $(cat "$WORK/otlp.log")"
+EXTRA_ENV="WAYANG_RATE_LIMIT_PER_MINUTE=5 OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:$OPORT OTEL_EXPORTER_OTLP_HEADERS=x-e2e-probe=ok OTEL_SERVICE_NAME=e2e-release"
+start_release || fail "the release did not start with a rate limit and trace export"
+ready 90 || fail "not ready with a rate limit and trace export"
+for i in $(seq 1 20); do
+  [ "$(code "http://127.0.0.1:$RPORT/v1/release")" = 401 ] || fail "an unauthorised request was not answered 401 (it must not be rate limited)"
+done
+echo "  OK: 20 unauthorised requests were all answered 401, none 429: they do not use up the budget"
+LEAK="e2e-leak-probe-$RANDOM"
+lc=$(code "${AUTH[@]}" "http://127.0.0.1:$RPORT/v1/runs/$LEAK")
+case "$lc" in 429|5*) fail "the first authorised request after the unauthorised ones answered HTTP $lc (budget used up, or a server error)";; esac
+n200=0; n429=0
+for _ in $(seq 1 14); do
+  c=$(curl -s -o /dev/null -D "$WORK/rl.hdr" -w '%{http_code}' "${AUTH[@]}" "http://127.0.0.1:$RPORT/v1/release")
+  case "$c" in
+    200) n200=$((n200 + 1));;
+    429) n429=$((n429 + 1)); grep -qiE '^retry-after: *[1-9][0-9]*' "$WORK/rl.hdr" || fail "a 429 has no positive Retry-After: $(tr -d '\r' < "$WORK/rl.hdr" | head -5 | tr '\n' '|')";;
+    *) fail "an authorised request answered HTTP $c during the burst";;
+  esac
+done
+echo "  OBSERVED: burst of 14 /v1/release after one probe: $n200 x 200, $n429 x 429 (limit 5 per minute)"
+[ "$n429" -ge 1 ] || fail "no request was rate limited in a burst of 15 against a limit of 5 per minute"
+[ "$n200" -le 5 ] || fail "$n200 requests were accepted in the burst although the limit is 5 per minute"
+echo "  OK: requests over the limit get 429 with a positive Retry-After"
+spans() { cat "$ODIR"/*.json 2>/dev/null | jq -s '[.[] | .body.resourceSpans[]?.scopeSpans[]?.spans[]?]' 2>/dev/null; }
+SP="[]"
+for _ in $(seq 1 40); do
+  SP=$(spans); [ -n "$SP" ] || SP="[]"
+  [ "$(echo "$SP" | jq '[.[] | select(any(.attributes[]?; .key=="http.response.status_code" and .value.intValue=="429"))] | length')" -ge 1 ] && break
+  sleep 1
+done
+echo "  OBSERVED: $(echo "$SP" | jq 'length') spans exported; routes: $(echo "$SP" | jq -r '[.[] | (.attributes[]? | select(.key=="http.route") | .value.stringValue)] | unique | join(", ")')"
+echo "$SP" | jq -e 'length >= 1' >/dev/null || fail "no span reached the collector within 40 s"
+echo "$SP" | jq -e 'any(.[]; any(.attributes[]?; .key=="http.response.status_code" and .value.intValue=="429"))' >/dev/null || fail "no span for a rate limited (429) request reached the collector"
+echo "$SP" | jq -e 'any(.[]; any(.attributes[]?; .key=="http.response.status_code" and .value.intValue=="401"))' >/dev/null || fail "no span for an unauthorised (401) request reached the collector"
+echo "$SP" | jq -e 'all(.[]; (any(.attributes[]?; .key=="http.route" and (.value.stringValue|test("^/(healthz|readyz|metrics)")))) | not)' >/dev/null || fail "a probe (/healthz, /readyz or /metrics) was exported as a span"
+echo "$SP" | jq -e 'any(.[]; any(.attributes[]?; .key=="http.route" and .value.stringValue=="/v1/runs/{id}"))' >/dev/null || fail "the request for /v1/runs/<id> has no span with the route template /v1/runs/{id}"
+[ "$(cat "$ODIR"/*.json | jq -r -s '[.[] | .body.resourceSpans[]?.resource.attributes[]? | select(.key=="service.name") | .value.stringValue] | unique | join(",")')" = e2e-release ] || fail "the exported service.name is not OTEL_SERVICE_NAME (e2e-release)"
+cat "$ODIR"/*.json | jq -s -e 'all(.[]; .headers["x-e2e-probe"] == "ok")' >/dev/null || fail "the configured OTEL_EXPORTER_OTLP_HEADERS did not reach the collector"
+grep -qF "$LEAK" "$ODIR"/*.json && fail "a run id from the request path ($LEAK) appears in the exported spans"
+grep -qF "$APIKEY" "$ODIR"/*.json && fail "the API key appears in the exported spans"
+echo "  OK: spans for the requests (including 401 and 429), none for probes, route templates without ids, service name and headers as configured, no API key"
+kill -TERM "$RPID" 2>/dev/null; for _ in $(seq 1 40); do kill -0 "$RPID" 2>/dev/null || break; sleep 1; done
+kill -0 "$RPID" 2>/dev/null && fail "SIGTERM did not stop the release after the limits and traces check"
+RPID=""; kill "$OPID" 2>/dev/null; OPID=""; EXTRA_ENV=""
+# ---- SIGTERM with a request in flight (docs/RUNBOOK-STANDALONE.md, "stop"): the request finishes and is answered, new work is refused with 503 and
+# Retry-After, /readyz says draining, /healthz stays up, and the release logs "drained" (not "drain-timeout") and exits.
+echo "== SIGTERM with a request in flight"
+start_release || fail "the release did not start for the in-flight check"
+ready 90 || fail "not ready for the in-flight check"
+DR0=$(grep -cE '"msg": ?"drained"' "$WORK/release.log" 2>/dev/null); DT0=$(grep -cE '"msg": ?"drain-timeout"' "$WORK/release.log" 2>/dev/null)
+python3 -c 'print("{}" + " " * 3000)' > "$WORK/slow-body.json"   # valid JSON ({} and white space), sent slowly: about 6 s in flight
+curl -s -o "$WORK/inflight.body" -w '%{http_code}' --limit-rate 500 "${AUTH[@]}" -H 'Expect:' -X POST "http://127.0.0.1:$RPORT/v1/processes/report/runs" \
+  -H 'content-type: application/json' --data-binary @"$WORK/slow-body.json" >"$WORK/inflight.code" 2>"$WORK/inflight.err" &
+CPID=$!
+INF=0
+for _ in $(seq 1 80); do
+  INF=$(curl -s "${AUTH[@]}" "http://127.0.0.1:$RPORT/metrics" | awk '/^wayang_http_in_flight_requests/ {print int($2)}')   # the /metrics request counts itself
+  [ "${INF:-0}" -ge 2 ] && break; sleep 0.1
+done
+[ "${INF:-0}" -ge 2 ] || fail "the slow request never showed up as in flight (wayang_http_in_flight_requests=${INF:-none})"
+echo "  OBSERVED: wayang_http_in_flight_requests=$INF (the slow upload and this probe); sending SIGTERM"
+kill -TERM "$RPID" 2>/dev/null
+SEEN=""
+for _ in $(seq 1 50); do
+  rc=$(curl -s -o "$WORK/ready.body" -w '%{http_code}' "http://127.0.0.1:$RPORT/readyz")
+  if [ "$rc" = 503 ] && grep -q '"draining": *true' "$WORK/ready.body"; then SEEN=1; break; fi
+  sleep 0.1
+done
+[ -n "$SEEN" ] || fail "after SIGTERM /readyz never answered 503 with draining=true (last: HTTP ${rc:-none} $(head -c 200 "$WORK/ready.body" 2>/dev/null))"
+echo "  OK: /readyz answers 503 draining=true while the request is in flight"
+[ "$(code "http://127.0.0.1:$RPORT/healthz")" = 200 ] || fail "/healthz must stay 200 while draining"
+nc=$(curl -s -o /dev/null -D "$WORK/drain.hdr" -w '%{http_code}' "${AUTH[@]}" -X POST "http://127.0.0.1:$RPORT/v1/processes/report/runs" -H 'content-type: application/json' -d '{}')
+[ "$nc" = 503 ] || fail "new work while draining answered HTTP $nc (expected 503)"
+grep -qiE '^retry-after: *[1-9]' "$WORK/drain.hdr" || fail "the 503 while draining has no Retry-After"
+echo "  OK: /healthz stays 200; a new run is refused with 503 and Retry-After"
+wait "$CPID"; IC=$(cat "$WORK/inflight.code" 2>/dev/null)
+case "$IC" in 2*) ;; *) fail "the request in flight at SIGTERM was answered HTTP ${IC:-none} (expected 2xx): $(head -c 300 "$WORK/inflight.body" 2>/dev/null) $(head -c 200 "$WORK/inflight.err" 2>/dev/null)";; esac
+[ -n "$(jget id <"$WORK/inflight.body")$(jget runId <"$WORK/inflight.body")" ] || fail "the answer to the request in flight has no run id: $(head -c 300 "$WORK/inflight.body")"
+echo "  OK: the request that was in flight finished and started a run (HTTP $IC)"
+for _ in $(seq 1 40); do kill -0 "$RPID" 2>/dev/null || break; sleep 1; done
+kill -0 "$RPID" 2>/dev/null && fail "the release did not exit after SIGTERM with a request in flight"
+RPID=""
+DR1=$(grep -cE '"msg": ?"drained"' "$WORK/release.log" 2>/dev/null); DT1=$(grep -cE '"msg": ?"drain-timeout"' "$WORK/release.log" 2>/dev/null)
+[ "${DT1:-0}" -eq "${DT0:-0}" ] || fail "the release logged drain-timeout: it did not wait for the request in flight"
+[ "${DR1:-0}" -gt "${DR0:-0}" ] || fail "the release exited without logging that it drained"
+echo "  OK: drained (no drain-timeout) and exited"
 # ---- operations: the backup and restore of docs/RUNBOOK-STANDALONE.md. Stop with SIGTERM, archive the data directory (it holds the state directory),
 # restore it, start: a run that was waiting must come back with the same ticket and finish. A start on an empty directory is the control: it must know nothing.
 echo "== backup: a waiting run survives stop, archive, wipe, restore, start"

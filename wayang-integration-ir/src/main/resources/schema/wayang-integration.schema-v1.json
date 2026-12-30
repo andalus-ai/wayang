@@ -1,0 +1,105 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:wayang:integration:schema:v1",
+  "title": "Wayang Integration IR v1",
+  "description": "Engine-neutral integration definition. Contains logical component and EIP identifiers, never Camel DSL or endpoint URI syntax.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "integrationId", "version", "endpoints", "routes"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "integrationId": { "type": "string", "minLength": 1 },
+    "version": { "type": "string", "minLength": 1 },
+    "endpoints": { "type": "array", "items": { "$ref": "#/$defs/endpoint" } },
+    "routes": { "type": "array", "items": { "$ref": "#/$defs/route" } }
+  },
+  "$defs": {
+    "nonEmptyString": { "type": "string", "minLength": 1 },
+    "stringMap": {
+      "type": "object",
+      "propertyNames": { "minLength": 1 },
+      "additionalProperties": { "type": "string" }
+    },
+    "secretReference": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["provider", "key"],
+      "properties": {
+        "provider": { "$ref": "#/$defs/nonEmptyString" },
+        "key": { "$ref": "#/$defs/nonEmptyString" }
+      }
+    },
+    "endpoint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["endpointId", "componentId", "role", "properties", "secretReferences"],
+      "properties": {
+        "endpointId": { "$ref": "#/$defs/nonEmptyString" },
+        "componentId": { "$ref": "#/$defs/nonEmptyString" },
+        "role": { "enum": ["CONSUMER", "PRODUCER", "BIDIRECTIONAL"] },
+        "properties": { "$ref": "#/$defs/stringMap" },
+        "secretReferences": {
+          "type": "object",
+          "propertyNames": { "minLength": 1 },
+          "additionalProperties": { "$ref": "#/$defs/secretReference" }
+        }
+      }
+    },
+    "retryPolicy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["maxAttempts", "initialDelayMillis", "maxDelayMillis", "multiplier", "useJitter"],
+      "properties": {
+        "maxAttempts": { "type": "integer", "minimum": 1 },
+        "initialDelayMillis": { "type": "integer", "minimum": 0 },
+        "maxDelayMillis": { "type": "integer", "minimum": 0 },
+        "multiplier": { "type": "number", "minimum": 1 },
+        "useJitter": { "type": "boolean" }
+      }
+    },
+    "errorPolicy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["retryPolicy", "deadLetterEndpointId", "stopOnPermanentFailure"],
+      "properties": {
+        "retryPolicy": { "$ref": "#/$defs/retryPolicy" },
+        "deadLetterEndpointId": { "type": ["string", "null"], "minLength": 1 },
+        "stopOnPermanentFailure": { "type": "boolean" }
+      }
+    },
+    "routeNode": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["nodeId", "patternId", "properties", "targetEndpointId"],
+      "properties": {
+        "nodeId": { "$ref": "#/$defs/nonEmptyString" },
+        "patternId": { "$ref": "#/$defs/nonEmptyString" },
+        "properties": { "$ref": "#/$defs/stringMap" },
+        "targetEndpointId": { "type": ["string", "null"], "minLength": 1 }
+      }
+    },
+    "routeEdge": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["fromNodeId", "toNodeId", "condition"],
+      "properties": {
+        "fromNodeId": { "$ref": "#/$defs/nonEmptyString" },
+        "toNodeId": { "$ref": "#/$defs/nonEmptyString" },
+        "condition": { "type": ["string", "null"], "minLength": 1 }
+      }
+    },
+    "route": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["routeId", "sourceEndpointId", "startNodeId", "nodes", "edges", "errorPolicy"],
+      "properties": {
+        "routeId": { "$ref": "#/$defs/nonEmptyString" },
+        "sourceEndpointId": { "$ref": "#/$defs/nonEmptyString" },
+        "startNodeId": { "$ref": "#/$defs/nonEmptyString" },
+        "nodes": { "type": "array", "items": { "$ref": "#/$defs/routeNode" } },
+        "edges": { "type": "array", "items": { "$ref": "#/$defs/routeEdge" } },
+        "errorPolicy": { "$ref": "#/$defs/errorPolicy" }
+      }
+    }
+  }
+}

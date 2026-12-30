@@ -60,10 +60,18 @@ void main() {
     ));
 
     expect(find.text('Agent Blueprint'), findsOneWidget);
+    expect(find.text('Capability catalog'), findsOneWidget);
+    expect(find.byTooltip('Zoom in'), findsOneWidget);
+    final zoomBefore = tester.widget<Text>(find.textContaining('%')).data;
+    await tester.tap(find.byTooltip('Zoom in'));
+    await tester.pumpAndSettle();
+    final zoomAfter = tester.widget<Text>(find.textContaining('%')).data;
+    expect(zoomAfter, isNot(zoomBefore));
     expect(find.text('Support agent'), findsOneWidget);
     expect(find.text('provider/model'), findsOneWidget);
     expect(find.text('lookup'), findsOneWidget);
     expect(find.text('refund-policy'), findsOneWidget);
+    expect(find.text('Needs setup'), findsNothing);
     expect(find.textContaining('must-not-be-rendered'), findsNothing);
 
     await tester.tap(find.text('lookup'));
@@ -81,5 +89,173 @@ void main() {
     await tester.tap(find.byTooltip('Move right'));
     await tester.pumpAndSettle();
     expect(controller.text, original);
+
+    await tester.tap(find.text('Support agent'));
+    await tester.pumpAndSettle();
+    final beforeKeyboardMove = tester.getTopLeft(find.text('Support agent'));
+    final zoomText = tester.widget<Text>(find.textContaining('%')).data!;
+    final zoomScale = int.parse(zoomText.replaceAll('%', '')) / 100;
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pumpAndSettle();
+    final afterKeyboardMove = tester.getTopLeft(find.text('Support agent'));
+    expect(afterKeyboardMove.dx, closeTo(beforeKeyboardMove.dx + 8 * zoomScale, .1));
+
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pumpAndSettle();
+    final afterUndo = tester.getTopLeft(find.text('Support agent'));
+    expect(afterUndo.dx, beforeKeyboardMove.dx);
+
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pumpAndSettle();
+    final afterRedo = tester.getTopLeft(find.text('Support agent'));
+    expect(afterRedo.dx, afterKeyboardMove.dx);
+    expect(controller.text, original);
+
+    await tester.tap(find.byTooltip('Find block'));
+    await tester.pumpAndSettle();
+    expect(find.text('Find a block'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'refund-policy');
+    await tester.pumpAndSettle();
+    expect(find.text('No matching blocks'), findsNothing);
+    await tester.tap(find.text('refund-policy').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Find a block'), findsNothing);
+    expect(controller.text, original);
+
+    await tester.tap(find.byTooltip('Block actions').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Center in canvas'), findsOneWidget);
+    expect(find.text('Select for inspector'), findsOneWidget);
+    await tester.tap(find.text('Select for inspector'));
+    await tester.pumpAndSettle();
+    expect(controller.text, original);
   });
+
+  testWidgets('uses compact tabs for canvas, configuration and catalog', (tester) async {
+    final controller = TextEditingController(
+      text: jsonEncode({'id': 'compact-agent', 'name': 'Compact agent'}),
+    );
+    addTearDown(controller.dispose);
+
+    await tester.view.setPhysicalSize(const Size(640, 900));
+    await tester.view.setDevicePixelRatio(1);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: SizedBox(
+          width: 600,
+          height: 820,
+          child: AgentBlueprintCanvas(
+            controller: controller,
+            toolCatalog: Future.value(const []),
+            skillCatalog: Future.value(const []),
+            onAddTool: (_) {},
+            onRemoveTool: (_) {},
+            onUpdateTool: (_, __, ___, ____) {},
+            onUpdateToolConfig: (_, __) {},
+            onUpdateAgent: ({required name, required role, required tone, required language, required boundaries, required systemPrompt, required inputTemplate}) {},
+            onUpdateModel: (_) {},
+            onUpdateRuntime: ({required maxSteps, required timeoutSeconds}) {},
+            onUpdateGuardrails: ({required maxOutputChars, required redact, required blockedTerms}) {},
+            mcpServers: null,
+            onUpdateMcpConfig: (_, __) {},
+            onAddSkill: (_) {},
+            onRemoveSkill: (_) {},
+          ),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Canvas'), findsOneWidget);
+    expect(find.text('Configure'), findsOneWidget);
+    expect(find.text('Catalog'), findsOneWidget);
+    expect(find.text('Needs setup'), findsOneWidget);
+    expect(find.text('Optional'), findsNWidgets(2));
+
+    await tester.tap(find.text('Catalog'));
+    await tester.pumpAndSettle();
+    expect(find.text('Capability catalog'), findsOneWidget);
+
+    await tester.tap(find.text('Configure'));
+    await tester.pumpAndSettle();
+    expect(find.text('Select a block'), findsOneWidget);
+  });
+
+  testWidgets('drops catalog tools and skills onto the canvas through add callbacks', (tester) async {
+    final controller = TextEditingController(
+      text: jsonEncode({'id': 'drag-agent', 'name': 'Drag agent'}),
+    );
+    addTearDown(controller.dispose);
+    final addedTools = <String>[];
+    final addedSkills = <String>[];
+
+    await tester.view.setPhysicalSize(const Size(1400, 1000));
+    await tester.view.setDevicePixelRatio(1);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: SizedBox(
+          width: 1300,
+          height: 900,
+          child: AgentBlueprintCanvas(
+            controller: controller,
+            toolCatalog: Future.value(const [
+              AgentBlueprintToolCatalogItem(
+                type: 'http', label: 'HTTP request', description: 'Call an endpoint',
+                category: 'Network', source: 'built-in',
+              ),
+            ]),
+            skillCatalog: Future.value(const ['research']),
+            onAddTool: addedTools.add,
+            onRemoveTool: (_) {},
+            onUpdateTool: (_, __, ___, ____) {},
+            onUpdateToolConfig: (_, __) {},
+            onUpdateAgent: ({required name, required role, required tone, required language, required boundaries, required systemPrompt, required inputTemplate}) {},
+            onUpdateModel: (_) {},
+            onUpdateRuntime: ({required maxSteps, required timeoutSeconds}) {},
+            onUpdateGuardrails: ({required maxOutputChars, required redact, required blockedTerms}) {},
+            mcpServers: null,
+            onUpdateMcpConfig: (_, __) {},
+            onAddSkill: addedSkills.add,
+            onRemoveSkill: (_) {},
+          ),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('blueprint-tool-catalog')));
+    await tester.pumpAndSettle();
+    final dropTarget = find.byKey(const ValueKey('agent-blueprint-canvas-drop-target'));
+    await tester.dragFrom(
+      tester.getCenter(find.byKey(const ValueKey('blueprint-drag-tool-http'))),
+      tester.getCenter(dropTarget),
+    );
+    await tester.pumpAndSettle();
+    expect(addedTools, ['http']);
+
+    await tester.ensureVisible(find.byKey(const ValueKey('blueprint-skill-catalog')));
+    await tester.tap(find.byKey(const ValueKey('blueprint-skill-catalog')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const ValueKey('blueprint-drag-skill-research')));
+    await tester.dragFrom(
+      tester.getCenter(find.byKey(const ValueKey('blueprint-drag-skill-research'))),
+      tester.getCenter(dropTarget),
+    );
+    await tester.pumpAndSettle();
+    expect(addedSkills, ['research']);
+    expect(jsonDecode(controller.text), {'id': 'drag-agent', 'name': 'Drag agent'});
+  });
+
 }
