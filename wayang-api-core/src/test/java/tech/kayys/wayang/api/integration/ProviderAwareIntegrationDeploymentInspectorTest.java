@@ -126,8 +126,7 @@ class ProviderAwareIntegrationDeploymentInspectorTest {
 
     private static IntegrationDeploymentRecord record(String provider, String instance, String runtimeId) {
         String json = "{\"integrationId\":\"orders\",\"routes\":[]}";
-        String digest = java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256")
-                .digest(json.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        String digest = digest(json);
         return record(provider, instance, runtimeId, IntegrationDeploymentState.UNKNOWN, json, digest);
     }
 
@@ -137,6 +136,15 @@ class ProviderAwareIntegrationDeploymentInspectorTest {
         String digest = java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256")
                 .digest(json.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
         return record(provider, instance, runtimeId, state, json, digest);
+    }
+
+    private static String digest(String json) {
+        try {
+            return java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256")
+                    .digest(json.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        } catch (java.security.NoSuchAlgorithmException impossible) {
+            throw new AssertionError(impossible);
+        }
     }
 
     private static IntegrationDeploymentRecord record(String provider, String instance, String runtimeId,
