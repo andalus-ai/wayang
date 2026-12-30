@@ -143,3 +143,12 @@ The API server selects exactly one `IntegrationRuntimeProvider` by `wayang.integ
 The endpoint returns the runtime's `DeploymentReceipt` with HTTP 201. Invalid canonical schema versions and runtime definition validation failures map to the API's validation error response; runtime initialization/execution failures fail closed. The endpoint does not expose generated endpoint URIs or a message-send operation.
 
 **Explicit limits:** this is a deploy-only API backed by a process-local Camel runtime. It does not persist deployment ownership, provide tenant-scoped list/status/undeploy, survive process restart, coordinate multiple API replicas, or provide a public integration invocation endpoint. Those capabilities require a durable tenant-scoped deployment registry and ownership checks before they are added. Maven and CI verification remain pending until reported by an actual run.
+
+
+## Durable deployment registry direction
+
+The current REST endpoint still delegates directly to a process-local runtime and does not persist deployment ownership. The accepted design is recorded in [ADR: Durable Integration Deployment Registry](../../decisions/ADR-DURABLE-INTEGRATION-DEPLOYMENT-REGISTRY.md).
+
+Wayang will add a domain-specific Integration Deployment Store contract in API Core and a JDBC adapter in the existing `wayang-store-jdbc` module. This is intentionally not a second general deployment engine: `wayang-deployment` already owns generic release/target lifecycle orchestration, but its current identity model does not explicitly represent Integration IR schema version and canonical content digest. The Integration registry will preserve those fields and enforce tenant-scoped uniqueness and idempotency at the database boundary.
+
+A durable record is not proof that an in-process Camel route survived restart. Registry state and observed runtime state must be reconciled; no exactly-once or cross-replica execution guarantee is implied. Status, undeploy and list endpoints remain blocked until tenant-scoped ownership lookup and concurrency-safe transitions are implemented.
