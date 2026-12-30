@@ -190,7 +190,7 @@ jobs:
           repository: andalus-ai/andalus
           path: deps/andalus-framework
       - name: Install the framework modules the adapter needs
-        run: cd deps/andalus-framework && ./mvnw -B -q install -DskipTests -pl framework/andalus-engine,framework/andalus-plugin -am
+        run: cd deps/andalus-framework && ./mvnw -B -q install -DskipTests -pl runtime/andalus-runtime-core,framework/andalus-runtime-spi -am
       - name: Build and test the Andalus adapter
         run: mvn -B -Pandalus -pl wayang-adapter-andalus -am verify
 
