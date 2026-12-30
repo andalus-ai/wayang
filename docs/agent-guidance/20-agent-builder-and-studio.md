@@ -237,3 +237,12 @@ Before changing Studio mode composition, cross-mode capability reuse, or mode-co
 - Clear stale layout undo/redo snapshots after the underlying block set changes; do not replay snapshots containing removed node IDs.
 - Do not change the canonical agent document from layout code. Keep the existing mutation callbacks authoritative.
 - Add widget tests for preserved manual positions and non-overlapping placement. Keep layout helpers small and separate from document mutation code.
+
+## Agent Delegation target compatibility
+
+- Read the compatibility matrix in [Agent-as-Tool architecture](../../docs/architecture/AGENT-AS-TOOL.md) before changing target-aware diagnostics or publication validation.
+- Resolve support from the exact release target plus runtime/adapter configuration; never infer it from `type: agent`, `config.agent`, a catalog entry or a selected callee.
+- Keep **Supported**, **Unverified** and **Unsupported** distinct. Show the reason and evidence boundary. An unverified path must not be described as production-ready.
+- Keep authoring graph validation (callee existence, cycles and approval restrictions) separate from runtime compatibility validation.
+- Do not introduce a new agent-definition field, registry, tool loop or Blueprint edge merely to express target support.
+- A status promotion requires a focused generated-release test against the actual target environment. Compilation or connector unit tests alone are insufficient.
