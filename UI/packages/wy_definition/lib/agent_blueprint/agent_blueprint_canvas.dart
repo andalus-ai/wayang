@@ -13,6 +13,7 @@ import 'agent_blueprint_tool_inspector.dart';
 import 'agent_blueprint_rag_search_inspector.dart';
 import 'agent_blueprint_mcp_inspector.dart';
 import 'agent_blueprint_model.dart';
+import 'agent_blueprint_node_style.dart';
 
 /// Spatial, non-semantic overview of the currently configured agent.
 ///
@@ -79,6 +80,7 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
   late List<AgentBlueprintNode> _nodes;
   final Map<String, Offset> _positions = {};
   String? _selectedId;
+  String? _focusedNodeId;
   final TransformationController _viewportController =
       TransformationController();
   final GlobalKey _canvasViewportKey = GlobalKey();
@@ -340,14 +342,6 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
     return '$needsSetup block${needsSetup == 1 ? '' : 's'} ${needsSetup == 1 ? 'needs' : 'need'} setup · authoring hint only.';
   }
 
-  Color _statusColor(AgentBlueprintNodeStatus status, BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return switch (status) {
-      AgentBlueprintNodeStatus.configured => colors.primary,
-      AgentBlueprintNodeStatus.needsConfiguration => colors.error,
-      AgentBlueprintNodeStatus.optional => colors.onSurfaceVariant,
-    };
-  }
 
   Widget _buildWorkspaceHeader(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
@@ -563,7 +557,13 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
             borderRadius: BorderRadius.circular(16),
             child: Stack(
               children: [
-              const Positioned.fill(child: CustomPaint(painter: _BlueprintGridPainter())),
+              Positioned.fill(
+                child: CustomPaint(
+                  painter: _BlueprintGridPainter(
+                    color: colors.outlineVariant.withValues(alpha: .28),
+                  ),
+                ),
+              ),
               for (final zone in AgentBlueprintZone.values) _zone(zone, context),
               for (final node in _nodes) _node(node, context),
               if (_nodes.isEmpty)
@@ -840,6 +840,11 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
   Widget _node(AgentBlueprintNode node, BuildContext context) {
     final position = _positions[node.id] ?? const Offset(365, 32);
     final selected = node.id == _selectedId;
+    final focused = node.id == _focusedNodeId;
+    final colors = Theme.of(context).colorScheme;
+    final accent = AgentBlueprintNodeStyle.accentFor(node.kind, colors);
+    final family = AgentBlueprintNodeStyle.familyLabel(node.kind);
+    final statusColor = AgentBlueprintNodeStyle.statusColor(node.status, colors);
     return Positioned(
       left: position.dx,
       top: position.dy,
@@ -850,13 +855,15 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
         focusable: true,
         selected: selected,
         label:
-            '${node.title}. ${node.description}. ${node.statusLabel}. Use arrow keys to move; hold Shift to move farther. Layout only.',
+            '$family capability. ${node.title}. ${node.description}. ${node.statusLabel}. Use arrow keys to move; hold Shift to move farther. Layout only.',
         child: Focus(
-          skipTraversal: true,
+          skipTraversal: false,
           onFocusChange: (hasFocus) {
-            if (hasFocus && mounted && _selectedId != node.id) {
-              setState(() => _selectedId = node.id);
-            }
+            if (!mounted) return;
+            setState(() {
+              _focusedNodeId = hasFocus ? node.id : (_focusedNodeId == node.id ? null : _focusedNodeId);
+              if (hasFocus) _selectedId = node.id;
+            });
           },
           onKeyEvent: (focusNode, event) =>
               _handleNodeKeyEvent(node, focusNode, event),
@@ -887,20 +894,47 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
                   margin: EdgeInsets.zero,
                   elevation: selected ? 4 : 1,
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(
+                      AgentBlueprintNodeStyle.cornerRadius(node.kind),
+                    ),
                     side: BorderSide(
-                      color: selected
-                          ? Theme.of(context).colorScheme.primary
-                          : Theme.of(context).dividerColor,
-                      width: selected ? 2 : 1,
+                      color: focused
+                          ? colors.primary
+                          : selected ? colors.primary : colors.outlineVariant,
+                      width: focused ? 3 : selected ? 2 : 1,
                     ),
                   ),
                   child: Padding(
-                    padding: const EdgeInsets.all(10),
+                    padding: const EdgeInsets.all(8),
                     child: Row(
                       children: [
-                        Icon(_iconFor(node.kind), size: 20),
-                        const SizedBox(width: 8),
+                        Container(
+                          width: 3,
+                          height: _nodeSize.height - 20,
+                          decoration: BoxDecoration(
+                            color: accent,
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                        ),
+                        const SizedBox(width: 7),
+                        Tooltip(
+                          message: '$family capability',
+                          child: Container(
+                            width: 30,
+                            height: 30,
+                            decoration: BoxDecoration(
+                              color: accent.withValues(alpha: .12),
+                              borderRadius: BorderRadius.circular(9),
+                            ),
+                            alignment: Alignment.center,
+                            child: Icon(
+                              AgentBlueprintNodeStyle.iconFor(node.kind),
+                              size: 18,
+                              color: accent,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 7),
                         Expanded(
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
@@ -920,16 +954,30 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
                                 style: Theme.of(context).textTheme.bodySmall,
                               ),
                               const SizedBox(height: 2),
-                              Text(
-                                node.statusLabel,
-                                maxLines: 1,
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .labelSmall
-                                    ?.copyWith(
-                                      color: _statusColor(node.status, context),
-                                      fontWeight: FontWeight.w600,
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    AgentBlueprintNodeStyle.statusIcon(node.status),
+                                    size: 12,
+                                    color: statusColor,
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Flexible(
+                                    child: Text(
+                                      node.statusLabel,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .labelSmall
+                                          ?.copyWith(
+                                            color: statusColor,
+                                            fontWeight: FontWeight.w600,
+                                          ),
                                     ),
+                                  ),
+                                ],
                               ),
                             ],
                           ),
@@ -975,23 +1023,18 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
     );
   }
 
-  IconData _iconFor(AgentBlueprintNodeKind kind) => switch (kind) {
-        AgentBlueprintNodeKind.agent => Icons.hub_outlined,
-        AgentBlueprintNodeKind.model => Icons.psychology_outlined,
-        AgentBlueprintNodeKind.tool => Icons.extension_outlined,
-        AgentBlueprintNodeKind.skill => Icons.auto_awesome_outlined,
-        AgentBlueprintNodeKind.runtime => Icons.tune_rounded,
-        AgentBlueprintNodeKind.guardrails => Icons.shield_outlined,
-      };
+
 }
 
 class _BlueprintGridPainter extends CustomPainter {
-  const _BlueprintGridPainter();
+  const _BlueprintGridPainter({required this.color});
+
+  final Color color;
 
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..color = const Color(0x18000000)
+      ..color = color
       ..strokeWidth = 1;
     const step = 24.0;
     for (var x = step; x < size.width; x += step) {
@@ -1002,5 +1045,6 @@ class _BlueprintGridPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  bool shouldRepaint(covariant _BlueprintGridPainter oldDelegate) =>
+      color != oldDelegate.color;
 }
