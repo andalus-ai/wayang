@@ -277,6 +277,48 @@ echo "  OK: spans for the requests (including 401 and 429), none for probes, rou
 kill -TERM "$RPID" 2>/dev/null; for _ in $(seq 1 40); do kill -0 "$RPID" 2>/dev/null || break; sleep 1; done
 kill -0 "$RPID" 2>/dev/null && fail "SIGTERM did not stop the release after the limits and traces check"
 RPID=""; kill "$OPID" 2>/dev/null; OPID=""; EXTRA_ENV=""
+# ---- SIGTERM with a request in flight (docs/RUNBOOK-STANDALONE.md, "stop"): the request finishes and is answered, new work is refused with 503 and
+# Retry-After, /readyz says draining, /healthz stays up, and the release logs "drained" (not "drain-timeout") and exits.
+echo "== SIGTERM with a request in flight"
+start_release || fail "the release did not start for the in-flight check"
+ready 90 || fail "not ready for the in-flight check"
+DR0=$(grep -cE '"msg": ?"drained"' "$WORK/release.log" 2>/dev/null); DT0=$(grep -cE '"msg": ?"drain-timeout"' "$WORK/release.log" 2>/dev/null)
+python3 -c 'print("{}" + " " * 3000)' > "$WORK/slow-body.json"   # valid JSON ({} and white space), sent slowly: about 6 s in flight
+curl -s -o "$WORK/inflight.body" -w '%{http_code}' --limit-rate 500 "${AUTH[@]}" -H 'Expect:' -X POST "http://127.0.0.1:$RPORT/v1/processes/report/runs" \
+  -H 'content-type: application/json' --data-binary @"$WORK/slow-body.json" >"$WORK/inflight.code" 2>"$WORK/inflight.err" &
+CPID=$!
+INF=0
+for _ in $(seq 1 80); do
+  INF=$(curl -s "${AUTH[@]}" "http://127.0.0.1:$RPORT/metrics" | awk '/^wayang_http_in_flight_requests/ {print int($2)}')   # the /metrics request counts itself
+  [ "${INF:-0}" -ge 2 ] && break; sleep 0.1
+done
+[ "${INF:-0}" -ge 2 ] || fail "the slow request never showed up as in flight (wayang_http_in_flight_requests=${INF:-none})"
+echo "  OBSERVED: wayang_http_in_flight_requests=$INF (the slow upload and this probe); sending SIGTERM"
+kill -TERM "$RPID" 2>/dev/null
+SEEN=""
+for _ in $(seq 1 50); do
+  rc=$(curl -s -o "$WORK/ready.body" -w '%{http_code}' "http://127.0.0.1:$RPORT/readyz")
+  if [ "$rc" = 503 ] && grep -q '"draining": *true' "$WORK/ready.body"; then SEEN=1; break; fi
+  sleep 0.1
+done
+[ -n "$SEEN" ] || fail "after SIGTERM /readyz never answered 503 with draining=true (last: HTTP ${rc:-none} $(head -c 200 "$WORK/ready.body" 2>/dev/null))"
+echo "  OK: /readyz answers 503 draining=true while the request is in flight"
+[ "$(code "http://127.0.0.1:$RPORT/healthz")" = 200 ] || fail "/healthz must stay 200 while draining"
+nc=$(curl -s -o /dev/null -D "$WORK/drain.hdr" -w '%{http_code}' "${AUTH[@]}" -X POST "http://127.0.0.1:$RPORT/v1/processes/report/runs" -H 'content-type: application/json' -d '{}')
+[ "$nc" = 503 ] || fail "new work while draining answered HTTP $nc (expected 503)"
+grep -qiE '^retry-after: *[1-9]' "$WORK/drain.hdr" || fail "the 503 while draining has no Retry-After"
+echo "  OK: /healthz stays 200; a new run is refused with 503 and Retry-After"
+wait "$CPID"; IC=$(cat "$WORK/inflight.code" 2>/dev/null)
+case "$IC" in 2*) ;; *) fail "the request in flight at SIGTERM was answered HTTP ${IC:-none} (expected 2xx): $(head -c 300 "$WORK/inflight.body" 2>/dev/null) $(head -c 200 "$WORK/inflight.err" 2>/dev/null)";; esac
+[ -n "$(jget id <"$WORK/inflight.body")$(jget runId <"$WORK/inflight.body")" ] || fail "the answer to the request in flight has no run id: $(head -c 300 "$WORK/inflight.body")"
+echo "  OK: the request that was in flight finished and started a run (HTTP $IC)"
+for _ in $(seq 1 40); do kill -0 "$RPID" 2>/dev/null || break; sleep 1; done
+kill -0 "$RPID" 2>/dev/null && fail "the release did not exit after SIGTERM with a request in flight"
+RPID=""
+DR1=$(grep -cE '"msg": ?"drained"' "$WORK/release.log" 2>/dev/null); DT1=$(grep -cE '"msg": ?"drain-timeout"' "$WORK/release.log" 2>/dev/null)
+[ "${DT1:-0}" -eq "${DT0:-0}" ] || fail "the release logged drain-timeout: it did not wait for the request in flight"
+[ "${DR1:-0}" -gt "${DR0:-0}" ] || fail "the release exited without logging that it drained"
+echo "  OK: drained (no drain-timeout) and exited"
 # ---- operations: the backup and restore of docs/RUNBOOK-STANDALONE.md. Stop with SIGTERM, archive the data directory (it holds the state directory),
 # restore it, start: a run that was waiting must come back with the same ticket and finish. A start on an empty directory is the control: it must know nothing.
 echo "== backup: a waiting run survives stop, archive, wipe, restore, start"
