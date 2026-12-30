@@ -11,6 +11,7 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 import tech.kayys.wayang.api.Principal;
+import tech.kayys.wayang.api.integration.kafka.PrincipalTenantContext;
 import tech.kayys.wayang.api.Role;
 import tech.kayys.wayang.api.secret.InMemorySecretStore;
 import tech.kayys.wayang.api.secret.SecretCipher;
@@ -26,7 +27,7 @@ class KafkaCredentialResolverProducerTest {
         var resolver = KafkaCredentialResolverProducer.create(Optional.empty());
 
         assertTrue(resolver.resolve(
-                new PrincipalTenantContextForTest("tenant-a"),
+                new PrincipalTenantContext(new Principal("tenant-a", "caller", Set.of())),
                 new KafkaCredentialReference("wayang-secrets", "kafka.orders"),
                 KafkaAuthentication.SASL_PLAIN).toCompletableFuture().join().isEmpty());
     }
@@ -52,9 +53,5 @@ class KafkaCredentialResolverProducerTest {
         } finally {
             material.close();
         }
-    }
-
-    private record PrincipalTenantContextForTest(String tenantId)
-            implements tech.kayys.wayang.integration.spi.runtime.AuthenticatedTenantContext {
     }
 }
