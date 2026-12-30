@@ -1,6 +1,6 @@
 # ADR: Durable Integration Deployment Registry
 
-- **Status:** Accepted; API-core contract and in-memory reference implementation authored; JDBC durability and service wiring remain incomplete
+- **Status:** Accepted; API-core contract and in-memory reference implementation are merged; JDBC adapter and schema are implemented in the current PR; authenticated service wiring and reconciliation remain incomplete
 - **Date:** 2026-12-30
 - **Decision owners:** Wayang Integration / Runtime maintainers
 
@@ -48,7 +48,7 @@ For the current in-process Camel provider, a process restart means the old runti
 ## Implementation sequence
 
 1. [x] Add the API-core store contract, immutable record/state types, and in-memory reference implementation with contract tests. The in-memory implementation is single-process only and is not a production persistence adapter.
-2. Add a JDBC implementation and idempotent schema bootstrap in `wayang-store-jdbc`; test uniqueness, transaction rollback, tenant isolation, optimistic concurrency, and same/different digest replay.
+2. [ ] Add a JDBC implementation and idempotent schema bootstrap in `wayang-store-jdbc`; test uniqueness, transaction rollback, tenant isolation, optimistic concurrency, and same/different digest replay. The current implementation adds the PostgreSQL table, schema bootstrap registration, transaction-backed reservation/transitions, and environment-gated PostgreSQL integration tests; execution against a live database remains environment-dependent.
 3. Integrate reservation/completion/failure transitions into the authenticated deployment service and REST endpoint.
 4. Add startup/runtime reconciliation for stale `DEPLOYING` / `ACTIVE` records, distinguishing in-process Camel from remote providers.
 5. Only then add tenant-scoped list/status/undeploy APIs and HTTP-level authorization tests.
