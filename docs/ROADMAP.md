@@ -1533,6 +1533,7 @@ This is in-process lifecycle hardening only. It does not add durable deployment 
 - Preserve shared-draft ownership, duplicate handling, unknown-field retention, and honest distinction between configured references and installed/connected/authorized/runtime-ready capabilities.
 - Keyboard-first canvas editing (PR #1682) and the composition contract (PR #1683) are merged. Their merge status does not imply that Flutter tests or analyzer checks were executed in this environment.
 - **Merged foundation:** keyboard-first editing, catalog drag/drop and adaptive collision-aware layout with position preservation across add/remove mutations.
+- PR #1721 is merged, but its CI run was not green: the Studio Flutter test job and Java/Andalus build jobs failed; Studio analysis passed. Keep this verification gap visible until those failures are triaged.
 - **Current implementation gate:** theme-aware capability-family visual grammar, textual/icon status and keyboard focus accessibility.
 - **Following gate:** runtime-backed relationship discovery only where supported; no semantic edges without canonical schema and runtime contracts.
 ### WPF-004H3F7 — digest-verified native FFM library staging — 2026-12-30
