@@ -27,14 +27,25 @@ public final class JdbcSchema {
             "/wayang/schema-platform-audit.sql",
             "/wayang/schema-release-archive-governance.sql",
             "/wayang/schema-release-archive-owner-lifecycle.sql",
-            "/wayang/schema-project-oauth-reference.sql");
+            "/wayang/schema-project-oauth-reference.sql",
+            "/wayang/schema-agent-approval-receipts.sql",
+            "/wayang/schema-integration-deployments.sql");
 
     private JdbcSchema() {
     }
 
     public static void apply(DataSource ds) {
+        applyScripts(ds, SCRIPTS);
+    }
+
+    /** Applies only the durable Integration IR deployment ledger schema. */
+    public static void applyIntegrationDeploymentSchema(DataSource ds) {
+        applyScripts(ds, List.of("/wayang/schema-integration-deployments.sql"));
+    }
+
+    private static void applyScripts(DataSource ds, List<String> scripts) {
         try (Connection c = ds.getConnection(); Statement st = c.createStatement()) {
-            for (String script : SCRIPTS) {
+            for (String script : scripts) {
                 String ddl;
                 try (InputStream in = JdbcSchema.class.getResourceAsStream(script)) {
                     if (in == null) throw new IllegalStateException("Missing resource " + script);

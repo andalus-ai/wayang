@@ -126,6 +126,8 @@ Kafka connector direction (staged; not yet implemented in the Camel adapter): th
 - [x] Define and version canonical Integration IR, schema v1, canonical JSON, and route validation.
 - [x] Add the typed Kafka endpoint declaration in Integration IR schema v4, with bounded producer/consumer settings and no workflow-supplied broker or credential fields; preserve schema v1-v3 serialization.
 - [x] Define the engine-neutral Kafka cluster-policy SPI contract: authenticated tenant context, exact topic/operation request, bounded resolved policy, and fail-closed denial semantics. Provider wiring and secret resolution remain open.
+- [x] Define the tenant-scoped Kafka SASL credential resolver and short-lived closeable credential-material contract with defensive copies and owned-buffer zeroization. Trusted provider wiring, authenticated service integration, and end-to-end secret lifecycle verification remain open.
+- [x] Add an immutable, administrator-wired Kafka credential-provider registry: workflow references can select only pre-registered provider IDs; unknown providers deny, duplicates fail startup, and provider errors propagate. Concrete secret backend adapters and authenticated service wiring remain open.
 - [ ] Complete and production-harden the initial Camel Core runtime adapter/compiler (narrow direct/send slice authored; Maven/CI verification pending).
 - [ ] Verify Camel Quarkus compatibility with Quarkus 4.0.2 before adding a Quarkus adapter.
 - [ ] Add the policy-gated Camel Kafka endpoint contract and runtime adapter; retain the existing `wayang-endpoints-kafka` extension and require parity/security tests before enabling it.
@@ -688,9 +690,9 @@ See [Release Archive Deletion Policy](architecture/RELEASE-ARCHIVE-DELETION-POLI
 
 The `standalone` profile embeds Gamelan in the release JVM ([deployment modes](architecture/DEPLOYMENT-MODES.md)). This is a status snapshot, not a new commitment.
 
-**Proven by the `gamelan-release-e2e` path (Quarkus 4 / Java 25):** a single process executes a BPMN user-task workflow, survives forced process termination and resumes to completion after restart; redispatch/native wait behaviour and native wait timeout failure are exercised with JDBC and file wait stores; SIGTERM drain, API-key protection (401 for `/v1/*` and `/metrics`), OpenAPI route description, Prometheus text metrics and request JSON logging are checked, including that the API key is absent from logs, metrics and the API document.
+**Proven by the `gamelan-release-e2e` path (Quarkus 4 / Java 25):** a single process executes a BPMN user-task workflow, survives forced process termination and resumes to completion after restart; redispatch/native wait behaviour and native wait timeout failure are exercised with JDBC and file wait stores; SIGTERM drain, API-key protection (401 for `/v1/*` and `/metrics`), OpenAPI route description, Prometheus text metrics and request JSON logging are checked, including that the API key is absent from logs, metrics and the API document. Since 2026-12-30 it also covers rate limiting (a burst over `WAYANG_RATE_LIMIT_PER_MINUTE` gets `429` with a positive `Retry-After`; unauthorised requests do not use up the budget) and OTLP trace export to a fake collector (spans for requests including the 401 and 429 ones, none for `/healthz`, `/readyz` or `/metrics`, route templates instead of ids, no API key in the data, `OTEL_SERVICE_NAME` and `OTEL_EXPORTER_OTLP_HEADERS` honoured), in both wait modes ([#1659](https://github.com/andalus-ai/wayang/pull/1659), runs 52698147165 and 52698173304; the only red step of those runs is the known-failing remote release step). The restore-window answer is checked as `200`, or `409` with `Retry-After`.
 
-**Not covered:** OTLP trace export, rate limiting, in-flight request behaviour during SIGTERM, and a deterministic assertion of the restore-window 409. The 200/409-with-`Retry-After` restore-window assertion currently exists only on the unmerged `e2e-restore-window` branch; it is not counted as merged/mainline proof.
+**Not covered:** in-flight request behaviour during SIGTERM; a deterministic assertion of the restore-window `409` (the e2e accepts `200` or `409` because the node is often back before the first attempt, so the `409` itself is not forced); trace export against a real collector (only a fake OTLP/HTTP collector is used).
 
 **Open items, in order:**
 
@@ -1487,18 +1489,22 @@ This is in-process lifecycle hardening only. It does not add durable deployment 
 **Limits:** deploy-only; no durable registry, tenant-scoped status/undeploy, cross-replica coordination, restart recovery, or public invocation endpoint. The Camel runtime remains in-process and volatile. Do not describe this endpoint as production-grade durable deployment until a persistent tenant-scoped ownership registry and its concurrency/recovery tests exist. Maven and GitHub Actions have not been run; no pass is claimed.
 
 
-### Integration deployment persistence — API-core store contract — 2026-12-30
+### Integration deployment persistence — API-core contract and JDBC adapter — 2026-12-30
 
-**Status: API-core contract, immutable record/state model, in-memory reference implementation, and focused tests authored; Maven execution and CI verification pending.** See [ADR-DURABLE-INTEGRATION-DEPLOYMENT-REGISTRY.md](decisions/ADR-DURABLE-INTEGRATION-DEPLOYMENT-REGISTRY.md).
+**Status: API-core contract and PostgreSQL JDBC adapter/schema are on main; authenticated REST service wiring and durable runtime outcome transitions are implemented in the current PR. Maven/CI and live PostgreSQL verification for this increment are pending. Startup reconciliation remains open.** See [ADR-DURABLE-INTEGRATION-DEPLOYMENT-REGISTRY.md](decisions/ADR-DURABLE-INTEGRATION-DEPLOYMENT-REGISTRY.md).
 
-- Added `IntegrationDeploymentStore` with atomic reservation, tenant-scoped identity/deployment lookup, and optimistic revision transitions.
-- Added immutable `IntegrationDeploymentRecord` and explicit lifecycle states: `RESERVED`, `DEPLOYING`, `ACTIVE`, `FAILED`, `UNKNOWN`, `STOPPING`, and `STOPPED`. The record verifies that the supplied SHA-256 digest matches the retained canonical definition.
-- Added an in-memory reference implementation with synchronized identity reservation and transition operations. Same tenant/integration/version plus the same digest is an idempotent replay; different content conflicts. Tenant-scoped deployment IDs are unique.
-- Added focused tests for tenant isolation, digest replay/conflict, duplicate deployment IDs, optimistic revisions, invalid transitions, failure/retry semantics, digest verification, and concurrent reservation.
-- The contract stays in API Core and adds no JDBC, Quarkus, Camel, or runtime-SPI dependency. No existing modules or paths were removed or renamed.
-- The in-memory implementation is only a single-process reference/test implementation; it does not provide restart durability or multi-replica coordination.
+- The merged API-core `IntegrationDeploymentStore` contract provides atomic reservation, tenant-scoped identity/deployment lookup, and optimistic revision transitions.
+- The immutable `IntegrationDeploymentRecord` verifies the supplied SHA-256 digest against the retained canonical definition. Lifecycle states are `RESERVED`, `DEPLOYING`, `ACTIVE`, `FAILED`, `UNKNOWN`, `STOPPING`, and `STOPPED`.
+- The merged in-memory reference implementation supports deterministic single-process tests only; it is not durable and does not coordinate replicas.
+- The current JDBC increment adds `JdbcIntegrationDeploymentStore` in the existing `wayang-store-jdbc` module, with database uniqueness for tenant/integration/version and tenant/deployment ID, transaction-backed reservation, tenant-scoped reads, and optimistic lifecycle updates.
+- Added idempotent schema bootstrap registration and PostgreSQL integration tests for digest replay/conflict, tenant isolation, duplicate deployment IDs, concurrent reservation, lifecycle transitions, stale revisions, and failure/retry context.
+- The REST deployment service now reserves the tenant-scoped identity before resolving/invoking the runtime, persists runtime IDs and lifecycle outcomes, returns the persisted receipt for duplicate ACTIVE submissions, and records ambiguous runtime failures as UNKNOWN. Non-ACTIVE existing records fail closed rather than causing a blind second runtime invocation.
+- The JDBC store and in-memory reference store allow a revisioned DEPLOYING-to-DEPLOYING checkpoint so asynchronous providers can persist their runtime ID without being falsely marked ACTIVE.
+- The REST module provides the JDBC store and initializes only the Integration deployment ledger schema when the store bean is created.
+- No JDBC, Quarkus, Camel, or SQL dependencies were added to API Core. Existing generic deployment lifecycle modules and existing source paths remain intact.
+- PostgreSQL tests are gated by `WAYANG_TEST_JDBC_URL`; no live-database pass is claimed unless that environment is configured and the test actually executes.
 
-**Next implementation sequence:** API-core store contract and in-memory contract tests; JDBC adapter/schema and concurrency tests; authenticated REST integration; startup reconciliation; only then tenant-scoped status/undeploy/list APIs. No new runtime guarantees are claimed by this design-only increment.
+**Next implementation sequence:** validate CI and PostgreSQL behavior; add startup/runtime reconciliation for stale RESERVED/DEPLOYING/ACTIVE/UNKNOWN records with provider-specific rules; add tenant-scoped status and undeploy operations only after reconciliation semantics and authorization tests are complete. No restart durability or cross-replica runtime guarantees are claimed until reconciliation is implemented and verified.
 
 
 
@@ -1514,3 +1520,53 @@ This is in-process lifecycle hardening only. It does not add durable deployment 
 - Core remains `0.1.0-SNAPSHOT` with Java 17 baseline; Wayang main targets Java 25 / Quarkus 4.0.2. Core worker-process dependency pins also differ from parent Jackson/NetworkNT properties and require convergence review.
 - **Next gates:** preserve/add lossless-or-diagnostic adapter tests; characterize manifest v1/v2 parity; reconcile dependency versions; publish an immutable Core release only after explicit version selection; build Wayang from a clean cache with authenticated package resolution; run full CI on the exact consumer head.
 - Console management contract extraction remains blocked on a separate source-backed Console audit and golden wire fixtures. Do not migrate protobuf/DTOs or remove local implementations before mixed-version interoperability is proven.
+
+
+### Agent Builder — Agent Blueprint composition — 2026-12-30
+
+**Status: keyboard-first spatial editing and the composition contract are merged; catalog drag-to-canvas is the current implementation increment.** See [Agent Blueprint Composition Contract](../UI/design-system/docs/agent-blueprint-composition-contract.md).
+
+- Existing Agent Blueprint blocks project supported fields from the canonical agent definition. Existing block movement is presentation-only. This increment adds pointer drag for catalog tools and published skills while retaining explicit Add buttons and their keyboard/screen-reader path.
+- Accepted drops delegate to the same existing `onAddTool` / `onAddSkill` callbacks as the Add buttons; the canvas does not write the canonical document directly.
+- Zones remain organizational presentation areas. Do not interpret zone membership, proximity, or layout as execution order.
+- Do not introduce semantic edges or canvas-only relationship fields until a canonical schema, runtime interpretation, validation contract and round-trip tests exist.
+- Preserve shared-draft ownership, duplicate handling, unknown-field retention, and honest distinction between configured references and installed/connected/authorized/runtime-ready capabilities.
+- Keyboard-first canvas editing (PR #1682) and the composition contract (PR #1683) are merged. Their merge status does not imply that Flutter tests or analyzer checks were executed in this environment.
+- **Current implementation gate:** catalog drag/drop for connector tools and published skills, reusing the existing add callbacks.
+- **Following gates:** adaptive collision-aware placement; visual grammar/accessibility polish; runtime-backed relationship discovery only where supported.
+### WPF-004H3F7 — digest-verified native FFM library staging — 2026-12-30
+
+**Status: source implementation and focused rejection tests authored; Maven/native execution and CI verification pending. Prototype only.** See [Linux cgroup mount-ID and FFM decision](decisions/ADR-GENERATOR-LINUX-FD-MOUNT-ID.md).
+
+- Changed the experimental `CgroupInspectionSession.open` contract to require a separately supplied SHA-256 digest for the native library.
+- Rejects symlinked/non-regular sources, group/world-writable source files, malformed digests and oversized artifacts. Opens the source with no-follow semantics, hashes while copying, and checks source metadata before and after staging.
+- Stages bytes in a private owner-only directory, verifies the staged bytes against the expected digest, and loads only that staged copy to avoid a hash-then-load path replacement race. The staged library remains present for the JVM lifetime while global FFM lookup handles may be live.
+- Added focused tests for digest mismatch, symlink rejection and group-writable source rejection; existing FFM session tests now provide the expected digest explicitly.
+- The digest must originate from an independent trusted release/operator configuration. This proves byte equality to that digest, not publisher identity.
+
+**Still open:** signed release metadata and provenance verification, SBOM validation, reproducible pinned native builds, architecture/libc compatibility checks, native artifact publication and distribution, and Linux x86_64/aarch64 adversarial CI. The loader remains experimental; provider execution remains disabled. Maven, native compilation and GitHub Actions have not been run for this increment; no passing result is claimed.
+### Egress address classification — RFC 9637 IPv6 documentation prefix — 2026-12-30
+
+**Status: focused code/test/doc change authored; Maven and CI verification pending.**
+
+- Added explicit rejection for `3fff::/20`, the IPv6 documentation prefix registered by RFC 9637 and marked not globally reachable by IANA.
+- Added regression cases at `3fff::/20` and its upper boundary, plus a positive boundary assertion for `3fff:1000::1` immediately outside the reserved `/20`.
+- Kept the existing IPv4/IPv6 classifier, egress policy contract, and socket-pinning behavior otherwise unchanged. No connector is enabled and no network policy is relaxed.
+- The classifier remains a conservative application-layer filter, not a replacement for firewall/cloud egress controls. Review the IANA special-purpose registries as part of future address-classifier changes.
+
+
+### Governed egress — DNS rebinding and in-flight expiry tests — 2026-12-30
+
+**Status: adversarial transport regression tests and ADR/roadmap updates authored; Maven/CI verification pending.**
+
+- Added a resolver-to-transport regression test where the DNS test double would return a public address first and loopback on a subsequent lookup. The transport must use only the validated numeric socket target and the resolver invocation count must remain one.
+- Added an in-flight expiry test that advances a controllable clock during socket connect; the connector must reject the expired plan and close the socket before returning a connection.
+- Kept the tests hermetic with recording sockets. No external network calls, live DNS, production egress changes, or Camel HTTP enablement.
+- Existing resolver, transport, TLS, and HTTP codec tests remain in place; no existing tests were removed.
+### Core adapter test compilation repair — 2026-12-30
+
+**Status: malformed JSON-escaping test fixture corrected; CI verification pending.**
+
+- Corrected the Java string literals in `WayangCoreMetadataMapperTest.canonicalJsonSortsMapKeysAndEscapesStrings` so the test supplies a value containing a line feed, quote, and trailing backslash and compares the expected canonical JSON representation.
+- No production mapper behavior, public API, or existing tests were removed or changed beyond correcting the invalid fixture syntax.
+- This fixes the test-compilation failure observed in the `wayang-core-adapter` CI job on main; the full CI matrix must still complete before considering the baseline green.

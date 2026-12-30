@@ -8,6 +8,7 @@ import java.util.Optional;
 import javax.sql.DataSource;
 
 import jakarta.enterprise.context.ApplicationScoped;
+import io.quarkus.arc.DefaultBean;
 import jakarta.enterprise.inject.Instance;
 import jakarta.enterprise.inject.Produces;
 import jakarta.inject.Inject;
@@ -27,6 +28,7 @@ import tech.kayys.wayang.api.run.RunEngine;
 import tech.kayys.wayang.api.WayangApi;
 import tech.kayys.wayang.api.AgentToolBindingPublicationCheck;
 import tech.kayys.wayang.agent.AgentToolInvocationAuthorizer;
+import tech.kayys.wayang.agent.AgentToolApprovalReceiptStore;
 import tech.kayys.wayang.runtime.AgentToolBindingValidator;
 import tech.kayys.wayang.runtime.Extensions;
 import tech.kayys.wayang.runtime.Profile;
@@ -36,6 +38,7 @@ import tech.kayys.wayang.store.jdbc.JdbcDefinitionStore;
 import tech.kayys.wayang.store.jdbc.JdbcProjectStore;
 import tech.kayys.wayang.store.jdbc.JdbcSchema;
 import tech.kayys.wayang.store.jdbc.JdbcWaitRegistry;
+import tech.kayys.wayang.store.jdbc.JdbcAgentToolApprovalReceiptStore;
 
 /**
  * Wiring, selected by configuration:
@@ -98,6 +101,25 @@ public class WayangBeans {
     @ApplicationScoped
     EventBus bus() {
         return new EventBus();
+    }
+
+    /** One-time approval receipts follow the configured persistence profile. */
+    @Produces
+    @ApplicationScoped
+    AgentToolApprovalReceiptStore approvalReceiptStore() {
+        return switch (storeKind) {
+            case "memory" -> new AgentToolApprovalReceiptStore.InMemory();
+            case "jdbc" -> new JdbcAgentToolApprovalReceiptStore(jdbc());
+            default -> throw new IllegalStateException("wayang.store must be memory or jdbc, not '" + storeKind + "'");
+        };
+    }
+
+    /** Default verifier; deployments may replace it with a host-owned implementation. */
+    @Produces
+    @ApplicationScoped
+    @DefaultBean
+    AgentToolApprovalEvidenceVerifier approvalEvidenceVerifier(AgentToolApprovalReceiptStore receipts, Clock clock) {
+        return new StoreBackedAgentToolApprovalEvidenceVerifier(receipts, clock);
     }
 
     @Produces
