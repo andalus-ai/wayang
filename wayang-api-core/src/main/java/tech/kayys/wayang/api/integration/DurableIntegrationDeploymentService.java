@@ -51,7 +51,7 @@ public final class DurableIntegrationDeploymentService {
 
         Instant now = clock.instant();
         IntegrationDeploymentRecord proposed = new IntegrationDeploymentRecord(
-                UUID.randomUUID().toString(), artifact.tenantId(), artifact.integrationId(),
+                UUID.randomUUID().toString(), principal.tenantId(), artifact.integrationId(),
                 artifact.version(), artifact.schemaVersion(), artifact.definitionDigest(),
                 artifact.canonicalDefinitionJson(), runtimeProviderId, null,
                 IntegrationDeploymentState.RESERVED, 1, now, now, null);
