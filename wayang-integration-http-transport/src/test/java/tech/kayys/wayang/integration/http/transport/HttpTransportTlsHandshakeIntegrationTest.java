@@ -6,7 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 import java.net.InetAddress;
-import java.net.SocketFactory;
+import javax.net.SocketFactory;
 import java.security.KeyStore;
 import java.security.cert.CertificateFactory;
 import java.security.cert.X509Certificate;
@@ -59,8 +59,8 @@ class HttpTransportTlsHandshakeIntegrationTest {
 
     @Test
     void rejectsCertificateWhenApprovedHostnameDoesNotMatchSan() throws Exception {
-        try (SSLServerSocket server = server(serverContext());
-             ExecutorService executor = Executors.newSingleThreadExecutor()) {
+        try (ExecutorService executor = Executors.newSingleThreadExecutor();
+             SSLServerSocket server = server(serverContext())) {
             Future<List<String>> serverHandshake = acceptAndHandshake(server, executor);
             PinnedSocketConnector connector = connector(trustedClientContext());
 
@@ -73,8 +73,8 @@ class HttpTransportTlsHandshakeIntegrationTest {
 
     @Test
     void rejectsSelfSignedCertificateWhenItIsNotInClientTrustStore() throws Exception {
-        try (SSLServerSocket server = server(serverContext());
-             ExecutorService executor = Executors.newSingleThreadExecutor()) {
+        try (ExecutorService executor = Executors.newSingleThreadExecutor();
+             SSLServerSocket server = server(serverContext())) {
             Future<List<String>> serverHandshake = acceptAndHandshake(server, executor);
             PinnedSocketConnector connector = connector(SSLContext.getDefault());
 

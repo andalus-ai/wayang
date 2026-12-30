@@ -77,6 +77,18 @@ class PolicyEnforcingDestinationResolverTest {
     }
 
     @Test
+    void rejectsRfc9637Ipv6DocumentationPrefixAndHonorsItsPrefixBoundary() {
+        for (String address : List.of("3fff::1", "3fff:0fff::1")) {
+            var resolver = resolver(policy(), List.of(ip(address)), NOW.plusSeconds(20));
+            assertThrows(CompletionException.class,
+                    () -> resolver.resolve(request()).toCompletableFuture().join(),
+                    "must reject RFC 9637 documentation address " + address);
+        }
+        assertTrue(PolicyEnforcingDestinationResolver.isPublicUnicast(ip("3fff:1000::1")),
+                "the first address outside 3fff::/20 must not be rejected by an over-broad prefix check");
+    }
+
+    @Test
     void rejectsMixedPublicAndPrivateAnswerSet() {
         var resolver = resolver(policy(), List.of(ip("8.8.8.8"), ip("127.0.0.1")), NOW.plusSeconds(20));
         assertThrows(CompletionException.class, () -> resolver.resolve(request()).toCompletableFuture().join());
