@@ -387,7 +387,17 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
         PopupMenuButton<String>(
           tooltip: 'Canvas options',
           onSelected: (value) {
-            if (value == 'reset-layout') {
+            if (value == 'overview') {
+              _fitOverview();
+            } else if (value.startsWith('zone:')) {
+              final zoneName = value.substring('zone:'.length);
+              for (final zone in AgentBlueprintZone.values) {
+                if (zone.name == zoneName) {
+                  _focusZone(zone);
+                  break;
+                }
+              }
+            } else if (value == 'reset-layout') {
               _recordLayoutUndo();
               setState(() {
                 _positions.clear();
@@ -418,6 +428,26 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
                 trailing: Text('Ctrl/⌘ ⇧ Z'),
               ),
             ),
+            const PopupMenuDivider(),
+            const PopupMenuItem(
+              value: 'overview',
+              child: ListTile(
+                dense: true,
+                leading: Icon(Icons.fit_screen),
+                title: Text('Fit entire blueprint'),
+              ),
+            ),
+            for (final zone in AgentBlueprintZone.values)
+              if (_zoneCount(zone) > 0)
+                PopupMenuItem(
+                  value: 'zone:${zone.name}',
+                  child: ListTile(
+                    dense: true,
+                    leading: Icon(_zoneIcon(zone)),
+                    title: Text(zone.label),
+                    trailing: Text('${_zoneCount(zone)}'),
+                  ),
+                ),
             const PopupMenuDivider(),
             PopupMenuItem(
               value: 'reset-layout',
@@ -611,20 +641,83 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
     }
   }
 
-  Widget _zone(AgentBlueprintZone zone, BuildContext context) {
+  int _zoneCount(AgentBlueprintZone zone) =>
+      _nodes.where((node) => node.zone == zone).length;
+
+  IconData _zoneIcon(AgentBlueprintZone zone) => switch (zone) {
+        AgentBlueprintZone.identity => Icons.badge_outlined,
+        AgentBlueprintZone.reasoning => Icons.psychology_outlined,
+        AgentBlueprintZone.knowledge => Icons.menu_book_outlined,
+        AgentBlueprintZone.actions => Icons.bolt_outlined,
+        AgentBlueprintZone.skills => Icons.extension_outlined,
+        AgentBlueprintZone.trust => Icons.shield_outlined,
+      };
+
+  Rect _zoneBounds(AgentBlueprintZone zone) {
     final toolCount = _nodes.where((node) => node.kind == AgentBlueprintNodeKind.tool).length;
     final skillCount = _nodes.where((node) => node.kind == AgentBlueprintNodeKind.skill).length;
     final capabilityRows = toolCount > skillCount ? toolCount : skillCount;
     final trustTop = 390 + capabilityRows * 108.0;
-    final rects = <AgentBlueprintZone, Rect>{
-      AgentBlueprintZone.identity: const Rect.fromLTWH(330, 12, 260, 132),
-      AgentBlueprintZone.reasoning: const Rect.fromLTWH(18, 150, 260, 150),
-      AgentBlueprintZone.knowledge: const Rect.fromLTWH(18, 340, 260, 150),
-      AgentBlueprintZone.actions: Rect.fromLTWH(642, 150, 260, toolCount == 0 ? 150 : toolCount * 108.0 + 24),
-      AgentBlueprintZone.skills: Rect.fromLTWH(330, 340, 260, skillCount == 0 ? 150 : skillCount * 108.0 + 24),
-      AgentBlueprintZone.trust: Rect.fromLTWH(642, trustTop, 260, 260),
+    return switch (zone) {
+      AgentBlueprintZone.identity => const Rect.fromLTWH(330, 12, 260, 132),
+      AgentBlueprintZone.reasoning => const Rect.fromLTWH(18, 150, 260, 150),
+      AgentBlueprintZone.knowledge => const Rect.fromLTWH(18, 340, 260, 150),
+      AgentBlueprintZone.actions => Rect.fromLTWH(
+          642, 150, 260, toolCount == 0 ? 150 : toolCount * 108.0 + 24),
+      AgentBlueprintZone.skills => Rect.fromLTWH(
+          330, 340, 260, skillCount == 0 ? 150 : skillCount * 108.0 + 24),
+      AgentBlueprintZone.trust => Rect.fromLTWH(642, trustTop, 260, 260),
     };
-    final rect = rects[zone]!;
+  }
+
+  void _focusZone(AgentBlueprintZone zone) {
+    _focusCanvasRect(_zoneBounds(zone));
+  }
+
+  void _fitOverview() {
+    final viewport = _canvasViewportKey.currentContext?.findRenderObject();
+    if (viewport is! RenderBox || !viewport.hasSize) return;
+    final scale = (viewport.size.width / _canvasSize.width)
+        .clamp(.35, 1.0)
+        .toDouble();
+    final heightScale = (viewport.size.height / _canvasSize.height)
+        .clamp(.35, 1.0)
+        .toDouble();
+    final fitScale = scale < heightScale ? scale : heightScale;
+    final offset = Offset(
+      (viewport.size.width - _canvasSize.width * fitScale) / 2,
+      (viewport.size.height - _canvasSize.height * fitScale) / 2,
+    );
+    _viewportController.value = Matrix4.identity()
+      ..translate(offset.dx, offset.dy)
+      ..scale(fitScale);
+  }
+
+  void _focusCanvasRect(Rect rect) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final viewport = _canvasViewportKey.currentContext?.findRenderObject();
+      if (viewport is! RenderBox || !viewport.hasSize) return;
+      final widthScale = viewport.size.width / rect.width;
+      final heightScale = viewport.size.height / rect.height;
+      final targetScale = (widthScale < heightScale ? widthScale : heightScale)
+          .clamp(.35, 1.8)
+          .toDouble();
+      final scale = targetScale;
+      final center = rect.center;
+      final translation = Offset(
+        viewport.size.width / 2 - center.dx * scale,
+        viewport.size.height / 2 - center.dy * scale,
+      );
+      _viewportController.value = Matrix4.identity()
+        ..translate(translation.dx, translation.dy)
+        ..scale(scale);
+    });
+  }
+
+  Widget _zone(AgentBlueprintZone zone, BuildContext context) {
+    final rect = _zoneBounds(zone);
+    final count = _zoneCount(zone);
     final color = Theme.of(context).colorScheme;
     return Positioned(
       left: rect.left,
@@ -640,7 +733,26 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
             color: color.surface.withValues(alpha: .35),
           ),
           alignment: Alignment.topLeft,
-          child: Text(zone.label, style: Theme.of(context).textTheme.labelSmall),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(zone.label, style: Theme.of(context).textTheme.labelSmall),
+              const SizedBox(width: 6),
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  color: color.surfaceContainerHighest,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  child: Text(
+                    '$count',
+                    style: Theme.of(context).textTheme.labelSmall,
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
