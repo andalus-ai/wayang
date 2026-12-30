@@ -20,12 +20,20 @@ public final class RestAgentToolInvocationAuthorizer implements AgentToolInvocat
     private final List<ToolOperationDescriptor> operations;
     private final ProjectConnectionService connections;
     private final AgentToolOperationPolicy policy;
+    private final AgentToolApprovalEvidenceVerifier approvalEvidenceVerifier;
 
     public RestAgentToolInvocationAuthorizer(List<ToolOperationDescriptor> operations,
             ProjectConnectionService connections, AgentToolOperationPolicy policy) {
+        this(operations, connections, policy, null);
+    }
+
+    public RestAgentToolInvocationAuthorizer(List<ToolOperationDescriptor> operations,
+            ProjectConnectionService connections, AgentToolOperationPolicy policy,
+            AgentToolApprovalEvidenceVerifier approvalEvidenceVerifier) {
         this.operations = List.copyOf(Objects.requireNonNull(operations, "operations"));
         this.connections = Objects.requireNonNull(connections, "connections");
         this.policy = Objects.requireNonNull(policy, "policy");
+        this.approvalEvidenceVerifier = approvalEvidenceVerifier;
     }
 
     @Override
@@ -48,6 +56,20 @@ public final class RestAgentToolInvocationAuthorizer implements AgentToolInvocat
                 .toList();
         require(matches.size() == 1, "The exact connector operation version is not uniquely available");
         ToolOperationDescriptor operation = matches.get(0);
+
+        // A boolean set by an execution path is not proof of human consent. Approval-gated calls
+        // require a host-verifiable, one-time receipt bound to this exact invocation.
+        if (request.humanApproved()) {
+            require(request.approvalReceipt() != null, "A verifiable approval receipt is required");
+            require(approvalEvidenceVerifier != null, "Host approval receipt verification is not configured");
+            final boolean verified;
+            try {
+                verified = approvalEvidenceVerifier.verifyAndConsume(request, operation);
+            } catch (RuntimeException failure) {
+                throw denied("The approval receipt could not be verified");
+            }
+            require(verified, "The approval receipt is invalid, expired, mismatched or already used");
+        }
 
         // Descriptor access is metadata for the host policy, not a grant. The policy decides
         // whether this actor may perform the operation and whether extra approval is required.
