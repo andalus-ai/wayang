@@ -143,6 +143,10 @@ public final class WorkerProcessComponentExecutor implements ComponentExecutor, 
             return new ComponentExecutionResult.Failed(
                     "Worker reported terminal failure [" + result.errorCode() + "]", retrySafe);
         } catch (WorkerProcessInvocationException failure) {
+            // Core marks and terminates a worker after an unknown post-dispatch outcome.
+            // Publish that state here: health polling cannot infer the transition once
+            // Core has already moved the session out of READY.
+            publishUnhealthy("INVOCATION_OUTCOME_UNKNOWN");
             return new ComponentExecutionResult.Failed(
                     "Worker invocation outcome is unknown; automatic retry suppressed", false);
         } catch (WorkerProcessProtocolException | IllegalArgumentException failure) {
@@ -168,12 +172,18 @@ public final class WorkerProcessComponentExecutor implements ComponentExecutor, 
                 || state == WorkerProcessSessionState.STARTING)) {
             session.markUnhealthy();
             state = session.state();
-            if (unhealthyEventPublished.compareAndSet(false, true)) {
-                events.publish(RuntimeLifecycleEvent.Type.COMPONENT_UNHEALTHY, binding.componentId(),
-                        state.name(), "PROCESS_EXITED");
-            }
+        }
+        if (!alive && state == WorkerProcessSessionState.UNHEALTHY) {
+            publishUnhealthy("PROCESS_EXITED");
         }
         return new Health(state.name(), alive, alive && state == WorkerProcessSessionState.READY);
+    }
+
+    private void publishUnhealthy(String code) {
+        if (unhealthyEventPublished.compareAndSet(false, true)) {
+            events.publish(RuntimeLifecycleEvent.Type.COMPONENT_UNHEALTHY, binding.componentId(),
+                    session.state().name(), code);
+        }
     }
 
     record Health(String state, boolean processAlive, boolean healthy) {
