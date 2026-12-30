@@ -1582,3 +1582,17 @@ This is in-process lifecycle hardening only. It does not add durable deployment 
 - The runtime loader's independently trusted expected digest remains mandatory; do not automatically trust/download the CI artifact into runtime execution. Provider execution remains disabled.
 
 **Next gates:** execute both architecture jobs; inspect ELF dependencies and artifact metadata; pin immutable toolchain inputs; compare independent rebuilds; add SBOM generation/validation and signed provenance; define and test the supported libc/architecture matrix before publishing release assets.
+
+
+### WPF-004H4 — Linux FFM native artifact build qualification — 2026-12-30
+
+**Status: first x86_64 and aarch64 CI builds passed; independent clean-rebuild comparison added and pending. Not a production release pipeline.**
+
+- PR #1718 merged the dedicated workflow. On commit `49aecb7fb6d36c9f3b7438b093fe36f577a8cd35`, both native build jobs passed: x86_64 job `163288222708` and aarch64 job `163288223678`. Each produced an architecture-specific shared object, SHA-256 file and build metadata (artifact IDs `18243930790` and `18243617788` respectively).
+- The observed ELF headers matched x86-64 and AArch64. Both artifacts passed the workflow's compiler gate, warnings-as-errors build, no-RPATH/RUNPATH check, checksum generation/verification and artifact upload.
+- This proves successful compilation on those two hosted runners only. It does not establish runtime FFM loading, kernel syscall compatibility, libc support beyond the build hosts, reproducibility, publisher authentication or production isolation.
+- The same commit's repository-wide CI was not green: Studio's Flutter test job reported 290 passed / 45 failed, including unresolved symbols/import ambiguity in the BPMN plugin; Java/Core failed test compilation in `PinnedSocketConnectorTest.java:93`; Andalus dependency bootstrap failed while publishing schema contracts. These are outside this native workflow increment and remain separate baseline work.
+- Follow-up workflow adds two clean runner builds per architecture, explicit ELF machine and non-executable-stack checks, required exported-symbol checks, `ldd -r`, exact compiler/linker/libc metadata, and byte-for-byte comparison of each architecture's two outputs. This is a stronger repeatability check, not an immutable-toolchain or independently administered reproducible-build claim; execution is pending.
+- The runtime loader's independently trusted expected digest remains mandatory. CI artifacts are not trusted runtime inputs. Provider execution remains disabled.
+
+**Next gates:** execute and pass the two-build comparison for both architectures; pin immutable toolchain inputs; add SBOM generation/validation and signed provenance; test the supported libc/architecture matrix; separately verify actual FFM loading and syscall behavior before any production distribution.
