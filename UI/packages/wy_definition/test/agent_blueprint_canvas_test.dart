@@ -67,6 +67,9 @@ void main() {
     await tester.pumpAndSettle();
     final zoomAfter = tester.widget<Text>(find.textContaining('%')).data;
     expect(zoomAfter, isNot(zoomBefore));
+    final semanticsHandle = tester.ensureSemantics();
+    addTearDown(semanticsHandle.dispose);
+    expect(find.bySemanticsLabel(RegExp('Identity capability')), findsOneWidget);
     expect(find.text('Support agent'), findsOneWidget);
     expect(find.text('provider/model'), findsOneWidget);
     expect(find.text('lookup'), findsOneWidget);
@@ -92,6 +95,13 @@ void main() {
 
     await tester.tap(find.text('Support agent'));
     await tester.pumpAndSettle();
+    final focusedCard = tester.widget<Card>(
+      find.ancestor(
+        of: find.text('Support agent'),
+        matching: find.byType(Card),
+      ).first,
+    );
+    expect((focusedCard.shape! as RoundedRectangleBorder).side.width, 3);
     final beforeKeyboardMove = tester.getTopLeft(find.text('Support agent'));
     final zoomText = tester.widget<Text>(find.textContaining('%')).data!;
     final zoomScale = int.parse(zoomText.replaceAll('%', '')) / 100;
