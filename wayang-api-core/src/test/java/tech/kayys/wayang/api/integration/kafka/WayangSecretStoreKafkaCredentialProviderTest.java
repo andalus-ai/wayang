@@ -78,6 +78,10 @@ class WayangSecretStoreKafkaCredentialProviderTest {
                 KafkaAuthentication.SASL_PLAIN).toCompletableFuture().join().isEmpty());
         assertTrue(provider.resolve(
                 new PrincipalTenantContext(tenant),
+                new KafkaCredentialReference(WayangSecretStoreKafkaCredentialProvider.PROVIDER_ID, "oauth"),
+                KafkaAuthentication.SASL_PLAIN).toCompletableFuture().join().isEmpty());
+        assertTrue(provider.resolve(
+                new PrincipalTenantContext(tenant),
                 new KafkaCredentialReference(WayangSecretStoreKafkaCredentialProvider.PROVIDER_ID, "kafka.orders"),
                 KafkaAuthentication.TLS).toCompletableFuture().join().isEmpty());
     }
