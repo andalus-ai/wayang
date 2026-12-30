@@ -73,9 +73,6 @@ public interface AgentToolApprovalReceiptStore {
         public Issued issue(Binding binding, Instant expiresAt) {
             Objects.requireNonNull(binding, "binding");
             Objects.requireNonNull(expiresAt, "expiresAt");
-            if (!expiresAt.isAfter(Instant.now())) {
-                throw new IllegalArgumentException("approval receipt expiry must be in the future");
-            }
             byte[] bytes = new byte[32];
             RANDOM.nextBytes(bytes);
             String receipt = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
