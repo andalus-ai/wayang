@@ -258,4 +258,88 @@ void main() {
     expect(jsonDecode(controller.text), {'id': 'drag-agent', 'name': 'Drag agent'});
   });
 
+  testWidgets('preserves manual positions and places newly added blocks without overlap', (tester) async {
+    final initialDocument = <String, dynamic>{
+      'id': 'layout-agent',
+      'name': 'Layout agent',
+      'model': 'provider/model',
+    };
+    final controller = TextEditingController(text: jsonEncode(initialDocument));
+    addTearDown(controller.dispose);
+    final addedTools = <String>[];
+
+    await tester.view.setPhysicalSize(const Size(1400, 1000));
+    await tester.view.setDevicePixelRatio(1);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: SizedBox(
+          width: 1300,
+          height: 900,
+          child: AgentBlueprintCanvas(
+            controller: controller,
+            toolCatalog: Future.value(const [
+              AgentBlueprintToolCatalogItem(
+                type: 'http',
+                label: 'HTTP request',
+                description: 'Call an endpoint',
+                category: 'Network',
+                source: 'built-in',
+              ),
+            ]),
+            skillCatalog: Future.value(const []),
+            onAddTool: (type) {
+              addedTools.add(type);
+              final next = Map<String, dynamic>.from(initialDocument);
+              next['tools'] = [
+                {'name': 'lookup', 'type': type, 'description': 'Find a record'},
+              ];
+              controller.text = jsonEncode(next);
+            },
+            onRemoveTool: (_) {},
+            onUpdateTool: (_, __, ___, ____) {},
+            onUpdateToolConfig: (_, __) {},
+            onUpdateAgent: ({required name, required role, required tone, required language, required boundaries, required systemPrompt, required inputTemplate}) {},
+            onUpdateModel: (_) {},
+            onUpdateRuntime: ({required maxSteps, required timeoutSeconds}) {},
+            onUpdateGuardrails: ({required maxOutputChars, required redact, required blockedTerms}) {},
+            mcpServers: null,
+            onUpdateMcpConfig: (_, __) {},
+            onAddSkill: (_) {},
+            onRemoveSkill: (_) {},
+          ),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    final agent = find.text('Layout agent');
+    final model = find.text('provider/model');
+    final agentBefore = tester.getTopLeft(agent);
+    final modelBefore = tester.getTopLeft(model);
+    await tester.drag(agent, const Offset(40, 32));
+    await tester.pumpAndSettle();
+    final agentAfterMove = tester.getTopLeft(agent);
+    expect(agentAfterMove.dx, greaterThan(agentBefore.dx));
+    expect(agentAfterMove.dy, greaterThan(agentBefore.dy));
+
+    await tester.tap(find.byKey(const ValueKey('blueprint-tool-catalog')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('blueprint-add-tool-http')));
+    await tester.pumpAndSettle();
+
+    expect(addedTools, ['http']);
+    expect(tester.getTopLeft(agent), agentAfterMove);
+    expect(tester.getTopLeft(model), modelBefore);
+    final newTool = find.text('lookup');
+    expect(newTool, findsOneWidget);
+    expect(tester.getRect(newTool).overlaps(tester.getRect(agent)), isFalse);
+    expect(tester.getRect(newTool).overlaps(tester.getRect(model)), isFalse);
+    expect(jsonDecode(controller.text)['tools'], [
+      {'name': 'lookup', 'type': 'http', 'description': 'Find a record'},
+    ]);
+  });
+
 }
