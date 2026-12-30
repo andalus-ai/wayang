@@ -112,6 +112,8 @@ class WorkerProcessRuntimeBootstrapTest {
                 List.of(definition), events::add);
 
         manager.close();
+        // A repeated close must be a no-op and must not duplicate lifecycle events.
+        manager.close();
 
         assertEquals(List.of(
                 RuntimeLifecycleEvent.Type.COMPONENT_READY,

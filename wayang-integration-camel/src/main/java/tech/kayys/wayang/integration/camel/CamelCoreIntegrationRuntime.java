@@ -65,7 +65,7 @@ public final class CamelCoreIntegrationRuntime implements IntegrationRuntime {
         String camelVersion = CamelContext.class.getPackage().getImplementationVersion();
         this.descriptor = new RuntimeDescriptor(runtimeId, ENGINE_ID,
                 camelVersion == null ? "4.22.3" : camelVersion,
-                Set.of("endpoint:direct", "pattern:wayang.send", "pattern:wayang.content-based-router", "lifecycle:deploy", "lifecycle:undeploy"));
+                Set.of("endpoint:direct", "pattern:wayang.send", "pattern:wayang.content-based-router", "lifecycle:deploy", "lifecycle:undeploy", "lifecycle:inspect"));
     }
 
     @Override
@@ -131,10 +131,17 @@ public final class CamelCoreIntegrationRuntime implements IntegrationRuntime {
                             org.apache.camel.model.RouteDefinition camelRoute = from(route.sourceUri())
                                     .routeId(route.routeId());
                             if (route.retryPolicy().maxAttempts() > 1) {
-                                int maxAttempts = route.retryPolicy().maxAttempts();
-                                camelRoute.errorHandler(defaultErrorHandler()
-                                        .maximumRedeliveries(maxAttempts - 1)
-                                        .retryWhile(exchange -> shouldRetry(exchange, maxAttempts)));
+                                var retry = route.retryPolicy();
+                                var errorHandler = defaultErrorHandler()
+                                        .maximumRedeliveries(retry.maxAttempts() - 1)
+                                        .retryWhile(exchange -> shouldRetry(exchange, retry.maxAttempts()));
+                                if (retry.initialDelayMillis() > 0) {
+                                    errorHandler.redeliveryDelay(retry.initialDelayMillis())
+                                            .maximumRedeliveryDelay(retry.maxDelayMillis())
+                                            .useExponentialBackOff()
+                                            .backOffMultiplier(retry.multiplier());
+                                }
+                                camelRoute.errorHandler(errorHandler);
                             }
                             if (route.choice() == null) {
                                 route.targetUris().forEach(camelRoute::to);
@@ -246,6 +253,18 @@ public final class CamelCoreIntegrationRuntime implements IntegrationRuntime {
     public Optional<DeploymentStatus> status(String deploymentId) {
         DeploymentEntry entry = deployments.get(deploymentId);
         return entry == null ? Optional.empty() : Optional.of(entry.status);
+    }
+
+    @Override
+    public tech.kayys.wayang.integration.spi.runtime.DeploymentInspection inspectDeployment(
+            String deploymentId) {
+        if (deploymentId == null || deploymentId.isBlank()) {
+            throw new IllegalArgumentException("deploymentId must not be blank");
+        }
+        DeploymentEntry entry = deployments.get(deploymentId);
+        return entry == null
+                ? tech.kayys.wayang.integration.spi.runtime.DeploymentInspection.notFound()
+                : tech.kayys.wayang.integration.spi.runtime.DeploymentInspection.present(entry.status);
     }
 
     @Override
