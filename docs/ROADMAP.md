@@ -1707,3 +1707,17 @@ Status: harness added; CI has not yet executed this branch. **GAMELAN delegation
 - Added regression coverage for policy revocation before socket creation, between failed-address failover attempts, and during connect (the new socket must be closed). Existing DNS pinning and in-flight expiry tests remain.
 - This is connection-time revocation, not continuous revocation of a socket already returned to its caller. Active-connection lifetime/revocation semantics remain open; do not claim that an already-active socket is forcibly terminated by a policy update.
 - No Camel HTTP producer, redirect support, credential handling, connection pooling, or automatic retries were enabled.
+
+
+### Camel Kafka deployment-time security orchestration — 2026-12-31
+
+**Status: ordered security coordinator and focused regression tests authored; integration into the durable deployment pipeline and CI verification remain open.**
+
+- Added `KafkaDeploymentSecurityCoordinator` in API core. It requires a server-resolved `Principal`, `INTEGRATION_DEPLOY`, and exact principal/artifact tenant equality before invoking either provider.
+- Resolves the exact requested cluster policy first and verifies that the returned policy is scoped to the requested policy ID, topic, operation, consumer group and no-wider workload limits.
+- Resolves SASL credentials only after policy authorization succeeds, using the credential reference returned by that trusted policy. TLS-only policies do not invoke the SASL credential resolver.
+- Returns a closeable deployment-security result; callers must close it immediately after constructing client authentication configuration and wipe their own temporary character-array copies.
+- Regression tests cover unauthorized and cross-tenant short-circuiting, policy denial, policy-scope mismatch, resolver tenant context, credential ordering, TLS behavior and missing credentials.
+- This increment does not yet invoke the coordinator from `IntegrationDeploymentService` or a REST deployment flow, does not supply a concrete Kafka policy provider, and does not construct Camel routes or broker clients. Kafka remains disabled and must not be advertised.
+
+**Next gate:** wire this coordinator into the authenticated integration deployment path without changing non-Kafka deployments, define trusted administrator-owned policy-provider configuration, and verify authorization-before-side-effects through the API deployment tests and full Maven CI.
