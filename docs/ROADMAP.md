@@ -1634,3 +1634,13 @@ AB2.5 does not yet add a compatibility registry or change runtime behavior. The 
 - [ ] Pin compiler, linker, libc, build image and relevant build actions to immutable identifiers; hosted-runner labels and system packages remain mutable.
 - [ ] Establish independently administered builders and verify provenance, SBOMs and runtime trusted digests before production distribution.
 - Provider execution remains disabled. Native compile/repeatability success does not prove FFM runtime behavior, syscall correctness, process isolation, resource enforcement, or production readiness.
+
+
+### Egress policy-change refresh boundary — 2026-12-30
+
+**Status: next-resolution policy refresh regression authored; immediate revocation of already-issued plans remains open.**
+
+- Added a resolver test that changes the tenant-scoped policy between calls and verifies the next resolution rejects the revoked hostname before DNS is invoked.
+- The resolver fetches policy on each resolution; this is not an immediate revocation mechanism for a `ValidatedDestination` already issued before the policy change.
+- Updated the egress ADR to state the limitation explicitly. The current socket connector does not re-query policy before each socket attempt/failover; this remains a hard gate before HTTP producer enablement.
+- No production policy, DNS, or transport behavior changed. Existing tests remain in place.
