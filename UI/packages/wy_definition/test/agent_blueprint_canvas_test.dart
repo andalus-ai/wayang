@@ -89,6 +89,31 @@ void main() {
     await tester.tap(find.byTooltip('Move right'));
     await tester.pumpAndSettle();
     expect(controller.text, original);
+
+    await tester.tap(find.text('Support agent'));
+    await tester.pumpAndSettle();
+    final beforeKeyboardMove = tester.getTopLeft(find.text('Support agent'));
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pumpAndSettle();
+    final afterKeyboardMove = tester.getTopLeft(find.text('Support agent'));
+    expect(afterKeyboardMove.dx, beforeKeyboardMove.dx + 8);
+
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pumpAndSettle();
+    final afterUndo = tester.getTopLeft(find.text('Support agent'));
+    expect(afterUndo.dx, beforeKeyboardMove.dx);
+
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pumpAndSettle();
+    final afterRedo = tester.getTopLeft(find.text('Support agent'));
+    expect(afterRedo.dx, afterKeyboardMove.dx);
+    expect(controller.text, original);
   });
 
   testWidgets('uses compact tabs for canvas, configuration and catalog', (tester) async {
