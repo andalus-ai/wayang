@@ -7,6 +7,8 @@ import java.nio.file.Path;
 import static org.junit.jupiter.api.Assertions.*;
 
 class CgroupMountNamespaceVerifierTest {
+    private static final String LARGE_MOUNTINFO =
+            "4294967311 20 0:28 / /sys/fs/cgroup rw - cgroup2 cgroup rw";
     private static final String MOUNTINFO =
             "31 20 0:28 / /sys/fs/cgroup rw,nosuid,nodev,noexec,relatime - cgroup2 cgroup rw";
 
@@ -42,6 +44,19 @@ class CgroupMountNamespaceVerifierTest {
         assertEquals(4026531840L, verified.mountNamespaceInode());
         assertEquals(31, verified.mountId());
         assertEquals(Path.of("/sys/fs/cgroup/tenant-a/workers"), verified.hostResolvedCgroupPath());
+    }
+
+    @Test
+    void verifiesMountIdsBeyondTheSignedIntRange() {
+        var largeResolution = new CgroupV2PathResolver.Resolution(
+                4_294_967_311L, Path.of("/"), Path.of("/sys/fs/cgroup"),
+                Path.of("/tenant-a/workers"), Path.of("/sys/fs/cgroup/tenant-a/workers"));
+        var largeSnapshot = new ProcfsCgroupMetadataReader.Snapshot(
+                new LinuxProcStatParser.ProcessIdentity(420, 100), largeResolution);
+        var verified = new CgroupMountNamespaceVerifier().verify(
+                namespace(420, 4026531840L), namespace(100, 4026531840L),
+                largeSnapshot, mountInfo(100, LARGE_MOUNTINFO));
+        assertEquals(4_294_967_311L, verified.mountId());
     }
 
     @Test
