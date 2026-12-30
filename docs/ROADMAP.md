@@ -1634,3 +1634,12 @@ AB2.5 does not yet add a compatibility registry or change runtime behavior. The 
 - [ ] Pin compiler, linker, libc, build image and relevant build actions to immutable identifiers; hosted-runner labels and system packages remain mutable.
 - [ ] Establish independently administered builders and verify provenance, SBOMs and runtime trusted digests before production distribution.
 - Provider execution remains disabled. Native compile/repeatability success does not prove FFM runtime behavior, syscall correctness, process isolation, resource enforcement, or production readiness.
+
+
+### DNS-rebinding fixture compilation repair — 2026-12-30
+
+**Status: test-source correction authored; CI verification pending.**
+
+- Resolve the public and hypothetical rebound addresses before entering the DNS resolver lambda. This keeps checked address-resolution exceptions in the test method (which declares them) rather than in a resolver callback that cannot throw them.
+- Preserve the security assertion: the resolver is invoked once and the connector uses the first validated numeric address; the hypothetical second answer remains loopback.
+- No production resolver/connector behavior, existing test assertions, or security policy is changed. HTTP producer remains disabled pending full transport and integration verification.
