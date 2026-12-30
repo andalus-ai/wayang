@@ -32,6 +32,12 @@
             <artifactId>andalus-plugin-spi</artifactId>
             <version>${andalus.version}</version>
         </dependency>
+        <!-- Portable immutable host-definition revision handoff contract. -->
+        <dependency>
+            <groupId>tech.kayys.andalus</groupId>
+            <artifactId>andalus-runtime-spi</artifactId>
+            <version>${andalus.version}</version>
+        </dependency>
         <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter</artifactId>
