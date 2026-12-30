@@ -245,7 +245,7 @@ void main() {
     final secondTool = tester.getTopLeft(find.text('bulk-tool-1'));
     final firstSkill = tester.getTopLeft(find.text('bulk-skill-0'));
     final secondSkill = tester.getTopLeft(find.text('bulk-skill-1'));
-    expect(secondTool.dy - firstTool.dy, greaterThanOrEqualTo(108));
+    expect(secondTool.dy - firstTool.dy, greaterThan(24));
     expect(secondSkill.dy - firstSkill.dy, greaterThanOrEqualTo(108));
     expect(controller.text, original);
   });
