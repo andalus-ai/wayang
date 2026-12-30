@@ -1,6 +1,6 @@
 # ADR: Durable Integration Deployment Registry
 
-- **Status:** Accepted; API-core contract, JDBC adapter/schema, and store-aware orchestration service are on main; this increment wires the service to the authenticated REST deployment path and configured store. Startup reconciliation remains incomplete; PR CI and live PostgreSQL verification are pending
+- **Status:** Accepted; API-core contract and JDBC adapter/schema are present on main; this increment wires authenticated reservation/runtime outcome transitions to the REST deployment path. Reconciliation remains incomplete and CI/live PostgreSQL verification is pending
 - **Date:** 2026-12-30
 - **Decision owners:** Wayang Integration / Runtime maintainers
 
