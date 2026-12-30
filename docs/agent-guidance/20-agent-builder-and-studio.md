@@ -246,3 +246,7 @@ Before changing Studio mode composition, cross-mode capability reuse, or mode-co
 - Keep authoring graph validation (callee existence, cycles and approval restrictions) separate from runtime compatibility validation.
 - Do not introduce a new agent-definition field, registry, tool loop or Blueprint edge merely to express target support.
 - A status promotion requires a focused generated-release test against the actual target environment. Compilation or connector unit tests alone are insufficient.
+
+- For published releases, consume `agentDelegation` from `wayang/release-manifest.json`; do not infer runtime support from the agent tool catalog or `config.agent`.
+- Render `SUPPORTED`, `UNVERIFIED` and `UNSUPPORTED` distinctly with the supplied target, engine, reason and evidence. Never upgrade `UNVERIFIED` to a production-ready claim.
+- The generated `SERVICE` target is not the server's `ReferenceRunEngine`; it uses the embedded release runtime and has a generated-release parent/child test.
