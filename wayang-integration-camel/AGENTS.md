@@ -39,3 +39,12 @@
 - For each migrated pattern, compare legacy and Camel behavior for payload/body, headers, ordering, fan-out, errors, retry/delivery semantics, state scope and resource bounds. Record intentional differences.
 - Keep unsupported pattern IDs and graph shapes fail-closed. Do not silently route unsupported IR to the legacy executor or silently approximate semantics.
 - Migration remains opt-in until the conformance evidence, operational rollout/rollback plan, and explicit migration decision are approved.
+
+
+## Kafka secret-material boundary
+
+- Treat `KafkaCredentialResolver` as a contract only until a trusted provider and authenticated application-service wiring are implemented.
+- Resolve only tenant-authorized `KafkaCredentialReference` values for a closed SASL authentication mode; never accept secret values, JAAS text, or secret-provider configuration from Integration IR.
+- Close `KafkaCredentialMaterial` immediately after creating the client authentication configuration. Wipe every caller-owned character-array copy in a `finally` block; never log, stringify, cache, or retain credential material.
+- Provider failures, missing credentials, tenant mismatch, and unsupported authentication modes must fail closed. Do not use permissive environment/configuration fallbacks.
+- Do not claim zeroization of JVM copies, provider buffers, Kafka client internals, or immutable strings; the SPI can only zero its own owned arrays and require callers to minimize copies.
