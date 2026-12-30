@@ -160,8 +160,15 @@ public final class WayangCoreMetadataMapper {
         }
         if (value instanceof BigDecimal decimal) return decimal.stripTrailingZeros().toPlainString();
         if (value instanceof Map<?, ?> map) {
-            List<String> keys = map.keySet().stream().map(String::valueOf).sorted().toList();
-            return keys.stream().map(key -> quote(key) + ":" + json(map.get(key)))
+            Map<String, Object> sorted = new TreeMap<>();
+            for (Map.Entry<?, ?> entry : map.entrySet()) {
+                if (!(entry.getKey() instanceof String key)) {
+                    throw new IllegalArgumentException("JSON object keys must be strings");
+                }
+                sorted.put(key, entry.getValue());
+            }
+            return sorted.entrySet().stream()
+                    .map(entry -> quote(entry.getKey()) + ":" + json(entry.getValue()))
                     .collect(Collectors.joining(",", "{", "}"));
         }
         if (value instanceof Collection<?> collection)
