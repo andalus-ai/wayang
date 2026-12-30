@@ -37,6 +37,14 @@ public final class ReleaseService {
     public record Plan(String bundleSha256, List<String> processes, List<String> components, List<String> connectors, boolean usesAgents, List<String> requiredSecrets,
             List<String> requiredConfig, List<String> files, List<String> notes, String target, String artifactId, String version,
             Map<String, Object> dependencyGraph, Map<String, Object> agentDelegation) {
+        /** Retains the original constructor for source compatibility with existing Plan consumers. */
+        public Plan(String bundleSha256, List<String> processes, List<String> components, List<String> connectors,
+                boolean usesAgents, List<String> requiredSecrets, List<String> requiredConfig, List<String> files,
+                List<String> notes, String target, String artifactId, String version,
+                Map<String, Object> dependencyGraph) {
+            this(bundleSha256, processes, components, connectors, usesAgents, requiredSecrets, requiredConfig,
+                    files, notes, target, artifactId, version, dependencyGraph, Map.of());
+        }
     }
 
     /** @param sha256 of the archive; @param signature HMAC proving it came from a server holding the signing key, null without one */
