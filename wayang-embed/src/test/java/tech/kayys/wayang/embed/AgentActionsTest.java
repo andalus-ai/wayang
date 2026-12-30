@@ -112,7 +112,7 @@ class AgentActionsTest {
 
 
     @Test
-    void approvalVerifierReceivesEngineSuppliedRunIdNotWorkflowData() {
+    void workflowSuppliedReceiptIsNotForwardedToTheAuthorizer() {
         var schema = Map.<String, Object>of("type", "object", "properties", Map.of("summary", Map.of("type", "string")));
         var binding = Map.of("operationId", "create", "operationVersion", "1", "connectionRef", "project.calendar");
         var toolConfig = Map.<String, Object>of("binding", binding, "parameters", schema);
@@ -136,12 +136,12 @@ class AgentActionsTest {
         assertEquals(1, out.get("done"), String.valueOf(out));
         assertEquals(1, requests.size());
         assertEquals("trusted-run-42", requests.get(0).runId());
-        assertEquals("opaque-receipt", requests.get(0).approvalReceipt());
+        assertNull(requests.get(0).approvalReceipt(), "workflow-supplied receipts must never reach the trusted authorizer");
     }
 
 
     @Test
-    void serviceHandlerPassesEngineRunIdAndIgnoresWorkflowRunId() {
+    void serviceHandlerPassesEngineRunIdButIgnoresWorkflowReceiptAndRunId() {
         var schema = Map.<String, Object>of("type", "object", "properties", Map.of("summary", Map.of("type", "string")));
         var binding = Map.of("operationId", "create", "operationVersion", "1", "connectionRef", "project.calendar");
         var toolConfig = Map.<String, Object>of("binding", binding, "parameters", schema);
@@ -172,7 +172,7 @@ class AgentActionsTest {
         assertEquals(1, requests.size());
         assertEquals("engine-run-42", requests.get(0).runId());
         assertNotEquals("attacker-run", requests.get(0).runId());
-        assertEquals("opaque-receipt", requests.get(0).approvalReceipt());
+        assertNull(requests.get(0).approvalReceipt(), "workflow-supplied receipts must never reach the trusted authorizer");
     }
 
     @Test
