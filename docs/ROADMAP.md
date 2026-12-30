@@ -1696,7 +1696,9 @@ Added a generated `GAMELAN/REMOTE` release fixture containing the real parent-to
 
 The Gamelan runtime reactor is now built with the standalone module's `remote-grpc` profile (`-f pom.xml -pl runtime/gamelan-runtime-standalone -am -Premote-grpc`). This is necessary because the default standalone artifact intentionally excludes the Quarkus gRPC server. The new probe is exploratory/non-required and does not alter the main CI gate.
 
-Status: harness added; CI has not yet executed this branch. **GAMELAN delegation remains UNVERIFIED** until the generated artifact passes the live runtime probe. The scripted worker unit test alone is not sufficient evidence. No production compatibility status is upgraded by this change.
+The first CI attempt reached the Wayang module-install phase but did not reach release generation or the live probe: Maven could not resolve the worker's test-scoped `gamelan-sdk-client-local:0.1.1` dependency from Central. The workflow now selects `sdk/gamelan-sdk-client-local` alongside the standalone runtime in the Gamelan reactor, so its artifact and transitive reactor dependencies are installed locally. Follow-on diagnostics now skip cleanly when an earlier build phase has not produced the release artifacts.
+
+Status: probe harness added; first CI attempt was blocked by a missing reactor artifact, and the workflow correction is awaiting CI. **GAMELAN delegation remains UNVERIFIED** until the generated artifact passes the live runtime probe. The scripted worker unit test and successful dependency installation alone are not sufficient evidence. No production compatibility status is upgraded by this change.
 ### HTTP transport connection-time policy revalidation — 2026-12-30
 
 **Status: implementation and focused regression tests authored; CI/Maven verification pending. HTTP producer remains disabled.**
