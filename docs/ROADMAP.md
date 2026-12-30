@@ -1526,7 +1526,7 @@ This is in-process lifecycle hardening only. It does not add durable deployment 
 
 ### Agent Builder — Agent Blueprint composition — 2026-12-30
 
-**Status: keyboard-first editing, catalog drag-to-canvas, adaptive collision-aware layout, theme-aware visual grammar/accessibility, and relationship-contract discovery are merged. AB2.4 delegation identity and configuration clarity is the current increment.** See [Agent Blueprint Composition Contract](../UI/design-system/docs/agent-blueprint-composition-contract.md) and [Relationship Contract Discovery](../UI/design-system/docs/agent-blueprint-relationship-discovery.md).
+**Status: AB2.3.1–AB2.3.4 and AB2.4 delegation identity are merged. AB2.4.1 closes focused delegation UI regression coverage and verification gaps.** See [Agent Blueprint Composition Contract](../UI/design-system/docs/agent-blueprint-composition-contract.md) and [Relationship Contract Discovery](../UI/design-system/docs/agent-blueprint-relationship-discovery.md).
 
 - Existing Agent Blueprint blocks project supported fields from the canonical agent definition. Catalog drag-to-canvas is merged; pointer drops and explicit Add buttons share the existing add callbacks.
 - The adaptive-layout increment preserves positions for unchanged blocks across document mutations, remaps index-based tool/skill identities where possible, and finds a non-overlapping slot for newly introduced blocks. Manual positions remain presentation-only; layout history is invalidated when the underlying block set changes.
@@ -1538,7 +1538,9 @@ This is in-process lifecycle hardening only. It does not add durable deployment 
 - PR #1721 is merged, but its CI run was not green: the Studio Flutter test job and Java/Andalus build jobs failed; Studio analysis passed. Keep this verification gap visible until those failures are triaged.
 - **Merged foundation:** theme-aware capability-family grammar, textual/icon status and keyboard focus accessibility (PR #1725).
 - **Merged gate:** source-backed relationship contract discovery (PR #1726). The existing `type: agent` / `config.agent` sub-agent tool remains a canonical tool binding, not a generic canvas edge.
-- **Current increment:** AB2.4 gives saved-agent tool bindings a distinct Delegation identity in the Blueprint, exposes the configured callee reference without exposing arbitrary config, and marks a missing callee reference as Needs setup. It reuses the existing Basic/Pro picker and tool mutation path; it does not add a new schema, registry, runtime, or semantic edge.
+- **Merged increment:** AB2.4 distinguishes saved-agent tool bindings as Delegation, exposes only the configured callee reference, and marks a missing reference as Needs setup (PR #1728). It reuses the existing Basic/Pro picker and tool mutation path; it adds no schema, registry, runtime or semantic edge.
+- PR #1728 CI is not green: the Studio Flutter test, Java/Wayang build, core Wayang build and Andalus adapter dependency-install jobs failed; DMN and Wayang Core adapter jobs passed. AB2.4.1 adds focused inspector/canvas regression tests and must not be described as verified until CI is green.
+- **Current increment:** AB2.4.1 verifies that Delegation identity, callee summaries and missing-callee guidance render correctly without exposing arbitrary tool configuration or creating a canvas edge.
 - Runtime support is target-dependent. The Blueprint must not imply that a configured delegation is runnable on Andalus; the adapter integration remains blocked/unverified in the source architecture contract.
 - Keep semantic edges disabled until canonical schema, runtime interpretation, validation, ownership and round-trip evidence satisfy the admission gate.
 ### WPF-004H3F7 — digest-verified native FFM library staging — 2026-12-30
