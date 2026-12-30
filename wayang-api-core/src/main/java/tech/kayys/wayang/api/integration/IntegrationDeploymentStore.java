@@ -88,6 +88,34 @@ public interface IntegrationDeploymentStore {
         }
 
         @Override
+        public synchronized int markUnreconciledAsUnknown(Instant processStartedAt, Instant reconciledAt, String reason) {
+            java.util.Objects.requireNonNull(processStartedAt, "processStartedAt");
+            java.util.Objects.requireNonNull(reconciledAt, "reconciledAt");
+            if (reason == null || reason.isBlank() || reason.length() > 2048) {
+                throw new IllegalArgumentException("reason must contain 1-2048 characters");
+            }
+            if (reconciledAt.isBefore(processStartedAt)) throw new IllegalArgumentException("reconciledAt must not precede processStartedAt");
+            int changed = 0;
+            for (var entry : new java.util.ArrayList<>(deployments.entrySet())) {
+                IntegrationDeploymentRecord current = entry.getValue();
+                boolean processBound = switch (current.state()) {
+                    case RESERVED, DEPLOYING, ACTIVE, STOPPING -> true;
+                    default -> false;
+                };
+                if (!processBound || !current.updatedAt().isBefore(processStartedAt)) continue;
+                IntegrationDeploymentRecord updated = new IntegrationDeploymentRecord(
+                        current.deploymentId(), current.tenantId(), current.integrationId(), current.integrationVersion(),
+                        current.schemaVersion(), current.definitionDigest(), current.canonicalDefinitionJson(),
+                        current.runtimeProviderId(), current.runtimeDeploymentId(), IntegrationDeploymentState.UNKNOWN,
+                        current.revision() + 1, current.createdAt(), reconciledAt, reason);
+                deployments.put(entry.getKey(), updated);
+                identities.put(new IdentityKey(current.tenantId(), current.integrationId(), current.integrationVersion()), updated);
+                changed++;
+            }
+            return changed;
+        }
+
+        @Override
         public synchronized IntegrationDeploymentRecord transition(String tenantId, String deploymentId,
                 long expectedRevision, IntegrationDeploymentState nextState, String runtimeDeploymentId,
                 String failureReason, Instant updatedAt) {
