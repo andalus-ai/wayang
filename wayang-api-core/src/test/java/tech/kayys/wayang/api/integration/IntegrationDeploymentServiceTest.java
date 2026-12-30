@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.time.Instant;
 import java.util.HexFormat;
 import java.util.Optional;
 import java.util.Set;
@@ -103,6 +104,85 @@ class IntegrationDeploymentServiceTest {
 
         assertEquals(ApiException.Code.FORBIDDEN, failure.code());
         assertFalse(runtimeResolved.get());
+    }
+
+
+    @Test
+    void durableDeploymentReservesBeforeRuntimeAndPersistsActiveReceipt() throws Exception {
+        var store = new IntegrationDeploymentStore.InMemory();
+        var durable = new IntegrationDeploymentService(store, "apache-camel-core");
+        var runtime = new RecordingRuntime();
+        runtime.result.complete(new DeploymentReceipt(
+                "runtime-deployment-1", "orders", "1", DeploymentStatus.ACTIVE, Instant.now()));
+        var artifact = artifact("acme");
+        var principal = new Principal("acme", "operator", Set.of(), Set.of(Permission.INTEGRATION_DEPLOY));
+
+        DeploymentReceipt receipt = durable.deploy(principal, artifact, runtime).toCompletableFuture().join();
+
+        assertEquals("runtime-deployment-1", receipt.deploymentId());
+        assertEquals(1, runtime.deployCalls);
+        var record = store.findByIdentity("acme", "orders", "1").orElseThrow();
+        assertEquals(IntegrationDeploymentState.ACTIVE, record.state());
+        assertEquals("runtime-deployment-1", record.runtimeDeploymentId());
+        assertEquals(3, record.revision());
+    }
+
+    @Test
+    void activeDuplicateReturnsOriginalReceiptWithoutCallingRuntimeAgain() throws Exception {
+        var store = new IntegrationDeploymentStore.InMemory();
+        var durable = new IntegrationDeploymentService(store, "apache-camel-core");
+        var artifact = artifact("acme");
+        var principal = new Principal("acme", "operator", Set.of(), Set.of(Permission.INTEGRATION_DEPLOY));
+        var firstRuntime = new RecordingRuntime();
+        firstRuntime.result.complete(new DeploymentReceipt(
+                "runtime-deployment-2", "orders", "1", DeploymentStatus.ACTIVE, Instant.now()));
+        durable.deploy(principal, artifact, firstRuntime).toCompletableFuture().join();
+
+        var duplicateRuntime = new RecordingRuntime();
+        DeploymentReceipt replay = durable.deploy(principal, artifact, duplicateRuntime).toCompletableFuture().join();
+
+        assertEquals("runtime-deployment-2", replay.deploymentId());
+        assertEquals(0, duplicateRuntime.deployCalls);
+    }
+
+    @Test
+    void ambiguousRuntimeFailureIsRecordedUnknownAndNeverBlindlyRetried() throws Exception {
+        var store = new IntegrationDeploymentStore.InMemory();
+        var durable = new IntegrationDeploymentService(store, "apache-camel-core");
+        var artifact = artifact("acme");
+        var principal = new Principal("acme", "operator", Set.of(), Set.of(Permission.INTEGRATION_DEPLOY));
+        var failedRuntime = new RecordingRuntime();
+        failedRuntime.result.completeExceptionally(new IllegalStateException("connection lost after submit"));
+
+        assertThrows(java.util.concurrent.CompletionException.class,
+                () -> durable.deploy(principal, artifact, failedRuntime).toCompletableFuture().join());
+
+        var record = store.findByIdentity("acme", "orders", "1").orElseThrow();
+        assertEquals(IntegrationDeploymentState.UNKNOWN, record.state());
+        assertTrue(record.failureReason().contains("connection lost"));
+        var retryRuntime = new RecordingRuntime();
+        ApiException conflict = assertThrows(ApiException.class,
+                () -> durable.deploy(principal, artifact, retryRuntime));
+        assertEquals(ApiException.Code.CONFLICT, conflict.code());
+        assertEquals(0, retryRuntime.deployCalls);
+    }
+
+    @Test
+    void asynchronousRuntimeReceiptPersistsRuntimeIdWithoutClaimingActive() throws Exception {
+        var store = new IntegrationDeploymentStore.InMemory();
+        var durable = new IntegrationDeploymentService(store, "apache-camel-core");
+        var runtime = new RecordingRuntime();
+        runtime.result.complete(new DeploymentReceipt(
+                "runtime-deployment-pending", "orders", "1", DeploymentStatus.DEPLOYING, Instant.now()));
+        var artifact = artifact("acme");
+        var principal = new Principal("acme", "operator", Set.of(), Set.of(Permission.INTEGRATION_DEPLOY));
+
+        durable.deploy(principal, artifact, runtime).toCompletableFuture().join();
+
+        var record = store.findByIdentity("acme", "orders", "1").orElseThrow();
+        assertEquals(IntegrationDeploymentState.DEPLOYING, record.state());
+        assertEquals("runtime-deployment-pending", record.runtimeDeploymentId());
+        assertEquals(3, record.revision());
     }
 
     private static IntegrationArtifact artifact(String tenant) throws Exception {
