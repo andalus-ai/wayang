@@ -126,7 +126,7 @@ class JdbcIntegrationDeploymentStoreIT {
         var stale = record("dep-stale", tenant, "orders", "1", json("stale"), startup.minusSeconds(20));
         store.reserve(stale);
         var deploying = store.transition(tenant, stale.deploymentId(), 1,
-                IntegrationDeploymentState.DEPLOYING, null, null, startup.minusSeconds(19));
+                IntegrationDeploymentState.DEPLOYING, null, "camel-runtime-stale", null, startup.minusSeconds(19));
         store.transition(tenant, stale.deploymentId(), deploying.revision(),
                 IntegrationDeploymentState.ACTIVE, "runtime-stale", null, startup.minusSeconds(18));
 
@@ -146,6 +146,7 @@ class JdbcIntegrationDeploymentStoreIT {
         assertEquals(IntegrationDeploymentState.UNKNOWN, staleAfter.state());
         assertEquals(4, staleAfter.revision());
         assertEquals("runtime-stale", staleAfter.runtimeDeploymentId());
+        assertEquals("camel-runtime-stale", staleAfter.runtimeInstanceId());
         assertEquals(IntegrationDeploymentState.ACTIVE, recentAfter.state());
         assertEquals(3, recentAfter.revision());
     }
