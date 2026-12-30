@@ -369,10 +369,12 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
             if (value == 'overview') {
               _fitOverview();
             } else {
-              final zone = AgentBlueprintZone.values
-                  .where((candidate) => candidate.name == value)
-                  .firstOrNull;
-              if (zone != null) _focusZone(zone);
+              for (final zone in AgentBlueprintZone.values) {
+                if (zone.name == value) {
+                  _focusZone(zone);
+                  break;
+                }
+              }
             }
           },
           itemBuilder: (context) => [
