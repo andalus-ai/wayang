@@ -25,11 +25,23 @@ public interface IntegrationDeploymentStore {
 
     /**
      * Performs an optimistic, tenant-scoped state transition. The expected revision must match.
-     * A null runtimeDeploymentId/failureReason preserves the existing value, except successful
-     * transitions clear a previous failure reason.
+     * Null runtimeDeploymentId/runtimeInstanceId/failureReason values preserve existing values,
+     * except successful transitions clear a previous failure reason. The concrete runtime instance
+     * may only be bound during the initial RESERVED -> DEPLOYING transition.
      */
     IntegrationDeploymentRecord transition(String tenantId, String deploymentId, long expectedRevision,
             IntegrationDeploymentState nextState, String runtimeDeploymentId, String failureReason, Instant updatedAt);
+
+    /**
+     * Persists the provider runtime instance that accepted the deployment.
+     * Implementations must reject attempts to change an already-bound runtime instance.
+     */
+    default IntegrationDeploymentRecord transition(String tenantId, String deploymentId, long expectedRevision,
+            IntegrationDeploymentState nextState, String runtimeDeploymentId, String runtimeInstanceId,
+            String failureReason, Instant updatedAt) {
+        throw new UnsupportedOperationException(
+                "IntegrationDeploymentStore must persist runtime instance ownership");
+    }
 
     record Reservation(IntegrationDeploymentRecord record, boolean created) {
         public Reservation {
@@ -49,7 +61,7 @@ public interface IntegrationDeploymentStore {
         public synchronized Reservation reserve(IntegrationDeploymentRecord proposed) {
             java.util.Objects.requireNonNull(proposed, "proposed");
             if (proposed.state() != IntegrationDeploymentState.RESERVED || proposed.revision() != 1
-                    || proposed.runtimeDeploymentId() != null || proposed.failureReason() != null) {
+                    || proposed.runtimeInstanceId() != null || proposed.runtimeDeploymentId() != null || proposed.failureReason() != null) {
                 throw new IllegalArgumentException("A new deployment must start RESERVED at revision 1 without runtime identity or failure");
             }
             IdentityKey identity = new IdentityKey(proposed.tenantId(), proposed.integrationId(), proposed.integrationVersion());
@@ -106,7 +118,7 @@ public interface IntegrationDeploymentStore {
                 IntegrationDeploymentRecord updated = new IntegrationDeploymentRecord(
                         current.deploymentId(), current.tenantId(), current.integrationId(), current.integrationVersion(),
                         current.schemaVersion(), current.definitionDigest(), current.canonicalDefinitionJson(),
-                        current.runtimeProviderId(), current.runtimeDeploymentId(), IntegrationDeploymentState.UNKNOWN,
+                        current.runtimeProviderId(), current.runtimeInstanceId(), current.runtimeDeploymentId(), IntegrationDeploymentState.UNKNOWN,
                         current.revision() + 1, current.createdAt(), reconciledAt, reason);
                 deployments.put(entry.getKey(), updated);
                 identities.put(new IdentityKey(current.tenantId(), current.integrationId(), current.integrationVersion()), updated);
@@ -119,6 +131,14 @@ public interface IntegrationDeploymentStore {
         public synchronized IntegrationDeploymentRecord transition(String tenantId, String deploymentId,
                 long expectedRevision, IntegrationDeploymentState nextState, String runtimeDeploymentId,
                 String failureReason, Instant updatedAt) {
+            return transition(tenantId, deploymentId, expectedRevision, nextState, runtimeDeploymentId,
+                    null, failureReason, updatedAt);
+        }
+
+        @Override
+        public synchronized IntegrationDeploymentRecord transition(String tenantId, String deploymentId,
+                long expectedRevision, IntegrationDeploymentState nextState, String runtimeDeploymentId,
+                String runtimeInstanceId, String failureReason, Instant updatedAt) {
             java.util.Objects.requireNonNull(nextState, "nextState");
             java.util.Objects.requireNonNull(updatedAt, "updatedAt");
             DeploymentKey key = new DeploymentKey(tenantId, deploymentId);
@@ -136,6 +156,16 @@ public interface IntegrationDeploymentStore {
                         "Invalid deployment transition " + current.state() + " -> " + nextState);
             }
             String runtimeId = runtimeDeploymentId == null ? current.runtimeDeploymentId() : runtimeDeploymentId;
+            String instanceId = runtimeInstanceId == null ? current.runtimeInstanceId() : runtimeInstanceId;
+            if (current.runtimeInstanceId() == null && runtimeInstanceId != null
+                    && current.state() != IntegrationDeploymentState.RESERVED) {
+                throw new IntegrationDeploymentConcurrencyException(
+                        "Runtime instance ownership can only be bound during initial deployment");
+            }
+            if (current.runtimeInstanceId() != null && runtimeInstanceId != null
+                    && !current.runtimeInstanceId().equals(runtimeInstanceId)) {
+                throw new IntegrationDeploymentConcurrencyException("Runtime instance ownership cannot be changed");
+            }
             String failure = nextState == IntegrationDeploymentState.FAILED || nextState == IntegrationDeploymentState.UNKNOWN
                     ? (failureReason == null ? current.failureReason() : failureReason) : null;
             if (nextState == IntegrationDeploymentState.FAILED && (failure == null || failure.isBlank())) {
@@ -144,7 +174,7 @@ public interface IntegrationDeploymentStore {
             IntegrationDeploymentRecord updated = new IntegrationDeploymentRecord(
                     current.deploymentId(), current.tenantId(), current.integrationId(), current.integrationVersion(),
                     current.schemaVersion(), current.definitionDigest(), current.canonicalDefinitionJson(),
-                    current.runtimeProviderId(), runtimeId, nextState, current.revision() + 1,
+                    current.runtimeProviderId(), instanceId, runtimeId, nextState, current.revision() + 1,
                     current.createdAt(), updatedAt, failure);
             identities.put(new IdentityKey(tenantId, current.integrationId(), current.integrationVersion()), updated);
             deployments.put(key, updated);

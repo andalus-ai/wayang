@@ -329,6 +329,14 @@ Preserve the audited boundaries:
 - An attestation workflow definition is not evidence that an attestation exists. Record successful main-branch run IDs and verify each subject digest with the GitHub CLI before claiming provenance is operational.
 - Provenance does not replace an SBOM, immutable toolchain inputs, independent reproducible builders, runtime digest pinning, ABI compatibility testing, or sandbox isolation proof.
 
+## Durable Integration deployment ownership
+
+- Keep the logical runtime ID, provider ID, concrete runtime instance ID, and provider deployment ID distinct; never use one as a substitute for another.
+- Bind the concrete runtime instance ID in the durable deployment record before invoking the runtime side effect. Store implementations must reject post-deployment binding or changing an existing instance owner.
+- Runtime descriptors must expose a stable concrete instance ID for the lifetime of the runtime object. The compatibility-generated UUID is process-local; do not claim it survives restart or proves remote provider ownership.
+- Preserve nullable runtime instance IDs on historical rows. Never infer or backfill ownership from provider ID, logical runtime ID, timestamps, or a missing deployment in a different runtime instance.
+- Provider reconciliation must match the exact provider, persisted runtime instance, and runtime deployment ID. Unsupported, mismatched, ambiguous, or legacy-unbound records remain UNKNOWN; never auto-redeploy to resolve uncertainty.
+- Follow [ADR: Durable Integration Deployment Registry](../decisions/ADR-DURABLE-INTEGRATION-DEPLOYMENT-REGISTRY.md) before changing this lifecycle or exposing status/undeploy APIs.
 
 ### Native artifact SBOM requirements
 

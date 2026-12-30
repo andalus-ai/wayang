@@ -46,6 +46,7 @@ class DurableIntegrationDeploymentServiceTest {
         var saved = store.findByIdentity("tenant-a", "orders", "1").orElseThrow();
         assertEquals(IntegrationDeploymentState.ACTIVE, saved.state());
         assertEquals(receipt.deploymentId(), saved.runtimeDeploymentId());
+        assertEquals("test-instance", saved.runtimeInstanceId());
         assertEquals(3, saved.revision());
     }
 
@@ -98,6 +99,7 @@ class DurableIntegrationDeploymentServiceTest {
 
         var saved = store.findByIdentity("tenant-a", "orders", "1").orElseThrow();
         assertEquals(IntegrationDeploymentState.UNKNOWN, saved.state());
+        assertEquals("test-instance", saved.runtimeInstanceId());
         assertNotNull(saved.failureReason());
         assertThrows(ApiException.class,
                 () -> service.deploy(principal("tenant-a"), artifact, RecordingRuntime::new));
@@ -161,7 +163,7 @@ class DurableIntegrationDeploymentServiceTest {
         }
 
         @Override public RuntimeDescriptor descriptor() {
-            return new RuntimeDescriptor("test-runtime", "test", "1", Set.of());
+            return new RuntimeDescriptor("test-runtime", "test", "1", Set.of(), "test-instance");
         }
         @Override public CompletionStage<DeploymentReceipt> deploy(IntegrationArtifact artifact) {
             deployCalls++;

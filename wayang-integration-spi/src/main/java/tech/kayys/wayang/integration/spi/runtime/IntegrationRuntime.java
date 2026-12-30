@@ -5,6 +5,7 @@ import java.util.concurrent.CompletionStage;
 
 /** Engine-neutral lifecycle boundary for a deployed integration. */
 public interface IntegrationRuntime extends AutoCloseable {
+    /** Returns the same logical and concrete instance identity for this runtime object's lifetime. */
     RuntimeDescriptor descriptor();
     CompletionStage<DeploymentReceipt> deploy(IntegrationArtifact artifact);
     CompletionStage<Void> undeploy(String deploymentId);
