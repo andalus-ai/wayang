@@ -1,0 +1,94 @@
+name: generator-native-artifact
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/generator-native-artifact.yml"
+      - "wayang-generator-host/src/main/native/linux/**"
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/generator-native-artifact.yml"
+      - "wayang-generator-host/src/main/native/linux/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: generator-native-artifact-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-linux-native:
+    name: build Linux native shim (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-24.04
+            expected_uname: x86_64
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+            expected_uname: aarch64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify build host and compiler
+        env:
+          EXPECTED_UNAME: ${{ matrix.expected_uname }}
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = "$EXPECTED_UNAME"
+          gcc --version | head -n 1
+          gcc -dumpfullversion -dumpversion | grep -E '^13\.'
+      - name: Compile the bounded Linux FFM shim
+        run: |
+          set -euo pipefail
+          mkdir -p build/native
+          gcc \
+            -std=c11 \
+            -O2 \
+            -fPIC \
+            -Wall -Wextra -Werror \
+            -D_FORTIFY_SOURCE=2 \
+            -shared \
+            -Wl,-z,relro,-z,now \
+            -Wl,--no-undefined \
+            -o build/native/libwayang_cgroup_ffm.so \
+            wayang-generator-host/src/main/native/linux/wayang_cgroup_ffm.c
+          readelf -h build/native/libwayang_cgroup_ffm.so
+          if readelf -d build/native/libwayang_cgroup_ffm.so | grep -E 'RPATH|RUNPATH'; then
+            echo "Unexpected runtime search path in native artifact" >&2
+            exit 1
+          fi
+          file build/native/libwayang_cgroup_ffm.so
+      - name: Generate artifact digest and build metadata
+        env:
+          TARGET_ARCH: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          cd build/native
+          sha256sum libwayang_cgroup_ffm.so > SHA256SUMS
+          {
+            printf 'artifact=libwayang_cgroup_ffm.so\n'
+            printf 'sha256=%s\n' "$(cut -d ' ' -f 1 SHA256SUMS)"
+            printf 'architecture=%s\n' "$TARGET_ARCH"
+            printf 'kernel=%s\n' "$(uname -sr)"
+            printf 'compiler=%s\n' "$(gcc -dumpfullversion -dumpversion)"
+            printf 'libc=%s\n' "$(ldd --version | head -n 1)"
+            printf 'source_commit=%s\n' "${GITHUB_SHA}"
+          } > BUILD-METADATA.txt
+          sha256sum --check SHA256SUMS
+      - name: Upload architecture-specific native artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: wayang-cgroup-ffm-linux-${{ matrix.arch }}
+          path: |
+            build/native/libwayang_cgroup_ffm.so
+            build/native/SHA256SUMS
+            build/native/BUILD-METADATA.txt
+          if-no-files-found: error
+          retention-days: 14

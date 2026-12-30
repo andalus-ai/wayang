@@ -300,3 +300,11 @@ Preserve the audited boundaries:
 - Keep the staged native library alive for as long as its FFM SymbolLookup/downcall handles are live. Do not delete or replace it while the JVM may still execute native code from it.
 - Digest matching establishes byte integrity relative to the supplied digest, not publisher identity. Require signed release metadata/provenance, SBOM review, pinned reproducible builds, and architecture/libc compatibility verification before production distribution.
 - Keep the FFM bridge experimental and provider execution disabled until the native artifact pipeline, Linux adversarial tests, and complete runtime isolation evidence are independently verified.
+
+## Linux FFM native artifact build boundary
+
+- Build the experimental cgroup FFM shim only through `.github/workflows/generator-native-artifact.yml` on native x86_64 and aarch64 Linux runners; keep the architecture and build metadata attached to each artifact.
+- Treat CI SHA-256 files as integrity metadata, not publisher authentication. Never derive the runtime loader's trusted expected digest from an artifact downloaded from the same untrusted channel.
+- Do not treat a CI artifact as a supported release asset. Runtime distribution requires independently trusted release metadata and explicit architecture/libc compatibility validation.
+- The current hosted-runner build is repeatable qualification, not reproducible-build evidence: exact toolchain package revisions, immutable runner image, independent rebuild comparison, SBOM, signature and provenance verification remain required.
+- Keep provider execution disabled until the complete isolation, enforcement, lifecycle and independently verified attestation requirements are met.
