@@ -1520,15 +1520,16 @@ This is in-process lifecycle hardening only. It does not add durable deployment 
 
 ### Agent Builder — Agent Blueprint composition — 2026-12-30
 
-**Status: current visual editor supports spatial rearrangement and button-driven capability insertion; catalog drag-to-canvas is planned, not implemented.** See [Agent Blueprint Composition Contract](../UI/design-system/docs/agent-blueprint-composition-contract.md).
+**Status: keyboard-first spatial editing and the composition contract are merged; catalog drag-to-canvas is the current implementation increment.** See [Agent Blueprint Composition Contract](../UI/design-system/docs/agent-blueprint-composition-contract.md).
 
 - Existing Agent Blueprint blocks project supported fields from the canonical agent definition. Existing block movement is presentation-only; catalog tools and skills are currently inserted through explicit Add actions.
 - Next increment: add drag-to-canvas for connector tools and published skills, reusing the exact existing canonical add/mutation paths. Preserve Add buttons and keyboard/screen-reader alternatives.
 - Zones remain organizational presentation areas. Do not interpret zone membership, proximity, or layout as execution order.
 - Do not introduce semantic edges or canvas-only relationship fields until a canonical schema, runtime interpretation, validation contract and round-trip tests exist.
 - Preserve shared-draft ownership, duplicate handling, unknown-field retention, and honest distinction between configured references and installed/connected/authorized/runtime-ready capabilities.
-- **Open prerequisite:** PR #1682 (keyboard-first canvas editing) remains open; do not report its CI as passing until the exact head checks complete successfully.
-- **Next implementation gates:** catalog drag/drop; adaptive collision-aware placement; visual grammar/accessibility polish; runtime-backed relationship discovery only where supported.
+- Keyboard-first canvas editing (PR #1682) and the composition contract (PR #1683) are merged. Their merge status does not imply that Flutter tests or analyzer checks were executed in this environment.
+- **Current implementation gate:** catalog drag/drop for connector tools and published skills, reusing the existing add callbacks.
+- **Following gates:** adaptive collision-aware placement; visual grammar/accessibility polish; runtime-backed relationship discovery only where supported.
 ### WPF-004H3F7 — digest-verified native FFM library staging — 2026-12-30
 
 **Status: source implementation and focused rejection tests authored; Maven/native execution and CI verification pending. Prototype only.** See [Linux cgroup mount-ID and FFM decision](decisions/ADR-GENERATOR-LINUX-FD-MOUNT-ID.md).
