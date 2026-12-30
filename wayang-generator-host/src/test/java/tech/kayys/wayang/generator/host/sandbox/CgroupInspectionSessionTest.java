@@ -192,7 +192,7 @@ class CgroupInspectionSessionTest {
     @Test
     void rejectsDifferentLibraryContentsEvenWhenTheExpectedDigestIsAlreadyCached() throws Exception {
         Path cgroup = Files.createDirectory(temporaryDirectory.resolve("cgroup"));
-        writeControls(cgroup, "100000 100000\\n", "536870912\\n", "128\\n");
+        writeControls(cgroup, "100000 100000\n", "536870912\n", "128\n");
         String trustedDigest = nativeLibrarySha256();
 
         // Prime the digest-keyed binding cache with the legitimate library.
