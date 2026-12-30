@@ -457,38 +457,70 @@ class _AgentBlueprintCanvasState extends State<AgentBlueprintCanvas> {
 
   Widget _buildBoard(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    return Container(
-      width: _canvasSize.width,
-      height: _canvasSize.height,
-      clipBehavior: Clip.hardEdge,
-      decoration: BoxDecoration(
-        color: colors.surfaceContainerLowest,
-        border: Border.all(color: Theme.of(context).dividerColor),
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Stack(
-        children: [
-          const Positioned.fill(child: CustomPaint(painter: _BlueprintGridPainter())),
-          for (final zone in AgentBlueprintZone.values)
-            _zone(zone, context),
-          for (final node in _nodes) _node(node, context),
-          if (_nodes.isEmpty)
-            const Positioned.fill(
-              child: Center(child: Text('The current draft is not a valid agent JSON object. Switch to Pro to inspect and repair it.')),
+    return DragTarget<AgentBlueprintCatalogDragData>(
+      key: const ValueKey('agent-blueprint-canvas-drop-target'),
+      onWillAcceptWithDetails: (_) => true,
+      onAcceptWithDetails: (details) => _addCatalogCapability(details.data),
+      builder: (context, candidates, rejected) {
+        final accepting = candidates.isNotEmpty;
+        return AnimatedContainer(
+          duration: const Duration(milliseconds: 120),
+          width: _canvasSize.width,
+          height: _canvasSize.height,
+          clipBehavior: Clip.hardEdge,
+          decoration: BoxDecoration(
+            color: colors.surfaceContainerLowest,
+            border: Border.all(
+              color: accepting ? colors.primary : Theme.of(context).dividerColor,
+              width: accepting ? 2 : 1,
             ),
-          if (_nodes.length == 1)
-            const Positioned(
-              left: 24,
-              right: 24,
-              bottom: 18,
-              child: Text(
-                'Use the capability catalog below to add tools and published skills.',
-                textAlign: TextAlign.center,
-              ),
-            ),
-        ],
-      ),
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Stack(
+            children: [
+              const Positioned.fill(child: CustomPaint(painter: _BlueprintGridPainter())),
+              for (final zone in AgentBlueprintZone.values) _zone(zone, context),
+              for (final node in _nodes) _node(node, context),
+              if (_nodes.isEmpty)
+                const Positioned.fill(
+                  child: Center(child: Text('The current draft is not a valid agent JSON object. Switch to Pro to inspect and repair it.')),
+                ),
+              if (_nodes.length == 1)
+                const Positioned(
+                  left: 24,
+                  right: 24,
+                  bottom: 18,
+                  child: Text(
+                    'Use the capability catalog below to add tools and published skills.',
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+              if (accepting)
+                Positioned(
+                  top: 16,
+                  right: 16,
+                  child: IgnorePointer(
+                    child: Chip(
+                      avatar: const Icon(Icons.add_circle_outline, size: 18),
+                      label: const Text('Release to add capability'),
+                      backgroundColor: colors.primaryContainer,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
     );
+  }
+
+  void _addCatalogCapability(AgentBlueprintCatalogDragData data) {
+    switch (data.kind) {
+      case AgentBlueprintCatalogItemKind.tool:
+        widget.onAddTool(data.identifier);
+      case AgentBlueprintCatalogItemKind.skill:
+        widget.onAddSkill(data.identifier);
+    }
   }
 
   Widget _zone(AgentBlueprintZone zone, BuildContext context) {
