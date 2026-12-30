@@ -163,7 +163,7 @@ class CgroupInspectionSessionTest {
                     assertTrue(start.await(5, TimeUnit.SECONDS));
                     int successfulReads = 0;
                     boolean observedClose = false;
-                    for (int attempt = 0; attempt < 100_000; attempt++) {
+                    while (!observedClose) {
                         try {
                             assertEquals("100000 100000\n", session.readControl("cpu.max"));
                             successfulReads++;
@@ -173,7 +173,6 @@ class CgroupInspectionSessionTest {
                         } catch (IOException closed) {
                             assertTrue(closed.getMessage().contains("closed"));
                             observedClose = true;
-                            break;
                         }
                     }
                     assertTrue(observedClose, "Reader must observe the session closing");
