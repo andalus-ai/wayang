@@ -109,20 +109,26 @@ class RestAgentToolInvocationAuthorizerTest {
     }
 
     @Test
-    void rejectsInvalidOrReplayApprovalReceiptBeforePolicy() {
+    void rejectsInvalidOrReplayApprovalReceiptAfterPolicyAllows() {
         var fixture = fixture(List.of("gmail.readonly"));
         var approved = new AgentToolInvocationAuthorizer.Request("tenant-a", "project-a", "mail-agent", "search_mail",
-                "gmail", "messages.search", "1", "project.mail", Map.of("query", "hello"), true, "operator-a", "receipt-123");
+                "gmail", "messages.search", "1", "project.mail", Map.of("query", "hello"), true,
+                "operator-a", "receipt-123", "run-123");
         var policyCalled = new java.util.concurrent.atomic.AtomicBoolean();
+        var verifierCalled = new java.util.concurrent.atomic.AtomicBoolean();
         var authorizer = new RestAgentToolInvocationAuthorizer(
                 List.of(descriptor(ToolOperationDescriptor.Access.READ, Set.of("gmail.readonly"))),
                 fixture.connections(), (request, operation) -> {
                     policyCalled.set(true);
                     return true;
-                }, (request, operation) -> false);
+                }, (request, operation) -> {
+                    verifierCalled.set(true);
+                    return false;
+                });
 
         assertThrows(SecurityException.class, () -> authorizer.authorize(approved));
-        assertFalse(policyCalled.get());
+        assertTrue(policyCalled.get(), "policy must be checked before consuming a one-time approval receipt");
+        assertTrue(verifierCalled.get());
     }
 
 

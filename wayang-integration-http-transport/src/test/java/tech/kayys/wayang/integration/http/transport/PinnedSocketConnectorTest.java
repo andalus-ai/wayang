@@ -195,6 +195,69 @@ class PinnedSocketConnectorTest {
     }
 
     @Test
+    void policyChangeClosesAnAlreadyReturnedConnection() throws Exception {
+        var registry = new ActiveConnectionRegistry();
+        var socket = new RecordingSocket();
+        var connector = new PinnedSocketConnector(testPolicyProvider(), registry,
+                new RecordingSocketFactory(socket), SSLContext.getDefault().getSocketFactory(),
+                Clock.fixed(NOW, ZoneOffset.UTC));
+        PinnedConnection connection = connector.connect(
+                destination("http", List.of(ip("8.8.8.8")), NOW.plusSeconds(30)),
+                Duration.ofSeconds(1), Duration.ofSeconds(2));
+
+        var change = registry.beginPolicyChange("tenant-test", "policy-test");
+        assertTrue(socket.closed, "policy change must close the active transport socket");
+        assertThrows(IOException.class, () -> registry.revision("tenant-test", "policy-test"),
+                "new connections remain blocked until the policy update is committed");
+        change.complete();
+        connection.close();
+    }
+
+    @Test
+    void failedSocketCloseKeepsPolicyBlockedAndCanBeRetried() throws Exception {
+        var registry = new ActiveConnectionRegistry();
+        var socket = new RecordingSocket();
+        socket.failCloseCount = 1;
+        var connector = new PinnedSocketConnector(testPolicyProvider(), registry,
+                new RecordingSocketFactory(socket), SSLContext.getDefault().getSocketFactory(),
+                Clock.fixed(NOW, ZoneOffset.UTC));
+        PinnedConnection connection = connector.connect(
+                destination("http", List.of(ip("8.8.8.8")), NOW.plusSeconds(30)),
+                Duration.ofSeconds(1), Duration.ofSeconds(2));
+
+        assertThrows(IOException.class, () -> registry.beginPolicyChange("tenant-test", "policy-test"));
+        assertThrows(IOException.class, () -> registry.revision("tenant-test", "policy-test"));
+        var retry = registry.beginPolicyChange("tenant-test", "policy-test");
+        assertTrue(socket.closed);
+        retry.complete();
+        connection.close();
+    }
+
+    @Test
+    void policyChangeBetweenPolicyCheckAndRegistrationClosesUnregisteredSocket() throws Exception {
+        var registry = new ActiveConnectionRegistry();
+        var socket = new RecordingSocket();
+        EgressPolicy allowed = new EgressPolicy("tenant-test", "policy-test", Set.of("api.example.com"),
+                Set.of("http"), Set.of(80), Duration.ofSeconds(30));
+        var provider = (EgressPolicyProvider) (tenant, id) -> {
+            try {
+                registry.beginPolicyChange(tenant, id);
+            } catch (IOException exception) {
+                throw new IllegalStateException(exception);
+            }
+            return CompletableFuture.completedFuture(Optional.of(allowed));
+        };
+        var connector = new PinnedSocketConnector(provider, registry,
+                new RecordingSocketFactory(socket), SSLContext.getDefault().getSocketFactory(),
+                Clock.fixed(NOW, ZoneOffset.UTC));
+
+        assertThrows(IOException.class,
+                () -> connector.connect(destination("http", List.of(ip("8.8.8.8")), NOW.plusSeconds(30)),
+                        Duration.ofSeconds(1), Duration.ofSeconds(2)));
+        assertTrue(socket.closed, "a stale policy revision must not be registered or connected");
+    }
+
+    @Test
     void enforcesTimeoutBounds() throws Exception {
         var connector = new PinnedSocketConnector(testPolicyProvider(), new RecordingSocketFactory(new RecordingSocket()),
                 SSLContext.getDefault().getSocketFactory(), Clock.fixed(NOW, ZoneOffset.UTC));
@@ -247,6 +310,7 @@ class PinnedSocketConnectorTest {
         private SocketAddress connectedTo;
         private boolean closed;
         private boolean failConnect;
+        private int failCloseCount;
         private Runnable afterConnect;
 
         @Override public void connect(SocketAddress endpoint, int timeout) throws IOException {
@@ -254,6 +318,12 @@ class PinnedSocketConnectorTest {
             if (failConnect) throw new IOException("simulated connect failure");
             if (afterConnect != null) afterConnect.run();
         }
-        @Override public synchronized void close() { closed = true; }
+        @Override public synchronized void close() throws IOException {
+            if (failCloseCount > 0) {
+                failCloseCount--;
+                throw new IOException("simulated socket close failure");
+            }
+            closed = true;
+        }
     }
 }

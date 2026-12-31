@@ -1,6 +1,8 @@
 package tech.kayys.wayang.generator.host.sandbox;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 
 import java.io.IOException;
 
@@ -25,6 +27,7 @@ class CgroupV2ProcfsReaderTest {
     }
 
     @Test
+    @EnabledOnOs(OS.LINUX)
     void readsCurrentProcessThroughSecureProcfsHandles() throws IOException {
         long pid = ProcessHandle.current().pid();
         CgroupV2ProcfsReader.ProcessSnapshot snapshot = new CgroupV2ProcfsReader().read(pid);
