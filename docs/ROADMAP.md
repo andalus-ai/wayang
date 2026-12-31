@@ -1715,6 +1715,16 @@ Status: probe harness added; first CI attempt was blocked by a missing reactor a
 - No Camel HTTP producer, redirect support, credential handling, connection pooling, or automatic retries were enabled.
 
 
+### WPF-004H5 — Native artifact consumer-side provenance verification
+
+**Status: verification gate added to the trusted-main workflow; execution pending.**
+
+- [x] Generate and validate SPDX 2.3 SBOM for verified native artifacts on trusted main (workflow run 52790456819).
+- [x] Create signed provenance attestations for both architecture-specific native library subjects and the SBOM on trusted main (workflow run 52790456819).
+- [ ] Execute consumer-side verification for all four downloaded native library files and the SBOM, enforcing repository, signer workflow and `refs/heads/main`.
+- [ ] Record verified subject digests and certificate/source identity evidence from the consumer-side verifier.
+- [ ] Pin compiler, linker, libc, runner image and relevant build actions to immutable identifiers; establish independent builder verification and complete source/build dependency inventory.
+- Provider execution remains disabled. Producer-side attestation success is not consumer-side verification, and neither proves runtime FFM correctness or process isolation.
 ### HTTP active-connection policy revocation — 2026-12-31
 
 **Status: implementation and focused regression tests authored; Maven/CI verification pending. HTTP producer remains disabled.**
