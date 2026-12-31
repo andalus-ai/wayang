@@ -125,16 +125,16 @@ class ReleaseArchiveReconciliationCoordinatorTest {
         var evidence = List.of(
                 new JdbcReleaseArchiveLedgerInventory.ReleaseEvidenceEntry(
                         "release", "tenant/project/valid", digest, 100, 200,
-                        true, true, true, true, false),
+                        true, true, true, true),
                 new JdbcReleaseArchiveLedgerInventory.ReleaseEvidenceEntry(
                         "release", "tenant/project/missing-retirement", digest, 100, 200,
-                        true, true, false, false, false),
+                        true, true, false, false),
                 new JdbcReleaseArchiveLedgerInventory.ReleaseEvidenceEntry(
                         "release", "tenant/project/timestamp-mismatch", digest, 101, 200,
-                        true, true, true, false, false),
+                        true, true, true, false),
                 new JdbcReleaseArchiveLedgerInventory.ReleaseEvidenceEntry(
                         "release", "tenant/project/missing-owner", digest, 100, 200,
-                        false, false, true, true, false),
+                        false, false, true, true),
                 new JdbcReleaseArchiveLedgerInventory.ReleaseEvidenceEntry(
                         "release", "tenant/project/digest-mismatch", digest, 100, 200,
                         true, false, true, true));

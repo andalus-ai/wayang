@@ -89,7 +89,7 @@ jobs:
         run: |
           set -e
           mvn -B -q install -DskipTests -pl wayang-gamelan-worker -am
-          d="${{ github.workspace }}/target/release-smoke/gamelan"
+          d="${{ github.workspace }}/target/release-smoke/gamelan-subagents"
           mvn -B -q -f "$d/pom.xml" package
           test -f "$d/target/quarkus-app/quarkus-run.jar"
 

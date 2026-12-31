@@ -13,6 +13,8 @@ dependencies:
     sdk: flutter
 
   material_ui: ^1.12.0
+  wy_agent_plugin:
+    path: ../wy_agent_plugin
   wy_core:
     path: ../wy_core
 

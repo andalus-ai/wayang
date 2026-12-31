@@ -38,7 +38,7 @@ class FeedbackScreen extends ConsumerWidget {
     final filter = ref.watch(feedbackKindFilterProvider);
     final query = ref.watch(_feedbackQueryProvider);
     final hideDone = ref.watch(_feedbackHideDoneProvider);
-    final summary = ref.watch(feedbackSummaryProvider).valueOrNull;
+    final summary = ref.watch(feedbackSummaryProvider).value;
 
     final header = WdsPageHeader(
       title: 'Feedback',
