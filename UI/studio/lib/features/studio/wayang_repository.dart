@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'package:wy_core/utils/utils.dart';
-import 'package:wy_schema/wy_schema.dart';
+import 'package:wy_schema/wy_schema.dart' hide ToolTypeInfo;
 import 'package:wy_bpmn_plugin/wy_bpmn_plugin.dart';
 import 'package:wy_dmn_plugin/wy_dmn_plugin.dart';
 import 'package:wy_bpmn_plugin/bpmn_mapper.dart' show bpmnFromDocument, bpmnToDocument;

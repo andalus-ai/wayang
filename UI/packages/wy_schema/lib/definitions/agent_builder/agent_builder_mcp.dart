@@ -1,6 +1,6 @@
 part of '../agent_builder.dart';
 
-mixin _AgentBuilderMcp on _AgentBuilderStateBase {
+extension on _AgentBuilderState {
 
   Widget _mcpSettings(
       AgentToolForm tool, void Function(AgentToolForm, {bool rebuild}) update) {

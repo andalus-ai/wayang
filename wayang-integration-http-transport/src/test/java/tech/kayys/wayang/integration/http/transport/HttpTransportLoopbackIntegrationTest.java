@@ -51,7 +51,7 @@ class HttpTransportLoopbackIntegrationTest {
             InetAddress loopback = InetAddress.getLoopbackAddress();
             ValidatedDestination destination = destination(server.getLocalPort(), loopback);
             Http11Response response;
-            try (PinnedConnection connection = new PinnedSocketConnector(policyProvider(server.getLocalPort())).connect(
+            try (PinnedConnection connection = connector(server.getLocalPort()).connect(
                     destination, Duration.ofSeconds(2), Duration.ofSeconds(2))) {
                 response = new Http11Codec().execute(connection,
                         new Http11Request(HttpMethod.GET, "/health", Map.of(), new byte[0]), 128, 128);
@@ -84,7 +84,7 @@ class HttpTransportLoopbackIntegrationTest {
             });
 
             InetAddress loopback = InetAddress.getLoopbackAddress();
-            PinnedConnection connection = new PinnedSocketConnector(policyProvider(server.getLocalPort())).connect(
+            PinnedConnection connection = connector(server.getLocalPort()).connect(
                     destination(server.getLocalPort(), loopback), Duration.ofSeconds(2), Duration.ofMillis(150));
             assertThrows(SocketTimeoutException.class, () -> new Http11Codec().execute(connection,
                     new Http11Request(HttpMethod.GET, "/slow", Map.of(), new byte[0]), 128, 128));
@@ -97,10 +97,16 @@ class HttpTransportLoopbackIntegrationTest {
         }
     }
 
-    private static EgressPolicyProvider policyProvider(int port) {
-        return (tenant, id) -> CompletableFuture.completedFuture(Optional.of(
-                new EgressPolicy(tenant, id, Set.of("localhost"),
-                        Set.of("http"), Set.of(port), Duration.ofSeconds(30))));
+    private static PinnedSocketConnector connector(int port) {
+        EgressPolicyProvider policies = (tenantId, policyId) -> CompletableFuture.completedFuture(
+                Optional.of(new EgressPolicy(
+                        tenantId,
+                        policyId,
+                        Set.of("localhost"),
+                        Set.of("http"),
+                        Set.of(port),
+                        Duration.ofMinutes(1))));
+        return new PinnedSocketConnector(policies);
     }
 
     private static ValidatedDestination destination(int port, InetAddress address) {

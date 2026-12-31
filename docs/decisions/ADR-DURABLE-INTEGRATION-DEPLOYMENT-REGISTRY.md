@@ -91,3 +91,12 @@ The durable deployment record now stores nullable `runtime_instance_id` separate
 The JDBC schema adds the nullable column and an idempotent `ALTER TABLE ... ADD COLUMN IF NOT EXISTS` for existing installations. Existing rows are intentionally left null: the migration cannot infer which runtime instance accepted a historical deployment. Such rows must remain ineligible for automatic provider reconciliation until an explicit operator/provider recovery path establishes ownership. The compatibility record constructor likewise leaves the instance ID null.
 
 This is an ownership prerequisite, not reconciliation itself. No provider inspection result changes durable state in this increment; unsupported providers, mismatched runtime instances, and legacy null identities must remain unresolved.
+
+
+## Provider-aware inspection precondition — 2026-12-31
+
+API-core now provides `ProviderAwareIntegrationDeploymentInspector` as a read-only boundary for durable records in `UNKNOWN`. The caller must obtain the record through a tenant-scoped store lookup and supply the runtime selected for the persisted provider. The inspector checks, in order, that the record is unresolved, the selected provider ID exactly matches the persisted provider ID, the record has both a concrete runtime instance ID and runtime deployment ID, and the selected runtime descriptor exposes the exact persisted instance ID. Only then does it call `inspectDeployment` with the persisted runtime deployment ID.
+
+The result distinguishes provider mismatch, legacy/unbound identity, missing runtime deployment ID, runtime-instance mismatch, provider unavailability, unsupported inspection, authoritative PRESENT, and NOT_FOUND from the exact matched instance. A NOT_FOUND result from a different instance is never requested or accepted. A PRESENT or NOT_FOUND result is only an observation inside the selected provider's declared ownership scope; it is not by itself a durable state transition.
+
+This increment is intentionally read-only: it does not update `UNKNOWN`, auto-redeploy, close a runtime owned by the caller, expose a REST endpoint, or create a tenant authorization boundary. The caller remains responsible for tenant-scoped lookup and selecting the correct provider instance. The next gate is a separately reviewed reconciliation policy that maps only authoritative observations to legal optimistic store transitions and preserves UNKNOWN for unsupported, unavailable, mismatched, ambiguous, or legacy-unbound records.
