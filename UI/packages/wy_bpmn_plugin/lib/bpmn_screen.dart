@@ -9,6 +9,7 @@ import 'provider/bpmn_catalog_provider.dart';
 import 'provider/bpmn_lifecycle_provider.dart';
 import 'provider/bpmn_run_launch_provider.dart';
 import 'provider/bpmn_provider.dart';
+import 'provider/debug_provider.dart';
 import 'bpmn_canvas.dart';
 import 'bpmn_panels.dart';
 import 'widgets/debug_panel.dart';
@@ -31,7 +32,7 @@ class BpmnScreen extends ConsumerWidget {
       _,
       next,
     ) {
-      final items = next.valueOrNull;
+      final items = next.value;
       if (items != null &&
           items.isNotEmpty &&
           ref.read(activeBpmnDiagramIdProvider) == null) {
@@ -286,7 +287,7 @@ class _BpmnToolbar extends ConsumerWidget {
                       context,
                       ref,
                       action,
-                      listAsync.valueOrNull ?? const [],
+                      listAsync.value ?? const [],
                     ),
                     itemBuilder: (context) => [
                       const PopupMenuItem(

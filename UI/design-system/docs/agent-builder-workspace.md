@@ -365,3 +365,23 @@ blocks, and the inspector remains the authoritative editing surface.
 Do not use compact presentation to conceal configuration fields, warnings or
 capability requirements. If additional information cannot fit on a canvas
 card, keep it available in the inspector rather than silently dropping it.
+
+
+## Adaptive capability-zone spacing
+
+Action and skill zones size their vertical extent from the number of projected
+capabilities and the active block height. Default positions use a shared
+block-step calculation (card height plus a consistent gap), so the seeded
+layout remains collision-resistant in both compact and comfortable density.
+The trust zone and canvas height follow the larger capability group. Zone bounds
+also include the current vertical extents of positioned blocks, so switching
+density or manually moving a block does not leave it outside its visual zone.
+
+This is an initial-layout and zone-geometry improvement, not an automatic
+reflow of existing author placements. Existing block coordinates are retained
+when documents change or density changes; manually dragged blocks are not
+moved to make room. The canvas continues to expand to include manually placed
+content. Authors can use zone navigation and Find block to inspect dense
+groups. Zone size and block count are visual organization hints only and do
+not represent execution order, dependencies, permissions, readiness or
+publishing status.

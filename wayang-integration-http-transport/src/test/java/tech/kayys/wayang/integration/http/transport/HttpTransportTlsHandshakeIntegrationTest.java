@@ -14,6 +14,9 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -28,6 +31,8 @@ import javax.net.ssl.SSLServerSocket;
 import javax.net.ssl.SSLSocket;
 import javax.net.ssl.TrustManagerFactory;
 import org.junit.jupiter.api.Test;
+import tech.kayys.wayang.integration.egress.EgressPolicy;
+import tech.kayys.wayang.integration.egress.EgressPolicyProvider;
 import tech.kayys.wayang.integration.egress.ValidatedDestination;
 import tech.kayys.wayang.integration.egress.ValidatedDestinationFixture;
 
@@ -45,7 +50,7 @@ class HttpTransportTlsHandshakeIntegrationTest {
         try (SSLServerSocket server = server(serverContext);
              ExecutorService executor = Executors.newSingleThreadExecutor()) {
             Future<List<String>> serverSni = acceptAndHandshake(server, executor);
-            PinnedSocketConnector connector = connector(trustedClientContext);
+            PinnedSocketConnector connector = connector(trustedClientContext, "localhost", server.getLocalPort());
 
             try (PinnedConnection connection = connector.connect(
                     destination("localhost", server.getLocalPort()),
@@ -62,7 +67,7 @@ class HttpTransportTlsHandshakeIntegrationTest {
         try (ExecutorService executor = Executors.newSingleThreadExecutor();
              SSLServerSocket server = server(serverContext())) {
             Future<List<String>> serverHandshake = acceptAndHandshake(server, executor);
-            PinnedSocketConnector connector = connector(trustedClientContext());
+            PinnedSocketConnector connector = connector(trustedClientContext(), "wrong.example", server.getLocalPort());
 
             assertThrows(SSLHandshakeException.class, () -> connector.connect(
                     destination("wrong.example", server.getLocalPort()),
@@ -76,7 +81,7 @@ class HttpTransportTlsHandshakeIntegrationTest {
         try (ExecutorService executor = Executors.newSingleThreadExecutor();
              SSLServerSocket server = server(serverContext())) {
             Future<List<String>> serverHandshake = acceptAndHandshake(server, executor);
-            PinnedSocketConnector connector = connector(SSLContext.getDefault());
+            PinnedSocketConnector connector = connector(SSLContext.getDefault(), "localhost", server.getLocalPort());
 
             assertThrows(SSLHandshakeException.class, () -> connector.connect(
                     destination("localhost", server.getLocalPort()),
@@ -85,9 +90,12 @@ class HttpTransportTlsHandshakeIntegrationTest {
         }
     }
 
-    private static PinnedSocketConnector connector(SSLContext clientContext) {
+    private static PinnedSocketConnector connector(SSLContext clientContext, String hostname, int port) {
+        EgressPolicyProvider policies = (tenant, id) -> CompletableFuture.completedFuture(Optional.of(
+                new EgressPolicy(tenant, id, Set.of(hostname),
+                        Set.of("https"), Set.of(port), Duration.ofSeconds(30))));
         return new PinnedSocketConnector(
-                SocketFactory.getDefault(), clientContext.getSocketFactory(), java.time.Clock.systemUTC());
+                policies, SocketFactory.getDefault(), clientContext.getSocketFactory(), java.time.Clock.systemUTC());
     }
 
     private static SSLServerSocket server(SSLContext context) throws Exception {

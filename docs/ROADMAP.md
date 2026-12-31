@@ -1613,13 +1613,17 @@ This is in-process lifecycle hardening only. It does not add durable deployment 
 
 ### Integration runtime inspection contract — 2026-12-30
 
-**Status: engine-neutral inspection result and Camel Core process-local implementation authored; durable reconciliation and REST status operations remain open.**
+**Status: engine-neutral inspection SPI, Camel Core process-local implementation, and API-core provider/instance-aware read-only inspector are implemented; durable state reconciliation and REST status operations remain open.**
 
 - Added explicit inspection outcomes: `PRESENT`, `NOT_FOUND`, and `UNSUPPORTED`. The default SPI implementation is `UNSUPPORTED`; an empty legacy status lookup is not treated as proof of absence.
 - Camel Core advertises `lifecycle:inspect` and reports active/stopped deployment entries from its own process-local registry.
 - A newly created Camel Core runtime reports identifiers from an earlier runtime instance as `NOT_FOUND`. It does not restore routes, reattach deployments, or automatically resolve durable `UNKNOWN` records.
 - This result is authoritative only within the selected Camel Core runtime instance. It does not prove remote runtime termination, establish tenant authorization, or provide cross-replica coordination.
-- Next gate: build a provider-aware reconciliation service that verifies provider/runtime identity and only resolves durable state when the provider can make an authoritative observation. Unsupported or ambiguous results must remain `UNKNOWN`. Keep tenant-scoped status/undeploy REST endpoints gated on that work.
+- Added `ProviderAwareIntegrationDeploymentInspector` for durable `UNKNOWN` records. It requires exact persisted provider ID, concrete runtime instance ID, and runtime deployment ID; a provider is not invoked when provider or legacy identity checks fail.
+- A `NOT_FOUND` observation is accepted only after the selected runtime descriptor matches the exact persisted instance. A different/new Camel process cannot resolve the old instance's deployment as stopped.
+- The inspector is read-only. It does not mutate the durable ledger, redeploy, or own/close the supplied runtime. Unsupported, unavailable, mismatched, and legacy-unbound records remain unresolved.
+- Focused API-core tests cover exact identity matching, cross-instance NOT_FOUND rejection, same-instance NOT_FOUND, provider mismatch, legacy/missing IDs, unsupported/unavailable providers, and non-UNKNOWN records. Maven and CI execution are pending; no passing result is claimed.
+- Next gate: define and test an explicit reconciliation policy that maps only authoritative observations to legal optimistic store transitions. Keep tenant-scoped status/undeploy REST endpoints gated on that work.
 ## AB2.5 — Agent Delegation release-target compatibility
 
 **Current increment: compatibility contract and evidence baseline.** The saved-agent tool remains one canonical `type: agent` / `config.agent` binding. Studio must distinguish runtime support from authoring completeness and must not infer support from a configured callee or catalog entry.
@@ -1696,7 +1700,9 @@ Added a generated `GAMELAN/REMOTE` release fixture containing the real parent-to
 
 The Gamelan runtime reactor is now built with the standalone module's `remote-grpc` profile (`-f pom.xml -pl runtime/gamelan-runtime-standalone -am -Premote-grpc`). This is necessary because the default standalone artifact intentionally excludes the Quarkus gRPC server. The new probe is exploratory/non-required and does not alter the main CI gate.
 
-Status: harness added; CI has not yet executed this branch. **GAMELAN delegation remains UNVERIFIED** until the generated artifact passes the live runtime probe. The scripted worker unit test alone is not sufficient evidence. No production compatibility status is upgraded by this change.
+The first CI attempt reached the Wayang module-install phase but did not reach release generation or the live probe: Maven could not resolve the worker's test-scoped `gamelan-sdk-client-local:0.1.1` dependency from Central. The workflow now selects `sdk/gamelan-sdk-client-local` alongside the standalone runtime in the Gamelan reactor, so its artifact and transitive reactor dependencies are installed locally. Follow-on diagnostics now skip cleanly when an earlier build phase has not produced the release artifacts.
+
+Status: probe harness added; first CI attempt was blocked by a missing reactor artifact, and the workflow correction is awaiting CI. **GAMELAN delegation remains UNVERIFIED** until the generated artifact passes the live runtime probe. The scripted worker unit test and successful dependency installation alone are not sufficient evidence. No production compatibility status is upgraded by this change.
 ### HTTP transport connection-time policy revalidation — 2026-12-30
 
 **Status: implementation and focused regression tests authored; CI/Maven verification pending. HTTP producer remains disabled.**
@@ -1707,3 +1713,27 @@ Status: harness added; CI has not yet executed this branch. **GAMELAN delegation
 - Added regression coverage for policy revocation before socket creation, between failed-address failover attempts, and during connect (the new socket must be closed). Existing DNS pinning and in-flight expiry tests remain.
 - This is connection-time revocation, not continuous revocation of a socket already returned to its caller. Active-connection lifetime/revocation semantics remain open; do not claim that an already-active socket is forcibly terminated by a policy update.
 - No Camel HTTP producer, redirect support, credential handling, connection pooling, or automatic retries were enabled.
+
+
+### HTTP active-connection policy revocation — 2026-12-31
+
+**Status: implementation and focused regression tests authored; Maven/CI verification pending. HTTP producer remains disabled.**
+
+- Added `ActiveConnectionRegistry` to track connecting and established sockets by tenant and policy.
+- Connector captures a policy generation before provider lookup and registers the socket before TCP connect. A generation change before registration fails closed; a policy-change event closes every registered socket, including already-returned connections.
+- `PinnedConnection` owns the revocation lease and closes/deregisters it at exchange completion.
+- Policy administration must share the registry across connectors, call `beginPolicyChange(tenantId, policyId)` before changing policy state, and call the returned `PolicyChange.complete()` only after the provider sees the committed policy. New connections remain blocked during the update. Multi-process deployments need the barrier in every process; this registry is process-local.
+- Tests cover active socket closure and the revision-check/registration race. Tests are authored; no passing Maven or CI result is claimed.
+- This does not enable HTTP execution, add pooling/retries/redirects/credentials, or provide distributed revocation.
+### Camel Kafka deployment-time security orchestration — 2026-12-31
+
+**Status: ordered security coordinator and focused regression tests authored; integration into the durable deployment pipeline and CI verification remain open.**
+
+- Added `KafkaDeploymentSecurityCoordinator` in API core. It requires a server-resolved `Principal`, `INTEGRATION_DEPLOY`, and exact principal/artifact tenant equality before invoking either provider.
+- Resolves the exact requested cluster policy first and verifies that the returned policy is scoped to the requested policy ID, topic, operation, consumer group and no-wider workload limits.
+- Resolves SASL credentials only after policy authorization succeeds, using the credential reference returned by that trusted policy. TLS-only policies do not invoke the SASL credential resolver.
+- Returns a closeable deployment-security result; callers must close it immediately after constructing client authentication configuration and wipe their own temporary character-array copies.
+- Regression tests cover unauthorized and cross-tenant short-circuiting, policy denial, policy-scope mismatch, resolver tenant context, credential ordering, TLS behavior and missing credentials.
+- This increment does not yet invoke the coordinator from `IntegrationDeploymentService` or a REST deployment flow, does not supply a concrete Kafka policy provider, and does not construct Camel routes or broker clients. Kafka remains disabled and must not be advertised.
+
+**Next gate:** wire this coordinator into the authenticated integration deployment path without changing non-Kafka deployments, define trusted administrator-owned policy-provider configuration, and verify authorization-before-side-effects through the API deployment tests and full Maven CI.

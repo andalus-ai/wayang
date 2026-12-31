@@ -28,6 +28,7 @@ Needs 0 secret(s); agent tasks (model keys are secrets `llm.<provider>.api-key`;
 
 - The workflows use agent tasks: they run through the built-in chat-model loop in Agents.java (model provider/model; key = secret llm.<provider>.api-key; endpoint WAYANG_LLM_<PROVIDER>_URL; tools = the connectors of this release; a tool listed in requireApproval is recorded and only run by the agent-actions step after a person approves). Replace Agents.invoker to use another runtime such as Andalus.
 - Agents call other agents of this release (agent -> every agent it can reach): helper -> specialist. Each call is a fresh conversation answered by the callee with its own prompt, persona and guardrails; at most 3 levels deep and 20 sub-agent calls per run, and a callee never outlives its caller's timeout.
+- Agent delegation compatibility: SUPPORTED for STANDALONE. The generated standalone release uses the embedded runtime's agent tool loop. Evidence: SubAgentsReleaseTest exercises parent-to-child calls through EmbeddedRuntime; the generated SERVICE artifact is exercised end-to-end by GeneratedReleaseRunsTest using the same runtime path.
 - Runs live in memory and are lost on restart. For durable, long-running workflows use the GAMELAN target.
 - The generated project needs tech.kayys.wayang:wayang-embed version 0.0.1 from a repository you control: run `mvn install` in the Wayang repository, or publish them to your registry.
 

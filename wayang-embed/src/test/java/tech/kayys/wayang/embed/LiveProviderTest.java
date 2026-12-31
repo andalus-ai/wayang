@@ -45,7 +45,7 @@ class LiveProviderTest {
             case "llm.openai.api-key" -> System.getenv("OPENAI_API_KEY");
             case "llm.anthropic.api-key" -> System.getenv("ANTHROPIC_API_KEY");
             default -> null;
-        }, (t, p, n) -> null, env, null);
+        }, (t, p, n) -> null, env);
     }
 
     private void assertToolRoundTrip(Map<String, Object> out) {

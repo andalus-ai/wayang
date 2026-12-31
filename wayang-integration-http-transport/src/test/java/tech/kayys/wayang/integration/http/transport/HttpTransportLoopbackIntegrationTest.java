@@ -13,12 +13,17 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
+import tech.kayys.wayang.integration.egress.EgressPolicy;
+import tech.kayys.wayang.integration.egress.EgressPolicyProvider;
 import tech.kayys.wayang.integration.egress.ValidatedDestination;
 import tech.kayys.wayang.integration.egress.ValidatedDestinationFixture;
 import tech.kayys.wayang.integration.ir.HttpMethod;
@@ -46,7 +51,7 @@ class HttpTransportLoopbackIntegrationTest {
             InetAddress loopback = InetAddress.getLoopbackAddress();
             ValidatedDestination destination = destination(server.getLocalPort(), loopback);
             Http11Response response;
-            try (PinnedConnection connection = new PinnedSocketConnector().connect(
+            try (PinnedConnection connection = connector(server.getLocalPort()).connect(
                     destination, Duration.ofSeconds(2), Duration.ofSeconds(2))) {
                 response = new Http11Codec().execute(connection,
                         new Http11Request(HttpMethod.GET, "/health", Map.of(), new byte[0]), 128, 128);
@@ -79,7 +84,7 @@ class HttpTransportLoopbackIntegrationTest {
             });
 
             InetAddress loopback = InetAddress.getLoopbackAddress();
-            PinnedConnection connection = new PinnedSocketConnector().connect(
+            PinnedConnection connection = connector(server.getLocalPort()).connect(
                     destination(server.getLocalPort(), loopback), Duration.ofSeconds(2), Duration.ofMillis(150));
             assertThrows(SocketTimeoutException.class, () -> new Http11Codec().execute(connection,
                     new Http11Request(HttpMethod.GET, "/slow", Map.of(), new byte[0]), 128, 128));
@@ -90,6 +95,18 @@ class HttpTransportLoopbackIntegrationTest {
         } finally {
             allowServerToFinish.countDown();
         }
+    }
+
+    private static PinnedSocketConnector connector(int port) {
+        EgressPolicyProvider policies = (tenantId, policyId) -> CompletableFuture.completedFuture(
+                Optional.of(new EgressPolicy(
+                        tenantId,
+                        policyId,
+                        Set.of("localhost"),
+                        Set.of("http"),
+                        Set.of(port),
+                        Duration.ofMinutes(1))));
+        return new PinnedSocketConnector(policies);
     }
 
     private static ValidatedDestination destination(int port, InetAddress address) {

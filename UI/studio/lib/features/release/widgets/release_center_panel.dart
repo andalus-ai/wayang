@@ -413,8 +413,10 @@ class ReleaseCenterPanel extends StatelessWidget {
   }
 
   Widget _downloadInstructions(BuildContext context, ReleasePlan plan) {
-    final command = releaseDownloadCommand(
-        baseUrl, selectedProjectId!, form, plan.zipName);
+    final projectId = selectedProjectId;
+    final command = projectId == null
+        ? null
+        : releaseDownloadCommand(baseUrl, projectId, form, plan.zipName);
     final colors = Theme.of(context).colorScheme;
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -453,36 +455,38 @@ class ReleaseCenterPanel extends StatelessWidget {
               _inlineMessage(context, downloadSecurityNotice!,
                   Icons.verified_user_outlined, colors.secondary),
             ],
-            const SizedBox(height: 12),
-            Text('Automated download',
-                style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    )),
-            const SizedBox(height: 6),
-            SelectableText(command,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      fontFamily: 'monospace',
-                    )),
-            const SizedBox(height: 10),
-            Align(
-              alignment: Alignment.centerRight,
-              child: WdsButton(
-                label: 'Copy download command',
-                icon: Icons.copy_outlined,
-                variant: WdsButtonVariant.secondary,
-                onPressed: () async {
-                  await Clipboard.setData(ClipboardData(text: command));
-                  if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text(
-                            'Command copied. No API token is included in it.'),
-                      ),
-                    );
-                  }
-                },
+            if (command != null) ...[
+              const SizedBox(height: 12),
+              Text('Automated download',
+                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      )),
+              const SizedBox(height: 6),
+              SelectableText(command,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        fontFamily: 'monospace',
+                      )),
+              const SizedBox(height: 10),
+              Align(
+                alignment: Alignment.centerRight,
+                child: WdsButton(
+                  label: 'Copy download command',
+                  icon: Icons.copy_outlined,
+                  variant: WdsButtonVariant.secondary,
+                  onPressed: () async {
+                    await Clipboard.setData(ClipboardData(text: command));
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text(
+                              'Command copied. No API token is included in it.'),
+                        ),
+                      );
+                    }
+                  },
+                ),
               ),
-            ),
+            ],
           ],
         ),
       ),

@@ -47,6 +47,7 @@ verified only by reading the properties (no running server in CI).
 - A human task with a configured `assignee` can be completed only by the authenticated principal whose `userId` exactly matches that rendered assignee. Tenant/project `TASK_COMPLETE` permission remains required as well.
 - Tasks without an assignee remain governed by the existing tenant/project permission model; deployments that need individual accountability should configure an assignee. Group/role assignees are not inferred from this string field.
 - Task completion outputs are caller-controlled workflow data. They cannot supply the reserved `approvalReceipt` field; approval evidence must be minted and propagated by trusted server-side code, not by a form submission.
+- `agent-actions` never reads `approvalReceipt` from workflow variables or node inputs. Until a trusted runtime completion-context issuer/propagator is implemented, the store-backed verifier receives no receipt and bound approved actions fail closed; do not work around this by mapping a receipt into process data.
 - This is an authorization boundary, not the complete approval-receipt lifecycle: authenticated receipt issuance and trusted propagation into a resumed agent action are still outstanding.
 
 ## Tenants, triggers and chat channels

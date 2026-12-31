@@ -10,11 +10,14 @@ public final class PinnedConnection implements AutoCloseable {
     private final Socket socket;
     private final InetSocketAddress remoteAddress;
     private final String hostname;
+    private final ActiveConnectionRegistry.Lease lease;
 
-    PinnedConnection(Socket socket, InetSocketAddress remoteAddress, String hostname) {
+    PinnedConnection(
+            Socket socket, InetSocketAddress remoteAddress, String hostname, ActiveConnectionRegistry.Lease lease) {
         this.socket = Objects.requireNonNull(socket, "socket");
         this.remoteAddress = Objects.requireNonNull(remoteAddress, "remoteAddress");
         this.hostname = Objects.requireNonNull(hostname, "hostname");
+        this.lease = Objects.requireNonNull(lease, "lease");
     }
 
     /** Socket for a bounded HTTP codec; callers must not replace its remote peer or re-resolve the host. */
@@ -24,5 +27,5 @@ public final class PinnedConnection implements AutoCloseable {
     public String hostname() { return hostname; }
 
     @Override
-    public void close() throws IOException { socket.close(); }
+    public void close() throws IOException { lease.close(); }
 }

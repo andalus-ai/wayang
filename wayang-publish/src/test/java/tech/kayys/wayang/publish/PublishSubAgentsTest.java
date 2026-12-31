@@ -111,7 +111,6 @@ class PublishSubAgentsTest {
 
     @Test
     @SuppressWarnings("unchecked")
-    @SuppressWarnings("unchecked")
     void releasesWithoutAgentCallsHaveNoDelegationAssessment() {
         var p = Publisher.generate(bundle(agent("helper", List.of(), List.of())), OPTS);
         assertTrue(p.notes().stream().noneMatch(n -> n.startsWith("Agents call other agents")));

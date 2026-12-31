@@ -335,7 +335,8 @@ Preserve the audited boundaries:
 - Bind the concrete runtime instance ID in the durable deployment record before invoking the runtime side effect. Store implementations must reject post-deployment binding or changing an existing instance owner.
 - Runtime descriptors must expose a stable concrete instance ID for the lifetime of the runtime object. The compatibility-generated UUID is process-local; do not claim it survives restart or proves remote provider ownership.
 - Preserve nullable runtime instance IDs on historical rows. Never infer or backfill ownership from provider ID, logical runtime ID, timestamps, or a missing deployment in a different runtime instance.
-- Provider reconciliation must match the exact provider, persisted runtime instance, and runtime deployment ID. Unsupported, mismatched, ambiguous, or legacy-unbound records remain UNKNOWN; never auto-redeploy to resolve uncertainty.
+- Provider reconciliation must match the exact provider, persisted runtime instance, and runtime deployment ID. The API-core `ProviderAwareIntegrationDeploymentInspector` is read-only and accepts observations only after all three identities match. A `NOT_FOUND` from another runtime instance is not evidence about the stored deployment. Unsupported, unavailable, mismatched, ambiguous, or legacy-unbound records remain UNKNOWN; never auto-redeploy to resolve uncertainty.
+- Do not treat a read-only inspection result as permission to mutate the durable ledger. State reconciliation requires a separately reviewed mapping from provider observations to legal optimistic transitions; tenant-scoped record lookup and runtime selection remain the caller's responsibility.
 - Follow [ADR: Durable Integration Deployment Registry](../decisions/ADR-DURABLE-INTEGRATION-DEPLOYMENT-REGISTRY.md) before changing this lifecycle or exposing status/undeploy APIs.
 
 ### Native artifact SBOM requirements

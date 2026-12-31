@@ -3,7 +3,8 @@ import 'package:wy_plugin_core/plugins/capability_manifest.dart';
 import 'package:wy_plugin_core/plugins/plugin.dart';
 
 class SkillsPlugin extends StudioPlugin {
-  const SkillsPlugin();
+  const SkillsPlugin({this.screenBuilder});
+  final WidgetBuilder? screenBuilder;
   @override
   String get id => 'skills';
   @override
@@ -34,6 +35,6 @@ class SkillsPlugin extends StudioPlugin {
   PluginNavEntry get navEntry => PluginNavEntry(
     label: 'Skills',
     icon: Icons.menu_book_outlined,
-    builder: (context) => const DefinitionsScreen(kind: DefinitionKind.skill),
+    builder: screenBuilder ?? (context) => const SizedBox.shrink(),
   );
 }

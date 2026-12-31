@@ -35,7 +35,7 @@ class RuntimeManagementCredentialRejectionGuardTest {
 
         guard.reject("registration-token-b");
 
-        assertFalse(guard.isRejected("registration-token-a"));
         assertTrue(guard.isRejected("registration-token-b"));
+        assertFalse(guard.isRejected("registration-token-a"));
     }
 }
