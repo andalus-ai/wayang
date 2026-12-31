@@ -218,19 +218,35 @@ final class CgroupInspectionSession implements AutoCloseable {
 
         static synchronized NativeBindings load(Path library, String expectedSha256) throws IOException {
             String expectedDigest = expectedSha256.toLowerCase();
-            // Stage and verify the supplied bytes before consulting the cache. A digest-keyed
-            // cache hit must not let a different, symlinked, or tampered source bypass validation.
+            // Verify every supplied library before consulting the digest-keyed cache.
+            // A cache hit must not bypass path, file-type, permission, size, or byte validation.
             Path source = library.toAbsolutePath().normalize();
             Path stagedLibrary = stageVerifiedLibrary(source, expectedDigest);
-            NativeBindings existing = NATIVE_BINDINGS.get(expectedDigest);
-            if (existing != null) {
-                Files.deleteIfExists(stagedLibrary);
-                Files.deleteIfExists(stagedLibrary.getParent());
-                return existing;
+            Throwable primaryFailure = null;
+            try {
+                NativeBindings existing = NATIVE_BINDINGS.get(expectedDigest);
+                if (existing != null) {
+                    return existing;
+                }
+
+                NativeBindings loaded = loadUncached(stagedLibrary);
+                NATIVE_BINDINGS.put(expectedDigest, loaded);
+                return loaded;
+            } catch (IOException | RuntimeException | Error failure) {
+                primaryFailure = failure;
+                throw failure;
+            } finally {
+                try {
+                    Files.deleteIfExists(stagedLibrary);
+                    Files.deleteIfExists(stagedLibrary.getParent());
+                } catch (IOException cleanupFailure) {
+                    if (primaryFailure != null) {
+                        primaryFailure.addSuppressed(cleanupFailure);
+                    } else {
+                        throw cleanupFailure;
+                    }
+                }
             }
-            NativeBindings loaded = loadUncached(stagedLibrary);
-            NATIVE_BINDINGS.put(expectedDigest, loaded);
-            return loaded;
         }
 
         private static Path stageVerifiedLibrary(Path library, String expectedDigest) throws IOException {
