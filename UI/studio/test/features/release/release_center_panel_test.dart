@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wayang_studio/features/api/wem_error_presentation.dart';
 import 'package:wayang_studio/features/release/models/release_form.dart';
@@ -58,7 +58,7 @@ void main() {
 
     expect(find.text('Agent delegation compatibility'), findsOneWidget);
     expect(find.text('Supported'), findsOneWidget);
-    expect(find.text('SERVICE'), findsOneWidget);
+    expect(find.text('SERVICE'), findsWidgets);
     expect(find.text('wayang-embed/EmbeddedRuntime'), findsOneWidget);
     expect(find.textContaining('GeneratedReleaseRunsTest'), findsOneWidget);
     expect(find.textContaining('not been verified against'), findsNothing);

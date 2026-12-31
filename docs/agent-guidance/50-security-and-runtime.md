@@ -335,7 +335,8 @@ Preserve the audited boundaries:
 - Bind the concrete runtime instance ID in the durable deployment record before invoking the runtime side effect. Store implementations must reject post-deployment binding or changing an existing instance owner.
 - Runtime descriptors must expose a stable concrete instance ID for the lifetime of the runtime object. The compatibility-generated UUID is process-local; do not claim it survives restart or proves remote provider ownership.
 - Preserve nullable runtime instance IDs on historical rows. Never infer or backfill ownership from provider ID, logical runtime ID, timestamps, or a missing deployment in a different runtime instance.
-- Provider reconciliation must match the exact provider, persisted runtime instance, and runtime deployment ID. Unsupported, mismatched, ambiguous, or legacy-unbound records remain UNKNOWN; never auto-redeploy to resolve uncertainty.
+- Provider reconciliation must match the exact provider, persisted runtime instance, and runtime deployment ID. The API-core `ProviderAwareIntegrationDeploymentInspector` is read-only and accepts observations only after all three identities match. A `NOT_FOUND` from another runtime instance is not evidence about the stored deployment. Unsupported, unavailable, mismatched, ambiguous, or legacy-unbound records remain UNKNOWN; never auto-redeploy to resolve uncertainty.
+- Do not treat a read-only inspection result as permission to mutate the durable ledger. State reconciliation requires a separately reviewed mapping from provider observations to legal optimistic transitions; tenant-scoped record lookup and runtime selection remain the caller's responsibility.
 - Follow [ADR: Durable Integration Deployment Registry](../decisions/ADR-DURABLE-INTEGRATION-DEPLOYMENT-REGISTRY.md) before changing this lifecycle or exposing status/undeploy APIs.
 
 ### Native artifact SBOM requirements
@@ -345,3 +346,13 @@ Preserve the audited boundaries:
 - Attest the SBOM itself separately from the binary subjects. Preserve the subject digest and provenance for both architecture-specific libraries.
 - Do not overstate a filesystem SBOM as a complete source dependency graph. Record compiler, linker, libc, runner-image and action versions separately until those inputs are immutably pinned and represented in provenance.
 - Do not enable provider execution based on build provenance or SBOM completion; those do not establish runtime isolation, syscall correctness, resource enforcement or sandbox lifecycle safety.
+
+
+### Native artifact attestation verification
+
+- After trusted-main attestation generation, verify every downloaded architecture-specific native shared object and the SPDX SBOM with `gh attestation verify`.
+- Require the exact repository (`andalus-ai/wayang`), signer workflow (`andalus-ai/wayang/.github/workflows/generator-native-artifact.yml`), and source ref (`refs/heads/main`). Do not treat a successful attestation-generation action as consumer-side verification.
+- Use the workflow's scoped `attestations: write` token for verification (write includes read); do not grant additional permissions to build or pull-request jobs.
+- Verify all four downloaded library files, not only one representative file, and separately verify the SBOM subject.
+- A verified provenance statement authenticates the attested subject and signer identity under the selected policy; it does not make workflow-controlled predicate fields independently trustworthy or prove runtime sandbox isolation.
+- Keep provider execution disabled until runtime FFM, syscall, adversarial path/mount, resource-enforcement, and lifecycle evidence is independently established.

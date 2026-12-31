@@ -198,8 +198,9 @@ public final class AgentActions implements ServiceHandler.RunContextConnector {
                         continue;
                     }
                     AgentToolBinding b = binding.get();
-                    Object receiptValue = inputs.get("approvalReceipt");
-                    String approvalReceipt = receiptValue instanceof String receipt ? receipt : null;
+                    // Workflow variables and node inputs are caller-controlled data, never approval evidence.
+                    // Until the runtime supplies a trusted completion context, the verifier receives no receipt.
+                    String approvalReceipt = null;
                     authorized = invocationAuthorizer.authorize(new AgentToolInvocationAuthorizer.Request(
                             tenantId, projectId, agentId, declaredTool.name(), b.connectorType(), b.operationId(),
                             b.operationVersion(), b.connectionRef(), a, true, actorId, approvalReceipt, runId));

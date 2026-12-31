@@ -18,7 +18,7 @@ class SecureCgroupV2ReaderTest {
     @Test
     void readsAllControlsThroughSecureDirectoryHandles() throws IOException {
         assumeSecureDirectoryStreams();
-        Path mount = Files.createDirectory(temporaryDirectory.resolve("cgroup"));
+        Path mount = Files.createDirectory(temporaryDirectory.toRealPath().resolve("cgroup"));
         Path target = Files.createDirectories(mount.resolve("user.slice/container.scope"));
         writeControls(target);
 

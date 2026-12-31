@@ -163,7 +163,7 @@ public class RuntimeManagementCommandPoller {
         }
     }
 
-    boolean recordCredentialRejection(RuntimeException failure, String token) {
+    boolean recordCredentialRejection(Exception failure, String token) {
         if (!(failure instanceof ManagementApiException rejected) || !rejected.credentialRejected()) {
             return false;
         }

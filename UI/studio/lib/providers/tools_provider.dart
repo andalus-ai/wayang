@@ -1,7 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:wy_agent_plugin/agent/agent_services.dart';
 import 'package:wy_agent_plugin/agent/tool_type_infoe.dart';
-import 'package:wy_schema/wy_schema.dart';
+import 'package:wy_schema/wy_schema.dart'
+    hide ReusableTool, ToolTypeInfo, fallbackToolTypes, reusableTools;
 
 import '../features/projects/provider/project_provider.dart';
 import 'repository_provider.dart';
