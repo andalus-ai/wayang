@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
-import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart' hide DiagnosticLevel;
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/services.dart' hide DiagnosticLevel;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,11 +9,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:wy_core/theme/theme.dart';
 import 'package:wds/wds.dart' show showToast;
 import 'bpmn.dart';
+import 'provider/bpmn_controller.dart';
 import 'provider/bpmn_provider.dart';
 import 'context_menu.dart';
 import 'diagram_svg.dart';
 import 'guides.dart';
 import 'minimap.dart';
+import 'minimap_geometry.dart';
 import 'selection.dart';
 import 'node_geometry.dart';
 import 'shortcuts_help.dart';

@@ -17,14 +17,17 @@ class AgentPersonaForm {
       boundaries.every((b) => b.trim().isEmpty);
 
   static AgentPersonaForm read(Map<String, dynamic> doc) {
-    final p = _options(doc)['persona'];
+    final opts = doc['options'];
+    final p = opts is Map ? opts['persona'] : null;
     if (p is! Map) return const AgentPersonaForm();
     final b = p['boundaries'];
     return AgentPersonaForm(
-      role: _text(p['role']),
-      tone: _text(p['tone']),
-      language: _text(p['language']),
-      boundaries: b is List ? [for (final x in b) _text(x)] : const [],
+      role: p['role'] is String ? p['role'] as String : '',
+      tone: p['tone'] is String ? p['tone'] as String : '',
+      language: p['language'] is String ? p['language'] as String : '',
+      boundaries: b is List
+          ? [for (final x in b) x is String ? x : '']
+          : const [],
     );
   }
 

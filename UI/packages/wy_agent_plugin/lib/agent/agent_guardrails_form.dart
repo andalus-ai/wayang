@@ -14,7 +14,8 @@ class AgentGuardrailsForm {
       blockedTerms.every((t) => t.trim().isEmpty);
 
   static AgentGuardrailsForm read(Map<String, dynamic> doc) {
-    final g = _options(doc)['guardrails'];
+    final opts = doc['options'];
+    final g = opts is Map ? opts['guardrails'] : null;
     if (g is! Map) return const AgentGuardrailsForm();
     final r = g['redact'];
     final t = g['blockedTerms'];
@@ -27,7 +28,9 @@ class AgentGuardrailsForm {
                 if (x is String) x,
             ]
           : const [],
-      blockedTerms: t is List ? [for (final x in t) _text(x)] : const [],
+      blockedTerms: t is List
+          ? [for (final x in t) x is String ? x : '']
+          : const [],
     );
   }
 }

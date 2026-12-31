@@ -1,6 +1,13 @@
 import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:wy_agent_plugin/agent/agent_guardrails_form.dart';
+import 'package:wy_agent_plugin/agent/agent_persona_form.dart';
+import 'package:wy_agent_plugin/agent/agent_services.dart';
+import 'package:wy_agent_plugin/agent/agent_tool_form.dart';
+import 'package:wy_agent_plugin/agent/tool_type_infoe.dart';
+import 'package:wy_core/core/utils.dart';
+import 'package:wy_core/theme/theme.dart';
 
 part 'agent_builder/agent_builder_skills.dart';
 part 'agent_builder/agent_builder_tools.dart';
@@ -199,16 +206,31 @@ class AgentBuilder extends StatefulWidget {
   State<AgentBuilder> createState() => _AgentBuilderState();
 }
 
-class _AgentBuilderState extends State<AgentBuilder>
-    with _AgentBuilderSkills, _AgentBuilderTools, _AgentBuilderMcp, _AgentBuilderPresentation {
-  AgentBuilderSection _activeSection = AgentBuilderSection.behavior;
-  String? _written;
+abstract class _AgentBuilderStateBase extends State<AgentBuilder> {
   int _epoch = 0;
   List<ToolTypeInfo> _types = fallbackToolTypes();
   String? _requirementsCacheKey;
   Future<Map<String, List<String>>>? _requirementsCache;
   Future<List<McpServerChoice>>? _mcpServersFuture;
   Future<List<AgentBuilderAgentChoice>>? _agentChoicesFuture;
+
+  Map<String, dynamic>? get _doc;
+  void _put(Map<String, dynamic> doc, {bool rebuild = false});
+  Widget _addTools(Map<String, dynamic> doc);
+  Widget _tool(Map<String, dynamic> doc, List<AgentToolForm> tools, int i);
+  Widget _mcpSettings(
+      AgentToolForm tool, void Function(AgentToolForm, {bool rebuild}) update);
+  Widget _section(String title);
+  Widget _field(
+      String name, Object? value, String label, void Function(String) onChanged,
+      {int lines = 1, bool number = false});
+  Widget _preview(String composed);
+}
+
+class _AgentBuilderState extends _AgentBuilderStateBase
+    with _AgentBuilderSkills, _AgentBuilderTools, _AgentBuilderMcp, _AgentBuilderPresentation {
+  AgentBuilderSection _activeSection = AgentBuilderSection.behavior;
+  String? _written;
 
   @override
   void initState() {

@@ -1,6 +1,6 @@
 part of '../agent_builder.dart';
 
-mixin _AgentBuilderSkills on _AgentBuilderState {
+mixin _AgentBuilderSkills on _AgentBuilderStateBase {
 
   Widget _skillView(Map<String, dynamic> doc) {
     final tools = readTools(doc);
