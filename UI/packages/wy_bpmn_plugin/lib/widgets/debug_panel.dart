@@ -235,7 +235,7 @@ class _BpmnDebugPanelState extends ConsumerState<BpmnDebugPanel> {
       ),
       data: (snapshot) {
         _syncExecuted(snapshot.executedNodes);
-        final liveEvents = events.valueOrNull ?? const <BpmnRunEvent>[];
+        final liveEvents = events.value ?? const <BpmnRunEvent>[];
         return _layout(
           statusBadge: WdsBadge(
             label: snapshot.status.name,

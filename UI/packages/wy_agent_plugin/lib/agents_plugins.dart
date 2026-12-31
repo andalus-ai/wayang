@@ -3,7 +3,8 @@ import 'package:wy_plugin_core/plugins/capability_manifest.dart';
 import 'package:wy_plugin_core/plugins/plugin.dart';
 
 class AgentsPlugin extends StudioPlugin {
-  const AgentsPlugin();
+  const AgentsPlugin({this.screenBuilder});
+  final WidgetBuilder? screenBuilder;
   @override
   String get id => 'agents';
   @override
@@ -36,12 +37,13 @@ class AgentsPlugin extends StudioPlugin {
   PluginNavEntry get navEntry => PluginNavEntry(
     label: 'Agents',
     icon: Icons.smart_toy_outlined,
-    builder: (context) => const DefinitionsScreen(kind: DefinitionKind.agent),
+    builder: screenBuilder ?? (context) => const SizedBox.shrink(),
   );
 }
 
 class PipelinesPlugin extends StudioPlugin {
-  const PipelinesPlugin();
+  const PipelinesPlugin({this.screenBuilder});
+  final WidgetBuilder? screenBuilder;
   @override
   String get id => 'pipelines';
   @override
@@ -73,7 +75,6 @@ class PipelinesPlugin extends StudioPlugin {
   PluginNavEntry get navEntry => PluginNavEntry(
     label: 'Pipelines',
     icon: Icons.hub_outlined,
-    builder: (context) =>
-        const DefinitionsScreen(kind: DefinitionKind.pipeline),
+    builder: screenBuilder ?? (context) => const SizedBox.shrink(),
   );
 }
