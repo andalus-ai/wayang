@@ -8,7 +8,10 @@ import org.apache.camel.CamelContext;
 import org.apache.camel.Exchange;
 import org.apache.camel.builder.RouteBuilder;
 import org.apache.camel.impl.DefaultCamelContext;
+import tech.kayys.wayang.integration.camel.storage.ConfinedFileStore;
+import tech.kayys.wayang.integration.camel.storage.FileStoragePolicyResolver;
 import tech.kayys.wayang.integration.ir.CanonicalIntegrationJson;
+import tech.kayys.wayang.integration.ir.FileEndpointConfiguration;
 import tech.kayys.wayang.integration.ir.IntegrationDefinition;
 import tech.kayys.wayang.integration.spi.runtime.DeploymentReceipt;
 import tech.kayys.wayang.integration.spi.runtime.DeploymentStatus;
@@ -18,8 +21,13 @@ import tech.kayys.wayang.integration.spi.runtime.IntegrationRuntime;
 import tech.kayys.wayang.integration.spi.runtime.RuntimeConfiguration;
 import tech.kayys.wayang.integration.spi.runtime.RuntimeDescriptor;
 
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -41,12 +49,18 @@ public final class CamelCoreIntegrationRuntime implements IntegrationRuntime {
     private final CamelRouteCompiler compiler;
     private final ObjectMapper objectMapper;
     private final RuntimeDescriptor descriptor;
+    private final ConfinedFileStore fileStore;
     private final Map<String, DeploymentEntry> deployments = new ConcurrentHashMap<>();
     private final Map<DeploymentIdentity, DeploymentEntry> activeDeployments = new ConcurrentHashMap<>();
     private final Object lifecycleLock = new Object();
     private volatile boolean closed;
 
     public CamelCoreIntegrationRuntime(RuntimeConfiguration configuration) {
+        this(configuration, null);
+    }
+
+    public CamelCoreIntegrationRuntime(RuntimeConfiguration configuration,
+                                       FileStoragePolicyResolver fileStoragePolicyResolver) {
         if (configuration == null) {
             throw new IllegalArgumentException("configuration must not be null");
         }
@@ -56,6 +70,7 @@ public final class CamelCoreIntegrationRuntime implements IntegrationRuntime {
         String runtimeId = configuration.properties().getOrDefault("runtime.id", "camel-core-default");
         this.camelContext = new DefaultCamelContext();
         this.compiler = new CamelRouteCompiler();
+        this.fileStore = fileStoragePolicyResolver == null ? null : new ConfinedFileStore(fileStoragePolicyResolver);
         JsonFactory jsonFactory = JsonFactory.builder()
                 .enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION)
                 .build();
@@ -63,9 +78,14 @@ public final class CamelCoreIntegrationRuntime implements IntegrationRuntime {
                 .enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
                 .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
         String camelVersion = CamelContext.class.getPackage().getImplementationVersion();
+        Set<String> capabilities = new java.util.HashSet<>(Set.of("endpoint:direct", "pattern:wayang.send",
+                "pattern:wayang.content-based-router", "lifecycle:deploy", "lifecycle:undeploy", "lifecycle:inspect"));
+        if (fileStore != null) {
+            capabilities.add("endpoint:file.consumer");
+            capabilities.add("endpoint:file.producer");
+        }
         this.descriptor = new RuntimeDescriptor(runtimeId, ENGINE_ID,
-                camelVersion == null ? "4.22.3" : camelVersion,
-                Set.of("endpoint:direct", "pattern:wayang.send", "pattern:wayang.content-based-router", "lifecycle:deploy", "lifecycle:undeploy", "lifecycle:inspect"));
+                camelVersion == null ? "4.22.3" : camelVersion, Set.copyOf(capabilities));
     }
 
     @Override
@@ -121,7 +141,24 @@ public final class CamelCoreIntegrationRuntime implements IntegrationRuntime {
             String deploymentId = UUID.randomUUID().toString();
             List<CamelRouteCompiler.CompiledRoute> routes = compiler.compile(
                     definition, artifact.tenantId(), deploymentId);
-            List<String> routeIds = routes.stream().map(CamelRouteCompiler.CompiledRoute::routeId).toList();
+            boolean fileExecutionRequired = routes.stream().anyMatch(route ->
+                    route.fileSource() != null || !route.fileTargets().isEmpty());
+            if (fileExecutionRequired && fileStore == null) {
+                throw new IllegalStateException("File endpoints require an operator-configured FileStoragePolicyResolver");
+            }
+            List<String> routeIds = new ArrayList<>();
+            Map<String, CamelRouteCompiler.CompiledFileTarget> fileTargets = new LinkedHashMap<>();
+            for (CamelRouteCompiler.CompiledRoute route : routes) {
+                routeIds.add(route.routeId());
+                for (CamelRouteCompiler.CompiledFileTarget target : route.fileTargets()) {
+                    CamelRouteCompiler.CompiledFileTarget previous = fileTargets.putIfAbsent(target.targetUri(), target);
+                    if (previous != null && !previous.configuration().equals(target.configuration())) {
+                        throw new IllegalArgumentException("Conflicting file producer declarations target the same endpoint");
+                    }
+                    if (previous == null) routeIds.add(target.routeId());
+                }
+            }
+            Set<String> processedFiles = ConcurrentHashMap.newKeySet();
 
             try {
                 camelContext.addRoutes(new RouteBuilder() {
@@ -148,7 +185,27 @@ public final class CamelCoreIntegrationRuntime implements IntegrationRuntime {
                                 }
                                 camelRoute.errorHandler(errorHandler);
                             }
-                            if (route.choice() == null) {
+                            if (route.fileSource() != null) {
+                                if (route.choice() != null) {
+                                    throw new IllegalArgumentException("File consumers with content-based routing are not enabled in this adapter slice");
+                                }
+                                var split = camelRoute.split(exchange ->
+                                        fileStore.list(artifact.tenantId(), route.fileSource()));
+                                split.filter(exchange -> {
+                                    String fileName = exchange.getMessage().getBody(String.class);
+                                    return !processedFiles.contains(route.routeId() + "\\u0000" + fileName);
+                                }).process(exchange -> {
+                                    String fileName = exchange.getMessage().getBody(String.class);
+                                    ByteArrayOutputStream payload = new ByteArrayOutputStream();
+                                    fileStore.read(artifact.tenantId(), route.fileSource(), fileName, payload);
+                                    exchange.getMessage().setBody(payload.toByteArray());
+                                    exchange.getMessage().setHeader("CamelFileName", fileName);
+                                }).to(route.targetUris().toArray(String[]::new))
+                                  .process(exchange -> {
+                                      String fileName = exchange.getMessage().getHeader("CamelFileName", String.class);
+                                      processedFiles.add(route.routeId() + "\\u0000" + fileName);
+                                  });
+                            } else if (route.choice() == null) {
                                 route.targetUris().forEach(camelRoute::to);
                             } else {
                                 var choice = camelRoute.choice();
@@ -158,6 +215,22 @@ public final class CamelCoreIntegrationRuntime implements IntegrationRuntime {
                                 }
                                 choice.otherwise().to(route.choice().defaultTargetUri());
                             }
+                        }
+                        for (CamelRouteCompiler.CompiledFileTarget target : fileTargets.values()) {
+                            from(target.targetUri()).routeId(target.routeId()).process(exchange -> {
+                                String fileName = exchange.getMessage().getHeader("CamelFileName", String.class);
+                                Object body = exchange.getMessage().getBody();
+                                InputStream input = exchange.getContext().getTypeConverter()
+                                        .mandatoryConvertTo(InputStream.class, exchange, body);
+                                if (input == null) {
+                                    throw new IllegalArgumentException("File producer requires a non-null message body");
+                                }
+                                long length;
+                                try (input) {
+                                    length = fileStore.write(artifact.tenantId(), target.configuration(), fileName, input);
+                                }
+                                exchange.getMessage().setHeader("CamelFileLength", length);
+                            });
                         }
                     }
                 });
