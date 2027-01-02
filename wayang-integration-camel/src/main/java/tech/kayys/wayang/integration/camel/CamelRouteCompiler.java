@@ -66,9 +66,7 @@ final class CamelRouteCompiler {
         ComponentCatalog catalog = new ComponentCatalog() {
             @Override
             public boolean supportsEndpoint(String componentId) {
-                return CamelRouteCompiler.DIRECT_COMPONENT.equals(componentId)
-                        && CamelRouteCompiler.this.extensionRegistry.supportsEndpoint(componentId)
-                        || CamelRouteCompiler.this.extensionRegistry.supportsEndpoint(componentId);
+                return CamelRouteCompiler.this.extensionRegistry.supportsEndpoint(componentId);
             }
 
             @Override
