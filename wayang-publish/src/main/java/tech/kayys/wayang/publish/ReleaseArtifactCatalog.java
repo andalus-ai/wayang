@@ -100,7 +100,23 @@ final class ReleaseArtifactCatalog {
             Map.entry("wayang-gamelan-worker", List.of("wayang-runtime", "wayang-embed"))
     );
 
-    private static final ReleaseArtifactContributionRegistry.Snapshot EXTENSIONS =\n            ReleaseArtifactContributionRegistry.discover(ReleaseArtifactCatalog.class.getClassLoader());\n\n    private ReleaseArtifactCatalog() {}
+    private static final ReleaseArtifactContributionRegistry.Snapshot EXTENSIONS =
+            ReleaseArtifactContributionRegistry.discover(ReleaseArtifactCatalog.class.getClassLoader());
+
+    static {
+        EXTENSIONS.componentArtifacts().keySet().forEach(id -> {
+            if (COMPONENT_ARTIFACTS.containsKey(id)) {
+                throw new ExceptionInInitializerError("Extension cannot override built-in component artifact mapping: " + id);
+            }
+        });
+        EXTENSIONS.artifactDependencies().keySet().forEach(id -> {
+            if (MODULE_DEPENDENCIES.containsKey(id)) {
+                throw new ExceptionInInitializerError("Extension cannot override built-in artifact dependency mapping: " + id);
+            }
+        });
+    }
+
+    private ReleaseArtifactCatalog() {}
 
     static List<Artifact> resolve(Collection<String> componentIds, String version) {
         return resolve(componentIds, version, false);
