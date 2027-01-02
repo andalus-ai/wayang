@@ -3,6 +3,7 @@ package tech.kayys.wayang.integration.camel;
 import org.apache.camel.Exchange;
 import org.apache.camel.Message;
 import org.junit.jupiter.api.Test;
+import tech.kayys.wayang.integration.ir.ConditionExpressionKind;
 
 import java.lang.reflect.Proxy;
 import java.util.HashMap;
@@ -47,6 +48,42 @@ class HeaderEqualsPredicateTest {
         assertFalse(new HeaderEqualsPredicate("X-Order-Tier", "priority")
                 .matches(exchange(Map.of())));
         assertFalse(new HeaderEqualsPredicate("X-Order-Tier", "priority").matches(null));
+    }
+
+
+    @Test
+    void supportsTypedStringOperatorsWithoutCoercion() {
+        Exchange exchange = exchange(Map.of("X-Event", "order.created.priority"));
+
+        assertTrue(new HeaderEqualsPredicate(ConditionExpressionKind.HEADER_NOT_EQUALS,
+                "X-Event", "order.cancelled").matches(exchange));
+        assertTrue(new HeaderEqualsPredicate(ConditionExpressionKind.HEADER_CONTAINS,
+                "X-Event", "created").matches(exchange));
+        assertTrue(new HeaderEqualsPredicate(ConditionExpressionKind.HEADER_STARTS_WITH,
+                "X-Event", "order.").matches(exchange));
+        assertFalse(new HeaderEqualsPredicate(ConditionExpressionKind.HEADER_CONTAINS,
+                "X-Event", "CREATED").matches(exchange));
+        assertFalse(new HeaderEqualsPredicate(ConditionExpressionKind.HEADER_STARTS_WITH,
+                "X-Event", "Order.").matches(exchange));
+    }
+
+    @Test
+    void headerExistsMatchesPresentNullHeaderButNotMissingHeader() {
+        Map<String, Object> presentNull = new HashMap<>();
+        presentNull.put("X-Optional", null);
+
+        assertTrue(new HeaderEqualsPredicate(ConditionExpressionKind.HEADER_EXISTS,
+                "x-optional", "").matches(exchange(presentNull)));
+        assertFalse(new HeaderEqualsPredicate(ConditionExpressionKind.HEADER_EXISTS,
+                "X-Missing", "").matches(exchange(Map.of())));
+    }
+
+    @Test
+    void nonEqualsDoesNotMatchMissingOrNonStringHeaders() {
+        assertFalse(new HeaderEqualsPredicate(ConditionExpressionKind.HEADER_NOT_EQUALS,
+                "X-Count", "7").matches(exchange(Map.of())));
+        assertFalse(new HeaderEqualsPredicate(ConditionExpressionKind.HEADER_NOT_EQUALS,
+                "X-Count", "7").matches(exchange(Map.of("X-Count", 8))));
     }
 
     private static Exchange exchange(Map<String, Object> headers) {

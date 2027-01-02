@@ -9,7 +9,7 @@ import java.util.Objects;
 import java.util.TreeMap;
 
 /**
- * Deterministic JSON representation for Integration IR schema versions 1 through 5.
+ * Deterministic JSON representation for Integration IR schema versions 1, 2, 3, 4, and 5.
  *
  * <p>This deliberately has no JSON-library dependency: field order is explicit, map keys are
  * sorted by Java String order, and list order is preserved. This is a canonicalization contract,
@@ -124,6 +124,10 @@ public final class CanonicalIntegrationJson {
             json.append(',');
             field(json, "databaseConfiguration");
             appendDatabaseConfiguration(json, endpoint.databaseConfiguration());
+            field(json, "jmsConfiguration");
+            appendJmsConfiguration(json, endpoint.jmsConfiguration()).append(',');
+            field(json, "amqpConfiguration");
+            appendAmqpConfiguration(json, endpoint.amqpConfiguration());
         }
         json.append('}');
     }
@@ -178,6 +182,32 @@ public final class CanonicalIntegrationJson {
         field(json, "maxRows").append(c.maxRows()).append(',');
         field(json, "queryTimeoutSeconds").append(c.queryTimeoutSeconds());
         json.append('}');
+    private static StringBuilder appendJmsConfiguration(StringBuilder json, JmsEndpointConfiguration configuration) {
+        if (configuration == null) return json.append("null");
+        json.append('{');
+        field(json, "brokerPolicyId"); string(json, configuration.brokerPolicyId()).append(',');
+        field(json, "destination"); string(json, configuration.destination()).append(',');
+        field(json, "destinationType"); string(json, configuration.destinationType().name()).append(',');
+        field(json, "deliveryMode"); string(json, configuration.deliveryMode().name()).append(',');
+        field(json, "acknowledgementMode"); string(json, configuration.acknowledgementMode().name()).append(',');
+        field(json, "durableSubscriptionName"); nullableString(json, configuration.durableSubscriptionName()).append(',');
+        field(json, "transacted").append(configuration.transacted()).append(',');
+        field(json, "concurrentConsumers").append(configuration.concurrentConsumers()).append(',');
+        field(json, "requestReplyTimeoutMillis").append(configuration.requestReplyTimeoutMillis());
+        return json.append('}');
+    }
+
+    private static StringBuilder appendAmqpConfiguration(StringBuilder json, AmqpEndpointConfiguration configuration) {
+        if (configuration == null) return json.append("null");
+        json.append('{');
+        field(json, "brokerPolicyId"); string(json, configuration.brokerPolicyId()).append(',');
+        field(json, "address"); string(json, configuration.address()).append(',');
+        field(json, "deliveryMode"); string(json, configuration.deliveryMode().name()).append(',');
+        field(json, "settlementMode"); string(json, configuration.settlementMode().name()).append(',');
+        field(json, "durable").append(configuration.durable()).append(',');
+        field(json, "prefetch").append(configuration.prefetch()).append(',');
+        field(json, "requestReplyTimeoutMillis").append(configuration.requestReplyTimeoutMillis());
+        return json.append('}');
     }
 
     private static void appendHttpConfiguration(StringBuilder json, HttpEndpointConfiguration configuration) {

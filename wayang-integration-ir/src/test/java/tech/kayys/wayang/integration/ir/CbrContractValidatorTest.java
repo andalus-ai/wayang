@@ -71,6 +71,22 @@ class CbrContractValidatorTest {
                 issue -> issue.code().equals("WIR_CBR_BRANCH_SET")));
     }
 
+    @Test
+    void rejectsMultipleBranchesTargetingTheSameSendNode() {
+        IntegrationDefinition valid = definition(true, "is-priority");
+        RouteDefinition route = valid.routes().getFirst();
+        RouteDefinition duplicateTarget = new RouteDefinition(route.routeId(), route.sourceEndpointId(),
+                route.startNodeId(), route.nodes(),
+                List.of(new RouteEdge("router", "priority", null, "is-priority", false),
+                        new RouteEdge("router", "priority", null, null, true)),
+                route.errorPolicy());
+        IntegrationDefinition invalid = new IntegrationDefinition(3, valid.integrationId(), valid.version(),
+                valid.endpoints(), List.of(duplicateTarget), valid.conditionExpressions());
+
+        assertTrue(validator.validate(invalid).errors().stream().anyMatch(
+                issue -> issue.code().equals("WIR_CBR_BRANCH_TARGET_DUPLICATE")));
+    }
+
     private static IntegrationDefinition definition(boolean includeDefault, String expressionId) {
         ErrorPolicy policy = new ErrorPolicy(new RetryPolicy(1, 0, 0, 1.0d, false), null, true);
         RouteNode router = new RouteNode("router", CbrContractValidator.ROUTER_PATTERN, Map.of(), null);

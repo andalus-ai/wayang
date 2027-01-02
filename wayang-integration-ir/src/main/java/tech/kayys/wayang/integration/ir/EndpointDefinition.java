@@ -14,6 +14,8 @@ public record EndpointDefinition(
         KafkaEndpointConfiguration kafkaConfiguration,
         FileEndpointConfiguration fileConfiguration,
         DatabaseEndpointConfiguration databaseConfiguration) {
+        JmsEndpointConfiguration jmsConfiguration,
+        AmqpEndpointConfiguration amqpConfiguration) {
 
     /** Backwards-compatible constructor for schema-v1 endpoint definitions. */
     public EndpointDefinition(String endpointId, String componentId, EndpointRole role,
