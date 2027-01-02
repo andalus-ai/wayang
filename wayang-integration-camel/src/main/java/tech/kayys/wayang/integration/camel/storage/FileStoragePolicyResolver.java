@@ -28,6 +28,11 @@ public interface FileStoragePolicyResolver {
         /** Returns the filesystem associated with the opened policy root. */
         FileSystem fileSystem();
 
+        long maxFileBytes();
+        int maxMessagesPerPoll();
+        boolean readAllowed();
+        boolean writeAllowed();
+
         @Override
         default void close() throws IOException {
             // Implementations may release policy-specific resources here.
