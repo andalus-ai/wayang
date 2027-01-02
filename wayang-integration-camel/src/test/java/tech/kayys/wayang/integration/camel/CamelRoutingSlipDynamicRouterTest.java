@@ -72,6 +72,25 @@ class CamelRoutingSlipDynamicRouterTest {
     }
 
     @Test
+    void emptyRoutingSlipIsAValidNoOp() throws Exception {
+        try (CamelCoreIntegrationRuntime runtime =
+                     new CamelCoreIntegrationRuntime(RuntimeConfiguration.empty())) {
+            IntegrationDefinition definition = routingSlipDefinition("");
+            var receipt = runtime.deploy(artifact(definition)).toCompletableFuture().join();
+            ProducerTemplate producer = runtime.camelContext().createProducerTemplate();
+            try {
+                Exchange result = producer.send(CamelRouteCompiler.endpointUri(TENANT, definition.integrationId(),
+                        receipt.deploymentId(), "in"),
+                        exchange -> exchange.getMessage().setBody("unchanged"));
+                assertTrue(!result.isFailed(), "an empty routing slip is a valid no-op");
+                assertEquals("unchanged", result.getMessage().getBody());
+            } finally {
+                producer.stop();
+            }
+        }
+    }
+
+    @Test
     void dynamicRouterReevaluatesDestinationAfterEveryHop() throws Exception {
         try (CamelCoreIntegrationRuntime runtime =
                      new CamelCoreIntegrationRuntime(RuntimeConfiguration.empty())) {
