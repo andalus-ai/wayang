@@ -65,7 +65,7 @@ public final class CamelCoreIntegrationRuntime implements IntegrationRuntime {
         String camelVersion = CamelContext.class.getPackage().getImplementationVersion();
         this.descriptor = new RuntimeDescriptor(runtimeId, ENGINE_ID,
                 camelVersion == null ? "4.22.3" : camelVersion,
-                Set.of("endpoint:direct", "pattern:wayang.send", "pattern:wayang.content-based-router", "lifecycle:deploy", "lifecycle:undeploy", "lifecycle:inspect"));
+                Set.of("endpoint:direct", "pattern:wayang.send", "pattern:wayang.content-based-router", "pattern:wayang.transform", "pattern:wayang.filter", "lifecycle:deploy", "lifecycle:undeploy", "lifecycle:inspect"));
     }
 
     @Override
@@ -149,7 +149,31 @@ public final class CamelCoreIntegrationRuntime implements IntegrationRuntime {
                                 camelRoute.errorHandler(errorHandler);
                             }
                             if (route.choice() == null) {
-                                route.targetUris().forEach(camelRoute::to);
+                                if (route.actions().isEmpty()) {
+                                    route.targetUris().forEach(camelRoute::to);
+                                } else {
+                                    for (CamelRouteCompiler.CompiledAction action : route.actions()) {
+                                        switch (action.kind()) {
+                                            case "send" -> camelRoute.to(action.targetUri());
+                                            case "filter" -> camelRoute.process(exchange -> {
+                                                if (!new HeaderEqualsPredicate(action.headerName(), action.expectedValue())
+                                                        .matches(exchange)) {
+                                                    exchange.setRouteStop(true);
+                                                }
+                                            });
+                                            case "transform" -> camelRoute.process(exchange -> {
+                                                Object body = exchange.getMessage().getBody();
+                                                if (!(body instanceof String text)) {
+                                                    throw new IllegalArgumentException(
+                                                            "wayang.transform requires a non-null String message body");
+                                                }
+                                                exchange.getMessage().setBody(transformBody(text, action));
+                                            });
+                                            default -> throw new IllegalStateException(
+                                                    "Compiler emitted an unknown action kind");
+                                        }
+                                    }
+                                }
                             } else {
                                 var choice = camelRoute.choice();
                                 for (CamelRouteCompiler.CompiledBranch branch : route.choice().branches()) {
@@ -183,6 +207,45 @@ public final class CamelCoreIntegrationRuntime implements IntegrationRuntime {
             activeDeployments.put(identity, entry);
             return receipt;
         }
+    }
+
+    private static final int MAX_TRANSFORMED_BODY_LENGTH = 1_048_576;
+
+    private static String transformBody(String body, CamelRouteCompiler.CompiledAction action) {
+        if (body.length() > MAX_TRANSFORMED_BODY_LENGTH) {
+            throw new IllegalArgumentException("wayang.transform input exceeds the 1 MiB body limit");
+        }
+        String operation = action.operation();
+        if ("prefix".equals(operation) || "suffix".equals(operation)) {
+            long resultLength = (long) body.length() + action.value().length();
+            if (resultLength > MAX_TRANSFORMED_BODY_LENGTH) {
+                throw new IllegalArgumentException("wayang.transform output exceeds the 1 MiB body limit");
+            }
+        } else if ("replace".equals(operation)) {
+            int occurrences = 0;
+            for (int index = 0; (index = body.indexOf(action.search(), index)) >= 0;
+                 index += action.search().length()) {
+                occurrences++;
+            }
+            long resultLength = (long) body.length()
+                    + (long) occurrences * (action.replacement().length() - action.search().length());
+            if (resultLength > MAX_TRANSFORMED_BODY_LENGTH) {
+                throw new IllegalArgumentException("wayang.transform output exceeds the 1 MiB body limit");
+            }
+        }
+        String transformed = switch (operation) {
+            case "uppercase" -> body.toUpperCase(java.util.Locale.ROOT);
+            case "lowercase" -> body.toLowerCase(java.util.Locale.ROOT);
+            case "trim" -> body.trim();
+            case "prefix" -> action.value() + body;
+            case "suffix" -> body + action.value();
+            case "replace" -> body.replace(action.search(), action.replacement());
+            default -> throw new IllegalStateException("Compiler emitted an unknown transform operation");
+        };
+        if (transformed.length() > MAX_TRANSFORMED_BODY_LENGTH) {
+            throw new IllegalArgumentException("wayang.transform output exceeds the 1 MiB body limit");
+        }
+        return transformed;
     }
 
     private static boolean shouldRetry(Exchange exchange, int maxAttempts) {

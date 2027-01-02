@@ -33,6 +33,8 @@ final class CamelRouteCompiler {
     static final String DIRECT_COMPONENT = "direct";
     static final String SEND_PATTERN = "wayang.send";
     static final String CBR_PATTERN = "wayang.content-based-router";
+    static final String TRANSFORM_PATTERN = "wayang.transform";
+    static final String FILTER_PATTERN = "wayang.filter";
     static final int MAX_RETRY_ATTEMPTS = 10;
 
     private final IntegrationDefinitionValidator validator;
@@ -46,7 +48,8 @@ final class CamelRouteCompiler {
 
             @Override
             public boolean supportsPattern(String patternId) {
-                return SEND_PATTERN.equals(patternId) || CBR_PATTERN.equals(patternId);
+                return SEND_PATTERN.equals(patternId) || CBR_PATTERN.equals(patternId)
+                        || TRANSFORM_PATTERN.equals(patternId) || FILTER_PATTERN.equals(patternId);
             }
         };
         this.validator = new IntegrationDefinitionValidator(catalog);
@@ -203,28 +206,52 @@ final class CamelRouteCompiler {
         }
 
         List<String> targetUris = new ArrayList<>();
+        List<CompiledAction> actions = new ArrayList<>();
+        Map<String, ConditionExpression> expressions = new HashMap<>();
+        conditionExpressions.forEach(expression -> expressions.put(expression.expressionId(), expression));
         for (String nodeId : orderedNodeIds) {
             RouteNode node = nodes.get(nodeId);
-            if (!SEND_PATTERN.equals(node.patternId())) {
-                throw new IllegalArgumentException("Unsupported EIP pattern: " + node.patternId());
+            switch (node.patternId()) {
+                case SEND_PATTERN -> {
+                    if (!node.properties().isEmpty()) {
+                        throw new IllegalArgumentException("wayang.send accepts no options");
+                    }
+                    if (node.targetEndpointId() == null) {
+                        throw new IllegalArgumentException("wayang.send requires a targetEndpointId");
+                    }
+                    EndpointDefinition target = endpoints.get(node.targetEndpointId());
+                    if (target == null || (target.role() != EndpointRole.PRODUCER
+                            && target.role() != EndpointRole.BIDIRECTIONAL)) {
+                        throw new IllegalArgumentException("wayang.send target must reference a producer-capable endpoint");
+                    }
+                    String uri = endpointUri(tenantId, integrationId, deploymentId, target.endpointId());
+                    targetUris.add(uri);
+                    actions.add(CompiledAction.send(uri));
+                }
+                case TRANSFORM_PATTERN -> {
+                    if (node.targetEndpointId() != null) {
+                        throw new IllegalArgumentException("wayang.transform cannot declare a target endpoint");
+                    }
+                    actions.add(compileTransform(node));
+                }
+                case FILTER_PATTERN -> {
+                    if (node.targetEndpointId() != null) {
+                        throw new IllegalArgumentException("wayang.filter cannot declare a target endpoint");
+                    }
+                    actions.add(compileFilter(node, expressions));
+                }
+                default -> throw new IllegalArgumentException("Unsupported EIP pattern: " + node.patternId());
             }
-            if (!node.properties().isEmpty()) {
-                throw new IllegalArgumentException("The wayang.send pattern accepts no options in this adapter slice");
-            }
-            if (node.targetEndpointId() == null) {
-                throw new IllegalArgumentException("wayang.send requires a targetEndpointId");
-            }
-            EndpointDefinition target = endpoints.get(node.targetEndpointId());
-            if (target == null || (target.role() != EndpointRole.PRODUCER && target.role() != EndpointRole.BIDIRECTIONAL)) {
-                throw new IllegalArgumentException("wayang.send target must reference a producer-capable endpoint");
-            }
-            targetUris.add(endpointUri(tenantId, integrationId, deploymentId, target.endpointId()));
+        }
+
+        if (actions.isEmpty() || !"send".equals(actions.getLast().kind())) {
+            throw new IllegalArgumentException("A linear processing route must end with wayang.send");
         }
 
         validateErrorPolicy(route.errorPolicy());
         String routeId = compiledRouteId(tenantId, integrationId, deploymentId, route);
         String sourceUri = endpointUri(tenantId, integrationId, deploymentId, source.endpointId());
-        return new CompiledRoute(routeId, sourceUri, targetUris, null, route.errorPolicy().retryPolicy());
+        return new CompiledRoute(routeId, sourceUri, targetUris, null, route.errorPolicy().retryPolicy(), actions);
     }
 
     private CompiledRoute compileCbrRoute(RouteDefinition route, EndpointDefinition source,
@@ -279,7 +306,56 @@ final class CamelRouteCompiler {
         String compiledRouteId = compiledRouteId(tenantId, integrationId, deploymentId, route);
         String sourceUri = endpointUri(tenantId, integrationId, deploymentId, source.endpointId());
         return new CompiledRoute(compiledRouteId, sourceUri, List.of(),
-                new CompiledChoice(branches, defaultTargetUri), route.errorPolicy().retryPolicy());
+                new CompiledChoice(branches, defaultTargetUri), route.errorPolicy().retryPolicy(), List.of());
+    }
+
+    private CompiledAction compileTransform(RouteNode node) {
+        String operation = node.properties().get("operation");
+        if (operation == null) throw new IllegalArgumentException("wayang.transform requires operation");
+        String value = node.properties().get("value");
+        Set<String> allowed;
+        switch (operation) {
+            case "uppercase", "lowercase", "trim" -> {
+                allowed = Set.of("operation");
+                if (value != null) throw new IllegalArgumentException(operation + " does not accept value");
+            }
+            case "prefix", "suffix" -> {
+                allowed = Set.of("operation", "value");
+                requireTransformValue(value);
+            }
+            case "replace" -> {
+                allowed = Set.of("operation", "search", "replacement");
+                requireTransformValue(node.properties().get("search"));
+                if (node.properties().get("search").isEmpty()) {
+                    throw new IllegalArgumentException("replace search must not be empty");
+                }
+                requireTransformValue(node.properties().get("replacement"));
+            }
+            default -> throw new IllegalArgumentException("Unsupported transform operation: " + operation);
+        }
+        if (!allowed.equals(node.properties().keySet())) {
+            throw new IllegalArgumentException("Unexpected wayang.transform properties for operation " + operation);
+        }
+        return CompiledAction.transform(operation, value, node.properties().get("search"),
+                node.properties().get("replacement"));
+    }
+
+    private static void requireTransformValue(String value) {
+        if (value == null || value.length() > 4096) {
+            throw new IllegalArgumentException("Transform values must be present and at most 4096 characters");
+        }
+    }
+
+    private CompiledAction compileFilter(RouteNode node, Map<String, ConditionExpression> expressions) {
+        if (!node.properties().keySet().equals(Set.of("conditionExpressionId"))) {
+            throw new IllegalArgumentException("wayang.filter requires only conditionExpressionId");
+        }
+        String expressionId = node.properties().get("conditionExpressionId");
+        ConditionExpression expression = expressions.get(expressionId);
+        if (expression == null || expression.kind() != ConditionExpressionKind.HEADER_EQUALS) {
+            throw new IllegalArgumentException("wayang.filter requires a known HEADER_EQUALS expression");
+        }
+        return CompiledAction.filter(expression.headerName(), expression.expectedValue());
     }
 
     private static final long MAX_RETRY_DELAY_MILLIS = 60_000L;
@@ -327,20 +403,26 @@ final class CamelRouteCompiler {
     }
 
     record CompiledRoute(String routeId, String sourceUri, List<String> targetUris,
-                         CompiledChoice choice, RetryPolicy retryPolicy) {
+                         CompiledChoice choice, RetryPolicy retryPolicy, List<CompiledAction> actions) {
         CompiledRoute {
             Objects.requireNonNull(routeId, "routeId");
             Objects.requireNonNull(sourceUri, "sourceUri");
             targetUris = List.copyOf(targetUris);
             Objects.requireNonNull(retryPolicy, "retryPolicy");
+            actions = List.copyOf(actions);
+        }
+
+        CompiledRoute(String routeId, String sourceUri, List<String> targetUris, CompiledChoice choice,
+                      RetryPolicy retryPolicy) {
+            this(routeId, sourceUri, targetUris, choice, retryPolicy, List.of());
         }
 
         CompiledRoute(String routeId, String sourceUri, List<String> targetUris, CompiledChoice choice) {
-            this(routeId, sourceUri, targetUris, choice, new RetryPolicy(1, 0, 0, 1.0d, false));
+            this(routeId, sourceUri, targetUris, choice, new RetryPolicy(1, 0, 0, 1.0d, false), List.of());
         }
 
         CompiledRoute(String routeId, String sourceUri, List<String> targetUris) {
-            this(routeId, sourceUri, targetUris, null, new RetryPolicy(1, 0, 0, 1.0d, false));
+            this(routeId, sourceUri, targetUris, null, new RetryPolicy(1, 0, 0, 1.0d, false), List.of());
         }
     }
 
@@ -357,6 +439,19 @@ final class CamelRouteCompiler {
             Objects.requireNonNull(headerName, "headerName");
             Objects.requireNonNull(expectedValue, "expectedValue");
             Objects.requireNonNull(targetUri, "targetUri");
+        }
+    }
+
+    record CompiledAction(String kind, String operation, String value, String search,
+                          String replacement, String headerName, String expectedValue, String targetUri) {
+        static CompiledAction send(String targetUri) {
+            return new CompiledAction("send", null, null, null, null, null, null, targetUri);
+        }
+        static CompiledAction transform(String operation, String value, String search, String replacement) {
+            return new CompiledAction("transform", operation, value, search, replacement, null, null, null);
+        }
+        static CompiledAction filter(String headerName, String expectedValue) {
+            return new CompiledAction("filter", null, null, null, null, headerName, expectedValue, null);
         }
     }
 }
