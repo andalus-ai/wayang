@@ -218,6 +218,8 @@ final class ProjectDependencyGraph {
         document.put("definitionRoots", List.copyOf(definitionRoots));
         document.put("definitions", definitions);
         document.put("typedDefinitions", typedDefinitions);
+        document.put("runtimeProviderIds", bundle.provenance() == null
+                ? List.of() : bundle.provenance().runtimeProviderIds());
         document.put("components", components);
         document.put("edges", edges);
         document.put("references", references);
