@@ -18,6 +18,11 @@ public record RouteEdge(
         this(fromNodeId, toNodeId, condition, null, false);
     }
 
+    /** Backwards-compatible constructor for unconditional schema-v1/v2 transitions. */
+    public RouteEdge(String fromNodeId, String toNodeId) {
+        this(fromNodeId, toNodeId, null, null, false);
+    }
+
     public RouteEdge {
         fromNodeId = required(fromNodeId, "fromNodeId");
         toNodeId = required(toNodeId, "toNodeId");

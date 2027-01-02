@@ -3,6 +3,8 @@
 - **Status:** Accepted
 - **Date:** 2026-12-25
 - **Decision owners:** Wayang Integration IR and runtime maintainers
+- **Related:** [Integration IR](../integration/INTEGRATION-IR.md); [Camel EIP compatibility](../integration/CAMEL-EIP-COMPATIBILITY.md)
+- **Roadmap:** [Integrations and EIP](../../roadmap/INTEGRATIONS-AND-EIP.md)
 
 ## Context
 

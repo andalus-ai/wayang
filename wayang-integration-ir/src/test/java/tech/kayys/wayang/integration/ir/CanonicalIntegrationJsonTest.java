@@ -45,7 +45,7 @@ class CanonicalIntegrationJsonTest {
 
     @Test
     void rejectsUnknownSchemaVersions() {
-        IntegrationDefinition unsupported = new IntegrationDefinition(6, "orders", "1.0.0",
+        IntegrationDefinition unsupported = new IntegrationDefinition(8, "orders", "8.0.0",
                 List.of(), List.of());
 
         assertThrows(IllegalArgumentException.class,
@@ -128,6 +128,24 @@ class CanonicalIntegrationJsonTest {
 
 
     @Test
+    void schemaV6SerializesJsonBodyPathConditionsWithoutChangingOlderShapes() {
+        ConditionExpression bodyCondition = new ConditionExpression(
+                "priority-order", ConditionExpressionKind.BODY_JSON_PATH_EQUALS,
+                null, "$.order.priority", Character.toString('"') + "high" + '"');
+        IntegrationDefinition v6 = new IntegrationDefinition(6, "orders", "6.0.0",
+                List.of(), List.of(), List.of(bodyCondition));
+
+        String canonical = CanonicalIntegrationJson.serialize(v6);
+
+        assertTrue(canonical.contains("\"kind\":\"BODY_JSON_PATH_EQUALS\""));
+        assertTrue(canonical.contains("\"headerName\":null"));
+        assertTrue(canonical.contains("\"jsonPath\":\"$.order.priority\""));
+        assertTrue(canonical.contains("\"expectedValue\":\"\\\"high\\\"\""));
+        assertEquals(Character.toString('"') + "high" + '"', bodyCondition.expectedValue());
+        assertEquals(64, CanonicalIntegrationJson.sha256(v6).length());
+    }
+
+    @Test
     void schemaV5SerializesJmsAndAmqpContracts() {
         JmsEndpointConfiguration jms = new JmsEndpointConfiguration(
                 "jms-policy", "orders.in", JmsDestinationType.QUEUE,
@@ -145,13 +163,32 @@ class CanonicalIntegrationJsonTest {
 
         String canonical = CanonicalIntegrationJson.serialize(v5);
 
-        assertTrue(canonical.contains("\\"jmsConfiguration\\":{"));
-        assertTrue(canonical.contains("\\"amqpConfiguration\\":{"));
-        assertTrue(canonical.contains("\\"brokerPolicyId\\":\\"jms-policy\\""));
-        assertTrue(canonical.contains("\\"settlementMode\\":\\"SETTLED\\""));
-        assertEquals(64, CanonicalIntegrationJson.sha256(v5).length);
+        assertTrue(canonical.contains("\"jmsConfiguration\":{"));
+        assertTrue(canonical.contains("\"amqpConfiguration\":{"));
+        assertTrue(canonical.contains("\"brokerPolicyId\":\"jms-policy\""));
+        assertTrue(canonical.contains("\"settlementMode\":\"SETTLED\""));
+        assertEquals(64, CanonicalIntegrationJson.sha256(v5).length());
     }
-\n    private static IntegrationDefinition definition(Map<String, String> properties) {
+
+
+    @Test
+    void schemaV7SerializesNumericJsonBodyConditions() {
+        ConditionExpression numericCondition = new ConditionExpression(
+                "high-value", ConditionExpressionKind.BODY_JSON_PATH_NUMBER_BETWEEN,
+                null, "$.order.total", "[100.00,250.00]");
+        IntegrationDefinition v7 = new IntegrationDefinition(7, "orders", "7.0.0",
+                List.of(), List.of(), List.of(numericCondition));
+
+        String canonical = CanonicalIntegrationJson.serialize(v7);
+
+        assertTrue(canonical.contains("\"schemaVersion\":7"));
+        assertTrue(canonical.contains("\"kind\":\"BODY_JSON_PATH_NUMBER_BETWEEN\""));
+        assertTrue(canonical.contains("\"jsonPath\":\"$.order.total\""));
+        assertTrue(canonical.contains("\"expectedValue\":\"[100.00,250.00]\""));
+        assertEquals(64, CanonicalIntegrationJson.sha256(v7).length());
+    }
+
+    private static IntegrationDefinition definition(Map<String, String> properties) {
         EndpointDefinition input = new EndpointDefinition("input", "http", EndpointRole.CONSUMER,
                 properties, Map.of("apiToken", new SecretReference("vault", "wayang/orders/api-token")));
         EndpointDefinition output = new EndpointDefinition("output", "kafka", EndpointRole.PRODUCER,

@@ -7,11 +7,18 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class ConditionExpressionOperatorTest {
     @Test
-    void acceptsEveryPortableHeaderOperator() {
+    void acceptsEveryPortableConditionOperator() {
         for (ConditionExpressionKind kind : ConditionExpressionKind.values()) {
-            String expected = kind == ConditionExpressionKind.HEADER_EXISTS ? "" : "value";
-            assertDoesNotThrow(() -> new ConditionExpression("condition-" + kind.name(),
-                    kind, "X-Event", expected));
+            String expected = switch (kind) {
+                case HEADER_EXISTS, BODY_JSON_PATH_EXISTS -> "";
+                case BODY_JSON_PATH_EQUALS -> Character.toString('"') + "value" + '"';
+                case BODY_JSON_PATH_NUMBER_GREATER_THAN, BODY_JSON_PATH_NUMBER_LESS_THAN -> "1";
+                case BODY_JSON_PATH_NUMBER_BETWEEN -> "[1,2]";
+                default -> "value";
+            };
+            assertDoesNotThrow(() -> kind.isHeaderPredicate()
+                    ? new ConditionExpression("condition-" + kind.name(), kind, "X-Event", expected)
+                    : new ConditionExpression("condition-" + kind.name(), kind, null, "$.order.priority", expected));
         }
     }
 

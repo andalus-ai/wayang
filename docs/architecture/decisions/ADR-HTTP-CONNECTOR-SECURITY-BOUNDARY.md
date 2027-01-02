@@ -3,6 +3,8 @@
 - **Status:** Security contract accepted; typed IR, egress SPI, pinned TCP/TLS foundation, HTTP/1.1 codec, and bounded write policy implemented in isolated modules. Connector remains disabled and unverified for production.
 - **Date:** 2026-12-25
 - **Scope:** Wayang Integration IR and the isolated Camel Core adapter
+- **Related:** [Integration IR](../integration/INTEGRATION-IR.md); [Engine-neutral connector architecture](../integration/ENGINE-NEUTRAL-CONNECTOR-ARCHITECTURE.md); [Camel EIP compatibility](../integration/CAMEL-EIP-COMPATIBILITY.md)
+- **Roadmap:** [Integrations and EIP](../../roadmap/INTEGRATIONS-AND-EIP.md)
 
 ## Context
 

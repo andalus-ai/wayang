@@ -155,7 +155,10 @@ class Http11CodecTest {
 
     private static PinnedConnection connection(Socket socket) throws Exception {
         var address = new InetSocketAddress(InetAddress.getByName("8.8.8.8"), 80);
-        return new PinnedConnection(socket, address, "api.example.com");
+        var registry = new ActiveConnectionRegistry();
+        long revision = registry.revision("test-tenant", "test-policy");
+        var lease = registry.register("test-tenant", "test-policy", revision, socket);
+        return new PinnedConnection(socket, address, "api.example.com", lease);
     }
 
 

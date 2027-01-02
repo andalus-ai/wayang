@@ -103,6 +103,7 @@ public final class WorkspaceReleaseDependencyResolver {
         }
 
         List<ResolvedAdapter> resolvedAdapters = new ArrayList<>();
+        Set<String> runtimeProviderIds = new TreeSet<>();
         for (AdapterRequirement requirement : adapterById.values()) {
             EngineAdapterDescriptor adapter;
             try {
@@ -111,6 +112,7 @@ public final class WorkspaceReleaseDependencyResolver {
                 throw new ResolutionException(e.getMessage());
             }
             resolvedAdapters.add(new ResolvedAdapter(adapter.id(), adapter.version()));
+            runtimeProviderIds.addAll(adapter.runtimeProviderIds());
             componentRoots.addAll(adapter.requiredRuntimeComponents());
         }
 
@@ -121,7 +123,7 @@ public final class WorkspaceReleaseDependencyResolver {
         return new Resolution(List.copyOf(packIds),
                 resolvedNodes.stream().sorted(Comparator.comparing(ResolvedNode::typeId)).toList(),
                 resolvedAdapters.stream().sorted(Comparator.comparing(ResolvedAdapter::id)).toList(),
-                closure);
+                closure, List.copyOf(runtimeProviderIds));
     }
 
     public record NodeRequirement(String typeId, String descriptorVersion,
@@ -152,12 +154,19 @@ public final class WorkspaceReleaseDependencyResolver {
     }
 
     public record Resolution(List<String> capabilityPacks, List<ResolvedNode> nodeDescriptors,
-            List<ResolvedAdapter> engineAdapters, List<ResolvedComponent> runtimeComponents) {
+            List<ResolvedAdapter> engineAdapters, List<ResolvedComponent> runtimeComponents,
+            List<String> runtimeProviderIds) {
         public Resolution {
             capabilityPacks = List.copyOf(capabilityPacks);
             nodeDescriptors = List.copyOf(nodeDescriptors);
             engineAdapters = List.copyOf(engineAdapters);
             runtimeComponents = List.copyOf(runtimeComponents);
+            runtimeProviderIds = List.copyOf(runtimeProviderIds);
+        }
+
+        public Resolution(List<String> capabilityPacks, List<ResolvedNode> nodeDescriptors,
+                List<ResolvedAdapter> engineAdapters, List<ResolvedComponent> runtimeComponents) {
+            this(capabilityPacks, nodeDescriptors, engineAdapters, runtimeComponents, List.of());
         }
     }
 

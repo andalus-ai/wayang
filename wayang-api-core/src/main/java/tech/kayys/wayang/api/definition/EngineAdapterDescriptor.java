@@ -5,13 +5,18 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 
-/** Trusted metadata for one versioned engine adapter contributed by a server-side provider. */
+/**
+ * Trusted metadata for one versioned engine adapter contributed by a server-side provider.
+ * {@code runtimeProviderIds} names the independently packaged runtime artifacts required by
+ * this adapter; it is deliberately separate from logical runtime component IDs.
+ */
 public record EngineAdapterDescriptor(
         String id,
         String version,
         String providerId,
         String engineId,
-        List<String> requiredRuntimeComponents) {
+        List<String> requiredRuntimeComponents,
+        List<String> runtimeProviderIds) {
 
     private static final java.util.regex.Pattern ID =
             java.util.regex.Pattern.compile("[a-z][a-z0-9]*(?:[.-][a-z0-9]+)+");
@@ -36,6 +41,20 @@ public record EngineAdapterDescriptor(
                 throw new IllegalArgumentException("Duplicate required runtime component '" + component + "'");
             }
         }
+        runtimeProviderIds = Objects.requireNonNull(runtimeProviderIds, "runtimeProviderIds").stream().sorted().toList();
+        unique.clear();
+        for (String runtimeProviderId : runtimeProviderIds) {
+            requireId(runtimeProviderId, "runtime provider");
+            if (!unique.add(runtimeProviderId)) {
+                throw new IllegalArgumentException("Duplicate runtime provider '" + runtimeProviderId + "'");
+            }
+        }
+    }
+
+    /** Backwards-compatible constructor for adapters that do not add runtime-provider artifacts. */
+    public EngineAdapterDescriptor(String id, String version, String providerId, String engineId,
+            List<String> requiredRuntimeComponents) {
+        this(id, version, providerId, engineId, requiredRuntimeComponents, List.of());
     }
 
     private static String requireId(String value, String field) {

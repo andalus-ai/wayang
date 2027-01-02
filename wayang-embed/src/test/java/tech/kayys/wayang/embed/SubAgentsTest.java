@@ -125,6 +125,26 @@ class SubAgentsTest {
     }
 
     @Test
+    void trustedTenantProjectActorAndWorkflowRunContextAreInheritedByNestedAgents() {
+        agent("a", 60);
+        agent("b", 60);
+        next.put("a", "b");
+        setup(3, 20);
+        Map<String, Object> trustedInput = Map.of(
+                "prompt", "start",
+                "tenant", "tenant-a",
+                "wayang.project", "project-a",
+                "wayang.actor", "actor-a",
+                "wayang.run", "workflow-run-a");
+        top.invoke(agents.get("a"), trustedInput);
+        Map<String, Object> child = inputs.get("b");
+        assertEquals("tenant-a", child.get("tenant"));
+        assertEquals("project-a", child.get("wayang.project"));
+        assertEquals("actor-a", child.get("wayang.actor"));
+        assertEquals("workflow-run-a", child.get("wayang.run"));
+    }
+
+    @Test
     void variablesFromTheModelFillTheCalleesSystemPrompt() {
         agents.put("a", spec("a", 60, null, null, ""));
         agents.put("b", spec("b", 60, null, null, "Topic: {{ topic }}."));

@@ -39,6 +39,15 @@ class CgroupInspectionSessionTest {
 
     @BeforeAll
     static void compileNativeShim() throws Exception {
+        String configuredLibrary = System.getProperty("wayang.cgroup.native.library");
+        if (configuredLibrary != null && !configuredLibrary.isBlank()) {
+            nativeLibrary = Path.of(configuredLibrary).toAbsolutePath().normalize();
+            assertTrue(Files.isRegularFile(nativeLibrary) && !Files.isSymbolicLink(nativeLibrary),
+                    "Configured native FFM library must be a regular, non-symlink file");
+            assertTrue(Files.isReadable(nativeLibrary), "Configured native FFM library is not readable");
+            return;
+        }
+
         Path source = Path.of("src/main/native/linux/wayang_cgroup_ffm.c").toAbsolutePath();
         nativeLibrary = nativeBuildDirectory.resolve("libwayang_cgroup_ffm.so");
         Process process = new ProcessBuilder(

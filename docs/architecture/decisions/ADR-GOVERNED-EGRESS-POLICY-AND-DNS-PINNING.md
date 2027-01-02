@@ -3,6 +3,8 @@
 - **Status:** Accepted as the initial contract; transport implementation not enabled
 - **Date:** 2026-12-25
 - **Scope:** Wayang Integration IR v2 HTTP producer prerequisite
+- **Related:** [Engine-neutral connector architecture](../integration/ENGINE-NEUTRAL-CONNECTOR-ARCHITECTURE.md); [Camel production deployment and recovery](../integration/CAMEL-PRODUCTION-DEPLOYMENT-RECOVERY.md)
+- **Roadmap:** [Integrations and EIP](../../roadmap/INTEGRATIONS-AND-EIP.md)
 
 ## Context
 

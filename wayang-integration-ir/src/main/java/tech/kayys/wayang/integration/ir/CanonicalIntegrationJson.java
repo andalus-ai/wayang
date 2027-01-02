@@ -9,14 +9,14 @@ import java.util.Objects;
 import java.util.TreeMap;
 
 /**
- * Deterministic JSON representation for Integration IR schema versions 1, 2, 3, 4, and 5.
+ * Deterministic JSON representation for Integration IR schema versions 1, 2, 3, 4, 5, 6, and 7.
  *
  * <p>This deliberately has no JSON-library dependency: field order is explicit, map keys are
  * sorted by Java String order, and list order is preserved. This is a canonicalization contract,
  * not a general-purpose JSON parser or serializer.</p>
  */
 public final class CanonicalIntegrationJson {
-    public static final int SUPPORTED_SCHEMA_VERSION = 5;
+    public static final int SUPPORTED_SCHEMA_VERSION = 7;
 
     private CanonicalIntegrationJson() {
     }
@@ -59,7 +59,11 @@ public final class CanonicalIntegrationJson {
                 field(json, "kind");
                 string(json, expression.kind().name()).append(',');
                 field(json, "headerName");
-                string(json, expression.headerName()).append(',');
+                nullableString(json, expression.headerName()).append(',');
+                if (definition.schemaVersion() >= 6) {
+                    field(json, "jsonPath");
+                    nullableString(json, expression.jsonPath()).append(',');
+                }
                 field(json, "expectedValue");
                 string(json, expression.expectedValue());
                 json.append('}');
@@ -124,6 +128,7 @@ public final class CanonicalIntegrationJson {
             json.append(',');
             field(json, "databaseConfiguration");
             appendDatabaseConfiguration(json, endpoint.databaseConfiguration());
+            json.append(',');
             field(json, "jmsConfiguration");
             appendJmsConfiguration(json, endpoint.jmsConfiguration()).append(',');
             field(json, "amqpConfiguration");
@@ -182,6 +187,8 @@ public final class CanonicalIntegrationJson {
         field(json, "maxRows").append(c.maxRows()).append(',');
         field(json, "queryTimeoutSeconds").append(c.queryTimeoutSeconds());
         json.append('}');
+    }
+
     private static StringBuilder appendJmsConfiguration(StringBuilder json, JmsEndpointConfiguration configuration) {
         if (configuration == null) return json.append("null");
         json.append('{');

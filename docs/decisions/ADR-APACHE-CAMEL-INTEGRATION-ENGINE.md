@@ -3,6 +3,8 @@
 - Status: Accepted
 - Date: 2026-12-25
 - Scope: Integration / ESB mode
+- Related: [Engine-neutral connector architecture](../architecture/integration/ENGINE-NEUTRAL-CONNECTOR-ARCHITECTURE.md); [Camel EIP compatibility](../architecture/integration/CAMEL-EIP-COMPATIBILITY.md)
+- Roadmap: [Integrations and EIP](../roadmap/INTEGRATIONS-AND-EIP.md)
 
 ## Decision
 

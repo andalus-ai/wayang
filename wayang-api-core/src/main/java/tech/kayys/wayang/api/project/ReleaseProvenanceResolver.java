@@ -136,8 +136,11 @@ public final class ReleaseProvenanceResolver {
         List<WorkspaceReleaseDependencyResolver.AdapterRequirement> adapterRequirements = adapters.values().stream()
                 .map(adapter -> new WorkspaceReleaseDependencyResolver.AdapterRequirement(
                         adapter.id(), adapter.version())).toList();
-        new WorkspaceReleaseDependencyResolver(nodeDescriptors, capabilityPacks, engineAdapters, components)
-                .resolve(nodeRequirements, adapterRequirements, runtimeComponents);
+        WorkspaceReleaseDependencyResolver.Resolution resolution =
+                new WorkspaceReleaseDependencyResolver(nodeDescriptors, capabilityPacks, engineAdapters, components)
+                        .resolve(nodeRequirements, adapterRequirements, runtimeComponents);
+        runtimeComponents.clear();
+        resolution.runtimeComponents().forEach(component -> runtimeComponents.add(component.id()));
 
         List<Map<String, Object>> packEntries = packs.values().stream()
                 .map(pack -> Map.<String, Object>of("id", pack.id(), "version", pack.version())).toList();
@@ -157,6 +160,7 @@ public final class ReleaseProvenanceResolver {
         provenance.put("capabilityPacks", packEntries);
         provenance.put("nodeDescriptors", nodeEntries);
         provenance.put("engineAdapters", adapterEntries);
+        provenance.put("runtimeProviderIds", resolution.runtimeProviderIds());
         provenance.put("definitionRequirements", definitionRequirements);
         bundle.put("provenance", provenance);
 
@@ -187,6 +191,7 @@ public final class ReleaseProvenanceResolver {
             }
             runtimeComponents.addAll(adapter.requiredRuntimeComponents());
             local.engineAdapterIds.add(adapter.id());
+            local.runtimeProviderIds.addAll(adapter.runtimeProviderIds());
             local.componentRoots.addAll(adapter.requiredRuntimeComponents());
         }
     }
@@ -239,6 +244,7 @@ public final class ReleaseProvenanceResolver {
         private final Set<String> nodeTypeIds = new TreeSet<>();
         private final Set<String> engineAdapterIds = new TreeSet<>();
         private final Set<String> componentRoots = new TreeSet<>();
+        private final Set<String> runtimeProviderIds = new TreeSet<>();
 
         private Map<String, Object> document(String selector) {
             Map<String, Object> entry = new LinkedHashMap<>();
@@ -246,6 +252,7 @@ public final class ReleaseProvenanceResolver {
             entry.put("nodeTypeIds", List.copyOf(nodeTypeIds));
             entry.put("engineAdapterIds", List.copyOf(engineAdapterIds));
             entry.put("componentRoots", List.copyOf(componentRoots));
+            entry.put("runtimeProviderIds", List.copyOf(runtimeProviderIds));
             return entry;
         }
     }

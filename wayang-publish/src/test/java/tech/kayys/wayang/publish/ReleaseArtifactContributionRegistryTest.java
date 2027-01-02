@@ -22,6 +22,35 @@ class ReleaseArtifactContributionRegistryTest {
     }
 
     @Test
+    void mergesRuntimeProviderArtifactContributions() {
+        ReleaseArtifactContributionProvider provider = new ReleaseArtifactContributionProvider() {
+            @Override
+            public String providerId() {
+                return "runtime-extension";
+            }
+
+            @Override
+            public Map<String, List<String>> componentArtifacts() {
+                return Map.of();
+            }
+
+            @Override
+            public Map<String, List<String>> artifactDependencies() {
+                return Map.of();
+            }
+
+            @Override
+            public Map<String, List<String>> runtimeProviderArtifacts() {
+                return Map.of("vendor-runtime", List.of("vendor-runtime-artifact"));
+            }
+        };
+
+        var snapshot = ReleaseArtifactContributionRegistry.from(List.of(provider));
+        assertEquals(List.of("vendor-runtime-artifact"),
+                snapshot.runtimeProviderArtifacts().get("vendor-runtime"));
+    }
+
+    @Test
     void rejectsDuplicateProviderIds() {
         var first = provider("same", Map.of("one.component", List.of("one-runtime")), Map.of());
         var second = provider("same", Map.of("two.component", List.of("two-runtime")), Map.of());
