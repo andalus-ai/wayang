@@ -88,11 +88,13 @@ public final class AgentToolRegistry {
             return CompletableFuture.failedFuture(new java.util.concurrent.TimeoutException("Agent tool deadline has expired"));
         }
         try {
-            authorizer.authorize(invocation, descriptor);
+            AgentToolAuthorization authorization = Objects.requireNonNull(
+                    authorizer.authorize(invocation, descriptor),
+                    "Agent tool authorizer returned null authorization");
             if (!invocation.deadline().isAfter(Instant.now())) {
                 return CompletableFuture.failedFuture(new java.util.concurrent.TimeoutException("Agent tool deadline expired during authorization"));
             }
-            return Objects.requireNonNull(provider.invoke(invocation.toolId(), invocation),
+            return Objects.requireNonNull(provider.invoke(invocation.toolId(), invocation, authorization),
                     "Agent tool provider returned a null CompletionStage")
                     .thenApply(result -> Objects.requireNonNull(result, "Agent tool provider returned a null result"));
         } catch (RuntimeException failure) {
