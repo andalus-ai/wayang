@@ -197,7 +197,8 @@ public final class SubAgents {
                         spec.maxSteps(), timeout, spec.requireApproval(), spec.outputKeys(), spec.options());
             }
             frame = new Frame(depth, Math.min(parent.deadline(), now + seconds(timeout)), parent.root(),
-                    parent.tenantId(), parent.projectId(), parent.actorId(), parent.workflowRunId());
+                    parent.tenantId() == null ? stringOrNull(input.get("tenant")) : parent.tenantId(),
+                    parent.projectId(), parent.actorId(), parent.workflowRunId());
         }
         String token = UUID.randomUUID().toString();
         frames.put(token, frame);
@@ -286,7 +287,11 @@ public final class SubAgents {
         input.put("system", persona == null ? system : persona.compose(system));
         input.put("prompt", prompt);
         input.put("variables", variables);
-        input.put("tenant", parent.tenantId() == null ? "" : parent.tenantId());
+        String trustedTenant = parent.tenantId();
+        if (trustedTenant == null) {
+            trustedTenant = config.get(tech.kayys.wayang.runtime.SecretResolver.TENANT_VARIABLE) instanceof String t ? t : "";
+        }
+        input.put("tenant", trustedTenant);
         putTrusted(input, "wayang.project", parent.projectId());
         putTrusted(input, tech.kayys.wayang.agent.AgentToolInvocationAuthorizer.ACTOR_CONTEXT_VARIABLE, parent.actorId());
         putTrusted(input, "wayang.run", parent.workflowRunId());
