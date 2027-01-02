@@ -11,7 +11,8 @@
 | Generator providers and template packs | [Generator Provider and Template Architecture](GENERATOR-PROVIDER-AND-TEMPLATE-ARCHITECTURE.md) | Provider SPI, template separation, multi-provider planning, staging, reproducibility, trust and generated-source independence |
 | Generator provider implementation audit | [Generator Provider Existing-Seam Audit](GENERATOR-PROVIDER-SEAM-AUDIT.md) | Actual publish, runtime extension, Core plugin and lock contracts; reuse decisions and remaining generator-specific gaps |
 | Generator provider manifest | [GeneratorProvider Manifest Contract](GENERATOR-PROVIDER-MANIFEST-CONTRACT.md) | Proposed Wayang-specific manifest envelope, compatibility, dependencies, outputs, permissions, resource bounds and conformance fixtures |
-| Generator provider Java SPI | [Generator Provider Java SPI](GENERATOR-PROVIDER-JAVA-SPI.md) | Initial Java provider lifecycle API, immutable model/request contracts, staging capabilities and host-enforced conformance rules |\n| Generator provider planner and source lock | [Deterministic Generator Planning](GENERATOR-PLANNER.md) | Pure deterministic provider/artifact/template dependency ordering, output-policy enforcement and portable source-generation lock contract |
+| Generator provider Java SPI | [Generator Provider Java SPI](GENERATOR-PROVIDER-JAVA-SPI.md) | Initial Java provider lifecycle API, immutable model/request contracts, staging capabilities and host-enforced conformance rules |
+| Generator provider planner and source lock | [Deterministic Generator Planning](GENERATOR-PLANNER.md) | Pure deterministic provider/artifact/template dependency ordering, output-policy enforcement and portable source-generation lock contract |
 | Plugin, contribution and package composition | [Extension Platform and Marketplace](EXTENSION-PLATFORM-AND-MARKETPLACE.md) | Plugin identity, discovery, trust, activation, marketplace and lifecycle |
 | Atomic/composite composition and production release topology | [Composable Plugins and Production Release Architecture](COMPOSABLE-PLUGINS-AND-RELEASE-TOPOLOGIES.md) | Atomic and composite plugins, contribution/artifact shapes, dependency closure, monolith/services/workers and future cloud-native deployment |
 | Flutter Studio contribution model | [Studio Capability Manifest](STUDIO-CAPABILITY-MANIFEST.md) | Studio realms, palettes, editors, inspectors, declarative and compiled UI contributions |
@@ -24,6 +25,10 @@
 | Agent tools, skills and generated agent runtime | [Agent Tools, Skills and Release](AGENT-TOOLS-SKILLS-AND-RELEASE.md) | Agent-specific contribution discovery, tool/skill binding and release behavior |
 | Agents calling agents; agents on the server's reference engine | [Agent as tool](AGENT-AS-TOOL.md), [Server agent runtime (design)](SERVER-AGENT-RUNTIME.md) | Sub-agent contract and limits; the proposed per-run `AgentRuntime` port and `wayang.agents=llm` |
 | Runtime management protocol and adapters | [Runtime management client](runtime-management-client.md) and [runtime management host](runtime-management-host.md) | Runtime registration/management contracts and their implementation boundaries |
+
+| Cross-cutting architecture implementation snapshot | [Architecture implementation snapshot](../ARCHITECTURE.md) | Historical/cross-cutting implementation notes and verification evidence; subordinate to current concern-specific architecture documents and code |
+| Architecture ownership and navigation | [This architecture map](README.md) | Canonical architecture-document ownership, required reading and module boundaries |
+| Architecture decision records | [ADR index and authoring rules](../decisions/README.md) | Canonical index for decisions in both ADR directories; decision status and implementation verification are tracked separately |
 
 ## 2. Required reading by change type
 
@@ -119,7 +124,11 @@ flowchart LR
 7. **No module proliferation by default.** A new Maven module requires a demonstrated dependency/lifecycle boundary, a concrete consumer, a clear owner and tests proving it can be independently built or assembled.
 8. **Preserve verification evidence.** Distinguish source inspection, compilation, unit/contract/integration tests and real deployment verification.
 
-## 6. Relationship to narrower or historical documents
+## 7. Architecture decision records
+
+Use the [ADR index and authoring rules](../decisions/README.md) before creating or updating a decision. Existing ADRs remain in their current directories; the index is the single navigation entry point. A decision's Accepted status records the decision, not implementation completion or production readiness. Keep implementation progress and verification evidence in the owning architecture specification and workstream roadmap.
+
+## 8. Relationship to narrower or historical documents
 
 [Atomic Extensions and Release Profiles](ATOMIC-EXTENSIONS-AND-RELEASE-PROFILES.md) contains useful atomic/composite examples and release-profile details. Its concepts are incorporated into the broader Composable Plugins and Production Release Architecture. Treat the broader document as the current cross-cutting authority; keep the atomic document as supporting detail and avoid introducing conflicting definitions or duplicating future additions.
 

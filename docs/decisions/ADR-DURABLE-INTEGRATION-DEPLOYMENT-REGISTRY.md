@@ -3,6 +3,8 @@
 - **Status:** Accepted; API-core contract and JDBC adapter/schema are present on main; this increment wires authenticated reservation/runtime outcome transitions to the REST deployment path. Reconciliation remains incomplete and CI/live PostgreSQL verification is pending
 - **Date:** 2026-12-30
 - **Decision owners:** Wayang Integration / Runtime maintainers
+- **Related:** [Camel production deployment and recovery](../architecture/integration/CAMEL-PRODUCTION-DEPLOYMENT-RECOVERY.md)
+- **Roadmap:** [Integrations and EIP](../roadmap/INTEGRATIONS-AND-EIP.md)
 
 ## Context
 

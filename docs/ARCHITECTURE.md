@@ -1,6 +1,6 @@
 # Architecture
 
-> This document describes the current implementation and its verified limitations. The target multi-mode product architecture (modes, capability packs, specialized designers, domain document models, edition boundaries and Phase 1/Phase 2 lifecycle) is defined in [MULTI-MODE-ARCHITECTURE.md](MULTI-MODE-ARCHITECTURE.md). Do not infer that a target capability is implemented from its appearance in that architecture.
+> **Document role:** cross-cutting implementation snapshot and verification notes, not the canonical architecture index or the owner of every subsystem contract. Use the [Architecture Documentation Map](architecture/README.md) to find the authoritative concern-specific design and the [ADR index](decisions/README.md) for accepted/proposed decisions. This file contains time-sensitive implementation observations; validate them against current code, CI and the owning specification before relying on them. The target product shape is defined in [Multi-Mode Platform Architecture](MULTI-MODE-ARCHITECTURE.md); target capabilities are not necessarily implemented.
 
 ## Layers
 

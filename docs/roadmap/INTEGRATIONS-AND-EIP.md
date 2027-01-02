@@ -729,3 +729,14 @@ See [Agent Builder and connector interoperability](../architecture/integration/A
 - Unavailable/unsupported inspection returns 503; unresolved identity/state conflicts return 409; foreign-tenant and missing IDs return the same 404.
 - This operation never deploys, undeploys, reattaches or invokes routes. GET remains a read-only persisted snapshot.
 - Tests cover exact-instance ACTIVE reconciliation, permission denial, tenant isolation and runtime-instance mismatch. Maven/CI verification remains pending.
+### Tenant-scoped JMS and AMQP broker policy SPI — 2027-01-02
+
+**Status: engine-neutral policy and credential lease contracts authored with fail-closed scope validation and focused contract tests; Maven/CI verification pending. Transport execution remains disabled.**
+
+- Added an exact broker-policy request for JMS and AMQP 1.0, including protocol, destination, direction and bounded concurrency/prefetch. AMQP 1.0 is explicitly distinct from AMQP 0-9-1.
+- Added an administrator-resolved policy bound to an explicit tenant ID and opaque connection-profile/credential-reference IDs. No broker URL, JNDI value, provider option or secret is accepted from workflow input.
+- Added ScopedMessagingBrokerPolicyResolver, which rejects missing tenant context, cross-tenant policy results, destination/protocol/operation mismatches and policy limits wider than requested. Empty results and resolver failures remain denials.
+- Added MessagingCredentialResolver and an expiring, defensive-copy MessagingCredentialLease that wipes owned character arrays on close. Implementations must re-authorize tenant ownership of the credential reference; adapters must close leases and wipe temporary copies after client configuration.
+- The SPI remains independent of Camel, JMS/AMQP clients and Quarkus. No broker connection or endpoint execution is enabled by this contract increment.
+
+**Next gates:** implement the trusted connection-profile resolver and revocation-aware lease lifecycle; integrate authorization into deployment planning before side effects; then add Camel JMS/AMQP runtime adapters, bounded connection pooling, recovery semantics and real-broker integration tests. Run the full Maven reactor and CI before treating this increment as verified.
