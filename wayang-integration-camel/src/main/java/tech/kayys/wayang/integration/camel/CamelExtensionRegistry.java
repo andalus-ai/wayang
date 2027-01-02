@@ -181,6 +181,7 @@ public final class CamelExtensionRegistry {
         Set<String> capabilities = new LinkedHashSet<>();
         BUILT_IN_ENDPOINTS.stream().filter(endpointComponents::contains)
                 .forEach(id -> capabilities.add("endpoint:" + id));
+        endpointProviders.keySet().forEach(id -> capabilities.add("endpoint:" + id));
         BUILT_IN_PATTERNS.stream().filter(eipPatterns::contains)
                 .forEach(id -> capabilities.add("pattern:" + id));
         return Set.copyOf(capabilities);
