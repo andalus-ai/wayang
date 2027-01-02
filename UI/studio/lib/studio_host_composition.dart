@@ -1,5 +1,3 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-
 import 'host_adapters/bpmn_host_adapters.dart' as bpmn;
 import 'host_adapters/channels_host_adapters.dart' as channels;
 import 'host_adapters/dmn_host_adapters.dart' as dmn;
