@@ -1890,3 +1890,29 @@ Existing wayang-integration and WayangEipExecutor remain untouched and operation
 - [ ] Retire `WayangEipExecutor` only after complete catalog parity, durable-state migration/recovery, release compatibility and production rollback evidence.
 
 See [Legacy EIP Compatibility Contract](architecture/integration/LEGACY-EIP-COMPATIBILITY.md) and [Camel Adapter Compatibility Inventory](architecture/integration/CAMEL-EIP-COMPATIBILITY.md).
+
+
+## Engine-neutral extension and connector SPI — 2027-01-02
+
+**Status: Initial Java SPI authored; Maven and CI verification pending.** This work is deliberately
+independent of Apache Camel. Camel remains an optional execution adapter, not the connector API.
+
+- [x] Add versioned extension manifests with stable IDs, semantic versions, extension API versions, Wayang API compatibility intervals, contribution kinds, capabilities and dependency ranges.
+- [x] Add immutable deterministic extension discovery/registry with duplicate, compatibility, dependency and cycle validation.
+- [x] Add engine-neutral connector descriptors and operation schemas.
+- [x] Add tenant-scoped connector configuration, asynchronous invocation/result envelopes, opaque secret references, correlation/idempotency/deadline metadata and lifecycle.
+- [x] Enforce tenant equality, operation allowlisting, deadline checks, immutable payload copies and provider-result validation at the connector registry boundary.
+- [x] Document ServiceLoader and explicit wiring boundaries, and the distinction between connector providers and execution runtime providers.
+- [x] Add architecture documentation requiring that connector SPI, Integration IR, Studio catalog and publisher remain Camel-independent.
+- [ ] Run mvn -pl wayang-integration-spi -am test and full reactor verification; resolve all failures before declaring the SPI stable.
+- [ ] Add provider conformance test kit for timeout propagation, cancellation, backpressure, idempotency, secret resolution, resource quotas and lifecycle.
+- [ ] Add signed artifact provenance, SBOM/license validation, dependency convergence, isolation/classloader policy and trusted installation workflow.
+- [ ] Add engine adapter bridge contracts and cross-engine conformance tests for Camel and a native/custom execution provider.
+- [ ] Integrate provider descriptors and operation schemas into Studio discovery and publishing dependency-closure analysis.
+
+**Non-goal:** this increment does not claim that in-process ServiceLoader providers are sandboxed, does
+not automatically load tenant-selected artifacts, and does not enable automatic retry or parallel
+execution for arbitrary connector operations.
+
+See [Engine-neutral connector architecture](architecture/integration/ENGINE-NEUTRAL-CONNECTOR-ARCHITECTURE.md)
+and [Integration SPI README](../../wayang-integration-spi/README.md).
