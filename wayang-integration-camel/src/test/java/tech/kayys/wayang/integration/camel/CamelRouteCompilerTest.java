@@ -199,6 +199,55 @@ class CamelRouteCompilerTest {
         assertThrows(IllegalArgumentException.class, () -> compiler.compile(multicast, "tenant", "deployment"));
     }
 
+    @Test
+    void compilesFileProducerAsAFanOutDestination() {
+        var file = new FileEndpointConfiguration("storage-main", "outbound",
+                FileEndpointConfiguration.Operation.WRITE, "*.json", 1024, 10, false);
+        IntegrationDefinition definition = new IntegrationDefinition(5, "file-fan-out", "1",
+                List.of(
+                        new EndpointDefinition("in", "direct", EndpointRole.CONSUMER, Map.of(), Map.of()),
+                        new EndpointDefinition("files", "file", EndpointRole.PRODUCER, Map.of(), Map.of(),
+                                null, null, file, null),
+                        new EndpointDefinition("out", "direct", EndpointRole.PRODUCER, Map.of(), Map.of())),
+                List.of(new RouteDefinition("file-fan-out-route", "in", "fan-out",
+                        List.of(new RouteNode("fan-out", "wayang.multicast", Map.of(), null),
+                                new RouteNode("file-send", "wayang.send", Map.of(), "files"),
+                                new RouteNode("direct-send", "wayang.send", Map.of(), "out")),
+                        List.of(new RouteEdge("fan-out", "file-send", null),
+                                new RouteEdge("fan-out", "direct-send", null)), defaultPolicy())));
+
+        var compiled = new CamelRouteCompiler().compile(definition, "tenant", "deployment").getFirst();
+
+        assertEquals(1, compiled.fileTargets().size());
+        assertEquals(file, compiled.fileTargets().getFirst().configuration());
+        assertEquals(2, compiled.fanOut().targetUris().size());
+    }
+
+    @Test
+    void rejectsFileProducerAsRoutingSlipOrDynamicRouterDestination() {
+        var file = new FileEndpointConfiguration("storage-main", "outbound",
+                FileEndpointConfiguration.Operation.WRITE, "*.json", 1024, 10, false);
+        var source = new EndpointDefinition("in", "direct", EndpointRole.CONSUMER, Map.of(), Map.of());
+        var target = new EndpointDefinition("files", "file", EndpointRole.PRODUCER,
+                Map.of(), Map.of(), null, null, file, null);
+        IntegrationDefinition routingSlip = new IntegrationDefinition(5, "file-slip-target", "1",
+                List.of(source, target),
+                List.of(new RouteDefinition("route", "in", "slip",
+                        List.of(new RouteNode("slip", "wayang.routing-slip",
+                                Map.of("endpointIds", "files"), null)),
+                        List.of(), defaultPolicy())));
+        IntegrationDefinition dynamicRouter = new IntegrationDefinition(5, "file-dynamic-target", "1",
+                List.of(source, target),
+                List.of(new RouteDefinition("route", "in", "dynamic",
+                        List.of(new RouteNode("dynamic", "wayang.dynamic-router",
+                                Map.of("destinationHeader", "X-Next", "allowedEndpointIds", "files", "maxHops", "2"), null)),
+                        List.of(), defaultPolicy())));
+
+        CamelRouteCompiler compiler = new CamelRouteCompiler();
+        assertThrows(IllegalArgumentException.class, () -> compiler.compile(routingSlip, "tenant", "deployment"));
+        assertThrows(IllegalArgumentException.class, () -> compiler.compile(dynamicRouter, "tenant", "deployment"));
+    }
+
     private static ErrorPolicy defaultPolicy() {
         return new ErrorPolicy(new RetryPolicy(1, 0, 0, 1.0d, false), null, true);
     }
