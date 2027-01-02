@@ -17,7 +17,7 @@ The existence of Camel support does **not** mean that the legacy EIP catalog has
 |---|---|---|
 | Endpoint component | `direct` only | Internal adapter-generated addresses; no raw Camel URI from an artifact |
 | Endpoint roles | Consumer, producer, bidirectional | Source must be consumer-capable; send target must be producer-capable |
-| Linear route | One connected, acyclic path of `wayang.send` nodes | No arbitrary conditional edges, branching, joining, or route cycles outside the separately governed CBR graph |
+| Linear route | One connected, acyclic path of `wayang.send` nodes | No arbitrary conditional edges, branching, joining, or route cycles outside the separately governed CBR graph |\n| Direct route composition | A route may send to a Direct endpoint consumed by another route in the same deployment | Endpoint graph must remain acyclic; each Direct consumer endpoint has exactly one route; retry-enabled caller routes cannot dispatch to another compiled route |
 | Content-based routing | Schema-v3 `wayang.content-based-router` with typed `HEADER_EQUALS` expressions | One start router, one or more conditional branches, exactly one explicit default, terminal `wayang.send` targets |
 | CBR evaluation | Case-insensitive header-name lookup; exact String value equality | Missing, null, non-String and ambiguous case-variant headers do not match; first declared matching branch wins |
 | Deployment lifecycle | In-process deploy, status, undeploy and retry handling | Registry is process-local; no durable restart recovery or replica coordination |
@@ -25,7 +25,7 @@ The existence of Camel support does **not** mean that the legacy EIP catalog has
 
 The Camel module currently depends on Camel Core, not Camel Quarkus. Its public runtime boundary must remain free of Camel types and invocation handles.
 
-## Legacy EIP capabilities are not implicitly migrated
+## Basic Direct route composition\n\nA basic integration may be composed from multiple route definitions. A `wayang.send` node can dispatch to a Direct endpoint that is the source of another route in the same integration. This allows simple ingress → processing-stage → egress composition without embedding Camel URIs in the artifact. The compiler validates the deployment-wide endpoint graph, rejects multiple consumers for one Direct endpoint and rejects cross-route cycles. Retry policies remain owned by the route that performs the failing work; a retry-enabled caller cannot wrap a synchronous dispatch into another compiled route.\n\n`CamelBasicRoutingConformanceTest` exercises a two-route chain through the real Camel runtime and asserts that the body and correlation/tenant headers survive both Direct hops. This is an in-process routing guarantee, not a durable transport or cross-process delivery guarantee.\n\n## Legacy EIP capabilities are not implicitly migrated
 
 The existing `EipLoader` / pipeline catalog includes substantially more behavior than the current Camel compiler. The following inventory is based on the legacy loader and `docs/EIP.md`; it is not a claim that each item has identical semantics in Camel.
 
