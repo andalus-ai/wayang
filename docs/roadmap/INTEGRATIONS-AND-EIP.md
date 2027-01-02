@@ -759,3 +759,17 @@ See [Agent Builder and connector interoperability](../architecture/integration/A
 - The SPI remains independent of Camel, JMS/AMQP clients and Quarkus. No broker connection or endpoint execution is enabled by this contract increment.
 
 **Next gates:** implement the trusted connection-profile resolver and revocation-aware lease lifecycle; integrate authorization into deployment planning before side effects; then add Camel JMS/AMQP runtime adapters, bounded connection pooling, recovery semantics and real-broker integration tests. Run the full Maven reactor and CI before treating this increment as verified.
+
+
+### Camel runtime-instance lease and fencing primitives — 2027-01-02
+
+**Status: durable lease primitive and in-memory contract tests authored; integration with deployment mutations and Maven/CI verification remain open.**
+
+- Added an engine-neutral API-core lease record/store contract with acquire, renew, release and expired-lease discovery.
+- Added a PostgreSQL implementation using atomic INSERT ... ON CONFLICT ... DO UPDATE ... WHERE lease_until <= now acquisition; a live lease cannot be stolen.
+- Successful takeovers increment a persisted fencing token. Renew and release compare runtime-instance ID, owner ID and token; stale owners cannot release a successor's lease.
+- Retained released/expired rows in PostgreSQL so fencing-token sequences cannot reset. Registered the additive schema in JdbcSchema.apply.
+- Added in-memory contract tests and PostgreSQL integration coverage for concurrent-owner semantics, expiry boundaries, renewal, release and monotonic takeover tokens.
+- This is not yet end-to-end fencing: IntegrationDeploymentStore.transition does not yet validate the active lease token in the same database transaction. No multi-replica stale-deployment reconciliation or route replay is enabled.
+
+**Next gate:** persist the fencing token with each runtime-owned deployment and require a live matching lease in the same transaction as deployment state transitions; then add concurrent activation/takeover tests and only afterward enable expired-owner reconciliation.
