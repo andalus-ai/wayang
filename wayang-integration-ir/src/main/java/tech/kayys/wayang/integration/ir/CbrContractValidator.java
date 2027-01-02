@@ -10,27 +10,23 @@ import java.util.Set;
 final class CbrContractValidator {
     static final String ROUTER_PATTERN = "wayang.content-based-router";
     static final String SEND_PATTERN = "wayang.send";
+    static final int MAX_CONDITIONAL_BRANCHES = 32;
 
-    private CbrContractValidator() {
-    }
+    private CbrContractValidator() { }
 
     static void validate(RouteDefinition route, IntegrationDefinition definition,
                          Set<String> expressionIds, String path, List<ValidationIssue> errors) {
         List<RouteNode> routers = route.nodes().stream()
-                .filter(node -> ROUTER_PATTERN.equals(node.patternId()))
-                .toList();
-
+                .filter(node -> ROUTER_PATTERN.equals(node.patternId())).toList();
         if (routers.isEmpty()) {
-            if (route.edges().stream().anyMatch(edge ->
-                    edge.conditionExpressionId() != null || edge.defaultBranch())) {
+            if (route.edges().stream().anyMatch(edge -> edge.conditionExpressionId() != null || edge.defaultBranch())) {
                 add(errors, "WIR_BRANCH_WITHOUT_ROUTER", path + ".edges",
                         "Typed conditional branches require a content-based-router node");
             }
             return;
         }
         if (definition.schemaVersion() < 3) {
-            add(errors, "WIR_CBR_SCHEMA_VERSION", path,
-                    "Content-based routing requires Integration IR schema v3");
+            add(errors, "WIR_CBR_SCHEMA_VERSION", path, "Content-based routing requires Integration IR schema v3");
             return;
         }
         if (routers.size() != 1) {
@@ -38,7 +34,6 @@ final class CbrContractValidator {
                     "The initial CBR contract permits exactly one router per route");
             return;
         }
-
         RouteNode router = routers.getFirst();
         String routerId = router.nodeId();
         if (!route.startNodeId().equals(routerId)) {
@@ -49,18 +44,17 @@ final class CbrContractValidator {
             add(errors, "WIR_CBR_ROUTER_OPTIONS", path + ".nodes",
                     "The initial CBR router accepts no options or target endpoint");
         }
-
-        List<RouteEdge> branches = route.edges().stream()
-                .filter(edge -> edge.fromNodeId().equals(routerId))
-                .toList();
+        List<RouteEdge> branches = route.edges().stream().filter(edge -> edge.fromNodeId().equals(routerId)).toList();
         long defaults = branches.stream().filter(RouteEdge::defaultBranch).count();
         long conditions = branches.stream().filter(edge -> edge.conditionExpressionId() != null).count();
-        if (branches.size() < 2 || defaults != 1 || conditions < 1
-                || branches.size() != defaults + conditions) {
+        if (conditions > MAX_CONDITIONAL_BRANCHES) {
+            add(errors, "WIR_CBR_BRANCH_LIMIT", path + ".edges",
+                    "CBR supports at most " + MAX_CONDITIONAL_BRANCHES + " conditional branches");
+        }
+        if (branches.size() < 2 || defaults != 1 || conditions < 1 || branches.size() != defaults + conditions) {
             add(errors, "WIR_CBR_BRANCH_SET", path + ".edges",
                     "CBR requires one explicit default and at least one conditional branch");
         }
-
         Set<String> usedExpressions = new HashSet<>();
         for (RouteEdge branch : branches) {
             String expressionId = branch.conditionExpressionId();
@@ -75,16 +69,14 @@ final class CbrContractValidator {
                 }
             }
         }
-
         Map<String, Long> outgoing = new HashMap<>();
         route.edges().forEach(edge -> outgoing.merge(edge.fromNodeId(), 1L, Long::sum));
         Map<String, RouteNode> nodes = new HashMap<>();
         route.nodes().forEach(node -> nodes.putIfAbsent(node.nodeId(), node));
         for (RouteEdge branch : branches) {
             RouteNode target = nodes.get(branch.toNodeId());
-            if (target == null || !SEND_PATTERN.equals(target.patternId())
-                    || !target.properties().isEmpty() || target.targetEndpointId() == null
-                    || outgoing.containsKey(branch.toNodeId())) {
+            if (target == null || !SEND_PATTERN.equals(target.patternId()) || !target.properties().isEmpty()
+                    || target.targetEndpointId() == null || outgoing.containsKey(branch.toNodeId())) {
                 add(errors, "WIR_CBR_BRANCH_TARGET", path + ".edges",
                         "Each CBR branch must lead directly to a terminal wayang.send node");
             }

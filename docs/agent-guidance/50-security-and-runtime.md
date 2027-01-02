@@ -336,7 +336,9 @@ Preserve the audited boundaries:
 - Runtime descriptors must expose a stable concrete instance ID for the lifetime of the runtime object. The compatibility-generated UUID is process-local; do not claim it survives restart or proves remote provider ownership.
 - Preserve nullable runtime instance IDs on historical rows. Never infer or backfill ownership from provider ID, logical runtime ID, timestamps, or a missing deployment in a different runtime instance.
 - Provider reconciliation must match the exact provider, persisted runtime instance, and runtime deployment ID. The API-core `ProviderAwareIntegrationDeploymentInspector` is read-only and accepts observations only after all three identities match. A `NOT_FOUND` from another runtime instance is not evidence about the stored deployment. Unsupported, unavailable, mismatched, ambiguous, or legacy-unbound records remain UNKNOWN; never auto-redeploy to resolve uncertainty.
-- Do not treat a read-only inspection result as permission to mutate the durable ledger. State reconciliation requires a separately reviewed mapping from provider observations to legal optimistic transitions; tenant-scoped record lookup and runtime selection remain the caller's responsibility.
+- Apply provider observations only through `IntegrationDeploymentReconciliationService`: tenant-scoped lookup first, exact provider/runtime-instance/runtime-deployment match, and an optimistic transition using the revision captured before inspection. Never reload-and-retry a stale reconciliation automatically.
+- Exact-instance `NOT_FOUND` may resolve to `STOPPED`; `PRESENT` may map only `DEPLOYING`, `ACTIVE`, `STOPPING`, or `STOPPED`. Keep provider `FAILED` unresolved until the inspection contract supplies a trustworthy failure reason; keep provider `UNKNOWN`, unsupported/unavailable, mismatched, ambiguous, and legacy-unbound records UNKNOWN.
+- Runtime selection and caller authentication remain the authenticated API layer's responsibility. Do not expose status/undeploy endpoints until that wiring and the JDBC/CI verification are complete.
 - Follow [ADR: Durable Integration Deployment Registry](../decisions/ADR-DURABLE-INTEGRATION-DEPLOYMENT-REGISTRY.md) before changing this lifecycle or exposing status/undeploy APIs.
 
 ### Native artifact SBOM requirements
@@ -356,3 +358,12 @@ Preserve the audited boundaries:
 - Verify all four downloaded library files, not only one representative file, and separately verify the SBOM subject.
 - A verified provenance statement authenticates the attested subject and signer identity under the selected policy; it does not make workflow-controlled predicate fields independently trustworthy or prove runtime sandbox isolation.
 - Keep provider execution disabled until runtime FFM, syscall, adversarial path/mount, resource-enforcement, and lifecycle evidence is independently established.
+
+
+### Native build toolchain qualification
+
+- Pin GitHub Actions dependencies by full immutable commit SHA, not mutable major-version tags.
+- Enforce the architecture-specific GCC 13 package revision observed and qualified by native runner evidence, and assert the exact GCC upstream version before compilation.
+- Record exact binutils and libc package versions, linker/libc version strings, and runner image identifiers in build logs and artifact metadata.
+- Treat GitHub-hosted runner image labels as mutable inputs even when package versions are gated. Do not claim hermetic or independently reproducible builds until the runner image/toolchain is immutable and independently verified.
+- Any intentional compiler or ABI package upgrade must update the expected package gate, rerun both architecture rebuild pairs, inspect ELF dependencies, and review resulting artifact digests before merge.
