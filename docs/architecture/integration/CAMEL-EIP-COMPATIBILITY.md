@@ -17,13 +17,30 @@ The existence of Camel support does **not** mean that the legacy EIP catalog has
 |---|---|---|
 | Endpoint component | `direct` only | Internal adapter-generated addresses; no raw Camel URI from an artifact |
 | Endpoint roles | Consumer, producer, bidirectional | Source must be consumer-capable; send target must be producer-capable |
-| Linear route | One connected, acyclic path of `wayang.send` nodes | No arbitrary conditional edges, branching, joining, or route cycles outside the separately governed CBR graph |
+| Linear route | One connected, acyclic path of `wayang.transform`, `wayang.filter`, and `wayang.send` nodes | No arbitrary conditional edges, branching, joining, or route cycles outside the separately governed CBR graph |
 | Direct route composition | A route may send to a Direct endpoint consumed by another route in the same deployment | Endpoint graph must remain acyclic; each Direct consumer endpoint has exactly one route; retry-enabled caller routes cannot dispatch to another compiled route |
-| Content-based routing | Schema-v3 `wayang.content-based-router` with typed `HEADER_EQUALS` expressions | One start router, one or more conditional branches, exactly one explicit default, distinct terminal `wayang.send` targets |
+| Content-based routing | Schema-v3 `wayang.content-based-router` with typed `HEADER_EQUALS` expressions | One start router, one or more conditional branches, exactly one explicit default, terminal `wayang.send` targets |
+| Routing slip | `wayang.routing-slip` with an ordered comma-delimited `endpointIds` property | Static, deployment-validated endpoint sequence; at most 32 unique endpoint IDs; each target must be producer-capable; no raw Camel URIs |
+| Dynamic router | `wayang.dynamic-router` with `destinationHeader`, `allowedEndpointIds` and `maxHops` properties | Re-evaluates the next endpoint ID after each hop; exact endpoint-ID allowlist; 1–32 hop bound; null/blank next header terminates; cannot dispatch into another compiled route consumer |
+| Transformations | `wayang.transform`: `uppercase`, `lowercase`, `trim`, `prefix`, `suffix`, `replace` | String bodies only; bounded literal operands; no scripts, templates, bean calls, reflection, or implicit type conversion |
+| Filtering | `wayang.filter` referencing a typed `HEADER_EQUALS` expression | Exact String equality; missing, null, and non-String headers reject the message; rejected exchanges stop before subsequent nodes |
 | CBR evaluation | Case-insensitive header-name lookup; exact String value equality | Missing, null, non-String and ambiguous case-variant headers do not match; first declared matching branch wins |
 | Deployment lifecycle | In-process deploy, status, undeploy and retry handling | Registry is process-local; no durable restart recovery or replica coordination |
 
 The Camel module currently depends on Camel Core, not Camel Quarkus. Its public runtime boundary must remain free of Camel types and invocation handles.
+
+## Message transformations and filtering
+
+The Camel adapter supports a deliberately closed message-processing subset on a linear route:
+
+- `wayang.transform` operations: `uppercase`, `lowercase`, `trim`, `prefix`, `suffix`, and literal `replace`.
+- `wayang.filter` references an existing typed schema-v3 `HEADER_EQUALS` condition by `conditionExpressionId`.
+- Transformations require a non-null String body. A non-String or null body fails the exchange rather than silently coercing an arbitrary object.
+- Prefix, suffix, search and replacement operands are bounded to 4,096 characters; literal replacement search cannot be empty. Transformed bodies are limited to 1 MiB, with expansion checked before prefix/suffix/replace allocation. Transform operations accept only their documented property keys; unknown keys and operations are rejected during compilation.
+- Filter header-name lookup is case-insensitive and rejects ambiguous duplicate case variants; value matching uses exact String equality. Missing, null, non-String, or non-matching headers stop the exchange; following route nodes and sends are not executed.
+- The adapter does not expose Camel Simple, scripting, bean invocation, OGNL, reflection, arbitrary method calls, regex replacement, JSONPath, or user-supplied Java code.
+
+These are Camel-adapter capabilities only. They do not imply semantic parity with the legacy `Mapper`, `Formats`, `Patterns.Filter`, or validation pipeline. The conformance suite must compare payload, headers, error behavior and ordering before any migration claim.
 
 ## Basic Direct route composition
 
@@ -35,18 +52,27 @@ A basic integration may be composed from multiple route definitions. A `wayang.s
 
 The schema-v3/v4 `HEADER_EQUALS` contract is deliberately exact and non-coercing. Expression identifiers are bounded to 128 characters and a restricted identifier alphabet; header names are bounded to 128 characters and a restricted header-token alphabet; expected string values are bounded to 4,096 characters. A route may declare at most 32 conditional branches plus its single explicit default. The compiler preserves declared edge order, and Camel choice semantics select the first matching condition; later matching branches are not evaluated as additional fan-out. These limits bound artifact size and per-exchange predicate work. They do not add body-path evaluation, regex, scripting, coercion, or arbitrary Camel expression support.
 
+## Routing slip and dynamic router
+
+The initial routing-slip contract is static and deterministic. A single `wayang.routing-slip` node declares an ordered comma-delimited `endpointIds` property. The compiler resolves every ID against the same Integration Definition, requires producer-capable Direct endpoints, rejects duplicate or malformed IDs, and caps the sequence at 32 destinations. Camel executes the generated internal Direct URIs through its native Routing Slip EIP on the same exchange. An empty `endpointIds` value is a valid no-op and does not invoke any destination.
+
+The dynamic-router contract is deliberately narrower than arbitrary Camel Dynamic Router expressions. A single `wayang.dynamic-router` node declares a safe `destinationHeader`, a comma-delimited `allowedEndpointIds` allowlist, and `maxHops` from 1 through 32. At each iteration Camel reads the next endpoint ID from the message header, removes that header before dispatch, resolves the ID only through the deployment-compiled allowlist, and dispatches to the internally generated Direct URI. A destination may set the header again to request another hop; an absent or blank header terminates normally. Unknown destinations fail closed. The hop counter is stored on the individual Camel exchange, not in shared route state, so concurrent messages do not share counters.
+
+Dynamic routing is not a raw URI facility: the message header carries an endpoint ID, never a Camel URI. Dynamic destinations may not be endpoints consumed by another route in the same compiled Integration Definition, preventing uncontrolled cross-route recursion. The maximum hop count is a hard upper bound, not a delivery/retry guarantee. These patterns currently require a single terminal EIP node per route; composing them with arbitrary graph branches or post-routing nodes remains unsupported. Legacy executor behavior has not been declared equivalent.
+
 ## Legacy EIP capabilities are not implicitly migrated
 
 The existing `EipLoader` / pipeline catalog includes substantially more behavior than the current Camel compiler. The following inventory is based on the legacy loader and `docs/EIP.md`; it is not a claim that each item has identical semantics in Camel.
 
 | Legacy pipeline capability | Current Camel IR adapter status |
 |---|---|
-| Filter, transform, map, parse, serialize | Not implemented in the Camel compiler |
+| Filter, transform | Initial Camel subset implemented: `wayang.filter` plus six bounded String transformations; not full legacy parity |
+| Map, parse, serialize | Not implemented in the Camel compiler |
 | Splitter, router, recipient list, choice, multicast | Not implemented; graph branching/fan-out is rejected |
 | Guard, retry, error handler, dead-letter routing | Bounded retries for explicitly classified transient failures; bounded exponential delay is supported; jitter and DLQ are not implemented |
 | Aggregate, resequence, idempotent | Not implemented |
 | Validate, content filter, envelope, claim check | Not implemented |
-| Loop, routing slip, switch, load balance | Not implemented |
+| Loop, routing slip, switch, load balance | Static routing slip is implemented with a 32-destination cap; dynamic router is implemented with an allowlisted message-header endpoint ID and a 32-hop cap. General loop, switch and load balancing remain unsupported |
 | Circuit breaker, throttle, delay, batch | Not implemented |
 | Correlate, label, lookup, tokenize, collect | Not implemented |
 | Connector calls and wire-tap behavior | Not implemented by this Camel adapter slice |
@@ -118,6 +144,6 @@ This inventory is documentation of the reviewed subset, not a substitute for exe
 This is intentionally a narrow overlap test. The legacy expression uses the exact same header spelling as the IR condition; it does not claim parity for case-insensitive header-name lookup, arbitrary legacy expressions, nested choice pipelines, branch fan-out, or delivery guarantees. The Camel module therefore has a test-scope dependency on `wayang-integration`; production dependencies and runtime ownership remain unchanged. Test execution and CI results must be checked before treating this slice as passing.
 
 
-## Typed header condition operators (schema v3/v4)
+## Legacy compatibility contract
 
-The governed content router supports `HEADER_EQUALS`, `HEADER_NOT_EQUALS`, `HEADER_EXISTS`, `HEADER_CONTAINS`, and `HEADER_STARTS_WITH`. Header-name matching is case-insensitive and rejects ambiguous duplicate case variants. Values are evaluated only when the runtime value is a Java `String`; no numeric/boolean coercion, regex, scripting, body access, locale-sensitive comparison, or implicit case folding is performed. `HEADER_EXISTS` checks key presence (including a present null value) and requires an empty expected value. All other operators return false for missing, null, or non-string header values. `HEADER_NOT_EQUALS` is not a missing-header match. Choice evaluation remains first-match-wins with one explicit default.
+The separate [Legacy EIP Compatibility Contract](LEGACY-EIP-COMPATIBILITY.md) defines the legacy executor as the behavioral oracle, the conservative pattern mapping matrix, and the differential-test and retirement gates. The Camel compiler must continue to reject legacy pattern IDs until an explicit mapping and paired conformance tests exist. This inventory does not authorize changing the default `EIP_TASK` executor.
