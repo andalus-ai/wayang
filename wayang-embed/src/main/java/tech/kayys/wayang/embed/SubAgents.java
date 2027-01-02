@@ -105,7 +105,8 @@ public final class SubAgents {
         }
     }
 
-    private record Frame(int depth, long deadline, Root root) {
+    private record Frame(int depth, long deadline, Root root, String tenantId, String projectId,
+            String actorId, String workflowRunId) {
     }
 
     public SubAgents(Map<String, AgentSpec> agents) {
@@ -173,7 +174,10 @@ public final class SubAgents {
         Frame frame;
         AgentSpec effective = spec;
         if (parent == null) {
-            frame = new Frame(0, now + seconds(spec.timeoutSeconds()), new Root(maxToolCalls));
+            frame = new Frame(0, now + seconds(spec.timeoutSeconds()), new Root(maxToolCalls),
+                    stringOrNull(input.get("tenant")), stringOrNull(input.get("wayang.project")),
+                    stringOrNull(input.get(tech.kayys.wayang.agent.AgentToolInvocationAuthorizer.ACTOR_CONTEXT_VARIABLE)),
+                    stringOrNull(input.get("wayang.run")));
         } else {
             int depth = parent.depth() + 1;
             if (depth > maxDepth) {
@@ -192,18 +196,32 @@ public final class SubAgents {
                 effective = new AgentSpec(spec.id(), spec.name(), spec.model(), spec.systemPrompt(), spec.inputTemplate(), spec.tools(),
                         spec.maxSteps(), timeout, spec.requireApproval(), spec.outputKeys(), spec.options());
             }
-            frame = new Frame(depth, Math.min(parent.deadline(), now + seconds(timeout)), parent.root());
+            frame = new Frame(depth, Math.min(parent.deadline(), now + seconds(timeout)), parent.root(),
+                    parent.tenantId(), parent.projectId(), parent.actorId(), parent.workflowRunId());
         }
         String token = UUID.randomUUID().toString();
         frames.put(token, frame);
         Map<String, Object> withToken = new LinkedHashMap<>(input);
         withToken.put(RUN_KEY, token);
         withToken.put(TOOL_BUDGET_KEY, frame.root()); // replaces anything the caller put there
+        putTrusted(withToken, "tenant", frame.tenantId());
+        putTrusted(withToken, "wayang.project", frame.projectId());
+        putTrusted(withToken, tech.kayys.wayang.agent.AgentToolInvocationAuthorizer.ACTOR_CONTEXT_VARIABLE, frame.actorId());
+        putTrusted(withToken, "wayang.run", frame.workflowRunId());
         try {
             return inner.invoke(effective, withToken);
         } finally {
             frames.remove(token);
         }
+    }
+
+    private static String stringOrNull(Object value) {
+        return value instanceof String text && !text.isBlank() ? text : null;
+    }
+
+    private static void putTrusted(Map<String, Object> target, String key, String value) {
+        if (value == null) target.remove(key);
+        else target.put(key, value);
     }
 
     private static long seconds(int s) {
@@ -268,7 +286,10 @@ public final class SubAgents {
         input.put("system", persona == null ? system : persona.compose(system));
         input.put("prompt", prompt);
         input.put("variables", variables);
-        input.put("tenant", config.get(tech.kayys.wayang.runtime.SecretResolver.TENANT_VARIABLE) instanceof String t ? t : "");
+        input.put("tenant", parent.tenantId() == null ? "" : parent.tenantId());
+        putTrusted(input, "wayang.project", parent.projectId());
+        putTrusted(input, tech.kayys.wayang.agent.AgentToolInvocationAuthorizer.ACTOR_CONTEXT_VARIABLE, parent.actorId());
+        putTrusted(input, "wayang.run", parent.workflowRunId());
         Map<String, Object> result;
         try {
             result = run(parent, callee, input);

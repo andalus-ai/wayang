@@ -97,6 +97,8 @@ public final class AgentHandler implements DomainHandler {
             }
             // lets the invoker give tenant-scoped tools (knowledge, files) the run's tenant
             input.put("tenant", vars.get(SecretResolver.TENANT_VARIABLE) instanceof String tn ? tn : "");
+            // Immutable workflow run identity is supplied by the engine method argument, never by workflow variables.
+            input.put("wayang.run", runId);
             // Never derive project ownership from workflow variables or model arguments.
             // Only a spec resolved by its stored definition id can receive this trusted context.
             if (fromTrustedRegistry) {
