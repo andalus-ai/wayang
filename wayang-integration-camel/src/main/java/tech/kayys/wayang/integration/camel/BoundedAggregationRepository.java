@@ -18,22 +18,24 @@ package tech.kayys.wayang.integration.camel;
 
 import org.apache.camel.CamelContext;
 import org.apache.camel.Exchange;
-import org.apache.camel.spi.AggregationRepository;
+import org.apache.camel.spi.OptimisticLockingAggregationRepository;
 
-import java.util.HashMap;
-import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Deployment-scoped, in-memory aggregation store with a hard active-group bound.
  *
- * <p>This repository deliberately does not implement recovery or optimistic locking.
- * Camel's aggregate processor serializes updates for a correlation key; repository
- * operations are synchronized so the configured group limit cannot be exceeded.</p>
+ * <p>Optimistic compare-and-set updates prevent concurrent exchanges for the same
+ * correlation key from silently overwriting one another. This repository deliberately
+ * does not implement durable recovery.</p>
  */
-final class BoundedAggregationRepository implements AggregationRepository {
+final class BoundedAggregationRepository implements OptimisticLockingAggregationRepository {
     private final int maximumGroups;
-    private final Map<String, Exchange> groups = new HashMap<>();
+    private final ConcurrentMap<String, Exchange> groups = new ConcurrentHashMap<>();
+    private final AtomicInteger activeGroups = new AtomicInteger();
 
     BoundedAggregationRepository(int maximumGroups) {
         if (maximumGroups < 1) {
@@ -43,21 +45,52 @@ final class BoundedAggregationRepository implements AggregationRepository {
     }
 
     @Override
-    public synchronized Exchange add(CamelContext camelContext, String key, Exchange exchange) {
-        if (!groups.containsKey(key) && groups.size() >= maximumGroups) {
-            throw new IllegalStateException("Aggregator exceeded its maximum active correlation groups");
+    public Exchange add(CamelContext camelContext, String key, Exchange exchange) {
+        reserveGroupIfNecessary(key);
+        Exchange previous = groups.put(key, exchange);
+        if (previous != null) {
+            activeGroups.decrementAndGet();
         }
-        return groups.put(key, exchange);
+        return previous;
     }
 
     @Override
-    public synchronized Exchange get(CamelContext camelContext, String key) {
+    public Exchange add(CamelContext camelContext, String key, Exchange oldExchange, Exchange newExchange) {
+        if (oldExchange == null) {
+            reserveGroupIfNecessary(key);
+            if (groups.putIfAbsent(key, newExchange) != null) {
+                activeGroups.decrementAndGet();
+                throw new OptimisticLockingException();
+            }
+            return null;
+        }
+        if (!groups.replace(key, oldExchange, newExchange)) {
+            throw new OptimisticLockingException();
+        }
+        return oldExchange;
+    }
+
+    private void reserveGroupIfNecessary(String key) {
+        if (groups.containsKey(key)) return;
+        int count = activeGroups.incrementAndGet();
+        if (count > maximumGroups) {
+            activeGroups.decrementAndGet();
+            throw new IllegalStateException("Aggregator exceeded its maximum active correlation groups");
+        }
+    }
+
+    @Override
+    public Exchange get(CamelContext camelContext, String key) {
         return groups.get(key);
     }
 
     @Override
-    public synchronized void remove(CamelContext camelContext, String key, Exchange exchange) {
-        groups.remove(key);
+    public void remove(CamelContext camelContext, String key, Exchange exchange) {
+        if (groups.remove(key, exchange)) {
+            activeGroups.decrementAndGet();
+        } else {
+            throw new OptimisticLockingException();
+        }
     }
 
     @Override
@@ -66,11 +99,12 @@ final class BoundedAggregationRepository implements AggregationRepository {
     }
 
     @Override
-    public synchronized Set<String> getKeys() {
+    public Set<String> getKeys() {
         return Set.copyOf(groups.keySet());
     }
 
-    synchronized void clear() {
+    void clear() {
         groups.clear();
+        activeGroups.set(0);
     }
 }
