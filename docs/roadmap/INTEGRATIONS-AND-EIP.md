@@ -768,7 +768,7 @@ See [Agent Builder and connector interoperability](../architecture/integration/A
 - Retain the existing `wayang.splitter` engine-neutral `SplitOptions` contract and BODY/HEADER/TOKENIZE execution. No schema-version or canonical-JSON change.
 - Register `wayang.aggregator` as an executable built-in capability using the existing engine-neutral `AggregatorOptions` contract; no IR schema change.
 - Compile Aggregator only as one start node followed by one terminal `wayang.send`; require a safe String correlation header, allowlisted strategy, bounded completion policy, active-group limit and per-group message limit.
-- Use tenant/integration/deployment/route-scoped correlation keys and a deployment-scoped optimistic-locking in-memory repository with a hard maximum active-group count.
+- Use tenant/integration/deployment/route-scoped correlation keys and a deployment-scoped optimistic-locking in-memory repository with a hard maximum active-group count and bounded synchronous conflict retries.
 - Implement `GROUPED_BODIES`, `CONCATENATED_TEXT`, and `LATEST` strategies; restrict bodies to String/byte[], cap items at 1 MiB and groups at 16 MiB, and emit aggregate size/completion-reason metadata.
 - Clear incomplete groups on undeploy. The repository is ephemeral and process-local; no restart recovery, multi-replica coordination, transactional acknowledgement, exactly-once, or legacy parity is claimed.
 - Add tests for interleaved groups, all strategies, timeout/partial completion, missing keys, group/message bounds and undeploy cleanup.
