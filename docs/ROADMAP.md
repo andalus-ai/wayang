@@ -60,6 +60,17 @@ Important gaps and constraints:
 - Existing distributed Gamelan executor types provide a starting point for worker-pool separation, but live Gamelan routing has not been verified.
 - The current Flutter Studio app and Wayang API do not implement the independent fleet-management Console; that remains a separate product/repository.
 
+
+## Studio first-run onboarding and provisioning
+
+The first-run lifecycle and ownership contract is defined in [Studio First-Run and Local Runtime Provisioning](architecture/STUDIO-FIRST-RUN-AND-PROVISIONING.md). This is a staged target, not a claim of implemented automatic installation. The intended experience is a guided capability and environment wizard, followed by verified provisioning and readiness checks; existing remote environments bypass local installation.
+
+- [ ] Add a typed host-provisioning contract, persisted lifecycle state and deterministic component-plan resolver.
+- [ ] Implement safe platform adapters for verified artifact installation and owned process/container supervision.
+- [ ] Integrate Iket as the API gateway through its documented, version-pinned contract; do not conflate it with Wayang, Gamelan, Andalus or Camel.
+- [ ] Implement the first-run wizard and product-oriented post-setup landing page while preserving the existing Studio navigation and screens.
+- [ ] Add Docker Compose and existing-environment profiles, platform end-to-end tests, recovery and secret-redaction verification.
+
 ## 4. Target architecture
 
 ### 4.1 Compose / Design mode
