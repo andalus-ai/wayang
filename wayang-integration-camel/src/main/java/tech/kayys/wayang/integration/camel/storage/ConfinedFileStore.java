@@ -46,7 +46,7 @@ public final class ConfinedFileStore {
         try (var policy = resolver.resolve(tenantId, configuration.storagePolicyId());
              var root = policy.openRoot();
              var directory = openDirectory(root, configuration.relativeDirectory())) {
-            var matcher = Path.of("").getFileSystem().getPathMatcher("glob:" + configuration.fileNamePattern());
+            var matcher = policy.fileSystem().getPathMatcher("glob:" + configuration.fileNamePattern());
             List<String> result = new ArrayList<>(configuration.maxMessagesPerPoll());
             for (Path entry : directory.current()) {
                 Path name = entry.getFileName();
@@ -72,11 +72,12 @@ public final class ConfinedFileStore {
         if (configuration.moveAfterRead()) {
             throw new IOException("moveAfterRead requires an explicit archive policy and is not enabled yet");
         }
-        Path name = validatedName(configuration, fileName);
+        Path name;
         java.util.Objects.requireNonNull(target, "target");
         try (var policy = resolver.resolve(tenantId, configuration.storagePolicyId());
              var root = policy.openRoot();
-             var directory = openDirectory(root, configuration.relativeDirectory())) {
+             var directory = openDirectory(root, configuration.relativeDirectory(), policy.fileSystem())) {
+            name = validatedName(configuration, fileName, policy.fileSystem());
             BasicFileAttributes attributes = attributes(directory.current(), name);
             if (!attributes.isRegularFile() || attributes.isSymbolicLink()) {
                 throw new IOException("Requested file is not a regular, non-symbolic file");
@@ -110,12 +111,13 @@ public final class ConfinedFileStore {
     public long write(String tenantId, FileEndpointConfiguration configuration,
                       String fileName, InputStream source) throws IOException {
         requireOperation(configuration, FileEndpointConfiguration.Operation.WRITE);
-        Path targetName = validatedName(configuration, fileName);
+        Path targetName;
         java.util.Objects.requireNonNull(source, "source");
         try (var policy = resolver.resolve(tenantId, configuration.storagePolicyId());
              var root = policy.openRoot();
-             var directory = openDirectory(root, configuration.relativeDirectory())) {
-            Path temporaryName = root.getFileSystem().getPath(".wayang-" + UUID.randomUUID() + ".part");
+             var directory = openDirectory(root, configuration.relativeDirectory(), policy.fileSystem())) {
+            targetName = validatedName(configuration, fileName, policy.fileSystem());
+            Path temporaryName = policy.fileSystem().getPath(".wayang-" + UUID.randomUUID() + ".part");
             Set<OpenOption> options = new HashSet<>();
             options.add(StandardOpenOption.CREATE_NEW);
             options.add(StandardOpenOption.WRITE);
@@ -164,16 +166,16 @@ public final class ConfinedFileStore {
         }
     }
 
-    private static Path validatedName(FileEndpointConfiguration configuration, String value) throws IOException {
+    private static Path validatedName(FileEndpointConfiguration configuration, String value, java.nio.file.FileSystem fileSystem) throws IOException {
         if (value == null || value.isBlank()) {
             throw new IOException("File name must not be blank");
         }
-        Path name = Path.of(value);
+        Path name = fileSystem.getPath(value);
         if (name.isAbsolute() || name.getNameCount() != 1 || !name.toString().equals(value)
                 || ".".equals(value) || "..".equals(value) || value.contains("/") || value.contains("\\")) {
             throw new IOException("File name must be a single relative path component");
         }
-        if (!Path.of("").getFileSystem().getPathMatcher("glob:" + configuration.fileNamePattern()).matches(name)) {
+        if (!fileSystem.getPathMatcher("glob:" + configuration.fileNamePattern()).matches(name)) {
             throw new IOException("File name does not match the configured filename pattern");
         }
         return name;
@@ -189,7 +191,7 @@ public final class ConfinedFileStore {
         return view.readAttributes();
     }
 
-    private static DirectoryChain openDirectory(SecureDirectoryStream<Path> root, String relative)
+    private static DirectoryChain openDirectory(SecureDirectoryStream<Path> root, String relative, java.nio.file.FileSystem fileSystem)
             throws IOException {
         List<SecureDirectoryStream<Path>> opened = new ArrayList<>();
         SecureDirectoryStream<Path> current = root;
@@ -201,7 +203,7 @@ public final class ConfinedFileStore {
                         throw new IOException("Invalid relative storage directory segment");
                     }
                     DirectoryStream<Path> child = current.newDirectoryStream(
-                            Path.of(segment), LinkOption.NOFOLLOW_LINKS);
+                            fileSystem.getPath(segment), LinkOption.NOFOLLOW_LINKS);
                     if (!(child instanceof SecureDirectoryStream<Path> secure)) {
                         child.close();
                         throw new IOException("Filesystem provider lost secure directory handle support");
