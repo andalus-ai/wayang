@@ -16,6 +16,7 @@
 | Plugin, contribution and package composition | [Extension Platform and Marketplace](EXTENSION-PLATFORM-AND-MARKETPLACE.md) | Plugin identity, discovery, trust, activation, marketplace and lifecycle |
 | Atomic/composite composition and production release topology | [Composable Plugins and Production Release Architecture](COMPOSABLE-PLUGINS-AND-RELEASE-TOPOLOGIES.md) | Atomic and composite plugins, contribution/artifact shapes, dependency closure, monolith/services/workers and future cloud-native deployment |
 | Flutter Studio contribution model | [Studio Capability Manifest](STUDIO-CAPABILITY-MANIFEST.md) | Studio realms, palettes, editors, inspectors, declarative and compiled UI contributions |
+| Flutter Studio application structure and code placement | [Studio architecture guide](../../UI/studio/ARCHITECTURE.md) | Host bootstrap, composition roots, capability adapter ownership, dependency direction and incremental refactoring rules |
 | DMN editor host boundary | [DMN Plugin Repository Boundary](DMN-PLUGIN-BOUNDARY.md) | Plugin-owned DMN persistence contract and Studio host adapter migration |
 | Current release behavior and user-facing release contract | [From Design to Release](../RELEASE.md) | Implemented release targets, API, generated artifacts, commands, secrets and verification caveats |
 | Current extension-to-release implementation gaps | [Extension and Release Contract Audit](EXTENSION-RELEASE-CONTRACT-AUDIT.md) | Source-backed inventory of existing registries, locks, publisher integration gaps and migration constraints |
