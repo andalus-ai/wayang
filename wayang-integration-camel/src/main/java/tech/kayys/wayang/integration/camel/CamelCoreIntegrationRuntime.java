@@ -65,7 +65,7 @@ public final class CamelCoreIntegrationRuntime implements IntegrationRuntime {
         String camelVersion = CamelContext.class.getPackage().getImplementationVersion();
         this.descriptor = new RuntimeDescriptor(runtimeId, ENGINE_ID,
                 camelVersion == null ? "4.22.3" : camelVersion,
-                Set.of("endpoint:direct", "pattern:wayang.send", "pattern:wayang.content-based-router", "lifecycle:deploy", "lifecycle:undeploy", "lifecycle:inspect"));
+                Set.of("endpoint:direct", "pattern:wayang.send", "pattern:wayang.content-based-router", "pattern:wayang.transform", "pattern:wayang.filter", "lifecycle:deploy", "lifecycle:undeploy", "lifecycle:inspect"));
     }
 
     @Override
@@ -149,7 +149,42 @@ public final class CamelCoreIntegrationRuntime implements IntegrationRuntime {
                                 camelRoute.errorHandler(errorHandler);
                             }
                             if (route.choice() == null) {
-                                route.targetUris().forEach(camelRoute::to);
+                                if (route.actions().isEmpty()) {
+                                    route.targetUris().forEach(camelRoute::to);
+                                } else {
+                                    for (CamelRouteCompiler.CompiledAction action : route.actions()) {
+                                        switch (action.kind()) {
+                                            case "send" -> camelRoute.to(action.targetUri());
+                                            case "filter" -> camelRoute.process(exchange -> {
+                                                Object header = exchange.getMessage().getHeader(action.headerName());
+                                                if (!(header instanceof String actual)
+                                                        || !action.expectedValue().equals(actual)) {
+                                                    exchange.setRouteStop(true);
+                                                }
+                                            });
+                                            case "transform" -> camelRoute.process(exchange -> {
+                                                Object body = exchange.getMessage().getBody();
+                                                if (!(body instanceof String text)) {
+                                                    throw new IllegalArgumentException(
+                                                            "wayang.transform requires a non-null String message body");
+                                                }
+                                                String transformed = switch (action.operation()) {
+                                                    case "uppercase" -> text.toUpperCase(java.util.Locale.ROOT);
+                                                    case "lowercase" -> text.toLowerCase(java.util.Locale.ROOT);
+                                                    case "trim" -> text.trim();
+                                                    case "prefix" -> action.value() + text;
+                                                    case "suffix" -> text + action.value();
+                                                    case "replace" -> text.replace(action.search(), action.replacement());
+                                                    default -> throw new IllegalStateException(
+                                                            "Compiler emitted an unknown transform operation");
+                                                };
+                                                exchange.getMessage().setBody(transformed);
+                                            });
+                                            default -> throw new IllegalStateException(
+                                                    "Compiler emitted an unknown action kind");
+                                        }
+                                    }
+                                }
                             } else {
                                 var choice = camelRoute.choice();
                                 for (CamelRouteCompiler.CompiledBranch branch : route.choice().branches()) {
