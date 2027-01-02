@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:wy_schema/wy_schema.dart';
 import 'package:wds/wds.dart';
 import 'package:wy_studio_core/projects/project_contents.dart';
-import 'project_edit.dart';
 import 'project_edit_dialog.dart';
 import 'project_scope_transition.dart';
 import 'provider/project_provider.dart';
