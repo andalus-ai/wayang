@@ -30,8 +30,10 @@ public interface FileStoragePolicyResolver {
         }
 
         static SecureDirectoryStream<Path> requireSecure(DirectoryStream<Path> stream) throws IOException {
-            if (stream instanceof SecureDirectoryStream<Path> secure) {
-                return secure;
+            if (stream instanceof SecureDirectoryStream<?> secure) {
+                @SuppressWarnings("unchecked")
+                SecureDirectoryStream<Path> typed = (SecureDirectoryStream<Path>) secure;
+                return typed;
             }
             stream.close();
             throw new IOException("Filesystem provider does not support SecureDirectoryStream");
