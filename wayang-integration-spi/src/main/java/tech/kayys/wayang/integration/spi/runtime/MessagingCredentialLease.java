@@ -42,8 +42,8 @@ public final class MessagingCredentialLease implements AutoCloseable {
     @Override
     public synchronized void close() {
         if (!closed) {
-            java.util.Arrays.fill(username, '\\0');
-            java.util.Arrays.fill(password, '\\0');
+            java.util.Arrays.fill(username, '\0');
+            java.util.Arrays.fill(password, '\0');
             username = new char[0];
             password = new char[0];
             closed = true;
