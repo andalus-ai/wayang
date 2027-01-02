@@ -27,7 +27,7 @@ class CamelRouteCompilerTest {
     void compilesSchemaV6JsonBodyConditionIntoTypedChoiceBranch() {
         ConditionExpression condition = new ConditionExpression(
                 "priority-order", ConditionExpressionKind.BODY_JSON_PATH_EQUALS,
-                null, "$.order.priority", "\\"high\\"");
+                null, "$.order.priority", Character.toString('"') + "high" + '"");
         RouteDefinition route = new RouteDefinition("orders-route", "source", "router",
                 List.of(
                         new RouteNode("router", "wayang.content-based-router", Map.of(), null),
@@ -49,7 +49,7 @@ class CamelRouteCompilerTest {
         assertEquals(ConditionExpressionKind.BODY_JSON_PATH_EQUALS,
                 compiled.getFirst().choice().branches().getFirst().kind());
         assertEquals("$.order.priority", compiled.getFirst().choice().branches().getFirst().jsonPath());
-        assertEquals("\\"high\\"", compiled.getFirst().choice().branches().getFirst().expectedValue());
+        assertEquals(Character.toString('"') + "high" + '"', compiled.getFirst().choice().branches().getFirst().expectedValue());
     }
 
     @Test
