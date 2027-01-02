@@ -56,7 +56,7 @@ public final class ConfinedFileStore {
                     throw new IOException("Directory scan exceeds the configured safety ceiling");
                 }
                 Path name = entry.getFileName();
-                if (name == null || !matcher.matches(name)) {
+                if (name == null || isTemporaryName(name) || !matcher.matches(name)) {
                     continue;
                 }
                 BasicFileAttributes attributes = attributes(directory.current(), name);
@@ -180,6 +180,11 @@ public final class ConfinedFileStore {
         }
     }
 
+
+    private static boolean isTemporaryName(Path name) {
+        String value = name.toString();
+        return value.startsWith(".wayang-") && value.endsWith(".part");
+    }
 
     private static void enforcePolicy(FileStoragePolicyResolver.ResolvedFileStoragePolicy policy,
                                       FileEndpointConfiguration configuration,
