@@ -156,9 +156,16 @@ public final class CamelCoreIntegrationRuntime implements IntegrationRuntime {
                                 camelRoute.dynamicRouter(new org.apache.camel.Expression() {
                                     @Override
                                     public <T> T evaluate(Exchange exchange, Class<T> type) {
-                                        String endpointId = exchange.getMessage()
-                                                .getHeader(dynamic.destinationHeader(), String.class);
-                                        if (endpointId == null || endpointId.isBlank()) {
+                                        Object destination = exchange.getMessage()
+                                                .getHeader(dynamic.destinationHeader());
+                                        if (destination == null) {
+                                            return null;
+                                        }
+                                        if (!(destination instanceof String endpointId)) {
+                                            throw new IllegalArgumentException(
+                                                    "Dynamic router destination header must contain a String endpoint ID");
+                                        }
+                                        if (endpointId.isBlank()) {
                                             return null;
                                         }
                                         String uri = dynamic.allowedUris().get(endpointId);
