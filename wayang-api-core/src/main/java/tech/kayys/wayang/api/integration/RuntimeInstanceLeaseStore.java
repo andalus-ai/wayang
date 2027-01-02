@@ -58,7 +58,8 @@ public interface RuntimeInstanceLeaseStore {
             java.util.Objects.requireNonNull(now, "now");
             RuntimeInstanceLease current = leases.get(lease.runtimeInstanceId());
             if (!owns(current, lease) || !current.isValidAt(now) || now.isBefore(current.heartbeatAt())) return false;
-            leases.remove(current.runtimeInstanceId());
+            leases.put(current.runtimeInstanceId(), new RuntimeInstanceLease(
+                    current.runtimeInstanceId(), current.ownerId(), current.fencingToken(), now.minusNanos(1), now));
             return true;
         }
 
