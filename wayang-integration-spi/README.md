@@ -168,3 +168,30 @@ The Agent Builder adapter also refuses to publish a host operation descriptor un
 idempotency and mutation metadata match the connector's descriptor. The source-compatible
 six-argument operation descriptor and eight-argument invocation constructors represent version
 `1.0.0`; new providers should set versions explicitly.
+
+
+## Messaging deployment authorization handoff
+
+The API-core MessagingDeploymentSecurityCoordinator resolves, in strict order: the authenticated
+tenant's broker policy, the administrator-owned connection profile, and (only when the policy
+contains a credential reference) the short-lived credential lease. Each result is checked against
+the authenticated tenant and the preceding policy before the next resolver is called. Policy or
+profile denial prevents credential lookup. The IntegrationDeploymentService.deployMessaging
+entry point runs this complete authorization chain before its runtime factory can initialize
+Camel or open a broker connection.
+
+MessagingConnectionProfile contains only an opaque provider connection-factory ID and bounded
+pool/connect settings. A trusted deployment adapter must map that ID to a deployment-owned
+ConnectionFactory or AMQP client configuration; it must not reinterpret workflow input as a URL,
+JNDI name or provider properties.
+
+MessagingCredentialLease can be constructed with a fast, non-blocking authorization guard backed
+by the deployment's revocation registry. Credential access fails closed and wipes the lease when
+the guard reports revocation, expires, or throws. The runtime must also connect its pool lifecycle
+to the same revocation source so already-configured clients and active connections are drained;
+checking a lease alone cannot revoke credentials already copied into a client.
+
+The authorized handoff is AutoCloseable. Runtime factories must copy only the material required
+to configure the client, wipe temporary arrays, and return only after the client has taken
+ownership of its authentication configuration. IntegrationDeploymentService closes the lease
+on factory completion, duplicate deployment, and exceptional paths.

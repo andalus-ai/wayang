@@ -80,6 +80,18 @@ class MessagingBrokerPolicyContractTest {
     }
 
     @Test
+    void revocationGuardWipesLeaseAndPreventsFurtherCredentialCopies() {
+        java.util.concurrent.atomic.AtomicBoolean active = new java.util.concurrent.atomic.AtomicBoolean(true);
+        var lease = new MessagingCredentialLease("user".toCharArray(), "secret".toCharArray(),
+                Instant.now().plusSeconds(60), active::get);
+        assertTrue(lease.isAuthorized());
+        active.set(false);
+        assertFalse(lease.isAuthorized());
+        assertTrue(lease.isClosed());
+        assertThrows(IllegalStateException.class, lease::copyPassword);
+    }
+
+    @Test
     void rejectsExpiredLease() {
         assertThrows(IllegalArgumentException.class, () -> new MessagingCredentialLease(
                 "user".toCharArray(), "secret".toCharArray(), Instant.now().minusSeconds(1)));
