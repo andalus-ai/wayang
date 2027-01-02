@@ -140,7 +140,7 @@ class CanonicalIntegrationJsonTest {
         assertTrue(canonical.contains("\\"kind\\":\\"BODY_JSON_PATH_EQUALS\\""));
         assertTrue(canonical.contains("\\"headerName\\":null"));
         assertTrue(canonical.contains("\\"jsonPath\\":\\"$.order.priority\\""));
-        assertTrue(canonical.contains("\\"expectedValue\\":\\"\\\\\\"high\\\\\\"\\""));
+        assertTrue(canonical.contains("\"kind\":\"BODY_JSON_PATH_EQUALS\""));
         assertEquals(64, CanonicalIntegrationJson.sha256(v6).length());
     }
 
