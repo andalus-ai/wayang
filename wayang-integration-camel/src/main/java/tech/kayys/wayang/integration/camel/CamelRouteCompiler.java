@@ -66,12 +66,12 @@ final class CamelRouteCompiler {
         ComponentCatalog catalog = new ComponentCatalog() {
             @Override
             public boolean supportsEndpoint(String componentId) {
-                return CamelRouteCompiler.this.extensionRegistry.supportsEndpoint(componentId);
+                return CamelRouteCompiler.this.extensionRegistry.supportsExecutableEndpoint(componentId);
             }
 
             @Override
             public boolean supportsPattern(String patternId) {
-                return CamelRouteCompiler.this.extensionRegistry.supportsPattern(patternId);
+                return CamelRouteCompiler.this.extensionRegistry.supportsExecutablePattern(patternId);
             }
         };
         this.validator = new IntegrationDefinitionValidator(catalog);
