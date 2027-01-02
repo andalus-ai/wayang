@@ -367,3 +367,13 @@ Preserve the audited boundaries:
 - Record exact binutils and libc package versions, linker/libc version strings, and runner image identifiers in build logs and artifact metadata.
 - Treat GitHub-hosted runner image labels as mutable inputs even when package versions are gated. Do not claim hermetic or independently reproducible builds until the runner image/toolchain is immutable and independently verified.
 - Any intentional compiler or ABI package upgrade must update the expected package gate, rerun both architecture rebuild pairs, inspect ELF dependencies, and review resulting artifact digests before merge.
+
+
+### Linux FFM runtime qualification
+
+- The native artifact workflow must execute the actual downloaded architecture-matched shared object through the JDK 25 FFM binding on native x86_64 and AArch64 Linux runners after checksum and clean-rebuild verification.
+- Pass the artifact path through the explicit wayang.cgroup.native.library test property; the test must hash the exact bytes it loads and must not silently rebuild a different library in CI.
+- Preserve the local test fallback that compiles the C shim when the property is absent. This fallback is for developer convenience and is not evidence that the CI artifact was executed.
+- Runtime tests must cover successful FFM symbol binding, descriptor-backed open/read/close, mount-ID mismatch, symlink rejection, bounded control reads, digest mismatch and concurrent/idempotent close.
+- A green runtime test establishes behavior only on the tested runner kernel/libc and architecture. It does not establish process isolation, cgroup resource enforcement, a supported kernel matrix or production provider safety.
+- Keep provider execution disabled until separate process isolation, syscall policy, resource enforcement, adversarial namespace/mount binding and teardown tests are complete.
