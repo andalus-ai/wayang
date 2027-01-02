@@ -145,13 +145,14 @@ class CanonicalIntegrationJsonTest {
 
         String canonical = CanonicalIntegrationJson.serialize(v5);
 
-        assertTrue(canonical.contains("\\"jmsConfiguration\\":{"));
-        assertTrue(canonical.contains("\\"amqpConfiguration\\":{"));
-        assertTrue(canonical.contains("\\"brokerPolicyId\\":\\"jms-policy\\""));
-        assertTrue(canonical.contains("\\"settlementMode\\":\\"SETTLED\\""));
+        assertTrue(canonical.contains("\"jmsConfiguration\":{"));
+        assertTrue(canonical.contains("\"amqpConfiguration\":{"));
+        assertTrue(canonical.contains("\"brokerPolicyId\":\"jms-policy\""));
+        assertTrue(canonical.contains("\"settlementMode\":\"SETTLED\""));
         assertEquals(64, CanonicalIntegrationJson.sha256(v5).length);
     }
-\n    private static IntegrationDefinition definition(Map<String, String> properties) {
+
+    private static IntegrationDefinition definition(Map<String, String> properties) {
         EndpointDefinition input = new EndpointDefinition("input", "http", EndpointRole.CONSUMER,
                 properties, Map.of("apiToken", new SecretReference("vault", "wayang/orders/api-token")));
         EndpointDefinition output = new EndpointDefinition("output", "kafka", EndpointRole.PRODUCER,
