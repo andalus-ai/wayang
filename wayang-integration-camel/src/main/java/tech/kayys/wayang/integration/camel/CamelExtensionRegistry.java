@@ -66,6 +66,14 @@ public final class CamelExtensionRegistry {
         return eipPatterns.contains(patternId);
     }
 
+    public boolean supportsExecutableEndpoint(String componentId) {
+        return BUILT_IN_ENDPOINTS.contains(componentId) && endpointComponents.contains(componentId);
+    }
+
+    public boolean supportsExecutablePattern(String patternId) {
+        return BUILT_IN_PATTERNS.contains(patternId) && eipPatterns.contains(patternId);
+    }
+
     public Set<String> endpointComponents() {
         return endpointComponents;
     }
