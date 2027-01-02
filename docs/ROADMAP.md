@@ -65,7 +65,7 @@ Important gaps and constraints:
 
 The first-run lifecycle and ownership contract is defined in [Studio First-Run and Local Runtime Provisioning](architecture/STUDIO-FIRST-RUN-AND-PROVISIONING.md). This is a staged target, not a claim of implemented automatic installation. The intended experience is a guided capability and environment wizard, followed by verified provisioning and readiness checks; existing remote environments bypass local installation.
 
-- [ ] Add a typed host-provisioning contract, persisted lifecycle state and deterministic component-plan resolver.
+- [x] Add the typed Studio host-provisioning contract, lifecycle vocabulary and deterministic dependency-ordered component-plan resolver (metadata contract only; no process adapter yet).
 - [ ] Implement safe platform adapters for verified artifact installation and owned process/container supervision.
 - [ ] Integrate Iket as the API gateway through its documented, version-pinned contract; do not conflate it with Wayang, Gamelan, Andalus or Camel.
 - [ ] Implement the first-run wizard and product-oriented post-setup landing page while preserving the existing Studio navigation and screens.
@@ -1771,3 +1771,14 @@ Status: probe harness added; first CI attempt was blocked by a missing reactor a
 - [ ] Establish immutable runner/toolchain inputs (for example, digest-pinned builder images or controlled ephemeral builders); GitHub-hosted runner image labels remain mutable.
 - [ ] Inventory and verify build/runtime dependencies beyond the delivered shared-object file list; the current SPDX SBOM is not a complete source/build dependency graph.
 - Provider execution remains disabled until runtime FFM, syscall, adversarial path/mount, resource-enforcement and lifecycle gates pass independently.
+### Integration deployment observation reconciliation policy — 2027-01-02
+
+**Status: API-core policy and focused regression tests authored; Maven/CI verification pending. No status or undeploy REST endpoints are enabled by this increment.**
+
+- Added `IntegrationDeploymentReconciliationService`: tenant-scoped lookup precedes provider selection/inspection; exact provider, concrete runtime instance, and runtime deployment identity are enforced by the read-only inspector.
+- Exact-instance `NOT_FOUND` transitions `UNKNOWN -> STOPPED`. Exact-instance `PRESENT` maps only `DEPLOYING`, `ACTIVE`, `STOPPING`, and `STOPPED` observations to corresponding durable states.
+- Provider `FAILED` remains `UNKNOWN` because the current provider inspection contract does not include a trustworthy failure reason. Provider `UNKNOWN`, unsupported/unavailable providers, mismatched identities, and legacy null instance IDs also remain unresolved.
+- Every mutation uses the revision captured before provider inspection. Concurrent updates win; stale reconciliation returns a conflict outcome and is never silently retried.
+- Tests cover exact-instance state mapping, exact-instance NOT_FOUND, cross-instance rejection, unsupported/failed/unknown observations, tenant isolation, provider mismatch, and a concurrent-writer race.
+- No REST status/undeploy/list endpoints, auto-redeploy, runtime reattachment, cross-replica coordination, or exactly-once guarantees are added.
+- Next gate: run API-core and JDBC module tests plus PostgreSQL-backed integration tests in CI; then review provider ownership and runtime selection wiring before exposing any tenant-scoped management endpoint.
