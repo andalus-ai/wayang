@@ -307,6 +307,7 @@ class CamelRouteCompilerTest {
             }
         };
         var registry = new CamelExtensionRegistry(List.of(builtIns), List.of(provider));
+        assertEquals(Map.of("seda", "1.0.0"), registry.endpointProviderVersions());
         var definition = new IntegrationDefinition(5, "custom-seda", "1",
                 List.of(
                         new EndpointDefinition("in", "seda", EndpointRole.CONSUMER,
@@ -321,6 +322,28 @@ class CamelRouteCompilerTest {
 
         assertEquals("seda:input", compiled.sourceUri());
         assertEquals(List.of("seda:output"), compiled.targetUris());
+    }
+
+    @Test
+    void endpointProviderRegistryRejectsDuplicateComponentOwnership() {
+        CamelEndpointAdapterProvider first = endpointProvider("first.seda.provider", "seda");
+        CamelEndpointAdapterProvider second = endpointProvider("second.seda.provider", "seda");
+
+        assertThrows(IllegalArgumentException.class,
+                () -> CamelExtensionRegistry.withProviders(List.of(first, second)));
+    }
+
+    private static CamelEndpointAdapterProvider endpointProvider(String providerId, String componentId) {
+        return new CamelEndpointAdapterProvider() {
+            @Override public String providerId() { return providerId; }
+            @Override public String version() { return "1.0.0"; }
+            @Override public String componentId() { return componentId; }
+            @Override public Set<EndpointRole> supportedRoles() { return Set.of(EndpointRole.CONSUMER); }
+            @Override public String createEndpointUri(EndpointDefinition endpoint, EndpointRole role,
+                    EndpointAddressContext context) {
+                return componentId + ":" + endpoint.endpointId();
+            }
+        };
     }
 
     @Test
