@@ -1782,3 +1782,16 @@ Status: probe harness added; first CI attempt was blocked by a missing reactor a
 - Tests cover exact-instance state mapping, exact-instance NOT_FOUND, cross-instance rejection, unsupported/failed/unknown observations, tenant isolation, provider mismatch, and a concurrent-writer race.
 - No REST status/undeploy/list endpoints, auto-redeploy, runtime reattachment, cross-replica coordination, or exactly-once guarantees are added.
 - Next gate: run API-core and JDBC module tests plus PostgreSQL-backed integration tests in CI; then review provider ownership and runtime selection wiring before exposing any tenant-scoped management endpoint.
+
+
+### Camel Multicast and recipient-list — 2027-01-02
+
+**Status: IR compilation and runtime wiring authored; focused runtime tests authored; Maven/CI verification pending.**
+
+- Added allowlisted `wayang.multicast` and `wayang.recipient-list` patterns to the Camel compiler without changing the engine-neutral IR schema or legacy EIP executor.
+- Multicast requires 2–64 unique, declared producer-capable Direct recipients; static recipient-list requires 1–64. Both compile only terminal `wayang.send` branches in declared edge order.
+- Added bounded `parallelProcessing`, `stopOnException`, and `timeoutMillis` options. Timeout is capped at 300,000ms. No raw Camel URI, expression, header/body recipient evaluation, custom aggregation strategy, or custom executor is accepted.
+- Added runtime tests for actual multicast and recipient-list dispatch and a duplicate-recipient rejection case.
+- Updated the Camel compatibility inventory. Fan-out is not atomic or exactly-once; timeout does not imply cancellation of work already running.
+- **Next gate:** run `mvn -pl wayang-integration-camel -am test` and the repository's full required CI; inspect test failures and route behavior before treating either pattern as supported for production workloads. Add explicit tests for option validation, partial failures, aggregation semantics, and parallel timeout behavior before expanding the contract.
+
