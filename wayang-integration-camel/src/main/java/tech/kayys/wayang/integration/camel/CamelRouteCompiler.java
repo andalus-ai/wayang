@@ -3,7 +3,8 @@ package tech.kayys.wayang.integration.camel;
 import com.fasterxml.jackson.core.JsonFactory;
 import com.fasterxml.jackson.core.StreamReadFeature;
 import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.ObjectMapper;\nimport tech.kayys.wayang.integration.ir.ComponentCatalog;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import tech.kayys.wayang.integration.ir.ComponentCatalog;
 import tech.kayys.wayang.integration.ir.ConditionExpression;
 import tech.kayys.wayang.integration.ir.ConditionExpressionKind;
 import tech.kayys.wayang.integration.ir.EndpointDefinition;
@@ -37,7 +38,9 @@ final class CamelRouteCompiler {
     static final String SEND_PATTERN = "wayang.send";
     static final String CBR_PATTERN = "wayang.content-based-router";
     static final String TRANSFORM_PATTERN = "wayang.transform";
-    static final String FILTER_PATTERN = "wayang.filter";\n    static final String JSON_TRANSFORM_PATTERN = "wayang.json-transform";\n    private static final ObjectMapper JSON_VALIDATOR = new ObjectMapper(JsonFactory.builder()
+    static final String FILTER_PATTERN = "wayang.filter";
+    static final String JSON_TRANSFORM_PATTERN = "wayang.json-transform";
+    private static final ObjectMapper JSON_VALIDATOR = new ObjectMapper(JsonFactory.builder()
             .enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION).build())
             .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
     static final int MAX_RETRY_ATTEMPTS = 10;
@@ -54,7 +57,8 @@ final class CamelRouteCompiler {
             @Override
             public boolean supportsPattern(String patternId) {
                 return SEND_PATTERN.equals(patternId) || CBR_PATTERN.equals(patternId)
-                        || TRANSFORM_PATTERN.equals(patternId) || FILTER_PATTERN.equals(patternId)\n                        || JSON_TRANSFORM_PATTERN.equals(patternId);
+                        || TRANSFORM_PATTERN.equals(patternId) || FILTER_PATTERN.equals(patternId)
+                        || JSON_TRANSFORM_PATTERN.equals(patternId);
             }
         };
         this.validator = new IntegrationDefinitionValidator(catalog);
@@ -239,7 +243,13 @@ final class CamelRouteCompiler {
                     }
                     actions.add(compileTransform(node));
                 }
-                case JSON_TRANSFORM_PATTERN -> {\n                    if (node.targetEndpointId() != null) {\n                        throw new IllegalArgumentException("wayang.json-transform cannot declare a target endpoint");\n                    }\n                    actions.add(compileJsonTransform(node));\n                }\n                case FILTER_PATTERN -> {
+                case JSON_TRANSFORM_PATTERN -> {
+                    if (node.targetEndpointId() != null) {
+                        throw new IllegalArgumentException("wayang.json-transform cannot declare a target endpoint");
+                    }
+                    actions.add(compileJsonTransform(node));
+                }
+                case FILTER_PATTERN -> {
                     if (node.targetEndpointId() != null) {
                         throw new IllegalArgumentException("wayang.filter cannot declare a target endpoint");
                     }
