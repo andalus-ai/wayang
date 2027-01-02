@@ -45,7 +45,7 @@ class BodyJsonPathPredicateTest {
     void missingPathsDoNotMatchEqualsOrExists() {
         Exchange exchange = exchange("{\"order\":{}}");
 
-        assertFalse(predicate(ConditionExpressionKind.BODY_JSON_PATH_EXISTS, "$.order.priority", "")
+        assertFalse(predicate(ConditionExpressionKind.BODY_JSON_PATH_EQUALS, "$.order.priority", Character.toString('"') + "high" + '"')
                 .matches(exchange));
         assertFalse(predicate(ConditionExpressionKind.BODY_JSON_PATH_EXISTS, "$.order.priority", "")
                 .matches(exchange));
@@ -55,7 +55,7 @@ class BodyJsonPathPredicateTest {
     void rejectsMalformedDuplicateAndOversizedJsonRatherThanSelectingDefaultSilently() {
         assertThrows(IllegalArgumentException.class, () -> predicate(
                 ConditionExpressionKind.BODY_JSON_PATH_EXISTS, "$.x", "")
-                .matches(exchange("{\\"x\\":1,\\"x\\":2}")));
+                .matches(exchange("{\"x\":1,\"x\":2}")));
         assertThrows(IllegalArgumentException.class, () -> predicate(
                 ConditionExpressionKind.BODY_JSON_PATH_EXISTS, "$.x", "")
                 .matches(exchange("{not-json}")));
