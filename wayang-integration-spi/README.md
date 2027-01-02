@@ -157,3 +157,14 @@ These contracts do not enable JMS or AMQP execution. Deployment authorization mu
 before any broker connection or other external side effect. Runtime connection pooling,
 revocation handling, connection-profile resolution, Camel component wiring and real-broker
 tests remain separate implementation gates.
+
+
+### Exact connector operation versions
+
+Each `ConnectorOperationDescriptor` carries its own operation version, and every
+`ConnectorInvocation` carries the version it requests. The registry rejects an invocation when
+the operation ID exists but its exact version does not match the installed connector descriptor.
+The Agent Builder adapter also refuses to publish a host operation descriptor unless its version,
+idempotency and mutation metadata match the connector's descriptor. The source-compatible
+six-argument operation descriptor and eight-argument invocation constructors represent version
+`1.0.0`; new providers should set versions explicitly.

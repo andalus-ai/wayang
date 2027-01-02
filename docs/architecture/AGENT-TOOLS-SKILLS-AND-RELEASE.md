@@ -399,3 +399,17 @@ the existing model-facing untrusted-result wrapper and character bound. Provider
 remain responsible for closing connector instances and ensuring secret values are not emitted in
 their result payloads. End-to-end cancellation semantics depend on provider support and require
 provider conformance tests.
+
+
+## 12. Exact operation-version enforcement at the connector boundary
+
+Agent Builder operation-version pinning must not stop at the model-loop adapter. The SPI connector
+contract carries `operationVersion` on each `ConnectorInvocation`, and each
+`ConnectorOperationDescriptor` declares its own version. The registry rejects a matching
+operation ID with a different version. The REST Agent Builder provider also checks that its
+published host operation metadata exactly matches the installed connector's operation version,
+idempotency and mutation metadata before exposing the tool.
+
+The legacy constructor overloads represent version `1.0.0` for source compatibility. New connector
+providers should declare operation versions explicitly. Connector operation version changes are
+contract changes and must be reflected in the provider manifest and publisher dependency lock.

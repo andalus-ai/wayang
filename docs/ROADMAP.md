@@ -60,3 +60,13 @@ The six concern documents partition the prior roadmap sections. No implementatio
 - [ ] Add full server-level tests for approval receipts, replay, cross-project/tenant denial, cancellation propagation, connector cleanup, redaction and provider failures.
 - [ ] Expose version-pinned descriptors to Studio and validate the same provider closure during publish.
 - [ ] Prove generated dependency closure includes only selected provider artifacts and does not pull Camel unless the selected connector requires it.
+
+
+## Connector operation version pinning — 2027-01-02
+
+**Status: version is carried and checked through the engine-neutral connector invocation envelope.**
+
+- [x] Add an operation version to `ConnectorOperationDescriptor` and `ConnectorInvocation`.
+- [x] Reject operation ID/version mismatches in the tenant-bound connector registry wrapper.
+- [x] Require the REST Agent Builder provider catalog to match host operation version, idempotency and mutation metadata to the installed connector descriptor.
+- [ ] Migrate each installed connector provider to declare explicit operation versions and add contract tests for upgrades/compatibility.

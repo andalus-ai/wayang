@@ -80,6 +80,22 @@ class IntegrationConnectorRegistryTest {
     }
 
     @Test
+    void rejectsConnectorOperationVersionMismatchBeforeProviderInvocation() {
+        ConnectorDescriptor newer = new ConnectorDescriptor(
+                "acme.echo", "1.0.0", "Echo", "Test connector",
+                Map.of("echo", new ConnectorOperationDescriptor(
+                        "echo", "2.0.0", "Echo", "{}", "{}", true, false)));
+        var connector = registry(provider("acme.echo.provider", newer)).create(new ConnectorConfiguration(
+                "acme.echo", "tenant-a", Map.of(), Map.of()));
+        var invocation = new ConnectorInvocation("inv-version", "tenant-a", "echo", "1.0.0",
+                "corr-version", null, Instant.now().plusSeconds(10), Map.of(), new byte[0]);
+        CompletionException failure = assertThrows(CompletionException.class,
+                () -> connector.invoke(invocation).toCompletableFuture().join());
+        assertTrue(failure.getCause() instanceof IllegalArgumentException);
+        assertTrue(failure.getCause().getMessage().contains("operation version"));
+    }
+
+    @Test
     void connectorPayloadsAreDefensivelyCopied() {
         byte[] payload = {4, 5, 6};
         var invocation = new ConnectorInvocation("inv-1", "tenant-a", "echo", "corr-1",
@@ -96,26 +112,31 @@ class IntegrationConnectorRegistryTest {
                 new IntegrationExtensionRegistry(1, List.of(provider)), List.of(provider));
     }
 
-    private static Provider provider() { return provider("acme.echo.provider"); }
-    private static Provider provider(String extensionId) { return new Provider(extensionId); }
+    private static Provider provider() { return provider("acme.echo.provider", DESCRIPTOR); }
+    private static Provider provider(String extensionId) { return provider(extensionId, DESCRIPTOR); }
+    private static Provider provider(String extensionId, ConnectorDescriptor descriptor) {
+        return new Provider(extensionId, descriptor);
+    }
 
     private static final class Provider implements IntegrationConnectorProvider {
         private final IntegrationExtensionDescriptor extension;
+        private final ConnectorDescriptor connectorDescriptor;
 
-        private Provider(String extensionId) {
+        private Provider(String extensionId, ConnectorDescriptor connectorDescriptor) {
+            this.connectorDescriptor = connectorDescriptor;
             this.extension = new IntegrationExtensionDescriptor(
                 extensionId, "1.0.0", 1, 1, 2,
                 Set.of(ExtensionKind.CONNECTOR), Set.of(), List.of());
         }
 
         @Override public IntegrationExtensionDescriptor descriptor() { return extension; }
-        @Override public java.util.Collection<ConnectorDescriptor> connectors() { return List.of(DESCRIPTOR); }
+        @Override public java.util.Collection<ConnectorDescriptor> connectors() { return List.of(connectorDescriptor); }
 
         @Override
         public IntegrationConnector create(String connectorId, ConnectorConfiguration configuration) {
-            if (!DESCRIPTOR.connectorId().equals(connectorId)) throw new IllegalArgumentException("unknown connector");
+            if (!connectorDescriptor.connectorId().equals(connectorId)) throw new IllegalArgumentException("unknown connector");
             return new IntegrationConnector() {
-                @Override public ConnectorDescriptor descriptor() { return DESCRIPTOR; }
+                @Override public ConnectorDescriptor descriptor() { return connectorDescriptor; }
                 @Override public CompletionStage<ConnectorResult> invoke(ConnectorInvocation invocation) {
                     return CompletableFuture.completedFuture(new ConnectorResult(
                             "SUCCESS", Map.of("media-type", "application/octet-stream"), invocation.payload()));
