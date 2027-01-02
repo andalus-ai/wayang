@@ -1,5 +1,8 @@
 package tech.kayys.wayang.integration.camel;
 
+import com.fasterxml.jackson.core.JsonFactory;
+import com.fasterxml.jackson.core.StreamReadFeature;
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;\nimport tech.kayys.wayang.integration.ir.ComponentCatalog;
 import tech.kayys.wayang.integration.ir.ConditionExpression;
 import tech.kayys.wayang.integration.ir.ConditionExpressionKind;
@@ -34,7 +37,9 @@ final class CamelRouteCompiler {
     static final String SEND_PATTERN = "wayang.send";
     static final String CBR_PATTERN = "wayang.content-based-router";
     static final String TRANSFORM_PATTERN = "wayang.transform";
-    static final String FILTER_PATTERN = "wayang.filter";\n    static final String JSON_TRANSFORM_PATTERN = "wayang.json-transform";\n    private static final ObjectMapper JSON_VALIDATOR = new ObjectMapper();
+    static final String FILTER_PATTERN = "wayang.filter";\n    static final String JSON_TRANSFORM_PATTERN = "wayang.json-transform";\n    private static final ObjectMapper JSON_VALIDATOR = new ObjectMapper(JsonFactory.builder()
+            .enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION).build())
+            .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
     static final int MAX_RETRY_ATTEMPTS = 10;
 
     private final IntegrationDefinitionValidator validator;
@@ -389,7 +394,9 @@ final class CamelRouteCompiler {
                 validateJsonPath(path);
                 to = node.properties().get("to");
                 validateJsonPath(to);
-                if (path.equals(to)) throw new IllegalArgumentException("JSON rename source and destination must differ");
+                if (path.equals(to) || !parentPath(path).equals(parentPath(to))) {
+                    throw new IllegalArgumentException("JSON rename must target a different property in the same object");
+                }
             }
             default -> throw new IllegalArgumentException("Unsupported JSON transform operation: " + operation);
         }
@@ -397,6 +404,11 @@ final class CamelRouteCompiler {
             throw new IllegalArgumentException("Unexpected wayang.json-transform properties for operation " + operation);
         }
         return CompiledAction.jsonTransform(operation, path, null, to);
+    }
+
+    private static String parentPath(String path) {
+        int separator = path.lastIndexOf('.');
+        return separator < 0 ? "" : path.substring(0, separator);
     }
 
     private static void validateJsonPath(String path) {
