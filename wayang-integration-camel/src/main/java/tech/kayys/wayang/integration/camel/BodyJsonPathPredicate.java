@@ -70,7 +70,8 @@ final class BodyJsonPathPredicate implements Predicate {
         if (!(body instanceof String json)) {
             throw new IllegalArgumentException("JSON body routing requires a String message body");
         }
-        if (json.getBytes(StandardCharsets.UTF_8).length > MAX_BODY_BYTES) {
+        if (json.length() > MAX_BODY_BYTES
+                || json.getBytes(StandardCharsets.UTF_8).length > MAX_BODY_BYTES) {
             throw new IllegalArgumentException("JSON body exceeds the 1 MiB routing limit");
         }
         final JsonNode root;
