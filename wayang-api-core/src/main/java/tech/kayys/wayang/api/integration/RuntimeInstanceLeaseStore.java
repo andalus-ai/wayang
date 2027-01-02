@@ -7,7 +7,7 @@ import java.util.Optional;
 /**
  * Atomic ownership and fencing boundary for runtime processes.
  * Implementations must use a shared durable clock domain and compare owner plus fencing token
- * for every mutation. A lease is not proof that a provider route has been restored.
+ * for every lease mutation. A lease is not proof that a provider route has been restored.
  */
 public interface RuntimeInstanceLeaseStore {
     /** Acquires an absent or expired lease. A live lease owned by another process is never stolen. */
@@ -25,16 +25,14 @@ public interface RuntimeInstanceLeaseStore {
     /** Deterministic process-local implementation for tests; never use for clustered deployments. */
     final class InMemory implements RuntimeInstanceLeaseStore {
         private final java.util.Map<String, RuntimeInstanceLease> leases = new java.util.HashMap<>();
-        private final java.util.Map<String, Long> fencingTokens = new java.util.HashMap<>();
-
+        
         @Override
         public synchronized Optional<RuntimeInstanceLease> acquire(
                 String runtimeInstanceId, String ownerId, Instant now, Instant leaseUntil) {
             validate(runtimeInstanceId, ownerId, now, leaseUntil);
             RuntimeInstanceLease current = leases.get(runtimeInstanceId);
             if (current != null && current.isValidAt(now)) return Optional.empty();
-            long token = Math.addExact(fencingTokens.getOrDefault(runtimeInstanceId, 0L), 1L);
-            fencingTokens.put(runtimeInstanceId, token);
+            long token = current == null ? 1L : Math.addExact(current.fencingToken(), 1L);
             RuntimeInstanceLease acquired = new RuntimeInstanceLease(runtimeInstanceId, ownerId, token, now, leaseUntil);
             leases.put(runtimeInstanceId, acquired);
             return Optional.of(acquired);
