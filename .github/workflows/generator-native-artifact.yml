@@ -199,3 +199,22 @@ jobs:
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8
         with:
           subject-path: wayang-native-artifacts.spdx.json
+      - name: Verify native library and SBOM attestations
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          signer="andalus-ai/wayang/.github/workflows/generator-native-artifact.yml"
+          mapfile -d '' binaries < <(find artifacts -type f -name libwayang_cgroup_ffm.so -print0 | sort -z)
+          test "${#binaries[@]}" -eq 4
+          for binary in "${binaries[@]}"; do
+            gh attestation verify "$binary" \
+              --repo andalus-ai/wayang \
+              --signer-workflow "$signer" \
+              --source-ref refs/heads/main
+          done
+          gh attestation verify wayang-native-artifacts.spdx.json \
+            --repo andalus-ai/wayang \
+            --signer-workflow "$signer" \
+            --source-ref refs/heads/main

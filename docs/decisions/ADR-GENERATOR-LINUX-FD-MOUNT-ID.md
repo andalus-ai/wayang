@@ -163,3 +163,15 @@ This remains CI build qualification, not publisher authentication, a supported p
 - The workflow separately attests the two architecture-specific native library subjects and the generated SBOM. The SBOM is not represented as a complete source dependency graph: it inventories the delivered native artifact/build metadata, while compiler, linker, libc and runner image pinning remain open.
 - The previous trusted-main run successfully created two Sigstore-signed Build Provenance subjects, uploaded them to GitHub attestations, and recorded the signature in the public Rekor transparency log (workflow run 52782873995; GitHub attestation record 88980008; Rekor log index 4653664064). This proves the attestation step executed for that run; consumer-side verification policy and SBOM attestation are the next gates.
 - Provider execution remains disabled.
+
+
+## Native artifact SBOM and consumer-side verification — 2026-12-30
+
+**Status: trusted-main SBOM generation, validation, and attestations passed; consumer-side verification is the next gate.**
+
+- PR #1743 merged as commit `2d961fb789fd756118fdfbaa5072ef82f476d63f`.
+- Trusted-main workflow run [52790456819](https://github.com/andalus-ai/wayang/actions/runs/52790456819) completed successfully. All four native builds, the byte-for-byte rebuild verification, SPDX 2.3 generation, SBOM validation, native-library provenance attestations, and the separate SBOM attestation passed.
+- The SBOM validation confirmed SPDX 2.3 and inventory entries for the cgroup FFM shared library. The job created attestations for the architecture-specific native library subjects and the SBOM.
+- This is evidence that the attestation producer workflow completed. It is not yet consumer-side verification of each signature, certificate identity, source ref, or subject digest. The next workflow increment adds `gh attestation verify` for all four downloaded library files and the SBOM, constrained to repository `andalus-ai/wayang`, signer workflow `.github/workflows/generator-native-artifact.yml`, and source ref `refs/heads/main`.
+- Same-runner-family rebuild equality remains repeatability evidence, not independent-builder or hermetic reproducibility. The SBOM inventories delivered native files and build metadata; it is not a complete source/build dependency graph.
+- Provider execution remains disabled. SBOM and provenance do not establish runtime FFM/syscall correctness, process isolation, resource enforcement, or production readiness.

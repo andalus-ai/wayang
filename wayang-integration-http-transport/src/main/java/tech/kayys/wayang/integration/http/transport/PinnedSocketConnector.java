@@ -31,21 +31,43 @@ public final class PinnedSocketConnector {
     private static final int MAX_READ_TIMEOUT_MILLIS = 300_000;
 
     private final EgressPolicyProvider policies;
+    private final ActiveConnectionRegistry activeConnections;
     private final SocketFactory socketFactory;
     private final SSLSocketFactory sslSocketFactory;
     private final Clock clock;
 
+    /**
+     * Backward-compatible convenience constructor. Production policy administration should prefer
+     * the shared-registry constructor or obtain this connector's registry via
+     * {@link #activeConnectionRegistry()}.
+     */
     public PinnedSocketConnector(EgressPolicyProvider policies) {
-        this(policies, SocketFactory.getDefault(), defaultSslSocketFactory(), Clock.systemUTC());
+        this(policies, new ActiveConnectionRegistry());
+    }
+
+    public PinnedSocketConnector(EgressPolicyProvider policies, ActiveConnectionRegistry activeConnections) {
+        this(policies, activeConnections, SocketFactory.getDefault(), defaultSslSocketFactory(), Clock.systemUTC());
     }
 
     PinnedSocketConnector(
             EgressPolicyProvider policies, SocketFactory socketFactory,
             SSLSocketFactory sslSocketFactory, Clock clock) {
+        this(policies, new ActiveConnectionRegistry(), socketFactory, sslSocketFactory, clock);
+    }
+
+    PinnedSocketConnector(
+            EgressPolicyProvider policies, ActiveConnectionRegistry activeConnections, SocketFactory socketFactory,
+            SSLSocketFactory sslSocketFactory, Clock clock) {
         this.policies = Objects.requireNonNull(policies, "policies");
+        this.activeConnections = Objects.requireNonNull(activeConnections, "activeConnections");
         this.socketFactory = Objects.requireNonNull(socketFactory, "socketFactory");
         this.sslSocketFactory = Objects.requireNonNull(sslSocketFactory, "sslSocketFactory");
         this.clock = Objects.requireNonNull(clock, "clock");
+    }
+
+    /** Registry used by this connector; share it with the policy administration lifecycle. */
+    public ActiveConnectionRegistry activeConnectionRegistry() {
+        return activeConnections;
     }
 
     public PinnedConnection connect(
@@ -60,9 +82,13 @@ public final class PinnedSocketConnector {
         IOException failure = null;
         for (InetSocketAddress target : destination.socketAddresses()) {
             requireFresh(destination);
+            long policyRevision = activeConnections.revision(destination.tenantId(), destination.policyId());
             requireCurrentPolicy(destination, connectMillis);
             Socket raw = socketFactory.createSocket();
+            ActiveConnectionRegistry.Lease lease = null;
             try {
+                lease = activeConnections.register(
+                        destination.tenantId(), destination.policyId(), policyRevision, raw);
                 raw.setSoTimeout(readMillis);
                 // target is already resolved; never replace this with hostname-based connect.
                 raw.connect(target, connectMillis);
@@ -71,9 +97,15 @@ public final class PinnedSocketConnector {
                         : raw;
                 requireFresh(destination);
                 requireCurrentPolicy(destination, connectMillis);
-                return new PinnedConnection(connected, target, destination.hostname());
+                if (!lease.isActive()) {
+                    throw new PolicyAuthorizationException("egress policy changed while the connection was opening");
+                }
+                return new PinnedConnection(connected, target, destination.hostname(), lease);
             } catch (IOException | RuntimeException exception) {
-                try { raw.close(); } catch (IOException closeFailure) { exception.addSuppressed(closeFailure); }
+                try {
+                    if (lease != null) lease.close();
+                    else raw.close();
+                } catch (IOException closeFailure) { exception.addSuppressed(closeFailure); }
                 if (exception instanceof PolicyAuthorizationException policyFailure) {
                     throw policyFailure;
                 }

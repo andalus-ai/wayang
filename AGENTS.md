@@ -168,6 +168,7 @@ Focused guidance supplements this file; it does not override the mandatory owner
 
 
 ## Pinned HTTP transport foundation
+- Require a shared `ActiveConnectionRegistry` for production connectors. Register the raw socket against the captured tenant/policy revision before TCP connect; fail closed if the revision changed before registration. The policy administration path must call `beginPolicyChange(tenantId, policyId)` before changing policy state and call the returned `PolicyChange.complete()` only after the provider sees the committed policy. New connections remain blocked until completion. The registry is process-local; a multi-process deployment must deliver revocation to every process holding connections. Treat any socket-close failure as an unsuccessful revocation, not a completed policy update.
 - The `wayang-integration-http-transport` module may open TCP only from a resolver-issued `ValidatedDestination`; connect exclusively to its numeric socket addresses.
 - HTTPS must layer TLS over the connected socket, set SNI to the approved DNS hostname, and enable HTTPS endpoint identification. Never use trust-all TLS or hostname-based reconnects.
 - Recheck destination expiry before each address attempt and before returning the connection. Fail over only among addresses in the same still-fresh validated answer set.
