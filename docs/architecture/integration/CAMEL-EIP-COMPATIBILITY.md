@@ -24,7 +24,6 @@ The existence of Camel support does **not** mean that the legacy EIP catalog has
 | Filtering | `wayang.filter` referencing a typed `HEADER_EQUALS` expression | Exact String equality; missing, null, and non-String headers reject the message; rejected exchanges stop before subsequent nodes |
 | CBR evaluation | Case-insensitive header-name lookup; exact String value equality | Missing, null, non-String and ambiguous case-variant headers do not match; first declared matching branch wins |
 | Deployment lifecycle | In-process deploy, status, undeploy and retry handling | Registry is process-local; no durable restart recovery or replica coordination |
-| Endpoint topology | One consumer route per direct source; cross-route dispatch cycles rejected | Deliberately narrower than general Camel Direct composition |
 
 The Camel module currently depends on Camel Core, not Camel Quarkus. Its public runtime boundary must remain free of Camel types and invocation handles.
 
@@ -133,3 +132,8 @@ This inventory is documentation of the reviewed subset, not a substitute for exe
 `LegacyCamelRoutingConformanceTest` runs the legacy `EipLoader` router and the Camel schema-v3 CBR adapter against the same cases: matching String header, non-matching String, non-String value, and missing routing header. It compares branch selection and verifies that both paths preserve the original body and supplied headers, including a correlation header; the Camel assertions also verify that the missing routing header remains absent.
 
 This is intentionally a narrow overlap test. The legacy expression uses the exact same header spelling as the IR condition; it does not claim parity for case-insensitive header-name lookup, arbitrary legacy expressions, nested choice pipelines, branch fan-out, or delivery guarantees. The Camel module therefore has a test-scope dependency on `wayang-integration`; production dependencies and runtime ownership remain unchanged. Test execution and CI results must be checked before treating this slice as passing.
+
+
+## Typed header condition operators (schema v3/v4)
+
+The governed content router supports `HEADER_EQUALS`, `HEADER_NOT_EQUALS`, `HEADER_EXISTS`, `HEADER_CONTAINS`, and `HEADER_STARTS_WITH`. Header-name matching is case-insensitive and rejects ambiguous duplicate case variants. Values are evaluated only when the runtime value is a Java `String`; no numeric/boolean coercion, regex, scripting, body access, locale-sensitive comparison, or implicit case folding is performed. `HEADER_EXISTS` checks key presence (including a present null value) and requires an empty expected value. All other operators return false for missing, null, or non-string header values. `HEADER_NOT_EQUALS` is not a missing-header match. Choice evaluation remains first-match-wins with one explicit default.

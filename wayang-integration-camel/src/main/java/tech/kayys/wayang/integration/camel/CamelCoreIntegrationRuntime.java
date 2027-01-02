@@ -177,7 +177,7 @@ public final class CamelCoreIntegrationRuntime implements IntegrationRuntime {
                             } else {
                                 var choice = camelRoute.choice();
                                 for (CamelRouteCompiler.CompiledBranch branch : route.choice().branches()) {
-                                    choice.when(new HeaderEqualsPredicate(branch.headerName(), branch.expectedValue()))
+                                    choice.when(new HeaderEqualsPredicate(branch.kind(), branch.headerName(), branch.expectedValue()))
                                             .to(branch.targetUri());
                                 }
                                 choice.otherwise().to(route.choice().defaultTargetUri());
