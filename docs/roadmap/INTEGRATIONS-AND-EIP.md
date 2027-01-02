@@ -1,3 +1,27 @@
+# Wayang Roadmap
+
+> Extracted from the former `docs/ROADMAP.md` by concern. Original checklist text, dates, status markers, caveats, and verification boundaries are preserved.
+
+> Scope: Apache Camel, Integration IR, engine-neutral connector SPI, transport security, EIP compatibility, and integration operations.
+
+
+### Governed database policy and statement catalog — 2027-01-02
+
+**Status: operator-owned policy and SQL catalog foundations authored; JDBC/Camel execution is not enabled. Verification pending.**
+
+- [x] Add a tenant-and-policy scoped `DatabasePolicyResolver` contract whose resolved capability contains a host-injected `DataSource`, statement allowlist, operation allowlist, and operator-owned fetch/row/timeout ceilings.
+- [x] Add an immutable `StaticDatabasePolicyResolver`; unknown tenant/policy pairs and unapproved statement/operation combinations fail closed. The datasource is not printed by policy diagnostics.
+- [x] Add an administrator-owned `DatabaseStatementRegistry` and typed statement definition. SQL remains outside Integration IR and uses JDBC positional placeholders with explicit parameter metadata.
+- [x] Reject statement chaining, SQL verb/operation mismatches, malformed quote/comment termination, duplicate parameter names, and placeholder/parameter count mismatches.
+- [ ] Add prepared-statement execution with strict parameter-source/type validation, bounded SELECT materialization, query timeout, cancellation, and update-count limits.
+- [ ] Define transaction/rollback and connection-pool lifecycle ownership; never close or reconfigure host-managed pools from a deployment.
+- [ ] Integrate the executor through a typed Camel endpoint adapter/provider and advertise database capability only when both policy and statement services are installed.
+- [ ] Add H2 unit/integration tests and PostgreSQL-backed contract tests, including tenant isolation, SQL injection attempts, timeout, rollback, pool exhaustion, and deployment shutdown.
+- [ ] Run focused Maven tests and the full reactor/CI. Authored source and tests do not imply a passing build.
+
+Database endpoint definitions continue to carry only `dataSourcePolicyId`, `statementId`, operation and resource bounds. Raw JDBC URLs, credentials, SQL, and arbitrary Camel URIs remain prohibited in workflow artifacts.
+
+
 # INTEGRATIONS AND EIP
 
 > Extracted from the former `docs/ROADMAP.md` by concern. Original checklist text, dates, status markers, caveats, and verification boundaries are preserved.
