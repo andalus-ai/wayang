@@ -145,7 +145,12 @@ class MessagingDeploymentSecurityCoordinatorTest {
         try (var authorized = coordinator.authorizeAndResolve(
                 AUTHORIZED, "tenant-a", REQUEST).toCompletableFuture().join()) {
             assertEquals("tenant-a", tenantSeen.get());
-            assertEquals("secret", new String(authorized.credentialLease().orElseThrow().copyPassword()));
+            char[] password = authorized.credentialLease().orElseThrow().copyPassword();
+            try {
+                assertEquals("secret", new String(password));
+            } finally {
+                java.util.Arrays.fill(password, '\0');
+            }
         }
         assertTrue(lease.isClosed());
     }
