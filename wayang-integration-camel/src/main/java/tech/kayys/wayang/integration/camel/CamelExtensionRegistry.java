@@ -93,6 +93,12 @@ public final class CamelExtensionRegistry {
         return new CamelExtensionRegistry(Set.of(new BuiltInExtension()));
     }
 
+    /** Built-ins plus explicitly installed trusted endpoint providers. */
+    public static CamelExtensionRegistry withProviders(
+            Collection<? extends CamelEndpointAdapterProvider> endpointProviders) {
+        return new CamelExtensionRegistry(List.of(new BuiltInExtension()), endpointProviders);
+    }
+
     /** Discover executable providers from the trusted application classpath. */
     public static CamelExtensionRegistry discover(ClassLoader classLoader) {
         Objects.requireNonNull(classLoader, "classLoader");
@@ -173,9 +179,9 @@ public final class CamelExtensionRegistry {
     }
 
     /**
-     * Capabilities that this adapter can execute today. Declarative contributions from
-     * third-party extensions remain discoverable but are not advertised as executable until
-     * a matching endpoint adapter or EIP compiler provider is installed.
+     * Capabilities that this adapter can execute today. Endpoint capabilities are executable
+     * only when a built-in implementation or trusted endpoint provider is installed. EIP
+     * capabilities remain limited to reviewed built-in pattern compilers.
      */
     public Set<String> executableCapabilityIds() {
         Set<String> capabilities = new LinkedHashSet<>();
