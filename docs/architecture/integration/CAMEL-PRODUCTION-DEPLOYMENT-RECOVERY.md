@@ -19,6 +19,12 @@ runtime.shutdown-timeout-seconds=45
 
 Unknown properties are rejected. The hosting application must map trusted runtime configuration into `RuntimeConfiguration`; never pass workflow/artifact properties directly.
 
+## Durable deployment ledger and startup recovery
+
+The API layer already provides a tenant-scoped durable deployment service and store. The PostgreSQL adapter is `JdbcIntegrationDeploymentStore` in `wayang-store-jdbc`; select `wayang.store=jdbc` to persist canonical Integration IR, its SHA-256 digest, tenant ownership, runtime provider/instance/deployment IDs and revisioned lifecycle state. The default `memory` store is process-local and is not suitable for restart recovery.
+
+The Camel runtime route IDs and active-deployment indexes remain process-local. A process restart does not restore Camel routes by itself. The startup reconciler conservatively marks old process-bound records `UNKNOWN`; it does not redeploy them. Its current global update cannot distinguish an old process from another healthy replica, so it is disabled by default. For a guaranteed single-replica deployment only, explicitly set `wayang.integration.recovery.single-instance=true`. Never enable this setting for a multi-replica deployment. Runtime-instance leases, expiry detection and fencing are required before multi-replica automatic recovery.
+
 ## Container termination
 
 Set the orchestrator termination grace period longer than the Camel shutdown timeout, leaving time for application hooks and JVM teardown. For the default 45-second timeout, use at least 60 seconds:
@@ -42,7 +48,8 @@ The current `IntegrationRuntime` API has no trusted tenant identity or durable s
 
 ## Operational readiness gates
 
-- [ ] Durable deployment repository and startup reconciliation.
+- [x] Durable tenant-scoped deployment repository and optimistic lifecycle revisions (`JdbcIntegrationDeploymentStore`; select `wayang.store=jdbc`).
+- [x] Conservative startup stale-state marking for explicitly configured single-replica deployments.
 - [ ] Replica fencing/lease ownership and concurrent activation tests.
 - [ ] Authenticated tenant-scoped recovery authorization.
 - [ ] Route-level readiness and health reporting in the hosting service.
