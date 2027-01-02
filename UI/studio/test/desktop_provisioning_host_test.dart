@@ -52,7 +52,13 @@ void main() {
     );
     expect(inspection.containerRuntimeAvailable, isFalse);
     expect(runner.calls, isNotEmpty);
-    expect(runner.calls.every((call) => call.startsWith('docker ')), isTrue);
+    expect(
+      runner.calls.every((call) =>
+          call.startsWith('docker ') ||
+          call.startsWith('df ') ||
+          call.startsWith('uname ')),
+      isTrue,
+    );
   });
 
   test('Docker Compose profile requires both daemon and compose plugin',
