@@ -6,7 +6,7 @@
 
 # Wayang Platform Roadmap
 
-> Product architecture: [Multi-Mode Platform Architecture](MULTI-MODE-ARCHITECTURE.md) is the source of truth for the mode model, capability packs, domain/engine boundaries, Phase 1/Phase 2 lifecycle, and Community/Pro/Enterprise direction. This roadmap tracks implementation progress; it does not redefine those product boundaries.
+> Product architecture: [Multi-Mode Platform Architecture](../MULTI-MODE-ARCHITECTURE.md) is the source of truth for the mode model, capability packs, domain/engine boundaries, Phase 1/Phase 2 lifecycle, and Community/Pro/Enterprise direction. This roadmap tracks implementation progress; it does not redefine those product boundaries.
 
 > Status: architecture and implementation plan. This document distinguishes existing, partially verified capabilities from proposed work. It is not a claim that every target below is implemented.
 
@@ -49,7 +49,7 @@ These experiences may be deployed independently. A local installation may combin
 
 ## 3. Current baseline (from repository documentation)
 
-The following capabilities are present in the repository documentation and source/module inventory. Their verification limits are recorded in [Architecture](ARCHITECTURE.md), [Profiles and extensions](PROFILES.md), and [Release](RELEASE.md).
+The following capabilities are present in the repository documentation and source/module inventory. Their verification limits are recorded in [Architecture](../ARCHITECTURE.md), [Profiles and extensions](../PROFILES.md), and [Release](../RELEASE.md).
 
 - Definition and validation modules for expressions, BPMN subset, DMN, EIP, agents, and runtime handlers.
 - Engine-neutral execution plan and Gamelan worker/run adapters.
@@ -58,7 +58,7 @@ The following capabilities are present in the repository documentation and sourc
 - `WayangExtension` discovered with Java `ServiceLoader`, currently contributing connectors, trigger pollers, webhook providers, and custom executor handlers.
 - Release generation for standalone, HTTP service, and Gamelan targets, with profile filtering and a component dependency lock.
 - The Flutter `studio/` app is Wayang Studio. It retains selected single-instance operational screens migrated from a legacy Console UI, but it is not the separate fleet-management Console (`andalus-ai/wayang-console`).
-- Optional Numu identity/tenancy/authz adapter; the real Numu gRPC integration is not yet verified as described in [Identity](IDENTITY.md).
+- Optional Numu identity/tenancy/authz adapter; the real Numu gRPC integration is not yet verified as described in [Identity](../IDENTITY.md).
 
 Important gaps and constraints:
 
@@ -185,7 +185,7 @@ Define a versioned Wayang Plugin Package (WPP) with, at minimum:
 Manifest declarations are claims to validate, not authority to execute. The runtime must verify signatures, compatibility, dependency resolution, and policy before activation.
 
 
-### 5.4.1 Current Core package-validator integration status\n\nThe [Core Plugin Package Ingestion Boundary Audit](architecture/CORE-PLUGIN-PACKAGE-INGESTION-BOUNDARY-AUDIT.md) confirms that Wayang runtime does not yet consume the Core archive validator. `PluginManifestValidator` checks metadata/component consistency and `PluginRegistry` resolves already-constructed metadata packages; neither validates, stores, installs or activates an archive. `WayangExtension`/`ServiceLoader` remains startup classpath discovery. Do not claim third-party archive ingestion or build an adapter until a host-owned staging, trust, digest, install and activation lifecycle is specified. This is a source audit only; no runtime integration is implemented by this increment.\n\n### 5.5 Local registry and lifecycle
+### 5.4.1 Current Core package-validator integration status\n\nThe [Core Plugin Package Ingestion Boundary Audit](../architecture/CORE-PLUGIN-PACKAGE-INGESTION-BOUNDARY-AUDIT.md) confirms that Wayang runtime does not yet consume the Core archive validator. `PluginManifestValidator` checks metadata/component consistency and `PluginRegistry` resolves already-constructed metadata packages; neither validates, stores, installs or activates an archive. `WayangExtension`/`ServiceLoader` remains startup classpath discovery. Do not claim third-party archive ingestion or build an adapter until a host-owned staging, trust, digest, install and activation lifecycle is specified. This is a source audit only; no runtime integration is implemented by this increment.\n\n### 5.5 Local registry and lifecycle
 
 The local plugin manager should support discovery, validation, signature verification, dependency resolution, install, activation, health, deactivation, draining, upgrade, rollback, and uninstall.
 
@@ -252,8 +252,8 @@ Priority meanings: **P0** foundational correctness; **P1** production/distribute
 ### Phase 1 — Component and plugin contracts (P0)
 
 **Status: partial foundation implemented; the package-level contribution model is not complete.** See
-[Profiles and extensions](PROFILES.md), [Extension and Release Contract Audit](architecture/EXTENSION-RELEASE-CONTRACT-AUDIT.md)
-and [Studio-to-Release Implementation Audit](architecture/STUDIO-TO-RELEASE-IMPLEMENTATION-AUDIT.md).
+[Profiles and extensions](../PROFILES.md), [Extension and Release Contract Audit](../architecture/EXTENSION-RELEASE-CONTRACT-AUDIT.md)
+and [Studio-to-Release Implementation Audit](../architecture/STUDIO-TO-RELEASE-IMPLEMENTATION-AUDIT.md).
 
 Implemented baseline:
 - [x] Component/node descriptors, the current component-only `PluginManifest`, validation and version/permission metadata exist.

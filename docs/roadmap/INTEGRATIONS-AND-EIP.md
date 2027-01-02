@@ -42,9 +42,9 @@ Kafka connector direction (staged; not yet implemented in the Camel adapter): th
 - The immutable registry validates provider IDs, component IDs, versions, supported endpoint roles and duplicate ownership. Default runtime startup discovers providers only from the trusted application classpath; hosts can inject an explicit registry.
 - Linear, CBR, fan-out, routing-slip and dynamic-router target/source compilation now resolves non-built-in endpoint components through the provider registry.
 - The compiler rejects URI scheme spoofing, user-info credentials, credential-like query keys, fragments and control characters. Endpoint secret references remain denied until a governed credential-resolution SPI exists.
-- Added provider compilation and URI-boundary tests. The PR is open; CI has been queued but no successful test result is claimed.
+- Added provider compilation and URI-boundary tests. PR #1824 is merged; CI was queued at merge time, and no successful test result is claimed by this roadmap entry.
 
-See [Camel Runtime Extensibility and Execution Boundaries](architecture/integration/CAMEL-RUNTIME-EXTENSIBILITY.md), docs/decisions/ADR-APACHE-CAMEL-INTEGRATION-ENGINE.md and the Integration / ESB architecture.
+See [Camel Runtime Extensibility and Execution Boundaries](../architecture/integration/CAMEL-RUNTIME-EXTENSIBILITY.md), docs/decisions/ADR-APACHE-CAMEL-INTEGRATION-ENGINE.md and the Integration / ESB architecture.
 
 
 ### WPF-004E6G — Active coordinator cancellation integration
@@ -410,7 +410,7 @@ This is in-process lifecycle hardening only. It does not add durable deployment 
 
 ### Integration deployment persistence — API-core contract and JDBC adapter — 2026-12-30
 
-**Status: API-core contract, PostgreSQL JDBC adapter/schema, authenticated REST orchestration, production JDBC default, and conservative startup invalidation are implemented on this branch. Maven/CI and live PostgreSQL verification for this increment are pending. Provider-specific runtime status/reattachment remains open.** See [ADR-DURABLE-INTEGRATION-DEPLOYMENT-REGISTRY.md](decisions/ADR-DURABLE-INTEGRATION-DEPLOYMENT-REGISTRY.md).
+**Status: API-core contract, PostgreSQL JDBC adapter/schema, authenticated REST orchestration, production JDBC default, and conservative startup invalidation are implemented on this branch. Maven/CI and live PostgreSQL verification for this increment are pending. Provider-specific runtime status/reattachment remains open.** See [ADR-DURABLE-INTEGRATION-DEPLOYMENT-REGISTRY.md](../decisions/ADR-DURABLE-INTEGRATION-DEPLOYMENT-REGISTRY.md).
 
 - The merged API-core `IntegrationDeploymentStore` contract provides atomic reservation, tenant-scoped identity/deployment lookup, and optimistic revision transitions.
 - The immutable `IntegrationDeploymentRecord` verifies the supplied SHA-256 digest against the retained canonical definition. Lifecycle states are `RESERVED`, `DEPLOYING`, `ACTIVE`, `FAILED`, `UNKNOWN`, `STOPPING`, and `STOPPED`.
@@ -607,7 +607,7 @@ Existing wayang-integration and WayangEipExecutor remain untouched and operation
 - [ ] Add crash/restart, in-flight SIGTERM, forced-shutdown and broker acknowledgement/replay conformance tests.
 - [ ] Add recovery/route/inflight/failure metrics and operational alerts.
 
-**Status boundary:** graceful shutdown and JDBC deployment-record persistence are implemented; automatic route restoration, runtime-instance lease fencing, message durability, HA and replay are not. See [Camel Core production deployment and recovery](architecture/integration/CAMEL-PRODUCTION-DEPLOYMENT-RECOVERY.md).
+**Status boundary:** graceful shutdown and JDBC deployment-record persistence are implemented; automatic route restoration, runtime-instance lease fencing, message durability, HA and replay are not. See [Camel Core production deployment and recovery](../architecture/integration/CAMEL-PRODUCTION-DEPLOYMENT-RECOVERY.md).
 
 ## Apache Camel — legacy EIP compatibility workstream
 
@@ -624,7 +624,7 @@ Existing wayang-integration and WayangEipExecutor remain untouched and operation
 - [ ] Consider an opt-in per-definition Camel execution flag only after the relevant pattern gates pass; retain immediate rollback to the legacy executor.
 - [ ] Retire `WayangEipExecutor` only after complete catalog parity, durable-state migration/recovery, release compatibility and production rollback evidence.
 
-See [Legacy EIP Compatibility Contract](architecture/integration/LEGACY-EIP-COMPATIBILITY.md) and [Camel Adapter Compatibility Inventory](architecture/integration/CAMEL-EIP-COMPATIBILITY.md).
+See [Legacy EIP Compatibility Contract](../architecture/integration/LEGACY-EIP-COMPATIBILITY.md) and [Camel Adapter Compatibility Inventory](../architecture/integration/CAMEL-EIP-COMPATIBILITY.md).
 
 
 
@@ -650,35 +650,35 @@ independent of Apache Camel. Camel remains an optional execution adapter, not th
 not automatically load tenant-selected artifacts, and does not enable automatic retry or parallel
 execution for arbitrary connector operations.
 
-See [Engine-neutral connector architecture](architecture/integration/ENGINE-NEUTRAL-CONNECTOR-ARCHITECTURE.md)
-and [Integration SPI README](../wayang-integration-spi/README.md).
+See [Engine-neutral connector architecture](../architecture/integration/ENGINE-NEUTRAL-CONNECTOR-ARCHITECTURE.md)
+and [Integration SPI README](../../wayang-integration-spi/README.md).
 
 
 
 ## Agent Builder interoperability over the integration SPI — 2027-01-02
 
-**Status: Agent-tool SPI contracts authored; end-to-end runtime and Studio integration remain open.**
+**Status: engine-neutral Agent Tool SPI and REST connector-backed provider bridge merged; real model-loop dispatch and Studio/publisher integration remain open.**
 
 - [x] Add engine-neutral agent tool descriptors with JSON input/output schemas and explicit mutation, idempotency, approval and connector-operation provenance.
 - [x] Add trusted invocation context carrying tenant, project, agent, run, actor, approval receipt, deadline and correlation metadata.
 - [x] Add native/connector-neutral AgentToolProvider contract and deterministic registry.
 - [x] Require an authorization hook before every provider invocation; no permissive default.
 - [x] Add defensive payload copying, duplicate-tool rejection, expired-deadline rejection and authorization-order tests.
-- [ ] Add the runtime adapter from existing AgentToolBinding and AgentToolInvocationAuthorizer.Request to the tool registry.
-- [ ] Resolve project/tenant connection references through the trusted connection service; never from model arguments.
+- [x] Add the runtime adapter from existing `AgentToolBinding` to the tool registry using trusted run context and authorization output (PRs #1816 and #1819); this bridge does not yet replace the live `LlmAgentInvoker` model-loop path.
+- [x] Resolve project/tenant connection references through the existing trusted REST authorization service; pass only safe connection/approval metadata to providers, never credential values or model-supplied connection overrides (PRs #1816 and #1819).
 - [ ] Add JSON Schema validation, structured error mapping, cancellation and provider deadline conformance.
 - [ ] Expose the catalog and schema metadata to Studio Agent Builder and validate selected tools during publish.
 - [ ] Add native-tool and connector-backed end-to-end tests through the real Andalus agent runtime.
 - [ ] Add publisher dependency-closure tests proving unused tool providers and connector SDKs are excluded.
 
 This increment is an SPI foundation, not a claim of completed Agent Builder interoperability. See
-[Agent Builder and connector interoperability](architecture/integration/AGENT-TOOL-INTEROPERABILITY.md).
+[Agent Builder and connector interoperability](../architecture/integration/AGENT-TOOL-INTEROPERABILITY.md).
 
 
 
 ## Agent Builder connector runtime bridge — 2027-01-02
 
-**Status: connector provider and REST authorization bridge implemented; production composition and Andalus callback integration remain open.**
+**Status: connector provider and REST authorization bridge merged in PRs #1816 and #1819; production composition and Andalus callback integration remain open.**
 
 - [x] Pass safe authorization output from the registry to the selected provider, avoiding duplicate authorization and one-time approval receipt consumption.
 - [x] Carry the immutable tool name, project connection reference and trusted approval decision in the invocation context.
@@ -691,7 +691,18 @@ This increment is an SPI foundation, not a claim of completed Agent Builder inte
 - [ ] Expose the tool catalog to Studio and validate selected tool versions during publish.
 - [ ] Verify publisher dependency closure includes only selected tools and connector provider artifacts.
 
-See [Agent Builder and connector interoperability](architecture/integration/AGENT-TOOL-INTEROPERABILITY.md).
+See [Agent Builder and connector interoperability](../architecture/integration/AGENT-TOOL-INTEROPERABILITY.md).
+
+### Remaining Agent Builder model-loop integration gate
+
+**Status: provider bridge exists; the live Andalus tool-dispatch path is not yet proven end to end.** The existing `LlmAgentInvoker` compatibility path and the SPI-backed provider are not yet one production execution path.
+
+- [ ] Add one dispatch adapter at the existing `AgentInvoker` tool-call boundary; do not introduce a second LLM loop or duplicate authorization.
+- [ ] Build the SPI invocation context only from trusted run-registry data. Model arguments remain tool payload only and cannot select tenant, project, connection, actor, approval or run identity.
+- [ ] Preserve the legacy connector path until native and SPI-backed tool behavior reaches parity.
+- [ ] Add model-loop end-to-end tests for non-Camel connector providers and native tools, including approval replay, tenant/project isolation, deadlines, cancellation, cleanup and bounded/redacted output.
+- [ ] Expose the same version-pinned tool catalog to Studio and enforce exact operation/connection locks during publication.
+- [ ] Verify release dependency closure includes only selected connector-provider and runtime artifacts; do not pull Camel unless the selected provider requires it.
 
 ### Tenant-scoped Integration deployment status read — 2027-01-02
 

@@ -5,7 +5,7 @@
 > Scope: Verification standards, acceptance scenarios, cross-cutting quality requirements, and operational resilience.
 
 ### Phase 0 — Baseline, boundaries, and verification (P0)
-- [ ] Complete the Aljabr-to-Wayang capability source/build/publication audit before adding computational adapters. See [Aljabr Capability Integration Matrix](architecture/ALJABR-CAPABILITY-INTEGRATION-MATRIX.md).
+- [ ] Complete the Aljabr-to-Wayang capability source/build/publication audit before adding computational adapters. See [Aljabr Capability Integration Matrix](../architecture/ALJABR-CAPABILITY-INTEGRATION-MATRIX.md).
 - [ ] Verify exact Aljabr module source, focused tests, JDK compatibility, published artifacts and clean consumer resolution for the first numerical/linear-algebra slice.
 - [ ] Keep statistics, broad classical ML, DataFrame and general NLP capabilities marked planned until their source and test evidence is established.
 
@@ -68,7 +68,7 @@ The first full vertical slice should prove:
 
 ### Goal and ownership
 
-Provide one stable error identity and diagnostic contract across Wayang's Java backend, REST/WebSocket/gRPC boundaries, Flutter Studio, capability packs, plugins, generated runtimes and remote workers. Backend and frontend implementations remain language-native and independently deployable. The canonical architecture and examples live in [Wayang Error Management](ERROR-MANAGEMENT.md).
+Provide one stable error identity and diagnostic contract across Wayang's Java backend, REST/WebSocket/gRPC boundaries, Flutter Studio, capability packs, plugins, generated runtimes and remote workers. Backend and frontend implementations remain language-native and independently deployable. The canonical architecture and examples live in [Wayang Error Management](../ERROR-MANAGEMENT.md).
 
 - Wayang owns platform-level error taxonomy, API translation and Studio presentation.
 - Gamelan remains authoritative for durable workflow run lifecycle and retry execution. Wayang adapts Gamelan failures without creating a competing retry loop.
@@ -114,7 +114,7 @@ Do not mark a phase complete based on documentation, an interface, or a sample c
 
 ### Wayang Core consumption audit — 2026-12-30
 
-**Status: source-backed audit recorded; existing adapters remain opt-in; no Core release or consumer migration claimed.** See [Core consumption audit](architecture/CORE-CONSUMPTION-AUDIT.md).
+**Status: source-backed audit recorded; existing adapters remain opt-in; no Core release or consumer migration claimed.** See [Core consumption audit](../architecture/CORE-CONSUMPTION-AUDIT.md).
 
 - Verified the current Core reactor: `wayang-core-model`, `wayang-core-plugin-manifest`, `wayang-core-plugin-package`, `wayang-core-plugin-package-testkit`, and `wayang-worker-process`.
 - Verified Wayang's existing optional `wayang-adapter-core` metadata projection and `wayang-adapter-worker-process` transport bridge. These are the migration seams; preserve Wayang runtime contracts and behavior behind them.

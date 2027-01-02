@@ -11,7 +11,7 @@
 - [ ] Move canonical management/worker protocol sources to Core only after compatibility fixtures exist.
 - [ ] Verify Wayang and Console against the same released Core compatibility matrix.
 
-See [Shared Core boundary](SHARED-CORE.md) and https://github.com/andalus-ai/wayang-core.
+See [Shared Core boundary](../SHARED-CORE.md) and https://github.com/andalus-ai/wayang-core.
 
 
 ## Deployment lifecycle increment (2026-11-11)
@@ -80,7 +80,7 @@ See [Shared Core boundary](SHARED-CORE.md) and https://github.com/andalus-ai/way
 
 - Added `PodmanRuntimePreflight` in `wayang-generator-host`. It fails closed unless the host is Linux, the effective UID is non-root, the configured Podman executable is a regular executable non-symlink file, and the configured cgroup v2 hierarchy exposes `cgroup.controllers`.
 - Added focused tests for the accepted host shape and rejection of non-Linux, root identity, missing cgroup v2, symlinked and non-executable runtime paths.
-- Added [Linux generator sandbox backend](architecture/GENERATOR-LINUX-SANDBOX-BACKEND.md) with the rootless Podman/cgroup-v2 direction, required controls, attestation expectations, resource-binding gap and delivery sequence.
+- Added [Linux generator sandbox backend](../architecture/GENERATOR-LINUX-SANDBOX-BACKEND.md) with the rootless Podman/cgroup-v2 direction, required controls, attestation expectations, resource-binding gap and delivery sequence.
 - Updated repository agent instructions to make the preflight limitation and provider-execution gate explicit.
 
 **Not implemented by this increment:** Podman invocation, worker image pinning, package/staging mount binding, cgroup configuration, network/filesystem isolation, seccomp/LSM enforcement, process-tree termination, stderr redaction, effective isolation attestation, or real-container adversarial tests. A successful preflight is not evidence that Podman is configured securely. Provider execution remains disabled.
@@ -98,7 +98,7 @@ See [Shared Core boundary](SHARED-CORE.md) and https://github.com/andalus-ai/way
 - Added an exclusive `AttemptResourceLease`. Acquisition requires the exact ordered digest list registered for that attempt; concurrent/repeated leases fail. The lease exposes one-shot package streams and the staging directory only to trusted host-side adapter code.
 - Host paths are not added to `SandboxLaunchRequest` or worker protocol payloads. No worker-controlled field can choose a filesystem path or package source.
 - Added lifecycle tests for package/staging binding, digest mismatch, duplicate registration and digests, exclusive lease behavior, and cleanup after confirmed teardown.
-- Added [attempt-scoped resource binding](architecture/GENERATOR-ATTEMPT-RESOURCE-BINDING.md) and updated `AGENTS.md`.
+- Added [attempt-scoped resource binding](../architecture/GENERATOR-ATTEMPT-RESOURCE-BINDING.md) and updated `AGENTS.md`.
 
 **Failure semantics:** registration cleans up partially opened resources; if cleanup is incomplete, the attempt is retained in a quarantined state. Teardown rejects an active lease. Cleanup errors prevent reuse. The caller must release the lease and invoke `closeAttempt` only after the sandbox is confirmed terminated and mounts are detached.
 
@@ -215,13 +215,13 @@ See [Shared Core boundary](SHARED-CORE.md) and https://github.com/andalus-ai/way
 
 The generator sandbox has separate merged increments for secure procfs process snapshots, Podman container/process cgroup-path binding, and mount-namespace identity. These checks are not equivalent to proving that the cgroup2 mount selected from procfs is the mount containing the directory actually opened for inspection.
 
-The required next security boundary is FD-backed mount identity: obtain the mount ID from the exact opened cgroup directory descriptor using Linux `statx(2)` with `AT_EMPTY_PATH` and `STATX_MNT_ID`, and keep inspection on that descriptor. The accepted design constraints and verification gates are recorded in [ADR: Linux cgroup mount identity must be verified from an opened file descriptor](decisions/ADR-GENERATOR-LINUX-FD-MOUNT-ID.md).
+The required next security boundary is FD-backed mount identity: obtain the mount ID from the exact opened cgroup directory descriptor using Linux `statx(2)` with `AT_EMPTY_PATH` and `STATX_MNT_ID`, and keep inspection on that descriptor. The accepted design constraints and verification gates are recorded in [ADR: Linux cgroup mount identity must be verified from an opened file descriptor](../decisions/ADR-GENERATOR-LINUX-FD-MOUNT-ID.md).
 
 **Status:** FD-level security contract documented; JDK 25 is now the Wayang baseline. A package-private FFM prototype and a narrow C syscall shim have been authored in `wayang-generator-host`; the shim retains the opened directory descriptor, verifies `STATX_MNT_ID` from that exact descriptor, and reads only allowlisted controls through the retained handle. Focused Linux tests compile the shim and cover mount-ID mismatch, symlink rejection, path replacement, allowlisting and close lifecycle; the generator-host workflow passes on JDK 25. Full-reactor and generated-release smoke verification remain pending. This remains a prototype: it is not wired into provider execution, has no production native-artifact packaging/provenance pipeline, and does not prove effective cgroup resource enforcement. JNI is not selected; a separate helper process remains deferred unless JVM fault isolation becomes a requirement. Path-based checks, file keys, and `getFileStore` are not substitutes.
 
 ### WPF-004H3F7 — digest-verified native FFM library staging — 2026-12-30
 
-**Status: source implementation and focused rejection tests authored; Maven/native execution and CI verification pending. Prototype only.** See [Linux cgroup mount-ID and FFM decision](decisions/ADR-GENERATOR-LINUX-FD-MOUNT-ID.md).
+**Status: source implementation and focused rejection tests authored; Maven/native execution and CI verification pending. Prototype only.** See [Linux cgroup mount-ID and FFM decision](../decisions/ADR-GENERATOR-LINUX-FD-MOUNT-ID.md).
 
 - Changed the experimental `CgroupInspectionSession.open` contract to require a separately supplied SHA-256 digest for the native library.
 - Rejects symlinked/non-regular sources, group/world-writable source files, malformed digests and oversized artifacts. Opens the source with no-follow semantics, hashes while copying, and checks source metadata before and after staging.
@@ -257,12 +257,28 @@ The required next security boundary is FD-backed mount identity: obtain the moun
 
 **Evidence boundary:** these tests exercise the native FFM library and descriptor lifecycle on CI kernels. They do not prove provider process isolation, container escape resistance, privileged-host threat resistance, or production resource enforcement.
 
+### Runtime source dependency inventory — 2027-01-02
+
+**Status: key source-level coupling points inspected; complete automated import scan and Maven verification remain open.**
+
+- [x] Confirm `DomainHandler`, `NodeRunner`, `ReferenceEngine`, `DomainHandlerExecutorAdapter` and `Profile` are coupled to BPMN `PlanNode`/`ExecutionPlan` contracts.
+- [x] Identify co-located domain handlers: `DmnHandler`, `EipHandler`, `AgentHandler`, and `HumanHandler`; record their direct imports and candidate ownership.
+- [x] Identify the existing definition-extractor discovery test's expectation of process, decision, agent, integration-pipeline and skill providers on the composed runtime classpath.
+- [x] Document why runtime profiles filter execution behavior but do not prune Maven dependencies in [Runtime source dependency inventory](../architecture/runtime-source-dependency-inventory.md).
+- [ ] Define and review a domain-neutral invocation/result contract before extracting handler implementations.
+- [ ] Add the BPMN compatibility adapter and retain the current public BPMN execution APIs.
+- [ ] Extract DMN, Agent, EIP and Human adapters additively with compatibility facades where required.
+- [ ] Split definition-extractor implementations and verify optional provider discovery on isolated classpaths.
+- [ ] Add source-wide import/architecture tests and actual Maven dependency-tree/package-content fixtures.
+
+**Architectural correction:** the first extraction is a neutral component invocation core plus a BPMN adapter; current `wayang-runtime` cannot become BPMN-independent by merely moving its POM dependencies. No runtime source or dependency was changed in this audit.
+
 ### Runtime capability modularization — 2027-01-02
 
 **Status: dependency boundary audited and architecture decision documented; source-level runtime extraction and Maven verification remain open.**
 
 - [x] Confirm the current `wayang-embed -> wayang-runtime` dependency and the five domain modules directly pulled by `wayang-runtime`: expression, DMN, BPMN, EIP and Agent.
-- [x] Document the target runtime-core plus independently selectable domain-provider composition, compatibility-aggregator policy, Camel capability boundary, lockfile requirements and acceptance tests in [Runtime capability modularization](architecture/runtime-capability-modularization.md).
+- [x] Document the target runtime-core plus independently selectable domain-provider composition, compatibility-aggregator policy, Camel capability boundary, lockfile requirements and acceptance tests in [Runtime capability modularization](../architecture/runtime-capability-modularization.md).
 - [ ] Inventory source-level imports and service registrations from `wayang-runtime` into each domain module before changing any Maven edge.
 - [ ] Extract domain-neutral runtime contracts/core additively; preserve existing public entry points and artifacts.
 - [ ] Add independently selectable BPMN, DMN, Agent/Skill and EIP runtime providers and isolated-classpath tests.
