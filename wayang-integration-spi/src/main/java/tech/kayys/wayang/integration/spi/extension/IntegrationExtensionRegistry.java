@@ -12,17 +12,29 @@ import java.util.TreeMap;
 /** Immutable registry with deterministic discovery and fail-fast compatibility validation. */
 public final class IntegrationExtensionRegistry {
     private final int wayangApiVersion;
+    private final int extensionApiVersion;
     private final Map<String, IntegrationExtensionProvider> providers;
 
     public IntegrationExtensionRegistry(int wayangApiVersion,
             Collection<? extends IntegrationExtensionProvider> providers) {
+        this(wayangApiVersion, 1, providers);
+    }
+
+    public IntegrationExtensionRegistry(int wayangApiVersion, int extensionApiVersion,
+            Collection<? extends IntegrationExtensionProvider> providers) {
         if (wayangApiVersion < 1) throw new IllegalArgumentException("wayangApiVersion must be positive");
+        if (extensionApiVersion < 1) throw new IllegalArgumentException("extensionApiVersion must be positive");
         Objects.requireNonNull(providers, "providers");
         Map<String, IntegrationExtensionProvider> indexed = new TreeMap<>();
         for (IntegrationExtensionProvider provider : providers) {
             Objects.requireNonNull(provider, "providers must not contain null");
             IntegrationExtensionDescriptor descriptor = Objects.requireNonNull(
                     provider.descriptor(), "extension descriptor must not be null");
+            if (descriptor.extensionApiVersion() != extensionApiVersion) {
+                throw new IllegalArgumentException("Extension " + descriptor.extensionId()
+                        + " requires extension API " + descriptor.extensionApiVersion()
+                        + " but runtime supports " + extensionApiVersion);
+            }
             if (!descriptor.supportsWayangApi(wayangApiVersion)) {
                 throw new IllegalArgumentException("Extension " + descriptor.extensionId()
                         + " is incompatible with Wayang API " + wayangApiVersion);
@@ -33,15 +45,22 @@ public final class IntegrationExtensionRegistry {
             }
         }
         validateDependencies(indexed);
+        validateDependencyCycles(indexed);
         this.wayangApiVersion = wayangApiVersion;
+        this.extensionApiVersion = extensionApiVersion;
         this.providers = Collections.unmodifiableMap(indexed);
     }
 
     public static IntegrationExtensionRegistry discover(int wayangApiVersion, ClassLoader classLoader) {
+        return discover(wayangApiVersion, 1, classLoader);
+    }
+
+    public static IntegrationExtensionRegistry discover(
+            int wayangApiVersion, int extensionApiVersion, ClassLoader classLoader) {
         Objects.requireNonNull(classLoader, "classLoader");
         List<IntegrationExtensionProvider> discovered = new ArrayList<>();
         ServiceLoader.load(IntegrationExtensionProvider.class, classLoader).forEach(discovered::add);
-        return new IntegrationExtensionRegistry(wayangApiVersion, discovered);
+        return new IntegrationExtensionRegistry(wayangApiVersion, extensionApiVersion, discovered);
     }
 
     public static IntegrationExtensionRegistry discover(int wayangApiVersion) {
@@ -51,6 +70,7 @@ public final class IntegrationExtensionRegistry {
     }
 
     public int wayangApiVersion() { return wayangApiVersion; }
+    public int extensionApiVersion() { return extensionApiVersion; }
 
     public List<IntegrationExtensionDescriptor> descriptors() {
         return providers.values().stream().map(IntegrationExtensionProvider::descriptor).toList();
@@ -71,6 +91,29 @@ public final class IntegrationExtensionRegistry {
 
     public boolean contains(String extensionId) {
         return extensionId != null && providers.containsKey(extensionId);
+    }
+
+
+    private static void validateDependencyCycles(Map<String, IntegrationExtensionProvider> providers) {
+        java.util.Set<String> visiting = new java.util.HashSet<>();
+        java.util.Set<String> visited = new java.util.HashSet<>();
+        for (String extensionId : providers.keySet()) visit(extensionId, providers, visiting, visited);
+    }
+
+    private static void visit(String extensionId,
+            Map<String, IntegrationExtensionProvider> providers,
+            java.util.Set<String> visiting, java.util.Set<String> visited) {
+        if (visited.contains(extensionId)) return;
+        if (!visiting.add(extensionId)) {
+            throw new IllegalArgumentException("Circular extension dependency involving: " + extensionId);
+        }
+        for (ExtensionDependency dependency : providers.get(extensionId).descriptor().dependencies()) {
+            if (providers.containsKey(dependency.extensionId())) {
+                visit(dependency.extensionId(), providers, visiting, visited);
+            }
+        }
+        visiting.remove(extensionId);
+        visited.add(extensionId);
     }
 
     private static void validateDependencies(Map<String, IntegrationExtensionProvider> providers) {
