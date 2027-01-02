@@ -446,6 +446,58 @@ class CamelCoreIntegrationRuntimeTest {
         }
     }
 
+
+    @Test
+    void routesJsonStringFieldsWithContainsPrefixAndSuffixPredicates() throws Exception {
+        try (CamelCoreIntegrationRuntime runtime =
+                     new CamelCoreIntegrationRuntime(RuntimeConfiguration.empty())) {
+            var receipt = runtime.deploy(artifact(jsonStringBodyCbrDefinition())).toCompletableFuture().join();
+            String sourceUri = CamelRouteCompiler.endpointUri("tenant-a", "orders-json-string",
+                    receipt.deploymentId(), "in");
+            String matchedUri = CamelRouteCompiler.endpointUri("tenant-a", "orders-json-string",
+                    receipt.deploymentId(), "matched-out");
+            String fallbackUri = CamelRouteCompiler.endpointUri("tenant-a", "orders-json-string",
+                    receipt.deploymentId(), "fallback-out");
+            runtime.camelContext().addRoutes(new RouteBuilder() {
+                @Override
+                public void configure() {
+                    from(matchedUri).routeId("json-string-cbr-matched-" + receipt.deploymentId())
+                            .to("mock:json-string-cbr-matched");
+                    from(fallbackUri).routeId("json-string-cbr-fallback-" + receipt.deploymentId())
+                            .to("mock:json-string-cbr-fallback");
+                }
+            });
+
+            MockEndpoint matched = runtime.camelContext().getEndpoint(
+                    "mock:json-string-cbr-matched", MockEndpoint.class);
+            MockEndpoint fallback = runtime.camelContext().getEndpoint(
+                    "mock:json-string-cbr-fallback", MockEndpoint.class);
+            matched.expectedBodiesReceived(
+                    "{\"order\":{\"reference\":\"ORD-2027-001\"}}",
+                    "{\"order\":{\"reference\":\"2027-ORD-002\"}}",
+                    "{\"order\":{\"reference\":\"ORD-2027-003\"}}");
+            fallback.expectedBodiesReceived(
+                    "{\"order\":{\"reference\":\"ord-2027-004\"}}",
+                    "{\"order\":{\"reference\":2027}}",
+                    "{\"order\":{}}");
+
+            ProducerTemplate producer = runtime.camelContext().createProducerTemplate();
+            try {
+                producer.sendBody(sourceUri, "{\"order\":{\"reference\":\"ORD-2027-001\"}}");
+                producer.sendBody(sourceUri, "{\"order\":{\"reference\":\"2027-ORD-002\"}}");
+                producer.sendBody(sourceUri, "{\"order\":{\"reference\":\"ORD-2027-003\"}}");
+                producer.sendBody(sourceUri, "{\"order\":{\"reference\":\"ord-2027-004\"}}");
+                producer.sendBody(sourceUri, "{\"order\":{\"reference\":2027}}");
+                producer.sendBody(sourceUri, "{\"order\":{}}");
+                matched.assertIsSatisfied();
+                fallback.assertIsSatisfied();
+            } finally {
+                producer.stop();
+            }
+        }
+    }
+
+
     @Test
     void malformedJsonBodyFailsTheExchangeInsteadOfSelectingDefault() throws Exception {
         try (CamelCoreIntegrationRuntime runtime =
@@ -958,6 +1010,29 @@ class CamelCoreIntegrationRuntimeTest {
                         defaultPolicy())),
                 List.of(condition));
     }
+
+
+    private static IntegrationDefinition jsonStringBodyCbrDefinition() {
+        ConditionExpression condition = new ConditionExpression(
+                "reference-prefix", ConditionExpressionKind.BODY_JSON_PATH_STRING_STARTS_WITH,
+                null, "$.order.reference", "\"ORD-\"");
+        return new IntegrationDefinition(8, "orders-json-string", "8.0.0",
+                List.of(
+                        new EndpointDefinition("in", "direct", EndpointRole.CONSUMER, Map.of(), Map.of()),
+                        new EndpointDefinition("matched-out", "direct", EndpointRole.PRODUCER, Map.of(), Map.of()),
+                        new EndpointDefinition("fallback-out", "direct", EndpointRole.PRODUCER, Map.of(), Map.of())),
+                List.of(new RouteDefinition("orders-json-string-cbr-route", "in", "router",
+                        List.of(
+                                new RouteNode("router", CamelRouteCompiler.CBR_PATTERN, Map.of(), null),
+                                new RouteNode("matched-send", "wayang.send", Map.of(), "matched-out"),
+                                new RouteNode("fallback-send", "wayang.send", Map.of(), "fallback-out")),
+                        List.of(
+                                new RouteEdge("router", "matched-send", null, "reference-prefix", false),
+                                new RouteEdge("router", "fallback-send", null, null, true)),
+                        defaultPolicy())),
+                List.of(condition));
+    }
+
 
     private static IntegrationDefinition overlappingCbrDefinition() {
         return new IntegrationDefinition(3, "orders", "3.0.0",
