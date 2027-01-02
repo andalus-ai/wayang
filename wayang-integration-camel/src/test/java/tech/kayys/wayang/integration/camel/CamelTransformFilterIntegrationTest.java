@@ -32,12 +32,27 @@ class CamelTransformFilterIntegrationTest {
                         new EndpointDefinition("out", "direct", EndpointRole.PRODUCER, Map.of(), Map.of())),
                 List.of(new RouteDefinition("processing", "in", "prefix",
                         List.of(
+                                new RouteNode("trim", "wayang.transform",
+                                        Map.of("operation", "trim"), null),
+                                new RouteNode("lowercase", "wayang.transform",
+                                        Map.of("operation", "lowercase"), null),
                                 new RouteNode("prefix", "wayang.transform",
                                         Map.of("operation", "prefix", "value", "normalized:"), null),
+                                new RouteNode("uppercase", "wayang.transform",
+                                        Map.of("operation", "uppercase"), null),
+                                new RouteNode("replace", "wayang.transform",
+                                        Map.of("operation", "replace", "search", "HELLO", "replacement", "WORLD"), null),
+                                new RouteNode("suffix", "wayang.transform",
+                                        Map.of("operation", "suffix", "value", "!"), null),
                                 new RouteNode("filter", "wayang.filter",
                                         Map.of("conditionExpressionId", "accepted"), null),
                                 new RouteNode("send", "wayang.send", Map.of(), "out")),
-                        List.of(new RouteEdge("prefix", "filter", null),
+                        List.of(new RouteEdge("trim", "lowercase", null),
+                                new RouteEdge("lowercase", "prefix", null),
+                                new RouteEdge("prefix", "uppercase", null),
+                                new RouteEdge("uppercase", "replace", null),
+                                new RouteEdge("replace", "suffix", null),
+                                new RouteEdge("suffix", "filter", null),
                                 new RouteEdge("filter", "send", null)),
                         defaultPolicy())),
                 List.of(new ConditionExpression("accepted", ConditionExpressionKind.HEADER_EQUALS,
@@ -61,11 +76,11 @@ class CamelTransformFilterIntegrationTest {
             MockEndpoint result = runtime.camelContext()
                     .getEndpoint("mock:transform-filter-result", MockEndpoint.class);
             result.expectedMessageCount(1);
-            result.expectedBodiesReceived("normalized:hello");
+            result.expectedBodiesReceived("NORMALIZED:WORLD!");
 
             ProducerTemplate producer = runtime.camelContext().createProducerTemplate();
             try {
-                producer.sendBodyAndHeader(sourceUri, "hello", "x-accepted", "true");
+                producer.sendBodyAndHeader(sourceUri, " HELLO ", "x-accepted", "true");
                 producer.sendBodyAndHeader(sourceUri, "discard-me", "x-accepted", "false");
                 result.assertIsSatisfied();
                 assertEquals(1, result.getReceivedCounter());
