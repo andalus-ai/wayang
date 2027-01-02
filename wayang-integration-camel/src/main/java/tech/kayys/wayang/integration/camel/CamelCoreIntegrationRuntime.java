@@ -155,7 +155,14 @@ public final class CamelCoreIntegrationRuntime implements IntegrationRuntime {
                                     for (CamelRouteCompiler.CompiledAction action : route.actions()) {
                                         switch (action.kind()) {
                                             case "send" -> camelRoute.to(action.targetUri());
-                                            case "json-transform" -> camelRoute.process(exchange -> {\n                                                Object body = exchange.getMessage().getBody();\n                                                if (!(body instanceof String json)) {\n                                                    throw new IllegalArgumentException("wayang.json-transform requires a non-null JSON String body");\n                                                }\n                                                exchange.getMessage().setBody(transformJson(json, action));\n                                            });\n                                            case "filter" -> camelRoute.process(exchange -> {
+                                            case "json-transform" -> camelRoute.process(exchange -> {
+                                                Object body = exchange.getMessage().getBody();
+                                                if (!(body instanceof String json)) {
+                                                    throw new IllegalArgumentException("wayang.json-transform requires a non-null JSON String body");
+                                                }
+                                                exchange.getMessage().setBody(transformJson(json, action));
+                                            });
+                                            case "filter" -> camelRoute.process(exchange -> {
                                                 if (!new HeaderEqualsPredicate(action.headerName(), action.expectedValue())
                                                         .matches(exchange)) {
                                                     exchange.setRouteStop(true);
@@ -238,7 +245,8 @@ public final class CamelCoreIntegrationRuntime implements IntegrationRuntime {
             case "rename" -> {
                 com.fasterxml.jackson.databind.JsonNode source = parent.get(leaf);
                 if (source == null) throw new IllegalArgumentException("JSON rename source property does not exist");
-                String destination = action.replacement().substring(action.replacement().lastIndexOf('.') + 1);\n                if (parent.has(destination)) {
+                String destination = action.replacement().substring(action.replacement().lastIndexOf('.') + 1);
+                if (parent.has(destination)) {
                     throw new IllegalArgumentException("JSON rename destination property already exists");
                 }
                 parent.set(destination, source.deepCopy());
