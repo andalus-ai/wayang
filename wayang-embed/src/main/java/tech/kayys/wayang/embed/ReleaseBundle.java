@@ -438,6 +438,9 @@ public final class ReleaseBundle {
             definitionRequirements.add(new DefinitionRequirement(
                     selector, nodeTypeIds, engineAdapterIds, componentRoots, runtimeProviderIds));
         }
+        java.util.TreeSet<String> resolvedRuntimeProviders = new java.util.TreeSet<>(runtimeProviderIds);
+        definitionRequirements.forEach(requirement -> resolvedRuntimeProviders.addAll(requirement.runtimeProviderIds()));
+        runtimeProviderIds = List.copyOf(resolvedRuntimeProviders);
         requireUnique(packs.stream().map(CapabilityPack::id).toList(), "capability pack");
         requireUnique(nodes.stream().map(NodeDescriptorRequirement::typeId).toList(), "node descriptor");
         requireUnique(adapters.stream().map(EngineAdapterRequirement::id).toList(), "engine adapter");
