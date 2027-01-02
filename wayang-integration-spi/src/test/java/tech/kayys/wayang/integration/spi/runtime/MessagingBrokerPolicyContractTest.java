@@ -18,28 +18,33 @@ class MessagingBrokerPolicyContractTest {
                 "orders.in", MessagingBrokerOperation.CONSUME, 4, 100);
     }
 
-    private static MessagingBrokerPolicy policy(int concurrency, int prefetch) {
-        return new MessagingBrokerPolicy("orders-policy", MessagingBrokerProtocol.JMS,
+    private static MessagingBrokerPolicy policy(String tenant, int concurrency, int prefetch) {
+        return new MessagingBrokerPolicy(tenant, "orders-policy", MessagingBrokerProtocol.JMS,
                 "orders.in", MessagingBrokerOperation.CONSUME, "jms-profile",
                 "vault-orders", concurrency, prefetch);
     }
 
     @Test
-    void acceptsOnlyExactPolicyScopeAndRejectsCrossDestinationOrWidenedLimits() {
+    void acceptsOnlyExactPolicyScopeAndRejectsCrossTenantDestinationOrWidenedLimits() {
         var resolver = new ScopedMessagingBrokerPolicyResolver(
-                (tenant, requested) -> CompletableFuture.completedFuture(Optional.of(policy(2, 50))));
+                (tenant, requested) -> CompletableFuture.completedFuture(Optional.of(policy("tenant-a", 2, 50))));
         assertTrue(resolver.resolve(TENANT, request()).toCompletableFuture().join().isPresent());
+
+        var crossTenant = new ScopedMessagingBrokerPolicyResolver(
+                (tenant, requested) -> CompletableFuture.completedFuture(Optional.of(policy("tenant-b", 2, 50))));
+        assertThrows(CompletionException.class,
+                () -> crossTenant.resolve(TENANT, request()).toCompletableFuture().join());
 
         var wrongDestination = new ScopedMessagingBrokerPolicyResolver(
                 (tenant, requested) -> CompletableFuture.completedFuture(Optional.of(
-                        new MessagingBrokerPolicy("orders-policy", MessagingBrokerProtocol.JMS,
+                        new MessagingBrokerPolicy("tenant-a", "orders-policy", MessagingBrokerProtocol.JMS,
                                 "admin.queue", MessagingBrokerOperation.CONSUME, "profile",
                                 null, 2, 50))));
         assertThrows(CompletionException.class,
                 () -> wrongDestination.resolve(TENANT, request()).toCompletableFuture().join());
 
         var widened = new ScopedMessagingBrokerPolicyResolver(
-                (tenant, requested) -> CompletableFuture.completedFuture(Optional.of(policy(8, 50))));
+                (tenant, requested) -> CompletableFuture.completedFuture(Optional.of(policy("tenant-a", 8, 50))));
         assertThrows(CompletionException.class,
                 () -> widened.resolve(TENANT, request()).toCompletableFuture().join());
     }
