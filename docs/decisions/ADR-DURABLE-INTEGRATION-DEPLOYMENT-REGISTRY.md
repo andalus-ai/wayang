@@ -111,3 +111,12 @@ For an exact matched instance, `NOT_FOUND` maps to `STOPPED`. A `PRESENT` observ
 The transition uses the revision read before the provider call. If a concurrent writer advances the record while inspection is in flight, the optimistic transition fails and this service returns a concurrency outcome; it does not reload and retry against the newer state. Tenant-scoped lookup intentionally makes a foreign tenant's deployment indistinguishable from a missing deployment.
 
 This policy does not add a REST endpoint, automatic redeployment, provider reattachment, cross-replica coordination, or exactly-once semantics. It is a local service boundary; runtime selection and caller authentication remain responsibilities of the authenticated API layer. The policy and focused regression tests are authored; Maven and CI execution must be verified separately.
+
+
+## Tenant-scoped status read endpoint — 2027-01-02
+
+The first management read operation is a deliberately narrow `GET /api/v1/integrations/deployments/{deploymentId}`. It requires the authenticated principal to hold `INTEGRATION_READ` before the store is accessed, and it resolves the record only through `findByDeploymentId(principal.tenantId(), deploymentId)`. A foreign tenant's ID is indistinguishable from a missing deployment.
+
+The response is a dedicated projection containing only the deployment ID, integration ID/version, schema version, lifecycle state, optimistic revision and timestamps. It does not serialize the durable record and therefore does not expose canonical definition JSON, tenant identifiers, content digests, runtime provider/instance IDs, provider deployment IDs or failure details. The endpoint neither resolves nor inspects a runtime and performs no state transition. VIEWER, OPERATOR, DESIGNER and ADMIN roles receive the read permission; deployments still require the separate `INTEGRATION_DEPLOY` permission.
+
+This is a read-only persisted snapshot, not live provider status and not reconciliation. List, reconcile, undeploy, invocation and runtime-control endpoints remain gated on further lifecycle and ownership verification. Focused REST tests are authored; Maven/CI verification is pending.

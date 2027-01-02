@@ -1956,3 +1956,41 @@ This increment is an SPI foundation, not a claim of completed Agent Builder inte
 - [ ] Verify publisher dependency closure includes only selected tools and connector provider artifacts.
 
 See [Agent Builder and connector interoperability](architecture/integration/AGENT-TOOL-INTEROPERABILITY.md).
+### Tenant-scoped Integration deployment status read — 2027-01-02
+
+**Status: authenticated read-only REST projection and focused authorization/tenant-isolation tests authored; Maven/CI verification pending.**
+
+- Added the dedicated `INTEGRATION_READ` permission and granted it to VIEWER, OPERATOR, DESIGNER and ADMIN roles; explicit JWT/Numu grants continue to use the stable permission enum name.
+- Added `GET /api/v1/integrations/deployments/{deploymentId}`. The endpoint resolves the authenticated principal, checks `INTEGRATION_READ` before store access, and performs only a tenant-scoped deployment lookup.
+- The response is a narrow status projection: deployment ID, integration identity/version, schema version, lifecycle state, revision and timestamps. It excludes canonical definition JSON, tenant ID, content digest, runtime provider/instance IDs, runtime deployment IDs and failure details.
+- The endpoint does not initialize or inspect a runtime and does not mutate/reconcile lifecycle state. Foreign-tenant IDs are indistinguishable from missing IDs.
+- Tests cover viewer access, cross-tenant not-found behavior, authorization before store access, invalid IDs and no runtime initialization.
+- This does not add list, reconcile, undeploy, invocation or runtime-control endpoints. Reconciliation remains a separate explicit gate.
+- Maven and CI verification remain pending; no passing test/build is claimed.
+## Linux FFM native runtime qualification — 2027-01-02
+
+**Status: implementation added; dual-architecture runtime execution pending CI.**
+
+- [x] Reuse the architecture-specific native shared objects produced by the two clean-build jobs and verified byte-for-byte before runtime testing.
+- [x] Add a Java 25 runtime job on native x86_64 and AArch64 Linux runners. Verify the downloaded artifact checksum and pass its exact path into the existing FFM integration test suite.
+- [x] Keep local developer behavior unchanged: when no artifact path is supplied, the existing test setup still compiles the C shim locally.
+- [ ] Require both architecture jobs to pass actual FFM library loading, symbol binding, openat2/statx directory opening, descriptor-backed allowlisted reads, mount-ID mismatch and symlink rejection, digest validation, and concurrent/idempotent close tests.
+- [ ] Add adversarial coverage for bind-mount boundaries, mount replacement and cgroup namespace/procfs identity binding before trusting host-provided cgroup paths.
+- [ ] Add runtime compatibility qualification across supported kernel and libc baselines; current hosted-runner success is not a kernel support matrix.
+- [ ] Keep provider execution disabled until runtime tests, independent process isolation, syscall policy, cgroup resource enforcement and teardown evidence all pass.
+
+**Evidence boundary:** these tests exercise the native FFM library and descriptor lifecycle on CI kernels. They do not prove provider process isolation, container escape resistance, privileged-host threat resistance, or production resource enforcement.
+### Runtime capability modularization — 2027-01-02
+
+**Status: dependency boundary audited and architecture decision documented; source-level runtime extraction and Maven verification remain open.**
+
+- [x] Confirm the current `wayang-embed -> wayang-runtime` dependency and the five domain modules directly pulled by `wayang-runtime`: expression, DMN, BPMN, EIP and Agent.
+- [x] Document the target runtime-core plus independently selectable domain-provider composition, compatibility-aggregator policy, Camel capability boundary, lockfile requirements and acceptance tests in [Runtime capability modularization](architecture/runtime-capability-modularization.md).
+- [ ] Inventory source-level imports and service registrations from `wayang-runtime` into each domain module before changing any Maven edge.
+- [ ] Extract domain-neutral runtime contracts/core additively; preserve existing public entry points and artifacts.
+- [ ] Add independently selectable BPMN, DMN, Agent/Skill and EIP runtime providers and isolated-classpath tests.
+- [ ] Add small embed entry points while retaining `wayang-embed` as a compatibility aggregator.
+- [ ] Resolve the complete Maven graph (including third-party transitive dependencies) and produce checksum-backed locks.
+- [ ] Verify thin staged distributions and SBOMs against actual JAR contents for single-capability and mixed designs.
+
+**Status boundary:** no runtime module was removed, renamed, or narrowed in this increment. No dependency-pruning or minimal-package claim is made. The next code change must be based on a complete import/provider inventory, not on editing the current POM dependency list alone.
