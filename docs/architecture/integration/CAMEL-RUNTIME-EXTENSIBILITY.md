@@ -79,7 +79,7 @@ An integration flow may trigger an agent, route based on a typed agent result, i
 
 ## Dependency and release selection
 
-A Studio design selects logical capabilities and runtime adapters, not Maven coordinates or Camel component URIs. Trusted per-definition engineAdapterIds are resolved through the release artifact catalog; for example, apache-camel-core maps to wayang-integration-camel. The selected provider IDs and their artifact roots are recorded in the artifact lock, and only selected provider artifacts are added as direct generated-POM roots. Trusted build-time extension contributions can add further provider-to-artifact mappings without allowing workspace data to install providers.
+A Studio design selects logical capabilities and runtime adapters, not Maven coordinates or Camel component URIs. Trusted per-definition runtimeProviderIds (a declared subset of engineAdapterIds) are resolved through the release artifact catalog; for example, apache-camel-core maps to wayang-integration-camel. The selected provider IDs and their artifact roots are recorded in the artifact lock, and only selected provider artifacts are added as direct generated-POM roots. Trusted build-time extension contributions can add further provider-to-artifact mappings without allowing workspace data to install providers.
 
 Release resolution must compute the complete transitive dependency closure, mediate versions, validate repository provenance and checksums, and emit an artifact lock and SBOM. The base wayang-embed -> wayang-runtime Maven dependency graph still brings the DMN, EIP and agent modules today; pruning those feature modules requires the separate runtime-handler adapter extraction and is not claimed complete by this provider-selection change.
 
