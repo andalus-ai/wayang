@@ -175,3 +175,15 @@ This remains CI build qualification, not publisher authentication, a supported p
 - This is evidence that the attestation producer workflow completed. It is not yet consumer-side verification of each signature, certificate identity, source ref, or subject digest. The next workflow increment adds `gh attestation verify` for all four downloaded library files and the SBOM, constrained to repository `andalus-ai/wayang`, signer workflow `.github/workflows/generator-native-artifact.yml`, and source ref `refs/heads/main`.
 - Same-runner-family rebuild equality remains repeatability evidence, not independent-builder or hermetic reproducibility. The SBOM inventories delivered native files and build metadata; it is not a complete source/build dependency graph.
 - Provider execution remains disabled. SBOM and provenance do not establish runtime FFM/syscall correctness, process isolation, resource enforcement, or production readiness.
+
+
+## Native provenance verification and toolchain qualification — 2027-01-02
+
+**Status: consumer-side attestation verification passed on trusted main; compiler package gate and immutable action references added, execution pending.**
+
+- PR #1769 merged as commit `bc096cfd466177b417bb517f18bf3cd3f88a6e03`.
+- Trusted-main workflow run [53051638768](https://github.com/andalus-ai/wayang/actions/runs/53051638768) passed all six jobs. Its final job ran `gh attestation verify` successfully for all four downloaded shared-library files and the SPDX SBOM, enforcing repository `andalus-ai/wayang`, signer workflow `.github/workflows/generator-native-artifact.yml`, and source ref `refs/heads/main`.
+- The SBOM subject digest was `0baa9199dd9d145988037f8524872fb6c9918a684c94b43bd0c7b4b87753d503`. The native library and SBOM attestations were published to GitHub and Rekor; records [89676631](https://github.com/andalus-ai/wayang/attestations/89676631) and [89676647](https://github.com/andalus-ai/wayang/attestations/89676647).
+- The run observed GCC 13.3.0 package revisions `13.3.0-6ubuntu2~24.04.1` on x86_64 and `13.3.0-6ubuntu2~24.04.2` on aarch64. The workflow now asserts the architecture-specific package revision and exact GCC upstream version, records binutils/libc package versions and runner image metadata, and pins checkout/upload/download actions to immutable commit SHAs.
+- **Residual limitation:** GitHub-hosted runner labels still resolve to mutable image versions. Recording runner image versions and gating compiler package versions is not equivalent to an immutable build image or independent builder. This is an input qualification gate, not hermetic reproducibility.
+- The new compiler/package checks and action pins have not yet run. Provider execution remains disabled; provenance verification does not prove runtime FFM/syscall correctness or sandbox isolation.

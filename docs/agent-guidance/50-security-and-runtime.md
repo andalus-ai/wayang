@@ -358,3 +358,12 @@ Preserve the audited boundaries:
 - Verify all four downloaded library files, not only one representative file, and separately verify the SBOM subject.
 - A verified provenance statement authenticates the attested subject and signer identity under the selected policy; it does not make workflow-controlled predicate fields independently trustworthy or prove runtime sandbox isolation.
 - Keep provider execution disabled until runtime FFM, syscall, adversarial path/mount, resource-enforcement, and lifecycle evidence is independently established.
+
+
+### Native build toolchain qualification
+
+- Pin GitHub Actions dependencies by full immutable commit SHA, not mutable major-version tags.
+- Enforce the architecture-specific GCC 13 package revision observed and qualified by native runner evidence, and assert the exact GCC upstream version before compilation.
+- Record exact binutils and libc package versions, linker/libc version strings, and runner image identifiers in build logs and artifact metadata.
+- Treat GitHub-hosted runner image labels as mutable inputs even when package versions are gated. Do not claim hermetic or independently reproducible builds until the runner image/toolchain is immutable and independently verified.
+- Any intentional compiler or ABI package upgrade must update the expected package gate, rerun both architecture rebuild pairs, inspect ELF dependencies, and review resulting artifact digests before merge.
