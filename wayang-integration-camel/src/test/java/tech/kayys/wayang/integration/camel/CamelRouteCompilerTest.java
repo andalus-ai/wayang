@@ -27,7 +27,7 @@ class CamelRouteCompilerTest {
     void compilesSchemaV6JsonBodyConditionIntoTypedChoiceBranch() {
         ConditionExpression condition = new ConditionExpression(
                 "priority-order", ConditionExpressionKind.BODY_JSON_PATH_EQUALS,
-                null, "$.order.priority", Character.toString('"') + "high" + '"");
+                null, "$.order.priority", Character.toString('"') + "high" + '"');
         RouteDefinition route = new RouteDefinition("orders-route", "source", "router",
                 List.of(
                         new RouteNode("router", "wayang.content-based-router", Map.of(), null),
