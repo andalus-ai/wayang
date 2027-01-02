@@ -56,14 +56,14 @@ class LegacyEipCompatibilityContractTest {
     @Test
     void legacyPatternIdsFailClosedInCamelUntilAnExplicitMappingIsImplemented() {
         List<String> legacyPatterns = List.of(
-                "wayang.filter", "wayang.transform", "wayang.map", "wayang.parse", "wayang.serialize",
-                "wayang.splitter", "wayang.router", "wayang.recipient-list", "wayang.choice",
-                "wayang.multicast", "wayang.aggregate", "wayang.resequence", "wayang.idempotent",
-                "wayang.validate", "wayang.content-filter", "wayang.envelope", "wayang.claim-check",
-                "wayang.loop", "wayang.routing-slip", "wayang.switch", "wayang.load-balance",
-                "wayang.retry", "wayang.circuit-breaker", "wayang.throttle", "wayang.delay",
-                "wayang.batch", "wayang.correlate", "wayang.label", "wayang.lookup", "wayang.tokenize",
-                "wayang.collect");
+                "filter", "transform", "map", "parse", "serialize",
+                "splitter", "router", "recipientList", "choice", "multicast", "guard", "call",
+                "aggregate", "resequence", "idempotent", "validate", "contentFilter", "envelope",
+                "claimCheck", "loop", "routingSlip", "switch", "loadBalance", "retry",
+                "circuitBreaker", "throttle", "delay", "batch", "correlate", "label",
+                "lookup", "tokenize", "collect").stream()
+                .map(type -> "wayang." + type.replaceAll("([a-z])([A-Z])", "$1-$2").toLowerCase(java.util.Locale.ROOT))
+                .toList();
 
         for (String patternId : legacyPatterns) {
             try (CamelCoreIntegrationRuntime runtime =
