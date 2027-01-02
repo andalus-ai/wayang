@@ -53,6 +53,36 @@ class CamelRouteCompilerTest {
         assertEquals(Character.toString('"') + "high" + '"', compiled.getFirst().choice().branches().getFirst().expectedValue());
     }
 
+
+    @Test
+    void compilesSchemaV8JsonStringConditionIntoTypedChoiceBranch() {
+        ConditionExpression condition = new ConditionExpression(
+                "reference-prefix", ConditionExpressionKind.BODY_JSON_PATH_STRING_STARTS_WITH,
+                null, "$.order.reference", "\"ORD-\"");
+        RouteDefinition route = new RouteDefinition("orders-route", "source", "router",
+                List.of(
+                        new RouteNode("router", "wayang.content-based-router", Map.of(), null),
+                        new RouteNode("matched-send", "wayang.send", Map.of(), "matched"),
+                        new RouteNode("default-send", "wayang.send", Map.of(), "fallback")),
+                List.of(
+                        new RouteEdge("router", "matched-send", null, "reference-prefix", false),
+                        new RouteEdge("router", "default-send", null, null, true)),
+                defaultPolicy());
+        IntegrationDefinition definition = new IntegrationDefinition(8, "orders", "8",
+                List.of(
+                        new EndpointDefinition("source", "direct", EndpointRole.CONSUMER, Map.of(), Map.of()),
+                        new EndpointDefinition("matched", "direct", EndpointRole.PRODUCER, Map.of(), Map.of()),
+                        new EndpointDefinition("fallback", "direct", EndpointRole.PRODUCER, Map.of(), Map.of())),
+                List.of(route), List.of(condition));
+
+        var compiled = new CamelRouteCompiler().compile(definition, "tenant", "deployment");
+
+        assertEquals(ConditionExpressionKind.BODY_JSON_PATH_STRING_STARTS_WITH,
+                compiled.getFirst().choice().branches().getFirst().kind());
+        assertEquals("$.order.reference", compiled.getFirst().choice().branches().getFirst().jsonPath());
+        assertEquals("\"ORD-\"", compiled.getFirst().choice().branches().getFirst().expectedValue());
+    }
+
     @Test
     void compilesCustomEipPatternsThroughTrustedPatternCompiler() {
         CamelEipPatternCompiler provider = new CamelEipPatternCompiler() {
