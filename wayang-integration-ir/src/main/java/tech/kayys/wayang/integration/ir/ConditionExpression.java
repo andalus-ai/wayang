@@ -61,17 +61,17 @@ public record ConditionExpression(String expressionId, ConditionExpressionKind k
 
     private static boolean isJsonScalarLiteral(String value) {
         if ("null".equals(value) || "true".equals(value) || "false".equals(value)) return true;
-        if (value.matches("-?(?:0|[1-9][0-9]*)(?:\\\\.[0-9]+)?(?:[eE][+-]?[0-9]+)?")) return true;
+        if (value.matches("-?(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?(?:[eE][+-]?[0-9]+)?")) return true;
         if (value.length() < 2 || value.charAt(0) != '"' || value.charAt(value.length() - 1) != '"') {
             return false;
         }
         for (int i = 1; i < value.length() - 1; i++) {
             char current = value.charAt(i);
             if (current == '"' || current < 0x20) return false;
-            if (current == '\\\\') {
+            if (current == '\\') {
                 if (++i >= value.length() - 1) return false;
                 char escaped = value.charAt(i);
-                if ("\\\"\\\\/bfnrt".indexOf(escaped) >= 0) continue;
+                if ("\"\\/bfnrt".indexOf(escaped) >= 0) continue;
                 if (escaped != 'u' || i + 4 >= value.length() - 1) return false;
                 for (int digit = 1; digit <= 4; digit++) {
                     if (Character.digit(value.charAt(i + digit), 16) < 0) return false;
