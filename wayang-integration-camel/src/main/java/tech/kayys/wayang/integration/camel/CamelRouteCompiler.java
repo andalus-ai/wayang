@@ -260,7 +260,9 @@ final class CamelRouteCompiler {
                 || !node.properties().keySet().equals(Set.of("endpointIds"))) {
             throw new IllegalArgumentException("Routing slip requires only the endpointIds property");
         }
-        List<String> endpointIds = parseEndpointIds(node.properties().get("endpointIds"), "routing slip");
+        String configuredEndpointIds = node.properties().get("endpointIds");
+        List<String> endpointIds = configuredEndpointIds == null || configuredEndpointIds.isBlank()
+                ? List.of() : parseEndpointIds(configuredEndpointIds, "routing slip");
         if (endpointIds.size() > MAX_ROUTING_HOPS) {
             throw new IllegalArgumentException("Routing slip exceeds the maximum of " + MAX_ROUTING_HOPS + " hops");
         }
