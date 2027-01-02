@@ -819,12 +819,12 @@ final class CamelRouteCompiler {
      * Immutable Camel compilation result. Optional execution modes are selected exclusively
      * by the compiler after validating the engine-neutral Integration IR.
      */
-    record CompiledRoute(String routeId, String sourceUri, List<String> targetUris,
+    public record CompiledRoute(String routeId, String sourceUri, List<String> targetUris,
                          String routingSlip, CompiledChoice choice, CompiledFanOut fanOut,
                          RetryPolicy retryPolicy, CompiledDynamicRouter dynamicRouter,
                          FileEndpointConfiguration fileSource, List<CompiledFileTarget> fileTargets,
                          List<CompiledAction> actions) {
-        CompiledRoute {
+        public CompiledRoute {
             Objects.requireNonNull(routeId, "routeId");
             Objects.requireNonNull(sourceUri, "sourceUri");
             targetUris = List.copyOf(targetUris);
@@ -834,39 +834,39 @@ final class CamelRouteCompiler {
         }
     }
 
-    record CompiledFileTarget(String targetUri, String routeId, FileEndpointConfiguration configuration) {
-        CompiledFileTarget {
+    public record CompiledFileTarget(String targetUri, String routeId, FileEndpointConfiguration configuration) {
+        public CompiledFileTarget {
             Objects.requireNonNull(targetUri, "targetUri");
             Objects.requireNonNull(routeId, "routeId");
             Objects.requireNonNull(configuration, "configuration");
         }
     }
 
-    record CompiledFanOut(boolean multicast, boolean parallelProcessing, boolean stopOnException,
+    public record CompiledFanOut(boolean multicast, boolean parallelProcessing, boolean stopOnException,
                           long timeoutMillis, List<String> targetUris) {
-        CompiledFanOut {
+        public CompiledFanOut {
             targetUris = List.copyOf(targetUris);
             if (targetUris.isEmpty()) throw new IllegalArgumentException("targetUris must not be empty");
         }
     }
 
-    record CompiledDynamicRouter(String destinationHeader, int maxHops, Map<String, String> allowedUris) {
-        CompiledDynamicRouter {
+    public record CompiledDynamicRouter(String destinationHeader, int maxHops, Map<String, String> allowedUris) {
+        public CompiledDynamicRouter {
             Objects.requireNonNull(destinationHeader, "destinationHeader");
             if (maxHops < 1 || maxHops > MAX_ROUTING_HOPS) throw new IllegalArgumentException("maxHops out of range");
             allowedUris = Map.copyOf(allowedUris);
         }
     }
 
-    record CompiledChoice(List<CompiledBranch> branches, String defaultTargetUri) {
-        CompiledChoice {
+    public record CompiledChoice(List<CompiledBranch> branches, String defaultTargetUri) {
+        public CompiledChoice {
             branches = List.copyOf(branches);
             Objects.requireNonNull(defaultTargetUri, "defaultTargetUri");
         }
     }
 
-    record CompiledBranch(ConditionExpressionKind kind, String headerName, String jsonPath, String expectedValue, String targetUri) {
-        CompiledBranch {
+    public record CompiledBranch(ConditionExpressionKind kind, String headerName, String jsonPath, String expectedValue, String targetUri) {
+        public CompiledBranch {
             Objects.requireNonNull(kind, "kind");
             if (kind.isHeaderPredicate()) Objects.requireNonNull(headerName, "headerName");
             if (kind.isBodyJsonPredicate()) Objects.requireNonNull(jsonPath, "jsonPath");
@@ -875,18 +875,18 @@ final class CamelRouteCompiler {
         }
     }
 
-    record CompiledAction(String kind, String operation, String value, String search,
+    public record CompiledAction(String kind, String operation, String value, String search,
                           String replacement, String headerName, String expectedValue, String targetUri) {
-        static CompiledAction send(String targetUri) {
+        public static CompiledAction send(String targetUri) {
             return new CompiledAction("send", null, null, null, null, null, null, targetUri);
         }
-        static CompiledAction transform(String operation, String value, String search, String replacement) {
+        public static CompiledAction transform(String operation, String value, String search, String replacement) {
             return new CompiledAction("transform", operation, value, search, replacement, null, null, null);
         }
-        static CompiledAction filter(String headerName, String expectedValue) {
+        public static CompiledAction filter(String headerName, String expectedValue) {
             return new CompiledAction("filter", null, null, null, null, headerName, expectedValue, null);
         }
-        static CompiledAction jsonTransform(String operation, String path, String from, String to) {
+        public static CompiledAction jsonTransform(String operation, String path, String from, String to) {
             return new CompiledAction("json-transform", operation, path, from, to, null, null, null);
         }
     }
