@@ -248,7 +248,7 @@ The defaultHttpStatus and defaultRetryable fields are defaults for boundary guid
 The canonical registry now generates two committed metadata projections:
 
 - Java: `wayang-api-core/.../error/WemErrorCatalog.java`
-- Flutter: `UI/studio/lib/features/api/generated/wem_error_catalog.g.dart`
+- Flutter: `UI/packages/wy_network/lib/api/wem_error_definition.dart`
 
 Run `python3 tools/wem/generate_catalogs.py` after editing the registry. The generator first invokes the registry validator, sorts codes deterministically, and writes both projections. Use `python3 tools/wem/generate_catalogs.py --check` to perform a non-mutating drift check. CI runs the validator and drift check before the Java build.
 
