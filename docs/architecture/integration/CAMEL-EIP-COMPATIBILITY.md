@@ -17,14 +17,29 @@ The existence of Camel support does **not** mean that the legacy EIP catalog has
 |---|---|---|
 | Endpoint component | `direct` only | Internal adapter-generated addresses; no raw Camel URI from an artifact |
 | Endpoint roles | Consumer, producer, bidirectional | Source must be consumer-capable; send target must be producer-capable |
-| Linear route | One connected, acyclic path of `wayang.send` nodes | No arbitrary conditional edges, branching, joining, or route cycles outside the separately governed CBR graph |
+| Linear route | One connected, acyclic path of `wayang.transform`, `wayang.filter`, and `wayang.send` nodes | No arbitrary conditional edges, branching, joining, or route cycles outside the separately governed CBR graph |
 | Direct route composition | A route may send to a Direct endpoint consumed by another route in the same deployment | Endpoint graph must remain acyclic; each Direct consumer endpoint has exactly one route; retry-enabled caller routes cannot dispatch to another compiled route |
 | Content-based routing | Schema-v3 `wayang.content-based-router` with typed `HEADER_EQUALS` expressions | One start router, one or more conditional branches, exactly one explicit default, terminal `wayang.send` targets |
+| Transformations | `wayang.transform`: `uppercase`, `lowercase`, `trim`, `prefix`, `suffix`, `replace` | String bodies only; bounded literal operands; no scripts, templates, bean calls, reflection, or implicit type conversion |
+| Filtering | `wayang.filter` referencing a typed `HEADER_EQUALS` expression | Exact String equality; missing, null, and non-String headers reject the message; rejected exchanges stop before subsequent nodes |
 | CBR evaluation | Case-insensitive header-name lookup; exact String value equality | Missing, null, non-String and ambiguous case-variant headers do not match; first declared matching branch wins |
 | Deployment lifecycle | In-process deploy, status, undeploy and retry handling; configurable bounded Camel graceful-shutdown timeout | Registry is process-local; no durable restart recovery, route health API, or replica coordination |
 | Endpoint topology | One consumer route per direct source; cross-route dispatch cycles rejected | Deliberately narrower than general Camel Direct composition |
 
 The Camel module currently depends on Camel Core, not Camel Quarkus. Its public runtime boundary must remain free of Camel types and invocation handles.
+
+## Message transformations and filtering
+
+The Camel adapter supports a deliberately closed message-processing subset on a linear route:
+
+- `wayang.transform` operations: `uppercase`, `lowercase`, `trim`, `prefix`, `suffix`, and literal `replace`.
+- `wayang.filter` references an existing typed schema-v3 `HEADER_EQUALS` condition by `conditionExpressionId`.
+- Transformations require a non-null String body. A non-String or null body fails the exchange rather than silently coercing an arbitrary object.
+- Prefix, suffix, search and replacement operands are bounded to 4,096 characters; literal replacement search cannot be empty. Transformed bodies are limited to 1 MiB, with expansion checked before prefix/suffix/replace allocation. Transform operations accept only their documented property keys; unknown keys and operations are rejected during compilation.
+- Filter header-name lookup is case-insensitive and rejects ambiguous duplicate case variants; value matching uses exact String equality. Missing, null, non-String, or non-matching headers stop the exchange; following route nodes and sends are not executed.
+- The adapter does not expose Camel Simple, scripting, bean invocation, OGNL, reflection, arbitrary method calls, regex replacement, JSONPath, or user-supplied Java code.
+
+These are Camel-adapter capabilities only. They do not imply semantic parity with the legacy `Mapper`, `Formats`, `Patterns.Filter`, or validation pipeline. The conformance suite must compare payload, headers, error behavior and ordering before any migration claim.
 
 ## Basic Direct route composition
 
@@ -42,7 +57,8 @@ The existing `EipLoader` / pipeline catalog includes substantially more behavior
 
 | Legacy pipeline capability | Current Camel IR adapter status |
 |---|---|
-| Filter, transform, map, parse, serialize | Not implemented in the Camel compiler |
+| Filter, transform | Initial Camel subset implemented: `wayang.filter` plus six bounded String transformations; not full legacy parity |
+| Map, parse, serialize | Not implemented in the Camel compiler |
 | Splitter, router, recipient list, choice, multicast | Not implemented; graph branching/fan-out is rejected |
 | Guard, retry, error handler, dead-letter routing | Bounded retries for explicitly classified transient failures; bounded exponential delay is supported; jitter and DLQ are not implemented |
 | Aggregate, resequence, idempotent | Not implemented |
@@ -117,3 +133,8 @@ This inventory is documentation of the reviewed subset, not a substitute for exe
 `LegacyCamelRoutingConformanceTest` runs the legacy `EipLoader` router and the Camel schema-v3 CBR adapter against the same cases: matching String header, non-matching String, non-String value, and missing routing header. It compares branch selection and verifies that both paths preserve the original body and supplied headers, including a correlation header; the Camel assertions also verify that the missing routing header remains absent.
 
 This is intentionally a narrow overlap test. The legacy expression uses the exact same header spelling as the IR condition; it does not claim parity for case-insensitive header-name lookup, arbitrary legacy expressions, nested choice pipelines, branch fan-out, or delivery guarantees. The Camel module therefore has a test-scope dependency on `wayang-integration`; production dependencies and runtime ownership remain unchanged. Test execution and CI results must be checked before treating this slice as passing.
+
+
+## Legacy compatibility contract
+
+The separate [Legacy EIP Compatibility Contract](LEGACY-EIP-COMPATIBILITY.md) defines the legacy executor as the behavioral oracle, the conservative pattern mapping matrix, and the differential-test and retirement gates. The Camel compiler must continue to reject legacy pattern IDs until an explicit mapping and paired conformance tests exist. This inventory does not authorize changing the default `EIP_TASK` executor.
