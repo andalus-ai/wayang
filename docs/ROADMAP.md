@@ -1782,3 +1782,20 @@ Status: probe harness added; first CI attempt was blocked by a missing reactor a
 - Tests cover exact-instance state mapping, exact-instance NOT_FOUND, cross-instance rejection, unsupported/failed/unknown observations, tenant isolation, provider mismatch, and a concurrent-writer race.
 - No REST status/undeploy/list endpoints, auto-redeploy, runtime reattachment, cross-replica coordination, or exactly-once guarantees are added.
 - Next gate: run API-core and JDBC module tests plus PostgreSQL-backed integration tests in CI; then review provider ownership and runtime selection wiring before exposing any tenant-scoped management endpoint.
+
+
+### Camel file and database endpoint contracts — 2027-01-02
+
+**Status: Integration IR schema v5 contract and validation authored; Camel route execution remains disabled and unverified.**
+
+- [x] Add typed file endpoint configuration using a runtime-owned storage-policy ID, relative directory, filename pattern and bounded file/poll limits.
+- [x] Add typed database endpoint configuration using a runtime-owned data-source policy and administrator-approved statement ID; raw SQL and connection details are excluded from workflow definitions.
+- [x] Preserve schema v1-v4 canonical serialization and publish schema v5 separately.
+- [x] Validate endpoint component/configuration pairing, operation/role compatibility, path traversal rejection and resource bounds.
+- [ ] Add trusted runtime storage-policy resolution and filesystem confinement; prove symlink/race-safe read, write, move and polling behavior.
+- [ ] Add trusted database policy/data-source and statement-catalog resolution; implement parameterized SELECT/EXECUTE with transaction, timeout, cancellation, row-limit and connection-pool lifecycle contracts.
+- [ ] Add Camel File/SQL component execution and Mock/temporary-directory plus database-backed contract tests before advertising either capability.
+- [ ] Add restart, duplicate-delivery, idempotency, partial-file, poison-record and shutdown/recovery tests; define acknowledgement and transaction boundaries.
+- [ ] Run IR, Camel and full reactor Maven/CI verification. No test/build pass is claimed by this roadmap entry.
+
+Existing wayang-integration and WayangEipExecutor remain untouched and operational.
