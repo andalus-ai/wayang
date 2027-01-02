@@ -96,6 +96,7 @@ public final class CamelCoreIntegrationRuntime implements IntegrationRuntime {
                 .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
         String camelVersion = CamelContext.class.getPackage().getImplementationVersion();
         Set<String> capabilities = new java.util.HashSet<>(this.compiler.extensionRegistry().executableCapabilityIds());
+        this.compiler.patternCompilerRegistry().patternIds().forEach(id -> capabilities.add("pattern:" + id));
         if (fileStore == null) {
             capabilities.remove("endpoint:file");
         } else {
