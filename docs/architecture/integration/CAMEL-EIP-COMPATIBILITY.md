@@ -36,6 +36,16 @@ A basic integration may be composed from multiple route definitions. A `wayang.s
 
 The schema-v3/v4 `HEADER_EQUALS` contract is deliberately exact and non-coercing. Expression identifiers are bounded to 128 characters and a restricted identifier alphabet; header names are bounded to 128 characters and a restricted header-token alphabet; expected string values are bounded to 4,096 characters. A route may declare at most 32 conditional branches plus its single explicit default. The compiler preserves declared edge order, and Camel choice semantics select the first matching condition; later matching branches are not evaluated as additional fan-out. These limits bound artifact size and per-exchange predicate work. They do not add body-path evaluation, regex, scripting, coercion, or arbitrary Camel expression support.
 
+## File and database endpoint contract — schema v5
+
+**Status: engine-neutral IR contracts and validation authored; Camel execution is not enabled.** Schema v5 introduces typed file and database endpoint settings without accepting host paths, JDBC URLs, SQL text, credentials, or arbitrary Camel options from integration definitions.
+
+- File endpoints reference an administrator-owned storage policy, a relative directory, a bounded filename pattern, maximum file size, maximum messages per poll, and explicit read/write operation. Absolute paths, parent traversal, path separators in filename patterns, unbounded polling, and invalid move-after-read combinations are rejected.
+- Database endpoints reference an administrator-owned data-source policy and an approved statement ID. SQL text remains in the trusted statement catalog, not in workflow artifacts. Fetch size, row count and query timeout are bounded.
+- File READ and database SELECT are consumer endpoints; file WRITE and database EXECUTE are producer endpoints.
+- Schema v1-v4 serialization remains unchanged. Canonical JSON now supports schema v5, and the v5 JSON Schema is published separately.
+- The Camel compiler still rejects schema v5 and does not advertise file/database capabilities. Runtime execution requires trusted storage-policy resolution, path confinement and symlink-safe file operations; database-policy/data-source resolution, parameter binding, transaction boundaries, timeout/cancellation and pool lifecycle. These are the next implementation gate, not implied by the IR contract.
+
 ## Legacy EIP capabilities are not implicitly migrated
 
 The existing `EipLoader` / pipeline catalog includes substantially more behavior than the current Camel compiler. The following inventory is based on the legacy loader and `docs/EIP.md`; it is not a claim that each item has identical semantics in Camel.
