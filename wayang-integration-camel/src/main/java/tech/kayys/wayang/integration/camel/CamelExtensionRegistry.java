@@ -79,7 +79,7 @@ public final class CamelExtensionRegistry {
                 throw new IllegalArgumentException("Duplicate executable endpoint component registration: " + componentId);
             }
             Set<EndpointRole> roles = Objects.requireNonNull(provider.supportedRoles(), providerId + ".supportedRoles");
-            if (roles.isEmpty() || roles.contains(null)) {
+            if (roles.isEmpty() || roles.stream().anyMatch(Objects::isNull)) {
                 throw new IllegalArgumentException("Endpoint provider must declare at least one valid role: " + providerId);
             }
         }
