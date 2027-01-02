@@ -8,7 +8,6 @@ import com.fasterxml.jackson.core.StreamReadConstraints;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.core.util.JsonParserDelegate;
 import org.apache.camel.Exchange;
 import org.apache.camel.Predicate;
 import tech.kayys.wayang.integration.ir.ConditionExpressionKind;
@@ -164,25 +163,18 @@ final class BodyJsonPathPredicate implements Predicate {
      * of tiny values and object members.
      */
     private static JsonNode readBoundedJson(String json) throws IOException {
+        // Preflight the complete stream before allocating the tree. This deliberately
+        // performs a second bounded parse so token accounting cannot be bypassed by
+        // Jackson parser fast-path methods such as nextFieldName().
         try (JsonParser parser = JSON.getFactory().createParser(json)) {
-            JsonParser bounded = new JsonParserDelegate(parser) {
-                private int tokenCount;
-
-                @Override
-                public JsonToken nextToken() throws IOException {
-                    JsonToken token = super.nextToken();
-                    if (token != null && ++tokenCount > MAX_JSON_TOKENS) {
-                        throw new IOException("JSON body exceeds the " + MAX_JSON_TOKENS + "-token routing limit");
-                    }
-                    return token;
+            int tokenCount = 0;
+            while (parser.nextToken() != null) {
+                if (++tokenCount > MAX_JSON_TOKENS) {
+                    throw new IOException("JSON body exceeds the " + MAX_JSON_TOKENS + "-token routing limit");
                 }
-            };
-            JsonNode root = JSON.readTree(bounded);
-            if (bounded.nextToken() != null) {
-                throw new IOException("JSON body contains trailing tokens");
             }
-            return root;
         }
+        return JSON.readTree(json);
     }
 
     private static BigDecimal boundedDecimal(JsonNode value) {
