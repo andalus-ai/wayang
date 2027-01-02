@@ -18,6 +18,7 @@ import tech.kayys.wayang.api.ApiException;
 import tech.kayys.wayang.api.Permission;
 import tech.kayys.wayang.api.Principal;
 import tech.kayys.wayang.api.integration.DurableIntegrationDeploymentService;
+import tech.kayys.wayang.api.integration.IntegrationDeploymentReconciliationService;
 import tech.kayys.wayang.api.integration.IntegrationDeploymentRecord;
 import tech.kayys.wayang.api.integration.IntegrationDeploymentStore;
 import tech.kayys.wayang.integration.ir.CanonicalIntegrationJson;
@@ -105,5 +106,37 @@ public class IntegrationResource {
         IntegrationDeploymentRecord record = deploymentStore.findByDeploymentId(principal.tenantId(), deploymentId)
                 .orElseThrow(() -> ApiException.notFound("Integration deployment"));
         return IntegrationDeploymentStatusView.from(record);
+    }
+
+    /**
+     * Explicitly reconciles one UNKNOWN deployment against the exact persisted provider/runtime
+     * instance. This privileged operation performs provider inspection and may advance durable
+     * lifecycle state; it never redeploys, reattaches, or invokes integration routes.
+     */
+    @POST
+    @Path("/deployments/{deploymentId}/reconcile")
+    public Response reconcileDeployment(@PathParam("deploymentId") String deploymentId) {
+        Principal principal = principals.current();
+        if (!principal.can(Permission.INTEGRATION_RECONCILE)) {
+            throw ApiException.forbidden(Permission.INTEGRATION_RECONCILE);
+        }
+        if (deploymentId == null || deploymentId.isBlank() || deploymentId.length() > 128) {
+            throw ApiException.badRequest("Invalid deployment ID");
+        }
+
+        IntegrationDeploymentReconciliationService reconciliation =
+                new IntegrationDeploymentReconciliationService(deploymentStore);
+        IntegrationDeploymentReconciliationService.Result result = reconciliation.reconcile(
+                principal.tenantId(), deploymentId, runtimeProviderId, runtimes::runtime);
+
+        IntegrationDeploymentReconciliationView view = IntegrationDeploymentReconciliationView.from(result);
+        Response.Status status = switch (result.outcome()) {
+            case RECONCILED_DEPLOYING, RECONCILED_ACTIVE, RECONCILED_STOPPING, RECONCILED_STOPPED ->
+                    Response.Status.OK;
+            case DEPLOYMENT_NOT_FOUND_FOR_TENANT -> Response.Status.NOT_FOUND;
+            case RUNTIME_UNAVAILABLE, INSPECTION_UNSUPPORTED -> Response.Status.SERVICE_UNAVAILABLE;
+            default -> Response.Status.CONFLICT;
+        };
+        return Response.status(status).entity(view).build();
     }
 }
