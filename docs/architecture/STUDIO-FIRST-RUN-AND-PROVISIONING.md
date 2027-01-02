@@ -103,6 +103,12 @@ Before calling provisioning production-ready, add tests for:
 
 Unit tests and mocked process tests do not establish that Iket, Wayang, Gamelan or Andalus binaries can be downloaded, launched and operated on a user's machine. Keep those verification levels separate in release documentation.
 
+## Current host-adapter increment
+
+The initial desktop host adapter is intentionally **inspection-only**. It detects the host OS/architecture, checks Docker Engine plus the Compose plugin, reads the managed component inventory without trusting malformed entries, and reports supported deployment profiles. It does not download, install, launch or stop anything. Docker probing uses argument arrays without a shell and bounded command timeouts. The host command runner is injectable for deterministic tests.
+
+The Iket release feed must be treated as an architecture compatibility gate, not assumed to support every desktop CPU. At the time this implementation was prepared, the latest published `bhangun/iket` release inspected was `v0.1.2`; its published binaries were `darwin-amd64`, `linux-amd64` and `windows-amd64.exe`. No Apple Silicon / ARM64 asset was listed. Therefore an Apple Silicon host must not receive the amd64 binary by default or rely on implicit Rosetta emulation. Add a native ARM64 Iket release and verify its digest before enabling automatic local Iket provisioning on Apple Silicon. The release asset metadata exposes SHA-256 digests; the installer must pin and verify the exact selected asset digest.
+
 ## Delivery sequence
 
 1. Land the typed host-provisioning contract, lifecycle model and deterministic plan resolver with unit/contract tests.
