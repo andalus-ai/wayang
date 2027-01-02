@@ -171,6 +171,7 @@ class PublishTest {
                 "capabilityPacks", List.of(),
                 "nodeDescriptors", List.of(),
                 "engineAdapters", List.of(Map.of("id", "apache-camel-core", "version", "4.22.3")),
+                "runtimeProviderIds", List.of("apache-camel-core"),
                 "definitionRequirements", List.of(
                         Map.of("selector", "PROCESS:report", "nodeTypeIds", List.of(),
                                 "engineAdapterIds", List.of(), "componentRoots", List.of(), "runtimeProviderIds", List.of()),
@@ -178,7 +179,7 @@ class PublishTest {
                                 "nodeTypeIds", List.of(),
                                 "engineAdapterIds", List.of("apache-camel-core"),
                                 "componentRoots", List.of(),
-                                "runtimeProviderIds", List.of("apache-camel-core")))));
+                                "runtimeProviderIds", List.of()))));
         var generated = Publisher.generate(Json.write(source), OPTS);
 
         String pom = text(generated, "pom.xml");
