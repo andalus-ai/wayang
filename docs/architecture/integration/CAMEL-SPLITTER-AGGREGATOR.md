@@ -31,7 +31,7 @@ adapter bounds are stricter than the general IR contract:
   may emit a partial group.
 - `maxGroups`: 1–1,024 active groups per route. `maxMessagesPerGroup`: 1–1,000.
   The custom in-memory repository enforces group admission and uses optimistic compare-and-set
-  updates to prevent concurrent updates from silently overwriting the same correlation group.
+  updates to prevent concurrent updates from silently overwriting the same correlation group; optimistic-lock conflicts retry synchronously up to 16 times with a 250ms maximum backoff, then fail the exchange.
 - Message bodies are restricted to String or byte[]; each item is at most 1 MiB and each group is
   at most 16 MiB. Byte arrays are copied at the aggregation boundary.
 - `GROUPED_BODIES` emits a List of message bodies; `CONCATENATED_TEXT` accepts only String
