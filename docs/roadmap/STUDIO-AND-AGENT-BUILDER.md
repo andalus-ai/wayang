@@ -298,6 +298,6 @@ Status: probe harness added; first CI attempt was blocked by a missing reactor a
 - [x] Keep `studio_host_composition.dart` as the single explicit composition root while moving feedback, channels, MCP, BPMN and DMN adapter registration into capability-focused modules under `host_adapters/`.
 - [x] Add a bootstrap manifest-bridge test and correct the navigation test's `WidgetBuilder` callback signature.
 - [x] Normalize the Studio architecture guide and document the actual bootstrap/host-adapter ownership.
-- [ ] Verify Studio `flutter analyze` and `flutter test` on the merged implementation; do not treat source extraction or merge status as passing verification.
+- [ ] Verify Studio `flutter analyze` and `flutter test` on the merged implementation; follow-up analyzer corrections are tracked in PRs #1838 and #1842. Do not treat source extraction or merge status as passing verification.
 
 **Preservation boundary:** existing ProviderContainer overrides, error forwarding semantics, host contract providers and adapter constructors are retained. This is a responsibility extraction into new files; no existing modules or files are deleted or renamed. The host still has one explicit override composition root; no generic DI framework or parallel plugin registry is introduced.
