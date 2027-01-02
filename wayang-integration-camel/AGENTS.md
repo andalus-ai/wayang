@@ -64,7 +64,7 @@
 
 ## Message transformation and filtering contract
 
-- Keep message-processing EIPs as closed compiler-owned operations. The current supported transform operations are `uppercase`, `lowercase`, `trim`, `prefix`, `suffix`, and literal `replace`; each accepts only its documented properties and bounded literal operands (maximum 4,096 characters).
-- Transformations operate on non-null String bodies only. Do not add implicit conversion, Simple expressions, templates, scripts, bean invocation, reflection, regex engines, or user-provided code as a shortcut.
+- Keep message-processing EIPs as closed compiler-owned operations. The current supported transform operations are `uppercase`, `lowercase`, `trim`, `prefix`, `suffix`, and literal `replace`; each accepts only its documented properties and bounded literal operands (maximum 4,096 characters; literal replace search must not be empty).
+- Transformations operate on non-null String bodies only, with a 1 MiB input/output bound and expansion checks before prefix/suffix/replace allocation. Do not add implicit conversion, Simple expressions, templates, scripts, bean invocation, reflection, regex engines, or user-provided code as a shortcut.
 - Filtering currently accepts only a typed `HEADER_EQUALS` expression referenced by `conditionExpressionId`. Missing, null, non-String and non-matching values stop the exchange before subsequent route nodes.
 - Add new operations only with an engine-neutral IR contract where required, strict validation, explicit resource limits, compiler tests, runtime behavior tests, and updated compatibility inventory. Preserve exact header/body/error semantics in conformance tests.
