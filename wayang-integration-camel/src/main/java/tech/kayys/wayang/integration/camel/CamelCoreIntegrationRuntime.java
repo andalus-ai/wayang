@@ -156,9 +156,8 @@ public final class CamelCoreIntegrationRuntime implements IntegrationRuntime {
                                         switch (action.kind()) {
                                             case "send" -> camelRoute.to(action.targetUri());
                                             case "filter" -> camelRoute.process(exchange -> {
-                                                Object header = exchange.getMessage().getHeader(action.headerName());
-                                                if (!(header instanceof String actual)
-                                                        || !action.expectedValue().equals(actual)) {
+                                                if (!new HeaderEqualsPredicate(action.headerName(), action.expectedValue())
+                                                        .matches(exchange)) {
                                                     exchange.setRouteStop(true);
                                                 }
                                             });
