@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
+import java.util.concurrent.CompletionException;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
@@ -37,11 +38,13 @@ class IntegrationConnectorRegistryTest {
         assertArrayEquals(new byte[]{1, 2, 3}, connector.invoke(invocation).toCompletableFuture().join().payload());
         var wrongTenant = new ConnectorInvocation("inv-2", "tenant-b", "echo", "corr-2",
                 null, Instant.now().plusSeconds(10), Map.of(), new byte[0]);
-        assertThrows(SecurityException.class,
+        CompletionException tenantFailure = assertThrows(CompletionException.class,
                 () -> connector.invoke(wrongTenant).toCompletableFuture().join());
+        assertTrue(tenantFailure.getCause() instanceof SecurityException);
         connector.close();
-        assertThrows(IllegalStateException.class,
+        CompletionException closedFailure = assertThrows(CompletionException.class,
                 () -> connector.invoke(invocation).toCompletableFuture().join());
+        assertTrue(closedFailure.getCause() instanceof IllegalStateException);
     }
 
     @Test
@@ -50,14 +53,15 @@ class IntegrationConnectorRegistryTest {
                 "acme.echo", "tenant-a", Map.of(), Map.of()));
         var invocation = new ConnectorInvocation("inv-1", "tenant-a", "delete-all", "corr-1",
                 null, Instant.now().plusSeconds(10), Map.of(), new byte[0]);
-        assertThrows(IllegalArgumentException.class,
+        CompletionException failure = assertThrows(CompletionException.class,
                 () -> connector.invoke(invocation).toCompletableFuture().join());
+        assertTrue(failure.getCause() instanceof IllegalArgumentException);
     }
 
     @Test
     void rejectsDuplicateConnectorIdsAcrossProviders() {
-        var first = provider();
-        var second = provider();
+        var first = provider("acme.echo.first");
+        var second = provider("acme.echo.second");
         var extensions = new IntegrationExtensionRegistry(1, List.of(first, second));
         assertThrows(IllegalArgumentException.class,
                 () -> new IntegrationConnectorRegistry(extensions, List.of(first, second)));
@@ -80,12 +84,17 @@ class IntegrationConnectorRegistryTest {
                 new IntegrationExtensionRegistry(1, List.of(provider)), List.of(provider));
     }
 
-    private static Provider provider() { return new Provider(); }
+    private static Provider provider() { return provider("acme.echo.provider"); }
+    private static Provider provider(String extensionId) { return new Provider(extensionId); }
 
     private static final class Provider implements IntegrationConnectorProvider {
-        private final IntegrationExtensionDescriptor extension = new IntegrationExtensionDescriptor(
-                "acme.echo.provider", "1.0.0", 1, 1, 2,
+        private final IntegrationExtensionDescriptor extension;
+
+        private Provider(String extensionId) {
+            this.extension = new IntegrationExtensionDescriptor(
+                extensionId, "1.0.0", 1, 1, 2,
                 Set.of(ExtensionKind.CONNECTOR), Set.of(), List.of());
+        }
 
         @Override public IntegrationExtensionDescriptor descriptor() { return extension; }
         @Override public java.util.Collection<ConnectorDescriptor> connectors() { return List.of(DESCRIPTOR); }
