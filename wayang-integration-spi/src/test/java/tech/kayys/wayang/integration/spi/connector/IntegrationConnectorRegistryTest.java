@@ -13,7 +13,6 @@ import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.CompletionException;
-import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -103,13 +102,12 @@ class IntegrationConnectorRegistryTest {
         public IntegrationConnector create(String connectorId, ConnectorConfiguration configuration) {
             if (!DESCRIPTOR.connectorId().equals(connectorId)) throw new IllegalArgumentException("unknown connector");
             return new IntegrationConnector() {
-                private final AtomicBoolean closed = new AtomicBoolean();
                 @Override public ConnectorDescriptor descriptor() { return DESCRIPTOR; }
                 @Override public CompletionStage<ConnectorResult> invoke(ConnectorInvocation invocation) {
                     return CompletableFuture.completedFuture(new ConnectorResult(
-                            200, Map.of("content-type", "application/octet-stream"), invocation.payload()));
+                            "SUCCESS", Map.of("media-type", "application/octet-stream"), invocation.payload()));
                 }
-                @Override public void close() { closed.set(true); }
+                @Override public void close() { }
             };
         }
     }
