@@ -1,6 +1,10 @@
 package tech.kayys.wayang.integration.spi.agent;
-/** Mandatory authorization boundary; returns safe metadata for the provider, never credentials. */
+
+/**
+ * Mandatory runtime authorization hook. Implementations must re-resolve tenant/project
+ * connection ownership, operation permissions, actor rights and approval receipts for every call.
+ */
 @FunctionalInterface
 public interface AgentToolInvocationAuthorizer {
- AgentToolAuthorization authorize(AgentToolInvocation invocation,AgentToolDescriptor descriptor);
+    AgentToolAuthorization authorize(AgentToolInvocation invocation, AgentToolDescriptor descriptor);
 }
