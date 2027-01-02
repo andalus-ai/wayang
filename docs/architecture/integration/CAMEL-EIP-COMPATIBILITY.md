@@ -17,14 +17,27 @@ The existence of Camel support does **not** mean that the legacy EIP catalog has
 |---|---|---|
 | Endpoint component | `direct` only | Internal adapter-generated addresses; no raw Camel URI from an artifact |
 | Endpoint roles | Consumer, producer, bidirectional | Source must be consumer-capable; send target must be producer-capable |
-| Linear route | One connected, acyclic path of `wayang.send` nodes | No arbitrary conditional edges, branching, joining, or route cycles outside the separately governed CBR graph |
+| Linear route | One connected, acyclic path of `wayang.transform`, `wayang.filter`, and `wayang.send` nodes | No arbitrary conditional edges, branching, joining, or route cycles outside the separately governed CBR graph |
 | Direct route composition | A route may send to a Direct endpoint consumed by another route in the same deployment | Endpoint graph must remain acyclic; each Direct consumer endpoint has exactly one route; retry-enabled caller routes cannot dispatch to another compiled route |
-| Content-based routing | Schema-v3 `wayang.content-based-router` with typed `HEADER_EQUALS` expressions | One start router, one or more conditional branches, exactly one explicit default, terminal `wayang.send` targets |
+| Content-based routing | Schema-v3 `wayang.content-based-router` with typed `HEADER_EQUALS` expressions | One start router, one or more conditional branches, exactly one explicit default, terminal `wayang.send` targets |\n| Transformations | `wayang.transform`: `uppercase`, `lowercase`, `trim`, `prefix`, `suffix`, `replace` | String bodies only; bounded literal operands; no scripts, templates, bean calls, reflection, or implicit type conversion |\n| Filtering | `wayang.filter` referencing a typed `HEADER_EQUALS` expression | Exact String equality; missing, null, and non-String headers reject the message; rejected exchanges stop before subsequent nodes |
 | CBR evaluation | Case-insensitive header-name lookup; exact String value equality | Missing, null, non-String and ambiguous case-variant headers do not match; first declared matching branch wins |
 | Deployment lifecycle | In-process deploy, status, undeploy and retry handling | Registry is process-local; no durable restart recovery or replica coordination |
 | Endpoint topology | One consumer route per direct source; cross-route dispatch cycles rejected | Deliberately narrower than general Camel Direct composition |
 
 The Camel module currently depends on Camel Core, not Camel Quarkus. Its public runtime boundary must remain free of Camel types and invocation handles.
+
+## Message transformations and filtering
+
+The Camel adapter supports a deliberately closed message-processing subset on a linear route:
+
+- `wayang.transform` operations: `uppercase`, `lowercase`, `trim`, `prefix`, `suffix`, and literal `replace`.
+- `wayang.filter` references an existing typed schema-v3 `HEADER_EQUALS` condition by `conditionExpressionId`.
+- Transformations require a non-null String body. A non-String or null body fails the exchange rather than silently coercing an arbitrary object.
+- Prefix, suffix, search and replacement operands are bounded to 4,096 characters. Transform operations accept only their documented property keys; unknown keys and operations are rejected during compilation.
+- Filter matching uses exact String equality. Missing, null, non-String, or non-matching headers stop the exchange; following route nodes and sends are not executed.
+- The adapter does not expose Camel Simple, scripting, bean invocation, OGNL, reflection, arbitrary method calls, regex replacement, JSONPath, or user-supplied Java code.
+
+These are Camel-adapter capabilities only. They do not imply semantic parity with the legacy `Mapper`, `Formats`, `Patterns.Filter`, or validation pipeline. The conformance suite must compare payload, headers, error behavior and ordering before any migration claim.
 
 ## Basic Direct route composition
 
@@ -42,7 +55,7 @@ The existing `EipLoader` / pipeline catalog includes substantially more behavior
 
 | Legacy pipeline capability | Current Camel IR adapter status |
 |---|---|
-| Filter, transform, map, parse, serialize | Not implemented in the Camel compiler |
+| Filter, transform | Initial Camel subset implemented: `wayang.filter` plus six bounded String transformations; not full legacy parity |\n| Map, parse, serialize | Not implemented in the Camel compiler |
 | Splitter, router, recipient list, choice, multicast | Not implemented; graph branching/fan-out is rejected |
 | Guard, retry, error handler, dead-letter routing | Bounded retries for explicitly classified transient failures; bounded exponential delay is supported; jitter and DLQ are not implemented |
 | Aggregate, resequence, idempotent | Not implemented |
