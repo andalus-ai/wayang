@@ -20,6 +20,8 @@ The existence of Camel support does **not** mean that the legacy EIP catalog has
 | Linear route | One connected, acyclic path of `wayang.send` nodes | No arbitrary conditional edges, branching, joining, or route cycles outside the separately governed CBR graph |
 | Direct route composition | A route may send to a Direct endpoint consumed by another route in the same deployment | Endpoint graph must remain acyclic; each Direct consumer endpoint has exactly one route; retry-enabled caller routes cannot dispatch to another compiled route |
 | Content-based routing | Schema-v3 `wayang.content-based-router` with typed `HEADER_EQUALS` expressions | One start router, one or more conditional branches, exactly one explicit default, terminal `wayang.send` targets |
+| Routing slip | `wayang.routing-slip` with an ordered comma-delimited `endpointIds` property | Static, deployment-validated endpoint sequence; at most 32 unique endpoint IDs; each target must be producer-capable; no raw Camel URIs |
+| Dynamic router | `wayang.dynamic-router` with `destinationHeader`, `allowedEndpointIds` and `maxHops` properties | Re-evaluates the next endpoint ID after each hop; exact endpoint-ID allowlist; 1–32 hop bound; null/blank next header terminates; cannot dispatch into another compiled route consumer |
 | CBR evaluation | Case-insensitive header-name lookup; exact String value equality | Missing, null, non-String and ambiguous case-variant headers do not match; first declared matching branch wins |
 | Deployment lifecycle | In-process deploy, status, undeploy and retry handling | Registry is process-local; no durable restart recovery or replica coordination |
 | Endpoint topology | One consumer route per direct source; cross-route dispatch cycles rejected | Deliberately narrower than general Camel Direct composition |
@@ -36,6 +38,14 @@ A basic integration may be composed from multiple route definitions. A `wayang.s
 
 The schema-v3/v4 `HEADER_EQUALS` contract is deliberately exact and non-coercing. Expression identifiers are bounded to 128 characters and a restricted identifier alphabet; header names are bounded to 128 characters and a restricted header-token alphabet; expected string values are bounded to 4,096 characters. A route may declare at most 32 conditional branches plus its single explicit default. The compiler preserves declared edge order, and Camel choice semantics select the first matching condition; later matching branches are not evaluated as additional fan-out. These limits bound artifact size and per-exchange predicate work. They do not add body-path evaluation, regex, scripting, coercion, or arbitrary Camel expression support.
 
+## Routing slip and dynamic router
+
+The initial routing-slip contract is static and deterministic. A single `wayang.routing-slip` node declares an ordered comma-delimited `endpointIds` property. The compiler resolves every ID against the same Integration Definition, requires producer-capable Direct endpoints, rejects duplicate or malformed IDs, and caps the sequence at 32 destinations. Camel executes the generated internal Direct URIs in order on the same exchange. An empty routing slip is deliberately rejected in this first contract version; it is not treated as a silent no-op.
+
+The dynamic-router contract is deliberately narrower than arbitrary Camel Dynamic Router expressions. A single `wayang.dynamic-router` node declares a safe `destinationHeader`, a comma-delimited `allowedEndpointIds` allowlist, and `maxHops` from 1 through 32. At each iteration Camel reads the next endpoint ID from the message header, removes that header before dispatch, resolves the ID only through the deployment-compiled allowlist, and dispatches to the internally generated Direct URI. A destination may set the header again to request another hop; an absent or blank header terminates normally. Unknown destinations fail closed. The hop counter is stored on the individual Camel exchange, not in shared route state, so concurrent messages do not share counters.
+
+Dynamic routing is not a raw URI facility: the message header carries an endpoint ID, never a Camel URI. Dynamic destinations may not be endpoints consumed by another route in the same compiled Integration Definition, preventing uncontrolled cross-route recursion. The maximum hop count is a hard upper bound, not a delivery/retry guarantee. These patterns currently require a single terminal EIP node per route; composing them with arbitrary graph branches or post-routing nodes remains unsupported. Legacy executor behavior has not been declared equivalent.
+
 ## Legacy EIP capabilities are not implicitly migrated
 
 The existing `EipLoader` / pipeline catalog includes substantially more behavior than the current Camel compiler. The following inventory is based on the legacy loader and `docs/EIP.md`; it is not a claim that each item has identical semantics in Camel.
@@ -47,7 +57,7 @@ The existing `EipLoader` / pipeline catalog includes substantially more behavior
 | Guard, retry, error handler, dead-letter routing | Bounded retries for explicitly classified transient failures; bounded exponential delay is supported; jitter and DLQ are not implemented |
 | Aggregate, resequence, idempotent | Not implemented |
 | Validate, content filter, envelope, claim check | Not implemented |
-| Loop, routing slip, switch, load balance | Not implemented |
+| Loop, routing slip, switch, load balance | Static routing slip is implemented with a 32-destination cap; dynamic router is implemented with an allowlisted message-header endpoint ID and a 32-hop cap. General loop, switch and load balancing remain unsupported |
 | Circuit breaker, throttle, delay, batch | Not implemented |
 | Correlate, label, lookup, tokenize, collect | Not implemented |
 | Connector calls and wire-tap behavior | Not implemented by this Camel adapter slice |
