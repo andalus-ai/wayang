@@ -1918,3 +1918,23 @@ execution for arbitrary connector operations.
 
 See [Engine-neutral connector architecture](architecture/integration/ENGINE-NEUTRAL-CONNECTOR-ARCHITECTURE.md)
 and [Integration SPI README](../wayang-integration-spi/README.md).
+
+
+## Agent Builder interoperability over the integration SPI — 2027-01-02
+
+**Status: Agent-tool SPI contracts authored; end-to-end runtime and Studio integration remain open.**
+
+- [x] Add engine-neutral agent tool descriptors with JSON input/output schemas and explicit mutation, idempotency, approval and connector-operation provenance.
+- [x] Add trusted invocation context carrying tenant, project, agent, run, actor, approval receipt, deadline and correlation metadata.
+- [x] Add native/connector-neutral AgentToolProvider contract and deterministic registry.
+- [x] Require an authorization hook before every provider invocation; no permissive default.
+- [x] Add defensive payload copying, duplicate-tool rejection, expired-deadline rejection and authorization-order tests.
+- [ ] Add the runtime adapter from existing AgentToolBinding and AgentToolInvocationAuthorizer.Request to the tool registry.
+- [ ] Resolve project/tenant connection references through the trusted connection service; never from model arguments.
+- [ ] Add JSON Schema validation, structured error mapping, cancellation and provider deadline conformance.
+- [ ] Expose the catalog and schema metadata to Studio Agent Builder and validate selected tools during publish.
+- [ ] Add native-tool and connector-backed end-to-end tests through the real Andalus agent runtime.
+- [ ] Add publisher dependency-closure tests proving unused tool providers and connector SDKs are excluded.
+
+This increment is an SPI foundation, not a claim of completed Agent Builder interoperability. See
+[Agent Builder and connector interoperability](architecture/integration/AGENT-TOOL-INTEROPERABILITY.md).
