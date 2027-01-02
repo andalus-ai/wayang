@@ -1,18 +1,20 @@
 package tech.kayys.wayang.integration.camel;
 
 import com.fasterxml.jackson.core.JsonFactory;
+import com.fasterxml.jackson.core.JsonParser;
+import com.fasterxml.jackson.core.JsonToken;
 import com.fasterxml.jackson.core.StreamReadFeature;
 import com.fasterxml.jackson.core.StreamReadConstraints;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.core.util.JsonParserDelegate;
 import org.apache.camel.Exchange;
 import org.apache.camel.Predicate;
 import tech.kayys.wayang.integration.ir.ConditionExpressionKind;
 
 import java.io.IOException;
 import java.math.BigDecimal;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -25,6 +27,7 @@ import java.util.regex.Pattern;
  */
 final class BodyJsonPathPredicate implements Predicate {
     static final int MAX_BODY_BYTES = 1_048_576;
+    static final int MAX_JSON_TOKENS = 65_536;
     private static final int MAX_DEPTH = 32;
     private static final Pattern SEGMENT =
             Pattern.compile("\\.[A-Za-z_][A-Za-z0-9_-]{0,63}|\\[(?:0|[1-9][0-9]{0,5})\\]");
@@ -94,13 +97,12 @@ final class BodyJsonPathPredicate implements Predicate {
         if (!(body instanceof String json)) {
             throw new IllegalArgumentException("JSON body routing requires a String message body");
         }
-        if (json.length() > MAX_BODY_BYTES
-                || json.getBytes(StandardCharsets.UTF_8).length > MAX_BODY_BYTES) {
-            throw new IllegalArgumentException("JSON body exceeds the 1 MiB routing limit");
+        if (json.length() > MAX_BODY_BYTES || exceedsUtf8ByteLimit(json)) {
+            throw new IllegalArgumentException("JSON body exceeds the 1 MiB UTF-8 routing limit");
         }
         final JsonNode root;
         try {
-            root = JSON.readTree(json);
+            root = readBoundedJson(json);
         } catch (IOException invalid) {
             throw new IllegalArgumentException("Message body is not valid bounded JSON", invalid);
         }
@@ -126,6 +128,61 @@ final class BodyJsonPathPredicate implements Predicate {
                     ? comparison > 0 : comparison < 0;
         }
         return current.equals(expectedValue);
+    }
+
+    /**
+     * Counts UTF-8 bytes without allocating a second copy of the request body.
+     * Rejects malformed UTF-16 rather than silently replacing unpaired surrogates.
+     */
+    private static boolean exceedsUtf8ByteLimit(String value) {
+        int bytes = 0;
+        for (int index = 0; index < value.length(); index++) {
+            char current = value.charAt(index);
+            if (current <= 0x7f) {
+                bytes++;
+            } else if (current <= 0x7ff) {
+                bytes += 2;
+            } else if (Character.isHighSurrogate(current)) {
+                if (index + 1 >= value.length() || !Character.isLowSurrogate(value.charAt(index + 1))) {
+                    throw new IllegalArgumentException("JSON body contains malformed UTF-16");
+                }
+                bytes += 4;
+                index++;
+            } else if (Character.isLowSurrogate(current)) {
+                throw new IllegalArgumentException("JSON body contains malformed UTF-16");
+            } else {
+                bytes += 3;
+            }
+            if (bytes > MAX_BODY_BYTES) return true;
+        }
+        return false;
+    }
+
+    /**
+     * Caps parser work before Jackson materializes a JsonNode tree. The input is already
+     * byte-bounded, but a compact document can still contain a disproportionate number
+     * of tiny values and object members.
+     */
+    private static JsonNode readBoundedJson(String json) throws IOException {
+        try (JsonParser parser = JSON.getFactory().createParser(json)) {
+            JsonParser bounded = new JsonParserDelegate(parser) {
+                private int tokenCount;
+
+                @Override
+                public JsonToken nextToken() throws IOException {
+                    JsonToken token = super.nextToken();
+                    if (token != null && ++tokenCount > MAX_JSON_TOKENS) {
+                        throw new IOException("JSON body exceeds the " + MAX_JSON_TOKENS + "-token routing limit");
+                    }
+                    return token;
+                }
+            };
+            JsonNode root = JSON.readTree(bounded);
+            if (bounded.nextToken() != null) {
+                throw new IOException("JSON body contains trailing tokens");
+            }
+            return root;
+        }
     }
 
     private static BigDecimal boundedDecimal(JsonNode value) {
