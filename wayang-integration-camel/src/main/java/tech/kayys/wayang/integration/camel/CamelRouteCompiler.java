@@ -313,6 +313,7 @@ final class CamelRouteCompiler {
                                                    Map<String, EndpointDefinition> endpoints,
                                                    Map<String, RouteNode> nodes,
                                                    String tenantId, String integrationId, String deploymentId) {
+        rejectFileConsumerSource(source, "routing slip");
         if (nodes.size() != 1 || !route.edges().isEmpty()) {
             throw new IllegalArgumentException("Routing slip must be a single terminal node without graph edges");
         }
@@ -334,6 +335,9 @@ final class CamelRouteCompiler {
                     && target.role() != EndpointRole.BIDIRECTIONAL)) {
                 throw new IllegalArgumentException("Routing slip destination must be a declared producer-capable endpoint: " + endpointId);
             }
+            if ("file".equals(target.componentId())) {
+                throw new IllegalArgumentException("File producer endpoints are not supported as routing-slip destinations");
+            }
             targetUris.add(endpointUri(tenantId, integrationId, deploymentId, endpointId));
         }
         validateErrorPolicy(route.errorPolicy());
@@ -347,6 +351,7 @@ final class CamelRouteCompiler {
                                                      Map<String, EndpointDefinition> endpoints,
                                                      Map<String, RouteNode> nodes,
                                                      String tenantId, String integrationId, String deploymentId) {
+        rejectFileConsumerSource(source, "dynamic router");
         if (nodes.size() != 1 || !route.edges().isEmpty()) {
             throw new IllegalArgumentException("Dynamic router must be a single terminal node without graph edges");
         }
@@ -380,6 +385,9 @@ final class CamelRouteCompiler {
                     && target.role() != EndpointRole.BIDIRECTIONAL)) {
                 throw new IllegalArgumentException("Dynamic router destination must be a declared producer-capable endpoint: " + endpointId);
             }
+            if ("file".equals(target.componentId())) {
+                throw new IllegalArgumentException("File producer endpoints are not supported as dynamic-router destinations");
+            }
             allowedUris.put(endpointId, endpointUri(tenantId, integrationId, deploymentId, endpointId));
         }
         validateErrorPolicy(route.errorPolicy());
@@ -387,6 +395,12 @@ final class CamelRouteCompiler {
                 endpointUri(tenantId, integrationId, deploymentId, source.endpointId()), List.of(),
                 null, null, null, route.errorPolicy().retryPolicy(),
                 new CompiledDynamicRouter(header, maxHops, allowedUris), null, List.of(), List.of());
+    }
+
+    private static void rejectFileConsumerSource(EndpointDefinition source, String pattern) {
+        if ("file".equals(source.componentId())) {
+            throw new IllegalArgumentException("File consumers are not supported as " + pattern + " sources");
+        }
     }
 
     private static List<String> parseEndpointIds(String configured, String pattern) {
@@ -407,6 +421,7 @@ final class CamelRouteCompiler {
                                                Map<String, EndpointDefinition> endpoints,
                                                Map<String, RouteNode> nodes,
                                                String tenantId, String integrationId, String deploymentId) {
+        rejectFileConsumerSource(source, "fan-out");
         RouteNode fanOut = nodes.get(route.startNodeId());
         boolean multicast = fanOut != null && MULTICAST_PATTERN.equals(fanOut.patternId());
         boolean recipientList = fanOut != null && RECIPIENT_LIST_PATTERN.equals(fanOut.patternId());
