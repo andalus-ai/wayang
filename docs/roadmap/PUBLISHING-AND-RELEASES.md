@@ -16,7 +16,7 @@
 The initial SPI is a packaging extension point, not proof of dependency pruning. The existing
 `wayang-embed` -> `wayang-runtime` dependency still pulls BPMN, DMN, EIP and agent modules.
 Do not claim minimal generated applications until the effective dependency graph and packaged
-contents pass the release verification gates in [Release artifact resolution](architecture/release-artifact-resolution.md).
+contents pass the release verification gates in [Release artifact resolution](../architecture/release-artifact-resolution.md).
 
 
 ### Trusted runtime-provider release resolution — 2027-01-02
@@ -26,8 +26,7 @@ contents pass the release verification gates in [Release artifact resolution](ar
 - [x] Resolve selected runtime-provider IDs from trusted adapter metadata and retain them in top-level and per-definition release provenance.
 - [x] Map selected provider IDs to trusted artifact contributions; Apache Camel's `apache-camel-core` provider selects `wayang-integration-camel`.
 - [x] Include only selected provider artifacts in generated POM roots and the artifact lock, with regression coverage for adapter metadata, extension contributions, POM selection and lock closure (PR #1807).
-- [ ] Resolve the complete Maven effective dependency graph, including third-party transitives, conflict mediation, optional dependencies, exclusions, repository provenance and immutable checksums.
-- [ ] Verify resolved SBOM contents against actual application distributions and container layers.
+The complete Maven effective dependency graph and distribution/SBOM verification remain open in the workstream checklist above.
 
 **Important boundary:** this closes provider selection and provider-artifact root resolution; it does not make the current `wayang-embed` distribution physically minimal. `wayang-runtime` still brings BPMN, DMN, EIP and Agent modules transitively. Runtime handler extraction and staged-package verification remain separate gates.
 
@@ -53,7 +52,7 @@ contents pass the release verification gates in [Release artifact resolution](ar
 
 **Explicit limitations:** dependency resolution currently handles only dependencies of kind `agent`; required extension/skill/template dependencies fail closed. The resolver does not download artifacts. Artifact digests are supplied by the caller and pinned, but the artifact bytes are not verified in this increment. Signatures, publisher trust, permission grants, Studio import UI, REST endpoints, deployment/activation and execution rollback remain future work. The JDBC adapter targets PostgreSQL; an end-to-end database integration test is still required.
 
-See [Agent Package Installation and Locking](architecture/AGENT-PACKAGE-INSTALLATION.md) for the contract, flow and verification boundary.
+See [Agent Package Installation and Locking](../architecture/AGENT-PACKAGE-INSTALLATION.md) for the contract, flow and verification boundary.
 
 
 ## M1.8 — Agent Package trust and artifact verification
@@ -69,7 +68,7 @@ See [Agent Package Installation and Locking](architecture/AGENT-PACKAGE-INSTALLA
 
 **Explicit limitations:** the in-memory trust store is a test/local implementation; persistent trust administration, KMS/HSM integration and distributed revocation are future work. SBOM and in-toto checks are structural, not full schema/policy or independent builder-attestation verification. Artifacts are not downloaded or persisted, and archives are not extracted. The existing low-level installer remains for local/trusted catalog use; network-facing import APIs must use the verified methods.
 
-See [Agent Package Trust and Artifact Verification](architecture/AGENT-PACKAGE-TRUST.md).
+See [Agent Package Trust and Artifact Verification](../architecture/AGENT-PACKAGE-TRUST.md).
 
 
 
@@ -86,7 +85,7 @@ See [Agent Package Trust and Artifact Verification](architecture/AGENT-PACKAGE-T
 
 **Explicit limitations:** local filesystem backend only; no HTTP API, S3 adapter, marketplace catalog, listing/search, retention, garbage collection or deletion. Tenant/project authorization remains the responsibility of the future API/catalog boundary. Artifact digest is an integrity address, not an authorization token or trust proof.
 
-See [Agent Package Artifact Repository](architecture/AGENT-PACKAGE-ARTIFACT-REPOSITORY.md).
+See [Agent Package Artifact Repository](../architecture/AGENT-PACKAGE-ARTIFACT-REPOSITORY.md).
 
 
 ## M1.10 — Generated release dependency retention and lifecycle
@@ -200,22 +199,22 @@ See [Agent Package Artifact Repository](architecture/AGENT-PACKAGE-ARTIFACT-REPO
 
 **Current safety boundary:** quarantine is an explicit platform-operator action; there is no scheduler or unattended worker. It only moves verified bytes into a separate directory and never purges them. The deletion policy evaluator grants no storage capability and no delete endpoint, scheduler, worker or CLI is introduced. The request accepts a digest and UUID claim token, never a filesystem path; the active path is derived from the content-addressed archive layout. The quarantine directory must be on the same filesystem as the active archive directory for hard-link no-replace moves. Unknown owner types still block claims because eligibility checks the complete archive-reference table. The final-check coordinator locks the object row and rechecks the complete archive-reference table before storage mutation.
 
-See [Release Archive Deletion Policy](architecture/RELEASE-ARCHIVE-DELETION-POLICY.md).
+See [Release Archive Deletion Policy](../architecture/RELEASE-ARCHIVE-DELETION-POLICY.md).
 
 
 
 ## WPF-004 — Generator Provider and Template Architecture (proposed)
 
-**Status:** architecture, manifest contract, Java SPI, deterministic planner/source lock and trusted package-verification boundary are implemented in separate modules. PR #1395 is merged; the Java and Core CI jobs passed, while the overall workflow still had unrelated Andalus and Studio failures. The isolated host remains design-only; no provider execution is enabled. See [Generator Provider and Template Architecture](architecture/GENERATOR-PROVIDER-AND-TEMPLATE-ARCHITECTURE.md) and [Isolated Generator Execution Host](architecture/GENERATOR-ISOLATION-HOST.md).
+**Status:** architecture, manifest contract, Java SPI, deterministic planner/source lock and trusted package-verification boundary are implemented in separate modules. PR #1395 is merged; the Java and Core CI jobs passed, while the overall workflow still had unrelated Andalus and Studio failures. The isolated host remains design-only; no provider execution is enabled. See [Generator Provider and Template Architecture](../architecture/GENERATOR-PROVIDER-AND-TEMPLATE-ARCHITECTURE.md) and [Isolated Generator Execution Host](../architecture/GENERATOR-ISOLATION-HOST.md).
 
 **Decision:** the canonical Wayang application model is the stable generation input. Independently versioned generator providers translate it into ordinary editable source; independently versioned template packs provide replaceable patterns and assets. Wayang owns planning, validation, dependency/provenance integration and safe reconciliation.
 
-- [x] **WPF-004A1 — Existing seam audit:** document the actual Publisher, ReleaseTemplates/TemplateEngine, runtime plugin/capability-pack registries, Core plugin contracts and release lock boundaries in [Generator Provider Existing-Seam Audit](architecture/GENERATOR-PROVIDER-SEAM-AUDIT.md). Source inspection only; no build/test claim.
-- [x] **WPF-004A2 — Provider manifest contract:** define the Wayang-specific [GeneratorProvider manifest contract](architecture/GENERATOR-PROVIDER-MANIFEST-CONTRACT.md), JSON Schema 2020-12 schema and valid/invalid fixtures. Wayang-owned and distinct from runtime Plugin v1; no Core dependency. Schema/fixture design only; no production loader or execution host.
-- [x] **WPF-004B — Provider SPI:** initial contract module `wayang-generator-spi` now defines provider identity, support report, immutable request/model snapshot, plan/output declarations, staging sink, dependency resolver, cancellation and validation contracts with unit tests. Merged in PR #1367. Maven build/test verification and host-level conformance (manifest matching, allowlist enforcement, resource limits and failure cleanup) remain pending. See [Generator Provider Java SPI](architecture/GENERATOR-PROVIDER-JAVA-SPI.md).
+- [x] **WPF-004A1 — Existing seam audit:** document the actual Publisher, ReleaseTemplates/TemplateEngine, runtime plugin/capability-pack registries, Core plugin contracts and release lock boundaries in [Generator Provider Existing-Seam Audit](../architecture/GENERATOR-PROVIDER-SEAM-AUDIT.md). Source inspection only; no build/test claim.
+- [x] **WPF-004A2 — Provider manifest contract:** define the Wayang-specific [GeneratorProvider manifest contract](../architecture/GENERATOR-PROVIDER-MANIFEST-CONTRACT.md), JSON Schema 2020-12 schema and valid/invalid fixtures. Wayang-owned and distinct from runtime Plugin v1; no Core dependency. Schema/fixture design only; no production loader or execution host.
+- [x] **WPF-004B — Provider SPI:** initial contract module `wayang-generator-spi` now defines provider identity, support report, immutable request/model snapshot, plan/output declarations, staging sink, dependency resolver, cancellation and validation contracts with unit tests. Merged in PR #1367. Maven build/test verification and host-level conformance (manifest matching, allowlist enforcement, resource limits and failure cleanup) remain pending. See [Generator Provider Java SPI](../architecture/GENERATOR-PROVIDER-JAVA-SPI.md).
 - [ ] **WPF-004C — Deterministic generation planner, source lock and host:** the pure planner deterministically orders resolved providers, artifacts and template packs; validates descriptor/plan identity, dependency closure, manifest output allowlists, artifact bindings and collisions (including case-only collisions). Template-pack exact SemVer versions and canonical SHA-256 pins are included in one deterministic dependency DAG. The portable source-generation lock model pins exact provider/template versions and package digests, publisher/provenance references, logical repository IDs, provider configuration digests, model snapshot digest, targets and typed dependency order. Its canonical digest is computed by the Java model; validation rejects unsupported lock versions, duplicate/missing nodes, missing dependencies, invalid ordering and digest tampering. JSON Schema 2020-12 and JSON/YAML fixtures are present. A bounded SnakeYAML SafeConstructor-based codec now reads/writes deterministic block YAML, rejects duplicate keys, aliases, custom tags, unknown fields and oversized documents, and validates the model/digest on load. Unit tests are authored; Maven and schema-validator verification remain pending. The lock and codec do not authenticate package bytes or attestations. Remaining scope: trusted package/provenance verification integration, isolated staging, bounded execution, cancellation enforcement, failure cleanup, validation host and atomic reconciliation. No provider execution is enabled.
 - [x] **WPF-004D — Trusted package verification boundary:** the planner module now defines exact lock-derived package coordinates, a host-configured resolver contract, bounded streaming SHA-256 verification, an independently injected provenance-verifier contract whose result is bound to the exact verified digest and byte count, and immutable per-pass receipts. PR #1395 is merged. CI's Java and Core jobs passed, including the main Maven build/test path; the overall workflow also reported unrelated Andalus and Studio failures. This is not a production trust deployment: concrete repository adapters, cryptographic signature/attestation verification, operator trust roots and end-to-end wiring remain pending.
-- [ ] **WPF-004E — Isolated generation host:** security contract and threat model are documented in [Isolated Generator Execution Host](architecture/GENERATOR-ISOLATION-HOST.md). The pure-Java wayang-generator-host module has a bounded verified-package store/private snapshots, host-owned staging workspace with planned-output allowlists and quotas, sandbox launcher/session contracts, policy-bound isolation attestation, bounded versioned frame codec, host-side generation protocol state machine and bounded in-memory output transfer receiver ([protocol v1](architecture/GENERATOR-HOST-PROTOCOL-V1.md)). WPF-004E3 merged in PR #1410; WPF-004E4 implementation and focused tests are in review. Remaining host gates include strict payload codec/schema and manifest-to-plan output resolution, diagnostic stream limiter/redaction, archive extraction hardening, cancellation/termination coordinator, a production OS/container launcher, and adversarial end-to-end tests. No provider execution is enabled; staging must remain private to the trusted host and OS/container isolation remains a hard prerequisite.
+- [ ] **WPF-004E — Isolated generation host:** security contract and threat model are documented in [Isolated Generator Execution Host](../architecture/GENERATOR-ISOLATION-HOST.md). The pure-Java wayang-generator-host module has a bounded verified-package store/private snapshots, host-owned staging workspace with planned-output allowlists and quotas, sandbox launcher/session contracts, policy-bound isolation attestation, bounded versioned frame codec, host-side generation protocol state machine and bounded in-memory output transfer receiver ([protocol v1](../architecture/GENERATOR-HOST-PROTOCOL-V1.md)). WPF-004E3 merged in PR #1410; WPF-004E4 implementation and focused tests are in review. Remaining host gates include strict payload codec/schema and manifest-to-plan output resolution, diagnostic stream limiter/redaction, archive extraction hardening, cancellation/termination coordinator, a production OS/container launcher, and adversarial end-to-end tests. No provider execution is enabled; staging must remain private to the trusted host and OS/container isolation remains a hard prerequisite.
 - [ ] **WPF-004F — First backend generator:** evaluate Quarkus as the first provider; require generated source compilation and independent build verification.
 - [ ] **WPF-004G — First frontend generator:** Flutter as the first frontend provider; require independent Flutter build verification.
 - [ ] **WPF-004H — Contract/data/infrastructure/CI providers and distribution:** add compatible providers with cross-provider conformance; integrate signed repositories and offline trust policy.
@@ -230,7 +229,7 @@ See [Release Archive Deletion Policy](architecture/RELEASE-ARCHIVE-DELETION-POLI
 
 ## Standalone edition status (2026-12-19)
 
-The `standalone` profile embeds Gamelan in the release JVM ([deployment modes](architecture/DEPLOYMENT-MODES.md)). This is a status snapshot, not a new commitment.
+The `standalone` profile embeds Gamelan in the release JVM ([deployment modes](../architecture/DEPLOYMENT-MODES.md)). This is a status snapshot, not a new commitment.
 
 **Proven by the `gamelan-release-e2e` path (Quarkus 4 / Java 25):** a single process executes a BPMN user-task workflow, survives forced process termination and resumes to completion after restart; redispatch/native wait behaviour and native wait timeout failure are exercised with JDBC and file wait stores; SIGTERM drain, API-key protection (401 for `/v1/*` and `/metrics`), OpenAPI route description, Prometheus text metrics and request JSON logging are checked, including that the API key is absent from logs, metrics and the API document. Since 2026-12-30 it also covers rate limiting (a burst over `WAYANG_RATE_LIMIT_PER_MINUTE` gets `429` with a positive `Retry-After`; unauthorised requests do not use up the budget) and OTLP trace export to a fake collector (spans for requests including the 401 and 429 ones, none for `/healthz`, `/readyz` or `/metrics`, route templates instead of ids, no API key in the data, `OTEL_SERVICE_NAME` and `OTEL_EXPORTER_OTLP_HEADERS` honoured), in both wait modes ([#1659](https://github.com/andalus-ai/wayang/pull/1659), runs 52698147165 and 52698173304; the only red step of those runs is the known-failing remote release step). The restore-window answer is checked as `200`, or `409` with `Retry-After`.
 
@@ -323,7 +322,7 @@ The `standalone` profile embeds Gamelan in the release JVM ([deployment modes](a
 
 **Current increment: compatibility contract and evidence baseline.** The saved-agent tool remains one canonical `type: agent` / `config.agent` binding. Studio must distinguish runtime support from authoring completeness and must not infer support from a configured callee or catalog entry.
 
-The current evidence is intentionally asymmetric: Standalone's embedded runtime has a focused parent-to-child release test; Gamelan worker support remains unverified against a live server; the in-memory Service path has no agent tool loop; the Andalus adapter remains blocked by its execution bridge and trusted run-context integration. See [Agent-as-Tool architecture](architecture/AGENT-AS-TOOL.md) for the status vocabulary, evidence matrix and promotion gate.
+The current evidence is intentionally asymmetric: Standalone's embedded runtime has a focused parent-to-child release test; Gamelan worker support remains unverified against a live server; the in-memory Service path has no agent tool loop; the Andalus adapter remains blocked by its execution bridge and trusted run-context integration. See [Agent-as-Tool architecture](../architecture/AGENT-AS-TOOL.md) for the status vocabulary, evidence matrix and promotion gate.
 
 AB2.5 does not yet add a compatibility registry or change runtime behavior. The next implementation step is to derive Studio/Publisher diagnostics from explicit target/runtime capability metadata, block unsupported paths, and keep unverified paths from being represented as production-ready. Promotion to Supported requires target-specific generated-release execution evidence.
 
