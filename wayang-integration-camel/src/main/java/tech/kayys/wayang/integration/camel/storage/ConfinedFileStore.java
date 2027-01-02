@@ -45,7 +45,7 @@ public final class ConfinedFileStore {
         }
         try (var policy = resolver.resolve(tenantId, configuration.storagePolicyId());
              var root = policy.openRoot();
-             var directory = openDirectory(root, configuration.relativeDirectory())) {
+             var directory = openDirectory(root, configuration.relativeDirectory(), policy.fileSystem())) {
             var matcher = policy.fileSystem().getPathMatcher("glob:" + configuration.fileNamePattern());
             List<String> result = new ArrayList<>(configuration.maxMessagesPerPoll());
             for (Path entry : directory.current()) {
@@ -204,12 +204,14 @@ public final class ConfinedFileStore {
                     }
                     DirectoryStream<Path> child = current.newDirectoryStream(
                             fileSystem.getPath(segment), LinkOption.NOFOLLOW_LINKS);
-                    if (!(child instanceof SecureDirectoryStream<Path> secure)) {
+                    if (!(child instanceof SecureDirectoryStream<?> secure)) {
                         child.close();
                         throw new IOException("Filesystem provider lost secure directory handle support");
                     }
-                    opened.add(secure);
-                    current = secure;
+                    @SuppressWarnings("unchecked")
+                    SecureDirectoryStream<Path> typed = (SecureDirectoryStream<Path>) secure;
+                    opened.add(typed);
+                    current = typed;
                 }
             }
             return new DirectoryChain(root, opened);
