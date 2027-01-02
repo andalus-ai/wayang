@@ -64,7 +64,7 @@ final class ReleaseArtifactContributionRegistry {
         if (additions == null) throw new IllegalStateException("Release artifact provider returned null " + kind + " contributions");
         additions.forEach((key, value) -> {
             if (key == null || !key.matches(kind.equals("component")
-                    ? "[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*"
+                    ? "[a-z][a-z0-9-]*(?:[.][a-z0-9][a-z0-9-]*)*"
                     : "[a-z][a-z0-9-]{0,127}") || value == null) {
                 throw new IllegalStateException("Invalid " + kind + " contribution key: " + key);
             }
