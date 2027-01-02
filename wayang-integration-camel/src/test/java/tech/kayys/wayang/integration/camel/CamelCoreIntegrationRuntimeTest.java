@@ -717,6 +717,11 @@ class CamelCoreIntegrationRuntimeTest {
             ProducerTemplate producer = runtime.camelContext().createProducerTemplate();
             try {
                 producer.sendBodyAndHeader(sourceUri, "exported", "CamelFileName", "result.txt");
+                Exchange duplicate = producer.send(sourceUri, exchange -> {
+                    exchange.getMessage().setBody("must-not-overwrite");
+                    exchange.getMessage().setHeader("CamelFileName", "result.txt");
+                });
+                assertTrue(duplicate.isFailed());
             } finally {
                 producer.stop();
             }
