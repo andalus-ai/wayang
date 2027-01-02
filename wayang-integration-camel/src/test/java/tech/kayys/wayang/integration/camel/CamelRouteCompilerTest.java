@@ -370,6 +370,20 @@ class CamelRouteCompilerTest {
         var credentialRegistry = CamelExtensionRegistry.withProviders(List.of(credentialProvider));
         assertThrows(IllegalArgumentException.class,
                 () -> credentialRegistry.endpointUri(endpoint, EndpointRole.CONSUMER, context));
+
+        CamelEndpointAdapterProvider queryCredentialProvider = new CamelEndpointAdapterProvider() {
+            @Override public String providerId() { return "test.seda.query-credentials"; }
+            @Override public String version() { return "1.0.0"; }
+            @Override public String componentId() { return "seda"; }
+            @Override public Set<EndpointRole> supportedRoles() { return Set.of(EndpointRole.CONSUMER); }
+            @Override public String createEndpointUri(EndpointDefinition ignored, EndpointRole role,
+                    EndpointAddressContext ignoredContext) {
+                return "seda:input?%70assword=secret";
+            }
+        };
+        var queryCredentialRegistry = CamelExtensionRegistry.withProviders(List.of(queryCredentialProvider));
+        assertThrows(IllegalArgumentException.class,
+                () -> queryCredentialRegistry.endpointUri(endpoint, EndpointRole.CONSUMER, context));
     }
 
     private static ErrorPolicy defaultPolicy() {
