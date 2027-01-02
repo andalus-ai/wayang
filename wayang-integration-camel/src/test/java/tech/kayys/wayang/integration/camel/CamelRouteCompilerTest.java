@@ -295,8 +295,17 @@ class CamelRouteCompilerTest {
                 return "seda:" + endpoint.properties().get("queue");
             }
         };
-        var registry = new CamelExtensionRegistry(
-                List.of(new CamelExtensionRegistry.BuiltInExtensionForTesting()), List.of(provider));
+        CamelRuntimeExtension builtIns = new CamelRuntimeExtension() {
+            @Override public String extensionId() { return "wayang.camel.built-in"; }
+            @Override public String version() { return "1"; }
+            @Override public Set<String> endpointComponents() { return Set.of("direct", "file"); }
+            @Override public Set<String> eipPatterns() {
+                return Set.of("wayang.send", "wayang.content-based-router", "wayang.transform",
+                        "wayang.json-transform", "wayang.filter", "wayang.multicast",
+                        "wayang.recipient-list", "wayang.routing-slip", "wayang.dynamic-router");
+            }
+        };
+        var registry = new CamelExtensionRegistry(List.of(builtIns), List.of(provider));
         var definition = new IntegrationDefinition(5, "custom-seda", "1",
                 List.of(
                         new EndpointDefinition("in", "seda", EndpointRole.CONSUMER,
