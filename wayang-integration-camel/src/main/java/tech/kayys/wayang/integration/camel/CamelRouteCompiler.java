@@ -1,6 +1,6 @@
 package tech.kayys.wayang.integration.camel;
 
-import tech.kayys.wayang.integration.ir.ComponentCatalog;
+import com.fasterxml.jackson.databind.ObjectMapper;\nimport tech.kayys.wayang.integration.ir.ComponentCatalog;
 import tech.kayys.wayang.integration.ir.ConditionExpression;
 import tech.kayys.wayang.integration.ir.ConditionExpressionKind;
 import tech.kayys.wayang.integration.ir.EndpointDefinition;
@@ -34,7 +34,7 @@ final class CamelRouteCompiler {
     static final String SEND_PATTERN = "wayang.send";
     static final String CBR_PATTERN = "wayang.content-based-router";
     static final String TRANSFORM_PATTERN = "wayang.transform";
-    static final String FILTER_PATTERN = "wayang.filter";
+    static final String FILTER_PATTERN = "wayang.filter";\n    static final String JSON_TRANSFORM_PATTERN = "wayang.json-transform";\n    private static final ObjectMapper JSON_VALIDATOR = new ObjectMapper();
     static final int MAX_RETRY_ATTEMPTS = 10;
 
     private final IntegrationDefinitionValidator validator;
@@ -49,7 +49,7 @@ final class CamelRouteCompiler {
             @Override
             public boolean supportsPattern(String patternId) {
                 return SEND_PATTERN.equals(patternId) || CBR_PATTERN.equals(patternId)
-                        || TRANSFORM_PATTERN.equals(patternId) || FILTER_PATTERN.equals(patternId);
+                        || TRANSFORM_PATTERN.equals(patternId) || FILTER_PATTERN.equals(patternId)\n                        || JSON_TRANSFORM_PATTERN.equals(patternId);
             }
         };
         this.validator = new IntegrationDefinitionValidator(catalog);
@@ -234,7 +234,7 @@ final class CamelRouteCompiler {
                     }
                     actions.add(compileTransform(node));
                 }
-                case FILTER_PATTERN -> {
+                case JSON_TRANSFORM_PATTERN -> {\n                    if (node.targetEndpointId() != null) {\n                        throw new IllegalArgumentException("wayang.json-transform cannot declare a target endpoint");\n                    }\n                    actions.add(compileJsonTransform(node));\n                }\n                case FILTER_PATTERN -> {
                     if (node.targetEndpointId() != null) {
                         throw new IllegalArgumentException("wayang.filter cannot declare a target endpoint");
                     }
@@ -356,6 +356,60 @@ final class CamelRouteCompiler {
             throw new IllegalArgumentException("wayang.filter requires a known HEADER_EQUALS expression");
         }
         return CompiledAction.filter(expression.headerName(), expression.expectedValue());
+    }
+
+    private CompiledAction compileJsonTransform(RouteNode node) {
+        String operation = node.properties().get("operation");
+        if (operation == null) throw new IllegalArgumentException("wayang.json-transform requires operation");
+        String path = node.properties().get("path");
+        Set<String> allowed;
+        String from = null;
+        String to = null;
+        switch (operation) {
+            case "set" -> {
+                allowed = Set.of("operation", "path", "value");
+                validateJsonPath(path);
+                String json = node.properties().get("value");
+                if (json == null || json.length() > 16_384) {
+                    throw new IllegalArgumentException("JSON set value must be present and at most 16384 characters");
+                }
+                try {
+                    if (JSON_VALIDATOR.readTree(json) == null) throw new IllegalArgumentException("JSON set value cannot be empty");
+                } catch (java.io.IOException invalidJson) {
+                    throw new IllegalArgumentException("JSON set value must be one valid JSON value", invalidJson);
+                }
+                to = json;
+            }
+            case "remove" -> {
+                allowed = Set.of("operation", "path");
+                validateJsonPath(path);
+            }
+            case "rename" -> {
+                allowed = Set.of("operation", "path", "to");
+                validateJsonPath(path);
+                to = node.properties().get("to");
+                validateJsonPath(to);
+                if (path.equals(to)) throw new IllegalArgumentException("JSON rename source and destination must differ");
+            }
+            default -> throw new IllegalArgumentException("Unsupported JSON transform operation: " + operation);
+        }
+        if (!allowed.equals(node.properties().keySet())) {
+            throw new IllegalArgumentException("Unexpected wayang.json-transform properties for operation " + operation);
+        }
+        return CompiledAction.jsonTransform(operation, path, null, to);
+    }
+
+    private static void validateJsonPath(String path) {
+        if (path == null || path.length() > 1024) {
+            throw new IllegalArgumentException("JSON path must be present and at most 1024 characters");
+        }
+        String[] segments = path.split("\\.", -1);
+        if (segments.length > 16) throw new IllegalArgumentException("JSON path cannot exceed 16 object levels");
+        for (String segment : segments) {
+            if (!segment.matches("[A-Za-z_][A-Za-z0-9_-]{0,63}")) {
+                throw new IllegalArgumentException("JSON paths support simple object-property names only");
+            }
+        }
     }
 
     private static final long MAX_RETRY_DELAY_MILLIS = 60_000L;
