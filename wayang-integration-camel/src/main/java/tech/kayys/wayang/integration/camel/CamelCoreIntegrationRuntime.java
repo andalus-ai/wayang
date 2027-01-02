@@ -277,6 +277,9 @@ public final class CamelCoreIntegrationRuntime implements IntegrationRuntime {
                                 aggregate.aggregationRepository(repository);
                                 aggregate.optimisticLocking();
                                 aggregate.optimisticLockingSyncRetry();
+                                aggregate.optimisticLockRetryPolicy(
+                                        new org.apache.camel.processor.aggregate.OptimisticLockRetryPolicy()
+                                                .maximumRetries(16).retryDelay(10).maximumRetryDelay(250));
                                 if (options.completionSize() > 0) aggregate.completionSize(options.completionSize());
                                 if (options.completionTimeoutMillis() > 0) {
                                     aggregate.completionTimeout(options.completionTimeoutMillis());
