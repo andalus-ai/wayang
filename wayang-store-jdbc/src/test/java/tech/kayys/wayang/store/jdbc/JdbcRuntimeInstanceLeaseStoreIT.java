@@ -22,15 +22,15 @@ class JdbcRuntimeInstanceLeaseStoreIT {
         var renewed = store.renew(first, T0.plusSeconds(20), T0.plusSeconds(50)).orElseThrow();
         assertTrue(store.renew(first, T0.plusSeconds(21), T0.plusSeconds(51)).isPresent(),
                 "renewal keeps the same owner and fencing token until a takeover occurs");
-        assertTrue(store.findExpired(T0.plusSeconds(49)).isEmpty());
-        assertEquals(1, store.findExpired(T0.plusSeconds(50)).size());
+        assertTrue(store.findExpired(T0.plusSeconds(50)).isEmpty());
+        assertEquals(1, store.findExpired(T0.plusSeconds(51)).size());
 
-        var second = store.acquire(runtime, "process-b", T0.plusSeconds(50), T0.plusSeconds(80)).orElseThrow();
+        var second = store.acquire(runtime, "process-b", T0.plusSeconds(51), T0.plusSeconds(81)).orElseThrow();
         assertEquals(renewed.fencingToken() + 1, second.fencingToken());
-        assertFalse(store.release(renewed, T0.plusSeconds(51)),
+        assertFalse(store.release(renewed, T0.plusSeconds(52)),
                 "a stale owner must not release a successor's lease");
-        assertTrue(store.release(second, T0.plusSeconds(52)));
-        var third = store.acquire(runtime, "process-c", T0.plusSeconds(53), T0.plusSeconds(83)).orElseThrow();
+        assertTrue(store.release(second, T0.plusSeconds(53)));
+        var third = store.acquire(runtime, "process-c", T0.plusSeconds(54), T0.plusSeconds(84)).orElseThrow();
         assertEquals(second.fencingToken() + 1, third.fencingToken(),
                 "release must not reset the monotonic fencing sequence");
     }
