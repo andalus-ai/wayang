@@ -1940,6 +1940,17 @@ This increment is an SPI foundation, not a claim of completed Agent Builder inte
 [Agent Builder and connector interoperability](architecture/integration/AGENT-TOOL-INTEROPERABILITY.md).
 
 
+### Tenant-scoped Integration deployment status read — 2027-01-02
+
+**Status: authenticated read-only REST projection and focused authorization/tenant-isolation tests authored; Maven/CI verification pending.**
+
+- Added the dedicated `INTEGRATION_READ` permission and granted it to VIEWER, OPERATOR, DESIGNER and ADMIN roles; explicit JWT/Numu grants continue to use the stable permission enum name.
+- Added `GET /api/v1/integrations/deployments/{deploymentId}`. The endpoint resolves the authenticated principal, checks `INTEGRATION_READ` before store access, and performs only a tenant-scoped deployment lookup.
+- The response is a narrow status projection: deployment ID, integration identity/version, schema version, lifecycle state, revision and timestamps. It excludes canonical definition JSON, tenant ID, content digest, runtime provider/instance IDs, runtime deployment IDs and failure details.
+- The endpoint does not initialize or inspect a runtime and does not mutate/reconcile lifecycle state. Foreign-tenant IDs are indistinguishable from missing IDs.
+- Tests cover viewer access, cross-tenant not-found behavior, authorization before store access, invalid IDs and no runtime initialization.
+- This does not add list, reconcile, undeploy, invocation or runtime-control endpoints. Reconciliation remains a separate explicit gate.
+- Maven and CI verification remain pending; no passing test/build is claimed.
 ## Linux FFM native runtime qualification — 2027-01-02
 
 **Status: implementation added; dual-architecture runtime execution pending CI.**
