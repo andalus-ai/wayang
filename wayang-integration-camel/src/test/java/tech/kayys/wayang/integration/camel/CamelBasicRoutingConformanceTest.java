@@ -32,8 +32,6 @@ class CamelBasicRoutingConformanceTest {
 
             String source = CamelRouteCompiler.endpointUri(
                     "tenant-a", "basic-routing", receipt.deploymentId(), "in");
-            String stage = CamelRouteCompiler.endpointUri(
-                    "tenant-a", "basic-routing", receipt.deploymentId(), "stage-in");
             String target = CamelRouteCompiler.endpointUri(
                     "tenant-a", "basic-routing", receipt.deploymentId(), "out");
 
