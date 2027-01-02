@@ -91,6 +91,10 @@ final class CamelRouteCompiler {
         return extensionRegistry;
     }
 
+    CamelEipPatternCompilerRegistry patternCompilerRegistry() {
+        return patternCompilerRegistry;
+    }
+
     List<CompiledRoute> compile(IntegrationDefinition definition, String tenantId, String deploymentId) {
         Objects.requireNonNull(definition, "definition");
         if (definition.schemaVersion() < 1 || definition.schemaVersion() > 6) {
