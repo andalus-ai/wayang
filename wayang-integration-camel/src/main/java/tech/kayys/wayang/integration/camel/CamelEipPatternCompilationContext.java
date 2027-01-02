@@ -23,6 +23,7 @@ public record CamelEipPatternCompilationContext(
         Map<String, EndpointDefinition> endpoints,
         List<ConditionExpression> conditionExpressions,
         String tenantId,
+        String integrationId,
         String deploymentId,
         String routeId,
         String sourceUri,
@@ -34,6 +35,7 @@ public record CamelEipPatternCompilationContext(
         endpoints = Map.copyOf(Objects.requireNonNull(endpoints, "endpoints"));
         conditionExpressions = List.copyOf(Objects.requireNonNull(conditionExpressions, "conditionExpressions"));
         tenantId = required(tenantId, "tenantId");
+        integrationId = required(integrationId, "integrationId");
         deploymentId = required(deploymentId, "deploymentId");
         routeId = required(routeId, "routeId");
         sourceUri = required(sourceUri, "sourceUri");
