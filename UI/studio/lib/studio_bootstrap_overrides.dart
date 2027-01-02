@@ -1,5 +1,4 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:wy_bpmn_plugin/provider/bpmn_panels_host.dart' as bpmn_host;
 import 'package:wy_mapper/mapper/mapping_field.dart';
 import 'package:wy_schema/wy_schema.dart' show DefinitionKind;
