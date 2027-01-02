@@ -4,7 +4,7 @@ import java.time.Instant;
 import java.util.Map;
 import java.util.Objects;
 
-/** Immutable invocation envelope shared by native and engine-backed connector adapters. */
+/** Immutable engine-neutral invocation envelope with no transport-specific header semantics. */
 public record ConnectorInvocation(
         String invocationId,
         String tenantId,
@@ -12,7 +12,7 @@ public record ConnectorInvocation(
         String correlationId,
         String idempotencyKey,
         Instant deadline,
-        Map<String, String> headers,
+        Map<String, String> metadata,
         byte[] payload) {
     public ConnectorInvocation {
         invocationId = required(invocationId, "invocationId");
@@ -23,13 +23,13 @@ public record ConnectorInvocation(
             throw new IllegalArgumentException("idempotencyKey must be null or non-blank");
         }
         Objects.requireNonNull(deadline, "deadline");
-        Objects.requireNonNull(headers, "headers");
-        headers.forEach((key, value) -> {
+        Objects.requireNonNull(metadata, "metadata");
+        metadata.forEach((key, value) -> {
             if (key == null || key.isBlank() || value == null) {
-                throw new IllegalArgumentException("headers must have non-blank keys and non-null values");
+                throw new IllegalArgumentException("metadata must have non-blank keys and non-null values");
             }
         });
-        headers = Map.copyOf(headers);
+        metadata = Map.copyOf(metadata);
         payload = Objects.requireNonNull(payload, "payload").clone();
     }
     @Override public byte[] payload() { return payload.clone(); }
