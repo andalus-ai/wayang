@@ -27,7 +27,7 @@ import java.util.Objects;
 import java.util.Set;
 
 /**
- * Compiles the intentionally small, reviewed direct-endpoint Integration IR subset supported by this adapter.
+ * Compiles the reviewed direct and policy-governed file endpoint Integration IR subset.
  * It never accepts Camel endpoint URIs or Camel DSL from an Integration Definition.
  */
 final class CamelRouteCompiler {
@@ -73,7 +73,7 @@ final class CamelRouteCompiler {
         for (EndpointDefinition endpoint : definition.endpoints()) {
             endpoints.put(endpoint.endpointId(), endpoint);
             if (!endpoint.properties().isEmpty() || !endpoint.secretReferences().isEmpty()) {
-                throw new IllegalArgumentException("The initial direct endpoint adapter accepts no endpoint options or secrets");
+                throw new IllegalArgumentException("The initial Camel endpoint adapter accepts no generic endpoint options or secrets");
             }
         }
 
@@ -103,7 +103,7 @@ final class CamelRouteCompiler {
             String sourceEndpointId = route.sourceEndpointId();
             if (!claimedSourceEndpoints.add(sourceEndpointId)) {
                 throw new IllegalArgumentException(
-                        "Multiple routes cannot consume the same direct endpoint in this adapter slice: "
+                        "Multiple routes cannot consume the same source endpoint in this adapter slice: "
                                 + sourceEndpointId);
             }
 
