@@ -1798,7 +1798,11 @@ Status: probe harness added; first CI attempt was blocked by a missing reactor a
 - [ ] Prove deployment-specific root provenance and adversarial path/race behavior on supported filesystems and operating systems.
 - [ ] Define archive/move-after-read policy, acknowledgement and recovery semantics; the current primitive explicitly rejects moveAfterRead.
 - [ ] Add trusted database policy/data-source and statement-catalog resolution; implement parameterized SELECT/EXECUTE with transaction, timeout, cancellation, row-limit and connection-pool lifecycle contracts.
-- [ ] Add Camel File/SQL component execution and Mock/temporary-directory plus database-backed contract tests before advertising either capability.
+- [x] Add a governed Camel file consumer (timer-backed polling) and producer (Direct-backed write) path using the secure storage policy resolver; keep file capabilities absent unless a resolver is injected.
+- [x] Add Camel compiler and temporary-directory runtime tests for file consumer delivery, process-local duplicate suppression, producer writes and no-overwrite behavior.
+- [ ] Define durable file acknowledgement/idempotency, archive/move-after-read, restart recovery and transactional fan-out semantics before claiming reliable delivery.
+- [ ] Add a streaming consumer body path above the initial 16 MiB memory-backed ceiling and configurable poll cadence.
+- [ ] Add database-backed SQL component execution and contract tests after trusted database policy/statement registry exists.
 - [ ] Add restart, duplicate-delivery, idempotency, partial-file, poison-record and shutdown/recovery tests; define acknowledgement and transaction boundaries.
 - [ ] Run IR, Camel and full reactor Maven/CI verification. No test/build pass is claimed by this roadmap entry.
 
