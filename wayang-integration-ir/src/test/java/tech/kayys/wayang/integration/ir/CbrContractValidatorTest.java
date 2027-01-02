@@ -71,7 +71,6 @@ class CbrContractValidatorTest {
                 issue -> issue.code().equals("WIR_CBR_BRANCH_SET")));
     }
 
-
     @Test
     void rejectsMultipleBranchesTargetingTheSameSendNode() {
         IntegrationDefinition valid = definition(true, "is-priority");
