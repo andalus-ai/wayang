@@ -15,6 +15,19 @@ The first-run lifecycle and ownership contract is defined in [Studio First-Run a
 - [ ] Add Docker Compose and existing-environment profiles, platform end-to-end tests, recovery and secret-redaction verification.
 
 
+## Studio shell modularization and provisioning model correction — 2027-01-02
+
+**Status: shell extraction and focused navigation tests merged; Flutter analysis/test verification is not claimed.**
+
+- [x] Extract deterministic fixed/plugin navigation assembly from `AppShell` into `studio_navigation.dart`, preserving plugin-owned builders and metadata.
+- [x] Extract responsive top-bar presentation into `studio_top_bar.dart`; keep `app_shell.dart` focused on shell composition and host-state wiring.
+- [x] Add [Studio architecture](../../UI/studio/ARCHITECTURE.md) documenting host/capability/shared-foundation ownership, dependency direction, canonical skeleton, code placement and incremental refactoring rules.
+- [x] Add focused navigation tests for fixed platform sections, unique keys and plugin contribution preservation (PR #1817).
+- [x] Correct `ProvisioningPlan` construction to make an immutable defensive copy through one field initialization (PR #1814).
+- [ ] Run Flutter analysis and tests, including the new navigation tests, and resolve any CI failures before treating the shell refactor as verified.
+
+**Preservation boundary:** the 356-line reduction in `app_shell.dart` is an extraction into new files, not discarded functionality. Existing package boundaries, page-host retention, responsive policies, mode filtering, provider contracts and authorization boundaries remain in place. No Studio package or existing source file was removed or renamed by PR #1817.
+
 ## Wayang Error Management (WEM) — planned platform capability
 
 **Status: architecture agreed; implementation and adoption are not yet verified by this roadmap entry.** This section establishes the intended contract and delivery order. It does not assert that the current API already emits the proposed response shape. The existing API documentation describes `ApiException` responses as `{code,message,details}`; preserve that behavior until a compatibility-reviewed migration is implemented.
