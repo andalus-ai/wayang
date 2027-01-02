@@ -7,66 +7,59 @@ It must not depend on Apache Camel, a connector transport SDK, or a specific age
 framework. The same logical connector operation may be exposed to Agent Builder, EIP, BPMN,
 or a custom workflow through separate adapters over the same operation contract.
 
-## Contract boundary
+## Runtime bridge
 
-The integration SPI provides:
+The integration SPI defines descriptors, trusted invocation context, authorization output,
+provider and registry contracts. The REST host supplies the connector bridge:
 
-- `AgentToolDescriptor`: stable tool identity, version, display text, JSON input/output
-  schemas, mutation/idempotency declarations, approval metadata and optional connector operation
-  provenance.
-- `AgentToolInvocation`: trusted tenant/project/agent/run/actor context, approval receipt,
-  correlation ID, deadline and opaque input bytes.
-- `AgentToolResult`: opaque output bytes and metadata; the consuming agent adapter owns
-  serialization and model-facing formatting.
-- `AgentToolProvider`: trusted provider contract for native tools or connector-backed tools.
-- `AgentToolInvocationAuthorizer`: mandatory runtime authorization hook.
-- `AgentToolRegistry`: deterministic catalog, duplicate rejection, deadline gate and
-  authorization-before-provider invocation.
+- `RestAgentToolSpiAuthorizer` maps the SPI invocation to the existing
+  `AgentToolInvocationAuthorizer.Request`, including tenant/project/agent/tool/actor/run,
+  exact operation version, project connection reference, arguments and approval receipt.
+- The existing `RestAgentToolInvocationAuthorizer` remains the policy authority. It re-resolves
+  the live project connection, checks provider/scopes/actor policy, and verifies/consumes
+  one-time approval evidence. Its returned connection ID/provider are passed as safe metadata.
+- `ConnectorBackedAgentToolProvider` exposes installed connector operations as Agent Builder
+  tools and invokes `IntegrationConnectorRegistry` directly. It does not require Camel.
+- `AgentToolConnectorConfigurationFactory` converts the already authorized connection metadata
+  into non-secret connector properties and opaque secret references. It must never read
+  credentials from model arguments.
+- `AgentToolSchemaValidator` is mandatory and host-supplied. It validates JSON Schema before
+  provider execution and validates connector results before exposing them to the agent.
+- `AgentToolInvocationFactory` converts the immutable `AgentToolBinding` and trusted run context
+  into the SPI invocation. The model can supply only arguments, never the connection reference.
 
-The SPI intentionally has no dependency on `wayang-agent`. This prevents a dependency cycle:
-agent definitions and Andalus adapters can depend on the integration SPI, while connectors
-remain independently usable outside Agent Builder.
+The connector type-to-ID mapping is explicit and one-to-one. This matters because Studio's existing
+connector type names and extension IDs are separate namespaces.
 
-## Agent Builder binding
+## Invocation lifecycle
 
-The existing agent definition model stores tool references and optional
-`config.binding` metadata (operation ID/version and connection reference). An adapter module
-must map those references to registered `AgentToolDescriptor` values and bind the selected
-tenant/project connection at runtime. The model-facing tool name is not a provider class name
-or connector implementation name.
+1. The trusted agent runtime builds `AgentToolInvocation` from its authenticated run context and
+   immutable `AgentToolBinding`.
+2. The registry resolves the tool descriptor and calls its mandatory authorizer.
+3. The REST authorizer adapter validates the input schema, maps the invocation to the existing
+   Wayang authorizer, and returns opaque authorized connection metadata.
+4. The provider asks the host configuration factory for a tenant-bound connector configuration,
+   verifies connector and tenant identity, creates a connector instance, invokes the exact operation,
+   validates output and closes the instance.
+5. The agent adapter converts the opaque result to the agent runtime's tool result format.
 
-A connector-backed tool descriptor carries both connector ID and operation ID. A native tool
-omits both. Provider IDs, Maven coordinates, Java class names, credentials and secret values
-must never be accepted from an agent definition.
+The registry passes authorization output to the provider; this avoids a second authorization call
+that could consume one-time approval receipts twice.
 
 ## Security and execution
 
-The authorizer is mandatory: there is no permissive default registry constructor. Each invocation
-must re-check tenant and project ownership, actor permissions, operation allowlists and any
-required approval receipt. Publication-time validation is not a runtime grant.
+No secret values enter the integration SPI. Every invocation re-checks tenant/project ownership,
+actor permissions, operation allowlists and any required approval receipt. Approval is represented
+by a trusted boolean plus opaque receipt on the invocation; the REST authorizer verifies the
+receipt against the exact run, actor, tool, operation and arguments.
 
-The registry rejects expired calls and invokes the authorizer before calling the provider.
-Providers must still enforce the supplied deadline in their downstream client, propagate
-cancellation where supported, bound resource use and return sanitized errors. Approval metadata
-is descriptive; the trusted authorizer is the authority that verifies approval receipts.
-
-Opaque bytes keep the SPI independent of JSON libraries. Adapters validate the JSON Schema and
-encode/decode payloads using the runtime's selected codec. Schema validation must happen before
-provider invocation and after provider completion in the adapter/conformance layer.
-
-## Execution-engine interoperability
-
-A connector provider may be native, HTTP/JDBC/vendor-SDK based, or Camel-backed. Agent Builder
-calls its tool provider adapter directly; it does not start a Camel route unless the selected
-provider explicitly implements that strategy. EIP compilation can independently adapt the same
-connector operation to Camel. The connector remains one logical capability with separate
-consumers.
+The connector configuration factory is deliberately host-owned because OAuth token resolution and
+secret storage are application concerns. Provider instances are closed after each invocation.
+Connector providers must enforce deadlines and cancellation in their downstream clients.
 
 ## Remaining integration work
 
-This SPI milestone does not yet implement the runtime adapter from existing
-`AgentToolBinding` / `AgentToolInvocationAuthorizer.Request` to this registry, the connection
-resolver, JSON Schema validation, or Studio catalog APIs. Those belong in a follow-up adapter
-and API integration milestone. Do not mark end-to-end Agent Builder interoperability complete
-until tests cover native tools and connector-backed tools through the real Andalus agent runtime,
-including approval, tenant isolation, deadlines and publication dependency closure.
+Production composition must bind a real standards-compliant schema validator, the connector-type
+mapping, and a secret-aware `AgentToolConnectorConfigurationFactory`. The Andalus agent-runtime
+tool callback still needs to call `AgentToolInvocationFactory` and `AgentToolRegistry` using the
+trusted run context. Studio catalog endpoints and publisher dependency-closure tests remain open.

@@ -32,6 +32,11 @@ import java.util.ArrayList;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.CompletionException;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -114,6 +119,68 @@ class CamelCoreIntegrationRuntimeTest {
             runtime.undeploy(receipt.deploymentId()).toCompletableFuture().join();
             assertEquals(DeploymentStatus.STOPPED, runtime.status(receipt.deploymentId()).orElseThrow());
             runtime.undeploy(receipt.deploymentId()).toCompletableFuture().join();
+        }
+    }
+
+    @Test
+    void undeployWaitsForAnInFlightDirectExchangeToDrain() throws Exception {
+        try (CamelCoreIntegrationRuntime runtime =
+                     new CamelCoreIntegrationRuntime(RuntimeConfiguration.empty())) {
+            var receipt = runtime.deploy(artifact(definition())).toCompletableFuture().join();
+            String sourceUri = CamelRouteCompiler.endpointUri(
+                    "tenant-a", "orders", receipt.deploymentId(), "in");
+            String targetUri = CamelRouteCompiler.endpointUri(
+                    "tenant-a", "orders", receipt.deploymentId(), "out");
+            CountDownLatch exchangeEntered = new CountDownLatch(1);
+            CountDownLatch releaseExchange = new CountDownLatch(1);
+            ExecutorService executor = Executors.newFixedThreadPool(2);
+            ProducerTemplate producer = runtime.camelContext().createProducerTemplate();
+            try {
+                runtime.camelContext().addRoutes(new RouteBuilder() {
+                    @Override
+                    public void configure() {
+                        from(targetUri).routeId("test-drain-target-" + receipt.deploymentId())
+                                .process(exchange -> {
+                                    exchangeEntered.countDown();
+                                    if (!releaseExchange.await(5, TimeUnit.SECONDS)) {
+                                        throw new IllegalStateException("test exchange release timed out");
+                                    }
+                                });
+                    }
+                });
+
+                Future<?> dispatch = executor.submit(() -> producer.sendBody(sourceUri, "payload"));
+                assertTrue(exchangeEntered.await(5, TimeUnit.SECONDS),
+                        "exchange must enter the downstream processor");
+
+                CountDownLatch undeployStarted = new CountDownLatch(1);
+                Future<?> undeploy = executor.submit(() -> {
+                    undeployStarted.countDown();
+                    runtime.undeploy(receipt.deploymentId()).toCompletableFuture().join();
+                });
+                assertTrue(undeployStarted.await(5, TimeUnit.SECONDS));
+                long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+                while (runtime.status(receipt.deploymentId()).orElseThrow() != DeploymentStatus.STOPPING
+                        && !undeploy.isDone() && System.nanoTime() < deadline) {
+                    Thread.onSpinWait();
+                }
+                assertEquals(DeploymentStatus.STOPPING,
+                        runtime.status(receipt.deploymentId()).orElseThrow());
+                assertTrue(!undeploy.isDone(),
+                        "undeploy must not report completion while the exchange is still in flight");
+
+                releaseExchange.countDown();
+                dispatch.get(5, TimeUnit.SECONDS);
+                undeploy.get(5, TimeUnit.SECONDS);
+                assertEquals(DeploymentStatus.STOPPED,
+                        runtime.status(receipt.deploymentId()).orElseThrow());
+            } finally {
+                releaseExchange.countDown();
+                producer.stop();
+                executor.shutdownNow();
+                assertTrue(executor.awaitTermination(5, TimeUnit.SECONDS),
+                        "test executor must terminate");
+            }
         }
     }
 
@@ -327,6 +394,83 @@ class CamelCoreIntegrationRuntimeTest {
                 producer.sendBodyAndHeaders(sourceUri, "priority-message", Map.of("x-order-tier", "priority"));
                 producer.sendBodyAndHeaders(sourceUri, "fallback-message", Map.of("X-ORDER-TIER", "standard"));
                 priority.assertIsSatisfied();
+                fallback.assertIsSatisfied();
+            } finally {
+                producer.stop();
+            }
+        }
+    }
+
+    @Test
+    void routesJsonBodyFieldsWithTypedEqualityAndExplicitDefault() throws Exception {
+        try (CamelCoreIntegrationRuntime runtime =
+                     new CamelCoreIntegrationRuntime(RuntimeConfiguration.empty())) {
+            var receipt = runtime.deploy(artifact(jsonBodyCbrDefinition())).toCompletableFuture().join();
+            String sourceUri = CamelRouteCompiler.endpointUri("tenant-a", "orders-json",
+                    receipt.deploymentId(), "in");
+            String priorityUri = CamelRouteCompiler.endpointUri("tenant-a", "orders-json",
+                    receipt.deploymentId(), "priority-out");
+            String fallbackUri = CamelRouteCompiler.endpointUri("tenant-a", "orders-json",
+                    receipt.deploymentId(), "fallback-out");
+            runtime.camelContext().addRoutes(new RouteBuilder() {
+                @Override
+                public void configure() {
+                    from(priorityUri).routeId("json-cbr-priority-" + receipt.deploymentId())
+                            .to("mock:json-cbr-priority");
+                    from(fallbackUri).routeId("json-cbr-fallback-" + receipt.deploymentId())
+                            .to("mock:json-cbr-fallback");
+                }
+            });
+
+            MockEndpoint priority = runtime.camelContext().getEndpoint(
+                    "mock:json-cbr-priority", MockEndpoint.class);
+            MockEndpoint fallback = runtime.camelContext().getEndpoint(
+                    "mock:json-cbr-fallback", MockEndpoint.class);
+            priority.expectedBodiesReceived("{\"order\":{\"priority\":\"high\"}}");
+            fallback.expectedBodiesReceived(
+                    "{\"order\":{\"priority\":\"low\"}}",
+                    "{\"order\":{\"priority\":7}}",
+                    "{\"order\":{}}");
+
+            ProducerTemplate producer = runtime.camelContext().createProducerTemplate();
+            try {
+                producer.sendBody(sourceUri, "{\"order\":{\"priority\":\"high\"}}");
+                producer.sendBody(sourceUri, "{\"order\":{\"priority\":\"low\"}}");
+                producer.sendBody(sourceUri, "{\"order\":{\"priority\":7}}");
+                producer.sendBody(sourceUri, "{\"order\":{}}");
+                priority.assertIsSatisfied();
+                fallback.assertIsSatisfied();
+            } finally {
+                producer.stop();
+            }
+        }
+    }
+
+    @Test
+    void malformedJsonBodyFailsTheExchangeInsteadOfSelectingDefault() throws Exception {
+        try (CamelCoreIntegrationRuntime runtime =
+                     new CamelCoreIntegrationRuntime(RuntimeConfiguration.empty())) {
+            var receipt = runtime.deploy(artifact(jsonBodyCbrDefinition())).toCompletableFuture().join();
+            String sourceUri = CamelRouteCompiler.endpointUri("tenant-a", "orders-json",
+                    receipt.deploymentId(), "in");
+            String fallbackUri = CamelRouteCompiler.endpointUri("tenant-a", "orders-json",
+                    receipt.deploymentId(), "fallback-out");
+            runtime.camelContext().addRoutes(new RouteBuilder() {
+                @Override
+                public void configure() {
+                    from(fallbackUri).routeId("json-cbr-fallback-" + receipt.deploymentId())
+                            .to("mock:json-cbr-invalid-fallback");
+                }
+            });
+
+            MockEndpoint fallback = runtime.camelContext().getEndpoint(
+                    "mock:json-cbr-invalid-fallback", MockEndpoint.class);
+            fallback.expectedMessageCount(0);
+            ProducerTemplate producer = runtime.camelContext().createProducerTemplate();
+            try {
+                Exchange failed = producer.send(sourceUri, exchange ->
+                        exchange.getMessage().setBody("{not-json}"));
+                assertTrue(failed.isFailed());
                 fallback.assertIsSatisfied();
             } finally {
                 producer.stop();
@@ -792,6 +936,27 @@ class CamelCoreIntegrationRuntimeTest {
                 List.of(new RouteDefinition("file-export-route", "in", "send",
                         List.of(new RouteNode("send", "wayang.send", Map.of(), "files")),
                         List.of(), defaultPolicy())));
+    }
+
+    private static IntegrationDefinition jsonBodyCbrDefinition() {
+        ConditionExpression condition = new ConditionExpression(
+                "priority-json", ConditionExpressionKind.BODY_JSON_PATH_EQUALS,
+                null, "$.order.priority", Character.toString('"') + "high" + '"');
+        return new IntegrationDefinition(6, "orders-json", "6.0.0",
+                List.of(
+                        new EndpointDefinition("in", "direct", EndpointRole.CONSUMER, Map.of(), Map.of()),
+                        new EndpointDefinition("priority-out", "direct", EndpointRole.PRODUCER, Map.of(), Map.of()),
+                        new EndpointDefinition("fallback-out", "direct", EndpointRole.PRODUCER, Map.of(), Map.of())),
+                List.of(new RouteDefinition("orders-json-cbr-route", "in", "router",
+                        List.of(
+                                new RouteNode("router", CamelRouteCompiler.CBR_PATTERN, Map.of(), null),
+                                new RouteNode("priority-send", "wayang.send", Map.of(), "priority-out"),
+                                new RouteNode("fallback-send", "wayang.send", Map.of(), "fallback-out")),
+                        List.of(
+                                new RouteEdge("router", "priority-send", null, "priority-json", false),
+                                new RouteEdge("router", "fallback-send", null, null, true)),
+                        defaultPolicy())),
+                List.of(condition));
     }
 
     private static IntegrationDefinition overlappingCbrDefinition() {

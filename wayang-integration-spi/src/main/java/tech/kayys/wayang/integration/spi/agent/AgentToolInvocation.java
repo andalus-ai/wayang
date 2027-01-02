@@ -7,27 +7,43 @@ import java.util.Objects;
 public record AgentToolInvocation(
         String invocationId,
         String toolId,
+        String toolName,
         String tenantId,
         String projectId,
         String agentId,
         String runId,
         String actorId,
+        String connectionRef,
         String approvalReceipt,
+        boolean humanApproved,
         Instant deadline,
         String correlationId,
         byte[] input) {
     public AgentToolInvocation {
         invocationId = required(invocationId, "invocationId");
         toolId = required(toolId, "toolId");
+        toolName = required(toolName, "toolName");
         tenantId = required(tenantId, "tenantId");
         projectId = required(projectId, "projectId");
         agentId = required(agentId, "agentId");
         runId = required(runId, "runId");
         actorId = optional(actorId);
+        connectionRef = optional(connectionRef);
         approvalReceipt = optional(approvalReceipt);
+        if (humanApproved && approvalReceipt == null) {
+            throw new IllegalArgumentException("An approved invocation requires an approval receipt");
+        }
         Objects.requireNonNull(deadline, "deadline");
         correlationId = required(correlationId, "correlationId");
         input = Objects.requireNonNull(input, "input").clone();
+    }
+
+    /** Source-compatible constructor for callers created before explicit binding metadata. */
+    public AgentToolInvocation(String invocationId, String toolId, String tenantId, String projectId,
+            String agentId, String runId, String actorId, String approvalReceipt, Instant deadline,
+            String correlationId, byte[] input) {
+        this(invocationId, toolId, toolId, tenantId, projectId, agentId, runId, actorId,
+                null, approvalReceipt, false, deadline, correlationId, input);
     }
 
     @Override public byte[] input() { return input.clone(); }

@@ -63,3 +63,8 @@ Rules for contributors: a definition means the same across Studio product modes 
 - Assert exact descriptor/executable parity, expected transport method and route, request-count delta, and rejection of unsupported ids/versions before I/O. Use the explicit request-count overload for operations that make multiple requests.
 - Preserve separate tests for operation payload semantics, OAuth scopes/access/side-effect/idempotency metadata, and legacy `call(config, inputs)` behavior where supported. The shared kit deliberately does not guess connector-specific metadata or payload correctness.
 - See [Operation Connector Test Kit](../OPERATION-CONNECTOR-TESTKIT.md) for artifact coordinates and a complete usage example.
+
+## PR discipline
+- Use a dedicated feature branch and open a PR against the default branch for each coherent milestone.
+- PR description states scope, ownership, security implications, tests actually run, and known gaps.
+- Do not merge unless explicitly requested.

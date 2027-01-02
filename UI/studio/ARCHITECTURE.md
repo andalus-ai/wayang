@@ -13,6 +13,19 @@ The architecture is a migration target, not permission to rewrite the applicatio
 | Shared UI foundations (`wy_core`, `wy_plugin_core`) | Neutral Flutter foundations, theme/tokens, plugin and host contracts | Feature screens, API implementation, dynamic loading or runtime execution |
 | WDS (`wds`) | Reusable visual primitives and interaction mechanics | Riverpod providers, API calls, persistence, workflow semantics, plugin discovery |
 | Supporting packages (`wy_* `) | Focused cross-capability concerns such as network, schema, release, runs, mapper and assistant | Studio shell composition or unrelated capability UI |
+This document defines the target structure and code-placement rules for the Flutter Studio. It complements the [UI workspace architecture](../README.md), [WDS guide](../design-system/README.md), and [Studio contributor instructions](AGENTS.md).
+
+This is a migration target, not permission to rewrite the application wholesale. Existing packages, public imports, provider contracts, persisted document formats and user workflows remain in place unless a specific compatibility-preserving change is reviewed and tested.
+
+## 1. Architectural ownership
+
+| Layer | Owns | Must not own |
+|---|---|---|
+| Studio host (`UI/studio`) | Bootstrap, route/navigation policy, project/mode scope, authentication/session, provider composition, API wiring, global feedback and host adapters | Capability domain rules or reusable design-system implementations |
+| Capability packages (`wy_*_plugin`) | Capability screens, domain models, editor state, validation, capability-specific repositories/ports and plugin contributions | Host-wide navigation/session policy or duplicated generic widgets |
+| Shared foundations (`wy_core`, `wy_plugin_core`) | Neutral Flutter foundations, theme/tokens, plugin and host contracts | Feature screens, API implementation, dynamic loading or runtime execution |
+| WDS (`wds`) | Reusable visual primitives and interaction mechanics | Riverpod providers, API calls, persistence, workflow semantics or plugin discovery |
+| Supporting packages (`wy_*`) | Focused concerns such as network, schema, release, runs, mapper and assistant | Studio shell composition or unrelated capability UI |
 
 ## 2. Canonical Studio host skeleton
 

@@ -367,3 +367,64 @@ Preserve the audited boundaries:
 - Record exact binutils and libc package versions, linker/libc version strings, and runner image identifiers in build logs and artifact metadata.
 - Treat GitHub-hosted runner image labels as mutable inputs even when package versions are gated. Do not claim hermetic or independently reproducible builds until the runner image/toolchain is immutable and independently verified.
 - Any intentional compiler or ABI package upgrade must update the expected package gate, rerun both architecture rebuild pairs, inspect ELF dependencies, and review resulting artifact digests before merge.
+
+
+### Linux FFM runtime qualification
+
+- The native artifact workflow must execute the actual downloaded architecture-matched shared object through the JDK 25 FFM binding on native x86_64 and AArch64 Linux runners after checksum and clean-rebuild verification.
+- Pass the artifact path through the explicit wayang.cgroup.native.library test property; the test must hash the exact bytes it loads and must not silently rebuild a different library in CI.
+- Preserve the local test fallback that compiles the C shim when the property is absent. This fallback is for developer convenience and is not evidence that the CI artifact was executed.
+- Runtime tests must cover successful FFM symbol binding, descriptor-backed open/read/close, mount-ID mismatch, symlink rejection, bounded control reads, digest mismatch and concurrent/idempotent close.
+- A green runtime test establishes behavior only on the tested runner kernel/libc and architecture. It does not establish process isolation, cgroup resource enforcement, a supported kernel matrix or production provider safety.
+- Keep provider execution disabled until separate process isolation, syscall policy, resource enforcement, adversarial namespace/mount binding and teardown tests are complete.
+
+## Linux sandbox evidence verification details
+
+### Strict Podman inspect parsing (WPF-004H3E)
+- Parse only bounded raw bytes returned by `PodmanInspectClient`; never accept JSON from the worker process as runtime evidence.
+- Enable duplicate-field detection across the entire JSON document and enforce document byte, nesting, string and number limits before mapping fields.
+- Require exactly one inspect-array entry, a full hexadecimal container ID, and correctly typed `State`, `HostConfig` and `Mounts` sections. Reject malformed security-relevant field types, invalid mount entries, trailing JSON and multiple containers.
+- Treat parsed `HostConfig` values as configured settings, not effective kernel state. Do not construct `RuntimeObservation` from this parser alone.
+- Unknown non-projected Podman metadata may be ignored for forward compatibility; only the explicitly projected fields are exposed. Re-audit the projection when supporting a new Podman API/version.
+
+### Cgroup v2 resource-value parsing (WPF-004H3F1)
+- Keep cgroup file-value parsing separate from host filesystem/path resolution and runtime attestation. Parsed strings are not trusted evidence until a host-owned inspector establishes their source and ties them to the exact container/process.
+- Parse `cpu.max` as exactly two fields; represent `max` as explicitly unlimited. Convert finite quota/period to milli-CPUs with conservative rounding up.
+- Parse `memory.max` and `pids.max` as one positive unsigned decimal value or explicit `max`; reject zero, negatives, overflow, malformed whitespace and extra fields.
+- Never replace an unlimited or unavailable value with the requested policy value. A policy requiring a finite ceiling must fail closed when the observed cgroup value is unlimited or missing.
+- Do not use this parser alone to construct `RuntimeObservation` or `IsolationAttestation`; cgroup mount/path provenance, process/container identity and effective enforcement remain separate requirements.
+
+### Cgroup v2 procfs path mapping (WPF-004H3F2)
+- Parse /proc/<pid>/cgroup only for the single unified 0::/path record; ignore v1 controller records and reject missing or duplicate unified records.
+- Parse /proc/self/mountinfo using its - separator and decode only the documented octal escapes (\\040, \\011, \\012, \\134); reject malformed escapes and records.
+- Map a process cgroup path only when it is segment-wise beneath a cgroup2 mount's root. Require exactly one matching mount; do not guess between bind/subtree mounts.
+- Keep lexical path mapping separate from filesystem verification. A Path result is not proof of a real directory, trusted procfs provenance, PID/container identity, or race-free no-symlink access.
+- Do not read resource-control files or construct runtime evidence until the host inspector independently binds the procfs data to the launched container and validates filesystem path components beneath the trusted mount.
+
+### Secure cgroup v2 filesystem reads (WPF-004H3F3)
+- Never read cgroup controls by resolving and opening an absolute path after validation. Use the secure directory-handle reader and require `SecureDirectoryStream`; fail closed when the filesystem provider does not support it.
+- Traverse from the filesystem root one component at a time with `NOFOLLOW_LINKS`; reject symlinks and non-directory components. Open only the allowlisted `cpu.max`, `memory.max` and `pids.max` controls relative to the final directory handle, also with `NOFOLLOW_LINKS`.
+- Bound each control read and reject empty, NUL-containing or non-ASCII data. Keep raw control values separate from parsing and from runtime evidence.
+- Secure relative traversal is not proof of procfs authenticity, mount-ID identity, PID/container membership, cgroup delegation or kernel enforcement. Do not create `RuntimeObservation` or `IsolationAttestation` from these values until those independent bindings are implemented and verified.
+- Do not describe Java NIO handle traversal as a complete defense against privileged host reconfiguration or all filesystem races; document the remaining trust boundary explicitly.
+
+### Podman container and Linux process identity (WPF-004H3F4)
+- Never trust a PID from Podman inspect on its own. Require the requested full hexadecimal container ID to match the inspect document ID, require `State.Running == true`, and require a positive host PID.
+- Parse Linux `/proc/<pid>/stat` using the final closing parenthesis around the command name; the command name may contain spaces and parentheses. Verify the record PID equals the requested PID and extract field 22 (start-time ticks) as a positive decimal value.
+- Acquire proc stat through secure no-follow directory handles; fail closed if secure directory streams are unavailable. Do not replace this with path-based `Files.readString` access.
+- Capture process start-time identity before dependent inspection work and revalidate it afterward. Re-inspect the exact container ID and require the same running PID before accepting results. Any mismatch, process exit, malformed procfs data or ambiguity fails closed.
+- Start-time revalidation detects PID reuse/replacement across the inspection interval but is not a pidfd and does not pin process lifetime. Do not claim race-free identity against all privileged host activity or create runtime attestation until the complete inspector binds cgroup reads and all runtime evidence to this same identity.
+
+### Trusted procfs cgroup metadata acquisition (WPF-004H3F5)
+- Acquire `/proc/<pid>/stat`, `cgroup` and `mountinfo` relative to one securely opened numeric process directory; require `SecureDirectoryStream` and no-follow bounded reads.
+- Sample and parse `stat` before and after the metadata reads; reject a changed PID/start-time identity.
+- Resolve the captured cgroup and mountinfo records with `CgroupV2PathResolver`; treat the result as a lexical mapping only.
+- The process's `mountinfo` describes its mount namespace. Do not assume its mountpoint is the host inspector's mountpoint or pass the resulting path to host filesystem reads until namespace and mount identity are independently established.
+- This snapshot does not prove Podman container membership, mount-ID identity, cgroup delegation or effective enforcement. Re-inspect the exact container and revalidate process identity after all dependent reads. Never create runtime attestation from this snapshot alone.
+
+### Mount namespace and cgroup2 mount-record correspondence (WPF-004H3F6)
+- Capture Linux mount namespace link identity as the numeric `mnt:[inode]` value; bracket the no-follow namespace-link lookup with secure procfs PID/start-time capture and revalidation.
+- Read inspector `mountinfo` through a bounded secure numeric `/proc/<pid>` directory handle; do not use `/proc/self` path aliases.
+- Require target and inspector mount namespace inode equality before translating target mountinfo paths into inspector path candidates.
+- Require exactly one inspector cgroup2 mount record with the same mount ID, mount root and mountpoint as the target resolution. Fail closed on missing, duplicate or mismatched records.
+- A matching namespace inode and mountinfo record do not prove that a later filesystem open resolves to the same kernel mount ID. Do not call this fd-level mount verification, and do not create runtime attestation from it. pidfd/native mount-ID evidence and effective enforcement checks remain separate gates.

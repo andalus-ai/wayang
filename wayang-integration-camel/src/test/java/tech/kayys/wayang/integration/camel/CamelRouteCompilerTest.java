@@ -1,6 +1,8 @@
 package tech.kayys.wayang.integration.camel;
 
 import org.junit.jupiter.api.Test;
+import tech.kayys.wayang.integration.ir.ConditionExpression;
+import tech.kayys.wayang.integration.ir.ConditionExpressionKind;
 import tech.kayys.wayang.integration.ir.EndpointDefinition;
 import tech.kayys.wayang.integration.ir.EndpointRole;
 import tech.kayys.wayang.integration.ir.ErrorPolicy;
@@ -13,6 +15,7 @@ import tech.kayys.wayang.integration.ir.RouteNode;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -21,6 +24,35 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class CamelRouteCompilerTest {
+    @Test
+    void compilesSchemaV6JsonBodyConditionIntoTypedChoiceBranch() {
+        ConditionExpression condition = new ConditionExpression(
+                "priority-order", ConditionExpressionKind.BODY_JSON_PATH_EQUALS,
+                null, "$.order.priority", Character.toString('"') + "high" + '"');
+        RouteDefinition route = new RouteDefinition("orders-route", "source", "router",
+                List.of(
+                        new RouteNode("router", "wayang.content-based-router", Map.of(), null),
+                        new RouteNode("priority-send", "wayang.send", Map.of(), "priority"),
+                        new RouteNode("default-send", "wayang.send", Map.of(), "fallback")),
+                List.of(
+                        new RouteEdge("router", "priority-send", null, "priority-order", false),
+                        new RouteEdge("router", "default-send", null, null, true)),
+                defaultPolicy());
+        IntegrationDefinition definition = new IntegrationDefinition(6, "orders", "6",
+                List.of(
+                        new EndpointDefinition("source", "direct", EndpointRole.CONSUMER, Map.of(), Map.of()),
+                        new EndpointDefinition("priority", "direct", EndpointRole.PRODUCER, Map.of(), Map.of()),
+                        new EndpointDefinition("fallback", "direct", EndpointRole.PRODUCER, Map.of(), Map.of())),
+                List.of(route), List.of(condition));
+
+        var compiled = new CamelRouteCompiler().compile(definition, "tenant", "deployment");
+
+        assertEquals(ConditionExpressionKind.BODY_JSON_PATH_EQUALS,
+                compiled.getFirst().choice().branches().getFirst().kind());
+        assertEquals("$.order.priority", compiled.getFirst().choice().branches().getFirst().jsonPath());
+        assertEquals(Character.toString('"') + "high" + '"', compiled.getFirst().choice().branches().getFirst().expectedValue());
+    }
+
     @Test
     void compilesAConnectedLinearSendPath() {
         ErrorPolicy policy = defaultPolicy();
@@ -246,6 +278,147 @@ class CamelRouteCompilerTest {
         CamelRouteCompiler compiler = new CamelRouteCompiler();
         assertThrows(IllegalArgumentException.class, () -> compiler.compile(routingSlip, "tenant", "deployment"));
         assertThrows(IllegalArgumentException.class, () -> compiler.compile(dynamicRouter, "tenant", "deployment"));
+    }
+
+    @Test
+    void compilesCustomEndpointsThroughTrustedExecutableProviders() {
+        CamelEndpointAdapterProvider provider = new CamelEndpointAdapterProvider() {
+            @Override public String providerId() { return "test.seda.provider"; }
+            @Override public String version() { return "1.0.0"; }
+            @Override public String componentId() { return "seda"; }
+            @Override public Set<EndpointRole> supportedRoles() {
+                return Set.of(EndpointRole.CONSUMER, EndpointRole.PRODUCER);
+            }
+            @Override public void validateEndpoint(EndpointDefinition endpoint, EndpointRole role,
+                    EndpointAddressContext context) {}
+            @Override public String createEndpointUri(EndpointDefinition endpoint, EndpointRole role,
+                    EndpointAddressContext context) {
+                assertEquals(endpoint.endpointId(), context.endpointId());
+                assertEquals("tenant", context.tenantId());
+                return "seda:" + endpoint.properties().get("queue");
+            }
+        };
+        CamelRuntimeExtension builtIns = new CamelRuntimeExtension() {
+            @Override public String extensionId() { return "wayang.camel.built-in"; }
+            @Override public String version() { return "1"; }
+            @Override public Set<String> endpointComponents() { return Set.of("direct", "file"); }
+            @Override public Set<String> eipPatterns() {
+                return Set.of("wayang.send", "wayang.content-based-router", "wayang.transform",
+                        "wayang.json-transform", "wayang.filter", "wayang.multicast",
+                        "wayang.recipient-list", "wayang.routing-slip", "wayang.dynamic-router");
+            }
+        };
+        var registry = new CamelExtensionRegistry(List.of(builtIns), List.of(provider));
+        assertEquals(Map.of("seda", "1.0.0"), registry.endpointProviderVersions());
+        var definition = new IntegrationDefinition(5, "custom-seda", "1",
+                List.of(
+                        new EndpointDefinition("in", "seda", EndpointRole.CONSUMER,
+                                Map.of("queue", "input"), Map.of()),
+                        new EndpointDefinition("out", "seda", EndpointRole.PRODUCER,
+                                Map.of("queue", "output"), Map.of())),
+                List.of(new RouteDefinition("route", "in", "send",
+                        List.of(new RouteNode("send", "wayang.send", Map.of(), "out")),
+                        List.of(), defaultPolicy())));
+
+        var compiled = new CamelRouteCompiler(registry).compile(definition, "tenant", "deployment").getFirst();
+
+        assertEquals("seda:input", compiled.sourceUri());
+        assertEquals(List.of("seda:output"), compiled.targetUris());
+    }
+
+    @Test
+    void endpointProviderRegistryRejectsDuplicateComponentOwnership() {
+        CamelEndpointAdapterProvider first = endpointProvider("first.seda.provider", "seda");
+        CamelEndpointAdapterProvider second = endpointProvider("second.seda.provider", "seda");
+
+        assertThrows(IllegalArgumentException.class,
+                () -> CamelExtensionRegistry.withProviders(List.of(first, second)));
+    }
+
+    private static CamelEndpointAdapterProvider endpointProvider(String providerId, String componentId) {
+        return new CamelEndpointAdapterProvider() {
+            @Override public String providerId() { return providerId; }
+            @Override public String version() { return "1.0.0"; }
+            @Override public String componentId() { return componentId; }
+            @Override public Set<EndpointRole> supportedRoles() { return Set.of(EndpointRole.CONSUMER); }
+            @Override public void validateEndpoint(EndpointDefinition endpoint, EndpointRole role,
+                    EndpointAddressContext context) {}
+            @Override public String createEndpointUri(EndpointDefinition endpoint, EndpointRole role,
+                    EndpointAddressContext context) {
+                return componentId + ":" + endpoint.endpointId();
+            }
+        };
+    }
+
+    @Test
+    void endpointProviderRegistryRejectsRoleMismatchAndUnsafeUris() {
+        CamelEndpointAdapterProvider provider = new CamelEndpointAdapterProvider() {
+            @Override public String providerId() { return "test.seda.security"; }
+            @Override public String version() { return "1.0.0"; }
+            @Override public String componentId() { return "seda"; }
+            @Override public Set<EndpointRole> supportedRoles() { return Set.of(EndpointRole.CONSUMER); }
+            @Override public void validateEndpoint(EndpointDefinition endpoint, EndpointRole role,
+                    EndpointAddressContext context) {}
+            @Override public String createEndpointUri(EndpointDefinition endpoint, EndpointRole role,
+                    EndpointAddressContext context) {
+                return "seda:input";
+            }
+        };
+        var registry = CamelExtensionRegistry.withProviders(List.of(provider));
+        var endpoint = new EndpointDefinition("in", "seda", EndpointRole.CONSUMER, Map.of(), Map.of());
+        var context = new CamelEndpointAdapterProvider.EndpointAddressContext(
+                "tenant", "integration", "deployment", "in");
+
+        assertThrows(IllegalArgumentException.class,
+                () -> registry.endpointUri(endpoint, EndpointRole.PRODUCER, context));
+
+        CamelEndpointAdapterProvider spoofingProvider = new CamelEndpointAdapterProvider() {
+            @Override public String providerId() { return "test.seda.spoof"; }
+            @Override public String version() { return "1.0.0"; }
+            @Override public String componentId() { return "seda"; }
+            @Override public Set<EndpointRole> supportedRoles() { return Set.of(EndpointRole.CONSUMER); }
+            @Override public void validateEndpoint(EndpointDefinition endpoint, EndpointRole role,
+                    EndpointAddressContext context) {}
+            @Override public String createEndpointUri(EndpointDefinition ignored, EndpointRole role,
+                    EndpointAddressContext ignoredContext) {
+                return "direct:outside-component";
+            }
+        };
+        var spoofingRegistry = CamelExtensionRegistry.withProviders(List.of(spoofingProvider));
+        assertThrows(IllegalArgumentException.class,
+                () -> spoofingRegistry.endpointUri(endpoint, EndpointRole.CONSUMER, context));
+
+        CamelEndpointAdapterProvider credentialProvider = new CamelEndpointAdapterProvider() {
+            @Override public String providerId() { return "test.seda.credentials"; }
+            @Override public String version() { return "1.0.0"; }
+            @Override public String componentId() { return "seda"; }
+            @Override public Set<EndpointRole> supportedRoles() { return Set.of(EndpointRole.CONSUMER); }
+            @Override public void validateEndpoint(EndpointDefinition endpoint, EndpointRole role,
+                    EndpointAddressContext context) {}
+            @Override public String createEndpointUri(EndpointDefinition ignored, EndpointRole role,
+                    EndpointAddressContext ignoredContext) {
+                return "seda://user:secret@broker.example/input";
+            }
+        };
+        var credentialRegistry = CamelExtensionRegistry.withProviders(List.of(credentialProvider));
+        assertThrows(IllegalArgumentException.class,
+                () -> credentialRegistry.endpointUri(endpoint, EndpointRole.CONSUMER, context));
+
+        CamelEndpointAdapterProvider queryCredentialProvider = new CamelEndpointAdapterProvider() {
+            @Override public String providerId() { return "test.seda.query-credentials"; }
+            @Override public String version() { return "1.0.0"; }
+            @Override public String componentId() { return "seda"; }
+            @Override public Set<EndpointRole> supportedRoles() { return Set.of(EndpointRole.CONSUMER); }
+            @Override public void validateEndpoint(EndpointDefinition endpoint, EndpointRole role,
+                    EndpointAddressContext context) {}
+            @Override public String createEndpointUri(EndpointDefinition ignored, EndpointRole role,
+                    EndpointAddressContext ignoredContext) {
+                return "seda:input?%70assword=secret";
+            }
+        };
+        var queryCredentialRegistry = CamelExtensionRegistry.withProviders(List.of(queryCredentialProvider));
+        assertThrows(IllegalArgumentException.class,
+                () -> queryCredentialRegistry.endpointUri(endpoint, EndpointRole.CONSUMER, context));
     }
 
     private static ErrorPolicy defaultPolicy() {

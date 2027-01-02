@@ -69,6 +69,7 @@ Instructions are inherited by files below that directory. Do not create deeper n
 | Publishing and generator contribution rules | `docs/agent-guidance/30-publishing-and-generators.md` |
 | WEM and error presentation rules | `docs/agent-guidance/40-errors-and-feedback.md` |
 | Plugin, runtime and generator security | `docs/agent-guidance/50-security-and-runtime.md`; local generator-host rules in `wayang-generator-host/AGENTS.md` |
+| Integration, connector, Camel, EIP and governed transport rules | `docs/agent-guidance/55-integration-and-connectors.md`; canonical integration architecture and ADRs |
 | Development workflow and quality | `docs/agent-guidance/60-development-and-quality.md` |
 | This policy and future documentation placement | `docs/agent-guidance/GOVERNANCE.md` |
 

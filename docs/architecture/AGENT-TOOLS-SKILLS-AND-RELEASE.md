@@ -333,3 +333,40 @@ Remaining operation-lock gap: `ToolOperationDescriptor` is still metadata, not a
 - Direct LLM calls and approved actions verify the exact pair is supported and call `callOperation(id, version, config, arguments)`. Generic `Connector.call(config, arguments)` is never used for a bound tool; unsupported connectors/versions fail closed.
 - Binding metadata and top-level `operation`, `operationId`, and `operationVersion` selector keys are removed from connector config. The immutable operation identity is supplied separately.
 - Connector implementers must dispatch only the supplied identity and must not re-select an operation from config or arguments. The operation-aware SPI is a contract boundary; third-party connector implementations still require conformance tests and review.
+
+
+## 10. Engine-neutral tool interoperability and the real runtime boundary
+
+The connector-backed SPI is an interoperability contract, not a second agent runtime. Its purpose is
+to let the same logical operation be consumed by Agent Builder, EIP, BPMN or another host without
+requiring the connector implementation to inherit from Camel.
+
+The current code has two relevant layers:
+
+- The existing reference model loop is `LlmAgentInvoker` in `wayang-embed`. It owns model protocol calls, tool-call parsing, tool result feedback, per-run tool limits, output truncation/redaction and the existing `ServiceHandler.Connector` compatibility path. Bound legacy tools are guarded by the existing `AgentToolInvocationAuthorizer`.
+- The newer engine-neutral `AgentToolProvider` / `AgentToolRegistry` contract and REST `ConnectorBackedAgentToolProvider` adapt registered connector operations into agent-callable descriptors and direct connector-registry invocations. `RestAgentToolSpiAuthorizer` adapts the host's existing live connection/policy/approval authorizer and passes safe authorization metadata to the provider.
+
+**These layers are not yet one end-to-end production path.** Do not claim that an agent invocation uses
+the SPI provider merely because its descriptor is visible or the provider is registered. The remaining
+integration is an adapter at the existing `AgentInvoker` tool-dispatch boundary:
+
+1. Resolve the model's tool name against the immutable AgentSpec tool allow-list and a version-pinned descriptor.
+2. Construct the SPI invocation only from trusted run context (tenant, project, agent, actor, run, deadline,
+   correlation and immutable binding); the model contributes arguments only.
+3. Authorize once through the host's live operation, connection, scope, actor-policy and approval checks.
+   Pass the resulting safe authorization metadata to the provider; do not call the legacy authorizer again.
+4. Dispatch the provider result back into the existing model loop with the existing size bounds,
+   redaction, audit, cancellation and deadline semantics.
+5. Preserve the legacy connector path for unbound/native tools until compatibility and parity tests pass.
+   Migrate deliberately; do not create a second model loop or silently change legacy tool semantics.
+
+Camel is optional in this lifecycle. A Camel-backed connector provider may execute an operation through
+the Camel adapter, but Agent Builder calls the provider contract directly; it must not create a Camel
+route per tool call or make Camel a dependency of the agent model loop. Non-Camel connector providers
+and native tools are equally valid.
+
+The next runtime-integration milestone is incomplete until tests execute both native and connector-backed
+tools through the real `LlmAgentInvoker` / `AgentInvoker` path, including trusted context provenance,
+tenant/project isolation, operation-version pinning, denied and replayed approval, expired deadlines,
+provider failure/cleanup, cancellation, output redaction/bounds and compatibility with existing
+`ServiceHandler.Connector` tools.
