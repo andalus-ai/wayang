@@ -15,6 +15,12 @@
 - [ ] Verify the Integration IR and Camel module tests and full repository CI. The preceding schema-v6 PR's CI exposed a Java source compilation error in `ConditionExpression`; this branch repairs that source, but successful verification is not yet claimed. The same workflow also exposed unrelated current-main Studio and agent-module compilation failures that must be tracked separately.
 
 
+### JSON string body routing — schema v8 — 2027-01-02
+
+- [x] Add BODY_JSON_PATH_STRING_CONTAINS, BODY_JSON_PATH_STRING_STARTS_WITH, and BODY_JSON_PATH_STRING_ENDS_WITH as typed Integration IR conditions.
+- [x] Require non-empty JSON string operands and JSON string values at the selected body path; use case-sensitive literal matching without coercion, locale folding, normalization, regex, or glob semantics.
+- [x] Preserve schema v1-v7 files and canonical output; require schema v8 for the new operators.
+- [ ] Verify focused Integration IR/Camel tests and full repository CI. The preceding numeric-routing merge workflow was cancelled before completion; its CI state is not a pass.
 Decision: Apache Camel is the primary EIP/protocol execution engine. Wayang owns the canonical integration definition, visual authoring, validation, governance, packaging and deployment lifecycle; Camel owns route execution, EIP primitives and supported protocol components. Gamelan remains responsible for durable business workflows, not ordinary message routing.
 
 Kafka connector direction (staged; not yet implemented in the Camel adapter): the existing `wayang-endpoints-kafka` extension remains supported. The Camel-backed connector is an additive Integration IR capability, not a replacement for that extension. It must use a typed, versioned Kafka endpoint contract and an administrator-owned cluster policy resolver; broker addresses, credentials, arbitrary Kafka/Camel options and raw endpoint URIs must never come from workflow definitions. Producer and consumer support must declare their delivery/acknowledgement, group, offset, ordering and retry semantics explicitly. Do not advertise Kafka in the Camel runtime descriptor until policy resolution, secret handling and broker-backed contract tests are implemented.
