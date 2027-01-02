@@ -82,6 +82,10 @@ class ConfinedFileStoreTest {
                             Files.newDirectoryStream(storageRoot));
                 }
                 @Override public java.nio.file.FileSystem fileSystem() { return storageRoot.getFileSystem(); }
+                @Override public long maxFileBytes() { return 1024; }
+                @Override public int maxMessagesPerPoll() { return 25; }
+                @Override public boolean readAllowed() { return true; }
+                @Override public boolean writeAllowed() { return true; }
             };
         });
     }
