@@ -163,6 +163,42 @@ class CamelRouteCompilerTest {
                 () -> new CamelRouteCompiler().compile(definition, "tenant", "deployment"));
     }
 
+    @Test
+    void rejectsFileConsumersAsRoutingSlipDynamicRouterAndFanOutSources() {
+        var file = new FileEndpointConfiguration("storage-main", "",
+                FileEndpointConfiguration.Operation.READ, "*.csv", 1024, 10, false);
+        var source = new EndpointDefinition("files", "file", EndpointRole.CONSUMER,
+                Map.of(), Map.of(), null, null, file, null);
+        var first = new EndpointDefinition("out", "direct", EndpointRole.PRODUCER, Map.of(), Map.of());
+        var second = new EndpointDefinition("out-2", "direct", EndpointRole.PRODUCER, Map.of(), Map.of());
+
+        IntegrationDefinition routingSlip = new IntegrationDefinition(5, "file-slip", "1",
+                List.of(source, first),
+                List.of(new RouteDefinition("route", "files", "slip",
+                        List.of(new RouteNode("slip", "wayang.routing-slip",
+                                Map.of("endpointIds", "out"), null)),
+                        List.of(), defaultPolicy())));
+        IntegrationDefinition dynamicRouter = new IntegrationDefinition(5, "file-dynamic", "1",
+                List.of(source, first),
+                List.of(new RouteDefinition("route", "files", "dynamic",
+                        List.of(new RouteNode("dynamic", "wayang.dynamic-router",
+                                Map.of("destinationHeader", "X-Next", "allowedEndpointIds", "out", "maxHops", "2"), null)),
+                        List.of(), defaultPolicy())));
+        IntegrationDefinition multicast = new IntegrationDefinition(5, "file-multicast", "1",
+                List.of(source, first, second),
+                List.of(new RouteDefinition("route", "files", "fan-out",
+                        List.of(new RouteNode("fan-out", "wayang.multicast", Map.of(), null),
+                                new RouteNode("send-a", "wayang.send", Map.of(), "out"),
+                                new RouteNode("send-b", "wayang.send", Map.of(), "out-2")),
+                        List.of(new RouteEdge("fan-out", "send-a", null),
+                                new RouteEdge("fan-out", "send-b", null)), defaultPolicy())));
+
+        CamelRouteCompiler compiler = new CamelRouteCompiler();
+        assertThrows(IllegalArgumentException.class, () -> compiler.compile(routingSlip, "tenant", "deployment"));
+        assertThrows(IllegalArgumentException.class, () -> compiler.compile(dynamicRouter, "tenant", "deployment"));
+        assertThrows(IllegalArgumentException.class, () -> compiler.compile(multicast, "tenant", "deployment"));
+    }
+
     private static ErrorPolicy defaultPolicy() {
         return new ErrorPolicy(new RetryPolicy(1, 0, 0, 1.0d, false), null, true);
     }
