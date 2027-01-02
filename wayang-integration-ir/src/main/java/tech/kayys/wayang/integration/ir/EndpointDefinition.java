@@ -49,6 +49,15 @@ public record EndpointDefinition(
                 httpConfiguration, kafkaConfiguration, fileConfiguration, databaseConfiguration, null, null);
     }
 
+    /** Backwards-compatible constructor for schema-v5 JMS/AMQP endpoint definitions. */
+    public EndpointDefinition(String endpointId, String componentId, EndpointRole role,
+            Map<String, String> properties, Map<String, SecretReference> secretReferences,
+            HttpEndpointConfiguration httpConfiguration, KafkaEndpointConfiguration kafkaConfiguration,
+            JmsEndpointConfiguration jmsConfiguration, AmqpEndpointConfiguration amqpConfiguration) {
+        this(endpointId, componentId, role, properties, secretReferences,
+                httpConfiguration, kafkaConfiguration, null, null, jmsConfiguration, amqpConfiguration);
+    }
+
     public EndpointDefinition {
         endpointId = required(endpointId, "endpointId");
         componentId = required(componentId, "componentId");
