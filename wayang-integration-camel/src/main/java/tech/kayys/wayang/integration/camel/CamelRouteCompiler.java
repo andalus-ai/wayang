@@ -31,7 +31,7 @@ import java.util.Objects;
 import java.util.Set;
 
 /**
- * Compiles the reviewed direct and policy-governed file endpoint Integration IR subset.
+ * Compiles the reviewed Integration IR subset using built-in EIP compilers and trusted endpoint adapters.
  * It never accepts Camel endpoint URIs or Camel DSL from an Integration Definition.
  */
 final class CamelRouteCompiler {
@@ -99,8 +99,18 @@ final class CamelRouteCompiler {
         Map<String, EndpointDefinition> endpoints = new HashMap<>();
         for (EndpointDefinition endpoint : definition.endpoints()) {
             endpoints.put(endpoint.endpointId(), endpoint);
-            if (!endpoint.properties().isEmpty() || !endpoint.secretReferences().isEmpty()) {
-                throw new IllegalArgumentException("The initial Camel endpoint adapter accepts no generic endpoint options or secrets");
+            if (!endpoint.secretReferences().isEmpty()) {
+                throw new IllegalArgumentException("Endpoint secret references require a configured credential resolver");
+            }
+            if (("direct".equals(endpoint.componentId()) || "file".equals(endpoint.componentId()))
+                    && !endpoint.properties().isEmpty()) {
+                throw new IllegalArgumentException("Built-in " + endpoint.componentId()
+                        + " endpoints do not accept generic endpoint options");
+            }
+            if (!"direct".equals(endpoint.componentId()) && !"file".equals(endpoint.componentId())
+                    && extensionRegistry.endpointProvider(endpoint.componentId()) == null) {
+                throw new IllegalArgumentException("No executable endpoint provider is registered for component '"
+                        + endpoint.componentId() + "'");
             }
         }
 
@@ -269,7 +279,7 @@ final class CamelRouteCompiler {
                             && target.role() != EndpointRole.BIDIRECTIONAL)) {
                         throw new IllegalArgumentException("wayang.send target must reference a producer-capable endpoint");
                     }
-                    String uri = endpointUri(tenantId, integrationId, deploymentId, target.endpointId());
+                    String uri = resolveEndpointUri(target, EndpointRole.PRODUCER, tenantId, integrationId, deploymentId);
                     targetUris.add(uri);
                     if ("file".equals(target.componentId())) {
                         if (target.fileConfiguration() == null
@@ -344,11 +354,11 @@ final class CamelRouteCompiler {
             if ("file".equals(target.componentId())) {
                 throw new IllegalArgumentException("File producer endpoints are not supported as routing-slip destinations");
             }
-            targetUris.add(endpointUri(tenantId, integrationId, deploymentId, endpointId));
+            targetUris.add(resolveEndpointUri(target, EndpointRole.PRODUCER, tenantId, integrationId, deploymentId));
         }
         validateErrorPolicy(route.errorPolicy());
         return new CompiledRoute(compiledRouteId(tenantId, integrationId, deploymentId, route),
-                endpointUri(tenantId, integrationId, deploymentId, source.endpointId()), List.of(),
+                resolveEndpointUri(source, EndpointRole.CONSUMER, tenantId, integrationId, deploymentId), List.of(),
                 String.join(",", targetUris), null, null, route.errorPolicy().retryPolicy(),
                 null, null, List.of(), List.of());
     }
@@ -394,11 +404,11 @@ final class CamelRouteCompiler {
             if ("file".equals(target.componentId())) {
                 throw new IllegalArgumentException("File producer endpoints are not supported as dynamic-router destinations");
             }
-            allowedUris.put(endpointId, endpointUri(tenantId, integrationId, deploymentId, endpointId));
+            allowedUris.put(endpointId, resolveEndpointUri(target, EndpointRole.PRODUCER, tenantId, integrationId, deploymentId));
         }
         validateErrorPolicy(route.errorPolicy());
         return new CompiledRoute(compiledRouteId(tenantId, integrationId, deploymentId, route),
-                endpointUri(tenantId, integrationId, deploymentId, source.endpointId()), List.of(),
+                resolveEndpointUri(source, EndpointRole.CONSUMER, tenantId, integrationId, deploymentId), List.of(),
                 null, null, null, route.errorPolicy().retryPolicy(),
                 new CompiledDynamicRouter(header, maxHops, allowedUris), null, List.of(), List.of());
     }
@@ -481,7 +491,7 @@ final class CamelRouteCompiler {
                     && target.role() != EndpointRole.BIDIRECTIONAL)) {
                 throw new IllegalArgumentException("Fan-out target must be producer-capable");
             }
-            String targetUri = endpointUri(tenantId, integrationId, deploymentId, target.endpointId());
+            String targetUri = resolveEndpointUri(target, EndpointRole.PRODUCER, tenantId, integrationId, deploymentId);
             targetUris.add(targetUri);
             if ("file".equals(target.componentId())) {
                 if (target.fileConfiguration() == null
@@ -541,7 +551,7 @@ final class CamelRouteCompiler {
             if ("file".equals(target.componentId())) {
                 throw new IllegalArgumentException("File producer endpoints are not supported as content-router branch targets yet");
             }
-            String targetUri = endpointUri(tenantId, integrationId, deploymentId, target.endpointId());
+            String targetUri = resolveEndpointUri(target, EndpointRole.PRODUCER, tenantId, integrationId, deploymentId);
             if (edge.defaultBranch()) {
                 if (defaultTargetUri != null) {
                     throw new IllegalArgumentException("CBR permits exactly one default branch");
@@ -718,10 +728,10 @@ final class CamelRouteCompiler {
         return source.fileConfiguration();
     }
 
-    private static String sourceUri(String tenantId, String integrationId, String deploymentId,
-                                    EndpointDefinition source) {
+    private String sourceUri(String tenantId, String integrationId, String deploymentId,
+                             EndpointDefinition source) {
         if (!"file".equals(source.componentId())) {
-            return endpointUri(tenantId, integrationId, deploymentId, source.endpointId());
+            return resolveEndpointUri(source, EndpointRole.CONSUMER, tenantId, integrationId, deploymentId);
         }
         String identity = tenantId + "\\u0000" + integrationId + "\\u0000"
                 + deploymentId + "\\u0000" + source.endpointId();
@@ -740,6 +750,18 @@ final class CamelRouteCompiler {
         String identity = tenantId + "\u0000" + integrationId + "\u0000"
                 + deploymentId + "\u0000" + route.routeId();
         return "wayang-" + digest(identity).substring(0, 24);
+    }
+
+    private String resolveEndpointUri(EndpointDefinition endpoint, EndpointRole role,
+                                       String tenantId, String integrationId, String deploymentId) {
+        // Direct and governed file endpoints use private, deterministic in-runtime aliases.
+        if ("direct".equals(endpoint.componentId()) || "file".equals(endpoint.componentId())) {
+            return endpointUri(tenantId, integrationId, deploymentId, endpoint.endpointId());
+        }
+        CamelEndpointAdapterProvider.EndpointAddressContext context =
+                new CamelEndpointAdapterProvider.EndpointAddressContext(
+                        tenantId, integrationId, deploymentId, endpoint.endpointId());
+        return extensionRegistry.endpointUri(endpoint, role, context);
     }
 
     static String endpointUri(String tenantId, String integrationId, String deploymentId, String endpointId) {

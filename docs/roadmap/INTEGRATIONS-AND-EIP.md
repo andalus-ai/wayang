@@ -23,7 +23,8 @@ Kafka connector direction (staged; not yet implemented in the Camel adapter): th
 - [x] Add the engine-neutral IntegrationRuntimeProviderRegistry: trusted ServiceLoader/explicit wiring, stable provider IDs, deterministic ordering, duplicate rejection and runtime-result validation (tests authored; CI pending).
 - [x] Add the initial immutable Camel logical-capability registry, duplicate ownership checks, runtime injection, and descriptor derivation; declarations remain non-executable until a typed provider exists (tests authored; Maven/CI verification pending).
 - [ ] Add versioned provider metadata, API compatibility ranges, dependency declarations and provider health/lifecycle contracts before treating this as the complete extension registry.
-- [ ] Extract endpoint-adapter and EIP-pattern compiler SPIs from CamelRouteCompiler; keep the current closed allowlist and policy validation as the default provider.
+- [x] Add the executable CamelEndpointAdapterProvider SPI: trusted ServiceLoader/explicit registration, stable provider identity/version, component/role declarations, typed endpoint compilation, component-scheme validation, URI credential/fragment/control-character rejection, and runtime descriptor capability reporting (compiler/security tests authored; CI pending).
+- [ ] Add the EIP-pattern compiler SPI and extract built-in pattern compilers from CamelRouteCompiler; keep the current closed allowlist and policy validation as the default provider.
 - [x] Add governed Camel routing slip and dynamic router patterns: ordered endpoint-ID routing slip; exchange-scoped dynamic destination resolution; deployment allowlists; bounded 32-hop limits; fail-closed unknown destinations; runtime tests authored (Maven/CI verification pending).
 - [ ] Add a route-plan validation/optimization pipeline and provider-neutral immutable execution plan before expanding the supported EIP graph shapes.
 - [ ] Harden governed file delivery with durable claim/checkpoint/ack state, poison-file policy and crash/restart recovery; current in-memory bounded ledger is not a durable delivery guarantee.
@@ -34,6 +35,14 @@ Kafka connector direction (staged; not yet implemented in the Camel adapter): th
 - [ ] Add authenticated, schema-validated agent invocation through the Andalus adapter; Camel must not own agent/model/tool execution.
 - [ ] Migrate additional connectors and EIP patterns behind parity tests; retain the existing engine until parity is demonstrated.
 - [ ] Add broker-backed recovery, delivery and operational tests.
+
+### Executable Camel endpoint provider SPI — 2027-01-02
+
+- Added `CamelEndpointAdapterProvider` as the executable endpoint extension contract; it receives typed Integration IR and tenant/deployment-scoped identity rather than raw workflow-supplied Camel URIs.
+- The immutable registry validates provider IDs, component IDs, versions, supported endpoint roles and duplicate ownership. Default runtime startup discovers providers only from the trusted application classpath; hosts can inject an explicit registry.
+- Linear, CBR, fan-out, routing-slip and dynamic-router target/source compilation now resolves non-built-in endpoint components through the provider registry.
+- The compiler rejects URI scheme spoofing, user-info credentials, credential-like query keys, fragments and control characters. Endpoint secret references remain denied until a governed credential-resolution SPI exists.
+- Added provider compilation and URI-boundary tests. The PR is open; CI has been queued but no successful test result is claimed.
 
 See [Camel Runtime Extensibility and Execution Boundaries](architecture/integration/CAMEL-RUNTIME-EXTENSIBILITY.md), docs/decisions/ADR-APACHE-CAMEL-INTEGRATION-ENGINE.md and the Integration / ESB architecture.
 
