@@ -5,7 +5,6 @@ import 'package:wy_studio_core/providers/settings_provider.dart';
 import 'package:wy_studio_core/providers/run_provider.dart';
 
 import 'package:wy_feedback_plugin/feedback/feedback_dialog.dart';
-import 'package:wy_feedback_plugin/feedback/feedback_screen.dart';
 import 'shell_layout.dart';
 import 'mode_picker.dart';
 import 'workspace_project_switcher.dart';
