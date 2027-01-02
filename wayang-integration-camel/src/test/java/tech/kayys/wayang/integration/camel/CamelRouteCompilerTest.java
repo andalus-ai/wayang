@@ -14,7 +14,7 @@ import tech.kayys.wayang.integration.ir.RouteEdge;
 import tech.kayys.wayang.integration.ir.RouteNode;
 
 import java.util.List;
-import java.util.Map;
+import java.util.Map;\nimport java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -277,6 +277,40 @@ class CamelRouteCompilerTest {
         CamelRouteCompiler compiler = new CamelRouteCompiler();
         assertThrows(IllegalArgumentException.class, () -> compiler.compile(routingSlip, "tenant", "deployment"));
         assertThrows(IllegalArgumentException.class, () -> compiler.compile(dynamicRouter, "tenant", "deployment"));
+    }
+
+    @Test
+    void compilesCustomEndpointsThroughTrustedExecutableProviders() {
+        CamelEndpointAdapterProvider provider = new CamelEndpointAdapterProvider() {
+            @Override public String providerId() { return "test.seda.provider"; }
+            @Override public String version() { return "1.0.0"; }
+            @Override public String componentId() { return "seda"; }
+            @Override public Set<EndpointRole> supportedRoles() {
+                return Set.of(EndpointRole.CONSUMER, EndpointRole.PRODUCER);
+            }
+            @Override public String createEndpointUri(EndpointDefinition endpoint, EndpointRole role,
+                    EndpointAddressContext context) {
+                assertEquals(endpoint.endpointId(), context.endpointId());
+                assertEquals("tenant", context.tenantId());
+                return "seda:" + endpoint.properties().get("queue");
+            }
+        };
+        var registry = new CamelExtensionRegistry(
+                List.of(new CamelExtensionRegistry.BuiltInExtensionForTesting()), List.of(provider));
+        var definition = new IntegrationDefinition(5, "custom-seda", "1",
+                List.of(
+                        new EndpointDefinition("in", "seda", EndpointRole.CONSUMER,
+                                Map.of("queue", "input"), Map.of()),
+                        new EndpointDefinition("out", "seda", EndpointRole.PRODUCER,
+                                Map.of("queue", "output"), Map.of())),
+                List.of(new RouteDefinition("route", "in", "send",
+                        List.of(new RouteNode("send", "wayang.send", Map.of(), "out")),
+                        List.of(), defaultPolicy())));
+
+        var compiled = new CamelRouteCompiler(registry).compile(definition, "tenant", "deployment").getFirst();
+
+        assertEquals("seda:input", compiled.sourceUri());
+        assertEquals(List.of("seda:output"), compiled.targetUris());
     }
 
     private static ErrorPolicy defaultPolicy() {
