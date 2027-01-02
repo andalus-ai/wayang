@@ -1,6 +1,9 @@
 package tech.kayys.wayang.integration.ir;
 
+import java.math.BigDecimal;
 import java.util.Objects;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /** Closed, engine-neutral condition definition. Expression operands are data, never source code. */
 public record ConditionExpression(String expressionId, ConditionExpressionKind kind,
@@ -9,8 +12,13 @@ public record ConditionExpression(String expressionId, ConditionExpressionKind k
     public static final int MAX_HEADER_NAME_LENGTH = 128;
     public static final int MAX_EXPECTED_VALUE_LENGTH = 4096;
     public static final int MAX_JSON_PATH_LENGTH = 1024;
+    private static final String JSON_NUMBER =
+            "-?(?:0|[1-9][0-9]*)(?:\\\\.[0-9]+)?(?:[eE][+-]?[0-9]+)?";
+    private static final Pattern JSON_NUMBER_PATTERN = Pattern.compile(JSON_NUMBER);
+    private static final Pattern JSON_NUMBER_RANGE_PATTERN = Pattern.compile(
+            "\\\\[\\\\s*(" + JSON_NUMBER + ")\\\\s*,\\\\s*(" + JSON_NUMBER + ")\\\\s*\\\\]");
     private static final String JSON_PATH_PATTERN =
-            "\\$(?:\\.[A-Za-z_][A-Za-z0-9_-]{0,63}|\\[(?:0|[1-9][0-9]{0,5})\\]){1,16}";
+            "\\\\$(?:\\\\.[A-Za-z_][A-Za-z0-9_-]{0,63}|\\\\[(?:0|[1-9][0-9]{0,5})\\\\]){1,16}";
 
     /** Source-compatible constructor for schema versions 3 through 5. */
     public ConditionExpression(String expressionId, ConditionExpressionKind kind,
@@ -56,12 +64,34 @@ public record ConditionExpression(String expressionId, ConditionExpressionKind k
             if (kind == ConditionExpressionKind.BODY_JSON_PATH_EQUALS && !isJsonScalarLiteral(expectedValue)) {
                 throw new IllegalArgumentException("BODY_JSON_PATH_EQUALS requires one valid JSON scalar expectedValue");
             }
+            if (kind.isBodyJsonNumericPredicate()) {
+                validateNumericOperand(kind, expectedValue);
+            }
+        }
+    }
+
+    private static void validateNumericOperand(ConditionExpressionKind kind, String value) {
+        if (kind == ConditionExpressionKind.BODY_JSON_PATH_NUMBER_BETWEEN) {
+            Matcher matcher = JSON_NUMBER_RANGE_PATTERN.matcher(value);
+            if (!matcher.matches()) {
+                throw new IllegalArgumentException(
+                        "BODY_JSON_PATH_NUMBER_BETWEEN requires a JSON array containing exactly two numbers");
+            }
+            BigDecimal lower = new BigDecimal(matcher.group(1));
+            BigDecimal upper = new BigDecimal(matcher.group(2));
+            if (lower.compareTo(upper) > 0) {
+                throw new IllegalArgumentException("Numeric range lower bound must not exceed its upper bound");
+            }
+        } else if (!JSON_NUMBER_PATTERN.matcher(value).matches() || value.length() > 128) {
+            throw new IllegalArgumentException("Numeric body predicates require one JSON number literal");
+        } else {
+            new BigDecimal(value);
         }
     }
 
     private static boolean isJsonScalarLiteral(String value) {
         if ("null".equals(value) || "true".equals(value) || "false".equals(value)) return true;
-        if (value.matches("-?(?:0|[1-9][0-9]*)(?:\\\\.[0-9]+)?(?:[eE][+-]?[0-9]+)?")) return true;
+        if (JSON_NUMBER_PATTERN.matcher(value).matches()) return true;
         if (value.length() < 2 || value.charAt(0) != '"' || value.charAt(value.length() - 1) != '"') {
             return false;
         }
@@ -71,7 +101,11 @@ public record ConditionExpression(String expressionId, ConditionExpressionKind k
             if (current == '\\\\') {
                 if (++i >= value.length() - 1) return false;
                 char escaped = value.charAt(i);
-                if ("\\\"\\\\/bfnrt".indexOf(escaped) >= 0) continue;
+                if (escaped == '"' || escaped == '\\\\' || escaped == '/'
+                        || escaped == 'b' || escaped == 'f' || escaped == 'n'
+                        || escaped == 'r' || escaped == 't') {
+                    continue;
+                }
                 if (escaped != 'u' || i + 4 >= value.length() - 1) return false;
                 for (int digit = 1; digit <= 4; digit++) {
                     if (Character.digit(value.charAt(i + digit), 16) < 0) return false;
