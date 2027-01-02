@@ -2,7 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:wy_schema/wy_schema.dart';
 
 import 'package:wy_studio_core/providers/repository_provider.dart';
-import '../project_contents.dart';
+import 'package:wy_studio_core/projects/project_contents.dart';
 
 export 'package:wy_studio_core/providers/definition_provider.dart'
     show activeProjectIdProvider, projectsProvider;

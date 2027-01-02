@@ -1,9 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'component_inputs.dart';
+import 'package:wy_studio_core/components/component_inputs.dart';
 import 'package:wds/wds.dart';
-import 'component_catalog_entry.dart';
+import 'package:wy_studio_core/components/component_catalog_entry.dart';
 import 'package:wy_core/utils/utils.dart';
 import 'package:wy_studio_core/providers/component_provider.dart';
 
