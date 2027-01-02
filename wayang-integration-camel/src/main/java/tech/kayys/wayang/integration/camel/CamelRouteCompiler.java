@@ -54,25 +54,33 @@ final class CamelRouteCompiler {
     static final int MAX_RETRY_ATTEMPTS = 10;
     static final long MAX_IN_MEMORY_FILE_BYTES = 16L * 1024 * 1024;
 
+    private final CamelExtensionRegistry extensionRegistry;
     private final IntegrationDefinitionValidator validator;
 
     CamelRouteCompiler() {
+        this(CamelExtensionRegistry.builtIns());
+    }
+
+    CamelRouteCompiler(CamelExtensionRegistry extensionRegistry) {
+        this.extensionRegistry = Objects.requireNonNull(extensionRegistry, "extensionRegistry");
         ComponentCatalog catalog = new ComponentCatalog() {
             @Override
             public boolean supportsEndpoint(String componentId) {
-                return DIRECT_COMPONENT.equals(componentId) || "file".equals(componentId);
+                return CamelRouteCompiler.DIRECT_COMPONENT.equals(componentId)
+                        && CamelRouteCompiler.this.extensionRegistry.supportsEndpoint(componentId)
+                        || CamelRouteCompiler.this.extensionRegistry.supportsEndpoint(componentId);
             }
 
             @Override
             public boolean supportsPattern(String patternId) {
-                return SEND_PATTERN.equals(patternId) || CBR_PATTERN.equals(patternId)
-                        || MULTICAST_PATTERN.equals(patternId) || RECIPIENT_LIST_PATTERN.equals(patternId)
-                        || TRANSFORM_PATTERN.equals(patternId) || JSON_TRANSFORM_PATTERN.equals(patternId)
-                        || FILTER_PATTERN.equals(patternId)
-                        || ROUTING_SLIP_PATTERN.equals(patternId) || DYNAMIC_ROUTER_PATTERN.equals(patternId);
+                return CamelRouteCompiler.this.extensionRegistry.supportsPattern(patternId);
             }
         };
         this.validator = new IntegrationDefinitionValidator(catalog);
+    }
+
+    CamelExtensionRegistry extensionRegistry() {
+        return extensionRegistry;
     }
 
     List<CompiledRoute> compile(IntegrationDefinition definition, String tenantId, String deploymentId) {
