@@ -81,7 +81,6 @@ class BodyJsonPathPredicateTest {
                 ConditionExpressionKind.BODY_JSON_PATH_EXISTS, "$" + ".a".repeat(17), ""));
     }
 
-
     @Test
     void enforcesUtf8ByteLimitWithoutRelyingOnJavaCharacterCount() {
         String multibyteJson = "{\"value\":\"" + "€".repeat(BodyJsonPathPredicate.MAX_BODY_BYTES / 2) + "\"}";
