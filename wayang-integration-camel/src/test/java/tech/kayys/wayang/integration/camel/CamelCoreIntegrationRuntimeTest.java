@@ -1200,6 +1200,38 @@ class CamelCoreIntegrationRuntimeTest {
         }
     }
 
+
+    @Test
+    void aggregatorReleasesActiveGroupCapacityAfterSizeCompletion() throws Exception {
+        try (CamelCoreIntegrationRuntime runtime =
+                     new CamelCoreIntegrationRuntime(RuntimeConfiguration.empty())) {
+            var receipt = runtime.deploy(artifact(aggregatorDefinition(
+                    "aggregate-capacity", "GROUPED_BODIES", 2, 5_000, 1, 2))).toCompletableFuture().join();
+            String source = CamelRouteCompiler.endpointUri("tenant-a", "aggregate-capacity",
+                    receipt.deploymentId(), "in");
+            String target = CamelRouteCompiler.endpointUri("tenant-a", "aggregate-capacity",
+                    receipt.deploymentId(), "out");
+            runtime.camelContext().addRoutes(new RouteBuilder() {
+                @Override public void configure() {
+                    from(target).routeId("aggregate-capacity-target-" + receipt.deploymentId())
+                            .to("mock:aggregate-capacity");
+                }
+            });
+            MockEndpoint output = runtime.camelContext().getEndpoint("mock:aggregate-capacity", MockEndpoint.class);
+            output.expectedMessageCount(2);
+            ProducerTemplate producer = runtime.camelContext().createProducerTemplate();
+            try {
+                producer.sendBodyAndHeaders(source, "a-1", Map.of("X-Batch-ID", "batch-a"));
+                producer.sendBodyAndHeaders(source, "a-2", Map.of("X-Batch-ID", "batch-a"));
+                producer.sendBodyAndHeaders(source, "b-1", Map.of("X-Batch-ID", "batch-b"));
+                producer.sendBodyAndHeaders(source, "b-2", Map.of("X-Batch-ID", "batch-b"));
+                output.assertIsSatisfied();
+            } finally {
+                producer.stop();
+            }
+        }
+    }
+
     @Test
     void aggregatorSupportsConcatenatedTextAndLatestStrategies() throws Exception {
         try (CamelCoreIntegrationRuntime runtime =
