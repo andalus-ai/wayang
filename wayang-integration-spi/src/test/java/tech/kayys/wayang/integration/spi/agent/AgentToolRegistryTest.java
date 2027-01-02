@@ -24,6 +24,7 @@ class AgentToolRegistryTest {
             assertEquals(TOOL, descriptor);
             assertEquals("tenant-a", invocation.tenantId());
             authorized.set(true);
+            return AgentToolAuthorization.none();
         });
         var invocation = invocation();
         assertEquals(List.of(TOOL), registry.descriptors());
@@ -48,7 +49,7 @@ class AgentToolRegistryTest {
     @Test
     void rejectsDuplicateToolsAndExpiredDeadlines() {
         assertThrows(IllegalArgumentException.class,
-                () -> new AgentToolRegistry(List.of(provider(), provider()), (i, d) -> { }));
+                () -> new AgentToolRegistry(List.of(provider(), provider()), (i, d) -> AgentToolAuthorization.none()));
         var registry = new AgentToolRegistry(List.of(provider()), (i, d) -> fail("must not authorize expired call"));
         var expired = new AgentToolInvocation("inv-2", TOOL.toolId(), "tenant-a", "project-a", "agent-a",
                 "run-a", "actor-a", null, Instant.now().minusSeconds(1), "corr-2", new byte[0]);
@@ -80,7 +81,7 @@ class AgentToolRegistryTest {
             @Override public String providerId() { return "example.native"; }
             @Override public java.util.Collection<AgentToolDescriptor> tools() { return List.of(TOOL); }
             @Override public java.util.concurrent.CompletionStage<AgentToolResult> invoke(
-                    String toolId, AgentToolInvocation invocation) {
+                    String toolId, AgentToolInvocation invocation, AgentToolAuthorization authorization) {
                 invoked.set(true);
                 return CompletableFuture.completedFuture(new AgentToolResult("SUCCESS", Map.of(), new byte[]{7, 8}));
             }

@@ -83,7 +83,7 @@ final class CamelRouteCompiler {
 
     List<CompiledRoute> compile(IntegrationDefinition definition, String tenantId, String deploymentId) {
         Objects.requireNonNull(definition, "definition");
-        if (definition.schemaVersion() < 1 || definition.schemaVersion() > 5) {
+        if (definition.schemaVersion() < 1 || definition.schemaVersion() > 6) {
             throw new IllegalArgumentException("Unsupported Integration IR schema version: " + definition.schemaVersion());
         }
 
@@ -552,7 +552,7 @@ final class CamelRouteCompiler {
                 if (expression == null) {
                     throw new IllegalArgumentException("CBR branch references an unsupported condition expression");
                 }
-                branches.add(new CompiledBranch(expression.kind(), expression.headerName(), expression.expectedValue(), targetUri));
+                branches.add(new CompiledBranch(expression.kind(), expression.headerName(), expression.jsonPath(), expression.expectedValue(), targetUri));
             }
         }
         if (branches.isEmpty() || defaultTargetUri == null || route.edges().size() != route.nodes().size() - 1) {
@@ -806,10 +806,11 @@ final class CamelRouteCompiler {
         }
     }
 
-    record CompiledBranch(ConditionExpressionKind kind, String headerName, String expectedValue, String targetUri) {
+    record CompiledBranch(ConditionExpressionKind kind, String headerName, String jsonPath, String expectedValue, String targetUri) {
         CompiledBranch {
             Objects.requireNonNull(kind, "kind");
-            Objects.requireNonNull(headerName, "headerName");
+            if (kind.isHeaderPredicate()) Objects.requireNonNull(headerName, "headerName");
+            if (kind.isBodyJsonPredicate()) Objects.requireNonNull(jsonPath, "jsonPath");
             Objects.requireNonNull(expectedValue, "expectedValue");
             Objects.requireNonNull(targetUri, "targetUri");
         }

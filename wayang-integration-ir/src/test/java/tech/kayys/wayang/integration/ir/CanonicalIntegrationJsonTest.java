@@ -45,7 +45,7 @@ class CanonicalIntegrationJsonTest {
 
     @Test
     void rejectsUnknownSchemaVersions() {
-        IntegrationDefinition unsupported = new IntegrationDefinition(6, "orders", "1.0.0",
+        IntegrationDefinition unsupported = new IntegrationDefinition(7, "orders", "1.0.0",
                 List.of(), List.of());
 
         assertThrows(IllegalArgumentException.class,
@@ -126,6 +126,24 @@ class CanonicalIntegrationJsonTest {
                 List.of(), List.of())).contains("\"schemaVersion\":3"));
     }
 
+
+    @Test
+    void schemaV6SerializesJsonBodyPathConditionsWithoutChangingOlderShapes() {
+        ConditionExpression bodyCondition = new ConditionExpression(
+                "priority-order", ConditionExpressionKind.BODY_JSON_PATH_EQUALS,
+                null, "$.order.priority", Character.toString('"') + "high" + '"');
+        IntegrationDefinition v6 = new IntegrationDefinition(6, "orders", "6.0.0",
+                List.of(), List.of(), List.of(bodyCondition));
+
+        String canonical = CanonicalIntegrationJson.serialize(v6);
+
+        assertTrue(canonical.contains("\"kind\":\"BODY_JSON_PATH_EQUALS\""));
+        assertTrue(canonical.contains("\"headerName\":null"));
+        assertTrue(canonical.contains("\"jsonPath\":\"$.order.priority\""));
+        assertTrue(canonical.contains("\"expectedValue\":\"\\\"high\\\"\""));
+        assertEquals(Character.toString('"') + "high" + '"', bodyCondition.expectedValue());
+        assertEquals(64, CanonicalIntegrationJson.sha256(v6).length());
+    }
 
     @Test
     void schemaV5SerializesJmsAndAmqpContracts() {

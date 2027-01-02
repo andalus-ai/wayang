@@ -6,5 +6,5 @@ package tech.kayys.wayang.integration.spi.agent;
  */
 @FunctionalInterface
 public interface AgentToolInvocationAuthorizer {
-    void authorize(AgentToolInvocation invocation, AgentToolDescriptor descriptor);
+    AgentToolAuthorization authorize(AgentToolInvocation invocation, AgentToolDescriptor descriptor);
 }
