@@ -1782,3 +1782,21 @@ Status: probe harness added; first CI attempt was blocked by a missing reactor a
 - Tests cover exact-instance state mapping, exact-instance NOT_FOUND, cross-instance rejection, unsupported/failed/unknown observations, tenant isolation, provider mismatch, and a concurrent-writer race.
 - No REST status/undeploy/list endpoints, auto-redeploy, runtime reattachment, cross-replica coordination, or exactly-once guarantees are added.
 - Next gate: run API-core and JDBC module tests plus PostgreSQL-backed integration tests in CI; then review provider ownership and runtime selection wiring before exposing any tenant-scoped management endpoint.
+
+
+## Apache Camel — legacy EIP compatibility workstream
+
+**Status:** compatibility guardrails are being added; no legacy executor migration is authorized or implied.
+
+- [x] Keep `WayangEipExecutor` and the existing `EIP_TASK` execution path as the default behavioral authority.
+- [x] Add an executable compatibility test that runs a representative legacy filter/map pipeline through `EipLoader` and verifies the current output contract.
+- [x] Add fail-closed tests enumerating the legacy pattern IDs that Camel does not yet implement; each must be rejected before Camel route installation.
+- [x] Correct the compatibility guard list to the exact 33 case-sensitive `type` identifiers dispatched by `EipLoader`; document canonical rejection IDs and semantic families. This is an executable identifier guard, not schema parity.
+- [ ] Build a machine-readable legacy catalog from `EipLoader` and the Studio catalog, including nested-step schemas, fields, defaults, bounds, state requirements and versioned defaults.
+- [ ] Add paired legacy/Camel differential fixtures, beginning with stateless filter, transform and map; do not mark a pattern compatible until body, headers, cardinality and failure behavior match.
+- [ ] Add explicit state/delivery contracts and differential tests for idempotency, claim-check, aggregation/collect, retry/DLQ and connector acknowledgement boundaries.
+- [ ] Add a migration planner with dry-run diagnostics for unsupported or lossy legacy constructs; never rewrite persisted `EIP_TASK` definitions implicitly.
+- [ ] Consider an opt-in per-definition Camel execution flag only after the relevant pattern gates pass; retain immediate rollback to the legacy executor.
+- [ ] Retire `WayangEipExecutor` only after complete catalog parity, durable-state migration/recovery, release compatibility and production rollback evidence.
+
+See [Legacy EIP Compatibility Contract](architecture/integration/LEGACY-EIP-COMPATIBILITY.md) and [Camel Adapter Compatibility Inventory](architecture/integration/CAMEL-EIP-COMPATIBILITY.md).
