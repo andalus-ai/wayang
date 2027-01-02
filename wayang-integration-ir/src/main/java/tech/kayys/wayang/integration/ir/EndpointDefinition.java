@@ -11,19 +11,29 @@ public record EndpointDefinition(
         Map<String, String> properties,
         Map<String, SecretReference> secretReferences,
         HttpEndpointConfiguration httpConfiguration,
-        KafkaEndpointConfiguration kafkaConfiguration) {
+        KafkaEndpointConfiguration kafkaConfiguration,
+        JmsEndpointConfiguration jmsConfiguration,
+        AmqpEndpointConfiguration amqpConfiguration) {
 
     /** Backwards-compatible constructor for schema-v1 endpoint definitions. */
     public EndpointDefinition(String endpointId, String componentId, EndpointRole role,
             Map<String, String> properties, Map<String, SecretReference> secretReferences) {
-        this(endpointId, componentId, role, properties, secretReferences, null, null);
+        this(endpointId, componentId, role, properties, secretReferences, null, null, null, null);
     }
 
     /** Backwards-compatible constructor for schema-v2/v3 endpoint definitions. */
     public EndpointDefinition(String endpointId, String componentId, EndpointRole role,
             Map<String, String> properties, Map<String, SecretReference> secretReferences,
             HttpEndpointConfiguration httpConfiguration) {
-        this(endpointId, componentId, role, properties, secretReferences, httpConfiguration, null);
+        this(endpointId, componentId, role, properties, secretReferences, httpConfiguration, null, null, null);
+    }
+
+    /** Backwards-compatible constructor for schema-v4 endpoint definitions. */
+    public EndpointDefinition(String endpointId, String componentId, EndpointRole role,
+            Map<String, String> properties, Map<String, SecretReference> secretReferences,
+            HttpEndpointConfiguration httpConfiguration, KafkaEndpointConfiguration kafkaConfiguration) {
+        this(endpointId, componentId, role, properties, secretReferences,
+                httpConfiguration, kafkaConfiguration, null, null);
     }
 
     public EndpointDefinition {
