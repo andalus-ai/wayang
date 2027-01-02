@@ -228,6 +228,49 @@ final class ReleaseArtifactCatalog {
         return runtimeProviderArtifacts(providerId);
     }
 
+    /**
+     * Adds only component/provider artifacts not already supplied transitively by the requested base roots.
+     * The first root remains the application entry-point artifact for template compatibility.
+     */
+    static List<String> minimalPomRoots(Collection<String> componentIds, Collection<String> runtimeProviderIds,
+            boolean gamelan, Collection<String> requestedRoots) {
+        Objects.requireNonNull(componentIds, "componentIds");
+        Objects.requireNonNull(runtimeProviderIds, "runtimeProviderIds");
+        Objects.requireNonNull(requestedRoots, "requestedRoots");
+        String base = gamelan ? "wayang-gamelan-worker" : "wayang-embed";
+        LinkedHashSet<String> direct = new LinkedHashSet<>();
+        direct.add(base);
+        requestedRoots.stream().filter(root -> !base.equals(root)).forEach(direct::add);
+        Set<String> closure = dependencyClosure(direct);
+
+        TreeSet<String> selected = new TreeSet<>();
+        for (String componentId : componentIds) {
+            List<String> mapped = componentArtifacts(componentId);
+            if (mapped == null) throw new IllegalArgumentException(
+                    "No Maven artifact mapping is registered for component '" + componentId + "'");
+            selected.addAll(mapped);
+        }
+        for (String providerId : runtimeProviderIds) {
+            List<String> mapped = runtimeProviderArtifacts(providerId);
+            if (mapped == null) throw new IllegalArgumentException(
+                    "No Maven artifact mapping is registered for runtime provider '" + providerId + "'");
+            selected.addAll(mapped);
+        }
+        for (String artifactId : selected) {
+            if (closure.contains(artifactId)) continue;
+            direct.add(artifactId);
+            closure.addAll(dependencyClosure(List.of(artifactId)));
+        }
+        return List.copyOf(direct);
+    }
+
+    private static Set<String> dependencyClosure(Collection<String> roots) {
+        LinkedHashSet<String> ordered = new LinkedHashSet<>();
+        Set<String> visiting = new LinkedHashSet<>();
+        for (String root : roots) visit(root, ordered, visiting);
+        return new LinkedHashSet<>(ordered);
+    }
+
     static List<String> mappedArtifacts(String componentId) {
         return componentArtifacts(componentId);
     }
