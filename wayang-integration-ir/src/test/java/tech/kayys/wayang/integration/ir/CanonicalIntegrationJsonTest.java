@@ -131,7 +131,7 @@ class CanonicalIntegrationJsonTest {
     void schemaV6SerializesJsonBodyPathConditionsWithoutChangingOlderShapes() {
         ConditionExpression bodyCondition = new ConditionExpression(
                 "priority-order", ConditionExpressionKind.BODY_JSON_PATH_EQUALS,
-                null, "$.order.priority", "\\"high\\"");
+                null, "$.order.priority", Character.toString('"') + "high" + '"');
         IntegrationDefinition v6 = new IntegrationDefinition(6, "orders", "6.0.0",
                 List.of(), List.of(), List.of(bodyCondition));
 
