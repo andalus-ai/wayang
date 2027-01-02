@@ -164,17 +164,21 @@ class CamelRoutingSlipDynamicRouterTest {
     @Test
     void compilerRejectsRoutingSlipUnknownEndpointAndOversizedSlip() {
         IntegrationDefinition unknown = routingSlipDefinition("missing");
-        assertThrows(CompletionException.class,
-                () -> new CamelCoreIntegrationRuntime(RuntimeConfiguration.empty())
-                        .deploy(artifact(unknown)).toCompletableFuture().join());
+        try (CamelCoreIntegrationRuntime runtime =
+                     new CamelCoreIntegrationRuntime(RuntimeConfiguration.empty())) {
+            assertThrows(CompletionException.class,
+                    () -> runtime.deploy(artifact(unknown)).toCompletableFuture().join());
+        }
         IntegrationDefinition tooMany = new IntegrationDefinition(1, "long-slip", "1",
                 endpoints(), List.of(new RouteDefinition("route", "in", "slip",
                 List.of(new RouteNode("slip", "wayang.routing-slip",
                         Map.of("endpointIds", String.join(",", java.util.Collections.nCopies(33, "first"))), null)),
                 List.of(), POLICY)));
-        assertThrows(CompletionException.class,
-                () -> new CamelCoreIntegrationRuntime(RuntimeConfiguration.empty())
-                        .deploy(artifact(tooMany)).toCompletableFuture().join());
+        try (CamelCoreIntegrationRuntime runtime =
+                     new CamelCoreIntegrationRuntime(RuntimeConfiguration.empty())) {
+            assertThrows(CompletionException.class,
+                    () -> runtime.deploy(artifact(tooMany)).toCompletableFuture().join());
+        }
     }
 
     private static IntegrationDefinition routingSlipDefinition() {
