@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:wy_agent_plugin/agent/agent_services.dart';
-import 'package:wy_agent_plugin/agent/tool_type_infoe.dart';
+
+import '../../wy_agent_core/lib/agent/agent_services.dart';
+import '../../wy_agent_core/lib/agent/tool_type_infoe.dart';
 
 void main() {
   group('fallbackToolTypes', () {

@@ -2,15 +2,16 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wds/wds.dart';
-import 'package:wayang_studio/features/runs/run_events.dart';
-import 'package:wayang_studio/features/studio/studio_modes.dart';
+import 'package:wy_studio_runs/runs/run_events.dart';
+import 'package:wy_studio_core/studio/studio_modes.dart';
 import 'package:wy_schema/wy_schema.dart';
-import 'package:wayang_studio/providers/definition_provider.dart';
-import 'package:wayang_studio/providers/navigation_provider.dart';
-import 'package:wayang_studio/providers/run_provider.dart' show startRunRequestProvider;
-import 'package:wayang_studio/features/studio/studio_provider.dart';
-import 'package:wayang_studio/features/runs/runs_screen.dart';
-import 'package:wayang_studio/features/runs/core/run_view.dart';
+import 'package:wy_studio_core/providers/definition_provider.dart';
+import 'package:wy_studio_core/providers/navigation_provider.dart';
+import 'package:wy_studio_core/providers/run_provider.dart'
+    show startRunRequestProvider;
+import 'package:wy_studio_core/studio/studio_provider.dart';
+import 'package:wy_studio_runs/runs/runs_screen.dart';
+import 'package:wy_studio_runs/runs/core/run_view.dart';
 
 void main() {
   testWidgets('Runs uses WDS page, filters and empty state', (tester) async {

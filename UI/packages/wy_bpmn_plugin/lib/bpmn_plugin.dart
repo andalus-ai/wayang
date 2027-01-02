@@ -4,6 +4,8 @@ import 'package:wy_plugin_core/plugins/plugin.dart';
 
 import 'bpmn_screen.dart';
 
+Widget _buildBpmnScreen(BuildContext _) => const BpmnScreen();
+
 class BpmnPlugin extends StudioPlugin {
   const BpmnPlugin();
   @override
@@ -43,6 +45,6 @@ class BpmnPlugin extends StudioPlugin {
   PluginNavEntry get navEntry => PluginNavEntry(
     label: 'Process Designer',
     icon: Icons.account_tree_rounded,
-    builder: (context) => const BpmnScreen(),
+    builder: _buildBpmnScreen,
   );
 }

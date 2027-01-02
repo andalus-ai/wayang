@@ -12,7 +12,7 @@ class PodmanInspectParserTest {
               "Id":"abcdef0123456789abcdef0123456789",
               "Image":"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
               "ImageName":"registry.example/worker@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-              "State":{"Running":true,"Status":"running","Pid":1234,"ExitCode":0},
+              "State":{"Running":true,"Status":"running","Pid":1234,"ExitCode":0,"CgroupPath":"/user.slice/libpod-abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789.scope"},
               "HostConfig":{
                 "NetworkMode":"none","ReadonlyRootfs":true,"Privileged":false,
                 "PidMode":"private","IpcMode":"private","UTSMode":"private","UsernsMode":"private",
@@ -32,6 +32,7 @@ class PodmanInspectParserTest {
         assertEquals("abcdef0123456789abcdef0123456789", document.id());
         assertEquals("sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", document.imageId());
         assertEquals(Boolean.TRUE, document.state().running());
+        assertEquals("/user.slice/libpod-abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789.scope", document.state().cgroupPath());
         assertEquals("none", document.hostConfiguration().networkMode());
         assertEquals(Boolean.TRUE, document.hostConfiguration().readOnlyRootFilesystem());
         assertEquals(java.util.List.of("ALL"), document.hostConfiguration().capabilityDrops());

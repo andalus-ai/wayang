@@ -27,9 +27,21 @@
             <artifactId>andalus-engine</artifactId>
             <version>${andalus.version}</version>
         </dependency>
+        <!-- Direct dependency: this adapter invokes the supported Runtime lifecycle API. -->
+        <dependency>
+            <groupId>tech.kayys.andalus</groupId>
+            <artifactId>andalus-runtime-core</artifactId>
+            <version>${andalus.version}</version>
+        </dependency>
         <dependency>
             <groupId>tech.kayys.andalus</groupId>
             <artifactId>andalus-plugin-spi</artifactId>
+            <version>${andalus.version}</version>
+        </dependency>
+        <!-- Portable immutable host-definition revision handoff contract. -->
+        <dependency>
+            <groupId>tech.kayys.andalus</groupId>
+            <artifactId>andalus-runtime-spi</artifactId>
             <version>${andalus.version}</version>
         </dependency>
         <dependency>

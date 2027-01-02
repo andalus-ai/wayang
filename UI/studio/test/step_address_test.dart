@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:wayang_studio/features/pipeline/step_address.dart';
+import 'package:wy_studio_core/pipeline/step_address.dart';
 
 void main() {
   group('StepAddress', () {

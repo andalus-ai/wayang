@@ -3,12 +3,13 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:wayang_studio/features/api/api_client.dart';
-import 'package:wayang_studio/features/studio/wayang_repository.dart';
-import 'package:wayang_studio/features/release/models/release_form.dart';
+import 'package:wy_network/api/api_client.dart';
+import 'package:wy_studio_core/studio/wayang_repository.dart';
+import 'package:wy_release/release/models/release_form.dart';
 
 void main() {
-  test('planRelease preserves structured publisher validation errors', () async {
+  test('planRelease preserves structured publisher validation errors',
+      () async {
     late http.Request captured;
     final api = ApiClient(
       const ApiConfig(baseUrl: 'https://wayang.example.test'),
@@ -55,8 +56,8 @@ void main() {
         isA<WayangApiException>()
             .having((error) => error.status, 'HTTP status', 422)
             .having((error) => error.code, 'WEM code', 'WYG-PUBL-001')
-            .having((error) => error.traceId, 'trace ID',
-                'trace-release-preview')
+            .having(
+                (error) => error.traceId, 'trace ID', 'trace-release-preview')
             .having((error) => error.correlationId, 'correlation ID',
                 'corr-release-preview')
             .having((error) => error.fieldErrors, 'field errors', hasLength(1))
@@ -67,8 +68,7 @@ void main() {
     );
 
     expect(captured.method, 'POST');
-    expect(captured.url.path,
-        '/api/v1/projects/project-123/release/plan');
+    expect(captured.url.path, '/api/v1/projects/project-123/release/plan');
     expect(jsonDecode(captured.body), form.toJson());
   });
 }

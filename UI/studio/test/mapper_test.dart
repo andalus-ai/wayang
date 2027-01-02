@@ -9,7 +9,7 @@ import 'package:wy_dmn_plugin/dmn/dmn_mapper.dart';
 // validates, publishes and executes: if the mappers reproduce them, what the Studio saves is what the server runs.
 
 Map<String, dynamic> fixture(String name) =>
-    jsonDecode(File('../docs/contract/$name.json').readAsStringSync())
+    jsonDecode(File('../../docs/contract/$name.json').readAsStringSync())
         as Map<String, dynamic>;
 
 /// Deep equality where 1 and 1.0 are the same number (JSON has one number type).

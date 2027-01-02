@@ -2,10 +2,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:wy_internal_plugin/channels/channels_host.dart';
 import 'package:wy_schema/wy_schema.dart';
 
-import '../../features/runs/core/trigger.dart';
-import '../../features/secrets/models/oauth_connection.dart';
-import '../../features/studio/wayang_repository.dart';
-import '../../providers/repository_provider.dart';
+import 'package:wy_secret/secrets/models/oauth_connection.dart';
+import 'package:wy_studio_runs/runs/core/trigger.dart';
+import 'package:wy_studio_core/studio/wayang_repository.dart';
+import 'package:wy_studio_core/providers/repository_provider.dart';
 
 /// Studio adapter. All transport, tenant and authorization concerns remain
 /// behind [WayangRepository].

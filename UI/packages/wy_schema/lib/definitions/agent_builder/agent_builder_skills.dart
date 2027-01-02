@@ -193,7 +193,20 @@ mixin _AgentBuilderSkills on _AgentBuilderStateBase {
     final key = ids.join('\\u0000');
     if (_requirementsCache == null || _requirementsCacheKey != key) {
       _requirementsCacheKey = key;
-      _requirementsCache = widget.loadSkillRequirements!(List<String>.unmodifiable(ids));
+      try {
+        final future = widget.loadSkillRequirements!(
+          List<String>.unmodifiable(ids),
+        );
+        future.ignore();
+        _requirementsCache = future;
+      } catch (error, stackTrace) {
+        final future = Future<Map<String, List<String>>>.error(
+          error,
+          stackTrace,
+        );
+        future.ignore();
+        _requirementsCache = future;
+      }
     }
     return _requirementsCache!;
   }
@@ -326,6 +339,8 @@ mixin _AgentBuilderSkills on _AgentBuilderStateBase {
             tooltip: unavailable.contains(id)
                 ? 'This skill is not in the published skill catalog'
                 : 'Selected skill',
+            deleteIcon: const Icon(Icons.close, size: 16),
+            deleteButtonTooltipMessage: 'Remove $id',
             onDeleted: () => _put(
                 withSkills(_doc ?? doc,
                     readSkills(_doc ?? doc).where((x) => x != id).toList()),

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Confirms leaving a dirty DMN editor and only permits a save transition
 /// when persistence reports success.

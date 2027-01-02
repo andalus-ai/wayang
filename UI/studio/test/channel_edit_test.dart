@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import '../../packages/wy_internal_plugin/lib/channels/channel_edit.dart';
+import 'package:wy_internal_plugin/channels/channel_edit.dart';
 
 void main() {
   test('trigger ids follow the server rule', () {

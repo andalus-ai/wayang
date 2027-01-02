@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:wayang_studio/features/projects/project_contents.dart';
-import 'package:wayang_studio/features/studio/studio_modes.dart';
+import 'package:wy_studio_core/projects/project_contents.dart';
+import 'package:wy_studio_core/studio/studio_modes.dart';
 import 'package:wy_schema/wy_schema.dart';
 
 DefinitionSummary _d(DefinitionKind k, String id, String? project) =>

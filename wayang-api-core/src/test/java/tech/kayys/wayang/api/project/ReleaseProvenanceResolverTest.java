@@ -45,7 +45,7 @@ class ReleaseProvenanceResolverTest {
             @Override public String version() { return "1.0.0"; }
             @Override public List<EngineAdapterDescriptor> adapters() {
                 return List.of(new EngineAdapterDescriptor("acme.workflow.adapter", "1.4.0",
-                        "acme-workflow", "acme.workflow", List.of("wayang.agent.invoke")));
+                        "acme-workflow", "acme.workflow", List.of("wayang.agent.invoke"), List.of("acme.workflow.runtime")));
             }
         };
 
@@ -100,6 +100,7 @@ class ReleaseProvenanceResolverTest {
         assertEquals("acme-storage", ((Map<?, ?>) ((List<?>) provenance.get("capabilityPacks")).get(0)).get("id"));
         assertEquals("acme.storage/read", ((Map<?, ?>) ((List<?>) provenance.get("nodeDescriptors")).get(0)).get("typeId"));
         assertEquals("acme.workflow.adapter", ((Map<?, ?>) ((List<?>) provenance.get("engineAdapters")).get(0)).get("id"));
+        assertEquals(List.of("acme.workflow.runtime"), provenance.get("runtimeProviderIds"));
         assertEquals(List.of("wayang.agent.invoke", "wayang.bpmn.control-flow"),
                 ((Map<?, ?>) bundle.get("requires")).get("runtimeComponents"));
         assertThrows(IllegalArgumentException.class,
@@ -123,6 +124,7 @@ class ReleaseProvenanceResolverTest {
         assertEquals("acme.invoice/v1:invoice-100", attributed.get("selector"));
         assertEquals(List.of("acme.storage/read"), attributed.get("nodeTypeIds"));
         assertEquals(List.of("acme.workflow.adapter"), attributed.get("engineAdapterIds"));
+        assertEquals(List.of("acme.workflow.runtime"), attributed.get("runtimeProviderIds"));
         assertEquals(List.of("wayang.agent.invoke", "wayang.bpmn.control-flow"), attributed.get("componentRoots"));
     }
 }

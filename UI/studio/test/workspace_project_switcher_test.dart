@@ -3,11 +3,11 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:wayang_studio/features/api/api_client.dart';
-import 'package:wayang_studio/features/studio/wayang_repository.dart';
+import 'package:wy_network/api/api_client.dart';
+import 'package:wy_studio_core/studio/wayang_repository.dart';
 import 'package:wy_schema/wy_schema.dart';
-import 'package:wayang_studio/providers/repository_provider.dart';
-import 'package:wayang_studio/providers/navigation_provider.dart';
+import 'package:wy_studio_core/providers/repository_provider.dart';
+import 'package:wy_studio_core/providers/navigation_provider.dart';
 import 'package:wayang_studio/features/projects/provider/project_provider.dart';
 import 'package:wayang_studio/features/shell/workspace_project_switcher.dart';
 import 'package:wy_bpmn_plugin/provider/bpmn_provider.dart';
@@ -30,7 +30,8 @@ void main() {
       repositoryProvider.overrideWithValue(_Repository()),
     ]);
     addTearDown(container.dispose);
-    container.read(activeBpmnDiagramIdProvider.notifier).state = 'alpha-process';
+    container.read(activeBpmnDiagramIdProvider.notifier).state =
+        'alpha-process';
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
@@ -51,13 +52,14 @@ void main() {
     expect(find.text('Alpha workspace'), findsOneWidget);
   });
 
-  testWidgets('compact switcher keeps project scope available as an icon', (tester) async {
+  testWidgets('compact switcher keeps project scope available as an icon',
+      (tester) async {
     final container = ProviderContainer(overrides: [
       repositoryProvider.overrideWithValue(_Repository()),
     ]);
     addTearDown(container.dispose);
     final semantics = tester.ensureSemantics();
-    addTearDown(semantics.dispose);
+    try {
 
     await tester.pumpWidget(
       UncontrolledProviderScope(
@@ -70,7 +72,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byIcon(Icons.folder_open_outlined), findsOneWidget);
-    expect(find.bySemanticsLabel('Project scope: All projects'), findsOneWidget);
+    expect(
+        find.bySemanticsLabel('Project scope: All projects'), findsOneWidget);
     expect(find.text('All projects'), findsNothing);
 
     await tester.tap(find.byKey(const ValueKey('workspace-project-switcher')));
@@ -79,7 +82,11 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(container.read(activeProjectIdProvider), 'beta');
-    expect(find.bySemanticsLabel('Project scope: Beta workspace'), findsOneWidget);
+    expect(
+        find.bySemanticsLabel('Project scope: Beta workspace'), findsOneWidget);
+    } finally {
+      semantics.dispose();
+    }
   });
 
   testWidgets('manage projects navigates to the projects section',
@@ -123,8 +130,8 @@ void main() {
     );
 
     expect(find.text('Loading projects…'), findsOneWidget);
-    expect(find.byKey(const ValueKey('workspace-project-switcher')),
-        findsNothing);
+    expect(
+        find.byKey(const ValueKey('workspace-project-switcher')), findsNothing);
 
     pending.complete(const []);
     await tester.pumpAndSettle();
@@ -162,5 +169,4 @@ void main() {
     expect(attempts, 2);
     expect(find.text('All projects'), findsOneWidget);
   });
-
 }

@@ -1,0 +1,33 @@
+name: wy_mapper
+description: Pipeline and field mapping builder widgets for Wayang Studio.
+version: 0.0.1
+publish_to: none
+
+environment:
+  sdk: ^3.14.4
+  flutter: ">=1.17.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_riverpod: ^3.5.0
+  material_ui: ^1.12.0
+  wds:
+    path: ../wds
+  wy_core:
+    path: ../wy_core
+  wy_network:
+    path: ../wy_network
+  wy_schema:
+    path: ../wy_schema
+  wy_openapi:
+    path: ../wy_openapi
+  wy_bpmn_plugin:
+    path: ../wy_bpmn_plugin
+  wy_studio_core:
+    path: ../wy_studio_core
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0

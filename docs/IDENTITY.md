@@ -23,8 +23,8 @@ Studio / webhook caller                         Wayang API                      
   into tenant `acme`.
 * **Permissions**: Numu permission codes `wayang.definition.read|write`, `wayang.run.read|start|cancel`,
   `wayang.task.complete`, `wayang.message.send`, `wayang.secret.list|manage`,
-  `wayang.knowledge.schema.read|register|publish|request.approval|approve|revoke.approval|policy.manage|activate`, and
-  `wayang.admin` (admin implies all). Schema request, approval, revocation, policy management, publication and activation are separate tenant-wide capabilities;
+  `wayang.knowledge.schema.read|register|publish|request.approval|approve|revoke.approval|policy.manage|activate`,
+  `wayang.integration.deploy`, and `wayang.admin` (admin implies all). Schema request, approval, revocation, policy management, publication and activation are separate tenant-wide capabilities;
   the default VIEWER, OPERATOR and DESIGNER roles receive schema read only.
   Create these in Numu and put them in Numu roles.
 * **Scopes**: checked at `<tenant>.wayang`. Numu inherits grants down the dot-path, so a role granted at `<tenant>`
@@ -141,3 +141,16 @@ call, and inventing one would be guesswork. So Wayang keeps its own:
   edits (no gRPC jars here). **Never run**: that Quarkus propagates the gRPC `Context` into `@Blocking` worker threads (I
   believe it does, I have not seen it), and that `handshakeRequest().query()` is the right websockets-next accessor. If the
   context does not propagate, numu-mode gRPC answers UNAUTHENTICATED (fails closed), so it would be noticed at once.
+
+
+## Integration deployment authorization boundary
+
+The transport resolves the request's bearer credential into the immutable `Principal` using the configured JWT, Numu, or local mode. The trusted application service must receive that resolved principal explicitly; it must not accept a tenant ID, actor ID, or permission set from the request body as a substitute.
+
+The engine-neutral `IntegrationDeploymentService` enforces both:
+- `INTEGRATION_DEPLOY` (`wayang.integration.deploy`) on the resolved principal; and
+- exact equality between `Principal.tenantId()` and the `IntegrationArtifact.tenantId()` being deployed.
+
+A tenant mismatch is forbidden before the runtime is called. The service does not authenticate credentials itself and must only be called with a principal produced by the server's authentication boundary. `IntegrationArtifact.tenantId` remains deployment metadata, not an identity source. Camel remains unaware of principals, tokens, Numu, JWT, and REST.
+
+Create the `wayang.integration.deploy` permission in Numu and grant it only to roles/service accounts that may publish and deploy integrations. Existing ADMIN implies all permissions; no existing non-admin role receives this new capability by default. JWT issuers may grant it through the configured explicit permission claim.

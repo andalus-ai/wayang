@@ -3,16 +3,16 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:wayang_studio/features/api/api_client.dart';
-import 'package:wayang_studio/features/studio/wayang_repository.dart';
+import 'package:wy_network/api/api_client.dart';
+import 'package:wy_studio_core/studio/wayang_repository.dart';
 import 'package:wayang_studio/features/projects/projects_screen.dart';
 import 'package:wds/wds.dart';
 import 'package:wy_schema/wy_schema.dart';
-import 'package:wayang_studio/providers/repository_provider.dart';
+import 'package:wy_studio_core/providers/repository_provider.dart';
 import 'package:wayang_studio/features/projects/provider/project_provider.dart';
 import 'package:wy_bpmn_plugin/provider/bpmn_provider.dart';
-import 'package:wayang_studio/providers/navigation_provider.dart';
-import 'package:wayang_studio/features/studio/studio_provider.dart';
+import 'package:wy_studio_core/providers/navigation_provider.dart';
+import 'package:wy_studio_core/studio/studio_provider.dart';
 
 /// A repository that never touches the network: it keeps projects in memory and records what the screen asked for.
 class _FakeRepo extends WayangRepository {
@@ -220,6 +220,10 @@ void main() {
   testWidgets(
       'deleting a project clears it if it becomes active while deletion is pending',
       (tester) async {
+    tester.view.physicalSize = const Size(1280, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     final repo = _DelayedDeleteRepo([
       const Project(id: 'alpha', name: 'Alpha'),
       const Project(id: 'beta', name: 'Beta'),
@@ -238,7 +242,8 @@ void main() {
 
     // Simulate a separate scope change while the repository request is pending.
     container.read(activeProjectIdProvider.notifier).state = 'alpha';
-    container.read(activeBpmnDiagramIdProvider.notifier).state = 'alpha-process';
+    container.read(activeBpmnDiagramIdProvider.notifier).state =
+        'alpha-process';
     repo.deleteCompleter.complete();
     await tester.pumpAndSettle();
 

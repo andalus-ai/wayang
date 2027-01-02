@@ -40,7 +40,7 @@ Rules for contributors: a definition means the same across Studio product modes 
 
 ## Java and module conventions
 
-- Follow the Java/JDK baseline and style established by the module being changed; do not casually raise the project-wide baseline.
+- Wayang's minimum supported JDK and Maven compiler release are Java 25. Use JDK 25 for local builds, CI, generated applications and runtime images; do not add Java 21 compatibility profiles or lower module-specific release overrides. Any future baseline change requires an explicit platform decision and coordinated updates to build, CI, generated artifacts and support documentation.
 - Prefer Java records for immutable data where consistent with the current baseline. Avoid Lombok unless the existing module already requires it.
 - Keep core modules free of transport, Quarkus, persistence, and vendor-specific dependencies unless their responsibility explicitly requires them.
 - Use SPIs/adapters for persistence, transports, identity, secrets, and external engines.
@@ -63,3 +63,8 @@ Rules for contributors: a definition means the same across Studio product modes 
 - Assert exact descriptor/executable parity, expected transport method and route, request-count delta, and rejection of unsupported ids/versions before I/O. Use the explicit request-count overload for operations that make multiple requests.
 - Preserve separate tests for operation payload semantics, OAuth scopes/access/side-effect/idempotency metadata, and legacy `call(config, inputs)` behavior where supported. The shared kit deliberately does not guess connector-specific metadata or payload correctness.
 - See [Operation Connector Test Kit](../OPERATION-CONNECTOR-TESTKIT.md) for artifact coordinates and a complete usage example.
+
+## PR discipline
+- Use a dedicated feature branch and open a PR against the default branch for each coherent milestone.
+- PR description states scope, ownership, security implications, tests actually run, and known gaps.
+- Do not merge unless explicitly requested.

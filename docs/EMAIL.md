@@ -1,7 +1,9 @@
 # Email (Gmail) and connected accounts
 
-Gmail is reached through **OAuth2 connections**, not passwords. A connection is a per-tenant authorised account; the
-workflow refers to it as `${secret:oauth.<connection-id>}` and gets a fresh access token at run time.
+Gmail is reached through **OAuth2 connections**, not passwords. A connection is a per-tenant authorised account. Legacy
+workflow connector nodes may refer to it as `${secret:oauth.<connection-id>}` and get a fresh access token at run time.
+Bound agent tools must instead use a project-owned connection reference and the host authorization boundary; they must not
+carry raw OAuth secret references in the agent definition.
 
 ## Setup
 
@@ -91,3 +93,31 @@ The built-in Google API connectors expose version-pinned operations for bound ag
 - Sheets: `read@1.0.0` and `append@1.0.0` (the configured `spreadsheets` OAuth scope).
 - Calendar delete is marked destructive; create and Sheets append are writes. Host policy must authorize the actor independently of descriptor metadata.
 - Bound calls dispatch exact operation id/version out-of-band. Ordinary workflow nodes retain their legacy config-selected operation behavior.
+
+### Calendar-enabled assistant starter
+
+The assistant template's `calendarConnection` parameter is a **project connection reference**, not a tenant OAuth connection id. It defaults to `calendar`.
+
+1. Create or authorise a Google OAuth connection with both scopes:
+   - `https://www.googleapis.com/auth/calendar.readonly`
+   - `https://www.googleapis.com/auth/calendar.events`
+2. Create the assistant template with `calendar=true`. The template writes the exact `gcal.list@1.0.0` and `gcal.create@1.0.0` bindings, but deliberately leaves the decision, agent and process as drafts. A new project cannot already own its project-connection alias.
+3. Bind the alias to the connected account:
+   `POST /api/v1/projects/{projectId}/oauth-connections {"reference":"calendar","connectionId":"work"}`
+   This requires `SECRET_MANAGE` on the project. Replace `calendar` or `work` with the alias and OAuth connection id you chose.
+4. Publish the decision, agent and process in dependency order through the normal Studio/API publish flow. Publication checks the exact operation version, project ownership, connection status, provider and granted scopes.
+
+The agent definition stores only operation identifiers and the project alias. It does **not** contain `accessToken`, `${secret:oauth.*}`, or a tenant-wide connection id. At invocation time the host re-resolves the operation and project connection, checks actor policy and scopes, and only then resolves the short-lived access token. Revoking or unbinding the connection therefore blocks the next call.
+
+Creating an event is additionally approval-gated in the assistant conversation. Approval is not an authorization grant: host policy still decides whether the actor may perform the operation. A standalone embedded release has no trusted project/actor authorizer and must refuse bound OAuth calls; it must not fall back to resolving a raw OAuth secret. The hosted REST reference runtime installs the live authorizer, but a host must provide an explicit `AgentToolOperationPolicy`; the default is deny. Approval-gated bound calls additionally require a host-provided `AgentToolApprovalEvidenceVerifier`. It must validate and atomically consume a one-time receipt bound to the exact tenant, project, engine-supplied run id, actor, agent, tool, operation/version and arguments. The run id is passed through the runtime's run-context connector contract; it is not read from workflow variables. The `humanApproved` flag alone is never evidence. If no verifier is installed, approval-gated bound calls are denied even when the operation policy allows them. The current runtime does not yet issue or propagate these receipts from the human-task completion lifecycle, so hosts must not enable such calls by treating workflow output or a model-supplied value as a receipt.
+
+Calendar-enabled templates currently require the project-alias bind-and-publish step before they can be released or run. Google Calendar API calls have not been verified against a live Google account; connector behavior is covered by the repository's HTTP/contract tests.
+
+
+### Durable approval receipt storage
+
+The hosted REST runtime now has a default store-backed verifier. With `wayang.store=jdbc`, receipt digests and invocation-binding fingerprints are persisted in `wayang_agent_approval_receipt`; the raw bearer receipt is returned only by the issuer and is never stored. Consumption is a single conditional database update, so only one concurrent caller can win. Receipts expire and are bound to tenant, project, engine run ID, actor, agent, tool, connector, operation/version, project connection reference and canonicalized arguments. The JDBC schema is included in `JdbcSchema.apply`.
+
+With `wayang.store=memory`, the in-memory receipt store is process-local and is suitable only for tests or ephemeral single-process use; it is not a production replay boundary across restarts or replicas.
+
+**Lifecycle limitation remains:** this change supplies durable storage and connects it to the verifier, but does not yet mint receipts from authenticated human-task completion or inject them into the resumed run through a trusted, non-workflow-variable channel. The API must not accept `approvalReceipt` from caller-supplied task outputs as evidence. Until that completion/resume integration is implemented, the default verifier has no trusted receipt to accept and approval-gated bound actions remain fail-closed. The REST task-completion boundary rejects this reserved field before resuming the run, leaving the task pending; ordinary approval booleans do not create authorization evidence.

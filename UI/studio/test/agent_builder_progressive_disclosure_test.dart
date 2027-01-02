@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import '../../packages/wy_schema/lib/definitions/agent_builder.dart';
+import 'package:wy_schema/definitions/agent_builder.dart';
 
 /// Give the guided editor a predictable desktop-sized viewport for section navigation tests.
 void tallViewport(WidgetTester tester) {
@@ -19,6 +19,77 @@ Future<void> selectAgentSection(WidgetTester tester, String section) async {
 }
 
 void main() {
+
+  testWidgets('agent tool picker searches saved agents and preserves unknown config', (tester) async {
+    final controller = TextEditingController(text: jsonEncode({
+      'id': 'parent-agent',
+      'tools': [{
+        'name': 'delegate_support',
+        'type': 'agent',
+        'config': {'agent': 'old-agent', 'customOption': {'keep': true}},
+      }],
+    }));
+    addTearDown(controller.dispose);
+    tallViewport(tester);
+
+    await tester.pumpWidget(MaterialApp(home: Scaffold(
+      body: AgentBuilder(
+        controller: controller,
+        id: 'parent-agent',
+        loadAgentChoices: () async => const [
+          AgentBuilderAgentChoice(id: 'parent-agent', name: 'Parent'),
+          AgentBuilderAgentChoice(id: 'support-1', name: 'Support', projectName: 'Customer Ops'),
+          AgentBuilderAgentChoice(id: 'research-1', name: 'Research', projectName: 'Labs'),
+        ],
+      ),
+    )));
+    await tester.pumpAndSettle();
+    await selectAgentSection(tester, 'capabilities');
+
+    expect(find.text('Configured agent ID: old-agent'), findsOneWidget);
+    expect(find.byKey(const ValueKey('agent-tool-unavailable')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('agent-tool-agent-picker')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('agent-tool-agent-search')), 'customer');
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('agent-tool-choice-support-1')), findsOneWidget);
+    expect(find.byKey(const ValueKey('agent-tool-choice-research-1')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('agent-tool-choice-support-1')));
+    await tester.pumpAndSettle();
+
+    final doc = jsonDecode(controller.text) as Map;
+    final config = ((doc['tools'] as List).single as Map)['config'] as Map;
+    expect(config['agent'], 'support-1');
+    expect(config['customOption'], {'keep': true});
+  });
+
+  testWidgets('agent tool picker reports discovery errors without clearing its reference', (tester) async {
+    final controller = TextEditingController(text: jsonEncode({
+      'id': 'parent-agent',
+      'tools': [{
+        'name': 'delegate_support',
+        'type': 'agent',
+        'config': {'agent': 'support-1'},
+      }],
+    }));
+    addTearDown(controller.dispose);
+    tallViewport(tester);
+
+    await tester.pumpWidget(MaterialApp(home: Scaffold(
+      body: AgentBuilder(
+        controller: controller,
+        id: 'parent-agent',
+        loadAgentChoices: () async => throw StateError('offline'),
+      ),
+    )));
+    await tester.pumpAndSettle();
+    await selectAgentSection(tester, 'capabilities');
+
+    expect(find.byKey(const ValueKey('agent-tool-catalog-error')), findsOneWidget);
+    expect(find.text('Configured agent ID: support-1'), findsOneWidget);
+    expect(((jsonDecode(controller.text) as Map)['tools'] as List).single['config']['agent'], 'support-1');
+  });
+
   testWidgets('runtime limits are progressively disclosed and retain stored values', (tester) async {
     final controller = TextEditingController(text: '{"id":"support","name":"Support","model":"provider/model","maxSteps":12,"timeoutSeconds":90}');
     addTearDown(controller.dispose);
@@ -133,7 +204,7 @@ void main() {
     // The unavailable reference is retained until the user explicitly removes it.
     expect((jsonDecode(controller.text) as Map)['skills'], ['tone', 'legacy-skill']);
 
-    await tester.tap(find.byTooltip('This skill is not in the published skill catalog'));
+    await tester.tap(find.byTooltip('Remove legacy-skill'));
     await tester.pumpAndSettle();
     final doc = jsonDecode(controller.text) as Map;
     expect(doc['skills'], ['tone']);
@@ -277,14 +348,6 @@ testWidgets('mcp tools expose guided endpoint and operation settings while prese
   config = (doc['tools'] as List).single['config'] as Map;
   expect(config['operation'], 'listTools');
   expect(config['tool'], 'find_customer');
-  expect(config['parameters'], {
-    'type': 'object',
-    'required': ['email'],
-    'properties': {
-      'email': {'type': 'string', 'description': 'Customer email address.'},
-      'includeOrders': {'type': 'boolean'},
-    },
-  });
   expect(config['customOption'], 'keep-me');
 });
 

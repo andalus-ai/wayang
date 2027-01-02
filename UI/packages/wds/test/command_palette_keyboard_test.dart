@@ -1,4 +1,6 @@
-import 'package:flutter/material.dart';
+import 'dart:ui';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wds/wds.dart';
@@ -6,8 +8,12 @@ import 'package:wds/wds.dart';
 void main() {
   const items = [
     WdsCommandItem(id: 'first', label: 'First', icon: Icons.home),
-    WdsCommandItem(id: 'disabled', label: 'Disabled', icon: Icons.block,
-        enabled: false),
+    WdsCommandItem(
+      id: 'disabled',
+      label: 'Disabled',
+      icon: Icons.block,
+      enabled: false,
+    ),
     WdsCommandItem(id: 'second', label: 'Second', icon: Icons.settings),
   ];
 
@@ -30,13 +36,14 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('ArrowDown and ArrowUp move selection and skip disabled items',
-      (tester) async {
+  testWidgets('ArrowDown and ArrowUp move selection and skip disabled items', (
+    tester,
+  ) async {
     await pumpPalette(tester, onSelected: (_) {});
 
     ListTile tile(String label) => tester.widget<ListTile>(
-          find.ancestor(of: find.text(label), matching: find.byType(ListTile)),
-        );
+      find.ancestor(of: find.text(label), matching: find.byType(ListTile)),
+    );
 
     expect(tile('First').selected, isTrue);
     expect(tile('Disabled').selected, isFalse);
@@ -72,35 +79,39 @@ void main() {
     expect(dismissed, isTrue);
   });
 
-  testWidgets('selection is exposed through selected semantics', (tester) async {
+  testWidgets('selection is exposed through selected semantics', (
+    tester,
+  ) async {
     await pumpPalette(tester, onSelected: (_) {});
 
     final semantics = tester.getSemantics(
-      find.ancestor(
-        of: find.text('First'),
-        matching: find.byType(Semantics),
-      ).first,
+      find
+          .ancestor(of: find.text('First'), matching: find.byType(Semantics))
+          .first,
     );
     expect(semantics.hasFlag(SemanticsFlag.isSelected), isTrue);
   });
-  testWidgets('modal dismissal restores focus to its invoking control',
-      (tester) async {
+  testWidgets('modal dismissal restores focus to its invoking control', (
+    tester,
+  ) async {
     final triggerFocusNode = FocusNode();
     addTearDown(triggerFocusNode.dispose);
 
-    await tester.pumpWidget(MaterialApp(
-      home: Scaffold(
-        body: TextButton(
-          focusNode: triggerFocusNode,
-          onPressed: () => showWdsCommandPalette<void>(
-            context: tester.element(find.byType(TextButton)),
-            items: items,
-            onSelected: (_) {},
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: TextButton(
+            focusNode: triggerFocusNode,
+            onPressed: () => showWdsCommandPalette<void>(
+              context: tester.element(find.byType(TextButton)),
+              items: items,
+              onSelected: (_) {},
+            ),
+            child: const Text('Open palette'),
           ),
-          child: const Text('Open palette'),
         ),
       ),
-    ));
+    );
 
     await tester.tap(find.text('Open palette'));
     await tester.pumpAndSettle();
@@ -112,5 +123,4 @@ void main() {
     expect(find.byType(WdsCommandPalette), findsNothing);
     expect(triggerFocusNode.hasFocus, isTrue);
   });
-
 }

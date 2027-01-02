@@ -18,7 +18,7 @@ import java.util.Objects;
 public final class CgroupV2PathResolver {
     private static final int MAX_METADATA_CHARS = 1_048_576;
 
-    public record Cgroup2Mount(int mountId, Path root, Path mountPoint) {
+    public record Cgroup2Mount(long mountId, Path root, Path mountPoint) {
         public Cgroup2Mount {
             if (mountId <= 0) {
                 throw new IllegalArgumentException("Mount ID must be positive");
@@ -29,7 +29,7 @@ public final class CgroupV2PathResolver {
     }
 
     public record Resolution(
-            int mountId,
+            long mountId,
             Path mountRoot,
             Path mountPoint,
             Path processCgroupPath,
@@ -62,7 +62,7 @@ public final class CgroupV2PathResolver {
                 throw invalid("Malformed mountinfo record");
             }
             if (!"cgroup2".equals(fields[separator + 1])) continue;
-            int mountId = positiveInt(fields[0], "mount ID");
+            long mountId = positiveLong(fields[0], "mount ID");
             Path root = absoluteProcPath(decodeProcfsEscapes(fields[3]), "mount root");
             Path mountPoint = absoluteProcPath(decodeProcfsEscapes(fields[4]), "mount point");
             mounts.add(new Cgroup2Mount(mountId, root, mountPoint));
@@ -181,10 +181,10 @@ public final class CgroupV2PathResolver {
         return path;
     }
 
-    private static int positiveInt(String value, String field) {
+    private static long positiveLong(String value, String field) {
         if (value == null || !value.matches("[0-9]+")) throw invalid(field + " must be decimal");
         try {
-            int parsed = Integer.parseInt(value);
+            long parsed = Long.parseLong(value);
             if (parsed <= 0) throw invalid(field + " must be positive");
             return parsed;
         } catch (NumberFormatException failure) {

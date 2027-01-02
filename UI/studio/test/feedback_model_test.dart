@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import '../../packages/wy_feedback_plugin/lib/feedback/feedback_model.dart';
+import 'package:wy_feedback_plugin/feedback/feedback_model.dart';
 
 void main() {
   feedbackItemTests();

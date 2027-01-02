@@ -1,11 +1,13 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:wayang_studio/features/api/api_client.dart';
-import 'package:wayang_studio/features/api/wem_error_presentation.dart';
-import 'package:wayang_studio/features/api/wem_api_error.dart';
+import 'package:wy_network/api/api_client.dart';
+import 'package:wy_network/api/wem_error_presentation.dart';
+import 'package:wy_network/api/wem_api_error.dart';
 
 void main() {
   group('WemErrorPresentation', () {
-    test('resolves top-level and field message keys through the locale callback', () {
+    test(
+        'resolves top-level and field message keys through the locale callback',
+        () {
       final error = WayangApiException.withWemError(
         422,
         'WYG-VALD-002',
@@ -46,7 +48,9 @@ void main() {
       expect(presentation.correlationId, 'corr-456');
     });
 
-    test('preserves legacy message and details when no translation is available', () {
+    test(
+        'preserves legacy message and details when no translation is available',
+        () {
       const error = WayangApiException(
         422,
         'VALIDATION_FAILED',
@@ -58,7 +62,8 @@ void main() {
 
       expect(presentation.message, 'Invalid workflow');
       expect(presentation.details, ['Node name is required']);
-      expect(presentation.displayMessage, 'Invalid workflow\nNode name is required');
+      expect(presentation.displayMessage,
+          'Invalid workflow\nNode name is required');
       expect(presentation.fieldErrors, isEmpty);
     });
 
@@ -82,7 +87,8 @@ void main() {
       );
 
       expect(presentation.fieldErrors.single.message, 'This field is invalid.');
-      expect(presentation.fieldErrors.single.message, isNot(contains('errors.')));
+      expect(
+          presentation.fieldErrors.single.message, isNot(contains('errors.')));
     });
 
     test('matches only explicit field aliases and ignores nested fields', () {

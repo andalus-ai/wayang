@@ -2,9 +2,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wds/wds.dart';
-import 'package:wayang_studio/features/runs/core/task_view.dart';
+import 'package:wy_studio_runs/runs/core/task_view.dart';
 import 'package:wayang_studio/features/tasks/tasks_screen.dart';
-import 'package:wayang_studio/providers/navigation_provider.dart'
+import 'package:wy_studio_core/providers/navigation_provider.dart'
     show selectedNavKeyProvider;
 
 void main() {

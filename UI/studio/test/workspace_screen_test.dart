@@ -1,16 +1,16 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:wayang_studio/features/api/api_client.dart';
+import 'package:wy_network/api/api_client.dart';
 import 'package:wds/wds.dart';
-import 'package:wayang_studio/features/studio/wayang_repository.dart';
-import 'package:wayang_studio/features/release/models/import_export.dart';
-import 'package:wayang_studio/features/release/models/template_info.dart';
-import 'package:wayang_studio/features/release/models/release_form.dart';
-import 'package:wayang_studio/features/release/models/release_plan.dart';
+import 'package:wy_studio_core/studio/wayang_repository.dart';
+import 'package:wy_release/release/models/import_export.dart';
+import 'package:wy_release/release/models/template_info.dart';
+import 'package:wy_release/release/models/release_form.dart';
+import 'package:wy_release/release/models/release_plan.dart';
 import 'package:wayang_studio/features/workspace/workspace_screen.dart';
 import 'package:wy_schema/wy_schema.dart';
-import 'package:wayang_studio/providers/repository_provider.dart';
+import 'package:wy_studio_core/providers/repository_provider.dart';
 
 class _FakeRepo extends WayangRepository {
   _FakeRepo()
@@ -114,7 +114,7 @@ void main() {
   testWidgets('the release plan disappears when a release setting changes',
       (tester) async {
     final repo = await _open(tester);
-    await tester.tap(find.text('Project'));
+    await tester.tap(find.text('Project').last);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Billing').last);
     await tester.pumpAndSettle();

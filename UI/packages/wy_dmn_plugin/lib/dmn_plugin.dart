@@ -3,6 +3,8 @@ import 'package:wy_plugin_core/wy_plugin_core.dart';
 
 import 'screens/dmn_screen.dart';
 
+Widget _buildDmnScreen(BuildContext _) => const DmnScreen();
+
 class DmnPlugin extends StudioPlugin {
   const DmnPlugin();
   @override
@@ -42,6 +44,6 @@ class DmnPlugin extends StudioPlugin {
   PluginNavEntry get navEntry => PluginNavEntry(
         label: 'Decision Tables',
         icon: Icons.table_chart_rounded,
-        builder: (context) => const DmnScreen(),
+        builder: _buildDmnScreen,
       );
 }

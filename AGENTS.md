@@ -2,6 +2,13 @@
 
 These instructions apply to the entire `andalus-ai/wayang` repository. Keep this file short: it is the entry point and routing index, not the repository's knowledge base.
 
+## Java baseline and native interop
+
+- Wayang's supported build/runtime baseline is JDK 25. Keep the root Maven compiler release, CI JDK, release images, generated templates and developer documentation aligned; do not silently lower individual modules to an older baseline.
+- Use the finalized Java Foreign Function & Memory (FFM) API for new in-process native interop. Do not introduce JNI or preview FFM without an explicit architecture decision.
+- Keep native calls behind narrow, typed Java interfaces. Do not expose raw native addresses or file descriptors to general application code; define explicit arena/session lifetime and close semantics.
+- Native interop is not a sandbox boundary. Keep native code minimal, validate all inputs, pin and verify native artifacts, and fail closed when required platform capabilities are unavailable.
+
 ## Mandatory workflow
 
 1. Read this file and the applicable focused guidance before changing code.
@@ -12,11 +19,24 @@ These instructions apply to the entire `andalus-ai/wayang` repository. Keep this
 6. Update the authoritative documentation for every changed contract or supported behavior.
 7. Report exact verification commands and outcomes. Never describe an unrun build/test as passing or a planned feature as implemented.
 
+## Non-destructive repository changes
+
+- Treat the current repository tree as user-owned working product, not disposable scaffolding. Preserve all existing modules, source files, tests, docs, workflows, generated templates, configuration, and public contracts by default.
+- Changes MUST be additive unless the user explicitly approves a specific removal, replacement, migration, or module retirement. A request to refactor, consolidate, modernize, or adopt a new engine is not permission to delete existing functionality.
+- Before editing, inspect the current branch and target-branch trees, root build/module declarations, affected module dependencies, and relevant history. Record the baseline paths and the intended scope.
+- Before committing and again before opening a PR, inspect the complete diff and changed-file status. Treat every deleted or renamed path as a blocking finding. Do not proceed until each is either restored or explicitly authorized by the user with its exact path and rationale.
+- Do not replace a broad existing implementation with a smaller new implementation, reset a directory to a historical snapshot, or restore an old tree wholesale. Integrate historical recovery selectively and preserve all work added since that snapshot.
+- For module or package changes, verify that existing root build declarations still resolve, downstream references remain valid, and old implementations remain available until an explicit migration decision and parity evidence exist.
+- PR descriptions MUST include a deletion/rename audit. State “no existing paths deleted or renamed” only when the diff confirms it; otherwise enumerate every approved removal and its authorization.
+- Never infer that untracked, local-only, ignored, or user-supplied files are disposable because they are absent from Git history. Ask for the source or backup when recovery is required; never fabricate missing content.
+- If an unexpected deletion, large unexplained line-count reduction, or missing module is detected, stop the change, restore the affected content from a verified source, and report the issue before continuing.
+
 ## Non-negotiable ownership boundaries
 
 - Wayang owns authoring, workflow definitions, composition, validation, compilation, component contracts, packaging, Studio-facing APIs, local runtime integration and its Management Agent.
 - Gamelan owns durable workflow execution, scheduling, retries, persistence and run lifecycle.
 - Andalus owns agent execution, models, tools, memory and agent lifecycle.
+- Agent Builder connector tools use the shared engine-neutral connector/tool contracts. Camel is an optional EIP execution adapter, never a prerequisite for Agent Builder; native and custom non-Camel tools remain first-class. Follow [Agent Builder and Studio guidance](docs/agent-guidance/20-agent-builder-and-studio.md) and [Agent tool interoperability](docs/architecture/AGENT-TOOLS-SKILLS-AND-RELEASE.md).
 - Wayang Console remains a separate product/repository: `andalus-ai/wayang-console`.
 - Shared, versioned contracts for Wayang and Console belong in `andalus-ai/wayang-core`; Core must not depend on either application.
 - Wayang must remain usable without Numou or Wayang Console. Management availability must never be an execution dependency.
@@ -54,48 +74,7 @@ Read only the relevant guides for the task, plus any more specific `AGENTS.md` f
 
 Focused guidance supplements this file; it does not override the mandatory ownership boundaries or safety requirements above. If instructions conflict, follow the more restrictive safety rule and raise the conflict rather than silently choosing an interpretation. Mark target architecture and planned behavior as proposed/planned until implementation and verification establish otherwise.
 
+## Integration and connector guidance
 
-### Strict Podman inspect parsing (WPF-004H3E)
-- Parse only bounded raw bytes returned by `PodmanInspectClient`; never accept JSON from the worker process as runtime evidence.
-- Enable duplicate-field detection across the entire JSON document and enforce document byte, nesting, string and number limits before mapping fields.
-- Require exactly one inspect-array entry, a full hexadecimal container ID, and correctly typed `State`, `HostConfig` and `Mounts` sections. Reject malformed security-relevant field types, invalid mount entries, trailing JSON and multiple containers.
-- Treat parsed `HostConfig` values as configured settings, not effective kernel state. Do not construct `RuntimeObservation` from this parser alone.
-- Unknown non-projected Podman metadata may be ignored for forward compatibility; only the explicitly projected fields are exposed. Re-audit the projection when supporting a new Podman API/version.
-
-### Cgroup v2 resource-value parsing (WPF-004H3F1)
-- Keep cgroup file-value parsing separate from host filesystem/path resolution and runtime attestation. Parsed strings are not trusted evidence until a host-owned inspector establishes their source and ties them to the exact container/process.
-- Parse `cpu.max` as exactly two fields; represent `max` as explicitly unlimited. Convert finite quota/period to milli-CPUs with conservative rounding up.
-- Parse `memory.max` and `pids.max` as one positive unsigned decimal value or explicit `max`; reject zero, negatives, overflow, malformed whitespace and extra fields.
-- Never replace an unlimited or unavailable value with the requested policy value. A policy requiring a finite ceiling must fail closed when the observed cgroup value is unlimited or missing.
-- Do not use this parser alone to construct `RuntimeObservation` or `IsolationAttestation`; cgroup mount/path provenance, process/container identity and effective enforcement remain separate requirements.
-
-### Cgroup v2 procfs path mapping (WPF-004H3F2)
-- Parse /proc/<pid>/cgroup only for the single unified 0::/path record; ignore v1 controller records and reject missing or duplicate unified records.
-- Parse /proc/self/mountinfo using its - separator and decode only the documented octal escapes (\\040, \\011, \\012, \\134); reject malformed escapes and records.
-- Map a process cgroup path only when it is segment-wise beneath a cgroup2 mount's root. Require exactly one matching mount; do not guess between bind/subtree mounts.
-- Keep lexical path mapping separate from filesystem verification. A Path result is not proof of a real directory, trusted procfs provenance, PID/container identity, or race-free no-symlink access.
-- Do not read resource-control files or construct runtime evidence until the host inspector independently binds the procfs data to the launched container and validates filesystem path components beneath the trusted mount.
-
-
-### Secure cgroup v2 filesystem reads (WPF-004H3F3)
-- Never read cgroup controls by resolving and opening an absolute path after validation. Use the secure directory-handle reader and require `SecureDirectoryStream`; fail closed when the filesystem provider does not support it.
-- Traverse from the filesystem root one component at a time with `NOFOLLOW_LINKS`; reject symlinks and non-directory components. Open only the allowlisted `cpu.max`, `memory.max` and `pids.max` controls relative to the final directory handle, also with `NOFOLLOW_LINKS`.
-- Bound each control read and reject empty, NUL-containing or non-ASCII data. Keep raw control values separate from parsing and from runtime evidence.
-- Secure relative traversal is not proof of procfs authenticity, mount-ID identity, PID/container membership, cgroup delegation or kernel enforcement. Do not create `RuntimeObservation` or `IsolationAttestation` from these values until those independent bindings are implemented and verified.
-- Do not describe Java NIO handle traversal as a complete defense against privileged host reconfiguration or all filesystem races; document the remaining trust boundary explicitly.
-
-
-### Podman container and Linux process identity (WPF-004H3F4)
-- Never trust a PID from Podman inspect on its own. Require the requested full hexadecimal container ID to match the inspect document ID, require `State.Running == true`, and require a positive host PID.
-- Parse Linux `/proc/<pid>/stat` using the final closing parenthesis around the command name; the command name may contain spaces and parentheses. Verify the record PID equals the requested PID and extract field 22 (start-time ticks) as a positive decimal value.
-- Acquire proc stat through secure no-follow directory handles; fail closed if secure directory streams are unavailable. Do not replace this with path-based `Files.readString` access.
-- Capture process start-time identity before dependent inspection work and revalidate it afterward. Re-inspect the exact container ID and require the same running PID before accepting results. Any mismatch, process exit, malformed procfs data or ambiguity fails closed.
-- Start-time revalidation detects PID reuse/replacement across the inspection interval but is not a pidfd and does not pin process lifetime. Do not claim race-free identity against all privileged host activity or create runtime attestation until the complete inspector binds cgroup reads and all runtime evidence to this same identity.
-
-
-### Trusted procfs cgroup metadata acquisition (WPF-004H3F5)
-- Acquire `/proc/<pid>/stat`, `cgroup` and `mountinfo` relative to one securely opened numeric process directory; require `SecureDirectoryStream` and no-follow bounded reads.
-- Sample and parse `stat` before and after the metadata reads; reject a changed PID/start-time identity.
-- Resolve the captured cgroup and mountinfo records with `CgroupV2PathResolver`; treat the result as a lexical mapping only.
-- The process's `mountinfo` describes its mount namespace. Do not assume its mountpoint is the host inspector's mountpoint or pass the resulting path to host filesystem reads until namespace and mount identity are independently established.
-- This snapshot does not prove Podman container membership, mount-ID identity, cgroup delegation or effective enforcement. Re-inspect the exact container and revalidate process identity after all dependent reads. Never create runtime attestation from this snapshot alone.
+- Follow [Integration and connector guidance](docs/agent-guidance/55-integration-and-connectors.md) for Apache Camel, Integration IR, EIP compatibility, governed egress, and HTTP transport rules.
+- Keep canonical technical contracts in the linked architecture documents; the focused guide contains contributor constraints.

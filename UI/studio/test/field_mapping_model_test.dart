@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import '../../packages/wy_schema/lib/definitions/field_mapping_model.dart';
+import 'package:wy_schema/definitions/field_mapping_model.dart';
 
 void main() {
   test('transformations nest inside-out', () {

@@ -1,0 +1,28 @@
+name: wy_agent_core
+description: Core agent, tool, skill, MCP, and model catalog models for Wayang Studio.
+version: 0.0.1
+homepage:
+publish_to: "none"
+
+environment:
+  sdk: ^3.14.4
+  flutter: ">=1.17.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_riverpod: ^3.5.0
+  material_ui: ^1.14.0
+  wy_core:
+    path: ../wy_core
+  wy_schema:
+    path: ../wy_schema
+  wy_network:
+    path: ../wy_network
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:

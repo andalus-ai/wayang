@@ -36,7 +36,15 @@ public final class ReleaseService {
     /** What a release would contain, without building it. */
     public record Plan(String bundleSha256, List<String> processes, List<String> components, List<String> connectors, boolean usesAgents, List<String> requiredSecrets,
             List<String> requiredConfig, List<String> files, List<String> notes, String target, String artifactId, String version,
-            Map<String, Object> dependencyGraph) {
+            Map<String, Object> dependencyGraph, Map<String, Object> agentDelegation) {
+        /** Retains the original constructor for source compatibility with existing Plan consumers. */
+        public Plan(String bundleSha256, List<String> processes, List<String> components, List<String> connectors,
+                boolean usesAgents, List<String> requiredSecrets, List<String> requiredConfig, List<String> files,
+                List<String> notes, String target, String artifactId, String version,
+                Map<String, Object> dependencyGraph) {
+            this(bundleSha256, processes, components, connectors, usesAgents, requiredSecrets, requiredConfig,
+                    files, notes, target, artifactId, version, dependencyGraph, Map.of());
+        }
     }
 
     /** @param sha256 of the archive; @param signature HMAC proving it came from a server holding the signing key, null without one */
@@ -210,9 +218,14 @@ public final class ReleaseService {
         byte[] graphBytes = gen.files().get("src/main/resources/wayang/project-dependency-graph.json");
         Map<String, Object> dependencyGraph = graphBytes == null ? Map.of()
                 : object(Json.read(new String(graphBytes, java.nio.charset.StandardCharsets.UTF_8)));
+        byte[] manifestBytes = gen.files().get("src/main/resources/wayang/release-manifest.json");
+        Map<String, Object> releaseManifest = manifestBytes == null ? Map.of()
+                : object(Json.read(new String(manifestBytes, java.nio.charset.StandardCharsets.UTF_8)));
+        Map<String, Object> agentDelegation = releaseManifest.get("agentDelegation") instanceof Map<?, ?> assessment
+                ? (Map<String, Object>) assessment : Map.of();
         Plan plan = new Plan(integrity == null ? "" : String.valueOf(integrity), gen.processes(), gen.components(), gen.connectors(), gen.usesAgents(),
                 gen.requiredSecrets(), cfg, gen.files().keySet().stream().sorted().toList(), gen.notes(), o.target().name(), o.artifactId(), o.version(),
-                dependencyGraph);
+                dependencyGraph, agentDelegation);
         byte[] zip = Publisher.zip(gen);
         String zipSha256 = WorkspaceBundle.sha256Hex(zip);
         String releaseId = java.util.UUID.randomUUID().toString();

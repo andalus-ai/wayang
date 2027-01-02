@@ -1,4 +1,4 @@
-import '../studio/studio_modes.dart';
+import 'package:wy_studio_core/studio/studio_modes.dart';
 
 /// Responsive policy for the Studio application shell.
 ///

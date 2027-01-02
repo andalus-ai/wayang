@@ -8,21 +8,21 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:wds/wds.dart';
 
-import '../../providers/api_config_provider.dart';
-import '../../providers/repository_provider.dart';
-import '../api/api_client.dart';
-import '../api/wem_error_presentation.dart';
+import 'package:wy_studio_core/providers/api_config_provider.dart';
+import 'package:wy_studio_core/providers/repository_provider.dart';
+import 'package:wy_network/api/api_client.dart';
+import 'package:wy_network/api/wem_error_presentation.dart';
 import 'package:wy_schema/wy_schema.dart';
 import '../projects/provider/project_provider.dart';
-import '../release/models/import_export.dart';
-import '../release/models/release_form.dart';
-import '../release/models/release_plan.dart';
-import '../release/services/release_service.dart';
-import '../release/services/release_helper.dart';
+import 'package:wy_release/release/models/import_export.dart';
+import 'package:wy_release/release/models/release_form.dart';
+import 'package:wy_release/release/models/release_plan.dart';
+import 'package:wy_release/release/services/release_service.dart';
+import 'package:wy_release/release/services/release_helper.dart';
 
-import '../release/widgets/release_center_panel.dart';
-import '../release/widgets/report_view.dart';
-import '../release/widgets/template_gallery.dart';
+import 'package:wy_release/release/widgets/release_center_panel.dart';
+import 'package:wy_release/release/widgets/report_view.dart';
+import 'package:wy_release/release/widgets/template_gallery.dart';
 
 /// Move a project between environments: export it as a bundle (definitions, triggers, settings; never a secret value), and
 /// import one with a dry run first. Importing never starts anything: triggers arrive disabled.
@@ -162,7 +162,8 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
       final archive =
           await ref.read(repositoryProvider).downloadRelease(id, _release);
       if (archive.bytes.isEmpty) {
-        throw const FormatException('The publisher returned an empty release archive.');
+        throw const FormatException(
+            'The publisher returned an empty release archive.');
       }
       if (!mounted) return;
 
@@ -270,22 +271,23 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
       final warnings = applyWarnings(_options);
       if (warnings.isNotEmpty) {
         final ok = await showDialog<bool>(
-          context: context,
-          builder: (ctx) => AlertDialog(
-            title: const Text('Apply this import?'),
-            content: Text(warnings.join('\\n')),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(ctx, false),
-                child: const Text('Cancel'),
+              context: context,
+              builder: (ctx) => AlertDialog(
+                title: const Text('Apply this import?'),
+                content: Text(warnings.join('\\n')),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(ctx, false),
+                    child: const Text('Cancel'),
+                  ),
+                  FilledButton(
+                    onPressed: () => Navigator.pop(ctx, true),
+                    child: const Text('Apply'),
+                  ),
+                ],
               ),
-              FilledButton(
-                onPressed: () => Navigator.pop(ctx, true),
-                child: const Text('Apply'),
-              ),
-            ],
-          ),
-        ) ?? false;
+            ) ??
+            false;
         if (!ok || !mounted) return;
       }
     }
@@ -802,9 +804,8 @@ class _WorkspaceScreenState extends ConsumerState<WorkspaceScreen> {
   }
 
   Widget _releaseCard(List<Project> projects) {
-    final selectedProject = projects.any((p) => p.id == _exportProject)
-        ? _exportProject
-        : null;
+    final selectedProject =
+        projects.any((p) => p.id == _exportProject) ? _exportProject : null;
     return ReleaseCenterPanel(
       projectItems: [
         for (final project in projects)

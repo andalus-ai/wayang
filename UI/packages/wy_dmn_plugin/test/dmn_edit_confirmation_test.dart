@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wy_dmn_plugin/screens/dmn_edit_confirmation.dart';
 
@@ -32,8 +32,9 @@ void main() {
     return result;
   }
 
-  testWidgets('failed save prevents switching away from the dirty table',
-      (tester) async {
+  testWidgets('failed save prevents switching away from the dirty table', (
+    tester,
+  ) async {
     var saveCalls = 0;
     final result = await showConfirmation(
       tester,
@@ -50,8 +51,9 @@ void main() {
     expect(saveCalls, 1);
   });
 
-  testWidgets('successful save permits switching to another table',
-      (tester) async {
+  testWidgets('successful save permits switching to another table', (
+    tester,
+  ) async {
     var saveCalls = 0;
     final result = await showConfirmation(
       tester,

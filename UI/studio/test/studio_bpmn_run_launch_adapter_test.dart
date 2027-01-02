@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import '../lib/features/studio/studio_bpmn_run_launch_adapter.dart';
+import 'package:wy_bpmn_plugin/studio_bpmn_run_launch_adapter.dart';
 
 void main() {
   group('StudioBpmnRunLaunchAdapter', () {

@@ -20,12 +20,20 @@ public final class RestAgentToolInvocationAuthorizer implements AgentToolInvocat
     private final List<ToolOperationDescriptor> operations;
     private final ProjectConnectionService connections;
     private final AgentToolOperationPolicy policy;
+    private final AgentToolApprovalEvidenceVerifier approvalEvidenceVerifier;
 
     public RestAgentToolInvocationAuthorizer(List<ToolOperationDescriptor> operations,
             ProjectConnectionService connections, AgentToolOperationPolicy policy) {
+        this(operations, connections, policy, null);
+    }
+
+    public RestAgentToolInvocationAuthorizer(List<ToolOperationDescriptor> operations,
+            ProjectConnectionService connections, AgentToolOperationPolicy policy,
+            AgentToolApprovalEvidenceVerifier approvalEvidenceVerifier) {
         this.operations = List.copyOf(Objects.requireNonNull(operations, "operations"));
         this.connections = Objects.requireNonNull(connections, "connections");
         this.policy = Objects.requireNonNull(policy, "policy");
+        this.approvalEvidenceVerifier = approvalEvidenceVerifier;
     }
 
     @Override
@@ -81,6 +89,21 @@ public final class RestAgentToolInvocationAuthorizer implements AgentToolInvocat
             throw denied("The operation access policy could not be evaluated");
         }
         require(allowed, "The actor is not authorized for this operation");
+
+        // Consume consent only after all non-consent authorization checks pass, avoiding
+        // receipt loss when a connection is revoked or the actor is denied by host policy.
+        if (request.humanApproved()) {
+            required(request.runId(), "trusted run id");
+            require(request.approvalReceipt() != null, "A verifiable approval receipt is required");
+            require(approvalEvidenceVerifier != null, "Host approval receipt verification is not configured");
+            final boolean verified;
+            try {
+                verified = approvalEvidenceVerifier.verifyAndConsume(request, operation);
+            } catch (RuntimeException failure) {
+                throw denied("The approval receipt could not be verified");
+            }
+            require(verified, "The approval receipt is invalid, expired, mismatched or already used");
+        }
 
         return new AuthorizedConnection(connection.connectionId(), connection.provider());
     }

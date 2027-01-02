@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:wayang_studio/features/api/api_client.dart';
+import 'package:wy_network/api/api_client.dart';
 
 void main() {
   test('connection problems tell the person what to do', () {

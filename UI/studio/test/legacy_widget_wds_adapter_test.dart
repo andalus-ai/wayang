@@ -1,7 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:wayang_studio/core/widgets.dart';
-import 'package:wds/wds.dart' hide ScreenHeader, KeyValueRow, SurfacePanel, AppSearchField;
+import 'package:wds/wds.dart';
+import 'package:wds/wds.dart'
+    hide ScreenHeader, KeyValueRow, SurfacePanel, AppSearchField;
 
 void main() {
   group('Legacy widget WDS adapters', () {
@@ -10,10 +11,10 @@ void main() {
       await tester.pumpWidget(MaterialApp(
         theme: ThemeData(useMaterial3: true),
         home: Scaffold(
-          body: EmptyState(
+          body: WdsEmptyState(
             icon: Icons.inbox_outlined,
             title: 'No workflows',
-            message: 'Create your first workflow.',
+            description: 'Create your first workflow.',
             action: FilledButton(onPressed: () {}, child: const Text('Create')),
           ),
         ),

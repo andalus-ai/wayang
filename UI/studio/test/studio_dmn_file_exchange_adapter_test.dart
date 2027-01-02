@@ -2,7 +2,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wy_dmn_plugin/dmn_file_exchange.dart';
-import 'package:wayang_studio/features/studio/studio_dmn_file_exchange_adapter.dart';
+import 'package:wy_dmn_plugin/studio_dmn_file_exchange_adapter.dart';
 
 void main() {
   group('StudioDmnFileExchangeAdapter', () {

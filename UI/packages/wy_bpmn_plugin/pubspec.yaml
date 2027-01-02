@@ -16,6 +16,10 @@ dependencies:
     path: ../wy_plugin_core
   wy_core:
     path: ../wy_core
+  wy_schema:
+    path: ../wy_schema
+  wy_studio_runs:
+    path: ../wy_studio_runs
   wds:
     path: ../wds
   flutter_riverpod: ^3.5.0

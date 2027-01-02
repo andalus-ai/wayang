@@ -2,15 +2,15 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:wayang_studio/features/api/api_client.dart';
-import 'package:wayang_studio/features/studio/studio_modes.dart';
-import 'package:wayang_studio/features/studio/studio_provider.dart';
-import 'package:wayang_studio/features/studio/wayang_repository.dart';
+import 'package:wy_network/api/api_client.dart';
+import 'package:wy_studio_core/studio/studio_modes.dart';
+import 'package:wy_studio_core/studio/studio_provider.dart';
+import 'package:wy_studio_core/studio/wayang_repository.dart';
 import 'package:wayang_studio/features/shell/mode_picker.dart';
-import 'package:wayang_studio/features/release/models/template_info.dart';
-import 'package:wayang_studio/features/release/widgets/template_gallery.dart';
-import 'package:wayang_studio/providers/navigation_provider.dart';
-import 'package:wayang_studio/providers/repository_provider.dart';
+import 'package:wy_release/release/models/template_info.dart';
+import 'package:wy_release/release/widgets/template_gallery.dart';
+import 'package:wy_studio_core/providers/navigation_provider.dart';
+import 'package:wy_studio_core/providers/repository_provider.dart';
 
 class _Repo extends WayangRepository {
   _Repo() : super(ApiClient(const ApiConfig(baseUrl: 'http://localhost:0')));
@@ -73,7 +73,14 @@ void main() {
     await tester.pumpAndSettle();
 
     for (final mode in StudioMode.values) {
-      expect(find.text(mode.label), findsOneWidget, reason: mode.name);
+      expect(
+        find.descendant(
+          of: find.byType(PopupMenuItem<StudioMode>),
+          matching: find.text(mode.label),
+        ),
+        findsOneWidget,
+        reason: mode.name,
+      );
     }
 
     await tester.tap(find.text('Agent builder').last);
@@ -99,8 +106,7 @@ void main() {
   testWidgets('Everything is selectable and leaves the current section intact',
       (tester) async {
     final container = await _pump(tester, const ModeMenuButton(),
-        modeOverride: StudioMode.agent,
-        selectedNavKeyOverride: 'skills');
+        modeOverride: StudioMode.agent, selectedNavKeyOverride: 'skills');
 
     await tester.tap(find.byType(PopupMenuButton<StudioMode>));
     await tester.pumpAndSettle();

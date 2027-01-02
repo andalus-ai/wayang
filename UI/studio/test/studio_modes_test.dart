@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:wayang_studio/features/studio/studio_modes.dart';
-import 'package:wayang_studio/features/studio/studio_helper.dart';
-import 'package:wayang_studio/features/release/models/template_info.dart';
+import 'package:wy_studio_core/studio/studio_modes.dart';
+import 'package:wy_studio_core/studio/studio_helper.dart';
+import 'package:wy_release/release/models/template_info.dart';
 import 'package:wy_schema/wy_schema.dart';
-import 'package:wayang_studio/features/studio/kpi.dart';
+import 'package:wy_studio_core/studio/kpi.dart';
 
 TemplateInfo _t(String id,
         {String name = '',

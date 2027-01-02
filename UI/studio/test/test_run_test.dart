@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:wayang_studio/features/runs/test_run.dart';
+import 'package:wy_studio_runs/runs/test_run.dart';
 
 void main() {
   final json = {

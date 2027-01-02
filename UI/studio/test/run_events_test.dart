@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:wayang_studio/features/runs/run_events.dart';
+import 'package:wy_studio_runs/runs/run_events.dart';
 
 void main() {
   test('eventsUri maps http to ws and keeps the base path', () {

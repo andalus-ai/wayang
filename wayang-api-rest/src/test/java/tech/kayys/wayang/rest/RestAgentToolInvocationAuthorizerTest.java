@@ -77,6 +77,81 @@ class RestAgentToolInvocationAuthorizerTest {
     }
 
     @Test
+    void rejectsApprovedActionWhenOnlyTheHumanApprovedFlagIsPresent() {
+        var fixture = fixture(List.of("gmail.readonly"));
+        var approved = new AgentToolInvocationAuthorizer.Request("tenant-a", "project-a", "mail-agent", "search_mail",
+                "gmail", "messages.search", "1", "project.mail", Map.of("query", "hello"), true, "operator-a", "receipt-123", "run-123");
+        var authorizer = new RestAgentToolInvocationAuthorizer(
+                List.of(descriptor(ToolOperationDescriptor.Access.READ, Set.of("gmail.readonly"))),
+                fixture.connections(), (request, operation) -> true);
+
+        assertThrows(SecurityException.class, () -> authorizer.authorize(approved));
+    }
+
+    @Test
+    void requiresHostVerifierToAcceptAndConsumeApprovalReceiptBeforePolicy() {
+        var fixture = fixture(List.of("gmail.readonly"));
+        var approved = new AgentToolInvocationAuthorizer.Request("tenant-a", "project-a", "mail-agent", "search_mail",
+                "gmail", "messages.search", "1", "project.mail", Map.of("query", "hello"), true, "operator-a", "receipt-123", "run-123");
+        var verifierCalled = new java.util.concurrent.atomic.AtomicBoolean();
+        var authorizer = new RestAgentToolInvocationAuthorizer(
+                List.of(descriptor(ToolOperationDescriptor.Access.READ, Set.of("gmail.readonly"))),
+                fixture.connections(), (request, operation) -> true,
+                (request, operation) -> {
+                    verifierCalled.set(true);
+                    assertEquals("receipt-123", request.approvalReceipt());
+                    assertEquals("run-123", request.runId());
+                    return true;
+                });
+
+        assertEquals("mail-account", authorizer.authorize(approved).connectionId());
+        assertTrue(verifierCalled.get());
+    }
+
+    @Test
+    void rejectsInvalidOrReplayApprovalReceiptAfterPolicyAllows() {
+        var fixture = fixture(List.of("gmail.readonly"));
+        var approved = new AgentToolInvocationAuthorizer.Request("tenant-a", "project-a", "mail-agent", "search_mail",
+                "gmail", "messages.search", "1", "project.mail", Map.of("query", "hello"), true,
+                "operator-a", "receipt-123", "run-123");
+        var policyCalled = new java.util.concurrent.atomic.AtomicBoolean();
+        var verifierCalled = new java.util.concurrent.atomic.AtomicBoolean();
+        var authorizer = new RestAgentToolInvocationAuthorizer(
+                List.of(descriptor(ToolOperationDescriptor.Access.READ, Set.of("gmail.readonly"))),
+                fixture.connections(), (request, operation) -> {
+                    policyCalled.set(true);
+                    return true;
+                }, (request, operation) -> {
+                    verifierCalled.set(true);
+                    return false;
+                });
+
+        assertThrows(SecurityException.class, () -> authorizer.authorize(approved));
+        assertTrue(policyCalled.get(), "policy must be checked before consuming a one-time approval receipt");
+        assertTrue(verifierCalled.get());
+    }
+
+
+    @Test
+    void doesNotConsumeApprovalReceiptWhenOperationPolicyDeniesAccess() {
+        var fixture = fixture(List.of("gmail.readonly"));
+        var approved = new AgentToolInvocationAuthorizer.Request("tenant-a", "project-a", "mail-agent", "search_mail",
+                "gmail", "messages.search", "1", "project.mail", Map.of("query", "hello"), true,
+                "operator-a", "receipt-123", "run-123");
+        var verifierCalled = new java.util.concurrent.atomic.AtomicBoolean();
+        var authorizer = new RestAgentToolInvocationAuthorizer(
+                List.of(descriptor(ToolOperationDescriptor.Access.READ, Set.of("gmail.readonly"))),
+                fixture.connections(), (request, operation) -> false,
+                (request, operation) -> {
+                    verifierCalled.set(true);
+                    return true;
+                });
+
+        assertThrows(SecurityException.class, () -> authorizer.authorize(approved));
+        assertFalse(verifierCalled.get(), "a denied actor must not burn a valid one-time approval receipt");
+    }
+
+    @Test
     void rejectsStaleOperationVersion() {
         var fixture = fixture(List.of("gmail.readonly"));
         var authorizer = new RestAgentToolInvocationAuthorizer(

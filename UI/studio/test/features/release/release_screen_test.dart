@@ -1,19 +1,19 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:crypto/crypto.dart';
 import 'package:cryptography/cryptography.dart';
-import 'package:wayang_studio/features/api/api_client.dart';
-import 'package:wayang_studio/features/release/screens/release_screen.dart';
-import 'package:wayang_studio/features/release/services/release_signature_verifier.dart';
+import 'package:wy_network/api/api_client.dart';
+import 'package:wy_release/release/screens/release_screen.dart';
+import 'package:wy_release/release/services/release_signature_verifier.dart';
 import 'package:wayang_studio/features/projects/provider/project_provider.dart';
-import 'package:wayang_studio/features/studio/wayang_repository.dart';
-import 'package:wayang_studio/providers/repository_provider.dart';
+import 'package:wy_studio_core/studio/wayang_repository.dart';
+import 'package:wy_studio_core/providers/repository_provider.dart';
 import 'package:wy_schema/wy_schema.dart';
 
 http.Response jsonResponse(int status, Object body) => http.Response(
@@ -22,7 +22,10 @@ http.Response jsonResponse(int status, Object body) => http.Response(
       headers: {'content-type': 'application/json'},
     );
 
-Widget releaseApp(WayangRepository repository, {ReleaseArchiveSaver? saveArchive, ReleaseSignatureVerifier? signatureVerifier}) => ProviderScope(
+Widget releaseApp(WayangRepository repository,
+        {ReleaseArchiveSaver? saveArchive,
+        ReleaseSignatureVerifier? signatureVerifier}) =>
+    ProviderScope(
       overrides: [
         projectsProvider.overrideWith(
           (ref) async => const [Project(id: 'project-1', name: 'Demo project')],
@@ -30,13 +33,26 @@ Widget releaseApp(WayangRepository repository, {ReleaseArchiveSaver? saveArchive
         repositoryProvider.overrideWith((ref) => repository),
       ],
       child: MaterialApp(
-        home: Scaffold(body: ReleaseScreen(saveArchive: saveArchive, signatureVerifier: signatureVerifier)),
+        home: Scaffold(
+            body: ReleaseScreen(
+                saveArchive: saveArchive,
+                signatureVerifier: signatureVerifier)),
       ),
     );
 
-
 const _releaseSpkiPrefix = <int>[
-  0x30, 0x2a, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x03, 0x21, 0x00
+  0x30,
+  0x2a,
+  0x30,
+  0x05,
+  0x06,
+  0x03,
+  0x2b,
+  0x65,
+  0x70,
+  0x03,
+  0x21,
+  0x00
 ];
 
 Future<({Map<String, String> headers, ReleaseSignatureVerifier verifier})>
@@ -65,20 +81,20 @@ Future<({Map<String, String> headers, ReleaseSignatureVerifier verifier})>
 }
 
 Map<String, Object?> successfulReleasePlan() => {
-  'target': 'SERVICE',
-  'artifactId': 'demo-project',
-  'version': '1.0.0',
-  'processes': <String>[],
-  'components': <String>[],
-  'connectors': <String>[],
-  'usesAgents': false,
-  'requiredSecrets': <String>[],
-  'requiredConfig': <String>[],
-  'files': <String>[],
-  'notes': <String>[],
-  'bundleSha256': '',
-  'dependencyGraph': <String, Object>{},
-};
+      'target': 'SERVICE',
+      'artifactId': 'demo-project',
+      'version': '1.0.0',
+      'processes': <String>[],
+      'components': <String>[],
+      'connectors': <String>[],
+      'usesAgents': false,
+      'requiredSecrets': <String>[],
+      'requiredConfig': <String>[],
+      'files': <String>[],
+      'notes': <String>[],
+      'bundleSha256': '',
+      'dependencyGraph': <String, Object>{},
+    };
 
 void main() {
   testWidgets('mounted release screen maps preview WEM failures to the panel',
@@ -108,6 +124,7 @@ void main() {
 
     await tester.pumpWidget(releaseApp(repository));
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Preview release'));
     await tester.tap(find.text('Preview release'));
     await tester.pumpAndSettle();
 
@@ -115,7 +132,8 @@ void main() {
     expect(
       find.byWidgetPredicate((widget) =>
           widget is SelectableText &&
-          widget.data == 'Preview validation failed.\nReference: trace-screen-preview'),
+          widget.data ==
+              'Preview validation failed.\nReference: trace-screen-preview'),
       findsOneWidget,
     );
     expect(
@@ -169,15 +187,18 @@ void main() {
 
     await tester.pumpWidget(releaseApp(repository));
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Preview release'));
     await tester.tap(find.text('Preview release'));
     await tester.pumpAndSettle();
     expect(find.text('Release plan is ready'), findsOneWidget);
 
+    await tester.ensureVisible(find.text('Download release ZIP'));
     await tester.tap(find.text('Download release ZIP'));
     await tester.pumpAndSettle();
 
     expect(find.text('Release preview failed'), findsNothing);
-    expect(find.textContaining('Archive generation is temporarily unavailable.'),
+    expect(
+        find.textContaining('Archive generation is temporarily unavailable.'),
         findsOneWidget);
   });
   testWidgets('empty project list explains how to begin release preparation',
@@ -222,10 +243,12 @@ void main() {
         });
       }
       expect(request.url.path, '/api/v1/projects/project-1/release');
-      return http.Response.bytes([1, 2, 3], 200, headers: {
-        'content-type': 'application/zip',
-        'x-wayang-release-sha256': '039058c6f2c0cb492c533b0a4d14ef77cc0f78abccced5287d84a1a2011cfb81',
-      });
+      return http.Response.bytes([1, 2, 3], 200,
+          headers: {
+            'content-type': 'application/zip',
+            'x-wayang-release-sha256':
+                '039058c6f2c0cb492c533b0a4d14ef77cc0f78abccced5287d84a1a2011cfb81',
+          });
     });
     final repository = WayangRepository(
       ApiClient(const ApiConfig(baseUrl: 'http://localhost:8080'),
@@ -239,14 +262,17 @@ void main() {
       return Future<String?>.value(null);
     }));
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Preview release'));
     await tester.tap(find.text('Preview release'));
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Download release ZIP'));
     await tester.tap(find.text('Download release ZIP'));
     await tester.pumpAndSettle();
 
     expect(saveDialogOpened, isTrue);
     expect(find.textContaining('Release archive saved:'), findsNothing);
-    expect(find.textContaining('could not be generated or saved'), findsNothing);
+    expect(
+        find.textContaining('could not be generated or saved'), findsNothing);
   });
 
   testWidgets('archive digest mismatch blocks saving the generated file',
@@ -271,10 +297,11 @@ void main() {
         });
       }
       expect(request.url.path, '/api/v1/projects/project-1/release');
-      return http.Response.bytes([1, 2, 3], 200, headers: {
-        'content-type': 'application/zip',
-        'x-wayang-release-sha256': List.filled(64, '0').join(),
-      });
+      return http.Response.bytes([1, 2, 3], 200,
+          headers: {
+            'content-type': 'application/zip',
+            'x-wayang-release-sha256': List.filled(64, '0').join(),
+          });
     });
     final repository = WayangRepository(
       ApiClient(const ApiConfig(baseUrl: 'http://localhost:8080'),
@@ -286,8 +313,10 @@ void main() {
       return Future<String?>.value('/tmp/should-not-exist.zip');
     }));
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Preview release'));
     await tester.tap(find.text('Preview release'));
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Download release ZIP'));
     await tester.tap(find.text('Download release ZIP'));
     await tester.pumpAndSettle();
 
@@ -298,8 +327,6 @@ void main() {
     );
     expect(find.textContaining('Release archive saved:'), findsNothing);
   });
-
-
 
   testWidgets('valid trusted Ed25519 signature is verified before saving',
       (tester) async {
@@ -327,8 +354,10 @@ void main() {
       },
     ));
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Preview release'));
     await tester.tap(find.text('Preview release'));
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Download release ZIP'));
     await tester.tap(find.text('Download release ZIP'));
     await tester.pumpAndSettle();
 
@@ -361,8 +390,10 @@ void main() {
       },
     ));
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Preview release'));
     await tester.tap(find.text('Preview release'));
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Download release ZIP'));
     await tester.tap(find.text('Download release ZIP'));
     await tester.pumpAndSettle();
 

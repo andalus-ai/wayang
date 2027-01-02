@@ -2,14 +2,14 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:wds/wds.dart';
 
-import '../api/api_client.dart';
-import '../studio/platform.dart';
-import '../../providers/navigation_provider.dart';
-import '../../providers/repository_provider.dart';
-import 'models/surface_action.dart';
+import 'package:wy_network/api/api_client.dart';
+import 'package:wy_studio_core/studio/platform.dart';
+import 'package:wy_studio_core/providers/navigation_provider.dart';
+import 'package:wy_studio_core/providers/repository_provider.dart';
+import 'package:wy_studio_runs/surfaces/models/surface_action.dart';
 import 'models/surface_example.dart';
-import 'models/surface_check.dart';
-import 'surface_view.dart';
+import 'package:wy_studio_runs/surfaces/models/surface_check.dart';
+import 'package:wy_studio_runs/surfaces/surface_view.dart';
 
 /// Playground for declarative UI surfaces: paste one, let the server check it, see it drawn.
 class SurfacesScreen extends ConsumerStatefulWidget {

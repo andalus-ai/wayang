@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:wds/components/badge.dart';
+import 'package:wds/wds.dart' show WdsPanelSectionLabel;
 import 'package:wy_core/theme/theme.dart';
 
 import '../bpmn_debug.dart';
@@ -234,7 +235,7 @@ class _BpmnDebugPanelState extends ConsumerState<BpmnDebugPanel> {
       ),
       data: (snapshot) {
         _syncExecuted(snapshot.executedNodes);
-        final liveEvents = events.valueOrNull ?? const <BpmnRunEvent>[];
+        final liveEvents = events.value ?? const <BpmnRunEvent>[];
         return _layout(
           statusBadge: WdsBadge(
             label: snapshot.status.name,

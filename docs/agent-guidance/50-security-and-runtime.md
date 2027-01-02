@@ -290,3 +290,141 @@ Preserve the audited boundaries:
 
 ### Podman command construction (WPF-004H3B)
 - Build Podman invocations only as immutable argument vectors; never concatenate a shell command or invoke a shell. Do not accept executable paths, worker commands, environment maps, image names or host paths from provider/worker payloads.\n- Require a digest-pinned worker image, a non-root numeric container identity, a readable regular seccomp profile whose bytes match the configured SHA-256, and exact ordered package digest-to-mount correspondence.\n- Package mounts must be read-only; staging is the only writable bind mount and must come from a trusted host quota adapter that has already enforced a finite ceiling no greater than SandboxPolicy.maxWritableBytes. A boolean supplied by a caller is not runtime proof; the production launcher must independently verify the quota and attest the effective ceiling.\n- Reject symlinked mount paths and Podman mount-option delimiters. Keep host paths inside the trusted launcher boundary; never serialize them into SandboxLaunchRequest or worker frames.\n- PodmanCommandBuilder is argument construction only. It does not invoke Podman, enforce runtime controls, establish rootless mode, or produce IsolationAttestation. Provider execution remains disabled until runtime inspection, lifecycle and real-container adversarial tests pass.\n
+
+
+### Native FFM library loading for the Linux generator prototype
+
+- A native library path is not a trust decision. Require an expected SHA-256 digest obtained from an independent trusted operator/release configuration; never derive the expected digest from the same untrusted download being loaded.
+- Reject symbolic links, non-regular files, group/world-writable source files and artifacts over the configured size ceiling. Open the source with no-follow semantics and verify its metadata around the copy.
+- Copy the exact bytes into an owner-only private staging directory, verify the staged copy against the trusted digest, and load only the staged path. Do not hash a path and then load the original path; that leaves a replacement race.
+- Keep the staged native library alive for as long as its FFM SymbolLookup/downcall handles are live. Do not delete or replace it while the JVM may still execute native code from it.
+- Digest matching establishes byte integrity relative to the supplied digest, not publisher identity. Require signed release metadata/provenance, SBOM review, pinned reproducible builds, and architecture/libc compatibility verification before production distribution.
+- Keep the FFM bridge experimental and provider execution disabled until the native artifact pipeline, Linux adversarial tests, and complete runtime isolation evidence are independently verified.
+
+## Linux FFM native artifact build boundary
+
+- Build the experimental cgroup FFM shim only through `.github/workflows/generator-native-artifact.yml` on native x86_64 and aarch64 Linux runners; keep the architecture and build metadata attached to each artifact.
+- Treat CI SHA-256 files as integrity metadata, not publisher authentication. Never derive the runtime loader's trusted expected digest from an artifact downloaded from the same untrusted channel.
+- Do not treat a CI artifact as a supported release asset. Runtime distribution requires independently trusted release metadata and explicit architecture/libc compatibility validation.
+- The current hosted-runner build is repeatable qualification, not reproducible-build evidence: exact toolchain package revisions, immutable runner image, independent rebuild comparison, SBOM, signature and provenance verification remain required.
+- Keep provider execution disabled until the complete isolation, enforcement, lifecycle and independently verified attestation requirements are met.
+
+
+## Linux FFM native artifact build boundary
+
+- Build the experimental cgroup FFM shim only through `.github/workflows/generator-native-artifact.yml` on native x86_64 and aarch64 Linux runners; keep architecture and build metadata attached to every artifact.
+- The first workflow execution passed on both architectures. This is compile/ELF/checksum/upload evidence only; it does not prove FFM loading, syscall behavior, isolation or production libc compatibility.
+- The workflow must compare two clean builds per architecture byte-for-byte, verify the ELF machine, reject RPATH/RUNPATH and executable GNU_STACK, require the reviewed exported FFM symbols, and run dynamic relocation checks. A successful same-runner-family comparison is repeatability evidence, not proof from an independently administered build system.
+- Treat CI SHA-256 files as integrity metadata, not publisher authentication. Never derive the runtime loader's trusted expected digest from an artifact downloaded from the same untrusted channel.
+- Do not treat a CI artifact as a supported release asset. Runtime distribution requires independently trusted signed release metadata, SBOM validation and explicit architecture/libc compatibility validation.
+- The hosted-runner toolchain remains mutable until the complete compiler, linker, libc and build image inputs are pinned by immutable identifiers.
+- Keep provider execution disabled until the complete isolation, enforcement, lifecycle and independently verified attestation requirements are met.
+
+
+### Signed provenance for Linux FFM native artifacts
+
+- Mint native-library build provenance only from a trusted push to the protected default branch, after the separate native artifact verification job has passed. Do not attest pull-request artifacts.
+- Use GitHub artifact attestations with a full immutable action commit SHA and minimum job-scoped permissions: `id-token: write`, `attestations: write`, and only the artifact-read permissions needed to retrieve verified build outputs.
+- Attest the exact architecture-specific shared-object files that passed checksum and byte-for-byte rebuild comparison.
+- An attestation workflow definition is not evidence that an attestation exists. Record successful main-branch run IDs and verify each subject digest with the GitHub CLI before claiming provenance is operational.
+- Provenance does not replace an SBOM, immutable toolchain inputs, independent reproducible builders, runtime digest pinning, ABI compatibility testing, or sandbox isolation proof.
+
+## Durable Integration deployment ownership
+
+- Keep the logical runtime ID, provider ID, concrete runtime instance ID, and provider deployment ID distinct; never use one as a substitute for another.
+- Bind the concrete runtime instance ID in the durable deployment record before invoking the runtime side effect. Store implementations must reject post-deployment binding or changing an existing instance owner.
+- Runtime descriptors must expose a stable concrete instance ID for the lifetime of the runtime object. The compatibility-generated UUID is process-local; do not claim it survives restart or proves remote provider ownership.
+- Preserve nullable runtime instance IDs on historical rows. Never infer or backfill ownership from provider ID, logical runtime ID, timestamps, or a missing deployment in a different runtime instance.
+- Provider reconciliation must match the exact provider, persisted runtime instance, and runtime deployment ID. The API-core `ProviderAwareIntegrationDeploymentInspector` is read-only and accepts observations only after all three identities match. A `NOT_FOUND` from another runtime instance is not evidence about the stored deployment. Unsupported, unavailable, mismatched, ambiguous, or legacy-unbound records remain UNKNOWN; never auto-redeploy to resolve uncertainty.
+- Apply provider observations only through `IntegrationDeploymentReconciliationService`: tenant-scoped lookup first, exact provider/runtime-instance/runtime-deployment match, and an optimistic transition using the revision captured before inspection. Never reload-and-retry a stale reconciliation automatically.
+- Exact-instance `NOT_FOUND` may resolve to `STOPPED`; `PRESENT` may map only `DEPLOYING`, `ACTIVE`, `STOPPING`, or `STOPPED`. Keep provider `FAILED` unresolved until the inspection contract supplies a trustworthy failure reason; keep provider `UNKNOWN`, unsupported/unavailable, mismatched, ambiguous, and legacy-unbound records UNKNOWN.
+- Runtime selection and caller authentication remain the authenticated API layer's responsibility. Do not expose status/undeploy endpoints until that wiring and the JDBC/CI verification are complete.
+- Follow [ADR: Durable Integration Deployment Registry](../decisions/ADR-DURABLE-INTEGRATION-DEPLOYMENT-REGISTRY.md) before changing this lifecycle or exposing status/undeploy APIs.
+
+### Native artifact SBOM requirements
+
+- Generate an SPDX 2.3 JSON SBOM only after the verified native artifacts have been downloaded from the successful architecture rebuild/comparison jobs.
+- Inventory the exact native shared objects and accompanying build metadata; fail the job if the SPDX document is malformed, the SPDX version is unexpected, or the expected shared-library file entries are absent.
+- Attest the SBOM itself separately from the binary subjects. Preserve the subject digest and provenance for both architecture-specific libraries.
+- Do not overstate a filesystem SBOM as a complete source dependency graph. Record compiler, linker, libc, runner-image and action versions separately until those inputs are immutably pinned and represented in provenance.
+- Do not enable provider execution based on build provenance or SBOM completion; those do not establish runtime isolation, syscall correctness, resource enforcement or sandbox lifecycle safety.
+
+
+### Native artifact attestation verification
+
+- After trusted-main attestation generation, verify every downloaded architecture-specific native shared object and the SPDX SBOM with `gh attestation verify`.
+- Require the exact repository (`andalus-ai/wayang`), signer workflow (`andalus-ai/wayang/.github/workflows/generator-native-artifact.yml`), and source ref (`refs/heads/main`). Do not treat a successful attestation-generation action as consumer-side verification.
+- Use the workflow's scoped `attestations: write` token for verification (write includes read); do not grant additional permissions to build or pull-request jobs.
+- Verify all four downloaded library files, not only one representative file, and separately verify the SBOM subject.
+- A verified provenance statement authenticates the attested subject and signer identity under the selected policy; it does not make workflow-controlled predicate fields independently trustworthy or prove runtime sandbox isolation.
+- Keep provider execution disabled until runtime FFM, syscall, adversarial path/mount, resource-enforcement, and lifecycle evidence is independently established.
+
+
+### Native build toolchain qualification
+
+- Pin GitHub Actions dependencies by full immutable commit SHA, not mutable major-version tags.
+- Enforce the architecture-specific GCC 13 package revision observed and qualified by native runner evidence, and assert the exact GCC upstream version before compilation.
+- Record exact binutils and libc package versions, linker/libc version strings, and runner image identifiers in build logs and artifact metadata.
+- Treat GitHub-hosted runner image labels as mutable inputs even when package versions are gated. Do not claim hermetic or independently reproducible builds until the runner image/toolchain is immutable and independently verified.
+- Any intentional compiler or ABI package upgrade must update the expected package gate, rerun both architecture rebuild pairs, inspect ELF dependencies, and review resulting artifact digests before merge.
+
+
+### Linux FFM runtime qualification
+
+- The native artifact workflow must execute the actual downloaded architecture-matched shared object through the JDK 25 FFM binding on native x86_64 and AArch64 Linux runners after checksum and clean-rebuild verification.
+- Pass the artifact path through the explicit wayang.cgroup.native.library test property; the test must hash the exact bytes it loads and must not silently rebuild a different library in CI.
+- Preserve the local test fallback that compiles the C shim when the property is absent. This fallback is for developer convenience and is not evidence that the CI artifact was executed.
+- Runtime tests must cover successful FFM symbol binding, descriptor-backed open/read/close, mount-ID mismatch, symlink rejection, bounded control reads, digest mismatch and concurrent/idempotent close.
+- A green runtime test establishes behavior only on the tested runner kernel/libc and architecture. It does not establish process isolation, cgroup resource enforcement, a supported kernel matrix or production provider safety.
+- Keep provider execution disabled until separate process isolation, syscall policy, resource enforcement, adversarial namespace/mount binding and teardown tests are complete.
+
+## Linux sandbox evidence verification details
+
+### Strict Podman inspect parsing (WPF-004H3E)
+- Parse only bounded raw bytes returned by `PodmanInspectClient`; never accept JSON from the worker process as runtime evidence.
+- Enable duplicate-field detection across the entire JSON document and enforce document byte, nesting, string and number limits before mapping fields.
+- Require exactly one inspect-array entry, a full hexadecimal container ID, and correctly typed `State`, `HostConfig` and `Mounts` sections. Reject malformed security-relevant field types, invalid mount entries, trailing JSON and multiple containers.
+- Treat parsed `HostConfig` values as configured settings, not effective kernel state. Do not construct `RuntimeObservation` from this parser alone.
+- Unknown non-projected Podman metadata may be ignored for forward compatibility; only the explicitly projected fields are exposed. Re-audit the projection when supporting a new Podman API/version.
+
+### Cgroup v2 resource-value parsing (WPF-004H3F1)
+- Keep cgroup file-value parsing separate from host filesystem/path resolution and runtime attestation. Parsed strings are not trusted evidence until a host-owned inspector establishes their source and ties them to the exact container/process.
+- Parse `cpu.max` as exactly two fields; represent `max` as explicitly unlimited. Convert finite quota/period to milli-CPUs with conservative rounding up.
+- Parse `memory.max` and `pids.max` as one positive unsigned decimal value or explicit `max`; reject zero, negatives, overflow, malformed whitespace and extra fields.
+- Never replace an unlimited or unavailable value with the requested policy value. A policy requiring a finite ceiling must fail closed when the observed cgroup value is unlimited or missing.
+- Do not use this parser alone to construct `RuntimeObservation` or `IsolationAttestation`; cgroup mount/path provenance, process/container identity and effective enforcement remain separate requirements.
+
+### Cgroup v2 procfs path mapping (WPF-004H3F2)
+- Parse /proc/<pid>/cgroup only for the single unified 0::/path record; ignore v1 controller records and reject missing or duplicate unified records.
+- Parse /proc/self/mountinfo using its - separator and decode only the documented octal escapes (\\040, \\011, \\012, \\134); reject malformed escapes and records.
+- Map a process cgroup path only when it is segment-wise beneath a cgroup2 mount's root. Require exactly one matching mount; do not guess between bind/subtree mounts.
+- Keep lexical path mapping separate from filesystem verification. A Path result is not proof of a real directory, trusted procfs provenance, PID/container identity, or race-free no-symlink access.
+- Do not read resource-control files or construct runtime evidence until the host inspector independently binds the procfs data to the launched container and validates filesystem path components beneath the trusted mount.
+
+### Secure cgroup v2 filesystem reads (WPF-004H3F3)
+- Never read cgroup controls by resolving and opening an absolute path after validation. Use the secure directory-handle reader and require `SecureDirectoryStream`; fail closed when the filesystem provider does not support it.
+- Traverse from the filesystem root one component at a time with `NOFOLLOW_LINKS`; reject symlinks and non-directory components. Open only the allowlisted `cpu.max`, `memory.max` and `pids.max` controls relative to the final directory handle, also with `NOFOLLOW_LINKS`.
+- Bound each control read and reject empty, NUL-containing or non-ASCII data. Keep raw control values separate from parsing and from runtime evidence.
+- Secure relative traversal is not proof of procfs authenticity, mount-ID identity, PID/container membership, cgroup delegation or kernel enforcement. Do not create `RuntimeObservation` or `IsolationAttestation` from these values until those independent bindings are implemented and verified.
+- Do not describe Java NIO handle traversal as a complete defense against privileged host reconfiguration or all filesystem races; document the remaining trust boundary explicitly.
+
+### Podman container and Linux process identity (WPF-004H3F4)
+- Never trust a PID from Podman inspect on its own. Require the requested full hexadecimal container ID to match the inspect document ID, require `State.Running == true`, and require a positive host PID.
+- Parse Linux `/proc/<pid>/stat` using the final closing parenthesis around the command name; the command name may contain spaces and parentheses. Verify the record PID equals the requested PID and extract field 22 (start-time ticks) as a positive decimal value.
+- Acquire proc stat through secure no-follow directory handles; fail closed if secure directory streams are unavailable. Do not replace this with path-based `Files.readString` access.
+- Capture process start-time identity before dependent inspection work and revalidate it afterward. Re-inspect the exact container ID and require the same running PID before accepting results. Any mismatch, process exit, malformed procfs data or ambiguity fails closed.
+- Start-time revalidation detects PID reuse/replacement across the inspection interval but is not a pidfd and does not pin process lifetime. Do not claim race-free identity against all privileged host activity or create runtime attestation until the complete inspector binds cgroup reads and all runtime evidence to this same identity.
+
+### Trusted procfs cgroup metadata acquisition (WPF-004H3F5)
+- Acquire `/proc/<pid>/stat`, `cgroup` and `mountinfo` relative to one securely opened numeric process directory; require `SecureDirectoryStream` and no-follow bounded reads.
+- Sample and parse `stat` before and after the metadata reads; reject a changed PID/start-time identity.
+- Resolve the captured cgroup and mountinfo records with `CgroupV2PathResolver`; treat the result as a lexical mapping only.
+- The process's `mountinfo` describes its mount namespace. Do not assume its mountpoint is the host inspector's mountpoint or pass the resulting path to host filesystem reads until namespace and mount identity are independently established.
+- This snapshot does not prove Podman container membership, mount-ID identity, cgroup delegation or effective enforcement. Re-inspect the exact container and revalidate process identity after all dependent reads. Never create runtime attestation from this snapshot alone.
+
+### Mount namespace and cgroup2 mount-record correspondence (WPF-004H3F6)
+- Capture Linux mount namespace link identity as the numeric `mnt:[inode]` value; bracket the no-follow namespace-link lookup with secure procfs PID/start-time capture and revalidation.
+- Read inspector `mountinfo` through a bounded secure numeric `/proc/<pid>` directory handle; do not use `/proc/self` path aliases.
+- Require target and inspector mount namespace inode equality before translating target mountinfo paths into inspector path candidates.
+- Require exactly one inspector cgroup2 mount record with the same mount ID, mount root and mountpoint as the target resolution. Fail closed on missing, duplicate or mismatched records.
+- A matching namespace inode and mountinfo record do not prove that a later filesystem open resolves to the same kernel mount ID. Do not call this fd-level mount verification, and do not create runtime attestation from it. pidfd/native mount-ID evidence and effective enforcement checks remain separate gates.

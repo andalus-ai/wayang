@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../providers/navigation_provider.dart';
+import 'package:wy_studio_core/providers/navigation_provider.dart';
 import '../projects/provider/project_provider.dart';
 import '../projects/project_scope_transition.dart';
 

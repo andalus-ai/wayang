@@ -2,6 +2,7 @@ name: wy_feedback_plugin
 description: "Reusable feedback capability with an application-supplied host contract."
 version: 0.0.1
 homepage:
+publish_to: none
 
 environment:
   sdk: ^3.14.0

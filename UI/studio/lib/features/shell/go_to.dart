@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../providers/navigation_provider.dart';
+import 'package:wy_studio_core/providers/navigation_provider.dart';
 import 'package:wds/wds.dart';
 
 /// One place the "Go to" palette can jump to.

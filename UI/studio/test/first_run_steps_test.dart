@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:wayang_studio/features/studio/studio_helper.dart';
-import 'package:wayang_studio/features/studio/studio_modes.dart';
+import 'package:wy_studio_core/studio/studio_helper.dart';
+import 'package:wy_studio_core/studio/studio_modes.dart';
 
 void main() {
   test('process mode guides connection, process creation, and first run', () {

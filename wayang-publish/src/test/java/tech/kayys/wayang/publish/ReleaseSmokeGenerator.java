@@ -83,16 +83,20 @@ class ReleaseSmokeGenerator {
     }
 
     /**
-     * A GAMELAN release whose helper agent calls a second agent: the {@code java} job (which has Gamelan installed) builds it with
-     * {@code mvn package}, which compiles the generated worker sources against the real Gamelan SDK. It is not started: that needs a Gamelan server.
+     * A GAMELAN/REMOTE release whose helper agent calls a second agent. The exploratory
+     * {@code gamelan-release-e2e} workflow builds and starts this generated artifact against a real Gamelan runtime.
      */
     @Test
     void writesAGamelanRelease() throws Exception {
         Path root = Path.of(System.getProperty("wayang.release.smoke.dir"));
         String version = System.getProperty("wayang.release.smoke.version", "0.0.1");
-        var o = new ReleaseOptions(ReleaseOptions.Target.GAMELAN, "com.acme", "smoke-gamelan", "1.0.0", "com.acme.smoke", version, 8080);
-        var project = Publisher.generate(PublishTest.runnable(ReleaseTemplatesTest.variantBundle("sub")), o);
-        Path dir = root.resolve("gamelan");
+        var o = new ReleaseOptions(ReleaseOptions.Target.GAMELAN, "com.acme", "smoke-gamelan-subagents", "1.0.0",
+                "com.acme.smoke", version, 8080, ReleaseOptions.DEFAULT_GAMELAN_VERSION,
+                ReleaseOptions.DEFAULT_QUARKUS_VERSION, "full", ReleaseOptions.Engine.REMOTE);
+        // The generated remote worker verifies bundle integrity at startup; test fixtures use a short placeholder digest.
+        String bundle = ReleaseTemplatesTest.variantBundle("sub").replace("\"deadbeef\"", "\"" + "ab".repeat(32) + "\"");
+        var project = Publisher.generate(PublishTest.runnable(bundle), o);
+        Path dir = root.resolve("gamelan-subagents");
         for (Map.Entry<String, byte[]> f : project.files().entrySet()) {
             Path file = dir.resolve(f.getKey()).normalize();
             assertTrue(file.startsWith(dir), "generated path escapes the project: " + f.getKey());

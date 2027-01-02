@@ -9,6 +9,7 @@ import 'package:wy_core/core/unsaved_edits.dart';
 import 'package:wy_core/theme/theme.dart';
 import '../dmn.dart';
 import '../dmn_evaluation.dart';
+import '../dmn/dmn_csv.dart';
 import '../dmn/dmn_excel.dart';
 import '../dmn/dmn_excel_duplicate_analysis.dart';
 import '../dmn/dmn_excel_validation_analysis.dart';
@@ -188,6 +189,7 @@ class DmnScreen extends ConsumerWidget {
         'New decision table',
         'Untitled decision',
       );
+      if (!context.mounted) return;
       if (name != null && name.trim().isNotEmpty) {
         await actions.createNew(name.trim());
       }
@@ -210,8 +212,10 @@ class DmnScreen extends ConsumerWidget {
           'Rename decision table',
           current.name,
         );
-        if (name != null && name.trim().isNotEmpty)
+        if (!context.mounted) return;
+        if (name != null && name.trim().isNotEmpty) {
           await actions.rename(current, name.trim());
+        }
         break;
       case 'delete':
         final confirmed = await _confirmDeleteDraft(
@@ -219,6 +223,7 @@ class DmnScreen extends ConsumerWidget {
           title: 'Delete the draft of "${currentSummary.name}"?',
           message: 'Published versions are immutable and stay available to the processes that use them.',
         );
+        if (!context.mounted) return;
         if (confirmed) await actions.deleteDraft(currentSummary.id);
         break;
       case 'export':

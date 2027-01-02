@@ -1,0 +1,30 @@
+name: wy_release
+description: Release, configuration, import/export, and signing screens for Wayang Studio.
+version: 0.0.1
+publish_to: none
+
+environment:
+  sdk: ^3.14.4
+  flutter: ">=1.17.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_riverpod: ^3.5.0
+  material_ui: ^1.12.0
+  crypto: ^3.0.8
+  cryptography: ^2.9.0
+  file_picker: ^13.6.3
+  wds:
+    path: ../wds
+  wy_network:
+    path: ../wy_network
+  wy_schema:
+    path: ../wy_schema
+  wy_studio_core:
+    path: ../wy_studio_core
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0

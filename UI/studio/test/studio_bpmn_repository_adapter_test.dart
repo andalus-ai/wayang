@@ -3,9 +3,9 @@ import 'package:http/testing.dart';
 import 'package:http/http.dart' as http;
 import 'package:wy_bpmn_plugin/bpmn_repository.dart';
 
-import 'package:wayang_studio/features/api/api_client.dart';
-import 'package:wayang_studio/features/studio/studio_bpmn_repository_adapter.dart';
-import 'package:wayang_studio/features/studio/wayang_repository.dart';
+import 'package:wy_network/api/api_client.dart';
+import 'package:wy_bpmn_plugin/studio_bpmn_repository_adapter.dart';
+import 'package:wy_studio_core/studio/wayang_repository.dart';
 
 void main() {
   test('Studio adapter exports BPMN through the host repository', () async {
@@ -16,21 +16,24 @@ void main() {
       return http.Response('<definitions id="orders" />', 200);
     });
     final repository = WayangRepository(
-      ApiClient(const ApiConfig(baseUrl: 'https://wayang.example'), client: client),
+      ApiClient(const ApiConfig(baseUrl: 'https://wayang.example'),
+          client: client),
     );
     final adapter = StudioBpmnRepositoryAdapter(repository);
 
     expect(await adapter.exportBpmn('orders'), '<definitions id="orders" />');
   });
 
-  test('Studio adapter translates host API failures to plugin-owned errors', () async {
+  test('Studio adapter translates host API failures to plugin-owned errors',
+      () async {
     final client = MockClient((request) async => http.Response(
-      '{"code":"PROCESS_NOT_FOUND","message":"Process does not exist","details":["orders"]}',
-      404,
-      headers: {'content-type': 'application/json'},
-    ));
+          '{"code":"PROCESS_NOT_FOUND","message":"Process does not exist","details":["orders"]}',
+          404,
+          headers: {'content-type': 'application/json'},
+        ));
     final repository = WayangRepository(
-      ApiClient(const ApiConfig(baseUrl: 'https://wayang.example'), client: client),
+      ApiClient(const ApiConfig(baseUrl: 'https://wayang.example'),
+          client: client),
     );
     final adapter = StudioBpmnRepositoryAdapter(repository);
 

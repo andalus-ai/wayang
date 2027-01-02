@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:wy_bpmn_plugin/provider/bpmn_provider.dart';
 import 'package:wy_core/core/unsaved_edits.dart';
@@ -29,18 +29,21 @@ Future<bool> confirmWorkspaceProjectScopeChange(
   // multiple table controllers alive. Only the currently selected table owns
   // the visible editor and therefore participates in this project transition.
   final decisionTableId = ref.read(activeDecisionTableIdProvider);
-  if (decisionTableId != null &&
-      unsaved.contains('dmn:$decisionTableId')) {
-    final editor = ref.read(dmnControllerProvider(decisionTableId));
-    if (editor.dirty) {
-      final canLeave = await confirmBpmnDiscardEdits(
-        context,
-        what: 'decision table "${editor.table?.name ?? decisionTableId}"',
-        save: () => ref
-            .read(dmnControllerProvider(decisionTableId).notifier)
-            .save(),
-      );
-      if (!canLeave || !context.mounted) return false;
+  if (decisionTableId != null && unsaved.contains('dmn:$decisionTableId')) {
+    final provider = dmnControllerProvider(decisionTableId);
+    final subscription = ref.listenManual(provider, (_, __) {});
+    try {
+      final editor = subscription.read();
+      if (editor.dirty) {
+        final canLeave = await confirmBpmnDiscardEdits(
+          context,
+          what: 'decision table "${editor.table?.name ?? decisionTableId}"',
+          save: () => ref.read(provider.notifier).save(),
+        );
+        if (!canLeave || !context.mounted) return false;
+      }
+    } finally {
+      subscription.close();
     }
   }
 
@@ -70,7 +73,6 @@ Future<bool> changeWorkspaceProjectScope(
   applyWorkspaceProjectScope(ref, projectId);
   return true;
 }
-
 
 /// Prompts before abandoning unsaved editor changes in a project-scoped editor.
 ///

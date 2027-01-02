@@ -13,6 +13,7 @@ import 'mcp_models.dart';
 String _mcpErrorText(Object error) => error.toString();
 
 Map<String, dynamic>? _parseMcpJsonObject(String source) {
+  if (source.trim().isEmpty) return <String, dynamic>{};
   try {
     final value = jsonDecode(source);
     return value is Map ? Map<String, dynamic>.from(value) : null;
@@ -658,7 +659,7 @@ class _ImportDialogState extends ConsumerState<_ImportDialog> {
     if (req == null) return;
     if (create) {
       final existing =
-          ref.read(mcpServersProvider).valueOrNull?.map((x) => x.id) ??
+          ref.read(mcpServersProvider).value?.map((x) => x.id) ??
           const <String>[];
       final idProblem = mcpServerIdProblem(_id.text, existing);
       if (idProblem != null) return setState(() => _error = idProblem);

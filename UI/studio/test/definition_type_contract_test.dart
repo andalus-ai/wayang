@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wy_plugin_core/plugins/capability_manifest.dart';
-import 'package:wayang_studio/features/studio/definition_type_contract.dart';
+import 'package:wy_schema/definitions/definition_type_contract.dart';
 
 void main() {
   group('Definition type contract validation', () {
@@ -20,7 +20,8 @@ void main() {
       engineIds: ['wayang.bpmn'],
     );
 
-    test('accepts a Studio contribution matching the trusted server catalog', () {
+    test('accepts a Studio contribution matching the trusted server catalog',
+        () {
       final errors = validateDefinitionTypeContracts(
         manifests: [bpmn],
         serverTypes: [
@@ -60,7 +61,8 @@ void main() {
       );
 
       expect(errors, hasLength(1));
-      expect(errors.single, contains('unsupported document type "wayang.pipeline/v1"'));
+      expect(errors.single,
+          contains('unsupported document type "wayang.pipeline/v1"'));
     });
 
     test('rejects engine declarations that differ from server ownership', () {

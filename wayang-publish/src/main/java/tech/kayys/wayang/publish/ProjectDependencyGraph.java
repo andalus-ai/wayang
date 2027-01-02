@@ -76,6 +76,7 @@ final class ProjectDependencyGraph {
                 roots.addAll(requirement.componentRoots());
                 item.put("nodeTypeIds", requirement.nodeTypeIds());
                 item.put("engineAdapterIds", requirement.engineAdapterIds());
+                item.put("runtimeProviderIds", requirement.runtimeProviderIds());
             }
             roots = roots.stream().distinct().sorted().toList();
             definitionRoots.addAll(roots);
@@ -96,6 +97,7 @@ final class ProjectDependencyGraph {
             item.put("componentRoots", roots);
             item.put("nodeTypeIds", requirement == null ? List.of() : requirement.nodeTypeIds());
             item.put("engineAdapterIds", requirement == null ? List.of() : requirement.engineAdapterIds());
+            item.put("runtimeProviderIds", requirement == null ? List.of() : requirement.runtimeProviderIds());
             typedDefinitions.add(item);
             definitionRoots.addAll(roots);
         }
@@ -216,6 +218,8 @@ final class ProjectDependencyGraph {
         document.put("definitionRoots", List.copyOf(definitionRoots));
         document.put("definitions", definitions);
         document.put("typedDefinitions", typedDefinitions);
+        document.put("runtimeProviderIds", bundle.provenance() == null
+                ? List.of() : bundle.provenance().runtimeProviderIds());
         document.put("components", components);
         document.put("edges", edges);
         document.put("references", references);

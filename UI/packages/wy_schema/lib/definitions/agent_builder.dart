@@ -1,6 +1,11 @@
 import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:wy_core/core/utils.dart' show tryParseJsonObject;
+import 'package:wy_core/theme/theme.dart';
+
+import 'agent_builder_models.dart';
+export 'agent_builder_models.dart';
 
 part 'agent_builder/agent_builder_skills.dart';
 part 'agent_builder/agent_builder_tools.dart';
@@ -33,6 +38,22 @@ enum AgentBuilderSection { behavior, capabilities, guardrails, runtime }
 
 /// A Wayang-managed MCP endpoint offered as a convenience when authoring an agent.
 /// This is endpoint metadata only; it does not imply connectivity or authorization.
+/// A saved agent offered by the Studio picker. The ID is the canonical value
+/// written to tools[].config.agent; labels are presentation-only.
+class AgentBuilderAgentChoice {
+  const AgentBuilderAgentChoice({
+    required this.id,
+    required this.name,
+    this.projectId,
+    this.projectName,
+  });
+  final String id;
+  final String name;
+  final String? projectId;
+  final String? projectName;
+  String get label => projectName == null ? name : '$name · $projectName';
+}
+
 class McpToolChoice {
   const McpToolChoice({
     required this.name,
@@ -152,7 +173,8 @@ class AgentBuilder extends StatefulWidget {
       this.loadSkillIds,
       this.loadSkillRequirements,
       this.loadToolTypes,
-      this.loadMcpServers});
+      this.loadMcpServers,
+      this.loadAgentChoices});
   final TextEditingController controller;
 
   /// Edit a skill (name, markdown instructions, tools) instead of an agent.
@@ -167,6 +189,9 @@ class AgentBuilder extends StatefulWidget {
 
   /// Saved Wayang MCP endpoints, offered as URL shortcuts; null keeps manual entry only.
   final Future<List<McpServerChoice>> Function()? loadMcpServers;
+
+  /// Saved agents offered to agent tools. Optional for embedded hosts.
+  final Future<List<AgentBuilderAgentChoice>> Function()? loadAgentChoices;
 
   /// Ids of the skills that exist, offered as one-tap suggestions in the agent form; null hides them.
   final Future<List<String>> Function()? loadSkillIds;
@@ -218,12 +243,27 @@ abstract class _AgentBuilderStateBase extends State<AgentBuilder> {
   String? _requirementsCacheKey;
   Future<Map<String, List<String>>>? _requirementsCache;
   Future<List<McpServerChoice>>? _mcpServersFuture;
+  Future<List<AgentBuilderAgentChoice>>? _agentChoicesFuture;
+
+  Future<List<T>>? _safeLoad<T>(Future<List<T>> Function()? loader) {
+    if (loader == null) return null;
+    try {
+      final future = loader();
+      future.ignore();
+      return future;
+    } catch (error, stackTrace) {
+      final future = Future<List<T>>.error(error, stackTrace);
+      future.ignore();
+      return future;
+    }
+  }
 
   @override
   void initState() {
     super.initState();
     widget.controller.addListener(_onController);
-    _mcpServersFuture = widget.loadMcpServers?.call();
+    _mcpServersFuture = _safeLoad(widget.loadMcpServers);
+    _agentChoicesFuture = _safeLoad(widget.loadAgentChoices);
     final load = widget.loadToolTypes;
     if (load != null) {
       load().then((v) {
@@ -235,6 +275,9 @@ abstract class _AgentBuilderStateBase extends State<AgentBuilder> {
   @override
   void didUpdateWidget(covariant AgentBuilder oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.loadAgentChoices != widget.loadAgentChoices) {
+      _agentChoicesFuture = _safeLoad(widget.loadAgentChoices);
+    }
     if (oldWidget.controller != widget.controller) {
       oldWidget.controller.removeListener(_onController);
       widget.controller.addListener(_onController);
@@ -533,7 +576,7 @@ abstract class _AgentBuilderStateBase extends State<AgentBuilder> {
         const SizedBox(height: 8),
         Expanded(
           child: ListView(
-            key: PageStorageKey('agent-builder-${_activeSection.name}'),
+            key: ValueKey('agent-builder-${_activeSection.name}'),
             padding: const EdgeInsets.only(bottom: 24),
             children: sections[_activeSection]!,
           ),

@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:wy_agent_plugin/agent/agent_tool_form.dart';
-import 'package:wy_agent_plugin/agent/tool_type_infoe.dart';
+
+import '../../wy_agent_core/lib/agent/agent_tool_form.dart';
+import '../../wy_agent_core/lib/agent/tool_type_infoe.dart';
 
 void main() {
   group('ToolTypeInfo', () {
@@ -18,7 +19,9 @@ void main() {
           'config': {'endpoint': '/customers'},
           'parameters': {
             'type': 'object',
-            'properties': {'email': {'type': 'string'}},
+            'properties': {
+              'email': {'type': 'string'},
+            },
           },
         },
       });
@@ -35,7 +38,9 @@ void main() {
       expect(type.toTool().config['endpoint'], '/customers');
       expect(type.toTool().config['parameters'], {
         'type': 'object',
-        'properties': {'email': {'type': 'string'}},
+        'properties': {
+          'email': {'type': 'string'},
+        },
       });
     });
 

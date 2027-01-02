@@ -2,8 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:wayang_studio/features/api/api_client.dart';
-import 'package:wayang_studio/features/studio/wayang_repository.dart';
+import 'package:wy_network/api/api_client.dart';
+import 'package:wy_studio_core/studio/wayang_repository.dart';
 
 /// A design-only server (WAYANG_MODE=design) must make Studio hide run actions; anything unclear keeps them (an older server has no endpoint).
 Future<HttpServer> _serve(int status, Object body) async {

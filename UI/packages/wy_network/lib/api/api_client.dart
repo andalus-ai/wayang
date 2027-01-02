@@ -1,0 +1,220 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:http/http.dart' as http;
+
+import 'api_config.dart';
+
+import 'api_binary_respond.dart';
+import 'wayang_api_exception.dart';
+import 'wem_api_error.dart';
+
+export 'api_config.dart';
+export 'api_binary_respond.dart';
+export 'wayang_api_exception.dart';
+export 'wem_api_error.dart';
+
+/// Thin JSON-over-HTTP wrapper: auth header, timeouts, and turning errors into [WayangApiException].
+class ApiClient {
+  ApiClient(
+    this.config, {
+    http.Client? client,
+    this.timeout = const Duration(seconds: 30),
+  }) : _http = client ?? http.Client();
+
+  final ApiConfig config;
+  final Duration timeout;
+  final http.Client _http;
+
+  Uri _uri(String path, Map<String, String?>? query) {
+    final base = config.baseUrl.trim().replaceAll(RegExp(r'/+$'), '');
+    final params = <String, String>{
+      if (query != null)
+        for (final e in query.entries)
+          if (e.value != null && e.value!.isNotEmpty) e.key: e.value!,
+    };
+    return Uri.parse('$base$path')
+        .replace(queryParameters: params.isEmpty ? null : params);
+  }
+
+  Map<String, String> _headers({
+    String? contentType,
+    String? accept,
+    Map<String, String>? extra,
+  }) => {
+    'Accept': accept ?? 'application/json',
+    'Content-Type': ?contentType,
+    if (config.token != null && config.token!.isNotEmpty)
+      'Authorization': 'Bearer ${config.token}',
+    if (config.tenant != null && config.tenant!.isNotEmpty)
+      'X-Tenant': config.tenant!,
+    ...?extra,
+  };
+
+  /// GET returning decoded JSON (null for an empty body).
+  Future<dynamic> getJson(String path, {Map<String, String?>? query}) async {
+    final r = await _run(
+      () => _http.get(_uri(path, query), headers: _headers()),
+    );
+    return _decode(r);
+  }
+
+  /// GET returning the raw text (used for the BPMN XML export).
+  Future<String> getText(
+    String path, {
+    Map<String, String?>? query,
+    String accept = 'application/xml',
+  }) async {
+    final r = await _run(
+      () => _http.get(_uri(path, query), headers: _headers(accept: accept)),
+    );
+    _throwIfError(r);
+    return utf8.decode(r.bodyBytes);
+  }
+
+  Future<dynamic> sendJson(
+    String method,
+    String path, {
+    Object? body,
+    Map<String, String>? headers,
+    Map<String, String?>? query,
+  }) async {
+    final req = http.Request(method, _uri(path, query))
+      ..headers.addAll(
+        _headers(contentType: 'application/json', extra: headers),
+      );
+    if (body != null) req.body = jsonEncode(body);
+    final r = await _run(
+      () async => http.Response.fromStream(await _http.send(req)),
+    );
+    return _decode(r);
+  }
+
+  /// POST JSON and retain the binary response and integrity headers (e.g. release ZIPs).
+  Future<ApiBinaryResponse> postBytes(String path, {Object? body}) async {
+    final response = await _run(
+      () => _http.post(
+        _uri(path, null),
+        headers: _headers(
+          contentType: 'application/json',
+          accept: 'application/zip, application/octet-stream',
+        ),
+        body: body == null ? null : jsonEncode(body),
+      ),
+    );
+    _throwIfError(response);
+    return ApiBinaryResponse(
+      bytes: Uint8List.fromList(response.bodyBytes),
+      headers: {
+        for (final entry in response.headers.entries)
+          entry.key.toLowerCase(): entry.value,
+      },
+    );
+  }
+
+  Future<dynamic> postText(
+    String path,
+    String body, {
+    String contentType = 'application/xml',
+  }) async {
+    final r = await _run(
+      () => _http.post(
+        _uri(path, null),
+        headers: _headers(contentType: contentType),
+        body: body,
+      ),
+    );
+    return _decode(r);
+  }
+
+  Future<http.Response> _run(Future<http.Response> Function() call) async {
+    try {
+      return await call().timeout(timeout);
+    } on TimeoutException {
+      throw const WayangApiException(
+        0,
+        'TIMEOUT',
+        'The server did not answer in time',
+      );
+    } on http.ClientException catch (e) {
+      throw WayangApiException(
+        0,
+        'UNREACHABLE',
+        'Cannot reach the server: ${e.message}',
+      );
+    }
+  }
+
+  dynamic _decode(http.Response r) {
+    _throwIfError(r);
+    if (r.bodyBytes.isEmpty) return null;
+    return jsonDecode(utf8.decode(r.bodyBytes));
+  }
+
+  void _throwIfError(http.Response r) {
+    if (r.statusCode >= 200 && r.statusCode < 300) return;
+    String code = 'HTTP_${r.statusCode}';
+    String message = 'Request failed (HTTP ${r.statusCode})';
+    var details = <String>[];
+    WemApiError? wemError;
+    try {
+      final body = jsonDecode(utf8.decode(r.bodyBytes));
+      if (body is Map) {
+        final candidate = body['code'];
+        if (candidate is String && candidate.isNotEmpty) code = candidate;
+        final legacyMessage = body['message'];
+        final problemDetail = body['detail'];
+        final problemTitle = body['title'];
+        if (legacyMessage is String) {
+          message = legacyMessage;
+        } else if (problemDetail is String) {
+          message = problemDetail;
+        } else if (problemTitle is String) {
+          message = problemTitle;
+        }
+        if (body['details'] is List) {
+          details = [
+            for (final value in (body['details'] as List).take(50))
+              if (value is String) value,
+          ];
+        }
+        if (code.startsWith('WYG-') ||
+            body['category'] is String ||
+            body['severity'] is String ||
+            body['retryable'] is bool ||
+            body['messageKey'] is String ||
+            body['fieldErrors'] is List ||
+            body['traceId'] is String ||
+            body['correlationId'] is String) {
+          wemError = WemApiError.fromMap(body);
+        }
+      }
+    } catch (_) {
+      // Non-JSON or malformed payload: retain a safe status-based fallback.
+    }
+    final structuredError = wemError;
+    if (structuredError == null) {
+      throw WayangApiException(r.statusCode, code, message, details);
+    }
+    throw WayangApiException.withWemError(
+      r.statusCode,
+      code,
+      message,
+      details: details,
+      wemError: structuredError,
+    );
+  }
+}
+
+/// What to show a person for any failure.
+String errText(Object e) {
+  if (e is! WayangApiException) return '$e';
+  final h = e.hint;
+  return h == null ? e.fullMessage : '${e.fullMessage}\n$h';
+}
+
+/// True when the failure is about reaching or signing in to the server, so the person should be offered Settings.
+bool needsSettings(Object e) =>
+    e is WayangApiException &&
+    (e.isUnauthorized || e.code == 'UNREACHABLE' || e.code == 'TIMEOUT');

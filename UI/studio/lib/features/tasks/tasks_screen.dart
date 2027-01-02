@@ -7,10 +7,10 @@ import 'package:flutter_riverpod/legacy.dart';
 import 'package:wy_core/wy_core.dart';
 import 'package:wy_core/core/utils.dart';
 import 'package:wds/wds.dart';
-import '../api/api_client.dart';
-import '../runs/core/task_view.dart';
-import '../../providers/repository_provider.dart';
-import '../../providers/navigation_provider.dart';
+import 'package:wy_network/api/api_client.dart';
+import 'package:wy_studio_runs/runs/core/task_view.dart';
+import 'package:wy_studio_core/providers/repository_provider.dart';
+import 'package:wy_studio_core/providers/navigation_provider.dart';
 
 final tasksProvider = FutureProvider.autoDispose<List<TaskView>>(
     (ref) => ref.watch(repositoryProvider).listTasks());
@@ -129,8 +129,9 @@ class TasksScreen extends ConsumerWidget {
               error: (e, _) => ErrorView(
                   message: errText(e),
                   needsSettings: needsSettings(e),
-                  onPressed: () =>
-                      ref.read(selectedNavKeyProvider.notifier).state = 'settings',
+                  onPressed: () => ref
+                      .read(selectedNavKeyProvider.notifier)
+                      .state = 'settings',
                   onRetry: () => ref.invalidate(tasksProvider)),
               data: (all) {
                 final now = DateTime.now();

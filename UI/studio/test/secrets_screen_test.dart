@@ -3,11 +3,11 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:wayang_studio/features/api/api_client.dart';
-import 'package:wayang_studio/features/studio/wayang_repository.dart';
-import 'package:wayang_studio/features/secrets/models/secret_meta.dart';
-import 'package:wayang_studio/features/secrets/secrets_screen.dart';
-import 'package:wayang_studio/providers/repository_provider.dart';
+import 'package:wy_network/api/api_client.dart';
+import 'package:wy_studio_core/studio/wayang_repository.dart';
+import 'package:wy_secret/secrets/models/secret_meta.dart';
+import 'package:wy_secret/secrets/secrets_screen.dart';
+import 'package:wy_studio_core/providers/repository_provider.dart';
 
 class _FakeRepo extends WayangRepository {
   _FakeRepo()
