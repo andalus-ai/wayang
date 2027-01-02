@@ -56,10 +56,10 @@ class LegacyEipCompatibilityContractTest {
     @Test
     void legacyPatternIdsFailClosedInCamelUntilAnExplicitMappingIsImplemented() {
         List<String> legacyPatterns = List.of(
-                "filter", "transform", "map", "parse", "serialize",
-                "splitter", "router", "recipientList", "choice", "multicast", "guard", "call",
+                "map", "parse", "serialize",
+                "router", "choice", "guard", "call",
                 "aggregate", "resequence", "idempotent", "validate", "contentFilter", "envelope",
-                "claimCheck", "loop", "routingSlip", "switch", "loadBalance", "retry",
+                "claimCheck", "loop", "switch", "loadBalance", "retry",
                 "circuitBreaker", "throttle", "delay", "batch", "correlate", "label",
                 "lookup", "tokenize", "collect").stream()
                 .map(type -> "wayang." + type.replaceAll("([a-z])([A-Z])", "$1-$2").toLowerCase(java.util.Locale.ROOT))

@@ -4,6 +4,9 @@ import com.fasterxml.jackson.core.JsonFactory;
 import com.fasterxml.jackson.core.StreamReadFeature;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import tech.kayys.wayang.expression.Expression;
+import tech.kayys.wayang.expression.ExpressionException;
+import tech.kayys.wayang.expression.Expressions;
 import tech.kayys.wayang.integration.ir.ComponentCatalog;
 import tech.kayys.wayang.integration.ir.ConditionExpression;
 import tech.kayys.wayang.integration.ir.ConditionExpressionKind;
@@ -634,6 +637,9 @@ public final class CamelRouteCompiler {
     }
 
     private CompiledAction compileTransform(RouteNode node) {
+        if (node.properties().keySet().equals(Set.of("expression"))) {
+            return CompiledAction.expressionTransform(compileWayangExpression(node.properties().get("expression"), "wayang.transform"));
+        }
         String operation = node.properties().get("operation");
         if (operation == null) throw new IllegalArgumentException("wayang.transform requires operation");
         String value = node.properties().get("value");
@@ -662,6 +668,12 @@ public final class CamelRouteCompiler {
         }
         return CompiledAction.transform(operation, value, node.properties().get("search"),
                 node.properties().get("replacement"));
+    }
+
+    private static Expression compileWayangExpression(String source, String pattern) {
+        if (source == null || source.isBlank() || source.length() > 4096) throw new IllegalArgumentException(pattern + " expression must be non-blank and at most 4096 characters");
+        try { return Expressions.parse(source); }
+        catch (ExpressionException invalid) { throw new IllegalArgumentException(pattern + " expression is invalid: " + invalid.getMessage(), invalid); }
     }
 
     private static void requireTransformValue(String value) {
@@ -722,6 +734,9 @@ public final class CamelRouteCompiler {
     }
 
     private CompiledAction compileFilter(RouteNode node, Map<String, ConditionExpression> expressions) {
+        if (node.properties().keySet().equals(Set.of("expression"))) {
+            return CompiledAction.expressionFilter(compileWayangExpression(node.properties().get("expression"), "wayang.filter"));
+        }
         if (!node.properties().keySet().equals(Set.of("conditionExpressionId"))) {
             throw new IllegalArgumentException("wayang.filter requires only conditionExpressionId");
         }
@@ -943,10 +958,15 @@ public final class CamelRouteCompiler {
 
     public record CompiledAction(String kind, String operation, String value, String search,
                           String replacement, String headerName, String expectedValue, String targetUri,
-                          SplitOptions splitOptions) {
+                          SplitOptions splitOptions, Expression expression) {
         public CompiledAction(String kind, String operation, String value, String search,
                               String replacement, String headerName, String expectedValue, String targetUri) {
-            this(kind, operation, value, search, replacement, headerName, expectedValue, targetUri, null);
+            this(kind, operation, value, search, replacement, headerName, expectedValue, targetUri, null, null);
+        }
+        public CompiledAction(String kind, String operation, String value, String search,
+                              String replacement, String headerName, String expectedValue, String targetUri,
+                              SplitOptions splitOptions) {
+            this(kind, operation, value, search, replacement, headerName, expectedValue, targetUri, splitOptions, null);
         }
         public static CompiledAction split(SplitOptions options) {
             return new CompiledAction("split", null, null, null, null, null, null, null,
@@ -963,6 +983,12 @@ public final class CamelRouteCompiler {
         }
         public static CompiledAction jsonTransform(String operation, String path, String from, String to) {
             return new CompiledAction("json-transform", operation, path, from, to, null, null, null);
+        }
+        public static CompiledAction expressionFilter(Expression expression) {
+            return new CompiledAction("expression-filter", null, null, null, null, null, null, null, null, Objects.requireNonNull(expression, "expression"));
+        }
+        public static CompiledAction expressionTransform(Expression expression) {
+            return new CompiledAction("expression-transform", null, null, null, null, null, null, null, null, Objects.requireNonNull(expression, "expression"));
         }
     }
 }

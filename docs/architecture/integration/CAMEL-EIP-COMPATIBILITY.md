@@ -24,8 +24,8 @@ The existence of Camel support does **not** mean that the legacy EIP catalog has
 | Recipient list | `wayang.recipient-list` with a statically declared recipient set compiled through Camel Recipient List | 1..64 unique allowlisted Direct targets; optional parallel processing, stop-on-exception and bounded timeout; no header/body-driven URI evaluation or arbitrary endpoint expressions |
 | Routing slip | `wayang.routing-slip` with an ordered comma-delimited `endpointIds` property | Static, deployment-validated endpoint sequence; at most 32 unique endpoint IDs; each target must be producer-capable; no raw Camel URIs |
 | Dynamic router | `wayang.dynamic-router` with `destinationHeader`, `allowedEndpointIds` and `maxHops` properties | Re-evaluates the next endpoint ID after each hop; exact endpoint-ID allowlist; 1–32 hop bound; null/blank next header terminates; cannot dispatch into another compiled route consumer |
-| Transformations | `wayang.transform`: `uppercase`, `lowercase`, `trim`, `prefix`, `suffix`, `replace` | String bodies only; bounded literal operands; no scripts, templates, bean calls, reflection, or implicit type conversion |
-| Filtering | `wayang.filter` referencing a typed `HEADER_EQUALS` expression | Exact String equality; missing, null, and non-String headers reject the message; rejected exchanges stop before subsequent nodes |
+| Transformations | `wayang.transform`: existing string operations plus the single-property `expression` form | String operations retain their existing limits; expression form uses the bounded Wayang FEEL evaluator over `body` and `headers` and replaces the body; no scripts, templates, bean calls, reflection, or implicit type conversion |
+| Filtering | `wayang.filter`: typed `HEADER_EQUALS` reference or single-property `expression` form | Header equality retains exact String semantics; expression form passes only Boolean `true`, and stops on false/null/non-Boolean results |
 | CBR evaluation | Typed `HEADER_EQUALS`, `HEADER_NOT_EQUALS`, `HEADER_CONTAINS`, `HEADER_STARTS_WITH`, and `HEADER_EXISTS`; schema-v6 JSON body-path predicates | Header names are case-insensitive; String operators never coerce values; `HEADER_EXISTS` accepts a present null value; missing or ambiguous case-variant headers fail closed; first declared matching branch wins |
 | Deployment lifecycle | In-process deploy, status, undeploy and retry handling; configurable bounded Camel graceful-shutdown timeout | Registry is process-local; no durable restart recovery, route health API, or replica coordination |
 | Endpoint topology | One consumer route per direct source; cross-route dispatch cycles rejected | Deliberately narrower than general Camel Direct composition |
@@ -55,14 +55,16 @@ Runtime tests exercise fan-out delivery through actual Camel Direct consumers. T
 
 The Camel adapter supports a deliberately closed message-processing subset on a linear route:
 
-- `wayang.transform` operations: `uppercase`, `lowercase`, `trim`, `prefix`, `suffix`, and literal `replace`.
-- `wayang.filter` references an existing typed schema-v3 `HEADER_EQUALS` condition by `conditionExpressionId`.
-- Transformations require a non-null String body. A non-String or null body fails the exchange rather than silently coercing an arbitrary object.
+- `wayang.transform` operations: `uppercase`, `lowercase`, `trim`, `prefix`, `suffix`, and literal `replace`; alternatively, one `expression` property evaluates a Wayang FEEL expression and replaces the body.
+- `wayang.filter` references an existing typed schema-v3 `HEADER_EQUALS` condition by `conditionExpressionId`; alternatively, one `expression` property evaluates a Wayang FEEL predicate and passes only Boolean `true`.
+- Expression source is parsed at compile time, bounded to 4,096 characters, and evaluated by the shared `wayang-expression` module with `body` and `headers` bindings. Unsupported Camel header objects are omitted from the expression scope; arbitrary bean/reflection access is not available.
+- The string-operation transform form requires a non-null String body. A non-String or null body fails the exchange rather than silently coercing an arbitrary object; the FEEL expression form accepts supported FEEL data values.
 - Prefix, suffix, search and replacement operands are bounded to 4,096 characters; literal replacement search cannot be empty. Transformed bodies are limited to 1 MiB, with expansion checked before prefix/suffix/replace allocation. Transform operations accept only their documented property keys; unknown keys and operations are rejected during compilation.
 - Filter header-name lookup is case-insensitive and rejects ambiguous duplicate case variants; value matching uses exact String equality. Missing, null, non-String, or non-matching headers stop the exchange; following route nodes and sends are not executed.
 - The adapter does not expose Camel Simple, scripting, bean invocation, OGNL, reflection, arbitrary method calls, regex replacement, JSONPath, or user-supplied Java code.
+- The expression form is not the complete legacy transform/map contract: legacy header-expression transforms, declarative mapper directives, merge/remove/omit-null behavior and related edge cases remain unsupported.
 
-These are Camel-adapter capabilities only. They do not imply semantic parity with the legacy `Mapper`, `Formats`, `Patterns.Filter`, or validation pipeline. The conformance suite must compare payload, headers, error behavior and ordering before any migration claim.
+These are Camel-adapter capabilities only. Runtime tests exercise FEEL route dispatch and header preservation, but do not imply full semantic parity with the legacy `Mapper`, `Formats`, `Patterns.Filter`, or validation pipeline. The conformance suite must compare payload, headers, error behavior and ordering before any migration claim.
 
 ## Basic Direct route composition
 
