@@ -112,13 +112,18 @@ class IntegrationConnectorRegistryTest {
                 new IntegrationExtensionRegistry(1, List.of(provider)), List.of(provider));
     }
 
-    private static Provider provider() { return provider("acme.echo.provider"); }
-    private static Provider provider(String extensionId) { return new Provider(extensionId); }
+    private static Provider provider() { return provider("acme.echo.provider", DESCRIPTOR); }
+    private static Provider provider(String extensionId) { return provider(extensionId, DESCRIPTOR); }
+    private static Provider provider(String extensionId, ConnectorDescriptor descriptor) {
+        return new Provider(extensionId, descriptor);
+    }
 
     private static final class Provider implements IntegrationConnectorProvider {
         private final IntegrationExtensionDescriptor extension;
+        private final ConnectorDescriptor connectorDescriptor;
 
-        private Provider(String extensionId) {
+        private Provider(String extensionId, ConnectorDescriptor connectorDescriptor) {
+            this.connectorDescriptor = connectorDescriptor;
             this.extension = new IntegrationExtensionDescriptor(
                 extensionId, "1.0.0", 1, 1, 2,
                 Set.of(ExtensionKind.CONNECTOR), Set.of(), List.of());
