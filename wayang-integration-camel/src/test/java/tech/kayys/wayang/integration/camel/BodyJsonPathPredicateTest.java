@@ -84,7 +84,7 @@ class BodyJsonPathPredicateTest {
 
     @Test
     void enforcesUtf8ByteLimitWithoutRelyingOnJavaCharacterCount() {
-        String multibyteJson = "{\\"value\\":\\"" + "€".repeat(BodyJsonPathPredicate.MAX_BODY_BYTES / 2) + "\\"}";
+        String multibyteJson = "{\"value\":\"" + "€".repeat(BodyJsonPathPredicate.MAX_BODY_BYTES / 2) + "\"}";
         assertTrue(multibyteJson.length() < BodyJsonPathPredicate.MAX_BODY_BYTES);
         assertThrows(IllegalArgumentException.class, () -> predicate(
                 ConditionExpressionKind.BODY_JSON_PATH_EXISTS, "$.value", "").matches(exchange(multibyteJson)));
@@ -92,11 +92,11 @@ class BodyJsonPathPredicateTest {
 
     @Test
     void enforcesNestingAndNumericTokenLimits() {
-        String deeplyNested = "{\\"a\\":".repeat(33) + "0" + "}".repeat(33);
+        String deeplyNested = "{\"a\":".repeat(33) + "0" + "}".repeat(33);
         assertThrows(IllegalArgumentException.class, () -> predicate(
                 ConditionExpressionKind.BODY_JSON_PATH_EXISTS, "$.a", "").matches(exchange(deeplyNested)));
 
-        String longNumber = "{\\"value\\":" + "9".repeat(129) + "}";
+        String longNumber = "{\"value\":" + "9".repeat(129) + "}";
         assertThrows(IllegalArgumentException.class, () -> predicate(
                 ConditionExpressionKind.BODY_JSON_PATH_EXISTS, "$.value", "").matches(exchange(longNumber)));
     }
@@ -105,7 +105,7 @@ class BodyJsonPathPredicateTest {
     void capsJsonTokenCountBeforeMaterializingLargeTrees() {
         String values = String.join(",", java.util.Collections.nCopies(
                 BodyJsonPathPredicate.MAX_JSON_TOKENS, "0"));
-        String manyTokens = "{\\"values\\":[" + values + "]}";
+        String manyTokens = "{\"values\":[" + values + "]}";
         assertTrue(manyTokens.length() < BodyJsonPathPredicate.MAX_BODY_BYTES);
         assertThrows(IllegalArgumentException.class, () -> predicate(
                 ConditionExpressionKind.BODY_JSON_PATH_EXISTS, "$.values[0]", "").matches(exchange(manyTokens)));
@@ -113,7 +113,7 @@ class BodyJsonPathPredicateTest {
 
     @Test
     void rejectsUnpairedSurrogatesInTheRawJavaStringBody() {
-        String malformed = "{\\"value\\":\\"" + '\\uD800' + "\\"}";
+        String malformed = "{\"value\":\"" + (char) 0xD800 + "\"}";
         assertThrows(IllegalArgumentException.class, () -> predicate(
                 ConditionExpressionKind.BODY_JSON_PATH_EXISTS, "$.value", "").matches(exchange(malformed)));
     }
