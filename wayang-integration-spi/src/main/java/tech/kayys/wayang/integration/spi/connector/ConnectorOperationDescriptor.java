@@ -18,9 +18,6 @@ public record ConnectorOperationDescriptor(
         displayName = required(displayName, "displayName");
         inputSchema = required(inputSchema, "inputSchema");
         outputSchema = required(outputSchema, "outputSchema");
-        if (idempotent && !mutating) {
-            // Idempotent reads are valid; this check is intentionally not restrictive.
-        }
     }
     private static String required(String value, String field) {
         Objects.requireNonNull(value, field);
