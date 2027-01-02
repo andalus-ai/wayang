@@ -42,7 +42,7 @@ Kafka connector direction (staged; not yet implemented in the Camel adapter): th
 - The immutable registry validates provider IDs, component IDs, versions, supported endpoint roles and duplicate ownership. Default runtime startup discovers providers only from the trusted application classpath; hosts can inject an explicit registry.
 - Linear, CBR, fan-out, routing-slip and dynamic-router target/source compilation now resolves non-built-in endpoint components through the provider registry.
 - The compiler rejects URI scheme spoofing, user-info credentials, credential-like query keys, fragments and control characters. Endpoint secret references remain denied until a governed credential-resolution SPI exists.
-- Added provider compilation and URI-boundary tests. The PR is open; CI has been queued but no successful test result is claimed.
+- Added provider compilation and URI-boundary tests. PR #1824 is merged; CI was queued at merge time, and no successful test result is claimed by this roadmap entry.
 
 See [Camel Runtime Extensibility and Execution Boundaries](architecture/integration/CAMEL-RUNTIME-EXTENSIBILITY.md), docs/decisions/ADR-APACHE-CAMEL-INTEGRATION-ENGINE.md and the Integration / ESB architecture.
 
@@ -657,15 +657,15 @@ and [Integration SPI README](../wayang-integration-spi/README.md).
 
 ## Agent Builder interoperability over the integration SPI — 2027-01-02
 
-**Status: Agent-tool SPI contracts authored; end-to-end runtime and Studio integration remain open.**
+**Status: engine-neutral Agent Tool SPI and REST connector-backed provider bridge merged; real model-loop dispatch and Studio/publisher integration remain open.**
 
 - [x] Add engine-neutral agent tool descriptors with JSON input/output schemas and explicit mutation, idempotency, approval and connector-operation provenance.
 - [x] Add trusted invocation context carrying tenant, project, agent, run, actor, approval receipt, deadline and correlation metadata.
 - [x] Add native/connector-neutral AgentToolProvider contract and deterministic registry.
 - [x] Require an authorization hook before every provider invocation; no permissive default.
 - [x] Add defensive payload copying, duplicate-tool rejection, expired-deadline rejection and authorization-order tests.
-- [ ] Add the runtime adapter from existing AgentToolBinding and AgentToolInvocationAuthorizer.Request to the tool registry.
-- [ ] Resolve project/tenant connection references through the trusted connection service; never from model arguments.
+- [x] Add the runtime adapter from existing `AgentToolBinding` to the tool registry using trusted run context and authorization output (PRs #1816 and #1819); this bridge does not yet replace the live `LlmAgentInvoker` model-loop path.
+- [x] Resolve project/tenant connection references through the existing trusted REST authorization service; pass only safe connection/approval metadata to providers, never credential values or model-supplied connection overrides (PRs #1816 and #1819).
 - [ ] Add JSON Schema validation, structured error mapping, cancellation and provider deadline conformance.
 - [ ] Expose the catalog and schema metadata to Studio Agent Builder and validate selected tools during publish.
 - [ ] Add native-tool and connector-backed end-to-end tests through the real Andalus agent runtime.
@@ -678,7 +678,7 @@ This increment is an SPI foundation, not a claim of completed Agent Builder inte
 
 ## Agent Builder connector runtime bridge — 2027-01-02
 
-**Status: connector provider and REST authorization bridge implemented; production composition and Andalus callback integration remain open.**
+**Status: connector provider and REST authorization bridge merged in PRs #1816 and #1819; production composition and Andalus callback integration remain open.**
 
 - [x] Pass safe authorization output from the registry to the selected provider, avoiding duplicate authorization and one-time approval receipt consumption.
 - [x] Carry the immutable tool name, project connection reference and trusted approval decision in the invocation context.
