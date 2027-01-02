@@ -53,10 +53,37 @@ public record ConditionExpression(String expressionId, ConditionExpressionKind k
             if (kind == ConditionExpressionKind.BODY_JSON_PATH_EXISTS && !expectedValue.isEmpty()) {
                 throw new IllegalArgumentException("BODY_JSON_PATH_EXISTS must not define an expectedValue");
             }
-            if (kind == ConditionExpressionKind.BODY_JSON_PATH_EQUALS && expectedValue.isEmpty()) {
-                throw new IllegalArgumentException("BODY_JSON_PATH_EQUALS requires a JSON scalar expectedValue");
+            if (kind == ConditionExpressionKind.BODY_JSON_PATH_EQUALS && !isJsonScalarLiteral(expectedValue)) {
+                throw new IllegalArgumentException("BODY_JSON_PATH_EQUALS requires one valid JSON scalar expectedValue");
             }
         }
+    }
+
+    private static boolean isJsonScalarLiteral(String value) {
+        if ("null".equals(value) || "true".equals(value) || "false".equals(value)) return true;
+        if (value.matches("-?(?:0|[1-9][0-9]*)(?:\\\\.[0-9]+)?(?:[eE][+-]?[0-9]+)?")) return true;
+        if (value.length() < 2 || value.charAt(0) != '"' || value.charAt(value.length() - 1) != '"') {
+            return false;
+        }
+        for (int i = 1; i < value.length() - 1; i++) {
+            char current = value.charAt(i);
+            if (current == '"' || current < 0x20) return false;
+            if (current == '\\\\') {
+                if (++i >= value.length() - 1) return false;
+                char escaped = value.charAt(i);
+                if ("\\\"\\\\/bfnrt".indexOf(escaped) >= 0) continue;
+                if (escaped != 'u' || i + 4 >= value.length() - 1) return false;
+                for (int digit = 1; digit <= 4; digit++) {
+                    if (Character.digit(value.charAt(i + digit), 16) < 0) return false;
+                }
+                i += 4;
+            } else if (Character.isHighSurrogate(current)) {
+                if (i + 1 >= value.length() - 1 || !Character.isLowSurrogate(value.charAt(++i))) return false;
+            } else if (Character.isLowSurrogate(current)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private static String required(String value, String field) {
