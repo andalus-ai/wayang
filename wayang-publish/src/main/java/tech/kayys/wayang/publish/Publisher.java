@@ -164,6 +164,7 @@ public final class Publisher {
         pomRoots.addAll(additionalPomRoots);
         Set<String> runtimeProviderIds = new TreeSet<>();
         if (bundle.provenance() != null) {
+            runtimeProviderIds.addAll(bundle.provenance().runtimeProviderIds());
             bundle.provenance().definitionRequirements().forEach(requirement ->
                     runtimeProviderIds.addAll(requirement.runtimeProviderIds()));
         }
