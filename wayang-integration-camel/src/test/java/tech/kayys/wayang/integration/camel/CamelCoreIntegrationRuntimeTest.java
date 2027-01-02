@@ -368,6 +368,7 @@ class CamelCoreIntegrationRuntimeTest {
             IntegrationDefinition definition = cbrDefinition("priority");
             var receipt = runtime.deploy(artifact(definition)).toCompletableFuture().join();
             assertTrue(runtime.descriptor().capabilities().contains("pattern:wayang.content-based-router"));
+            assertTrue(runtime.descriptor().capabilities().contains("pattern:wayang.aggregator"));
             String sourceUri = CamelRouteCompiler.endpointUri("tenant-a", "orders",
                     receipt.deploymentId(), "in");
             String priorityUri = CamelRouteCompiler.endpointUri("tenant-a", "orders",
