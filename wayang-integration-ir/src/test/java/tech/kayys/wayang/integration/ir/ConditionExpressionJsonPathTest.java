@@ -43,4 +43,26 @@ class ConditionExpressionJsonPathTest {
         }
     }
 
+
+    @Test
+    void validatesNumericOperandsAndInclusiveRangeBounds() {
+        assertDoesNotThrow(() -> new ConditionExpression(
+                "greater-than", ConditionExpressionKind.BODY_JSON_PATH_NUMBER_GREATER_THAN,
+                null, "$.amount", "1.25e2"));
+        assertDoesNotThrow(() -> new ConditionExpression(
+                "between", ConditionExpressionKind.BODY_JSON_PATH_NUMBER_BETWEEN,
+                null, "$.amount", "[1.20, 1.30]"));
+
+        for (String invalid : new String[] {"NaN", "Infinity", "\"2\"", "01", "1e9999"}) {
+            assertThrows(IllegalArgumentException.class, () -> new ConditionExpression(
+                    "invalid-number", ConditionExpressionKind.BODY_JSON_PATH_NUMBER_GREATER_THAN,
+                    null, "$.amount", invalid));
+        }
+        for (String invalid : new String[] {"[2,1]", "[1,2,3]", "[1,\"2\"]", "1,2"}) {
+            assertThrows(IllegalArgumentException.class, () -> new ConditionExpression(
+                    "invalid-range", ConditionExpressionKind.BODY_JSON_PATH_NUMBER_BETWEEN,
+                    null, "$.amount", invalid));
+        }
+    }
+
 }
