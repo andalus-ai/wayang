@@ -167,8 +167,8 @@ public final class CamelExtensionRegistry {
             throw new IllegalArgumentException("Endpoint provider '" + provider.providerId()
                     + "' returned a malformed endpoint URI", invalid);
         }
-        boolean credentialQuery = uri.getRawQuery() != null
-                && java.util.Arrays.stream(uri.getRawQuery().split("&"))
+        boolean credentialQuery = uri.getQuery() != null
+                && java.util.Arrays.stream(uri.getQuery().split("&"))
                         .map(pair -> pair.split("=", 2)[0])
                         .anyMatch(name -> name.matches("(?i).*(password|secret|token|api[-_]?key|credential|authorization).*"));
         if (!endpoint.componentId().equalsIgnoreCase(uri.getScheme())
