@@ -16,6 +16,7 @@ public record IntegrationExtensionDescriptor(
         List<ExtensionDependency> dependencies) {
     public IntegrationExtensionDescriptor {
         extensionId = Identifier.require(extensionId, "extensionId");
+        String normalizedExtensionId = extensionId;
         version = ExtensionVersion.parse(version).toString();
         if (extensionApiVersion < 1 || minimumWayangApiVersion < 1
                 || maximumWayangApiVersionExclusive <= minimumWayangApiVersion) {
@@ -24,17 +25,21 @@ public record IntegrationExtensionDescriptor(
         Objects.requireNonNull(kinds, "kinds");
         Objects.requireNonNull(capabilities, "capabilities");
         Objects.requireNonNull(dependencies, "dependencies");
-        kinds = Set.copyOf(kinds);
-        capabilities = Set.copyOf(capabilities);
-        dependencies = List.copyOf(dependencies);
-        if (dependencies.stream().map(ExtensionDependency::extensionId).distinct().count() != dependencies.size()) {
+        Set<ExtensionKind> declaredKinds = Set.copyOf(kinds);
+        Set<ExtensionCapability> declaredCapabilities = Set.copyOf(capabilities);
+        List<ExtensionDependency> declaredDependencies = List.copyOf(dependencies);
+        kinds = declaredKinds;
+        capabilities = declaredCapabilities;
+        dependencies = declaredDependencies;
+        if (declaredDependencies.stream().map(ExtensionDependency::extensionId).distinct().count()
+                != declaredDependencies.size()) {
             throw new IllegalArgumentException("An extension cannot declare the same dependency more than once");
         }
-        if (kinds.isEmpty()) throw new IllegalArgumentException("An extension must declare at least one kind");
-        if (capabilities.stream().anyMatch(capability -> !kinds.contains(capability.kind()))) {
+        if (declaredKinds.isEmpty()) throw new IllegalArgumentException("An extension must declare at least one kind");
+        if (declaredCapabilities.stream().anyMatch(capability -> !declaredKinds.contains(capability.kind()))) {
             throw new IllegalArgumentException("Every capability kind must be declared by the extension");
         }
-        if (dependencies.stream().anyMatch(dependency -> dependency.extensionId().equals(extensionId))) {
+        if (declaredDependencies.stream().anyMatch(dependency -> dependency.extensionId().equals(normalizedExtensionId))) {
             throw new IllegalArgumentException("An extension cannot depend on itself");
         }
     }
