@@ -65,7 +65,7 @@ public final class CamelCoreIntegrationRuntime implements IntegrationRuntime {
         String camelVersion = CamelContext.class.getPackage().getImplementationVersion();
         this.descriptor = new RuntimeDescriptor(runtimeId, ENGINE_ID,
                 camelVersion == null ? "4.22.3" : camelVersion,
-                Set.of("endpoint:direct", "pattern:wayang.send", "pattern:wayang.content-based-router", "pattern:wayang.transform", "pattern:wayang.filter", "lifecycle:deploy", "lifecycle:undeploy", "lifecycle:inspect"));
+                Set.of("endpoint:direct", "pattern:wayang.send", "pattern:wayang.content-based-router", "pattern:wayang.transform", "pattern:wayang.filter", "pattern:wayang.json-transform", "lifecycle:deploy", "lifecycle:undeploy", "lifecycle:inspect"));
     }
 
     @Override
@@ -155,7 +155,7 @@ public final class CamelCoreIntegrationRuntime implements IntegrationRuntime {
                                     for (CamelRouteCompiler.CompiledAction action : route.actions()) {
                                         switch (action.kind()) {
                                             case "send" -> camelRoute.to(action.targetUri());
-                                            case "filter" -> camelRoute.process(exchange -> {
+                                            case "json-transform" -> camelRoute.process(exchange -> {\n                                                Object body = exchange.getMessage().getBody();\n                                                if (!(body instanceof String json)) {\n                                                    throw new IllegalArgumentException("wayang.json-transform requires a non-null JSON String body");\n                                                }\n                                                exchange.getMessage().setBody(transformJson(json, action));\n                                            });\n                                            case "filter" -> camelRoute.process(exchange -> {
                                                 if (!new HeaderEqualsPredicate(action.headerName(), action.expectedValue())
                                                         .matches(exchange)) {
                                                     exchange.setRouteStop(true);
@@ -207,6 +207,50 @@ public final class CamelCoreIntegrationRuntime implements IntegrationRuntime {
             activeDeployments.put(identity, entry);
             return receipt;
         }
+    }
+
+    private String transformJson(String json, CamelRouteCompiler.CompiledAction action) throws Exception {
+        if (json.length() > MAX_TRANSFORMED_BODY_LENGTH) {
+            throw new IllegalArgumentException("wayang.json-transform input exceeds the 1 MiB body limit");
+        }
+        com.fasterxml.jackson.databind.JsonNode parsed = objectMapper.readTree(json);
+        if (!(parsed instanceof com.fasterxml.jackson.databind.node.ObjectNode root)) {
+            throw new IllegalArgumentException("wayang.json-transform requires a JSON object at the document root");
+        }
+        String[] segments = action.value().split("\\.");
+        com.fasterxml.jackson.databind.node.ObjectNode parent = root;
+        for (int i = 0; i < segments.length - 1; i++) {
+            com.fasterxml.jackson.databind.JsonNode child = parent.get(segments[i]);
+            if (child == null && "set".equals(action.operation())) {
+                com.fasterxml.jackson.databind.node.ObjectNode created = objectMapper.createObjectNode();
+                parent.set(segments[i], created);
+                parent = created;
+            } else if (child instanceof com.fasterxml.jackson.databind.node.ObjectNode object) {
+                parent = object;
+            } else {
+                throw new IllegalArgumentException("JSON path traverses a missing or non-object property: " + segments[i]);
+            }
+        }
+        String leaf = segments[segments.length - 1];
+        switch (action.operation()) {
+            case "set" -> parent.set(leaf, objectMapper.readTree(action.replacement()));
+            case "remove" -> parent.remove(leaf);
+            case "rename" -> {
+                com.fasterxml.jackson.databind.JsonNode source = parent.get(leaf);
+                if (source == null) throw new IllegalArgumentException("JSON rename source property does not exist");
+                if (parent.has(action.replacement())) {
+                    throw new IllegalArgumentException("JSON rename destination property already exists");
+                }
+                parent.set(action.replacement(), source.deepCopy());
+                parent.remove(leaf);
+            }
+            default -> throw new IllegalStateException("Compiler emitted an unknown JSON transform operation");
+        }
+        String result = objectMapper.writeValueAsString(root);
+        if (result.length() > MAX_TRANSFORMED_BODY_LENGTH) {
+            throw new IllegalArgumentException("wayang.json-transform output exceeds the 1 MiB body limit");
+        }
+        return result;
     }
 
     private static final int MAX_TRANSFORMED_BODY_LENGTH = 1_048_576;
