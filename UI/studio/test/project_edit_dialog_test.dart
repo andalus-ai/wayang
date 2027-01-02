@@ -16,7 +16,9 @@ void main() {
                   id: null,
                   current: null,
                   others: const ['Billing'],
-                  onSave: (_) async => saveCalls++,
+                  onSave: (_) async {
+                    saveCalls++;
+                  },
                 ),
               ),
               child: const Text('Open'),
@@ -50,7 +52,9 @@ void main() {
                   id: null,
                   current: null,
                   others: const [],
-                  onSave: (name) async => savedName = name,
+                  onSave: (name) async {
+                    savedName = name;
+                  },
                 ),
               ),
               child: const Text('Open'),
