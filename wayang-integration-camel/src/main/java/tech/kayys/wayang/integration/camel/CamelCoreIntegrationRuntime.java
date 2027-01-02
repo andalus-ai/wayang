@@ -61,11 +61,21 @@ public final class CamelCoreIntegrationRuntime implements IntegrationRuntime {
     private volatile boolean closed;
 
     public CamelCoreIntegrationRuntime(RuntimeConfiguration configuration) {
-        this(configuration, null);
+        this(configuration, null, CamelExtensionRegistry.builtIns());
     }
 
     public CamelCoreIntegrationRuntime(RuntimeConfiguration configuration,
                                        FileStoragePolicyResolver fileStoragePolicyResolver) {
+        this(configuration, fileStoragePolicyResolver, CamelExtensionRegistry.builtIns());
+    }
+
+    /**
+     * Creates a runtime with an explicitly supplied, immutable extension capability registry.
+     * The two-argument constructor remains source-compatible for existing deployments.
+     */
+    public CamelCoreIntegrationRuntime(RuntimeConfiguration configuration,
+                                       FileStoragePolicyResolver fileStoragePolicyResolver,
+                                       CamelExtensionRegistry extensionRegistry) {
         if (configuration == null) {
             throw new IllegalArgumentException("configuration must not be null");
         }
@@ -76,7 +86,7 @@ public final class CamelCoreIntegrationRuntime implements IntegrationRuntime {
         long shutdownTimeoutSeconds = parseShutdownTimeout(configuration.properties().get("runtime.shutdown-timeout-seconds"));
         this.camelContext = new DefaultCamelContext();
         this.camelContext.getShutdownStrategy().setTimeout(shutdownTimeoutSeconds);
-        this.compiler = new CamelRouteCompiler();
+        this.compiler = new CamelRouteCompiler(java.util.Objects.requireNonNull(extensionRegistry, "extensionRegistry"));
         this.fileStore = fileStoragePolicyResolver == null ? null : new ConfinedFileStore(fileStoragePolicyResolver);
         JsonFactory jsonFactory = JsonFactory.builder()
                 .enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION)
@@ -85,24 +95,15 @@ public final class CamelCoreIntegrationRuntime implements IntegrationRuntime {
                 .enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
                 .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
         String camelVersion = CamelContext.class.getPackage().getImplementationVersion();
-        Set<String> capabilities = new java.util.HashSet<>(Set.of(
-                "endpoint:direct",
-                "pattern:wayang.send",
-                "pattern:wayang.content-based-router",
-                "pattern:wayang.transform",
-                "pattern:wayang.json-transform",
-                "pattern:wayang.filter",
-                "pattern:wayang.multicast",
-                "pattern:wayang.recipient-list",
-                "pattern:wayang.routing-slip",
-                "pattern:wayang.dynamic-router",
-                "lifecycle:deploy",
-                "lifecycle:undeploy",
-                "lifecycle:inspect"));
-        if (fileStore != null) {
+        Set<String> capabilities = new java.util.HashSet<>(this.compiler.extensionRegistry().executableCapabilityIds());
+        if (fileStore == null) {
+            capabilities.remove("endpoint:file");
+        } else {
+            capabilities.remove("endpoint:file");
             capabilities.add("endpoint:file.consumer");
             capabilities.add("endpoint:file.producer");
         }
+        capabilities.addAll(Set.of("lifecycle:deploy", "lifecycle:undeploy", "lifecycle:inspect"));
         this.descriptor = new RuntimeDescriptor(runtimeId, ENGINE_ID,
                 camelVersion == null ? "4.22.3" : camelVersion, capabilities);
     }
