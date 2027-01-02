@@ -78,7 +78,7 @@ class BodyJsonPathPredicateTest {
         assertThrows(IllegalArgumentException.class, () -> predicate(
                 ConditionExpressionKind.BODY_JSON_PATH_EXISTS, "$.items[*]", ""));
         assertThrows(IllegalArgumentException.class, () -> predicate(
-                ConditionExpressionKind.BODY_JSON_PATH_EXISTS, "$.a".repeat(18), ""));
+                ConditionExpressionKind.BODY_JSON_PATH_EXISTS, "$" + ".a".repeat(17), ""));
     }
 
     private static BodyJsonPathPredicate predicate(ConditionExpressionKind kind, String path, String expected) {
