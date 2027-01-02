@@ -7,6 +7,7 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.CompletionStage;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
 import tech.kayys.wayang.api.ApiException;
@@ -16,6 +17,8 @@ import tech.kayys.wayang.integration.spi.runtime.DeploymentReceipt;
 import tech.kayys.wayang.integration.spi.runtime.DeploymentStatus;
 import tech.kayys.wayang.integration.spi.runtime.IntegrationArtifact;
 import tech.kayys.wayang.integration.spi.runtime.IntegrationRuntime;
+import tech.kayys.wayang.integration.spi.runtime.MessagingBrokerPolicyRequest;
+import tech.kayys.wayang.api.integration.messaging.MessagingDeploymentSecurityCoordinator;
 
 /**
  * Authenticated application boundary for integration deployment.
@@ -68,6 +71,42 @@ public final class IntegrationDeploymentService {
             return Objects.requireNonNull(runtimeSupplier.get(), "runtimeSupplier returned null").deploy(artifact);
         }
         return deployDurably(principal, artifact, runtimeSupplier);
+    }
+
+
+    /**
+     * Messaging-specific deployment path. Policy, connection profile and credential authorization
+     * complete before the runtime factory can initialize Camel or open any broker connection.
+     * The credential lease is closed after the factory configures the client, and on every
+     * duplicate-deployment, failure, or exceptional completion path.
+     */
+    public CompletionStage<DeploymentReceipt> deployMessaging(
+            Principal principal,
+            IntegrationArtifact artifact,
+            MessagingBrokerPolicyRequest request,
+            MessagingDeploymentSecurityCoordinator securityCoordinator,
+            Function<MessagingDeploymentSecurityCoordinator.AuthorizedMessagingDeployment,
+                    ? extends IntegrationRuntime> runtimeFactory) {
+        Objects.requireNonNull(artifact, "artifact");
+        Objects.requireNonNull(securityCoordinator, "securityCoordinator");
+        Objects.requireNonNull(runtimeFactory, "runtimeFactory");
+        return securityCoordinator.authorizeAndResolve(principal, artifact.tenantId(), request)
+                .thenCompose(authorized -> {
+                    try {
+                        CompletionStage<DeploymentReceipt> deployment = deploy(principal, artifact, () -> {
+                            try {
+                                return Objects.requireNonNull(runtimeFactory.apply(authorized),
+                                        "messaging runtime factory returned null");
+                            } finally {
+                                authorized.close();
+                            }
+                        });
+                        return deployment.whenComplete((receipt, failure) -> authorized.close());
+                    } catch (RuntimeException failure) {
+                        authorized.close();
+                        return CompletableFuture.failedFuture(failure);
+                    }
+                });
     }
 
     private static void authorize(Principal principal, IntegrationArtifact artifact) {
