@@ -36,6 +36,12 @@ final class ReleaseArtifactContributionRegistry {
         Objects.requireNonNull(classLoader, "classLoader");
         List<ReleaseArtifactContributionProvider> providers = new ArrayList<>();
         ServiceLoader.load(ReleaseArtifactContributionProvider.class, classLoader).forEach(providers::add);
+        return from(providers);
+    }
+
+    static Snapshot from(Iterable<ReleaseArtifactContributionProvider> contributions) {
+        List<ReleaseArtifactContributionProvider> providers = new ArrayList<>();
+        contributions.forEach(providers::add);
         providers.sort(Comparator.comparing(ReleaseArtifactContributionProvider::providerId,
                 Comparator.nullsFirst(String::compareTo)));
 
