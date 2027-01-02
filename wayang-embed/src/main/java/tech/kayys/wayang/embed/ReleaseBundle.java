@@ -433,10 +433,11 @@ public final class ReleaseBundle {
                     value -> value.matches("[a-z][a-z0-9]*(?:[.-][a-z0-9]+)+"));
             List<String> componentRoots = provenanceStrings(x.get("componentRoots"), "componentRoots",
                     value -> value.matches("[a-z][a-z0-9]*(?:[.-][a-z0-9]+)+"));
-            List<String> runtimeProviderIds = provenanceStrings(x.get("runtimeProviderIds"), "runtimeProviderIds",
+            List<String> definitionRuntimeProviderIds = provenanceStrings(
+                    x.get("runtimeProviderIds"), "runtimeProviderIds",
                     value -> value.matches("[a-z][a-z0-9]*(?:[.-][a-z0-9]+)+"));
             definitionRequirements.add(new DefinitionRequirement(
-                    selector, nodeTypeIds, engineAdapterIds, componentRoots, runtimeProviderIds));
+                    selector, nodeTypeIds, engineAdapterIds, componentRoots, definitionRuntimeProviderIds));
         }
         java.util.TreeSet<String> resolvedRuntimeProviders = new java.util.TreeSet<>(runtimeProviderIds);
         definitionRequirements.forEach(requirement -> resolvedRuntimeProviders.addAll(requirement.runtimeProviderIds()));
