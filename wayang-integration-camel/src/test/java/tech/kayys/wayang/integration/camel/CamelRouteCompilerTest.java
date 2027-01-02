@@ -1,6 +1,8 @@
 package tech.kayys.wayang.integration.camel;
 
 import org.junit.jupiter.api.Test;
+import tech.kayys.wayang.integration.ir.ConditionExpression;
+import tech.kayys.wayang.integration.ir.ConditionExpressionKind;
 import tech.kayys.wayang.integration.ir.EndpointDefinition;
 import tech.kayys.wayang.integration.ir.EndpointRole;
 import tech.kayys.wayang.integration.ir.ErrorPolicy;
@@ -21,6 +23,35 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class CamelRouteCompilerTest {
+    @Test
+    void compilesSchemaV6JsonBodyConditionIntoTypedChoiceBranch() {
+        ConditionExpression condition = new ConditionExpression(
+                "priority-order", ConditionExpressionKind.BODY_JSON_PATH_EQUALS,
+                null, "$.order.priority", "\\"high\\"");
+        RouteDefinition route = new RouteDefinition("orders-route", "source", "router",
+                List.of(
+                        new RouteNode("router", "wayang.content-based-router", Map.of(), null),
+                        new RouteNode("priority-send", "wayang.send", Map.of(), "priority"),
+                        new RouteNode("default-send", "wayang.send", Map.of(), "fallback")),
+                List.of(
+                        new RouteEdge("router", "priority-send", null, "priority-order", false),
+                        new RouteEdge("router", "default-send", null, null, true)),
+                defaultPolicy());
+        IntegrationDefinition definition = new IntegrationDefinition(6, "orders", "6",
+                List.of(
+                        new EndpointDefinition("source", "direct", EndpointRole.CONSUMER, Map.of(), Map.of()),
+                        new EndpointDefinition("priority", "direct", EndpointRole.PRODUCER, Map.of(), Map.of()),
+                        new EndpointDefinition("fallback", "direct", EndpointRole.PRODUCER, Map.of(), Map.of())),
+                List.of(route), List.of(condition));
+
+        var compiled = new CamelRouteCompiler().compile(definition, "tenant", "deployment");
+
+        assertEquals(ConditionExpressionKind.BODY_JSON_PATH_EQUALS,
+                compiled.getFirst().choice().branches().getFirst().kind());
+        assertEquals("$.order.priority", compiled.getFirst().choice().branches().getFirst().jsonPath());
+        assertEquals("\\"high\\"", compiled.getFirst().choice().branches().getFirst().expectedValue());
+    }
+
     @Test
     void compilesAConnectedLinearSendPath() {
         ErrorPolicy policy = defaultPolicy();
