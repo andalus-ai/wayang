@@ -637,6 +637,10 @@ public final class CamelRouteCompiler {
                 && target.role() != EndpointRole.BIDIRECTIONAL) || "file".equals(target.componentId())) {
             throw new IllegalArgumentException("Aggregator target must be a non-file producer-capable endpoint");
         }
+        if (route.errorPolicy().retryPolicy().maxAttempts() > 1) {
+            throw new IllegalArgumentException(
+                    "Aggregator routes cannot use route-level retries until downstream acknowledgement and replay semantics are defined");
+        }
         validateErrorPolicy(route.errorPolicy());
         String routeId = compiledRouteId(tenantId, integrationId, deploymentId, route);
         String targetUri = resolveEndpointUri(target, EndpointRole.PRODUCER, tenantId, integrationId, deploymentId);
