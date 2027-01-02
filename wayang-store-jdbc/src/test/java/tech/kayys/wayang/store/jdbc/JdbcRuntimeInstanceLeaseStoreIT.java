@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import java.time.Instant;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.Test;
 
@@ -32,6 +34,36 @@ class JdbcRuntimeInstanceLeaseStoreIT {
         var third = store.acquire(runtime, "process-c", T0.plusSeconds(54), T0.plusSeconds(84)).orElseThrow();
         assertEquals(second.fencingToken() + 1, third.fencingToken(),
                 "release must not reset the monotonic fencing sequence");
+    }
+
+    @Test
+    void concurrentAcquisitionHasExactlyOneOwner() throws Exception {
+        var store = store();
+        if (store == null) return;
+        String runtime = "camel-race-" + UUID.randomUUID();
+        var start = new CountDownLatch(1);
+        var winners = new AtomicInteger();
+        var failures = new AtomicInteger();
+        Thread[] contenders = new Thread[8];
+        for (int i = 0; i < contenders.length; i++) {
+            final String owner = "process-" + i;
+            contenders[i] = new Thread(() -> {
+                try {
+                    start.await();
+                    if (store.acquire(runtime, owner, T0, T0.plusSeconds(30)).isPresent()) winners.incrementAndGet();
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    failures.incrementAndGet();
+                } catch (RuntimeException failure) {
+                    failures.incrementAndGet();
+                }
+            });
+            contenders[i].start();
+        }
+        start.countDown();
+        for (Thread contender : contenders) contender.join();
+        assertEquals(1, winners.get());
+        assertEquals(0, failures.get());
     }
 
     private static JdbcRuntimeInstanceLeaseStore store() {
