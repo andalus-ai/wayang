@@ -9,7 +9,7 @@ class ConditionExpressionJsonPathTest {
     @Test
     void rejectsUnboundedOrExecutableJsonPaths() {
         for (String path : new String[] {"$", "$..priority", "$.items[*]", "$['priority']",
-                "$.items[01]", "$.a".repeat(18), "$.bad key"}) {
+                "$.items[01]", "$" + ".a".repeat(17), "$.bad key"}) {
             assertThrows(IllegalArgumentException.class, () -> new ConditionExpression(
                     "json-path", ConditionExpressionKind.BODY_JSON_PATH_EXISTS,
                     null, path, ""));
