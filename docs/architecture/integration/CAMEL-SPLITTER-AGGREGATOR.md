@@ -1,8 +1,8 @@
 # Splitter and Aggregator contract
 
-Status: **IR contract types and a bounded Camel split-expression adapter are introduced; route-IR wiring and deployment execution are not yet enabled.**
+Status: **Bounded Splitter IR compilation and Camel runtime execution are implemented; Aggregator remains a contract-only capability.**
 
-The current `BoundedSplitExpression` implements body, named-header, and literal-delimiter tokenization evaluation. Iterable and array inputs are traversed lazily; Map inputs split as entry sets; exceeding `maxParts` fails rather than truncating. Focused unit tests cover these behaviors. The `streaming` and `parallelProcessing` flags are not yet applied by a route compiler, and the expression is not yet reachable from deployed Integration IR.
+`wayang.splitter` is compiled as a linear route action and executed with Camel Split. Body, named-header, and literal-delimiter inputs are supported; Iterable and array inputs are traversed lazily, Map inputs split as entry sets, and exceeding `maxParts` fails the exchange rather than truncating. `streaming` and `parallelProcessing` are applied to Camel Split. Focused expression and runtime tests cover the implemented boundary. Maven/CI verification remains the release gate; no legacy parity or durable-delivery claim is made.
 
 ## Splitter
 
@@ -12,9 +12,7 @@ execution are explicit flags; the runtime must preserve original input semantics
 aggregation strategy is selected. Parallel execution must not promise stable ordering unless the
 selected strategy explicitly provides it.
 
-The Camel adapter must reject unsupported body types, null split expressions, excessive part counts,
-and unsupported option combinations before dispatch. It must never accept user-supplied Simple,
-OGNL, XPath, scripting expressions, or Camel endpoint URIs.
+The Camel adapter compiles `wayang.splitter` with these node properties: `expressionKind` (`BODY`, `HEADER`, `TOKENIZE`), `maxParts` (required, 1–100,000), and optional strict booleans `streaming` and `parallelProcessing`. `HEADER` requires `expressionValue`; `TOKENIZE` requires a literal `delimiter` (1–32 characters); `BODY` accepts neither. Unknown or cross-kind properties fail deployment. The runtime rejects unsupported body types, null split values, and excessive part counts before any over-limit part is delivered. Split parts continue through the remaining linear route actions. Parallel mode uses Camel’s configured default thread-pool profile and does not promise stable output ordering. File-polling sources cannot yet compose with this EIP. No user-supplied Simple, OGNL, XPath, scripting expression, or Camel endpoint URI is accepted.
 
 ## Aggregator
 
@@ -38,4 +36,4 @@ acknowledgement contract.
   tenant isolation, undeploy cleanup, and restart behavior.
 - Compare legacy Wayang splitter/aggregator behavior using shared fixtures before claiming parity.
 
-Until these gates pass, neither pattern is advertised in the Camel runtime descriptor.
+The Splitter is advertised as an executable built-in capability. Aggregator remains unavailable and must not be advertised until its bounded correlation store, completion, timeout, isolation, and undeploy semantics are implemented and tested.
