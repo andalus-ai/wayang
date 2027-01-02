@@ -104,7 +104,7 @@ class ProvisioningInspection {
 
   final Set<DeploymentProfile> supportedProfiles;
   final Map<String, String> installedComponents;
-  final int availableDiskBytes;
+  final int? availableDiskBytes;
   final bool containerRuntimeAvailable;
   final String platformId;
 }
