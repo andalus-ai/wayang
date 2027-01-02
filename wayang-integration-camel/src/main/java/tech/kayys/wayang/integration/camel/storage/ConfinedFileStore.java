@@ -88,7 +88,14 @@ public final class ConfinedFileStore {
             try (SeekableByteChannel channel = directory.current().newByteChannel(name, options)) {
                 ByteBuffer buffer = ByteBuffer.allocate(BUFFER_SIZE);
                 long copied = 0;
-                while (channel.read(buffer) >= 0) {
+                while (true) {
+                    int read = channel.read(buffer);
+                    if (read < 0) {
+                        break;
+                    }
+                    if (read == 0) {
+                        continue;
+                    }
                     buffer.flip();
                     int count = buffer.remaining();
                     if (copied + count > configuration.maxFileBytes()) {
