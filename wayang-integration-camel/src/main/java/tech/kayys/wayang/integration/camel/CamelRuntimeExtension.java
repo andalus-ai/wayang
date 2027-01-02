@@ -7,8 +7,8 @@ import java.util.Set;
  *
  * <p>Extensions describe logical Wayang identifiers only. They do not register arbitrary
  * Camel URIs, Java classes, processors, expressions, or executable code. Executable endpoint
- * adapters are supplied through CamelEndpointAdapterProvider; third-party EIP pattern compilers
- * remain a separate, future SPI milestone.</p>
+ * adapters are supplied through CamelEndpointAdapterProvider. Executable custom EIP patterns
+ * are compiled by trusted CamelEipPatternCompiler providers; declarations alone are not executable.</p>
  */
 public interface CamelRuntimeExtension {
     String extensionId();
