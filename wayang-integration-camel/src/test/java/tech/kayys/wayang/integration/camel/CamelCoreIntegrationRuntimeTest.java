@@ -1150,6 +1150,82 @@ class CamelCoreIntegrationRuntimeTest {
                                 List.of(), policy)));
     }
 
+    @Test
+    void splitterProcessesEachBoundedBodyPartAndPreservesDownstreamRouting() throws Exception {
+        try (CamelCoreIntegrationRuntime runtime =
+                     new CamelCoreIntegrationRuntime(RuntimeConfiguration.empty())) {
+            var receipt = runtime.deploy(artifact(splitterDefinition(3))).toCompletableFuture().join();
+            String sourceUri = CamelRouteCompiler.endpointUri("tenant-a", "split-orders",
+                    receipt.deploymentId(), "in");
+            String targetUri = CamelRouteCompiler.endpointUri("tenant-a", "split-orders",
+                    receipt.deploymentId(), "out");
+            runtime.camelContext().addRoutes(new RouteBuilder() {
+                @Override
+                public void configure() {
+                    from(targetUri).routeId("split-target-" + receipt.deploymentId()).to("mock:split-target");
+                }
+            });
+
+            MockEndpoint target = runtime.camelContext().getEndpoint("mock:split-target", MockEndpoint.class);
+            target.expectedBodiesReceived("one", "two", "three");
+            ProducerTemplate producer = runtime.camelContext().createProducerTemplate();
+            try {
+                producer.sendBody(sourceUri, List.of("one", "two", "three"));
+                target.assertIsSatisfied();
+            } finally {
+                producer.stop();
+            }
+        }
+    }
+
+    @Test
+    void splitterFailsTheExchangeBeforeSendingWhenThePartLimitIsExceeded() throws Exception {
+        try (CamelCoreIntegrationRuntime runtime =
+                     new CamelCoreIntegrationRuntime(RuntimeConfiguration.empty())) {
+            var receipt = runtime.deploy(artifact(splitterDefinition(2))).toCompletableFuture().join();
+            String sourceUri = CamelRouteCompiler.endpointUri("tenant-a", "split-orders",
+                    receipt.deploymentId(), "in");
+            String targetUri = CamelRouteCompiler.endpointUri("tenant-a", "split-orders",
+                    receipt.deploymentId(), "out");
+            runtime.camelContext().addRoutes(new RouteBuilder() {
+                @Override
+                public void configure() {
+                    from(targetUri).routeId("split-limit-target-" + receipt.deploymentId())
+                            .to("mock:split-limit-target");
+                }
+            });
+
+            MockEndpoint target = runtime.camelContext().getEndpoint(
+                    "mock:split-limit-target", MockEndpoint.class);
+            target.expectedMessageCount(0);
+            ProducerTemplate producer = runtime.camelContext().createProducerTemplate();
+            try {
+                Exchange failed = producer.send(sourceUri, exchange ->
+                        exchange.getMessage().setBody(List.of("one", "two", "three")));
+                assertTrue(failed.isFailed());
+                target.assertIsSatisfied();
+            } finally {
+                producer.stop();
+            }
+        }
+    }
+
+    private static IntegrationDefinition splitterDefinition(int maxParts) {
+        return new IntegrationDefinition(7, "split-orders", "1.0.0",
+                List.of(
+                        new EndpointDefinition("in", "direct", EndpointRole.CONSUMER, Map.of(), Map.of()),
+                        new EndpointDefinition("out", "direct", EndpointRole.PRODUCER, Map.of(), Map.of())),
+                List.of(new RouteDefinition("split-route", "in", "split",
+                        List.of(
+                                new RouteNode("split", "wayang.splitter", Map.of(
+                                        "expressionKind", "BODY",
+                                        "streaming", "true",
+                                        "parallelProcessing", "false",
+                                        "maxParts", Integer.toString(maxParts)), null),
+                                new RouteNode("send", "wayang.send", Map.of(), "out")),
+                        List.of(new RouteEdge("split", "send")), defaultPolicy())));
+    }
+
     private static ErrorPolicy defaultPolicy() {
         return new ErrorPolicy(new RetryPolicy(1, 0, 0, 1.0d, false), null, true);
     }
