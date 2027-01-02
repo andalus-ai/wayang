@@ -142,6 +142,7 @@ Kafka connector direction (staged; not yet implemented in the Camel adapter): th
 - [x] Add the Wayang API-core adapter from the authenticated `Principal` to `AuthenticatedTenantContext` and a concrete Kafka credential provider backed by the existing tenant-scoped encrypted `SecretService`. The reference key selects a base name with `.username` and `.password` secret entries; missing halves deny.
 - [x] Register the credential resolver as a CDI application-scoped bean in the API server. The trusted producer registers the Wayang secret provider only when `SecretsConfig` exposes the encrypted secret service; otherwise it supplies an empty fail-closed registry. Deployment-time policy/credential orchestration and end-to-end secret lifecycle verification remain open.
 - [ ] Complete and production-harden the initial Camel Core runtime adapter/compiler (narrow direct/send slice authored; Maven/CI verification pending).
+- [x] Add governed Camel routing slip and dynamic router patterns: ordered endpoint-ID routing slip; exchange-scoped dynamic destination resolution; deployment allowlists; bounded 32-hop limits; fail-closed unknown destinations; runtime tests authored (Maven/CI verification pending).
 - [ ] Verify Camel Quarkus compatibility with Quarkus 4.0.2 before adding a Quarkus adapter.
 - [ ] Add the policy-gated Camel Kafka endpoint contract and runtime adapter; retain the existing `wayang-endpoints-kafka` extension and require parity/security tests before enabling it.
 - [ ] Migrate additional connectors and EIP patterns behind parity tests; retain the existing engine until parity is demonstrated.
@@ -1784,6 +1785,20 @@ Status: probe harness added; first CI attempt was blocked by a missing reactor a
 - Next gate: run API-core and JDBC module tests plus PostgreSQL-backed integration tests in CI; then review provider ownership and runtime selection wiring before exposing any tenant-scoped management endpoint.
 
 
+## Camel production deployment and recovery (2027-01-02)
+
+- [x] Add bounded graceful-shutdown timeout configuration to the Camel Core runtime (default 45 seconds; allowed range 1–300 seconds).
+- [x] Document container termination grace-period alignment and the current process-local deployment-state boundary.
+- [x] Reuse the existing durable tenant-scoped JDBC deployment store and canonical IR/digest persistence (`wayang.store=jdbc`).
+- [x] Gate global startup stale-state marking behind explicit single-instance opt-in; default remains safe for multi-replica deployments.
+- [ ] Add runtime-instance leases, expiry detection and fencing before enabling automatic startup reconciliation in multiple replicas.
+- [ ] Add provider-aware route reattachment/redeployment policy with idempotency guarantees; never serialize CamelContext internals.
+- [ ] Add replica fencing/lease ownership for runtime instances before enabling automatic recovery in multiple replicas (deployment-record optimistic revisions already exist).
+- [ ] Add authenticated route health/readiness integration in the hosting service.
+- [ ] Add crash/restart, in-flight SIGTERM, forced-shutdown and broker acknowledgement/replay conformance tests.
+- [ ] Add recovery/route/inflight/failure metrics and operational alerts.
+
+**Status boundary:** graceful shutdown and JDBC deployment-record persistence are implemented; automatic route restoration, runtime-instance lease fencing, message durability, HA and replay are not. See [Camel Core production deployment and recovery](architecture/integration/CAMEL-PRODUCTION-DEPLOYMENT-RECOVERY.md).
 ## Apache Camel — legacy EIP compatibility workstream
 
 **Status:** compatibility guardrails are being added; no legacy executor migration is authorized or implied.
