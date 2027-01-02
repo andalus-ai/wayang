@@ -31,7 +31,7 @@ import java.util.Objects;
 import java.util.Set;
 
 /**
- * Compiles the reviewed direct and policy-governed file endpoint Integration IR subset.
+ * Compiles the reviewed Integration IR subset using built-in EIP compilers and trusted endpoint adapters.
  * It never accepts Camel endpoint URIs or Camel DSL from an Integration Definition.
  */
 final class CamelRouteCompiler {
