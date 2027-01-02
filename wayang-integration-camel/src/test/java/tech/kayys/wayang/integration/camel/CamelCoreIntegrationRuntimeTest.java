@@ -1310,6 +1310,45 @@ class CamelCoreIntegrationRuntimeTest {
         }
     }
 
+
+    @Test
+    void aggregatorUndeployClearsIncompleteCorrelationGroups() throws Exception {
+        try (CamelCoreIntegrationRuntime runtime =
+                     new CamelCoreIntegrationRuntime(RuntimeConfiguration.empty())) {
+            IntegrationDefinition definition = aggregatorDefinition(
+                    "aggregate-undeploy", "GROUPED_BODIES", 3, 300_000, 1, 5);
+            var first = runtime.deploy(artifact(definition)).toCompletableFuture().join();
+            String firstSource = CamelRouteCompiler.endpointUri("tenant-a", "aggregate-undeploy",
+                    first.deploymentId(), "in");
+            ProducerTemplate producer = runtime.camelContext().createProducerTemplate();
+            try {
+                producer.sendBodyAndHeaders(firstSource, "unfinished", Map.of("X-Batch-ID", "old-group"));
+                runtime.undeploy(first.deploymentId()).toCompletableFuture().join();
+
+                var second = runtime.deploy(artifact(definition)).toCompletableFuture().join();
+                String secondSource = CamelRouteCompiler.endpointUri("tenant-a", "aggregate-undeploy",
+                        second.deploymentId(), "in");
+                String secondTarget = CamelRouteCompiler.endpointUri("tenant-a", "aggregate-undeploy",
+                        second.deploymentId(), "out");
+                runtime.camelContext().addRoutes(new RouteBuilder() {
+                    @Override public void configure() {
+                        from(secondTarget).routeId("aggregate-undeploy-target-" + second.deploymentId())
+                                .to("mock:aggregate-undeploy");
+                    }
+                });
+                MockEndpoint output = runtime.camelContext().getEndpoint(
+                        "mock:aggregate-undeploy", MockEndpoint.class);
+                output.expectedBodiesReceived(List.of("new-1", "new-2", "new-3"));
+                producer.sendBodyAndHeaders(secondSource, "new-1", Map.of("X-Batch-ID", "new-group"));
+                producer.sendBodyAndHeaders(secondSource, "new-2", Map.of("X-Batch-ID", "new-group"));
+                producer.sendBodyAndHeaders(secondSource, "new-3", Map.of("X-Batch-ID", "new-group"));
+                output.assertIsSatisfied();
+            } finally {
+                producer.stop();
+            }
+        }
+    }
+
     @Test
     void splitterProcessesEachBoundedBodyPartAndPreservesDownstreamRouting() throws Exception {
         try (CamelCoreIntegrationRuntime runtime =
