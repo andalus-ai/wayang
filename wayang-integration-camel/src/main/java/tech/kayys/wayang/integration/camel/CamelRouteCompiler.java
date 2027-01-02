@@ -264,8 +264,8 @@ final class CamelRouteCompiler {
         if (timeout > MAX_FAN_OUT_TIMEOUT_MILLIS) {
             throw new IllegalArgumentException("Fan-out timeout exceeds the 300000ms limit");
         }
-        if (parallel && timeout == 0 && fanOut.properties().containsKey("timeoutMillis")) {
-            throw new IllegalArgumentException("Parallel fan-out with an explicit timeout requires a positive timeout");
+        if (timeout > 0 && !parallel) {
+            throw new IllegalArgumentException("timeoutMillis requires parallelProcessing=true");
         }
 
         List<String> targetUris = new ArrayList<>();
