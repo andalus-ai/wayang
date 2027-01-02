@@ -11,7 +11,10 @@ public enum ConditionExpressionKind {
     BODY_JSON_PATH_EXISTS,
     BODY_JSON_PATH_NUMBER_GREATER_THAN,
     BODY_JSON_PATH_NUMBER_LESS_THAN,
-    BODY_JSON_PATH_NUMBER_BETWEEN;
+    BODY_JSON_PATH_NUMBER_BETWEEN,
+    BODY_JSON_PATH_STRING_CONTAINS,
+    BODY_JSON_PATH_STRING_STARTS_WITH,
+    BODY_JSON_PATH_STRING_ENDS_WITH;
 
     public boolean isHeaderPredicate() {
         return name().startsWith("HEADER_");
@@ -19,6 +22,12 @@ public enum ConditionExpressionKind {
 
     public boolean isBodyJsonPredicate() {
         return name().startsWith("BODY_JSON_PATH_");
+    }
+
+    public boolean isBodyJsonStringPredicate() {
+        return this == BODY_JSON_PATH_STRING_CONTAINS
+                || this == BODY_JSON_PATH_STRING_STARTS_WITH
+                || this == BODY_JSON_PATH_STRING_ENDS_WITH;
     }
 
     public boolean isBodyJsonNumericPredicate() {
