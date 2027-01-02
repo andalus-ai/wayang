@@ -78,7 +78,7 @@ class StudioPipelineCatalogTest {
 
     @Test
     void everyIconNameIsKnownToTheDartWidget() throws Exception {
-        String dart = Files.readString(root().resolve("UI/studio/lib/features/mapper/pipeline_builder.dart"));
+        String dart = Files.readString(root().resolve("UI/packages/wy_mapper/lib/mapper/pipeline_builder.dart"));
         for (Map<String, Object> k : catalog()) {
             assertTrue(dart.contains("'" + k.get("icon") + "': Icons." + k.get("icon") + ","), "icon " + k.get("icon") + " is not mapped in pipeline_builder.dart");
         }

@@ -10,7 +10,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 REGISTRY = ROOT / "contracts/errors/registry.json"
 JAVA = ROOT / "wayang-api-core/src/main/java/tech/kayys/wayang/api/error/WemErrorCatalog.java"
-DART = ROOT / "UI/studio/lib/features/api/generated/wem_error_catalog.g.dart"
+DART = ROOT / "UI/packages/wy_network/lib/api/wem_error_definition.dart"
 
 
 def load_registry():

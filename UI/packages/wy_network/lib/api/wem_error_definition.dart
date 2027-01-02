@@ -1,3 +1,6 @@
+// GENERATED FILE. DO NOT EDIT; run python3 tools/wem/generate_catalogs.py.
+/// Registry-backed WEM definitions generated from contracts/errors/registry.json.
+
 class WemErrorDefinition {
   const WemErrorDefinition({
     required this.code,
