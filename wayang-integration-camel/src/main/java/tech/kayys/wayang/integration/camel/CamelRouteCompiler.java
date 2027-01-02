@@ -378,7 +378,6 @@ final class CamelRouteCompiler {
         if (operation == null) throw new IllegalArgumentException("wayang.json-transform requires operation");
         String path = node.properties().get("path");
         Set<String> allowed;
-        String from = null;
         String to = null;
         switch (operation) {
             case "set" -> {
@@ -527,6 +526,9 @@ final class CamelRouteCompiler {
         }
         static CompiledAction filter(String headerName, String expectedValue) {
             return new CompiledAction("filter", null, null, null, null, headerName, expectedValue, null);
+        }
+        static CompiledAction jsonTransform(String operation, String path, String from, String to) {
+            return new CompiledAction("json-transform", operation, path, from, to, null, null, null);
         }
     }
 }
