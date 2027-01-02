@@ -137,10 +137,11 @@ class CanonicalIntegrationJsonTest {
 
         String canonical = CanonicalIntegrationJson.serialize(v6);
 
-        assertTrue(canonical.contains("\\"kind\\":\\"BODY_JSON_PATH_EQUALS\\""));
-        assertTrue(canonical.contains("\\"headerName\\":null"));
-        assertTrue(canonical.contains("\\"jsonPath\\":\\"$.order.priority\\""));
         assertTrue(canonical.contains("\"kind\":\"BODY_JSON_PATH_EQUALS\""));
+        assertTrue(canonical.contains("\"headerName\":null"));
+        assertTrue(canonical.contains("\"jsonPath\":\"$.order.priority\""));
+        assertTrue(canonical.contains("\"expectedValue\":\"\\\"high\\\"\""));
+        assertEquals(Character.toString('"') + "high" + '"', bodyCondition.expectedValue());
         assertEquals(64, CanonicalIntegrationJson.sha256(v6).length());
     }
 
