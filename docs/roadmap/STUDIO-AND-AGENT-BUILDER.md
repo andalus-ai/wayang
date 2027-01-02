@@ -301,3 +301,14 @@ Status: probe harness added; first CI attempt was blocked by a missing reactor a
 - [ ] Verify Studio `flutter analyze` and `flutter test` on the merged implementation; follow-up analyzer corrections are tracked in PRs #1838 and #1842. Do not treat source extraction or merge status as passing verification.
 
 **Preservation boundary:** existing ProviderContainer overrides, error forwarding semantics, host contract providers and adapter constructors are retained. This is a responsibility extraction into new files; no existing modules or files are deleted or renamed. The host still has one explicit override composition root; no generic DI framework or parallel plugin registry is introduced.
+
+
+## Project feature responsibility extraction — 2027-01-02
+
+- [x] Keep project-scope transition policy isolated from project CRUD presentation.
+- [x] Move the create/rename form into `project_edit_dialog.dart`; keep persistence in the feature coordinator and inject it as a callback.
+- [x] Preserve project-name validation in its existing pure helper module.
+- [x] Add widget coverage for duplicate-name validation and successful callback/close behavior.
+- [ ] Verify Studio `flutter analyze` and the complete `flutter test` suite in CI for this PR.
+
+**Scope:** additive extraction only. Existing project CRUD, scope-transition semantics, repository contracts and screen navigation remain in place; no existing source modules are deleted or renamed.
