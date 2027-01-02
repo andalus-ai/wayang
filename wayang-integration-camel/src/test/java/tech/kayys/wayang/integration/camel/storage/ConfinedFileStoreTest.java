@@ -20,12 +20,12 @@ class ConfinedFileStoreTest {
     void writesListsAndReadsFilesWithinTheAuthorizedRoot() throws Exception {
         ConfinedFileStore store = store();
         var write = config(FileEndpointConfiguration.Operation.WRITE, "*.csv", 1024);
-        assertEquals(7, store.write("tenant-a", write, "orders.csv",
+        assertEquals(8, store.write("tenant-a", write, "orders.csv",
                 new ByteArrayInputStream("a,b\n1,2\n".getBytes())));
         var read = config(FileEndpointConfiguration.Operation.READ, "*.csv", 1024);
         assertEquals(List.of("orders.csv"), store.list("tenant-a", read));
         ByteArrayOutputStream output = new ByteArrayOutputStream();
-        assertEquals(7, store.read("tenant-a", read, "orders.csv", output));
+        assertEquals(8, store.read("tenant-a", read, "orders.csv", output));
         assertEquals("a,b\n1,2\n", output.toString());
     }
 
@@ -67,8 +67,13 @@ class ConfinedFileStoreTest {
         return new ConfinedFileStore((tenantId, policyId) -> {
             assertEquals("tenant-a", tenantId);
             assertEquals("storage-main", policyId);
-            return () -> FileStoragePolicyResolver.ResolvedFileStoragePolicy.requireSecure(
-                    Files.newDirectoryStream(storageRoot));
+            return new FileStoragePolicyResolver.ResolvedFileStoragePolicy() {
+                @Override public java.nio.file.SecureDirectoryStream<Path> openRoot() throws IOException {
+                    return FileStoragePolicyResolver.ResolvedFileStoragePolicy.requireSecure(
+                            Files.newDirectoryStream(storageRoot));
+                }
+                @Override public java.nio.file.FileSystem fileSystem() { return storageRoot.getFileSystem(); }
+            };
         });
     }
 
