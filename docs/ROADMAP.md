@@ -44,6 +44,7 @@ The six concern documents partition the prior roadmap sections. No implementatio
 - [Numeric JSON body routing](roadmap/INTEGRATIONS-AND-EIP.md#numeric-json-body-routing--2027-01-02) — schema-v7 exact numeric comparisons and inclusive ranges for Camel CBR; CI verification pending.
 - [Agent Builder connector interoperability](roadmap/INTEGRATIONS-AND-EIP.md#agent-builder-interoperability-over-the-integration-spi--2027-01-02) — engine-neutral tool-provider bridge and remaining model-loop integration.
 - [Studio shell modularization](roadmap/STUDIO-AND-AGENT-BUILDER.md#studio-shell-modularization-and-provisioning-model-correction--2027-01-02) — modular shell extraction and provisioning constructor correction.
+- [Camel runtime-instance lease fencing primitives](roadmap/INTEGRATIONS-AND-EIP.md#camel-runtime-instance-lease-and-fencing-primitives--2027-01-02) — durable owner leases and monotonic takeover tokens; deployment-write enforcement remains open.
 - [Trusted runtime-provider release resolution](roadmap/PUBLISHING-AND-RELEASES.md#trusted-runtime-provider-release-resolution--2027-01-02) — design-selected provider artifacts carried into generated release roots.
 
 
