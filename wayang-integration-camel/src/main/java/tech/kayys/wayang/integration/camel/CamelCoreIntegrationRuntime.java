@@ -155,6 +155,24 @@ public final class CamelCoreIntegrationRuntime implements IntegrationRuntime {
                                 }
                                 camelRoute.errorHandler(errorHandler);
                             }
+                            if (route.fanOut() != null) {
+                                CamelRouteCompiler.CompiledFanOut fanOut = route.fanOut();
+                                if (fanOut.multicast()) {
+                                    var multicast = camelRoute.multicast();
+                                    if (fanOut.parallelProcessing()) multicast.parallelProcessing();
+                                    if (fanOut.stopOnException()) multicast.stopOnException();
+                                    if (fanOut.timeoutMillis() > 0) multicast.timeout(fanOut.timeoutMillis());
+                                    fanOut.targetUris().forEach(multicast::to);
+                                    multicast.end();
+                                } else {
+                                    String recipients = String.join(",", fanOut.targetUris());
+                                    var recipientList = camelRoute.recipientList(constant(recipients));
+                                    if (fanOut.parallelProcessing()) recipientList.parallelProcessing();
+                                    if (fanOut.stopOnException()) recipientList.stopOnException();
+                                    if (fanOut.timeoutMillis() > 0) recipientList.timeout(fanOut.timeoutMillis());
+                                }
+                            } else if (route.choice() == null) {
+                                route.targetUris().forEach(camelRoute::to);
                             if (route.dynamicRouter() != null) {
                                 CamelRouteCompiler.CompiledDynamicRouter dynamic = route.dynamicRouter();
                                 String hopProperty = "wayang.dynamic-router.hops." + route.routeId();

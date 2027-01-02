@@ -33,6 +33,10 @@ final class CamelRouteCompiler {
     static final String DIRECT_COMPONENT = "direct";
     static final String SEND_PATTERN = "wayang.send";
     static final String CBR_PATTERN = "wayang.content-based-router";
+    static final String MULTICAST_PATTERN = "wayang.multicast";
+    static final String RECIPIENT_LIST_PATTERN = "wayang.recipient-list";
+    static final int MAX_FAN_OUT_TARGETS = 64;
+    static final long MAX_FAN_OUT_TIMEOUT_MILLIS = 300_000L;
     static final String ROUTING_SLIP_PATTERN = "wayang.routing-slip";
     static final String DYNAMIC_ROUTER_PATTERN = "wayang.dynamic-router";
     static final int MAX_ROUTING_HOPS = 32;
@@ -52,6 +56,7 @@ final class CamelRouteCompiler {
             @Override
             public boolean supportsPattern(String patternId) {
                 return SEND_PATTERN.equals(patternId) || CBR_PATTERN.equals(patternId)
+                        || MULTICAST_PATTERN.equals(patternId) || RECIPIENT_LIST_PATTERN.equals(patternId);
                         || TRANSFORM_PATTERN.equals(patternId) || FILTER_PATTERN.equals(patternId)
                         || ROUTING_SLIP_PATTERN.equals(patternId) || DYNAMIC_ROUTER_PATTERN.equals(patternId);
             }
@@ -190,6 +195,10 @@ final class CamelRouteCompiler {
         if (nodes.values().stream().anyMatch(node -> CBR_PATTERN.equals(node.patternId()))) {
             return compileCbrRoute(route, source, endpoints, conditionExpressions, nodes,
                     tenantId, integrationId, deploymentId);
+        }
+        if (nodes.values().stream().anyMatch(node -> MULTICAST_PATTERN.equals(node.patternId())
+                || RECIPIENT_LIST_PATTERN.equals(node.patternId()))) {
+            return compileFanOutRoute(route, source, endpoints, nodes, tenantId, integrationId, deploymentId);
         }
         Map<String, String> outgoing = new HashMap<>();
         Set<String> incoming = new HashSet<>();
@@ -365,6 +374,78 @@ final class CamelRouteCompiler {
         return ids;
     }
 
+    private CompiledRoute compileFanOutRoute(RouteDefinition route, EndpointDefinition source,
+                                               Map<String, EndpointDefinition> endpoints,
+                                               Map<String, RouteNode> nodes,
+                                               String tenantId, String integrationId, String deploymentId) {
+        RouteNode fanOut = nodes.get(route.startNodeId());
+        boolean multicast = fanOut != null && MULTICAST_PATTERN.equals(fanOut.patternId());
+        boolean recipientList = fanOut != null && RECIPIENT_LIST_PATTERN.equals(fanOut.patternId());
+        if ((!multicast && !recipientList) || fanOut.targetEndpointId() != null
+                || nodes.values().stream().filter(node -> MULTICAST_PATTERN.equals(node.patternId())
+                        || RECIPIENT_LIST_PATTERN.equals(node.patternId())).count() != 1) {
+            throw new IllegalArgumentException("Fan-out requires exactly one option-free start pattern node");
+        }
+        Set<String> allowedOptions = Set.of("parallelProcessing", "stopOnException", "timeoutMillis");
+        if (!allowedOptions.containsAll(fanOut.properties().keySet())) {
+            throw new IllegalArgumentException("Unsupported fan-out option");
+        }
+        String parallelValue = fanOut.properties().getOrDefault("parallelProcessing", "false");
+        String stopOnExceptionValue = fanOut.properties().getOrDefault("stopOnException", "false");
+        if (!("true".equals(parallelValue) || "false".equals(parallelValue))
+                || !("true".equals(stopOnExceptionValue) || "false".equals(stopOnExceptionValue))) {
+            throw new IllegalArgumentException("parallelProcessing and stopOnException must be true or false");
+        }
+        boolean parallel = Boolean.parseBoolean(parallelValue);
+        boolean stopOnException = Boolean.parseBoolean(stopOnExceptionValue);
+        String timeoutValue = fanOut.properties().getOrDefault("timeoutMillis", "0");
+        if (!timeoutValue.matches("[0-9]{1,6}")) {
+            throw new IllegalArgumentException("timeoutMillis must be a non-negative integer");
+        }
+        long timeout = Long.parseLong(timeoutValue);
+        if (timeout > MAX_FAN_OUT_TIMEOUT_MILLIS) {
+            throw new IllegalArgumentException("Fan-out timeout exceeds the 300000ms limit");
+        }
+        if (timeout > 0 && !parallel) {
+            throw new IllegalArgumentException("timeoutMillis requires parallelProcessing=true");
+        }
+
+        List<String> targetUris = new ArrayList<>();
+        Set<String> uniqueTargets = new HashSet<>();
+        for (RouteEdge edge : route.edges()) {
+            if (!fanOut.nodeId().equals(edge.fromNodeId()) || edge.condition() != null
+                    || edge.conditionExpressionId() != null || edge.defaultBranch()) {
+                throw new IllegalArgumentException("Fan-out supports only unconditional edges from its start node");
+            }
+            RouteNode send = nodes.get(edge.toNodeId());
+            if (send == null || !SEND_PATTERN.equals(send.patternId()) || !send.properties().isEmpty()
+                    || send.targetEndpointId() == null) {
+                throw new IllegalArgumentException("Every fan-out branch must be a terminal wayang.send node");
+            }
+            if (!uniqueTargets.add(send.targetEndpointId())) {
+                throw new IllegalArgumentException("Fan-out recipient endpoints must be unique");
+            }
+            EndpointDefinition target = endpoints.get(send.targetEndpointId());
+            if (target == null || (target.role() != EndpointRole.PRODUCER
+                    && target.role() != EndpointRole.BIDIRECTIONAL)) {
+                throw new IllegalArgumentException("Fan-out target must be producer-capable");
+            }
+            targetUris.add(endpointUri(tenantId, integrationId, deploymentId, target.endpointId()));
+        }
+        int minimum = multicast ? 2 : 1;
+        if (targetUris.size() < minimum || targetUris.size() > MAX_FAN_OUT_TARGETS
+                || route.nodes().size() != targetUris.size() + 1
+                || route.edges().size() != targetUris.size()) {
+            throw new IllegalArgumentException("Fan-out requires " + minimum + ".." + MAX_FAN_OUT_TARGETS
+                    + " terminal recipients and no additional graph nodes");
+        }
+        validateErrorPolicy(route.errorPolicy());
+        String routeId = compiledRouteId(tenantId, integrationId, deploymentId, route);
+        String sourceUri = endpointUri(tenantId, integrationId, deploymentId, source.endpointId());
+        CompiledFanOut compiled = new CompiledFanOut(multicast, parallel, stopOnException, timeout, targetUris);
+        return new CompiledRoute(routeId, sourceUri, List.of(), null, compiled, route.errorPolicy().retryPolicy());
+    }
+
     private CompiledRoute compileCbrRoute(RouteDefinition route, EndpointDefinition source,
                                            Map<String, EndpointDefinition> endpoints,
                                            List<ConditionExpression> conditionExpressions,
@@ -513,6 +594,8 @@ final class CamelRouteCompiler {
         }
     }
 
+    record CompiledRoute(String routeId, String sourceUri, List<String> targetUris,
+                         CompiledChoice choice, CompiledFanOut fanOut, RetryPolicy retryPolicy) {
     record CompiledRoute(String routeId, String sourceUri, List<String> targetUris, String routingSlip,
                          CompiledChoice choice, RetryPolicy retryPolicy, CompiledDynamicRouter dynamicRouter,
                          List<CompiledAction> actions) {
@@ -535,10 +618,27 @@ final class CamelRouteCompiler {
                       RetryPolicy retryPolicy) {
             this(routeId, sourceUri, targetUris, null, choice, retryPolicy, null, List.of());
         }
+
+        CompiledRoute(String routeId, String sourceUri, List<String> targetUris,
+                      CompiledChoice choice, RetryPolicy retryPolicy) {
+            this(routeId, sourceUri, targetUris, choice, null, retryPolicy);
+        }
+
+        CompiledRoute(String routeId, String sourceUri, List<String> targetUris, CompiledChoice choice) {
+            this(routeId, sourceUri, targetUris, choice, null, new RetryPolicy(1, 0, 0, 1.0d, false));
         CompiledRoute(String routeId, String sourceUri, List<String> targetUris, CompiledChoice choice) {
             this(routeId, sourceUri, targetUris, null, choice, new RetryPolicy(1, 0, 0, 1.0d, false), null, List.of());
         }
         CompiledRoute(String routeId, String sourceUri, List<String> targetUris) {
+            this(routeId, sourceUri, targetUris, null, null, new RetryPolicy(1, 0, 0, 1.0d, false));
+        }
+    }
+
+    record CompiledFanOut(boolean multicast, boolean parallelProcessing, boolean stopOnException,
+                          long timeoutMillis, List<String> targetUris) {
+        CompiledFanOut {
+            targetUris = List.copyOf(targetUris);
+            if (targetUris.isEmpty()) throw new IllegalArgumentException("targetUris must not be empty");
             this(routeId, sourceUri, targetUris, null, null, new RetryPolicy(1, 0, 0, 1.0d, false), null, List.of());
         }
     }

@@ -20,6 +20,8 @@ The existence of Camel support does **not** mean that the legacy EIP catalog has
 | Linear route | One connected, acyclic path of `wayang.transform`, `wayang.filter`, and `wayang.send` nodes | No arbitrary conditional edges, branching, joining, or route cycles outside the separately governed CBR graph |
 | Direct route composition | A route may send to a Direct endpoint consumed by another route in the same deployment | Endpoint graph must remain acyclic; each Direct consumer endpoint has exactly one route; retry-enabled caller routes cannot dispatch to another compiled route |
 | Content-based routing | Schema-v3 `wayang.content-based-router` with typed `HEADER_EQUALS` expressions | One start router, one or more conditional branches, exactly one explicit default, terminal `wayang.send` targets |
+| Multicast | `wayang.multicast` with ordered, statically declared terminal recipients | 2..64 unique allowlisted Direct targets; optional parallel processing, stop-on-exception and bounded timeout; no custom aggregation strategy |
+| Recipient list | `wayang.recipient-list` with a statically declared recipient set compiled through Camel Recipient List | 1..64 unique allowlisted Direct targets; optional parallel processing, stop-on-exception and bounded timeout; no header/body-driven URI evaluation or arbitrary endpoint expressions |
 | Routing slip | `wayang.routing-slip` with an ordered comma-delimited `endpointIds` property | Static, deployment-validated endpoint sequence; at most 32 unique endpoint IDs; each target must be producer-capable; no raw Camel URIs |
 | Dynamic router | `wayang.dynamic-router` with `destinationHeader`, `allowedEndpointIds` and `maxHops` properties | Re-evaluates the next endpoint ID after each hop; exact endpoint-ID allowlist; 1–32 hop bound; null/blank next header terminates; cannot dispatch into another compiled route consumer |
 | Transformations | `wayang.transform`: `uppercase`, `lowercase`, `trim`, `prefix`, `suffix`, `replace` | String bodies only; bounded literal operands; no scripts, templates, bean calls, reflection, or implicit type conversion |
@@ -30,6 +32,21 @@ The existence of Camel support does **not** mean that the legacy EIP catalog has
 
 The Camel module currently depends on Camel Core, not Camel Quarkus. Its public runtime boundary must remain free of Camel types and invocation handles.
 
+## Multicast and recipient-list fan-out
+
+The Camel adapter accepts two explicit fan-out graph shapes. Both begin at a single `wayang.multicast` or `wayang.recipient-list` node and contain only unconditional outgoing edges to terminal `wayang.send` nodes. Branch order is the IR edge declaration order. Every target must resolve to a producer-capable endpoint in the same Integration Definition; duplicate endpoint IDs are rejected. The compiler caps fan-out at 64 recipients.
+
+`wayang.multicast` requires at least two recipients and compiles to Camel Multicast. `wayang.recipient-list` accepts one or more recipients and compiles to Camel Recipient List using a compiler-generated constant recipient expression. Despite using Camel Recipient List, this first contract is deliberately static: it does not evaluate message headers/body as endpoint URIs and does not accept user-provided Camel expressions. Endpoint URIs are generated from tenant, integration, deployment and endpoint identity; artifacts never supply raw URIs.
+
+Both patterns accept only these optional string properties on the fan-out node:
+
+- `parallelProcessing`: `true` or `false`, default `false`.
+- `stopOnException`: `true` or `false`, default `false`.
+- `timeoutMillis`: decimal integer from 0 to 300000, default `0` (no explicit timeout). A positive timeout requires `parallelProcessing=true`.
+
+No aggregation strategy, streaming mode, custom thread pool, executor, timeout cancellation guarantee, or dynamic recipient resolver is exposed yet. Camel's default aggregation behavior is retained; the adapter does not promise that a timed-out parallel task has been cancelled or that side effects already performed by other recipients are rolled back. A failure may therefore occur after some recipients have completed. Delivery is not atomic and is not exactly-once.
+
+Runtime tests exercise fan-out delivery through actual Camel Direct consumers. These tests are source-level evidence only until the module's Maven tests and CI complete successfully. This does not establish legacy EIP semantic parity.
 ## Message transformations and filtering
 
 The Camel adapter supports a deliberately closed message-processing subset on a linear route:
@@ -67,6 +84,8 @@ The existing `EipLoader` / pipeline catalog includes substantially more behavior
 
 | Legacy pipeline capability | Current Camel IR adapter status |
 |---|---|
+| Filter, transform, map, parse, serialize | Not implemented in the Camel compiler |
+| Splitter, router, recipient list, choice, multicast | Multicast and static recipient-list fan-out implemented in the Camel adapter; splitter and remaining legacy router/choice parity are not implemented |
 | Filter, transform | Initial Camel subset implemented: `wayang.filter` plus six bounded String transformations; not full legacy parity |
 | Map, parse, serialize | Not implemented in the Camel compiler |
 | Splitter, router, recipient list, choice, multicast | Not implemented; graph branching/fan-out is rejected |
