@@ -20,7 +20,7 @@ public record ConditionExpression(String expressionId, ConditionExpressionKind k
     private static final String JSON_PATH_PATTERN =
             "\\$(?:\\.[A-Za-z_][A-Za-z0-9_-]{0,63}|\\[(?:0|[1-9][0-9]{0,5})\\]){1,16}";
 
-    /** Source-compatible constructor for schema versions 3 through 5. */
+    /** Legacy four-argument constructor for header predicates; body predicates use the five-argument form. */
     public ConditionExpression(String expressionId, ConditionExpressionKind kind,
             String headerName, String expectedValue) {
         this(expressionId, kind, headerName, null, expectedValue);
