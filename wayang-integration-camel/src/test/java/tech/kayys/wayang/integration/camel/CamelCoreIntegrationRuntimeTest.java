@@ -56,7 +56,7 @@ class CamelCoreIntegrationRuntimeTest {
         var receipt = runtime.deploy(artifact(definition())).toCompletableFuture().join();
         runtime.close();
         assertEquals(DeploymentStatus.STOPPED, runtime.status(receipt.deploymentId()).orElseThrow());
-        assertThrows(IllegalStateException.class, () -> runtime.deploy(artifact(definition()))
+        assertThrows(CompletionException.class, () -> runtime.deploy(artifact(definition()))
                 .toCompletableFuture().join());
         runtime.close();
     }
