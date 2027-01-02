@@ -759,3 +759,16 @@ See [Agent Builder and connector interoperability](../architecture/integration/A
 - The SPI remains independent of Camel, JMS/AMQP clients and Quarkus. No broker connection or endpoint execution is enabled by this contract increment.
 
 **Next gates:** implement the trusted connection-profile resolver and revocation-aware lease lifecycle; integrate authorization into deployment planning before side effects; then add Camel JMS/AMQP runtime adapters, bounded connection pooling, recovery semantics and real-broker integration tests. Run the full Maven reactor and CI before treating this increment as verified.
+
+
+### Messaging deployment security handoff — 2027-01-02
+
+**Status: implementation authored; CI/Maven verification pending. JMS/AMQP endpoint execution remains disabled.**
+
+- Added a trusted connection-profile contract and resolver. The profile is tenant-bound and contains an opaque provider connection-factory ID, not a workflow-controlled broker URL or JNDI name.
+- Added API-core MessagingDeploymentSecurityCoordinator. It checks deployment permission and tenant equality first, then resolves and validates broker policy, connection profile, and credentials in that order. Denials fail closed and later resolvers are not called.
+- Added IntegrationDeploymentService.deployMessaging so the security chain completes before the runtime factory is invoked. The runtime factory is the first point allowed to initialize Camel or create broker clients. The authorized handoff closes credential leases on normal, duplicate, and exceptional paths.
+- Added revocation-aware MessagingCredentialLease support. A fast, non-blocking guard can revoke/wipe the lease; runtime connection pools must additionally subscribe to the same revocation source to drain already-configured clients.
+- Added coordinator and deployment-boundary tests for tenant mismatch, policy/profile denial, resolver ordering, credential cleanup and runtime-factory gating.
+
+**Still open:** production-backed policy/profile/credential resolvers, durable revocation event delivery and pool-drain integration, Camel JMS/AMQP components, connection pooling and recovery, broker integration tests, and a green full Maven/GitHub Actions run.
