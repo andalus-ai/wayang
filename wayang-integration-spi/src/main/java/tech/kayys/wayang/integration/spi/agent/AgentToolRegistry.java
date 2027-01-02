@@ -5,7 +5,8 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
-import java.util.Map;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.Objects;
 import java.util.ServiceLoader;
 import java.util.TreeMap;
@@ -26,10 +27,14 @@ public final class AgentToolRegistry {
         Objects.requireNonNull(providers, "providers");
         this.authorizer = Objects.requireNonNull(authorizer, "authorizer");
         Map<String, AgentToolProvider> indexedProviders = new TreeMap<>();
+        Set<String> providerIds = new HashSet<>();
         Map<String, AgentToolDescriptor> indexedDescriptors = new TreeMap<>();
         for (AgentToolProvider provider : providers) {
             Objects.requireNonNull(provider, "providers must not contain null");
             String providerId = required(provider.providerId(), "providerId");
+            if (!providerIds.add(providerId)) {
+                throw new IllegalArgumentException("Duplicate agent tool provider identifier: " + providerId);
+            }
             Collection<AgentToolDescriptor> tools = Objects.requireNonNull(provider.tools(), "provider tools");
             if (tools.isEmpty()) throw new IllegalArgumentException("Agent tool provider must expose at least one tool: " + providerId);
             for (AgentToolDescriptor descriptor : tools) {
@@ -83,6 +88,9 @@ public final class AgentToolRegistry {
         }
         try {
             authorizer.authorize(invocation, descriptor);
+            if (!invocation.deadline().isAfter(Instant.now())) {
+                return CompletableFuture.failedFuture(new java.util.concurrent.TimeoutException("Agent tool deadline expired during authorization"));
+            }
             return Objects.requireNonNull(provider.invoke(invocation.toolId(), invocation),
                     "Agent tool provider returned a null CompletionStage")
                     .thenApply(result -> Objects.requireNonNull(result, "Agent tool provider returned a null result"));

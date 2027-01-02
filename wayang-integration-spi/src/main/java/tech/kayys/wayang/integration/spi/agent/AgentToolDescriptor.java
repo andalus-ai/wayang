@@ -1,6 +1,7 @@
 package tech.kayys.wayang.integration.spi.agent;
 
 import java.util.Objects;
+import tech.kayys.wayang.integration.spi.extension.ExtensionVersion;
 
 /**
  * Stable, engine-neutral description of an agent-callable capability.
@@ -20,7 +21,7 @@ public record AgentToolDescriptor(
         String operationId) {
     public AgentToolDescriptor {
         toolId = identifier(toolId, "toolId");
-        version = required(version, "version");
+        version = ExtensionVersion.parse(version).toString();
         displayName = required(displayName, "displayName");
         description = required(description, "description");
         inputSchema = required(inputSchema, "inputSchema");
