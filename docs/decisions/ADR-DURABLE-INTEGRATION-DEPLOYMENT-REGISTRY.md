@@ -120,3 +120,14 @@ The first management read operation is a deliberately narrow `GET /api/v1/integr
 The response is a dedicated projection containing only the deployment ID, integration ID/version, schema version, lifecycle state, optimistic revision and timestamps. It does not serialize the durable record and therefore does not expose canonical definition JSON, tenant identifiers, content digests, runtime provider/instance IDs, provider deployment IDs or failure details. The endpoint neither resolves nor inspects a runtime and performs no state transition. VIEWER, OPERATOR, DESIGNER and ADMIN roles receive the read permission; deployments still require the separate `INTEGRATION_DEPLOY` permission.
 
 This is a read-only persisted snapshot, not live provider status and not reconciliation. List, reconcile, undeploy, invocation and runtime-control endpoints remain gated on further lifecycle and ownership verification. Focused REST tests are authored; Maven/CI verification is pending.
+
+
+## Explicit authenticated reconciliation operation — 2027-01-02
+
+The REST API exposes an explicit `POST /api/v1/integrations/deployments/{deploymentId}/reconcile` operation guarded by the distinct `INTEGRATION_RECONCILE` permission. The permission is not implied by ordinary deployment read or deploy permissions; the tenant ADMIN role includes it through its all-permissions grant. Hosts using explicit JWT/Numu grants must grant this capability deliberately.
+
+The operation obtains the tenant only from the authenticated principal, validates the deployment identifier, and delegates to the existing API-core reconciliation policy. The service performs tenant-scoped lookup before runtime resolution and only inspects records in `UNKNOWN`. Provider identity, concrete runtime instance identity and runtime deployment identity must match before provider inspection. Optimistic revision checks prevent stale observations from overwriting concurrent state changes.
+
+The HTTP response is a narrow outcome projection with no runtime handles, provider IDs, tenant IDs, canonical definition or failure details. Successful exact-instance observations return 200; tenant-scoped absence returns 404; unresolved ownership/state conflicts return 409; unavailable or unsupported provider inspection returns 503. The operation does not redeploy, reattach, undeploy, invoke routes, or run automatically on GET. Unsupported, mismatched, legacy-unbound, failed and ambiguous provider observations remain `UNKNOWN`.
+
+Focused REST tests cover authorized exact-instance reconciliation, permission denial, tenant isolation and runtime-instance mismatch. Maven/CI verification remains pending.
