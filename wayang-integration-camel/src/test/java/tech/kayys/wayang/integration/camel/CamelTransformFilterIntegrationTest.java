@@ -100,6 +100,17 @@ class CamelTransformFilterIntegrationTest {
                         List.of(), defaultPolicy())));
         org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
                 () -> new CamelRouteCompiler().compile(definition, "tenant-a", "deployment-a"));
+
+        IntegrationDefinition emptySearch = new IntegrationDefinition(1, "empty-search", "1",
+                List.of(new EndpointDefinition("in", "direct", EndpointRole.CONSUMER, Map.of(), Map.of())),
+                List.of(new RouteDefinition("route", "in", "transform",
+                        List.of(new RouteNode("transform", "wayang.transform",
+                                Map.of("operation", "replace", "search", "", "replacement", "x"), null),
+                                new RouteNode("send", "wayang.send", Map.of(), "out")),
+                        List.of(new RouteEdge("transform", "send", null)), defaultPolicy())),
+                List.of());
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
+                () -> new CamelRouteCompiler().compile(emptySearch, "tenant-a", "deployment-a"));
     }
 
     private static ErrorPolicy defaultPolicy() {
