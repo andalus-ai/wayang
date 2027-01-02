@@ -5,7 +5,7 @@ import 'package:wy_studio_core/studio/studio_modes.dart';
 
 import 'package:wayang_studio/features/shell/studio_navigation.dart';
 
-void _customScreen(BuildContext context) {}
+Widget _customScreen(BuildContext context) => const SizedBox.shrink();
 
 class _CustomPlugin extends StudioPlugin {
   const _CustomPlugin();
