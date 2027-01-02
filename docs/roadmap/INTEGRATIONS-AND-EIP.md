@@ -717,6 +717,18 @@ See [Agent Builder and connector interoperability](../architecture/integration/A
 - Maven and CI verification remain pending; no passing test/build is claimed.
 
 
+### Explicit authenticated deployment reconciliation — 2027-01-02
+
+**Status: privileged REST operation and focused tests authored; Maven/CI verification pending.**
+
+- Added a separate `INTEGRATION_RECONCILE` capability. It is not implied by `INTEGRATION_READ` or `INTEGRATION_DEPLOY`; ADMIN receives it through the existing all-permissions role.
+- Added `POST /api/v1/integrations/deployments/{deploymentId}/reconcile`, deriving tenant identity only from the authenticated principal.
+- The endpoint delegates to the existing API-core reconciliation service, which performs tenant-scoped lookup before resolving the configured runtime and only reconciles `UNKNOWN` records.
+- Provider inspection is accepted only for an exact persisted provider, concrete runtime instance and runtime deployment identity. Optimistic revision conflicts are not retried or overwritten.
+- HTTP responses expose only the outcome and, on success, the new durable state/revision. No tenant, provider, runtime handle, route or canonical definition details are returned.
+- Unavailable/unsupported inspection returns 503; unresolved identity/state conflicts return 409; foreign-tenant and missing IDs return the same 404.
+- This operation never deploys, undeploys, reattaches or invokes routes. GET remains a read-only persisted snapshot.
+- Tests cover exact-instance ACTIVE reconciliation, permission denial, tenant isolation and runtime-instance mismatch. Maven/CI verification remains pending.
 ### Tenant-scoped JMS and AMQP broker policy SPI — 2027-01-02
 
 **Status: engine-neutral policy and credential lease contracts authored with fail-closed scope validation and focused contract tests; Maven/CI verification pending. Transport execution remains disabled.**
