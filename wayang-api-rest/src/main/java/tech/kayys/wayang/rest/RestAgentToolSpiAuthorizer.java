@@ -4,25 +4,22 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
-import tech.kayys.wayang.agent.AgentToolInvocationAuthorizer;
-import tech.kayys.wayang.integration.spi.agent.AgentToolAuthorization;
-import tech.kayys.wayang.integration.spi.agent.AgentToolDescriptor;
-import tech.kayys.wayang.integration.spi.agent.AgentToolInvocation;
-import tech.kayys.wayang.integration.spi.agent.AgentToolInvocationAuthorizer as SpiAuthorizer;
 import tech.kayys.wayang.runtime.ToolOperationDescriptor;
 
 /**
  * Bridges the engine-neutral tool registry to Wayang's existing host-owned authorization service.
  * The returned SPI authorization contains only safe connection metadata, never OAuth tokens.
  */
-public final class RestAgentToolSpiAuthorizer implements SpiAuthorizer {
-    private final AgentToolInvocationAuthorizer delegate;
+public final class RestAgentToolSpiAuthorizer
+        implements tech.kayys.wayang.integration.spi.agent.AgentToolInvocationAuthorizer {
+    private final tech.kayys.wayang.agent.AgentToolInvocationAuthorizer delegate;
     private final List<ToolOperationDescriptor> operations;
     private final Map<String, String> connectorTypesById;
     private final AgentToolPayloadCodec codec;
     private final AgentToolSchemaValidator schemas;
 
-    public RestAgentToolSpiAuthorizer(AgentToolInvocationAuthorizer delegate,
+    public RestAgentToolSpiAuthorizer(
+            tech.kayys.wayang.agent.AgentToolInvocationAuthorizer delegate,
             List<ToolOperationDescriptor> operations, Map<String, String> connectorTypesById,
             AgentToolPayloadCodec codec, AgentToolSchemaValidator schemas) {
         this.delegate = Objects.requireNonNull(delegate, "delegate");
@@ -33,10 +30,13 @@ public final class RestAgentToolSpiAuthorizer implements SpiAuthorizer {
     }
 
     @Override
-    public AgentToolAuthorization authorize(AgentToolInvocation invocation, AgentToolDescriptor descriptor) {
+    public tech.kayys.wayang.integration.spi.agent.AgentToolAuthorization authorize(
+            tech.kayys.wayang.integration.spi.agent.AgentToolInvocation invocation,
+            tech.kayys.wayang.integration.spi.agent.AgentToolDescriptor descriptor) {
         Objects.requireNonNull(invocation, "invocation");
         Objects.requireNonNull(descriptor, "descriptor");
-        if (!descriptor.connectorBacked()) return AgentToolAuthorization.none();
+        if (!descriptor.connectorBacked()) return
+                tech.kayys.wayang.integration.spi.agent.AgentToolAuthorization.none();
         if (invocation.connectionRef() == null) {
             throw new SecurityException("Connector-backed agent tool requires a trusted project connection reference");
         }
@@ -50,18 +50,20 @@ public final class RestAgentToolSpiAuthorizer implements SpiAuthorizer {
         if (connectorType == null || !connectorType.equals(operation.connectorType())) {
             throw new SecurityException("Connector type mapping does not match the published operation catalog");
         }
-        AgentToolInvocationAuthorizer.Request request = new AgentToolInvocationAuthorizer.Request(
+        var request = new tech.kayys.wayang.agent.AgentToolInvocationAuthorizer.Request(
                 invocation.tenantId(), invocation.projectId(), invocation.agentId(), invocation.toolName(),
                 connectorType, operation.operationId(), operation.version(), invocation.connectionRef(),
                 arguments, invocation.humanApproved(), invocation.actorId(), invocation.approvalReceipt(),
                 invocation.runId());
-        AgentToolInvocationAuthorizer.AuthorizedConnection connection = delegate.authorize(request);
-        return new AgentToolAuthorization(connection.connectionId(), connection.provider(),
+        var connection = delegate.authorize(request);
+        return new tech.kayys.wayang.integration.spi.agent.AgentToolAuthorization(
+                connection.connectionId(), connection.provider(),
                 Map.of("connectionRef", invocation.connectionRef(), "connectorType", connectorType,
                         "operationId", operation.operationId(), "operationVersion", operation.version()));
     }
 
-    private ToolOperationDescriptor findOperation(AgentToolDescriptor descriptor) {
+    private ToolOperationDescriptor findOperation(
+            tech.kayys.wayang.integration.spi.agent.AgentToolDescriptor descriptor) {
         List<ToolOperationDescriptor> matches = operations.stream()
                 .filter(operation -> operation.operationId().equals(descriptor.operationId())
                         && operation.version().equals(descriptor.version())

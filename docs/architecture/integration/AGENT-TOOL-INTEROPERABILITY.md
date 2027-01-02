@@ -9,8 +9,8 @@ or a custom workflow through separate adapters over the same operation contract.
 
 ## Runtime bridge
 
-The merged integration SPI defines descriptors, trusted invocation context, authorization output,
-provider and registry contracts. The REST host now supplies the concrete connector bridge:
+The integration SPI defines descriptors, trusted invocation context, authorization output,
+provider and registry contracts. The REST host supplies the connector bridge:
 
 - `RestAgentToolSpiAuthorizer` maps the SPI invocation to the existing
   `AgentToolInvocationAuthorizer.Request`, including tenant/project/agent/tool/actor/run,
@@ -20,11 +20,13 @@ provider and registry contracts. The REST host now supplies the concrete connect
   one-time approval evidence. Its returned connection ID/provider are passed as safe metadata.
 - `ConnectorBackedAgentToolProvider` exposes installed connector operations as Agent Builder
   tools and invokes `IntegrationConnectorRegistry` directly. It does not require Camel.
-- `AgentToolConnectorConfigurationFactory` is the host boundary that converts the already
-  authorized connection metadata into non-secret connector properties and opaque secret references.
-  It must never read credentials from model arguments.
-- `AgentToolSchemaValidator` is mandatory and host-supplied. It must validate JSON Schema before
-  authorization/provider execution and validate connector results before exposing them to the agent.
+- `AgentToolConnectorConfigurationFactory` converts the already authorized connection metadata
+  into non-secret connector properties and opaque secret references. It must never read
+  credentials from model arguments.
+- `AgentToolSchemaValidator` is mandatory and host-supplied. It validates JSON Schema before
+  provider execution and validates connector results before exposing them to the agent.
+- `AgentToolInvocationFactory` converts the immutable `AgentToolBinding` and trusted run context
+  into the SPI invocation. The model can supply only arguments, never the connection reference.
 
 The connector type-to-ID mapping is explicit and one-to-one. This matters because Studio's existing
 connector type names and extension IDs are separate namespaces.
@@ -32,7 +34,7 @@ connector type names and extension IDs are separate namespaces.
 ## Invocation lifecycle
 
 1. The trusted agent runtime builds `AgentToolInvocation` from its authenticated run context and
-   the immutable `AgentToolBinding`. Model arguments supply only the JSON input payload.
+   immutable `AgentToolBinding`.
 2. The registry resolves the tool descriptor and calls its mandatory authorizer.
 3. The REST authorizer adapter validates the input schema, maps the invocation to the existing
    Wayang authorizer, and returns opaque authorized connection metadata.
@@ -41,8 +43,8 @@ connector type names and extension IDs are separate namespaces.
    validates output and closes the instance.
 5. The agent adapter converts the opaque result to the agent runtime's tool result format.
 
-The registry now passes authorization output to the provider; this avoids a second authorization
-call that could consume one-time approval receipts twice.
+The registry passes authorization output to the provider; this avoids a second authorization call
+that could consume one-time approval receipts twice.
 
 ## Security and execution
 
@@ -57,8 +59,7 @@ Connector providers must enforce deadlines and cancellation in their downstream 
 
 ## Remaining integration work
 
-The bridge is now implemented at the API-host boundary, but production composition must still bind
-a real schema validator, the connector-type mapping, and a secret-aware
-`AgentToolConnectorConfigurationFactory`. The agent runtime must construct invocations from its
-trusted context and the immutable binding; it must not use a model-supplied connection reference.
-Studio catalog endpoints and publisher dependency-closure tests remain separate follow-up work.
+Production composition must bind a real standards-compliant schema validator, the connector-type
+mapping, and a secret-aware `AgentToolConnectorConfigurationFactory`. The Andalus agent-runtime
+tool callback still needs to call `AgentToolInvocationFactory` and `AgentToolRegistry` using the
+trusted run context. Studio catalog endpoints and publisher dependency-closure tests remain open.
