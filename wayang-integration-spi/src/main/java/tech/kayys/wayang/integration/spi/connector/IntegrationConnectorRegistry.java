@@ -64,10 +64,21 @@ public final class IntegrationConnectorRegistry {
         return List.copyOf(descriptors.values());
     }
 
+    public boolean contains(String connectorId) {
+        return connectorId != null && descriptors.containsKey(connectorId);
+    }
+
     public ConnectorDescriptor requireDescriptor(String connectorId) {
         ConnectorDescriptor descriptor = descriptors.get(connectorId);
         if (descriptor == null) throw new IllegalArgumentException("Unknown connector: " + connectorId);
         return descriptor;
+    }
+
+    /** Returns the trusted extension identity needed for provenance and dependency closure. */
+    public String providerId(String connectorId) {
+        IntegrationConnectorProvider provider = providersByConnector.get(connectorId);
+        if (provider == null) throw new IllegalArgumentException("Unknown connector: " + connectorId);
+        return provider.descriptor().extensionId();
     }
 
 
