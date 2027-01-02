@@ -1782,3 +1782,16 @@ Status: probe harness added; first CI attempt was blocked by a missing reactor a
 - Tests cover exact-instance state mapping, exact-instance NOT_FOUND, cross-instance rejection, unsupported/failed/unknown observations, tenant isolation, provider mismatch, and a concurrent-writer race.
 - No REST status/undeploy/list endpoints, auto-redeploy, runtime reattachment, cross-replica coordination, or exactly-once guarantees are added.
 - Next gate: run API-core and JDBC module tests plus PostgreSQL-backed integration tests in CI; then review provider ownership and runtime selection wiring before exposing any tenant-scoped management endpoint.
+
+
+### Camel JMS and AMQP Integration IR schema v5 — 2027-01-02
+
+**Status: typed engine-neutral endpoint contracts and focused IR validation tests authored; Maven/CI verification pending. JMS and AMQP execution remain disabled.**
+
+- Added additive `JmsEndpointConfiguration` and `AmqpEndpointConfiguration` records, with bounded destination/address identifiers, policy IDs, delivery semantics, consumer acknowledgement/settlement, durability, concurrency/prefetch and request/reply timeout fields.
+- Extended `EndpointDefinition` while retaining source-compatible constructors for schema v1-v4 callers.
+- Added schema-v5 validation for required typed configuration, component/configuration matching, role-specific constraints, and rejection of generic broker properties and workflow-supplied secret mappings.
+- JMS and AMQP broker addresses, credentials, JNDI/provider options and raw Camel URIs are deliberately excluded. AMQP means AMQP 1.0; RabbitMQ AMQP 0-9-1 is a separate future connector.
+- The Camel compiler still rejects schema versions above v4 and does not advertise either component. No transport execution is enabled by this IR increment.
+
+**Next gate:** add tenant-authenticated broker-policy and credential-resolution SPI contracts, integrate them into deployment authorization before side effects, and test policy scoping and secret cleanup before adding Camel JMS/AMQP runtime support.
