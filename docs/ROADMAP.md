@@ -1939,6 +1939,20 @@ and [Integration SPI README](../wayang-integration-spi/README.md).
 This increment is an SPI foundation, not a claim of completed Agent Builder interoperability. See
 [Agent Builder and connector interoperability](architecture/integration/AGENT-TOOL-INTEROPERABILITY.md).
 
+
+## Linux FFM native runtime qualification — 2027-01-02
+
+**Status: implementation added; dual-architecture runtime execution pending CI.**
+
+- [x] Reuse the architecture-specific native shared objects produced by the two clean-build jobs and verified byte-for-byte before runtime testing.
+- [x] Add a Java 25 runtime job on native x86_64 and AArch64 Linux runners. Verify the downloaded artifact checksum and pass its exact path into the existing FFM integration test suite.
+- [x] Keep local developer behavior unchanged: when no artifact path is supplied, the existing test setup still compiles the C shim locally.
+- [ ] Require both architecture jobs to pass actual FFM library loading, symbol binding, openat2/statx directory opening, descriptor-backed allowlisted reads, mount-ID mismatch and symlink rejection, digest validation, and concurrent/idempotent close tests.
+- [ ] Add adversarial coverage for bind-mount boundaries, mount replacement and cgroup namespace/procfs identity binding before trusting host-provided cgroup paths.
+- [ ] Add runtime compatibility qualification across supported kernel and libc baselines; current hosted-runner success is not a kernel support matrix.
+- [ ] Keep provider execution disabled until runtime tests, independent process isolation, syscall policy, cgroup resource enforcement and teardown evidence all pass.
+
+**Evidence boundary:** these tests exercise the native FFM library and descriptor lifecycle on CI kernels. They do not prove provider process isolation, container escape resistance, privileged-host threat resistance, or production resource enforcement.
 ### Runtime capability modularization — 2027-01-02
 
 **Status: dependency boundary audited and architecture decision documented; source-level runtime extraction and Maven verification remain open.**
