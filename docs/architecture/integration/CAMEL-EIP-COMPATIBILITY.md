@@ -38,7 +38,7 @@ Both patterns accept only these optional string properties on the fan-out node:
 
 - `parallelProcessing`: `true` or `false`, default `false`.
 - `stopOnException`: `true` or `false`, default `false`.
-- `timeoutMillis`: decimal integer from 0 to 300000, default `0` (no explicit timeout). When parallel processing explicitly declares a timeout, it must be positive.
+- `timeoutMillis`: decimal integer from 0 to 300000, default `0` (no explicit timeout). A positive timeout requires `parallelProcessing=true`.
 
 No aggregation strategy, streaming mode, custom thread pool, executor, timeout cancellation guarantee, or dynamic recipient resolver is exposed yet. Camel's default aggregation behavior is retained; the adapter does not promise that a timed-out parallel task has been cancelled or that side effects already performed by other recipients are rolled back. A failure may therefore occur after some recipients have completed. Delivery is not atomic and is not exactly-once.
 
