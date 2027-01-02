@@ -45,7 +45,7 @@ public interface RuntimeInstanceLeaseStore {
             java.util.Objects.requireNonNull(lease, "lease");
             if (!leaseUntil.isAfter(now)) throw new IllegalArgumentException("leaseUntil must be after now");
             RuntimeInstanceLease current = leases.get(lease.runtimeInstanceId());
-            if (!owns(current, lease) || !current.isValidAt(now)) return Optional.empty();
+            if (!owns(current, lease) || !current.isValidAt(now) || now.isBefore(current.heartbeatAt())) return Optional.empty();
             RuntimeInstanceLease renewed = new RuntimeInstanceLease(
                     current.runtimeInstanceId(), current.ownerId(), current.fencingToken(), now, leaseUntil);
             leases.put(current.runtimeInstanceId(), renewed);
