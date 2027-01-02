@@ -490,7 +490,7 @@ public final class CamelCoreIntegrationRuntime implements IntegrationRuntime {
 
             @Override
             public void timeout(Exchange exchange, int index, int total, long timeout) {
-                exchange.getMessage().setHeader("Wayang-Aggregation-Completion-Reason", "timeout");
+                exchange.setProperty("wayang.aggregate.completion-reason", "timeout");
             }
 
             @Override
@@ -498,12 +498,13 @@ public final class CamelCoreIntegrationRuntime implements IntegrationRuntime {
                 Integer count = exchange.getProperty("wayang.aggregate.message-count", Integer.class);
                 int aggregateSize = count == null ? 1 : count;
                 exchange.getMessage().setHeader("Wayang-Aggregation-Size", aggregateSize);
-                if (exchange.getMessage().getHeader("Wayang-Aggregation-Completion-Reason") == null) {
+                String reason = exchange.getProperty("wayang.aggregate.completion-reason", String.class);
+                if (reason == null) {
                     boolean sizeReached = options.completionSize() > 0
                             && aggregateSize >= options.completionSize();
-                    exchange.getMessage().setHeader("Wayang-Aggregation-Completion-Reason",
-                            sizeReached ? "size" : "timeout");
+                    reason = sizeReached ? "size" : "timeout";
                 }
+                exchange.getMessage().setHeader("Wayang-Aggregation-Completion-Reason", reason);
             }
         };
     }
