@@ -117,3 +117,8 @@ This inventory is documentation of the reviewed subset, not a substitute for exe
 `LegacyCamelRoutingConformanceTest` runs the legacy `EipLoader` router and the Camel schema-v3 CBR adapter against the same cases: matching String header, non-matching String, non-String value, and missing routing header. It compares branch selection and verifies that both paths preserve the original body and supplied headers, including a correlation header; the Camel assertions also verify that the missing routing header remains absent.
 
 This is intentionally a narrow overlap test. The legacy expression uses the exact same header spelling as the IR condition; it does not claim parity for case-insensitive header-name lookup, arbitrary legacy expressions, nested choice pipelines, branch fan-out, or delivery guarantees. The Camel module therefore has a test-scope dependency on `wayang-integration`; production dependencies and runtime ownership remain unchanged. Test execution and CI results must be checked before treating this slice as passing.
+
+
+## Legacy compatibility contract
+
+The separate [Legacy EIP Compatibility Contract](LEGACY-EIP-COMPATIBILITY.md) defines the legacy executor as the behavioral oracle, the conservative pattern mapping matrix, and the differential-test and retirement gates. The Camel compiler must continue to reject legacy pattern IDs until an explicit mapping and paired conformance tests exist. This inventory does not authorize changing the default `EIP_TASK` executor.
