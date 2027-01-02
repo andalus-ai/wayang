@@ -3,10 +3,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:wds/wds.dart';
 import 'package:wayang_studio/features/surfaces/surfaces_screen.dart';
-import 'package:wayang_studio/features/surfaces/surface_view.dart';
-import 'package:wayang_studio/features/surfaces/models/surface_action.dart';
-import 'package:wayang_studio/features/surfaces/models/surface_node.dart';
-import 'package:wayang_studio/features/surfaces/models/ui_surface.dart';
+import 'package:wy_studio_runs/surfaces/surface_view.dart';
+import 'package:wy_studio_runs/surfaces/models/surface_action.dart';
+import 'package:wy_studio_runs/surfaces/models/surface_node.dart';
+import 'package:wy_studio_runs/surfaces/models/ui_surface.dart';
 
 void main() {
   testWidgets('surfaces workbench uses WDS composition and offers both samples',

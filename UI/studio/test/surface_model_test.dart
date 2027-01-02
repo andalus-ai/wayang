@@ -2,12 +2,12 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wy_studio_runs/runs/core/task_view.dart';
-import 'package:wayang_studio/features/surfaces/models/surface_action.dart';
-import 'package:wayang_studio/features/surfaces/models/surface_check.dart';
+import 'package:wy_studio_runs/surfaces/models/surface_action.dart';
+import 'package:wy_studio_runs/surfaces/models/surface_check.dart';
 import 'package:wayang_studio/features/surfaces/models/surface_example.dart';
-import 'package:wayang_studio/features/surfaces/models/surface_helper.dart';
-import 'package:wayang_studio/features/surfaces/models/surface_node.dart';
-import 'package:wayang_studio/features/surfaces/models/ui_surface.dart';
+import 'package:wy_studio_runs/surfaces/models/surface_helper.dart';
+import 'package:wy_studio_runs/surfaces/models/surface_node.dart';
+import 'package:wy_studio_runs/surfaces/models/ui_surface.dart';
 
 void main() {
   test('the sample parses into a card with its children', () {

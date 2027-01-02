@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:wayang_studio/features/components/component_inputs.dart';
-import 'package:wayang_studio/features/components/component_catalog_entry.dart';
+import 'package:wy_studio_core/components/component_inputs.dart';
+import 'package:wy_studio_core/components/component_catalog_entry.dart';
 
 ComponentCatalogEntry _entry(String id, List<Map<String, dynamic>> inputs,
         {String kind = 'CONNECTOR'}) =>

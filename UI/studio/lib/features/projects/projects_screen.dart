@@ -5,7 +5,7 @@ import 'package:wy_schema/wy_schema.dart';
 import 'package:wds/wds.dart';
 import 'package:wy_network/api/api_client.dart';
 import 'package:wy_network/api/wem_error_presentation.dart';
-import 'project_contents.dart';
+import 'package:wy_studio_core/projects/project_contents.dart';
 import 'project_edit.dart';
 import 'project_scope_transition.dart';
 import 'provider/project_provider.dart';

@@ -2,8 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:wayang_studio/features/pipeline/pipeline_model.dart';
-import 'package:wayang_studio/features/pipeline/step_address.dart';
+import 'package:wy_studio_core/pipeline/pipeline_model.dart';
+import 'package:wy_studio_core/pipeline/step_address.dart';
 
 // Not run in the environment that produced it (no Dart SDK there). The catalog itself is checked by a Java test that builds
 // every template with the real pipeline loader.
