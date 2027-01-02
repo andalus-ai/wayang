@@ -177,6 +177,13 @@ public final class CamelCoreIntegrationRuntime implements IntegrationRuntime {
                                         return type.cast(uri);
                                     }
                                 });
+                            } else if (route.routingSlip() != null) {
+                                camelRoute.routingSlip(new org.apache.camel.Expression() {
+                                    @Override
+                                    public <T> T evaluate(Exchange exchange, Class<T> type) {
+                                        return type.cast(route.routingSlip());
+                                    }
+                                });
                             } else if (route.choice() == null) {
                                 route.targetUris().forEach(camelRoute::to);
                             } else {
