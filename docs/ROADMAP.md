@@ -1915,4 +1915,4 @@ not automatically load tenant-selected artifacts, and does not enable automatic 
 execution for arbitrary connector operations.
 
 See [Engine-neutral connector architecture](architecture/integration/ENGINE-NEUTRAL-CONNECTOR-ARCHITECTURE.md)
-and [Integration SPI README](../../wayang-integration-spi/README.md).
+and [Integration SPI README](../wayang-integration-spi/README.md).
