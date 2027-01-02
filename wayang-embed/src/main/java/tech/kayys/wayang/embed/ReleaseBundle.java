@@ -25,11 +25,21 @@ public final class ReleaseBundle {
     public record NodeDescriptorRequirement(String typeId, String descriptorVersion, String capabilityPack, String capabilityPackVersion) {}
     public record EngineAdapterRequirement(String id, String version) {}
     public record DefinitionRequirement(String selector, List<String> nodeTypeIds,
-            List<String> engineAdapterIds, List<String> componentRoots) {
+            List<String> engineAdapterIds, List<String> componentRoots, List<String> runtimeProviderIds) {
         public DefinitionRequirement {
             nodeTypeIds = List.copyOf(nodeTypeIds);
             engineAdapterIds = List.copyOf(engineAdapterIds);
             componentRoots = List.copyOf(componentRoots);
+            runtimeProviderIds = List.copyOf(runtimeProviderIds);
+            if (!engineAdapterIds.containsAll(runtimeProviderIds)) {
+                throw new IllegalArgumentException("runtimeProviderIds must be declared in engineAdapterIds");
+            }
+        }
+
+        /** Backwards-compatible constructor for bundles that only declare engine adapters. */
+        public DefinitionRequirement(String selector, List<String> nodeTypeIds,
+                List<String> engineAdapterIds, List<String> componentRoots) {
+            this(selector, nodeTypeIds, engineAdapterIds, componentRoots, List.of());
         }
     }
     public record Provenance(String sourceTenantId, String sourceProjectId, String inventoryStatus,
@@ -413,7 +423,10 @@ public final class ReleaseBundle {
                     value -> value.matches("[a-z][a-z0-9]*(?:[.-][a-z0-9]+)+"));
             List<String> componentRoots = provenanceStrings(x.get("componentRoots"), "componentRoots",
                     value -> value.matches("[a-z][a-z0-9]*(?:[.-][a-z0-9]+)+"));
-            definitionRequirements.add(new DefinitionRequirement(selector, nodeTypeIds, engineAdapterIds, componentRoots));
+            List<String> runtimeProviderIds = provenanceStrings(x.get("runtimeProviderIds"), "runtimeProviderIds",
+                    value -> value.matches("[a-z][a-z0-9]*(?:[.-][a-z0-9]+)+"));
+            definitionRequirements.add(new DefinitionRequirement(
+                    selector, nodeTypeIds, engineAdapterIds, componentRoots, runtimeProviderIds));
         }
         requireUnique(packs.stream().map(CapabilityPack::id).toList(), "capability pack");
         requireUnique(nodes.stream().map(NodeDescriptorRequirement::typeId).toList(), "node descriptor");
