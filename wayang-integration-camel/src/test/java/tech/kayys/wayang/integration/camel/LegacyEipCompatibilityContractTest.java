@@ -83,7 +83,7 @@ class LegacyEipCompatibilityContractTest {
                 CompletionException failure = assertThrows(CompletionException.class,
                         () -> runtime.deploy(artifact).toCompletableFuture().join(), patternId);
                 String message = failure.getCause().getMessage().toLowerCase(java.util.Locale.ROOT);
-                assertTrue(message.contains("unsupported_pattern") || message.contains("unsupported eip pattern"),
+                assertTrue(message.contains("pattern_not_allowed") || message.contains("unsupported eip pattern"),
                         () -> patternId + " must fail with an explicit unsupported-pattern diagnostic: " + message);
                 assertTrue(runtime.camelContext().getRoutes().isEmpty(),
                         () -> patternId + " must be rejected before route installation");
