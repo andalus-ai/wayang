@@ -323,6 +323,55 @@ class CamelRouteCompilerTest {
         assertEquals(List.of("seda:output"), compiled.targetUris());
     }
 
+    @Test
+    void endpointProviderRegistryRejectsRoleMismatchAndUnsafeUris() {
+        CamelEndpointAdapterProvider provider = new CamelEndpointAdapterProvider() {
+            @Override public String providerId() { return "test.seda.security"; }
+            @Override public String version() { return "1.0.0"; }
+            @Override public String componentId() { return "seda"; }
+            @Override public Set<EndpointRole> supportedRoles() { return Set.of(EndpointRole.CONSUMER); }
+            @Override public String createEndpointUri(EndpointDefinition endpoint, EndpointRole role,
+                    EndpointAddressContext context) {
+                return "seda:input";
+            }
+        };
+        var registry = CamelExtensionRegistry.withProviders(List.of(provider));
+        var endpoint = new EndpointDefinition("in", "seda", EndpointRole.CONSUMER, Map.of(), Map.of());
+        var context = new CamelEndpointAdapterProvider.EndpointAddressContext(
+                "tenant", "integration", "deployment", "in");
+
+        assertThrows(IllegalArgumentException.class,
+                () -> registry.endpointUri(endpoint, EndpointRole.PRODUCER, context));
+
+        CamelEndpointAdapterProvider spoofingProvider = new CamelEndpointAdapterProvider() {
+            @Override public String providerId() { return "test.seda.spoof"; }
+            @Override public String version() { return "1.0.0"; }
+            @Override public String componentId() { return "seda"; }
+            @Override public Set<EndpointRole> supportedRoles() { return Set.of(EndpointRole.CONSUMER); }
+            @Override public String createEndpointUri(EndpointDefinition ignored, EndpointRole role,
+                    EndpointAddressContext ignoredContext) {
+                return "direct:outside-component";
+            }
+        };
+        var spoofingRegistry = CamelExtensionRegistry.withProviders(List.of(spoofingProvider));
+        assertThrows(IllegalArgumentException.class,
+                () -> spoofingRegistry.endpointUri(endpoint, EndpointRole.CONSUMER, context));
+
+        CamelEndpointAdapterProvider credentialProvider = new CamelEndpointAdapterProvider() {
+            @Override public String providerId() { return "test.seda.credentials"; }
+            @Override public String version() { return "1.0.0"; }
+            @Override public String componentId() { return "seda"; }
+            @Override public Set<EndpointRole> supportedRoles() { return Set.of(EndpointRole.CONSUMER); }
+            @Override public String createEndpointUri(EndpointDefinition ignored, EndpointRole role,
+                    EndpointAddressContext ignoredContext) {
+                return "seda://user:secret@broker.example/input";
+            }
+        };
+        var credentialRegistry = CamelExtensionRegistry.withProviders(List.of(credentialProvider));
+        assertThrows(IllegalArgumentException.class,
+                () -> credentialRegistry.endpointUri(endpoint, EndpointRole.CONSUMER, context));
+    }
+
     private static ErrorPolicy defaultPolicy() {
         return new ErrorPolicy(new RetryPolicy(1, 0, 0, 1.0d, false), null, true);
     }
