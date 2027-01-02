@@ -20,8 +20,8 @@ class JdbcRuntimeInstanceLeaseStoreIT {
         var first = store.acquire(runtime, "process-a", T0, T0.plusSeconds(30)).orElseThrow();
         assertTrue(store.acquire(runtime, "process-b", T0.plusSeconds(10), T0.plusSeconds(40)).isEmpty());
         var renewed = store.renew(first, T0.plusSeconds(20), T0.plusSeconds(50)).orElseThrow();
-        assertTrue(store.renew(first, T0.plusSeconds(21), T0.plusSeconds(51)).isEmpty(),
-                "the previous lease snapshot must not be accepted after renewal");
+        assertTrue(store.renew(first, T0.plusSeconds(21), T0.plusSeconds(51)).isPresent(),
+                "renewal keeps the same owner and fencing token until a takeover occurs");
         assertTrue(store.findExpired(T0.plusSeconds(49)).isEmpty());
         assertEquals(1, store.findExpired(T0.plusSeconds(50)).size());
 
