@@ -244,6 +244,10 @@ final class CamelRouteCompiler {
             }
         }
 
+        if (actions.isEmpty() || !"send".equals(actions.getLast().kind())) {
+            throw new IllegalArgumentException("A linear processing route must end with wayang.send");
+        }
+
         validateErrorPolicy(route.errorPolicy());
         String routeId = compiledRouteId(tenantId, integrationId, deploymentId, route);
         String sourceUri = endpointUri(tenantId, integrationId, deploymentId, source.endpointId());
