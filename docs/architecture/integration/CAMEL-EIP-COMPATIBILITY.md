@@ -47,6 +47,18 @@ The schema-v3/v4 `HEADER_EQUALS` contract is deliberately exact and non-coercing
 - A read-after-move/archive policy is deliberately not inferred: `moveAfterRead=true` is rejected until the IR has an explicit archive policy and acknowledgement/recovery contract.
 - This primitive does not itself open a policy root from an arbitrary host path, configure Camel's file component, implement polling/acknowledgement/idempotency, or prove crash durability. The trusted resolver adapter and Camel consumer/producer integration remain separate gates.
 
+## Camel file consumer/producer execution slice
+
+**Status: schema-v5 file endpoints compile and execute when an operator storage resolver is injected; delivery semantics remain explicitly limited.**
+
+- Construct `CamelCoreIntegrationRuntime` with an operator-owned `FileStoragePolicyResolver` to enable the `endpoint:file.consumer` and `endpoint:file.producer` capabilities. Without a resolver, file deployment fails closed.
+- A READ endpoint is compiled as a private Camel timer source (fixed 1-second poll interval). Matching regular files are read through `ConfinedFileStore` and emitted as byte-array message bodies with the `CamelFileName` header. Initial consumer payloads are capped at 16 MiB to bound heap use.
+- A process-local delivery ledger suppresses repeated polling of the same filename within one deployment and is capped at 100,000 entries. It is not durable: a restart may re-deliver files, and partial fan-out may repeat already completed downstream effects. This is at-least-once/best-effort behavior, not exactly-once.
+- A WRITE endpoint is compiled as a private Direct consumer backed by `ConfinedFileStore`. The incoming message must provide a `CamelFileName` header matching the endpoint glob. The payload is streamed into a temporary sibling and published without overwriting an existing target.
+- File consumers with content-based-router nodes and file producers as CBR branch targets are rejected in this slice. `moveAfterRead=true` remains rejected until archive destination, acknowledgement, recovery and idempotency semantics are defined.
+- Poll period is currently fixed at one second. Durable delivery ledger, file change detection, archive/move semantics, restart reconciliation, multi-target transactional fan-out and crash-durability/fsync guarantees remain unimplemented.
+- Database endpoints remain excluded from the Camel component catalog; schema-v5 database contracts are not executable.
+
 ## File and database endpoint contract — schema v5
 
 **Status: engine-neutral IR contracts and validation authored; Camel execution is not enabled.** Schema v5 introduces typed file and database endpoint settings without accepting host paths, JDBC URLs, SQL text, credentials, or arbitrary Camel options from integration definitions.
