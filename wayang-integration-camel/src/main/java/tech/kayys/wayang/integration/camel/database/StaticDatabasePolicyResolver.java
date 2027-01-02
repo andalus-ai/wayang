@@ -59,13 +59,21 @@ public final class StaticDatabasePolicyResolver implements DatabasePolicyResolve
             if (allowedStatementIds.isEmpty() || allowedStatementIds.stream().anyMatch(String::isBlank)) {
                 throw new IllegalArgumentException("At least one statement ID must be allowed");
             }
-            if (allowedOperations.isEmpty() || allowedOperations.contains(null)) {
+            if (allowedOperations.isEmpty()) {
                 throw new IllegalArgumentException("At least one operation must be allowed");
             }
             if (maxFetchSize < 1 || maxFetchSize > 10_000 || maxRows < 1 || maxRows > 1_000_000
                     || maxQueryTimeoutSeconds < 1 || maxQueryTimeoutSeconds > 300) {
                 throw new IllegalArgumentException("Database policy limits are outside supported bounds");
             }
+        }
+
+        @Override
+        public String toString() {
+            return "Policy[tenantId=" + tenantId + ", policyId=" + policyId
+                    + ", allowedStatementCount=" + allowedStatementIds.size()
+                    + ", allowedOperations=" + allowedOperations + ", limits="
+                    + maxFetchSize + "/" + maxRows + "/" + maxQueryTimeoutSeconds + "]";
         }
     }
 
