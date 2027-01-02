@@ -164,6 +164,11 @@ This inventory is documentation of the reviewed subset, not a substitute for exe
 This is intentionally a narrow overlap test. The legacy expression uses the exact same header spelling as the IR condition; it does not claim parity for case-insensitive header-name lookup, arbitrary legacy expressions, nested choice pipelines, branch fan-out, or delivery guarantees. The Camel module therefore has a test-scope dependency on `wayang-integration`; production dependencies and runtime ownership remain unchanged. Test execution and CI results must be checked before treating this slice as passing.
 
 
+## JMS and AMQP 1.0 contract status — schema v5
+
+The JMS and AMQP 1.0 Integration IR endpoint contracts are being introduced additively in schema v5. JMS declares an administrator-owned broker policy ID, logical queue/topic destination, delivery mode, consumer acknowledgement mode, optional durable subscription, transaction flag, bounded concurrency and request/reply timeout. AMQP declares an administrator-owned broker policy ID, logical address, delivery durability, consumer settlement mode, durability, bounded prefetch and request/reply timeout. Neither contract accepts broker URLs, JNDI names, credentials, arbitrary provider options, or raw Camel endpoint URIs.
+
+This is an IR contract milestone only. The Camel compiler intentionally continues to reject schema versions above v4 and does not advertise JMS or AMQP capabilities. No broker connection, producer, consumer, request/reply, transaction, acknowledgement, reconnect or DLQ behavior is enabled by these records. The next implementation gate is a trusted tenant-scoped broker-policy resolver and secret-material lifecycle in Integration SPI, followed by explicit Camel component dependencies and real-broker tests. AMQP here means AMQP 1.0; AMQP 0-9-1 requires a distinct connector contract.
 ## Legacy compatibility contract
 
 The separate [Legacy EIP Compatibility Contract](LEGACY-EIP-COMPATIBILITY.md) defines the legacy executor as the behavioral oracle, the conservative pattern mapping matrix, and the differential-test and retirement gates. The Camel compiler must continue to reject legacy pattern IDs until an explicit mapping and paired conformance tests exist. This inventory does not authorize changing the default `EIP_TASK` executor.

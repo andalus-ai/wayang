@@ -10,6 +10,33 @@ public final class IntegrationDefinitionValidator {
    EndpointDefinition e=definition.endpoints().get(i); String p="endpoints["+i+"]";
    if(endpoints.putIfAbsent(e.endpointId(),e)!=null) add(errors,"WIR_DUPLICATE_ENDPOINT",p,"Duplicate endpoint id: "+e.endpointId());
    if(!catalog.supportsEndpoint(e.componentId())) add(errors,"WIR_ENDPOINT_NOT_ALLOWED",p+".componentId","Endpoint component is not allowlisted: "+e.componentId());
+   int typedCount = (e.httpConfiguration()!=null?1:0) + (e.kafkaConfiguration()!=null?1:0)
+           + (e.jmsConfiguration()!=null?1:0) + (e.amqpConfiguration()!=null?1:0);
+   if (typedCount > 1) add(errors,"WIR_ENDPOINT_TYPED_CONFIGURATION_CONFLICT",p,
+           "An endpoint may declare exactly one typed transport configuration");
+   if (definition.schemaVersion() < 5 && (e.jmsConfiguration()!=null || e.amqpConfiguration()!=null)) {
+    add(errors,"WIR_MESSAGING_SCHEMA_VERSION",p,"Typed JMS and AMQP configurations require Integration IR schema v5");
+   }
+   if ("jms".equals(e.componentId())) {
+    if (definition.schemaVersion() < 5) add(errors,"WIR_JMS_SCHEMA_VERSION",p,"JMS endpoints require Integration IR schema v5");
+    if (e.jmsConfiguration()==null) add(errors,"WIR_JMS_CONFIGURATION_REQUIRED",p+".jmsConfiguration","JMS endpoint requires typed JMS configuration");
+    else try { e.jmsConfiguration().validateForRole(e.role()); }
+    catch (IllegalArgumentException invalid) { add(errors,"WIR_JMS_CONFIGURATION_INVALID",p+".jmsConfiguration",invalid.getMessage()); }
+    if (!e.properties().isEmpty()) add(errors,"WIR_JMS_GENERIC_PROPERTIES",p+".properties","JMS endpoint does not accept generic properties");
+    if (!e.secretReferences().isEmpty()) add(errors,"WIR_JMS_SECRET_MAPPING_UNSUPPORTED",p+".secretReferences","JMS credentials must be resolved through administrator-owned broker policy");
+   } else if (e.jmsConfiguration()!=null) {
+    add(errors,"WIR_JMS_CONFIGURATION_COMPONENT",p+".jmsConfiguration","Typed JMS configuration is valid only for componentId jms");
+   }
+   if ("amqp".equals(e.componentId())) {
+    if (definition.schemaVersion() < 5) add(errors,"WIR_AMQP_SCHEMA_VERSION",p,"AMQP endpoints require Integration IR schema v5");
+    if (e.amqpConfiguration()==null) add(errors,"WIR_AMQP_CONFIGURATION_REQUIRED",p+".amqpConfiguration","AMQP endpoint requires typed AMQP configuration");
+    else try { e.amqpConfiguration().validateForRole(e.role()); }
+    catch (IllegalArgumentException invalid) { add(errors,"WIR_AMQP_CONFIGURATION_INVALID",p+".amqpConfiguration",invalid.getMessage()); }
+    if (!e.properties().isEmpty()) add(errors,"WIR_AMQP_GENERIC_PROPERTIES",p+".properties","AMQP endpoint does not accept generic properties");
+    if (!e.secretReferences().isEmpty()) add(errors,"WIR_AMQP_SECRET_MAPPING_UNSUPPORTED",p+".secretReferences","AMQP credentials must be resolved through administrator-owned broker policy");
+   } else if (e.amqpConfiguration()!=null) {
+    add(errors,"WIR_AMQP_CONFIGURATION_COMPONENT",p+".amqpConfiguration","Typed AMQP configuration is valid only for componentId amqp");
+   }
    if (definition.schemaVersion() >= 4) {
     if ("kafka".equals(e.componentId())) {
      if (e.kafkaConfiguration()==null) add(errors,"WIR_KAFKA_CONFIGURATION_REQUIRED",p+".kafkaConfiguration","Kafka endpoint requires typed Kafka configuration");

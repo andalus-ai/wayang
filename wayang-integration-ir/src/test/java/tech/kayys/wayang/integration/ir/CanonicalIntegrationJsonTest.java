@@ -45,7 +45,7 @@ class CanonicalIntegrationJsonTest {
 
     @Test
     void rejectsUnknownSchemaVersions() {
-        IntegrationDefinition unsupported = new IntegrationDefinition(5, "orders", "1.0.0",
+        IntegrationDefinition unsupported = new IntegrationDefinition(6, "orders", "1.0.0",
                 List.of(), List.of());
 
         assertThrows(IllegalArgumentException.class,
@@ -126,7 +126,32 @@ class CanonicalIntegrationJsonTest {
                 List.of(), List.of())).contains("\"schemaVersion\":3"));
     }
 
-    private static IntegrationDefinition definition(Map<String, String> properties) {
+
+    @Test
+    void schemaV5SerializesJmsAndAmqpContracts() {
+        JmsEndpointConfiguration jms = new JmsEndpointConfiguration(
+                "jms-policy", "orders.in", JmsDestinationType.QUEUE,
+                JmsDeliveryMode.PERSISTENT, JmsAcknowledgementMode.CLIENT,
+                null, true, 2, 10_000);
+        AmqpEndpointConfiguration amqp = new AmqpEndpointConfiguration(
+                "amqp-policy", "orders.events", AmqpDeliveryMode.AT_LEAST_ONCE,
+                AmqpSettlementMode.SETTLED, true, 100, 10_000);
+        EndpointDefinition input = new EndpointDefinition("jms-in", "jms", EndpointRole.CONSUMER,
+                Map.of(), Map.of(), null, null, jms, null);
+        EndpointDefinition output = new EndpointDefinition("amqp-out", "amqp", EndpointRole.PRODUCER,
+                Map.of(), Map.of(), null, null, null, amqp);
+        IntegrationDefinition v5 = new IntegrationDefinition(5, "orders", "5.0.0",
+                List.of(input, output), List.of());
+
+        String canonical = CanonicalIntegrationJson.serialize(v5);
+
+        assertTrue(canonical.contains("\\"jmsConfiguration\\":{"));
+        assertTrue(canonical.contains("\\"amqpConfiguration\\":{"));
+        assertTrue(canonical.contains("\\"brokerPolicyId\\":\\"jms-policy\\""));
+        assertTrue(canonical.contains("\\"settlementMode\\":\\"SETTLED\\""));
+        assertEquals(64, CanonicalIntegrationJson.sha256(v5).length);
+    }
+\n    private static IntegrationDefinition definition(Map<String, String> properties) {
         EndpointDefinition input = new EndpointDefinition("input", "http", EndpointRole.CONSUMER,
                 properties, Map.of("apiToken", new SecretReference("vault", "wayang/orders/api-token")));
         EndpointDefinition output = new EndpointDefinition("output", "kafka", EndpointRole.PRODUCER,
