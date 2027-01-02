@@ -771,7 +771,7 @@
                 "type": "string",
                 "minLength": 3,
                 "maxLength": 4096,
-                "pattern": "^\".+\"$"
+                "pattern": "^\"(?:[^\"\\\\\\x00-\\x1F]|\\\\(?:[\"\\\\/bfnrt]|u[0-9A-Fa-f]{4}))+\"$"
               }
             }
           }
