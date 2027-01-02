@@ -56,8 +56,20 @@ public final class DomainHandlerExecutorAdapter implements ComponentExecutor {
         }
         if (outcome instanceof NodeOutcome.Waiting waiting) {
             WaitTicket ticket = waiting.ticket();
-            return new ComponentExecutionResult.Suspended(ticket.token(),
-                    Map.of("nodeId", ticket.nodeId(), "kind", ticket.kind(), "info", ticket.info()));
+            Map<String, Object> details = new java.util.LinkedHashMap<>();
+            details.put("nodeId", ticket.nodeId());
+            details.put("kind", ticket.kind());
+            details.put("info", ticket.info());
+            if (ticket.dueAt() != null) {
+                details.put("dueAt", ticket.dueAt());
+            }
+            if (ticket.messageName() != null) {
+                details.put("messageName", ticket.messageName());
+            }
+            if (ticket.correlationKey() != null) {
+                details.put("correlationKey", ticket.correlationKey());
+            }
+            return new ComponentExecutionResult.Suspended(ticket.token(), details);
         }
         if (outcome instanceof NodeOutcome.Failed failed) {
             return new ComponentExecutionResult.Failed(failed.error(), failed.retryable());
