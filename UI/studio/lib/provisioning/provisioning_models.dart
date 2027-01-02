@@ -81,7 +81,7 @@ class PlannedComponent {
 class ProvisioningPlan {
   ProvisioningPlan({
     required this.profile,
-    required this.components,
+    required List<PlannedComponent> components,
     required this.requiresRemoteEndpoint,
   }) : components = List.unmodifiable(components);
 
