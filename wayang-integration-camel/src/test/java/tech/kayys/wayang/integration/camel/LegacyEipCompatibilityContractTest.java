@@ -57,7 +57,7 @@ class LegacyEipCompatibilityContractTest {
     void legacyPatternIdsFailClosedInCamelUntilAnExplicitMappingIsImplemented() {
         List<String> legacyPatterns = List.of(
                 "map", "parse", "serialize",
-                "splitter", "router", "choice", "guard", "call",
+                "router", "choice", "guard", "call",
                 "aggregate", "resequence", "idempotent", "validate", "contentFilter", "envelope",
                 "claimCheck", "loop", "switch", "loadBalance", "retry",
                 "circuitBreaker", "throttle", "delay", "batch", "correlate", "label",

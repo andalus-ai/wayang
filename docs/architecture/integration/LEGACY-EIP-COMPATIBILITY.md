@@ -16,7 +16,7 @@ The legacy `wayang-eip` executor remains the behavioral oracle and default execu
 
 ## Authoritative legacy catalog
 
-The following identifiers are the exact case-sensitive `type` values dispatched by `EipLoader.step(...)`. The adjacent canonical pattern IDs are the compatibility IDs. Filter and transform now have a deliberately narrow expression-capable Camel slice; remaining IDs are still fail-closed.
+The following identifiers are the exact case-sensitive `type` values dispatched by `EipLoader.step(...)`. The adjacent canonical pattern IDs are the compatibility IDs. Filter and transform have an expression-capable Camel slice, and splitter has a separately bounded Camel IR slice; the remaining IDs are still fail-closed.
 
 | Legacy `type` | Canonical compatibility-test ID | Semantic family | Camel status |
 |---|---|---|---|
@@ -24,7 +24,7 @@ The following identifiers are the exact case-sensitive `type` values dispatched 
 | `transform` | `wayang.transform` | body/header expression mapping | Partial: FEEL body expression; header mapping and differential parity pending |
 | `map` | `wayang.map` | declarative mapper / merge / omit-null | Reject |
 | `parse`, `serialize` | `wayang.parse`, `wayang.serialize` | format conversion | Reject |
-| `splitter` | `wayang.splitter` | fan-out / sequence headers | Reject |
+| `splitter` | `wayang.splitter` | expression-driven fan-out / sequence headers | Camel IR supports bounded BODY/HEADER/TOKENIZE splitting; legacy parity pending |
 | `router`, `choice` | `wayang.router`, `wayang.choice` | conditional routing | Reject |
 | `recipientList` | `wayang.recipient-list` | predicate-driven recipient selection | Camel IR has a static recipient list; legacy parity pending |
 | `multicast` | `wayang.multicast` | nested pipelines / branch failure | Camel IR has terminal-recipient fan-out; legacy parity pending |
@@ -43,7 +43,7 @@ This is the 33-step catalog currently dispatched by the loader. Keep it synchron
 
 ## Executable guardrails
 
-`LegacyEipCompatibilityContractTest` runs a representative legacy filter + map pipeline through the real `EipLoader`, asserts output body and drop/cardinality behavior, and generates rejection IDs for the 28 legacy types whose pattern IDs have no Camel implementation. Existing Integration IR patterns with overlapping names (filter, transform, multicast, recipient-list and routing-slip) are explicitly not treated as proof of legacy parity. The legacy `wayang-integration` dependency remains test-scoped.
+`LegacyEipCompatibilityContractTest` runs a representative legacy filter + map pipeline through the real `EipLoader`, asserts output body and drop/cardinality behavior, and generates rejection IDs for the 27 legacy types whose pattern IDs have no Camel implementation. Existing Integration IR patterns with overlapping names (filter, transform, splitter, multicast, recipient-list and routing-slip) are explicitly not treated as proof of legacy parity. The legacy `wayang-integration` dependency remains test-scoped.
 
 Existing legacy integration tests remain the broader behavior suite. The new Camel expression slice uses the shared `wayang-expression` FEEL evaluator and does not depend on `wayang-integration` at production scope. Current compiler tests prove expression compilation and evaluation; runtime-level differential tests remain required before claiming full legacy parity.
 
@@ -70,4 +70,4 @@ The Camel compiler now accepts a single `expression` property on `wayang.filter`
 - Transform evaluates the same expression and replaces the message body with the result. Camel headers remain attached to the message.
 - Expressions are parsed during route compilation, are limited to 4,096 source characters, and use the shared `wayang-expression` module. Camel Simple, scripts, reflection, and arbitrary Java evaluation are not used.
 - The existing header-equality filter and string-operation transform contracts remain supported unchanged.
-- This is not full legacy parity: legacy transform header expressions and the declarative `map` mapper (merge, remove, omit-null and mapping directives) are not yet implemented. Differential runtime tests for null/missing fields, headers, numeric behavior and failure handling remain a gate.
+- This is not full legacy parity: legacy transform header expressions, the legacy splitter's expression and sequence-header contract, and the declarative `map` mapper (merge, remove, omit-null and mapping directives) are not yet implemented. Differential runtime tests for null/missing fields, headers, numeric behavior and failure handling remain a gate.
