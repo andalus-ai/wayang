@@ -16,10 +16,12 @@ import java.util.TreeMap;
  */
 final class ReleaseArtifactContributionRegistry {
     record Snapshot(Map<String, List<String>> componentArtifacts,
-            Map<String, List<String>> artifactDependencies) {
+            Map<String, List<String>> artifactDependencies,
+            Map<String, List<String>> runtimeProviderArtifacts) {
         Snapshot {
             componentArtifacts = immutable(componentArtifacts);
             artifactDependencies = immutable(artifactDependencies);
+            runtimeProviderArtifacts = immutable(runtimeProviderArtifacts);
         }
 
         private static Map<String, List<String>> immutable(Map<String, List<String>> source) {
@@ -47,6 +49,7 @@ final class ReleaseArtifactContributionRegistry {
 
         Map<String, List<String>> components = new LinkedHashMap<>();
         Map<String, List<String>> artifacts = new LinkedHashMap<>();
+        Map<String, List<String>> runtimeProviders = new LinkedHashMap<>();
         java.util.Set<String> providerIds = new java.util.HashSet<>();
         for (ReleaseArtifactContributionProvider provider : providers) {
             String id = provider.providerId();
@@ -56,8 +59,9 @@ final class ReleaseArtifactContributionRegistry {
             if (!providerIds.add(id)) throw new IllegalStateException("Duplicate release artifact provider: " + id);
             merge(components, provider.componentArtifacts(), "component");
             merge(artifacts, provider.artifactDependencies(), "artifact");
+            merge(runtimeProviders, provider.runtimeProviderArtifacts(), "runtime provider");
         }
-        return new Snapshot(components, artifacts);
+        return new Snapshot(components, artifacts, runtimeProviders);
     }
 
     private static void merge(Map<String, List<String>> target, Map<String, List<String>> additions, String kind) {
@@ -65,7 +69,7 @@ final class ReleaseArtifactContributionRegistry {
         additions.forEach((key, value) -> {
             if (key == null || !key.matches(kind.equals("component")
                     ? "[a-z][a-z0-9-]*(?:[.][a-z0-9][a-z0-9-]*)*"
-                    : "[a-z][a-z0-9-]{0,127}") || value == null) {
+                    : "[a-z][a-z0-9._-]{0,127}") || value == null) {
                 throw new IllegalStateException("Invalid " + kind + " contribution key: " + key);
             }
             List<String> validated = new ArrayList<>();
