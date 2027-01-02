@@ -64,7 +64,7 @@ The Camel adapter supports a deliberately closed message-processing subset on a 
 - The adapter does not expose Camel Simple, scripting, bean invocation, OGNL, reflection, arbitrary method calls, regex replacement, JSONPath, or user-supplied Java code.
 - The expression form is not the complete legacy transform/map contract: legacy header-expression transforms, declarative mapper directives, merge/remove/omit-null behavior and related edge cases remain unsupported.
 
-These are Camel-adapter capabilities only. They do not imply full semantic parity with the legacy `Mapper`, `Formats`, `Patterns.Filter`, or validation pipeline. The conformance suite must compare payload, headers, error behavior and ordering before any migration claim.
+These are Camel-adapter capabilities only. Runtime tests exercise FEEL route dispatch and header preservation, but do not imply full semantic parity with the legacy `Mapper`, `Formats`, `Patterns.Filter`, or validation pipeline. The conformance suite must compare payload, headers, error behavior and ordering before any migration claim.
 
 ## Basic Direct route composition
 

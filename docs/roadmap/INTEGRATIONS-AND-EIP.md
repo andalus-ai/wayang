@@ -637,7 +637,7 @@ Existing wayang-integration and WayangEipExecutor remain untouched and operation
 - [x] Add fail-closed tests enumerating the legacy pattern IDs that Camel does not yet implement; each must be rejected before Camel route installation.
 - [x] Correct the compatibility guard list to the exact 33 case-sensitive `type` identifiers dispatched by `EipLoader`; document canonical rejection IDs and semantic families. This is an executable identifier guard, not schema parity.
 - [ ] Build a machine-readable legacy catalog from `EipLoader` and the Studio catalog, including nested-step schemas, fields, defaults, bounds, state requirements and versioned defaults.
-- [x] Add the first expression-capable Camel slice for `wayang.filter` and body-only `wayang.transform` using the shared bounded `wayang-expression` FEEL evaluator; compiler tests cover compile/evaluation semantics.
+- [x] Add the first expression-capable Camel slice for `wayang.filter` and body-only `wayang.transform` using the shared bounded `wayang-expression` FEEL evaluator; compiler and Camel runtime tests cover FEEL compilation, evaluation, dispatch, header scope and preservation.
 - [ ] Add paired legacy/Camel runtime differential fixtures for filter and transform, including body, headers, null/missing fields, numeric behavior, cardinality and failures.
 - [ ] Implement legacy `map` parity (mapping directives, merge, remove, omit-null, nested paths and header mapping) without introducing a production dependency on the legacy EIP runtime.
 - [ ] Add explicit state/delivery contracts and differential tests for idempotency, claim-check, aggregation/collect, retry/DLQ and connector acknowledgement boundaries.

@@ -45,7 +45,7 @@ This is the 33-step catalog currently dispatched by the loader. Keep it synchron
 
 `LegacyEipCompatibilityContractTest` runs a representative legacy filter + map pipeline through the real `EipLoader`, asserts output body and drop/cardinality behavior, and generates rejection IDs for the 27 legacy types whose pattern IDs have no Camel implementation. Existing Integration IR patterns with overlapping names (filter, transform, splitter, multicast, recipient-list and routing-slip) are explicitly not treated as proof of legacy parity. The legacy `wayang-integration` dependency remains test-scoped.
 
-Existing legacy integration tests remain the broader behavior suite. The new Camel expression slice uses the shared `wayang-expression` FEEL evaluator and does not depend on `wayang-integration` at production scope. Current compiler tests prove expression compilation and evaluation; runtime-level differential tests remain required before claiming full legacy parity.
+Existing legacy integration tests remain the broader behavior suite. The new Camel expression slice uses the shared `wayang-expression` FEEL evaluator and does not depend on `wayang-integration` at production scope. Compiler and Camel runtime tests now exercise expression compilation, evaluation, route dispatch, header scope, filter drops and header preservation. Paired differential tests against the legacy executor remain required before claiming full legacy parity.
 
 ## Required gates before a pattern is marked compatible
 

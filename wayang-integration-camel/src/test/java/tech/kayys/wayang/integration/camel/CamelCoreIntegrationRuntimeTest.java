@@ -88,6 +88,58 @@ class CamelCoreIntegrationRuntimeTest {
     }
 
     @Test
+    void executesFeelFilterAndTransformWithHeaderScopeAndHeaderPreservation() throws Exception {
+        try (CamelCoreIntegrationRuntime runtime =
+                     new CamelCoreIntegrationRuntime(RuntimeConfiguration.empty())) {
+            ErrorPolicy policy = new ErrorPolicy(new RetryPolicy(1, 0, 0, 1.0d, false), null, true);
+            IntegrationDefinition definition = new IntegrationDefinition(1, "feel-orders", "1.0.0",
+                    List.of(
+                            new EndpointDefinition("in", "direct", EndpointRole.CONSUMER, Map.of(), Map.of()),
+                            new EndpointDefinition("out", "direct", EndpointRole.PRODUCER, Map.of(), Map.of())),
+                    List.of(new RouteDefinition("feel-orders-route", "in", "filter",
+                            List.of(
+                                    new RouteNode("filter", "wayang.filter",
+                                            Map.of("expression", "body.amount > 0 and headers.traceId = \"trace-1\""), null),
+                                    new RouteNode("transform", "wayang.transform",
+                                            Map.of("expression", "body.amount * body.quantity"), null),
+                                    new RouteNode("send", "wayang.send", Map.of(), "out")),
+                            List.of(new RouteEdge("filter", "transform", null),
+                                    new RouteEdge("transform", "send", null)), policy)));
+            var receipt = runtime.deploy(artifact(definition)).toCompletableFuture().join();
+            String sourceUri = CamelRouteCompiler.endpointUri(
+                    "tenant-a", "feel-orders", receipt.deploymentId(), "in");
+            String targetUri = CamelRouteCompiler.endpointUri(
+                    "tenant-a", "feel-orders", receipt.deploymentId(), "out");
+            runtime.camelContext().addRoutes(new RouteBuilder() {
+                @Override
+                public void configure() {
+                    from(targetUri).routeId("feel-orders-target-" + receipt.deploymentId())
+                            .to("mock:feel-orders-target");
+                }
+            });
+
+            MockEndpoint target = runtime.camelContext()
+                    .getEndpoint("mock:feel-orders-target", MockEndpoint.class);
+            target.expectedBodiesReceived(new java.math.BigDecimal("36"));
+            target.expectedHeaderReceived("traceId", "trace-1");
+
+            ProducerTemplate producer = runtime.camelContext().createProducerTemplate();
+            try {
+                producer.sendBodyAndHeaders(sourceUri,
+                        Map.of("amount", 12, "quantity", 3),
+                        Map.of("traceId", "trace-1", "opaque", new Object()));
+                producer.sendBodyAndHeader(sourceUri,
+                        Map.of("amount", -1, "quantity", 3), "traceId", "trace-1");
+                producer.sendBodyAndHeader(sourceUri,
+                        Map.of("amount", 12, "quantity", 3), "traceId", "trace-2");
+                target.assertIsSatisfied();
+            } finally {
+                producer.stop();
+            }
+        }
+    }
+
+    @Test
     void deploysDirectRouteAndUndeploysIt() throws Exception {
         try (CamelCoreIntegrationRuntime runtime =
                      new CamelCoreIntegrationRuntime(RuntimeConfiguration.empty())) {
