@@ -1,0 +1,107 @@
+package tech.kayys.wayang.integration.spi.connector;
+
+import org.junit.jupiter.api.Test;
+import tech.kayys.wayang.integration.spi.extension.ExtensionKind;
+import tech.kayys.wayang.integration.spi.extension.IntegrationExtensionDescriptor;
+import tech.kayys.wayang.integration.spi.extension.IntegrationExtensionProvider;
+import tech.kayys.wayang.integration.spi.extension.IntegrationExtensionRegistry;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionStage;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class IntegrationConnectorRegistryTest {
+    private static final ConnectorDescriptor DESCRIPTOR = new ConnectorDescriptor(
+            "acme.echo", "1.0.0", "Echo", "Test connector",
+            Map.of("echo", new ConnectorOperationDescriptor(
+                    "echo", "Echo payload", "{}", "{}", true, false)));
+
+    @Test
+    void createsEngineNeutralConnectorAndEnforcesTenantScope() {
+        var provider = provider();
+        var registry = registry(provider);
+        var connector = registry.create(new ConnectorConfiguration(
+                "acme.echo", "tenant-a", Map.of("mode", "test"), Map.of("token", "secret-ref")));
+        var invocation = new ConnectorInvocation("inv-1", "tenant-a", "echo", "corr-1",
+                null, Instant.now().plusSeconds(10), Map.of(), new byte[]{1, 2, 3});
+
+        assertArrayEquals(new byte[]{1, 2, 3}, connector.invoke(invocation).toCompletableFuture().join().payload());
+        var wrongTenant = new ConnectorInvocation("inv-2", "tenant-b", "echo", "corr-2",
+                null, Instant.now().plusSeconds(10), Map.of(), new byte[0]);
+        assertThrows(SecurityException.class,
+                () -> connector.invoke(wrongTenant).toCompletableFuture().join());
+        connector.close();
+        assertThrows(IllegalStateException.class,
+                () -> connector.invoke(invocation).toCompletableFuture().join());
+    }
+
+    @Test
+    void rejectsUnknownOperationsBeforeCallingProvider() {
+        var connector = registry(provider()).create(new ConnectorConfiguration(
+                "acme.echo", "tenant-a", Map.of(), Map.of()));
+        var invocation = new ConnectorInvocation("inv-1", "tenant-a", "delete-all", "corr-1",
+                null, Instant.now().plusSeconds(10), Map.of(), new byte[0]);
+        assertThrows(IllegalArgumentException.class,
+                () -> connector.invoke(invocation).toCompletableFuture().join());
+    }
+
+    @Test
+    void rejectsDuplicateConnectorIdsAcrossProviders() {
+        var first = provider();
+        var second = provider();
+        var extensions = new IntegrationExtensionRegistry(1, List.of(first, second));
+        assertThrows(IllegalArgumentException.class,
+                () -> new IntegrationConnectorRegistry(extensions, List.of(first, second)));
+    }
+
+    @Test
+    void connectorPayloadsAreDefensivelyCopied() {
+        byte[] payload = {4, 5, 6};
+        var invocation = new ConnectorInvocation("inv-1", "tenant-a", "echo", "corr-1",
+                null, Instant.now().plusSeconds(10), Map.of(), payload);
+        payload[0] = 99;
+        assertArrayEquals(new byte[]{4, 5, 6}, invocation.payload());
+        byte[] returned = invocation.payload();
+        returned[0] = 88;
+        assertArrayEquals(new byte[]{4, 5, 6}, invocation.payload());
+    }
+
+    private static IntegrationConnectorRegistry registry(Provider provider) {
+        return new IntegrationConnectorRegistry(
+                new IntegrationExtensionRegistry(1, List.of(provider)), List.of(provider));
+    }
+
+    private static Provider provider() { return new Provider(); }
+
+    private static final class Provider implements IntegrationConnectorProvider {
+        private final IntegrationExtensionDescriptor extension = new IntegrationExtensionDescriptor(
+                "acme.echo.provider", "1.0.0", 1, 1, 2,
+                Set.of(ExtensionKind.CONNECTOR), Set.of(), List.of());
+
+        @Override public IntegrationExtensionDescriptor descriptor() { return extension; }
+        @Override public java.util.Collection<ConnectorDescriptor> connectors() { return List.of(DESCRIPTOR); }
+
+        @Override
+        public IntegrationConnector create(String connectorId, ConnectorConfiguration configuration) {
+            if (!DESCRIPTOR.connectorId().equals(connectorId)) throw new IllegalArgumentException("unknown connector");
+            return new IntegrationConnector() {
+                private final AtomicBoolean closed = new AtomicBoolean();
+                @Override public ConnectorDescriptor descriptor() { return DESCRIPTOR; }
+                @Override public CompletionStage<ConnectorResult> invoke(ConnectorInvocation invocation) {
+                    return CompletableFuture.completedFuture(new ConnectorResult(
+                            200, Map.of("content-type", "application/octet-stream"), invocation.payload()));
+                }
+                @Override public void close() { closed.set(true); }
+            };
+        }
+    }
+}
