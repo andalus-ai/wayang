@@ -37,9 +37,8 @@ public record DatabaseStatementDefinition(String statementId,
         if (shape.placeholders() != parameters.size()) {
             throw new IllegalArgumentException("SQL positional placeholder count does not match parameter metadata");
         }
-        if (operation == DatabaseEndpointConfiguration.Operation.SELECT && !shape.firstKeyword().equals("SELECT")
-                && !shape.firstKeyword().equals("WITH")) {
-            throw new IllegalArgumentException("SELECT statements must begin with SELECT or WITH");
+        if (operation == DatabaseEndpointConfiguration.Operation.SELECT && !shape.firstKeyword().equals("SELECT")) {
+            throw new IllegalArgumentException("SELECT statements must begin with SELECT; data-modifying CTEs are not accepted");
         }
         if (operation == DatabaseEndpointConfiguration.Operation.EXECUTE
                 && !Set.of("INSERT", "UPDATE", "DELETE", "MERGE").contains(shape.firstKeyword())) {
@@ -99,6 +98,20 @@ public record DatabaseStatementDefinition(String statementId,
             if (c == '\'') { single = true; continue; }
             if (c == '"') { quoted = true; continue; }
             if (c == ';') { multiple = true; continue; }
+            if (c == '
+            if (!keywordStarted && Character.isLetter(c)) {
+                first.append(Character.toUpperCase(c));
+            } else if (!keywordStarted && first.length() > 0 && !Character.isLetter(c)) {
+                keywordStarted = true;
+            }
+        }
+        if (single || quoted || blockComment) throw new IllegalArgumentException("SQL contains an unterminated quote or comment");
+        if (multiple) throw new IllegalArgumentException("SQL statement separators are not permitted");
+        if (first.length() == 0) throw new IllegalArgumentException("SQL statement has no leading keyword");
+        return new SqlShape(first.toString(), placeholders, false);
+    }
+}
+ || c == '`') throw new IllegalArgumentException("Dollar-quoted SQL and backtick identifiers are not supported by the statement catalog");
             if (c == '?') { placeholders++; continue; }
             if (!keywordStarted && Character.isLetter(c)) {
                 first.append(Character.toUpperCase(c));
