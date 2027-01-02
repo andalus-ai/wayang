@@ -1782,3 +1782,16 @@ Status: probe harness added; first CI attempt was blocked by a missing reactor a
 - Tests cover exact-instance state mapping, exact-instance NOT_FOUND, cross-instance rejection, unsupported/failed/unknown observations, tenant isolation, provider mismatch, and a concurrent-writer race.
 - No REST status/undeploy/list endpoints, auto-redeploy, runtime reattachment, cross-replica coordination, or exactly-once guarantees are added.
 - Next gate: run API-core and JDBC module tests plus PostgreSQL-backed integration tests in CI; then review provider ownership and runtime selection wiring before exposing any tenant-scoped management endpoint.
+
+
+## Camel production deployment and recovery (2027-01-02)
+
+- [x] Add bounded graceful-shutdown timeout configuration to the Camel Core runtime (default 45 seconds; allowed range 1–300 seconds).
+- [x] Document container termination grace-period alignment and the current process-local deployment-state boundary.
+- [ ] Add a durable tenant-scoped deployment repository and startup reconciliation; persist canonical IR/digest and desired state, not CamelContext internals.
+- [ ] Add replica fencing/lease ownership and optimistic lifecycle revisions before enabling multiple runtime replicas.
+- [ ] Add authenticated route health/readiness integration in the hosting service.
+- [ ] Add crash/restart, in-flight SIGTERM, forced-shutdown and broker acknowledgement/replay conformance tests.
+- [ ] Add recovery/route/inflight/failure metrics and operational alerts.
+
+**Status boundary:** graceful shutdown is implemented in the adapter; durable deployment recovery, message durability, HA and automatic replay are not. See [Camel Core production deployment and recovery](architecture/integration/CAMEL-PRODUCTION-DEPLOYMENT-RECOVERY.md).

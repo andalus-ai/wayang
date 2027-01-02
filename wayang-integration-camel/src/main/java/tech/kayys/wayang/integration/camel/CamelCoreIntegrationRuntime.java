@@ -35,7 +35,10 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class CamelCoreIntegrationRuntime implements IntegrationRuntime {
     private static final String ENGINE_ID = "apache-camel-core";
-    private static final Set<String> ALLOWED_CONFIGURATION = Set.of("runtime.id");
+    private static final Set<String> ALLOWED_CONFIGURATION = Set.of("runtime.id", "runtime.shutdown-timeout-seconds");
+    private static final long DEFAULT_SHUTDOWN_TIMEOUT_SECONDS = 45;
+    private static final long MIN_SHUTDOWN_TIMEOUT_SECONDS = 1;
+    private static final long MAX_SHUTDOWN_TIMEOUT_SECONDS = 300;
 
     private final CamelContext camelContext;
     private final CamelRouteCompiler compiler;
@@ -54,7 +57,9 @@ public final class CamelCoreIntegrationRuntime implements IntegrationRuntime {
             throw new IllegalArgumentException("Unsupported Camel runtime configuration key");
         }
         String runtimeId = configuration.properties().getOrDefault("runtime.id", "camel-core-default");
+        long shutdownTimeoutSeconds = parseShutdownTimeout(configuration.properties().get("runtime.shutdown-timeout-seconds"));
         this.camelContext = new DefaultCamelContext();
+        this.camelContext.getShutdownStrategy().setTimeout(shutdownTimeoutSeconds);
         this.compiler = new CamelRouteCompiler();
         JsonFactory jsonFactory = JsonFactory.builder()
                 .enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION)
@@ -183,6 +188,19 @@ public final class CamelCoreIntegrationRuntime implements IntegrationRuntime {
             activeDeployments.put(identity, entry);
             return receipt;
         }
+    }
+
+    private static long parseShutdownTimeout(String configured) {
+        if (configured == null) return DEFAULT_SHUTDOWN_TIMEOUT_SECONDS;
+        final long timeout;
+        try { timeout = Long.parseLong(configured); }
+        catch (NumberFormatException exception) {
+            throw new IllegalArgumentException("runtime.shutdown-timeout-seconds must be an integer", exception);
+        }
+        if (timeout < MIN_SHUTDOWN_TIMEOUT_SECONDS || timeout > MAX_SHUTDOWN_TIMEOUT_SECONDS) {
+            throw new IllegalArgumentException("runtime.shutdown-timeout-seconds must be between 1 and 300");
+        }
+        return timeout;
     }
 
     private static boolean shouldRetry(Exchange exchange, int maxAttempts) {
