@@ -175,6 +175,10 @@ final class CamelRouteCompiler {
             return compileCbrRoute(route, source, endpoints, conditionExpressions, nodes,
                     tenantId, integrationId, deploymentId);
         }
+        if (nodes.values().stream().anyMatch(node -> MULTICAST_PATTERN.equals(node.patternId())
+                || RECIPIENT_LIST_PATTERN.equals(node.patternId()))) {
+            return compileFanOutRoute(route, source, endpoints, nodes, tenantId, integrationId, deploymentId);
+        }
         Map<String, String> outgoing = new HashMap<>();
         Set<String> incoming = new HashSet<>();
         for (RouteEdge edge : route.edges()) {
