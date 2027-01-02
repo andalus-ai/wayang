@@ -1,5 +1,6 @@
 package tech.kayys.wayang.rest;
 
+import java.io.IOException;
 import java.util.Map;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -23,7 +24,7 @@ public final class JacksonAgentToolPayloadCodec implements AgentToolPayloadCodec
         Objects.requireNonNull(json, "json");
         try {
             return Collections.unmodifiableMap(new LinkedHashMap<>(mapper.readValue(json, OBJECT)));
-        } catch (JsonProcessingException failure) {
+        } catch (IOException failure) {
             throw new IllegalArgumentException("Agent tool arguments must be a valid JSON object", failure);
         }
     }
