@@ -10,6 +10,7 @@ import 'package:wy_agent_plugin/mcp/mcp_screen.dart';
 import 'package:wy_release/release/screens/config_screen.dart';
 import 'package:wy_release/release/screens/release_screen.dart';
 import 'package:wy_secret/secrets/secrets_screen.dart';
+import 'package:wy_feedback_plugin/feedback/feedback_screen.dart';
 
 import '../components/component_catalog_screen.dart';
 import '../projects/projects_screen.dart';
@@ -90,7 +91,10 @@ String _navGroup(String key) => switch (key) {
 /// nav entry (Studio, Process Designer, Decision Tables, ...), then the
 /// remaining fixed platform sections. This is the one place plugin
 /// screens and platform screens are merged into a single ordered list.
-List<StudioNavigationItem> buildStudioNavigationItems(StudioPluginCatalog catalog, StudioMode mode) {
+List<StudioNavigationItem> buildStudioNavigationItems(
+  StudioPluginCatalog catalog,
+  StudioMode mode,
+) {
   final items = <StudioNavigationItem>[
     StudioNavigationItem(
       key: platformSectionDashboard.key,
