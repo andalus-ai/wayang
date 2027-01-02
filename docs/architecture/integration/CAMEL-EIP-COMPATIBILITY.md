@@ -70,6 +70,38 @@ A basic integration may be composed from multiple route definitions. A `wayang.s
 
 The schema-v3/v4 `HEADER_EQUALS` contract is deliberately exact and non-coercing. Expression identifiers are bounded to 128 characters and a restricted identifier alphabet; header names are bounded to 128 characters and a restricted header-token alphabet; expected string values are bounded to 4,096 characters. A route may declare at most 32 conditional branches plus its single explicit default. The compiler preserves declared edge order, and Camel choice semantics select the first matching condition; later matching branches are not evaluated as additional fan-out. These limits bound artifact size and per-exchange predicate work. They do not add body-path evaluation, regex, scripting, coercion, or arbitrary Camel expression support.
 
+## Governed file storage execution foundation
+
+**Status: secure file-access primitive and resolver SPI authored; no Camel file route is enabled.**
+
+- `FileStoragePolicyResolver` accepts only tenant ID plus an opaque storage-policy ID. `FileSystemFileStoragePolicyResolver` implements an immutable operator-configured, tenant-scoped policy registry with per-policy read/write permissions and byte/poll ceilings. It opens absolute configured roots by traversing from the filesystem root through `SecureDirectoryStream` handles with `NOFOLLOW_LINKS`; symbolic-link components and providers without secure directory handles fail closed.
+- `ConfinedFileStore` traverses each relative directory segment through an already-open secure directory handle using `NOFOLLOW_LINKS`. It fails closed when secure directory handles are unavailable.
+- Reads require a regular non-symlink file and enforce both endpoint and operator-policy byte ceilings while streaming. Poll listing returns only matching regular files, is capped by the lesser configured poll limit, and fails after a fixed directory-entry scan ceiling. Endpoint permissions and limits cannot exceed the resolved operator policy.
+- Writes use a unique temporary sibling, enforce the byte ceiling while streaming, and publish through the secure directory handle's move operation. Existing targets are not overwritten. This is not a durability/fsync guarantee.
+- A read-after-move/archive policy is deliberately not inferred: `moveAfterRead=true` is rejected until the IR has an explicit archive policy and acknowledgement/recovery contract.
+- This primitive does not itself open a policy root from an arbitrary host path, configure Camel's file component, implement polling/acknowledgement/idempotency, or prove crash durability. The trusted resolver adapter and Camel consumer/producer integration remain separate gates.
+
+## Camel file consumer/producer execution slice
+
+**Status: schema-v5 file endpoints compile and execute when an operator storage resolver is injected; delivery semantics remain explicitly limited.**
+
+- Construct `CamelCoreIntegrationRuntime` with an operator-owned `FileStoragePolicyResolver` to enable the `endpoint:file.consumer` and `endpoint:file.producer` capabilities. Without a resolver, file deployment fails closed. Before route activation, deployment resolves each tenant/policy pair, opens the secure root and traverses the configured relative directory; missing policies, denied operations, excess limits, symlink components and unsupported providers fail deployment.
+- A READ endpoint is compiled as a private Camel timer source (fixed 1-second poll interval). Matching regular files are read through `ConfinedFileStore` and emitted as byte-array message bodies with the `CamelFileName` header. Initial consumer payloads are capped at 16 MiB to bound heap use.
+- A process-local delivery ledger suppresses repeated polling of the same filename within one deployment and is capped at 100,000 entries. It is not durable: a restart may re-deliver files, and partial fan-out may repeat already completed downstream effects. This is at-least-once/best-effort behavior, not exactly-once.
+- A WRITE endpoint is compiled as a private Direct consumer backed by `ConfinedFileStore`. The incoming message must provide a `CamelFileName` header matching the endpoint glob. The payload is streamed into a temporary sibling and published without overwriting an existing target.
+- File consumers with content-based-router nodes and file producers as CBR branch targets are rejected in this slice. `moveAfterRead=true` remains rejected until archive destination, acknowledgement, recovery and idempotency semantics are defined.
+- Poll period is currently fixed at one second. Durable delivery ledger, file change detection, archive/move semantics, restart reconciliation, multi-target transactional fan-out and crash-durability/fsync guarantees remain unimplemented.
+- Database endpoints remain excluded from the Camel component catalog; schema-v5 database contracts are not executable.
+
+## File and database endpoint contract — schema v5
+
+**Status: engine-neutral IR contracts and validation authored; Camel execution is not enabled.** Schema v5 introduces typed file and database endpoint settings without accepting host paths, JDBC URLs, SQL text, credentials, or arbitrary Camel options from integration definitions.
+
+- File endpoints reference an administrator-owned storage policy, a relative directory, a bounded filename pattern, maximum file size, maximum messages per poll, and explicit read/write operation. Absolute paths, parent traversal, path separators in filename patterns, unbounded polling, and invalid move-after-read combinations are rejected.
+- Database endpoints reference an administrator-owned data-source policy and an approved statement ID. SQL text remains in the trusted statement catalog, not in workflow artifacts. Fetch size, row count and query timeout are bounded.
+- File READ and database SELECT are consumer endpoints; file WRITE and database EXECUTE are producer endpoints.
+- Schema v1-v4 serialization remains unchanged. Canonical JSON now supports schema v5, and the v5 JSON Schema is published separately.
+- The Camel compiler still rejects schema v5 and does not advertise file/database capabilities. Runtime execution requires trusted storage-policy resolution, path confinement and symlink-safe file operations; database-policy/data-source resolution, parameter binding, transaction boundaries, timeout/cancellation and pool lifecycle. These are the next implementation gate, not implied by the IR contract.
 ## Routing slip and dynamic router
 
 The initial routing-slip contract is static and deterministic. A single `wayang.routing-slip` node declares an ordered comma-delimited `endpointIds` property. The compiler resolves every ID against the same Integration Definition, requires producer-capable Direct endpoints, rejects duplicate or malformed IDs, and caps the sequence at 32 destinations. Camel executes the generated internal Direct URIs through its native Routing Slip EIP on the same exchange. An empty `endpointIds` value is a valid no-op and does not invoke any destination.

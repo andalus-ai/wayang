@@ -53,6 +53,38 @@ public final class IntegrationDefinitionValidator {
    } else if (e.kafkaConfiguration()!=null) {
     add(errors,"WIR_KAFKA_SCHEMA_VERSION",p+".kafkaConfiguration","Typed Kafka configuration requires Integration IR schema v4");
    }
+   if (definition.schemaVersion() >= 5) {
+    if ("file".equals(e.componentId())) {
+     if (e.fileConfiguration()==null) add(errors,"WIR_FILE_CONFIGURATION_REQUIRED",p+".fileConfiguration","File endpoint requires typed file configuration");
+     if (e.databaseConfiguration()!=null || e.httpConfiguration()!=null || e.kafkaConfiguration()!=null)
+      add(errors,"WIR_FILE_CONFIGURATION_CONFLICT",p,"File endpoint cannot combine protocol configurations");
+     if (!e.properties().isEmpty() || !e.secretReferences().isEmpty())
+      add(errors,"WIR_FILE_GENERIC_OPTIONS",p,"File options and credentials must be runtime-policy-owned");
+     if (e.fileConfiguration()!=null) {
+      boolean roleValid = e.fileConfiguration().operation()==FileEndpointConfiguration.Operation.READ
+          ? e.role()==EndpointRole.CONSUMER : e.role()==EndpointRole.PRODUCER;
+      if (!roleValid) add(errors,"WIR_FILE_ROLE_OPERATION",p+".role","READ requires CONSUMER and WRITE requires PRODUCER");
+     }
+    } else if (e.fileConfiguration()!=null) {
+     add(errors,"WIR_FILE_CONFIGURATION_COMPONENT",p+".fileConfiguration","File configuration is valid only for componentId file");
+    }
+    if ("database".equals(e.componentId())) {
+     if (e.databaseConfiguration()==null) add(errors,"WIR_DATABASE_CONFIGURATION_REQUIRED",p+".databaseConfiguration","Database endpoint requires typed database configuration");
+     if (e.fileConfiguration()!=null || e.httpConfiguration()!=null || e.kafkaConfiguration()!=null)
+      add(errors,"WIR_DATABASE_CONFIGURATION_CONFLICT",p,"Database endpoint cannot combine protocol configurations");
+     if (!e.properties().isEmpty() || !e.secretReferences().isEmpty())
+      add(errors,"WIR_DATABASE_GENERIC_OPTIONS",p,"Database options and credentials must be runtime-policy-owned");
+     if (e.databaseConfiguration()!=null) {
+      boolean roleValid = e.databaseConfiguration().operation()==DatabaseEndpointConfiguration.Operation.SELECT
+          ? e.role()==EndpointRole.CONSUMER : e.role()==EndpointRole.PRODUCER;
+      if (!roleValid) add(errors,"WIR_DATABASE_ROLE_OPERATION",p+".role","SELECT requires CONSUMER and EXECUTE requires PRODUCER");
+     }
+    } else if (e.databaseConfiguration()!=null) {
+     add(errors,"WIR_DATABASE_CONFIGURATION_COMPONENT",p+".databaseConfiguration","Database configuration is valid only for componentId database");
+    }
+   } else if (e.fileConfiguration()!=null || e.databaseConfiguration()!=null) {
+    add(errors,"WIR_FILE_DATABASE_SCHEMA_VERSION",p,"File and database endpoint contracts require Integration IR schema v5");
+   }
    if ("http".equals(e.componentId())) {
     if (definition.schemaVersion() < 2) add(errors,"WIR_HTTP_SCHEMA_VERSION",p,"HTTP endpoint configuration requires Integration IR schema v2");
     if (e.httpConfiguration()==null) add(errors,"WIR_HTTP_CONFIGURATION_REQUIRED",p+".httpConfiguration","HTTP endpoint requires typed HTTP configuration");

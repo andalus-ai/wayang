@@ -1785,6 +1785,30 @@ Status: probe harness added; first CI attempt was blocked by a missing reactor a
 - Next gate: run API-core and JDBC module tests plus PostgreSQL-backed integration tests in CI; then review provider ownership and runtime selection wiring before exposing any tenant-scoped management endpoint.
 
 
+### Camel file and database endpoint contracts — 2027-01-02
+
+**Status: Integration IR schema v5 contract and validation authored; Camel route execution remains disabled and unverified.**
+
+- [x] Add typed file endpoint configuration using a runtime-owned storage-policy ID, relative directory, filename pattern and bounded file/poll limits.
+- [x] Add typed database endpoint configuration using a runtime-owned data-source policy and administrator-approved statement ID; raw SQL and connection details are excluded from workflow definitions.
+- [x] Preserve schema v1-v4 canonical serialization and publish schema v5 separately.
+- [x] Validate endpoint component/configuration pairing, operation/role compatibility, path traversal rejection and resource bounds.
+- [x] Add a tenant-aware storage-policy resolver SPI and an immutable operator-configured filesystem resolver with per-tenant policy IDs, read/write permissions and resource ceilings.
+- [x] Preflight every file endpoint's tenant policy, secure root and relative directory before activating Camel routes.
+- [x] Open absolute storage roots from the filesystem root through SecureDirectoryStream handles with NOFOLLOW_LINKS; fail closed on symbolic-link path components or unsupported providers.
+- [x] Add secure relative traversal, bounded streaming reads/writes, bounded directory scanning, symlink filtering and non-overwriting temporary-file publication.
+- [ ] Prove deployment-specific root provenance and adversarial path/race behavior on supported filesystems and operating systems.
+- [ ] Define archive/move-after-read policy, acknowledgement and recovery semantics; the current primitive explicitly rejects moveAfterRead.
+- [ ] Add trusted database policy/data-source and statement-catalog resolution; implement parameterized SELECT/EXECUTE with transaction, timeout, cancellation, row-limit and connection-pool lifecycle contracts.
+- [x] Add a governed Camel file consumer (timer-backed polling) and producer (Direct-backed write) path using the secure storage policy resolver; keep file capabilities absent unless a resolver is injected.
+- [x] Add Camel compiler and temporary-directory runtime tests for file consumer delivery, process-local duplicate suppression, producer writes and no-overwrite behavior.
+- [ ] Define durable file acknowledgement/idempotency, archive/move-after-read, restart recovery and transactional fan-out semantics before claiming reliable delivery.
+- [ ] Add a streaming consumer body path above the initial 16 MiB memory-backed ceiling and configurable poll cadence.
+- [ ] Add database-backed SQL component execution and contract tests after trusted database policy/statement registry exists.
+- [ ] Add restart, duplicate-delivery, idempotency, partial-file, poison-record and shutdown/recovery tests; define acknowledgement and transaction boundaries.
+- [ ] Run IR, Camel and full reactor Maven/CI verification. No test/build pass is claimed by this roadmap entry.
+
+Existing wayang-integration and WayangEipExecutor remain untouched and operational.
 ### Camel structured JSON mapping — implementation authored; CI verification pending (2027-01-02)
 
 - Added the bounded `wayang.json-transform` compiler/runtime pattern for JSON object `set`, `remove`, and same-parent `rename`.

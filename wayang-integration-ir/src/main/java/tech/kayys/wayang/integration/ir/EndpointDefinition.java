@@ -12,6 +12,8 @@ public record EndpointDefinition(
         Map<String, SecretReference> secretReferences,
         HttpEndpointConfiguration httpConfiguration,
         KafkaEndpointConfiguration kafkaConfiguration,
+        FileEndpointConfiguration fileConfiguration,
+        DatabaseEndpointConfiguration databaseConfiguration) {
         JmsEndpointConfiguration jmsConfiguration,
         AmqpEndpointConfiguration amqpConfiguration) {
 

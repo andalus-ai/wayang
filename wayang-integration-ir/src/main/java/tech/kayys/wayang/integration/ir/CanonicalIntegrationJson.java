@@ -119,6 +119,11 @@ public final class CanonicalIntegrationJson {
         }
         if (schemaVersion >= 5) {
             json.append(',');
+            field(json, "fileConfiguration");
+            appendFileConfiguration(json, endpoint.fileConfiguration());
+            json.append(',');
+            field(json, "databaseConfiguration");
+            appendDatabaseConfiguration(json, endpoint.databaseConfiguration());
             field(json, "jmsConfiguration");
             appendJmsConfiguration(json, endpoint.jmsConfiguration()).append(',');
             field(json, "amqpConfiguration");
@@ -153,6 +158,30 @@ public final class CanonicalIntegrationJson {
         json.append('}');
     }
 
+
+    private static void appendFileConfiguration(StringBuilder json, FileEndpointConfiguration c) {
+        if (c == null) { json.append("null"); return; }
+        json.append('{');
+        field(json, "storagePolicyId"); string(json, c.storagePolicyId()).append(',');
+        field(json, "relativeDirectory"); string(json, c.relativeDirectory()).append(',');
+        field(json, "operation"); string(json, c.operation().name()).append(',');
+        field(json, "fileNamePattern"); string(json, c.fileNamePattern()).append(',');
+        field(json, "maxFileBytes").append(c.maxFileBytes()).append(',');
+        field(json, "maxMessagesPerPoll").append(c.maxMessagesPerPoll()).append(',');
+        field(json, "moveAfterRead").append(c.moveAfterRead());
+        json.append('}');
+    }
+
+    private static void appendDatabaseConfiguration(StringBuilder json, DatabaseEndpointConfiguration c) {
+        if (c == null) { json.append("null"); return; }
+        json.append('{');
+        field(json, "dataSourcePolicyId"); string(json, c.dataSourcePolicyId()).append(',');
+        field(json, "statementId"); string(json, c.statementId()).append(',');
+        field(json, "operation"); string(json, c.operation().name()).append(',');
+        field(json, "fetchSize").append(c.fetchSize()).append(',');
+        field(json, "maxRows").append(c.maxRows()).append(',');
+        field(json, "queryTimeoutSeconds").append(c.queryTimeoutSeconds());
+        json.append('}');
     private static StringBuilder appendJmsConfiguration(StringBuilder json, JmsEndpointConfiguration configuration) {
         if (configuration == null) return json.append("null");
         json.append('{');

@@ -10,6 +10,7 @@ import tech.kayys.wayang.integration.ir.ConditionExpressionKind;
 import tech.kayys.wayang.integration.ir.EndpointDefinition;
 import tech.kayys.wayang.integration.ir.EndpointRole;
 import tech.kayys.wayang.integration.ir.ErrorPolicy;
+import tech.kayys.wayang.integration.ir.FileEndpointConfiguration;
 import tech.kayys.wayang.integration.ir.IntegrationDefinition;
 import tech.kayys.wayang.integration.ir.IntegrationDefinitionValidator;
 import tech.kayys.wayang.integration.ir.RetryPolicy;
@@ -30,7 +31,7 @@ import java.util.Objects;
 import java.util.Set;
 
 /**
- * Compiles the intentionally small, reviewed direct-endpoint Integration IR subset supported by this adapter.
+ * Compiles the reviewed direct and policy-governed file endpoint Integration IR subset.
  * It never accepts Camel endpoint URIs or Camel DSL from an Integration Definition.
  */
 final class CamelRouteCompiler {
@@ -51,6 +52,7 @@ final class CamelRouteCompiler {
             .enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION).build())
             .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
     static final int MAX_RETRY_ATTEMPTS = 10;
+    static final long MAX_IN_MEMORY_FILE_BYTES = 16L * 1024 * 1024;
 
     private final IntegrationDefinitionValidator validator;
 
@@ -58,7 +60,7 @@ final class CamelRouteCompiler {
         ComponentCatalog catalog = new ComponentCatalog() {
             @Override
             public boolean supportsEndpoint(String componentId) {
-                return DIRECT_COMPONENT.equals(componentId);
+                return DIRECT_COMPONENT.equals(componentId) || "file".equals(componentId);
             }
 
             @Override
@@ -74,7 +76,7 @@ final class CamelRouteCompiler {
 
     List<CompiledRoute> compile(IntegrationDefinition definition, String tenantId, String deploymentId) {
         Objects.requireNonNull(definition, "definition");
-        if (definition.schemaVersion() < 1 || definition.schemaVersion() > 4) {
+        if (definition.schemaVersion() < 1 || definition.schemaVersion() > 5) {
             throw new IllegalArgumentException("Unsupported Integration IR schema version: " + definition.schemaVersion());
         }
 
@@ -91,7 +93,7 @@ final class CamelRouteCompiler {
         for (EndpointDefinition endpoint : definition.endpoints()) {
             endpoints.put(endpoint.endpointId(), endpoint);
             if (!endpoint.properties().isEmpty() || !endpoint.secretReferences().isEmpty()) {
-                throw new IllegalArgumentException("The initial direct endpoint adapter accepts no endpoint options or secrets");
+                throw new IllegalArgumentException("The initial Camel endpoint adapter accepts no generic endpoint options or secrets");
             }
         }
 
@@ -121,7 +123,7 @@ final class CamelRouteCompiler {
             String sourceEndpointId = route.sourceEndpointId();
             if (!claimedSourceEndpoints.add(sourceEndpointId)) {
                 throw new IllegalArgumentException(
-                        "Multiple routes cannot consume the same direct endpoint in this adapter slice: "
+                        "Multiple routes cannot consume the same source endpoint in this adapter slice: "
                                 + sourceEndpointId);
             }
 
@@ -241,6 +243,7 @@ final class CamelRouteCompiler {
         }
 
         List<String> targetUris = new ArrayList<>();
+        List<CompiledFileTarget> fileTargets = new ArrayList<>();
         List<CompiledAction> actions = new ArrayList<>();
         Map<String, ConditionExpression> expressions = new HashMap<>();
         conditionExpressions.forEach(expression -> expressions.put(expression.expressionId(), expression));
@@ -444,7 +447,16 @@ final class CamelRouteCompiler {
                     && target.role() != EndpointRole.BIDIRECTIONAL)) {
                 throw new IllegalArgumentException("Fan-out target must be producer-capable");
             }
-            targetUris.add(endpointUri(tenantId, integrationId, deploymentId, target.endpointId()));
+            String targetUri = endpointUri(tenantId, integrationId, deploymentId, target.endpointId());
+            targetUris.add(targetUri);
+            if ("file".equals(target.componentId())) {
+                if (target.fileConfiguration() == null
+                        || target.fileConfiguration().operation() != FileEndpointConfiguration.Operation.WRITE) {
+                    throw new IllegalArgumentException("File producer requires a WRITE file configuration");
+                }
+                fileTargets.add(new CompiledFileTarget(targetUri, fileTargetRouteId(
+                        tenantId, integrationId, deploymentId, target.endpointId()), target.fileConfiguration()));
+            }
         }
         int minimum = multicast ? 2 : 1;
         if (targetUris.size() < minimum || targetUris.size() > MAX_FAN_OUT_TARGETS
@@ -455,6 +467,10 @@ final class CamelRouteCompiler {
         }
         validateErrorPolicy(route.errorPolicy());
         String routeId = compiledRouteId(tenantId, integrationId, deploymentId, route);
+        FileEndpointConfiguration fileSource = fileSourceConfiguration(source);
+        String sourceUri = sourceUri(tenantId, integrationId, deploymentId, source);
+        return new CompiledRoute(routeId, sourceUri, targetUris, null, route.errorPolicy().retryPolicy(),
+                fileSource, fileTargets);
         String sourceUri = endpointUri(tenantId, integrationId, deploymentId, source.endpointId());
         CompiledFanOut compiled = new CompiledFanOut(multicast, parallel, stopOnException, timeout, targetUris);
         return new CompiledRoute(routeId, sourceUri, List.of(), null, compiled, route.errorPolicy().retryPolicy());
@@ -490,6 +506,9 @@ final class CamelRouteCompiler {
                     && target.role() != EndpointRole.BIDIRECTIONAL)) {
                 throw new IllegalArgumentException("CBR wayang.send target must be producer-capable");
             }
+            if ("file".equals(target.componentId())) {
+                throw new IllegalArgumentException("File producer endpoints are not supported as content-router branch targets yet");
+            }
             String targetUri = endpointUri(tenantId, integrationId, deploymentId, target.endpointId());
             if (edge.defaultBranch()) {
                 if (defaultTargetUri != null) {
@@ -510,8 +529,14 @@ final class CamelRouteCompiler {
 
         validateErrorPolicy(route.errorPolicy());
         String compiledRouteId = compiledRouteId(tenantId, integrationId, deploymentId, route);
-        String sourceUri = endpointUri(tenantId, integrationId, deploymentId, source.endpointId());
+        FileEndpointConfiguration fileSource = fileSourceConfiguration(source);
+        if (fileSource != null) {
+            throw new IllegalArgumentException("File consumers with content-based routing are not enabled in this adapter slice");
+        }
+        String sourceUri = sourceUri(tenantId, integrationId, deploymentId, source);
         return new CompiledRoute(compiledRouteId, sourceUri, List.of(),
+                new CompiledChoice(branches, defaultTargetUri), route.errorPolicy().retryPolicy(),
+                fileSource, List.of());
                 new CompiledChoice(branches, defaultTargetUri), route.errorPolicy().retryPolicy(), List.of());
     }
 
@@ -647,6 +672,38 @@ final class CamelRouteCompiler {
         }
     }
 
+
+    private static FileEndpointConfiguration fileSourceConfiguration(EndpointDefinition source) {
+        if (!"file".equals(source.componentId())) {
+            return null;
+        }
+        if (source.fileConfiguration() == null
+                || source.fileConfiguration().operation() != FileEndpointConfiguration.Operation.READ) {
+            throw new IllegalArgumentException("File consumer requires a READ file configuration");
+        }
+        if (source.fileConfiguration().maxFileBytes() > MAX_IN_MEMORY_FILE_BYTES) {
+            throw new IllegalArgumentException("Initial Camel file consumer limits each file to 16 MiB because message bodies are memory-backed");
+        }
+        return source.fileConfiguration();
+    }
+
+    private static String sourceUri(String tenantId, String integrationId, String deploymentId,
+                                    EndpointDefinition source) {
+        if (!"file".equals(source.componentId())) {
+            return endpointUri(tenantId, integrationId, deploymentId, source.endpointId());
+        }
+        String identity = tenantId + "\\u0000" + integrationId + "\\u0000"
+                + deploymentId + "\\u0000" + source.endpointId();
+        return "timer:wayang-file-" + digest(identity).substring(0, 32) + "?delay=0&period=1000";
+    }
+
+    private static String fileTargetRouteId(String tenantId, String integrationId,
+                                            String deploymentId, String endpointId) {
+        String identity = tenantId + "\\u0000" + integrationId + "\\u0000"
+                + deploymentId + "\\u0000file-target\\u0000" + endpointId;
+        return "wayang-file-target-" + digest(identity).substring(0, 24);
+    }
+
     private static String compiledRouteId(String tenantId, String integrationId, String deploymentId,
                                           RouteDefinition route) {
         String identity = tenantId + "\u0000" + integrationId + "\u0000"
@@ -669,6 +726,8 @@ final class CamelRouteCompiler {
     }
 
     record CompiledRoute(String routeId, String sourceUri, List<String> targetUris,
+                         CompiledChoice choice, RetryPolicy retryPolicy,
+                         FileEndpointConfiguration fileSource, List<CompiledFileTarget> fileTargets) {
                          CompiledChoice choice, CompiledFanOut fanOut, RetryPolicy retryPolicy) {
     record CompiledRoute(String routeId, String sourceUri, List<String> targetUris, String routingSlip,
                          CompiledChoice choice, RetryPolicy retryPolicy, CompiledDynamicRouter dynamicRouter,
@@ -678,6 +737,16 @@ final class CamelRouteCompiler {
             Objects.requireNonNull(sourceUri, "sourceUri");
             targetUris = List.copyOf(targetUris);
             Objects.requireNonNull(retryPolicy, "retryPolicy");
+            fileTargets = List.copyOf(fileTargets);
+        }
+
+        CompiledRoute(String routeId, String sourceUri, List<String> targetUris,
+                      CompiledChoice choice, RetryPolicy retryPolicy) {
+            this(routeId, sourceUri, targetUris, choice, retryPolicy, null, List.of());
+        }
+
+        CompiledRoute(String routeId, String sourceUri, List<String> targetUris, CompiledChoice choice) {
+            this(routeId, sourceUri, targetUris, choice, new RetryPolicy(1, 0, 0, 1.0d, false), null, List.of());
             actions = List.copyOf(actions);
         }
         CompiledRoute(String routeId, String sourceUri, List<String> targetUris, CompiledChoice choice,
@@ -704,6 +773,17 @@ final class CamelRouteCompiler {
             this(routeId, sourceUri, targetUris, null, choice, new RetryPolicy(1, 0, 0, 1.0d, false), null, List.of());
         }
         CompiledRoute(String routeId, String sourceUri, List<String> targetUris) {
+            this(routeId, sourceUri, targetUris, null, new RetryPolicy(1, 0, 0, 1.0d, false), null, List.of());
+        }
+    }
+
+
+    record CompiledFileTarget(String targetUri, String routeId,
+                              FileEndpointConfiguration configuration) {
+        CompiledFileTarget {
+            Objects.requireNonNull(targetUri, "targetUri");
+            Objects.requireNonNull(routeId, "routeId");
+            Objects.requireNonNull(configuration, "configuration");
             this(routeId, sourceUri, targetUris, null, null, new RetryPolicy(1, 0, 0, 1.0d, false));
         }
     }
