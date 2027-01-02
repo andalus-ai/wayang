@@ -238,10 +238,10 @@ public final class CamelCoreIntegrationRuntime implements IntegrationRuntime {
             case "rename" -> {
                 com.fasterxml.jackson.databind.JsonNode source = parent.get(leaf);
                 if (source == null) throw new IllegalArgumentException("JSON rename source property does not exist");
-                if (parent.has(action.replacement())) {
+                String destination = action.replacement().substring(action.replacement().lastIndexOf('.') + 1);\n                if (parent.has(destination)) {
                     throw new IllegalArgumentException("JSON rename destination property already exists");
                 }
-                parent.set(action.replacement(), source.deepCopy());
+                parent.set(destination, source.deepCopy());
                 parent.remove(leaf);
             }
             default -> throw new IllegalStateException("Compiler emitted an unknown JSON transform operation");
