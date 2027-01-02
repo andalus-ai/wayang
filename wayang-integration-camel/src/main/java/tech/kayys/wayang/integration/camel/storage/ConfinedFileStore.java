@@ -20,6 +20,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Predicate;
 
 /**
  * File operations rooted in an operator-authorized SecureDirectoryStream.
@@ -40,7 +41,14 @@ public final class ConfinedFileStore {
 
     /** Lists matching regular files, in provider iteration order, up to the configured poll limit. */
     public List<String> list(String tenantId, FileEndpointConfiguration configuration) throws IOException {
+        return list(tenantId, configuration, ignored -> true);
+    }
+
+    /** Lists matching files accepted by the caller's bounded de-duplication predicate. */
+    public List<String> list(String tenantId, FileEndpointConfiguration configuration,
+                             Predicate<String> include) throws IOException {
         requireOperation(configuration, FileEndpointConfiguration.Operation.READ);
+        java.util.Objects.requireNonNull(include, "include");
         if (configuration.moveAfterRead()) {
             throw new IOException("moveAfterRead requires an explicit archive policy and is not enabled yet");
         }
@@ -60,7 +68,8 @@ public final class ConfinedFileStore {
                     continue;
                 }
                 BasicFileAttributes attributes = attributes(directory.current(), name);
-                if (attributes.isRegularFile() && !attributes.isSymbolicLink()) {
+                if (attributes.isRegularFile() && !attributes.isSymbolicLink()
+                        && include.test(name.toString())) {
                     result.add(name.toString());
                     if (result.size() == configuration.maxMessagesPerPoll()) {
                         break;
