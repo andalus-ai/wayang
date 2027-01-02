@@ -24,7 +24,8 @@ Kafka connector direction (staged; not yet implemented in the Camel adapter): th
 - [x] Add the initial immutable Camel logical-capability registry, duplicate ownership checks, runtime injection, and descriptor derivation; declarations remain non-executable until a typed provider exists (tests authored; Maven/CI verification pending).
 - [ ] Add versioned provider metadata, API compatibility ranges, dependency declarations and provider health/lifecycle contracts before treating this as the complete extension registry.
 - [x] Add the executable CamelEndpointAdapterProvider SPI: trusted ServiceLoader/explicit registration, stable provider identity/version, component/role declarations, typed endpoint compilation, component-scheme validation, URI credential/fragment/control-character rejection, and runtime descriptor capability reporting (compiler/security tests authored; CI pending).
-- [ ] Add the EIP-pattern compiler SPI and extract built-in pattern compilers from CamelRouteCompiler; keep the current closed allowlist and policy validation as the default provider.
+- [x] Add the trusted, versioned CamelEipPatternCompiler SPI, immutable duplicate-safe registry, ServiceLoader discovery, custom pattern validation/dispatch, compiler-assigned route identity checks, runtime capability advertisement, and focused tests (CI pending).
+- [ ] Extract each built-in route-shape compiler from CamelRouteCompiler behind the new SPI; preserve the reviewed built-in allowlist and existing policy checks.
 - [x] Add governed Camel routing slip and dynamic router patterns: ordered endpoint-ID routing slip; exchange-scoped dynamic destination resolution; deployment allowlists; bounded 32-hop limits; fail-closed unknown destinations; runtime tests authored (Maven/CI verification pending).
 - [ ] Add a route-plan validation/optimization pipeline and provider-neutral immutable execution plan before expanding the supported EIP graph shapes.
 - [ ] Harden governed file delivery with durable claim/checkpoint/ack state, poison-file policy and crash/restart recovery; current in-memory bounded ledger is not a durable delivery guarantee.
@@ -35,6 +36,15 @@ Kafka connector direction (staged; not yet implemented in the Camel adapter): th
 - [ ] Add authenticated, schema-validated agent invocation through the Andalus adapter; Camel must not own agent/model/tool execution.
 - [ ] Migrate additional connectors and EIP patterns behind parity tests; retain the existing engine until parity is demonstrated.
 - [ ] Add broker-backed recovery, delivery and operational tests.
+
+### Executable Camel EIP pattern compiler SPI — 2027-01-02
+
+- Added the trusted `CamelEipPatternCompiler` contract and immutable `CamelEipPatternCompilerRegistry`, with stable provider IDs/versions, custom logical pattern ownership, duplicate rejection, reserved built-in pattern protection, and ServiceLoader discovery.
+- The Integration IR validator now accepts custom pattern IDs only when an executable compiler is installed. The Camel route compiler dispatches routes containing custom pattern IDs to their owning compiler and rejects routes whose custom pattern IDs are split across providers.
+- Compiler context supplies immutable typed IR, endpoint definitions, tenant/integration/deployment identity, a compiler-assigned route ID/source URI, and a role-aware endpoint resolver. Provider output cannot replace the route identity or source URI.
+- Runtime descriptors advertise installed custom pattern capabilities. Providers remain trusted application-classpath code; this is not a workspace plugin sandbox.
+- Added focused tests for custom compilation, version metadata, duplicate ownership and built-in pattern override rejection. CI verification is pending; no test pass is claimed.
+- Built-in route-shape dispatch is still implemented in the existing compiler. Extracting those implementations into independent built-in providers is a separate follow-up; this milestone does not claim the hardcoding has been fully removed.
 
 ### Executable Camel endpoint provider SPI — 2027-01-02
 
