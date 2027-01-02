@@ -47,7 +47,10 @@ public final class FileSystemFileStoragePolicyResolver implements FileStoragePol
     }
 
     private static SecureDirectoryStream<Path> openSecureRoot(Path configuredRoot) throws IOException {
-        Path absolute = configuredRoot.toAbsolutePath().normalize();
+        if (!configuredRoot.isAbsolute()) {
+            throw new IOException("Configured storage root must be absolute");
+        }
+        Path absolute = configuredRoot.normalize();
         Path filesystemRoot = absolute.getRoot();
         if (filesystemRoot == null) {
             throw new IOException("Configured storage root must resolve to an absolute filesystem path");
@@ -69,8 +72,9 @@ public final class FileSystemFileStoragePolicyResolver implements FileStoragePol
                 }
                 @SuppressWarnings("unchecked")
                 SecureDirectoryStream<Path> typed = (SecureDirectoryStream<Path>) secure;
-                current.close();
+                SecureDirectoryStream<Path> parent = current;
                 current = typed;
+                parent.close();
             }
             return current;
         } catch (IOException | RuntimeException failure) {
