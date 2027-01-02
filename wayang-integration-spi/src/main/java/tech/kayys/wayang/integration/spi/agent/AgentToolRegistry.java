@@ -4,12 +4,12 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.Objects;
 import java.util.ServiceLoader;
-import java.util.Set;
 import java.util.TreeMap;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
@@ -88,13 +88,11 @@ public final class AgentToolRegistry {
             return CompletableFuture.failedFuture(new java.util.concurrent.TimeoutException("Agent tool deadline has expired"));
         }
         try {
-            AgentToolAuthorization authorization = Objects.requireNonNull(
-                    authorizer.authorize(invocation, descriptor),
-                    "Agent tool authorizer returned null authorization");
+            authorizer.authorize(invocation, descriptor);
             if (!invocation.deadline().isAfter(Instant.now())) {
                 return CompletableFuture.failedFuture(new java.util.concurrent.TimeoutException("Agent tool deadline expired during authorization"));
             }
-            return Objects.requireNonNull(provider.invoke(invocation.toolId(), invocation, authorization),
+            return Objects.requireNonNull(provider.invoke(invocation.toolId(), invocation),
                     "Agent tool provider returned a null CompletionStage")
                     .thenApply(result -> Objects.requireNonNull(result, "Agent tool provider returned a null result"));
         } catch (RuntimeException failure) {

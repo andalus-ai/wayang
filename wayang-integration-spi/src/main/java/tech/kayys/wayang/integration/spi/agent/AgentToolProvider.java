@@ -10,6 +10,5 @@ public interface AgentToolProvider {
 
     Collection<AgentToolDescriptor> tools();
 
-    CompletionStage<AgentToolResult> invoke(
-            String toolId, AgentToolInvocation invocation, AgentToolAuthorization authorization);
+    CompletionStage<AgentToolResult> invoke(String toolId, AgentToolInvocation invocation);
 }
