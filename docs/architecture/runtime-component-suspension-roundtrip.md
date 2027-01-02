@@ -14,7 +14,7 @@ The compatibility bridge now serializes those optional fields into reserved susp
 - `messageName`: string
 - `correlationKey`: string
 
-The component dispatch boundary restores those values into the original `WaitTicket`. Invalid types are rejected as a non-retryable component execution failure rather than silently losing scheduling or correlation semantics. Missing optional values remain null, preserving compatibility with existing wait tickets.
+The adapter carries the original ticket's node ID and nests the informational payload under `info`; dispatch verifies that the ticket belongs to the node being executed and restores the original info map rather than exposing the transport envelope as user information. The component dispatch boundary also restores the optional scheduling/correlation fields into the original `WaitTicket`. Invalid types or a mismatched node ID are rejected as a non-retryable component execution failure rather than silently losing scheduling or correlation semantics. Missing optional values remain null, preserving compatibility with existing wait tickets.
 
 ## Verification coverage
 
