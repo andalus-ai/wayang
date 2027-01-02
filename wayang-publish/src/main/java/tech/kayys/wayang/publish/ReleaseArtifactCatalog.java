@@ -167,7 +167,7 @@ final class ReleaseArtifactCatalog {
         TreeSet<String> roots = new TreeSet<>();
         roots.add(gamelan ? "wayang-gamelan-worker" : "wayang-embed");
         for (String componentId : componentIds) {
-            List<String> mapped = COMPONENT_ARTIFACTS.get(componentId);
+            List<String> mapped = componentArtifacts(componentId);
             if (mapped == null) throw new IllegalArgumentException("No Maven artifact mapping is registered for component '" + componentId + "'");
             roots.addAll(mapped);
         }
