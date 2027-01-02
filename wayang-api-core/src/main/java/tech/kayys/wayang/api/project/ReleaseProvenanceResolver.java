@@ -139,6 +139,8 @@ public final class ReleaseProvenanceResolver {
         WorkspaceReleaseDependencyResolver.Resolution resolution =
                 new WorkspaceReleaseDependencyResolver(nodeDescriptors, capabilityPacks, engineAdapters, components)
                         .resolve(nodeRequirements, adapterRequirements, runtimeComponents);
+        runtimeComponents.clear();
+        resolution.runtimeComponents().forEach(component -> runtimeComponents.add(component.id()));
 
         List<Map<String, Object>> packEntries = packs.values().stream()
                 .map(pack -> Map.<String, Object>of("id", pack.id(), "version", pack.version())).toList();
