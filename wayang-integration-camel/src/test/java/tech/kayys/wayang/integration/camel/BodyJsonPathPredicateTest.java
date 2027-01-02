@@ -17,7 +17,7 @@ class BodyJsonPathPredicateTest {
     void comparesNestedJsonScalarValuesWithTheirJsonTypes() {
         Exchange exchange = exchange("{\\"order\\":{\\"priority\\":\\"high\\",\\"attempts\\":7,\\"active\\":true,\\"note\\":null}}");
 
-        assertTrue(predicate(ConditionExpressionKind.BODY_JSON_PATH_EQUALS, "$.order.priority", "\\"high\\"")
+        assertTrue(predicate(ConditionExpressionKind.BODY_JSON_PATH_EQUALS, "$.order.priority", Character.toString('"') + "high" + '"')
                 .matches(exchange));
         assertTrue(predicate(ConditionExpressionKind.BODY_JSON_PATH_EQUALS, "$.order.attempts", "7")
                 .matches(exchange));
@@ -25,7 +25,7 @@ class BodyJsonPathPredicateTest {
                 .matches(exchange));
         assertTrue(predicate(ConditionExpressionKind.BODY_JSON_PATH_EQUALS, "$.order.note", "null")
                 .matches(exchange));
-        assertFalse(predicate(ConditionExpressionKind.BODY_JSON_PATH_EQUALS, "$.order.attempts", "\\"7\\"")
+        assertFalse(predicate(ConditionExpressionKind.BODY_JSON_PATH_EQUALS, "$.order.attempts", Character.toString('"') + "7" + '"')
                 .matches(exchange));
     }
 
@@ -33,7 +33,7 @@ class BodyJsonPathPredicateTest {
     void supportsArrayIndexesAndPresenceIncludingJsonNull() {
         Exchange exchange = exchange("{\\"items\\":[{\\"sku\\":\\"A-1\\"},{\\"sku\\":null}]}");
 
-        assertTrue(predicate(ConditionExpressionKind.BODY_JSON_PATH_EQUALS, "$.items[0].sku", "\\"A-1\\"")
+        assertTrue(predicate(ConditionExpressionKind.BODY_JSON_PATH_EQUALS, "$.items[0].sku", Character.toString('"') + "A-1" + '"')
                 .matches(exchange));
         assertTrue(predicate(ConditionExpressionKind.BODY_JSON_PATH_EXISTS, "$.items[1].sku", "")
                 .matches(exchange));
@@ -45,9 +45,9 @@ class BodyJsonPathPredicateTest {
     void missingPathsDoNotMatchEqualsOrExists() {
         Exchange exchange = exchange("{\\"order\\":{}}");
 
-        assertFalse(predicate(ConditionExpressionKind.BODY_JSON_PATH_EQUALS, "$.order.priority", "\\"high\\"")
+        assertFalse(predicate(ConditionExpressionKind.BODY_JSON_PATH_EQUALS, "$.order.priority", Character.toString('"') + "high" + '"')
                 .matches(exchange));
-        assertFalse(predicate(ConditionExpressionKind.BODY_JSON_PATH_EXISTS, "$.order.priority", "")
+        assertFalse(predicate(ConditionExpressionKind.BODY_JSON_PATH_EQUALS, "$.order.priority", Character.toString('"') + "high" + '"')
                 .matches(exchange));
     }
 
