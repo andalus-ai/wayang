@@ -98,6 +98,9 @@ public final class FileSystemFileStoragePolicyResolver implements FileStoragePol
                 throw new IllegalArgumentException("policyId has an invalid format");
             }
             Objects.requireNonNull(root, "root");
+            if (!root.isAbsolute()) {
+                throw new IllegalArgumentException("Storage policy root must be an absolute path");
+            }
             if (maxFileBytes < 1 || maxFileBytes > 1_073_741_824L) {
                 throw new IllegalArgumentException("maxFileBytes must be between 1 and 1073741824");
             }
