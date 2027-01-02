@@ -36,3 +36,18 @@ The modularization is documentation-only: it does not change implementation scop
 ## Extraction integrity
 
 The six concern documents partition the prior roadmap sections. No implementation source files, modules, or existing documentation were deleted or moved as part of this documentation reorganization. The original detailed sections are retained in their new concern files.
+
+
+## Agent Builder engine-neutral runtime interoperability — 2027-01-02
+
+**Status: SPI and REST connector provider bridge merged; real model-loop dispatch integration remains open.**
+
+- [x] Merge the engine-neutral agent-tool provider/registry contracts and REST connector-backed provider bridge (PR #1816).
+- [x] Document the non-Camel interoperability requirement in root and focused Agent Builder contributor instructions.
+- [x] Clarify that the existing `LlmAgentInvoker` compatibility path and the newer SPI provider are not yet a single end-to-end production execution path.
+- [ ] Add a single dispatch adapter at the existing `AgentInvoker` tool-call boundary; do not add a second LLM loop or duplicate authorization.
+- [ ] Construct SPI invocation context only from trusted run registry data; model arguments remain payload-only.
+- [ ] Preserve the existing legacy connector path until native and SPI-backed tool parity is proven.
+- [ ] Add end-to-end model-loop tests for non-Camel connector providers, native tools, approval replay, tenant/project isolation, deadlines, cancellation, cleanup and output redaction/bounds.
+- [ ] Expose the same version-pinned tool catalog to Studio and enforce exact operation/connection locks during publication.
+- [ ] Verify release dependency closure includes only selected connector provider and runtime artifacts, without pulling Camel unless the selected provider requires it.
