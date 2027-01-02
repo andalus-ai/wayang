@@ -11,6 +11,15 @@ class SplitOptionsTest {
                 true, false, 100).delimiter());
     }
 
+    @Test void rejectsExpressionFieldsThatDoNotBelongToTheSelectedKind() {
+        assertThrows(IllegalArgumentException.class, () -> new SplitOptions(
+                SplitOptions.ExpressionKind.BODY, "items", null, false, false, 10));
+        assertThrows(IllegalArgumentException.class, () -> new SplitOptions(
+                SplitOptions.ExpressionKind.HEADER, "items", ",", false, false, 10));
+        assertThrows(IllegalArgumentException.class, () -> new SplitOptions(
+                SplitOptions.ExpressionKind.TOKENIZE, "items", ",", false, false, 10));
+    }
+
     @Test void rejectsUnboundedOrMalformedSplitContracts() {
         assertThrows(IllegalArgumentException.class, () -> new SplitOptions(
                 SplitOptions.ExpressionKind.BODY, "${body}", null, false, false, 10));
