@@ -8,6 +8,10 @@
 - Keep existing Wayang EIP execution operational until parity coverage and a migration decision are approved.
 - Do not add Camel Quarkus without verified compatibility with Quarkus 4.0.2.
 - Tests must use Camel Mock endpoints where possible and state what is not covered.
+- Keep runtime-provider discovery in the engine-neutral Integration SPI. Discover only trusted classpath providers or explicitly supplied providers; never load workflow-supplied class names, plugin coordinates, URLs or JAR paths.
+- Keep each compiled route on exactly one dispatch path (file polling, fan-out, dynamic router, routing slip, content-based routing or linear actions). Do not append generic target sends after a selected EIP mode.
+- Advertise capabilities from the actual configured runtime and policy providers. In particular, do not advertise file endpoints without an operator-configured FileStoragePolicyResolver.
+- Treat the in-memory file delivery ledger as process-local de-duplication only; do not claim durable recovery or exactly-once delivery. Durable claim/checkpoint/ack semantics require a separate implementation and tests.
 
 ## Kafka connector extension boundary
 

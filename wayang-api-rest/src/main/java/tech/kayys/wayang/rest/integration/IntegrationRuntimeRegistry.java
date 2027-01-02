@@ -1,8 +1,6 @@
 package tech.kayys.wayang.rest.integration;
 
-import java.util.List;
 import java.util.Map;
-import java.util.ServiceLoader;
 
 import jakarta.annotation.PreDestroy;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -10,7 +8,7 @@ import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 import tech.kayys.wayang.api.ApiException;
 import tech.kayys.wayang.integration.spi.runtime.IntegrationRuntime;
-import tech.kayys.wayang.integration.spi.runtime.IntegrationRuntimeProvider;
+import tech.kayys.wayang.integration.spi.runtime.IntegrationRuntimeProviderRegistry;
 import tech.kayys.wayang.integration.spi.runtime.RuntimeConfiguration;
 
 /**
@@ -27,6 +25,7 @@ public class IntegrationRuntimeRegistry {
     String runtimeId;
 
     private volatile IntegrationRuntime runtime;
+    private volatile IntegrationRuntimeProviderRegistry providers;
 
     public IntegrationRuntime runtime() {
         IntegrationRuntime current = runtime;
@@ -45,27 +44,27 @@ public class IntegrationRuntimeRegistry {
 
     private IntegrationRuntime createRuntime() {
         try {
-            List<IntegrationRuntimeProvider> matches = ServiceLoader.load(IntegrationRuntimeProvider.class)
-                    .stream()
-                    .map(ServiceLoader.Provider::get)
-                    .filter(provider -> providerId.equals(provider.providerId()))
-                    .toList();
-            if (matches.size() != 1) {
-                throw new ApiException(ApiException.Code.UNAVAILABLE,
-                        matches.isEmpty()
-                                ? "Configured integration runtime provider is not installed"
-                                : "More than one integration runtime provider has the configured identifier");
-            }
-            IntegrationRuntime created = matches.get(0).create(new RuntimeConfiguration(Map.of("runtime.id", runtimeId)));
-            if (created == null) {
-                throw new ApiException(ApiException.Code.UNAVAILABLE, "Configured integration runtime provider returned no runtime");
-            }
-            return created;
-        } catch (ApiException failure) {
-            throw failure;
+            return providerRegistry().create(providerId,
+                    new RuntimeConfiguration(Map.of("runtime.id", runtimeId)));
         } catch (RuntimeException | java.util.ServiceConfigurationError failure) {
-            throw new ApiException(ApiException.Code.UNAVAILABLE, "Unable to initialize the integration runtime");
+            throw new ApiException(ApiException.Code.UNAVAILABLE,
+                    "Unable to initialize the configured integration runtime provider");
         }
+    }
+
+    private IntegrationRuntimeProviderRegistry providerRegistry() {
+        IntegrationRuntimeProviderRegistry current = providers;
+        if (current != null) {
+            return current;
+        }
+        synchronized (this) {
+            current = providers;
+            if (current == null) {
+                current = IntegrationRuntimeProviderRegistry.discover();
+                providers = current;
+            }
+        }
+        return current;
     }
 
     @PreDestroy

@@ -47,6 +47,8 @@ public final class CamelCoreIntegrationRuntime implements IntegrationRuntime {
     private static final long DEFAULT_SHUTDOWN_TIMEOUT_SECONDS = 45;
     private static final long MIN_SHUTDOWN_TIMEOUT_SECONDS = 1;
     private static final long MAX_SHUTDOWN_TIMEOUT_SECONDS = 300;
+    private static final int MAX_TRANSFORMED_BODY_LENGTH = 1_048_576;
+    private static final int MAX_TRACKED_FILE_DELIVERIES = 100_000;
 
     private final CamelContext camelContext;
     private final CamelRouteCompiler compiler;
@@ -83,17 +85,26 @@ public final class CamelCoreIntegrationRuntime implements IntegrationRuntime {
                 .enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
                 .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
         String camelVersion = CamelContext.class.getPackage().getImplementationVersion();
-        Set<String> capabilities = new java.util.HashSet<>(Set.of("endpoint:direct", "pattern:wayang.send",
-                "pattern:wayang.content-based-router", "lifecycle:deploy", "lifecycle:undeploy", "lifecycle:inspect"));
+        Set<String> capabilities = new java.util.HashSet<>(Set.of(
+                "endpoint:direct",
+                "pattern:wayang.send",
+                "pattern:wayang.content-based-router",
+                "pattern:wayang.transform",
+                "pattern:wayang.json-transform",
+                "pattern:wayang.filter",
+                "pattern:wayang.multicast",
+                "pattern:wayang.recipient-list",
+                "pattern:wayang.routing-slip",
+                "pattern:wayang.dynamic-router",
+                "lifecycle:deploy",
+                "lifecycle:undeploy",
+                "lifecycle:inspect"));
         if (fileStore != null) {
             capabilities.add("endpoint:file.consumer");
             capabilities.add("endpoint:file.producer");
         }
         this.descriptor = new RuntimeDescriptor(runtimeId, ENGINE_ID,
-                camelVersion == null ? "4.22.3" : camelVersion,
-                Set.of("endpoint:direct", "pattern:wayang.send", "pattern:wayang.content-based-router", "pattern:wayang.transform", "pattern:wayang.filter",
-                        "pattern:wayang.routing-slip", "pattern:wayang.dynamic-router",
-                        "lifecycle:deploy", "lifecycle:undeploy", "lifecycle:inspect"));
+                camelVersion == null ? "4.22.3" : camelVersion, capabilities);
     }
 
     @Override
@@ -201,11 +212,14 @@ public final class CamelCoreIntegrationRuntime implements IntegrationRuntime {
                                 }
                                 camelRoute.errorHandler(errorHandler);
                             }
+
                             if (route.fileSource() != null) {
-                                if (route.choice() != null) {
-                                    throw new IllegalArgumentException("File consumers with content-based routing are not enabled in this adapter slice");
+                                if (route.choice() != null || route.fanOut() != null
+                                        || route.dynamicRouter() != null || route.routingSlip() != null) {
+                                    throw new IllegalArgumentException(
+                                            "File consumers cannot be combined with router/fan-out patterns in this adapter slice");
                                 }
-                                var split = camelRoute.split(new org.apache.camel.Expression() {
+                                camelRoute.split(new org.apache.camel.Expression() {
                                     @Override
                                     public <T> T evaluate(Exchange exchange, Class<T> type) {
                                         try {
@@ -214,7 +228,8 @@ public final class CamelCoreIntegrationRuntime implements IntegrationRuntime {
                                                         String key = route.routeId() + "\\u0000" + fileName;
                                                         if (processedFiles.contains(key)) return false;
                                                         if (processedFiles.size() >= MAX_TRACKED_FILE_DELIVERIES) {
-                                                            throw new IllegalStateException("Per-deployment in-memory file delivery ledger is full");
+                                                            throw new IllegalStateException(
+                                                                    "Per-deployment in-memory file delivery ledger is full");
                                                         }
                                                         return true;
                                                     }));
@@ -222,8 +237,7 @@ public final class CamelCoreIntegrationRuntime implements IntegrationRuntime {
                                             throw new IllegalStateException("Unable to poll governed file endpoint", failure);
                                         }
                                     }
-                                });
-                                split.process(exchange -> {
+                                }).process(exchange -> {
                                     String fileName = exchange.getMessage().getBody(String.class);
                                     ByteArrayOutputStream payload = new ByteArrayOutputStream();
                                     fileStore.read(artifact.tenantId(), route.fileSource(), fileName, payload);
@@ -234,6 +248,9 @@ public final class CamelCoreIntegrationRuntime implements IntegrationRuntime {
                                       String fileName = exchange.getMessage().getHeader("CamelFileName", String.class);
                                       processedFiles.add(route.routeId() + "\\u0000" + fileName);
                                   });
+                                continue;
+                            }
+
                             if (route.fanOut() != null) {
                                 CamelRouteCompiler.CompiledFanOut fanOut = route.fanOut();
                                 if (fanOut.multicast()) {
@@ -250,9 +267,7 @@ public final class CamelCoreIntegrationRuntime implements IntegrationRuntime {
                                     if (fanOut.stopOnException()) recipientList.stopOnException();
                                     if (fanOut.timeoutMillis() > 0) recipientList.timeout(fanOut.timeoutMillis());
                                 }
-                            } else if (route.choice() == null) {
-                                route.targetUris().forEach(camelRoute::to);
-                            if (route.dynamicRouter() != null) {
+                            } else if (route.dynamicRouter() != null) {
                                 CamelRouteCompiler.CompiledDynamicRouter dynamic = route.dynamicRouter();
                                 String hopProperty = "wayang.dynamic-router.hops." + route.routeId();
                                 camelRoute.dynamicRouter(new org.apache.camel.Expression() {
@@ -261,67 +276,66 @@ public final class CamelCoreIntegrationRuntime implements IntegrationRuntime {
                                         Object destination = exchange.getMessage().getHeader(dynamic.destinationHeader());
                                         if (destination == null) return null;
                                         if (!(destination instanceof String endpointId)) {
-                                            throw new IllegalArgumentException("Dynamic router destination header must contain a String endpoint ID");
+                                            throw new IllegalArgumentException(
+                                                    "Dynamic router destination header must contain a String endpoint ID");
                                         }
                                         if (endpointId.isBlank()) return null;
                                         String uri = dynamic.allowedUris().get(endpointId);
-                                        if (uri == null) throw new IllegalArgumentException("Dynamic router destination is not in the deployment allowlist");
+                                        if (uri == null) {
+                                            throw new IllegalArgumentException(
+                                                    "Dynamic router destination is not in the deployment allowlist");
+                                        }
                                         Integer previous = exchange.getProperty(hopProperty, Integer.class);
                                         int hops = previous == null ? 1 : previous + 1;
-                                        if (hops > dynamic.maxHops()) throw new IllegalStateException("Dynamic router exceeded its configured maximum hop count");
+                                        if (hops > dynamic.maxHops()) {
+                                            throw new IllegalStateException(
+                                                    "Dynamic router exceeded its configured maximum hop count");
+                                        }
                                         exchange.setProperty(hopProperty, hops);
                                         exchange.getMessage().removeHeader(dynamic.destinationHeader());
                                         return type.cast(uri);
                                     }
                                 });
-                            } else if (route.routingSlip() != null && !route.routingSlip().isEmpty()) {
-                                camelRoute.routingSlip(new org.apache.camel.Expression() {
-                                    @Override
-                                    public <T> T evaluate(Exchange exchange, Class<T> type) {
-                                        return type.cast(route.routingSlip());
-                                    }
-                                });
-                            }
-                            if (route.choice() == null) {
-                                if (route.actions().isEmpty()) {
-                                    route.targetUris().forEach(camelRoute::to);
-                                } else {
-                                    for (CamelRouteCompiler.CompiledAction action : route.actions()) {
-                                        switch (action.kind()) {
-                                            case "send" -> camelRoute.to(action.targetUri());
-                                            case "json-transform" -> camelRoute.process(exchange -> {
-                                                Object body = exchange.getMessage().getBody();
-                                                if (!(body instanceof String json)) {
-                                                    throw new IllegalArgumentException("wayang.json-transform requires a non-null JSON String body");
-                                                }
-                                                exchange.getMessage().setBody(transformJson(json, action));
-                                            });
-                                            case "filter" -> camelRoute.process(exchange -> {
-                                                if (!new HeaderEqualsPredicate(action.headerName(), action.expectedValue())
-                                                        .matches(exchange)) {
-                                                    exchange.setRouteStop(true);
-                                                }
-                                            });
-                                            case "transform" -> camelRoute.process(exchange -> {
-                                                Object body = exchange.getMessage().getBody();
-                                                if (!(body instanceof String text)) {
-                                                    throw new IllegalArgumentException(
-                                                            "wayang.transform requires a non-null String message body");
-                                                }
-                                                exchange.getMessage().setBody(transformBody(text, action));
-                                            });
-                                            default -> throw new IllegalStateException(
-                                                    "Compiler emitted an unknown action kind");
-                                        }
-                                    }
-                                }
-                            } else {
+                            } else if (route.routingSlip() != null) {
+                                if (!route.routingSlip().isEmpty()) camelRoute.routingSlip(constant(route.routingSlip()));
+                            } else if (route.choice() != null) {
                                 var choice = camelRoute.choice();
                                 for (CamelRouteCompiler.CompiledBranch branch : route.choice().branches()) {
-                                    choice.when(new HeaderEqualsPredicate(branch.kind(), branch.headerName(), branch.expectedValue()))
+                                    choice.when(new HeaderEqualsPredicate(
+                                                    branch.kind(), branch.headerName(), branch.expectedValue()))
                                             .to(branch.targetUri());
                                 }
                                 choice.otherwise().to(route.choice().defaultTargetUri());
+                            } else if (route.actions().isEmpty()) {
+                                route.targetUris().forEach(camelRoute::to);
+                            } else {
+                                for (CamelRouteCompiler.CompiledAction action : route.actions()) {
+                                    switch (action.kind()) {
+                                        case "send" -> camelRoute.to(action.targetUri());
+                                        case "json-transform" -> camelRoute.process(exchange -> {
+                                            Object body = exchange.getMessage().getBody();
+                                            if (!(body instanceof String json)) {
+                                                throw new IllegalArgumentException(
+                                                        "wayang.json-transform requires a non-null JSON String body");
+                                            }
+                                            exchange.getMessage().setBody(transformJson(json, action));
+                                        });
+                                        case "filter" -> camelRoute.process(exchange -> {
+                                            if (!new HeaderEqualsPredicate(action.headerName(), action.expectedValue())
+                                                    .matches(exchange)) exchange.setRouteStop(true);
+                                        });
+                                        case "transform" -> camelRoute.process(exchange -> {
+                                            Object body = exchange.getMessage().getBody();
+                                            if (!(body instanceof String text)) {
+                                                throw new IllegalArgumentException(
+                                                        "wayang.transform requires a non-null String message body");
+                                            }
+                                            exchange.getMessage().setBody(transformBody(text, action));
+                                        });
+                                        default -> throw new IllegalStateException(
+                                                "Compiler emitted an unknown action kind");
+                                    }
+                                }
                             }
                         }
                         for (CamelRouteCompiler.CompiledFileTarget target : fileTargets.values()) {
@@ -422,7 +436,7 @@ public final class CamelCoreIntegrationRuntime implements IntegrationRuntime {
             throw new IllegalArgumentException("runtime.shutdown-timeout-seconds must be between 1 and 300");
         }
         return timeout;
-    private static final int MAX_TRANSFORMED_BODY_LENGTH = 1_048_576;
+    }
 
     private static String transformBody(String body, CamelRouteCompiler.CompiledAction action) {
         if (body.length() > MAX_TRANSFORMED_BODY_LENGTH) {

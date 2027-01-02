@@ -155,14 +155,20 @@ Kafka connector direction (staged; not yet implemented in the Camel adapter): th
 - [x] Add an immutable, administrator-wired Kafka credential-provider registry: workflow references can select only pre-registered provider IDs; unknown providers deny, duplicates fail startup, and provider errors propagate.
 - [x] Add the Wayang API-core adapter from the authenticated `Principal` to `AuthenticatedTenantContext` and a concrete Kafka credential provider backed by the existing tenant-scoped encrypted `SecretService`. The reference key selects a base name with `.username` and `.password` secret entries; missing halves deny.
 - [x] Register the credential resolver as a CDI application-scoped bean in the API server. The trusted producer registers the Wayang secret provider only when `SecretsConfig` exposes the encrypted secret service; otherwise it supplies an empty fail-closed registry. Deployment-time policy/credential orchestration and end-to-end secret lifecycle verification remain open.
-- [ ] Complete and production-harden the initial Camel Core runtime adapter/compiler (narrow direct/send slice authored; Maven/CI verification pending).
-- [x] Add governed Camel routing slip and dynamic router patterns: ordered endpoint-ID routing slip; exchange-scoped dynamic destination resolution; deployment allowlists; bounded 32-hop limits; fail-closed unknown destinations; runtime tests authored (Maven/CI verification pending; no production-readiness claim until CI passes).
+- [ ] Repair and verify the Camel Core runtime/compiler regression (merge-conflict fragments removed; route dispatch is now mutually exclusive; focused Maven/CI verification is pending).
+- [x] Add the engine-neutral IntegrationRuntimeProviderRegistry: trusted ServiceLoader/explicit wiring, stable provider IDs, deterministic ordering, duplicate rejection and runtime-result validation (tests authored; CI pending).
+- [ ] Add versioned provider metadata, API compatibility ranges, dependency declarations and provider health/lifecycle contracts before treating this as the complete extension registry.
+- [ ] Extract endpoint-adapter and EIP-pattern compiler SPIs from CamelRouteCompiler; keep the current closed allowlist and policy validation as the default provider.
+- [x] Add governed Camel routing slip and dynamic router patterns: ordered endpoint-ID routing slip; exchange-scoped dynamic destination resolution; deployment allowlists; bounded 32-hop limits; fail-closed unknown destinations; runtime tests authored (Maven/CI verification pending).
+- [ ] Add a route-plan validation/optimization pipeline and provider-neutral immutable execution plan before expanding the supported EIP graph shapes.
+- [ ] Harden governed file delivery with durable claim/checkpoint/ack state, poison-file policy and crash/restart recovery; current in-memory bounded ledger is not a durable delivery guarantee.
 - [ ] Verify Camel Quarkus compatibility with Quarkus 4.0.2 before adding a Quarkus adapter.
 - [ ] Add the policy-gated Camel Kafka endpoint contract and runtime adapter; retain the existing `wayang-endpoints-kafka` extension and require parity/security tests before enabling it.
+- [ ] Add authenticated, schema-validated agent invocation through the Andalus adapter; Camel must not own agent/model/tool execution.
 - [ ] Migrate additional connectors and EIP patterns behind parity tests; retain the existing engine until parity is demonstrated.
 - [ ] Add broker-backed recovery, delivery and operational tests.
 
-See docs/decisions/ADR-APACHE-CAMEL-INTEGRATION-ENGINE.md and the Integration / ESB architecture.
+See [Camel Runtime Extensibility and Execution Boundaries](architecture/integration/CAMEL-RUNTIME-EXTENSIBILITY.md), docs/decisions/ADR-APACHE-CAMEL-INTEGRATION-ENGINE.md and the Integration / ESB architecture.
 
 ## 5. Extensible component and plugin architecture
 
