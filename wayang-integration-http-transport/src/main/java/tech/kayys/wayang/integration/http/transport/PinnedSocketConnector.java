@@ -98,7 +98,7 @@ public final class PinnedSocketConnector {
                 requireFresh(destination);
                 requireCurrentPolicy(destination, connectMillis);
                 if (!lease.isActive()) {
-                    throw new PolicyAuthorizationException("egress policy changed while the connection was opening");
+                    throw new PolicyAuthorizationException("egress policy changed while the connection was opening", null);
                 }
                 return new PinnedConnection(connected, target, destination.hostname(), lease);
             } catch (IOException | RuntimeException exception) {
