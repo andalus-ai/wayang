@@ -63,10 +63,22 @@ final class ReleaseArtifactContributionRegistry {
     private static void merge(Map<String, List<String>> target, Map<String, List<String>> additions, String kind) {
         if (additions == null) throw new IllegalStateException("Release artifact provider returned null " + kind + " contributions");
         additions.forEach((key, value) -> {
-            if (key == null || key.isBlank() || value == null) {
-                throw new IllegalStateException("Invalid " + kind + " contribution");
+            if (key == null || !key.matches(kind.equals("component")
+                    ? "[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*"
+                    : "[a-z][a-z0-9-]{0,127}") || value == null) {
+                throw new IllegalStateException("Invalid " + kind + " contribution key: " + key);
             }
-            if (target.putIfAbsent(key, List.copyOf(value)) != null) {
+            List<String> validated = new ArrayList<>();
+            for (String item : value) {
+                if (item == null || !item.matches("[a-z][a-z0-9-]{0,127}")) {
+                    throw new IllegalStateException("Invalid " + kind + " contribution value for " + key + ": " + item);
+                }
+                validated.add(item);
+            }
+            if (kind.equals("component") && validated.isEmpty()) {
+                throw new IllegalStateException("Component contribution must map to at least one artifact: " + key);
+            }
+            if (target.putIfAbsent(key, List.copyOf(validated)) != null) {
                 throw new IllegalStateException("Duplicate release " + kind + " contribution: " + key);
             }
         });
