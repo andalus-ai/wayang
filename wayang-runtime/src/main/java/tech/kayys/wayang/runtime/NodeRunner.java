@@ -208,8 +208,21 @@ public final class NodeRunner {
         if (result instanceof ComponentExecutionResult.Suspended suspended) {
             Map<String, Object> details = new java.util.LinkedHashMap<>(suspended.details());
             Object kind = details.remove("kind");
+            Object dueAt = details.remove("dueAt");
+            Object messageName = details.remove("messageName");
+            Object correlationKey = details.remove("correlationKey");
+            if (dueAt != null && !(dueAt instanceof java.time.Instant)) {
+                return new NodeOutcome.Failed("Component suspension dueAt must be an Instant", false);
+            }
+            if (messageName != null && !(messageName instanceof String)) {
+                return new NodeOutcome.Failed("Component suspension messageName must be a string", false);
+            }
+            if (correlationKey != null && !(correlationKey instanceof String)) {
+                return new NodeOutcome.Failed("Component suspension correlationKey must be a string", false);
+            }
             return new NodeOutcome.Waiting(new WaitTicket(suspended.resumeToken(), node.id(),
-                    kind == null ? "component" : String.valueOf(kind), details));
+                    kind == null ? "component" : String.valueOf(kind), details,
+                    (java.time.Instant) dueAt, (String) messageName, (String) correlationKey));
         }
         if (result instanceof ComponentExecutionResult.Rejected rejected) {
             return new NodeOutcome.Failed("Component dispatch rejected [" + rejected.code() + "]: "
