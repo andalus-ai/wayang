@@ -257,6 +257,22 @@ The required next security boundary is FD-backed mount identity: obtain the moun
 
 **Evidence boundary:** these tests exercise the native FFM library and descriptor lifecycle on CI kernels. They do not prove provider process isolation, container escape resistance, privileged-host threat resistance, or production resource enforcement.
 
+### Runtime source dependency inventory — 2027-01-02
+
+**Status: key source-level coupling points inspected; complete automated import scan and Maven verification remain open.**
+
+- [x] Confirm `DomainHandler`, `NodeRunner`, `ReferenceEngine`, `DomainHandlerExecutorAdapter` and `Profile` are coupled to BPMN `PlanNode`/`ExecutionPlan` contracts.
+- [x] Identify co-located domain handlers: `DmnHandler`, `EipHandler`, `AgentHandler`, and `HumanHandler`; record their direct imports and candidate ownership.
+- [x] Identify the existing definition-extractor discovery test's expectation of process, decision, agent, integration-pipeline and skill providers on the composed runtime classpath.
+- [x] Document why runtime profiles filter execution behavior but do not prune Maven dependencies in [Runtime source dependency inventory](architecture/runtime-source-dependency-inventory.md).
+- [ ] Define and review a domain-neutral invocation/result contract before extracting handler implementations.
+- [ ] Add the BPMN compatibility adapter and retain the current public BPMN execution APIs.
+- [ ] Extract DMN, Agent, EIP and Human adapters additively with compatibility facades where required.
+- [ ] Split definition-extractor implementations and verify optional provider discovery on isolated classpaths.
+- [ ] Add source-wide import/architecture tests and actual Maven dependency-tree/package-content fixtures.
+
+**Architectural correction:** the first extraction is a neutral component invocation core plus a BPMN adapter; current `wayang-runtime` cannot become BPMN-independent by merely moving its POM dependencies. No runtime source or dependency was changed in this audit.
+
 ### Runtime capability modularization — 2027-01-02
 
 **Status: dependency boundary audited and architecture decision documented; source-level runtime extraction and Maven verification remain open.**
