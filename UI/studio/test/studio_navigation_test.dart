@@ -45,7 +45,7 @@ class _CustomPlugin extends StudioPlugin {
 
 void main() {
   group('buildStudioNavigationItems', () {
-    test('includes fixed platform sections and unique keys', () {
+    test('includes fixed platform sections in deterministic order', () {
       final items = buildStudioNavigationItems(
         StudioPluginCatalog.fromPlugins(const []),
         StudioMode.all,

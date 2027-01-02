@@ -91,7 +91,10 @@ String _navGroup(String key) => switch (key) {
 /// nav entry (Studio, Process Designer, Decision Tables, ...), then the
 /// remaining fixed platform sections. This is the one place plugin
 /// screens and platform screens are merged into a single ordered list.
-List<StudioNavigationItem> buildStudioNavigationItems(\n  StudioPluginCatalog catalog,\n  StudioMode mode,\n) {
+List<StudioNavigationItem> buildStudioNavigationItems(
+  StudioPluginCatalog catalog,
+  StudioMode mode,
+) {
   final items = <StudioNavigationItem>[
     StudioNavigationItem(
       key: platformSectionDashboard.key,
