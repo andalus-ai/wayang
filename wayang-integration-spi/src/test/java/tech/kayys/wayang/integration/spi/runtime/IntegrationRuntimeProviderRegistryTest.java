@@ -3,7 +3,6 @@ package tech.kayys.wayang.integration.spi.runtime;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 
@@ -63,8 +62,6 @@ class IntegrationRuntimeProviderRegistryTest {
     }
 
     private static final class TestRuntime implements IntegrationRuntime {
-        private boolean closed;
-
         @Override
         public RuntimeDescriptor descriptor() {
             return new RuntimeDescriptor("test-runtime", "test-engine", "1.0.0", java.util.Set.of());
@@ -87,7 +84,6 @@ class IntegrationRuntimeProviderRegistryTest {
 
         @Override
         public void close() {
-            closed = true;
         }
     }
 }
