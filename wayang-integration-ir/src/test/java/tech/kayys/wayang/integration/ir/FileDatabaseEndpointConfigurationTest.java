@@ -11,6 +11,10 @@ class FileDatabaseEndpointConfigurationTest {
                 "storage-main", "../secrets", FileEndpointConfiguration.Operation.READ, "*.csv", 1024, 10, false));
         assertThrows(IllegalArgumentException.class, () -> new FileEndpointConfiguration(
                 "storage-main", "/etc", FileEndpointConfiguration.Operation.READ, "*.csv", 1024, 10, false));
+        assertThrows(IllegalArgumentException.class, () -> new FileEndpointConfiguration(
+                "storage-main", "incoming//nested", FileEndpointConfiguration.Operation.READ, "*.csv", 1024, 10, false));
+        assertThrows(IllegalArgumentException.class, () -> new FileEndpointConfiguration(
+                "storage-main", "incoming/./nested", FileEndpointConfiguration.Operation.READ, "*.csv", 1024, 10, false));
     }
 
     @Test void fileConfigurationBoundsFileAndPollResources() {
