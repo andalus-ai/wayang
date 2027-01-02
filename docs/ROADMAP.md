@@ -1758,3 +1758,16 @@ Status: probe harness added; first CI attempt was blocked by a missing reactor a
 - This increment does not yet invoke the coordinator from `IntegrationDeploymentService` or a REST deployment flow, does not supply a concrete Kafka policy provider, and does not construct Camel routes or broker clients. Kafka remains disabled and must not be advertised.
 
 **Next gate:** wire this coordinator into the authenticated integration deployment path without changing non-Kafka deployments, define trusted administrator-owned policy-provider configuration, and verify authorization-before-side-effects through the API deployment tests and full Maven CI.
+
+
+### Integration deployment observation reconciliation policy — 2027-01-02
+
+**Status: API-core policy and focused regression tests authored; Maven/CI verification pending. No status or undeploy REST endpoints are enabled by this increment.**
+
+- Added `IntegrationDeploymentReconciliationService`: tenant-scoped lookup precedes provider selection/inspection; exact provider, concrete runtime instance, and runtime deployment identity are enforced by the read-only inspector.
+- Exact-instance `NOT_FOUND` transitions `UNKNOWN -> STOPPED`. Exact-instance `PRESENT` maps only `DEPLOYING`, `ACTIVE`, `STOPPING`, and `STOPPED` observations to corresponding durable states.
+- Provider `FAILED` remains `UNKNOWN` because the current provider inspection contract does not include a trustworthy failure reason. Provider `UNKNOWN`, unsupported/unavailable providers, mismatched identities, and legacy null instance IDs also remain unresolved.
+- Every mutation uses the revision captured before provider inspection. Concurrent updates win; stale reconciliation returns a conflict outcome and is never silently retried.
+- Tests cover exact-instance state mapping, exact-instance NOT_FOUND, cross-instance rejection, unsupported/failed/unknown observations, tenant isolation, provider mismatch, and a concurrent-writer race.
+- No REST status/undeploy/list endpoints, auto-redeploy, runtime reattachment, cross-replica coordination, or exactly-once guarantees are added.
+- Next gate: run API-core and JDBC module tests plus PostgreSQL-backed integration tests in CI; then review provider ownership and runtime selection wiring before exposing any tenant-scoped management endpoint.
