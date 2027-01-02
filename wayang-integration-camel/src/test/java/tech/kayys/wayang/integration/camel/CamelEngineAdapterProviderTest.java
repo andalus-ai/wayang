@@ -6,6 +6,8 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
+import tech.kayys.wayang.api.definition.EngineAdapterRegistry;
+
 class CamelEngineAdapterProviderTest {
 
     @Test
@@ -18,5 +20,8 @@ class CamelEngineAdapterProviderTest {
         assertEquals("wayang.integration", descriptor.engineId());
         assertEquals(List.of("wayang.eip.pipeline"), descriptor.requiredRuntimeComponents());
         assertEquals(List.of("apache-camel-core"), descriptor.runtimeProviderIds());
+        assertEquals(List.of("apache-camel-core"),
+                EngineAdapterRegistry.fromProviders(List.of(provider))
+                        .forEngineId("wayang.integration").getFirst().runtimeProviderIds());
     }
 }
