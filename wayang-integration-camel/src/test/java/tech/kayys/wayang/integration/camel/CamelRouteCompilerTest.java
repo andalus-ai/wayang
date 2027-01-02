@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 import tech.kayys.wayang.integration.ir.EndpointDefinition;
 import tech.kayys.wayang.integration.ir.EndpointRole;
 import tech.kayys.wayang.integration.ir.ErrorPolicy;
+import tech.kayys.wayang.integration.ir.FileEndpointConfiguration;
 import tech.kayys.wayang.integration.ir.IntegrationDefinition;
 import tech.kayys.wayang.integration.ir.RetryPolicy;
 import tech.kayys.wayang.integration.ir.RouteDefinition;
@@ -105,6 +106,59 @@ class CamelRouteCompilerTest {
                                 List.of(new RouteNode("send-b", "wayang.send", Map.of(), "endpoint-a")),
                                 List.of(), policy)));
 
+        assertThrows(IllegalArgumentException.class,
+                () -> new CamelRouteCompiler().compile(definition, "tenant", "deployment"));
+    }
+
+
+    @Test
+    void compilesGovernedFileConsumerToInternalTimerSource() {
+        var file = new FileEndpointConfiguration("storage-main", "inbound",
+                FileEndpointConfiguration.Operation.READ, "*.csv", 1024, 10, false);
+        IntegrationDefinition definition = new IntegrationDefinition(5, "file-import", "1",
+                List.of(
+                        new EndpointDefinition("files", "file", EndpointRole.CONSUMER, Map.of(), Map.of(),
+                                null, null, file, null),
+                        new EndpointDefinition("out", "direct", EndpointRole.PRODUCER, Map.of(), Map.of())),
+                List.of(new RouteDefinition("file-import-route", "files", "send",
+                        List.of(new RouteNode("send", "wayang.send", Map.of(), "out")),
+                        List.of(), defaultPolicy())));
+        var compiled = new CamelRouteCompiler().compile(definition, "tenant", "deployment").getFirst();
+        assertEquals(file, compiled.fileSource());
+        assertTrue(compiled.sourceUri().startsWith("timer:wayang-file-"));
+        assertEquals(1000, Long.parseLong(compiled.sourceUri().substring(compiled.sourceUri().indexOf("period=") + 7)));
+    }
+
+    @Test
+    void compilesGovernedFileProducerAsAnInternalDirectConsumer() {
+        var file = new FileEndpointConfiguration("storage-main", "outbound",
+                FileEndpointConfiguration.Operation.WRITE, "*.json", 1024, 10, false);
+        IntegrationDefinition definition = new IntegrationDefinition(5, "file-export", "1",
+                List.of(
+                        new EndpointDefinition("in", "direct", EndpointRole.CONSUMER, Map.of(), Map.of()),
+                        new EndpointDefinition("files", "file", EndpointRole.PRODUCER, Map.of(), Map.of(),
+                                null, null, file, null)),
+                List.of(new RouteDefinition("file-export-route", "in", "send",
+                        List.of(new RouteNode("send", "wayang.send", Map.of(), "files")),
+                        List.of(), defaultPolicy())));
+        var compiled = new CamelRouteCompiler().compile(definition, "tenant", "deployment").getFirst();
+        assertEquals(1, compiled.fileTargets().size());
+        assertEquals(file, compiled.fileTargets().getFirst().configuration());
+        assertTrue(compiled.targetUris().getFirst().startsWith("direct:wayang-"));
+    }
+
+    @Test
+    void rejectsFileConsumerConfigurationsAboveMemoryBackedLimit() {
+        var file = new FileEndpointConfiguration("storage-main", "",
+                FileEndpointConfiguration.Operation.READ, "*.csv", 32L * 1024 * 1024, 10, false);
+        IntegrationDefinition definition = new IntegrationDefinition(5, "large-file-import", "1",
+                List.of(
+                        new EndpointDefinition("files", "file", EndpointRole.CONSUMER, Map.of(), Map.of(),
+                                null, null, file, null),
+                        new EndpointDefinition("out", "direct", EndpointRole.PRODUCER, Map.of(), Map.of())),
+                List.of(new RouteDefinition("large-file-route", "files", "send",
+                        List.of(new RouteNode("send", "wayang.send", Map.of(), "out")),
+                        List.of(), defaultPolicy())));
         assertThrows(IllegalArgumentException.class,
                 () -> new CamelRouteCompiler().compile(definition, "tenant", "deployment"));
     }
