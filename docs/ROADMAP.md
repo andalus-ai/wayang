@@ -71,6 +71,20 @@ The first-run lifecycle and ownership contract is defined in [Studio First-Run a
 - [ ] Implement the first-run wizard and product-oriented post-setup landing page while preserving the existing Studio navigation and screens.
 - [ ] Add Docker Compose and existing-environment profiles, platform end-to-end tests, recovery and secret-redaction verification.
 
+### Release dependency minimization and trusted extension contributions
+
+- [x] Add a trusted build-time SPI for extension-owned component-to-artifact mappings and internal artifact dependency edges; reject duplicate provider identities, duplicate contribution keys and built-in mapping overrides.
+- [ ] Wire Studio-published capability selections and trusted extension versions into the existing component lock and artifact resolver end to end.
+- [ ] Resolve the complete Maven effective dependency graph, including external coordinates, conflict mediation, optional dependencies, exclusions, repository provenance and immutable checksums.
+- [ ] Verify resolved SBOM contents against the actual application distribution and container layers.
+- [ ] Split broad runtime modules along proven capability boundaries and add minimal-design fixtures that assert unrelated modules are absent.
+- [ ] Produce reproducible thin distributions and target-specific container images; evaluate jlink only for module-compatible applications.
+
+The initial SPI is a packaging extension point, not proof of dependency pruning. The existing
+`wayang-embed` -> `wayang-runtime` dependency still pulls BPMN, DMN, EIP and agent modules.
+Do not claim minimal generated applications until the effective dependency graph and packaged
+contents pass the release verification gates in [Release artifact resolution](architecture/release-artifact-resolution.md).
+
 ## 4. Target architecture
 
 ### 4.1 Compose / Design mode
