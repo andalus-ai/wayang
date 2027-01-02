@@ -1,4 +1,4 @@
-# Wayang Roadmap
+# INTEGRATIONS AND EIP
 
 > Extracted from the former `docs/ROADMAP.md` by concern. Original checklist text, dates, status markers, caveats, and verification boundaries are preserved.
 
@@ -20,13 +20,6 @@
 - [ ] Run focused Maven tests and the full reactor/CI. Authored source and tests do not imply a passing build.
 
 Database endpoint definitions continue to carry only `dataSourcePolicyId`, `statementId`, operation and resource bounds. Raw JDBC URLs, credentials, SQL, and arbitrary Camel URIs remain prohibited in workflow artifacts.
-
-
-# INTEGRATIONS AND EIP
-
-> Extracted from the former `docs/ROADMAP.md` by concern. Original checklist text, dates, status markers, caveats, and verification boundaries are preserved.
-
-> Scope: Apache Camel, Integration IR, engine-neutral connector SPI, transport security, EIP compatibility, and integration operations.
 
 
 ## 4A. Apache Camel integration-engine migration
