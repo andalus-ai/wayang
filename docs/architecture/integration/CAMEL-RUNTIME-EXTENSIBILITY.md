@@ -24,6 +24,15 @@ Only wayang-integration-camel may depend on Apache Camel. CamelContext, RouteBui
 
 The compiler must accept only typed logical endpoint and pattern IDs with validated properties. It must never accept raw Camel URIs, DSL fragments, scripts, class names, arbitrary component options or workflow-supplied plugin code.
 
+The Camel adapter now has an initial immutable `CamelExtensionRegistry` and declarative
+`CamelRuntimeExtension` contribution contract. It centralizes logical endpoint/EIP identifiers,
+rejects duplicate ownership, and can be injected into the runtime without changing existing
+constructors. **A declaration is not an executable provider:** compiler validation and runtime
+descriptor advertisement remain restricted to the reviewed built-in capabilities. Third-party
+identifiers are discoverable but fail closed until typed endpoint-adapter and pattern-compiler
+providers are implemented. This avoids accidentally mapping an unknown endpoint to Direct or
+advertising an unimplemented EIP as available.
+
 The current adapter is deliberately closed and narrow:
 
 - Direct endpoints and wayang.send.
