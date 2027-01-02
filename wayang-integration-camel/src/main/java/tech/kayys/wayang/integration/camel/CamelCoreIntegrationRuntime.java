@@ -271,7 +271,7 @@ public final class CamelCoreIntegrationRuntime implements IntegrationRuntime {
                                             throw new IllegalArgumentException(
                                                     "wayang.aggregator requires a non-blank String correlation header of at most 256 characters");
                                         }
-                                        return type.cast(compiled.scopeId() + "\\u0000" + key);
+                                        return type.cast(compiled.scopeId() + ":" + key);
                                     }
                                 }, strategy);
                                 aggregate.aggregationRepository(repository);
