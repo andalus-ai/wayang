@@ -61,7 +61,7 @@ public final class CamelCoreIntegrationRuntime implements IntegrationRuntime {
     private volatile boolean closed;
 
     public CamelCoreIntegrationRuntime(RuntimeConfiguration configuration) {
-        this(configuration, null, CamelExtensionRegistry.builtIns());
+        this(configuration, null, CamelExtensionRegistry.discover(CamelCoreIntegrationRuntime.class.getClassLoader()));
     }
 
     public CamelCoreIntegrationRuntime(RuntimeConfiguration configuration,
