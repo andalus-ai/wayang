@@ -100,7 +100,7 @@ final class ReleaseArtifactCatalog {
             Map.entry("wayang-gamelan-worker", List.of("wayang-runtime", "wayang-embed"))
     );
 
-    private ReleaseArtifactCatalog() {}
+    private static final ReleaseArtifactContributionRegistry.Snapshot EXTENSIONS =\n            ReleaseArtifactContributionRegistry.discover(ReleaseArtifactCatalog.class.getClassLoader());\n\n    private ReleaseArtifactCatalog() {}
 
     static List<Artifact> resolve(Collection<String> componentIds, String version) {
         return resolve(componentIds, version, false);
@@ -119,7 +119,7 @@ final class ReleaseArtifactCatalog {
         TreeSet<String> roots = new TreeSet<>();
         roots.add(gamelan ? "wayang-gamelan-worker" : "wayang-embed"); // Gamelan worker embeds the runtime; standalone uses the embedded entry point
         for (String componentId : componentIds) {
-            List<String> mapped = COMPONENT_ARTIFACTS.get(componentId);
+            List<String> mapped = componentArtifacts(componentId);
             if (mapped == null) {
                 throw new IllegalArgumentException("No Maven artifact mapping is registered for component '" + componentId + "'");
             }
@@ -132,14 +132,14 @@ final class ReleaseArtifactCatalog {
         for (String root : roots) visit(root, ordered, visiting);
 
         return ordered.stream()
-                .map(id -> new Artifact(id, version, MODULE_DEPENDENCIES.get(id)))
+                .map(id -> new Artifact(id, version, artifactDependencies(id)))
                 .sorted(Comparator.comparing(Artifact::artifactId))
                 .toList();
     }
 
     private static void visit(String id, LinkedHashSet<String> ordered, Set<String> visiting) {
         if (ordered.contains(id)) return;
-        List<String> dependencies = MODULE_DEPENDENCIES.get(id);
+        List<String> dependencies = artifactDependencies(id);
         if (dependencies == null) throw new IllegalArgumentException("Artifact dependency is not catalogued: " + id);
         if (!visiting.add(id)) throw new IllegalArgumentException("Artifact dependency cycle: " + String.join(" -> ", visiting) + " -> " + id);
         for (String dependency : dependencies.stream().sorted().toList()) visit(dependency, ordered, visiting);
@@ -159,6 +159,6 @@ final class ReleaseArtifactCatalog {
     }
 
     static List<String> mappedArtifacts(String componentId) {
-        return COMPONENT_ARTIFACTS.getOrDefault(componentId, List.of());
+        return componentArtifacts(componentId);
     }
 }
