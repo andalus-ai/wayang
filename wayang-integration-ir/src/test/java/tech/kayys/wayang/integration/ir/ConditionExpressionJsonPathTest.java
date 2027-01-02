@@ -1,0 +1,36 @@
+package tech.kayys.wayang.integration.ir;
+
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+class ConditionExpressionJsonPathTest {
+    @Test
+    void rejectsUnboundedOrExecutableJsonPaths() {
+        for (String path : new String[] {"$", "$..priority", "$.items[*]", "$['priority']",
+                "$.items[01]", "$.a".repeat(18), "$.bad key"}) {
+            assertThrows(IllegalArgumentException.class, () -> new ConditionExpression(
+                    "json-path", ConditionExpressionKind.BODY_JSON_PATH_EXISTS,
+                    null, path, ""));
+        }
+    }
+
+    @Test
+    void bodyPredicatesRequireJsonPathAndDoNotAcceptHeaderOperands() {
+        assertThrows(IllegalArgumentException.class, () -> new ConditionExpression(
+                "missing-path", ConditionExpressionKind.BODY_JSON_PATH_EXISTS, null, null, ""));
+        assertThrows(IllegalArgumentException.class, () -> new ConditionExpression(
+                "header-mixed", ConditionExpressionKind.BODY_JSON_PATH_EXISTS,
+                "X-Order", "$.order", ""));
+        assertThrows(IllegalArgumentException.class, () -> new ConditionExpression(
+                "body-mixed", ConditionExpressionKind.HEADER_EQUALS,
+                "X-Order", "$.order", "high"));
+    }
+
+    @Test
+    void bodyEqualsRequiresJsonScalarLiteral() {
+        assertThrows(IllegalArgumentException.class, () -> new ConditionExpression(
+                "empty-equals", ConditionExpressionKind.BODY_JSON_PATH_EQUALS,
+                null, "$.order.priority", ""));
+    }
+}
