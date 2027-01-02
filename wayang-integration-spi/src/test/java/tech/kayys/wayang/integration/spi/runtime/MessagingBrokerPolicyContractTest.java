@@ -63,15 +63,15 @@ class MessagingBrokerPolicyContractTest {
         char[] username = "service-user".toCharArray();
         char[] password = "secret-value".toCharArray();
         var lease = new MessagingCredentialLease(username, password, Instant.now().plusSeconds(60));
-        java.util.Arrays.fill(username, '\\0');
-        java.util.Arrays.fill(password, '\\0');
+        java.util.Arrays.fill(username, '\0');
+        java.util.Arrays.fill(password, '\0');
 
         char[] copiedUsername = lease.copyUsername();
         char[] copiedPassword = lease.copyPassword();
         assertEquals("service-user", new String(copiedUsername));
         assertEquals("secret-value", new String(copiedPassword));
-        java.util.Arrays.fill(copiedUsername, '\\0');
-        java.util.Arrays.fill(copiedPassword, '\\0');
+        java.util.Arrays.fill(copiedUsername, '\0');
+        java.util.Arrays.fill(copiedPassword, '\0');
 
         lease.close();
         assertTrue(lease.isClosed());
