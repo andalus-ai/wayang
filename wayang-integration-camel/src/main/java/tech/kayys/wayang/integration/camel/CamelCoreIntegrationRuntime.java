@@ -571,12 +571,23 @@ public final class CamelCoreIntegrationRuntime implements IntegrationRuntime {
             if (closed) {
                 return;
             }
+            // Publish the shutdown transition before asking Camel to drain in-flight exchanges.
+            deployments.values().forEach(entry -> {
+                if (entry.status != DeploymentStatus.STOPPED) {
+                    entry.status = DeploymentStatus.STOPPING;
+                }
+            });
             try {
                 camelContext.stop();
                 deployments.values().forEach(entry -> entry.status = DeploymentStatus.STOPPED);
                 activeDeployments.clear();
                 closed = true;
             } catch (Exception exception) {
+                deployments.values().forEach(entry -> {
+                    if (entry.status == DeploymentStatus.STOPPING) {
+                        entry.status = DeploymentStatus.FAILED;
+                    }
+                });
                 throw new IllegalStateException("Unable to stop Camel integration runtime", exception);
             }
         }
