@@ -146,7 +146,7 @@ class LlmAgentSpiToolDispatchTest {
         };
         List<String> toolResults = new java.util.ArrayList<>();
         LlmAgentInvoker invoker = new LlmAgentInvoker(Map.of("crm", legacy), null, null,
-                key -> "http://127.0.0.1:1", model(toolResults)).withAgentToolRegistry(registry, factory());
+                key -> "WAYANG_LLM_OLLAMA_URL".equals(key) ? "http://127.0.0.1:1" : null, model(toolResults)).withAgentToolRegistry(registry, factory());
         invoker.invoke(spec(), Map.of("prompt", "go", "tenant", "tenant-a", "wayang.project", "project-a",
                 "wayang.actor", "actor-a", "wayang.run", "workflow-run-a"));
         assertEquals(0, providerCalls.get());
@@ -168,7 +168,7 @@ class LlmAgentSpiToolDispatchTest {
                 new AgentToolAuthorization("crm-connection-1", "crm", Map.of()));
         List<String> toolResults = new java.util.ArrayList<>();
         LlmAgentInvoker invoker = new LlmAgentInvoker(Map.of("crm", legacy), null, null,
-                key -> "http://127.0.0.1:1", model(toolResults)).withAgentToolRegistry(registry, factory());
+                key -> "WAYANG_LLM_OLLAMA_URL".equals(key) ? "http://127.0.0.1:1" : null, model(toolResults)).withAgentToolRegistry(registry, factory());
         invoker.invoke(spec(), Map.of("prompt", "go", "tenant", "tenant-a", "wayang.project", "project-a",
                 "wayang.actor", "actor-a"));
         assertEquals(0, providerCalls.get());
