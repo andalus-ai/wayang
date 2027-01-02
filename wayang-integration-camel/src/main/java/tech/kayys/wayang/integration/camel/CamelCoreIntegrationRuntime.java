@@ -184,7 +184,7 @@ public final class CamelCoreIntegrationRuntime implements IntegrationRuntime {
                                         return type.cast(uri);
                                     }
                                 });
-                            } else if (route.routingSlip() != null) {
+                            } else if (route.routingSlip() != null && !route.routingSlip().isEmpty()) {
                                 camelRoute.routingSlip(new org.apache.camel.Expression() {
                                     @Override
                                     public <T> T evaluate(Exchange exchange, Class<T> type) {
