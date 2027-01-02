@@ -159,6 +159,14 @@ public final class CamelCoreIntegrationRuntime implements IntegrationRuntime {
                     if (previous == null) routeIds.add(target.routeId());
                 }
             }
+            for (CamelRouteCompiler.CompiledRoute route : routes) {
+                if (route.fileSource() != null) {
+                    fileStore.validate(artifact.tenantId(), route.fileSource());
+                }
+                for (CamelRouteCompiler.CompiledFileTarget target : route.fileTargets()) {
+                    fileStore.validate(artifact.tenantId(), target.configuration());
+                }
+            }
             Set<String> processedFiles = ConcurrentHashMap.newKeySet();
 
             try {
