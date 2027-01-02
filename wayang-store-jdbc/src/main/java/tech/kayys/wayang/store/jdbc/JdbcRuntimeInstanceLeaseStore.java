@@ -59,7 +59,7 @@ public final class JdbcRuntimeInstanceLeaseStore implements RuntimeInstanceLease
                 UPDATE wayang_runtime_instance_lease
                    SET heartbeat_ms = ?, lease_until_ms = ?
                  WHERE runtime_instance_id = ? AND owner_id = ? AND fencing_token = ?
-                   AND lease_until_ms > ?
+                   AND lease_until_ms > ? AND heartbeat_ms <= ?
                 RETURNING runtime_instance_id, owner_id, fencing_token, heartbeat_ms, lease_until_ms
                 """;
         try (var connection = dataSource.getConnection(); PreparedStatement statement = connection.prepareStatement(sql)) {
@@ -69,6 +69,7 @@ public final class JdbcRuntimeInstanceLeaseStore implements RuntimeInstanceLease
             statement.setString(4, lease.ownerId());
             statement.setLong(5, lease.fencingToken());
             statement.setLong(6, now.toEpochMilli());
+            statement.setLong(7, now.toEpochMilli());
             try (ResultSet result = statement.executeQuery()) {
                 return result.next() ? Optional.of(read(result)) : Optional.empty();
             }
@@ -85,7 +86,7 @@ public final class JdbcRuntimeInstanceLeaseStore implements RuntimeInstanceLease
                 UPDATE wayang_runtime_instance_lease
                    SET heartbeat_ms = ?, lease_until_ms = ?
                  WHERE runtime_instance_id = ? AND owner_id = ? AND fencing_token = ?
-                   AND lease_until_ms > ?
+                   AND lease_until_ms > ? AND heartbeat_ms < ?
                 """;
         try (var connection = dataSource.getConnection(); PreparedStatement statement = connection.prepareStatement(sql)) {
             long releasedAt = now.toEpochMilli();
@@ -95,6 +96,7 @@ public final class JdbcRuntimeInstanceLeaseStore implements RuntimeInstanceLease
             statement.setString(4, lease.ownerId());
             statement.setLong(5, lease.fencingToken());
             statement.setLong(6, releasedAt);
+            statement.setLong(7, releasedAt);
             return statement.executeUpdate() == 1;
         } catch (SQLException failure) {
             throw failure("release runtime instance lease", failure);
