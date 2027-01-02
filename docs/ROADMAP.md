@@ -43,6 +43,7 @@ The six concern documents partition the prior roadmap sections. No implementatio
 - [Runtime source dependency inventory](roadmap/RUNTIME-AND-SECURITY.md#runtime-source-dependency-inventory--2027-01-02) — source-level domain coupling findings and the additive extraction sequence.
 - [Numeric JSON body routing](roadmap/INTEGRATIONS-AND-EIP.md#numeric-json-body-routing--2027-01-02) — schema-v7 exact numeric comparisons and inclusive ranges for Camel CBR; CI verification pending.
 - [Agent Builder connector interoperability](roadmap/INTEGRATIONS-AND-EIP.md#agent-builder-interoperability-over-the-integration-spi--2027-01-02) — engine-neutral tool-provider bridge and remaining model-loop integration.
+- [REST Agent Builder connector-tool composition](architecture/REST-AGENT-TOOL-COMPOSITION.md) — explicit host-owned composition factory, strict connector mapping and fail-closed service requirements; application lifecycle wiring remains open.
 - [Studio shell modularization](roadmap/STUDIO-AND-AGENT-BUILDER.md#studio-shell-modularization-and-provisioning-model-correction--2027-01-02) — modular shell extraction and provisioning constructor correction.
 - [Trusted runtime-provider release resolution](roadmap/PUBLISHING-AND-RELEASES.md#trusted-runtime-provider-release-resolution--2027-01-02) — design-selected provider artifacts carried into generated release roots.
 
@@ -56,7 +57,8 @@ The six concern documents partition the prior roadmap sections. No implementatio
 - [x] Ensure SPI dispatch performs one authorization through the registry and does not repeat legacy authorization.
 - [x] Propagate trusted workflow run identity from `AgentHandler` and preserve tenant/project/actor/run context through nested `SubAgents`.
 - [x] Bound SPI result bytes and model-facing characters; preserve untrusted-result handling and best-effort cancellation on deadline/interruption.
-- [ ] Wire production REST composition to construct the provider registry, exact connector-type mapping, schema validator and secret-aware configuration factory.
+- [x] Add an explicit REST composition factory that assembles the connector-backed registry from host-supplied authorization, mapping, schema and secret-reference services.
+- [ ] Wire that factory into the actual REST application run lifecycle and prove the configured registry reaches every supported agent runtime.
 - [ ] Add full server-level tests for approval receipts, replay, cross-project/tenant denial, cancellation propagation, connector cleanup, redaction and provider failures.
 - [ ] Expose version-pinned descriptors to Studio and validate the same provider closure during publish.
 - [ ] Prove generated dependency closure includes only selected provider artifacts and does not pull Camel unless the selected connector requires it.

@@ -51,7 +51,7 @@ Read only the relevant guides for the task, plus any more specific `AGENTS.md` f
 | Concern | Required guidance |
 |---|---|
 | Product boundaries, architecture, modes, engines, shared Core | [Architecture and product](docs/agent-guidance/10-architecture-and-product.md), [Multi-mode architecture](docs/MULTI-MODE-ARCHITECTURE.md), [Architecture](docs/ARCHITECTURE.md) |
-| Agent Builder, Studio, visual authoring, connectors, skills, Flutter | [Agent Builder and Studio](docs/agent-guidance/20-agent-builder-and-studio.md), [Agent Builder mode](docs/architecture/modes/AGENT-BUILDER.md) |
+| Agent Builder, Studio, visual authoring, connectors, skills, Flutter | [Agent Builder and Studio](docs/agent-guidance/20-agent-builder-and-studio.md), [Agent Builder mode](docs/architecture/modes/AGENT-BUILDER.md), [REST connector-tool composition](docs/architecture/REST-AGENT-TOOL-COMPOSITION.md) |
 | Publishing, release profiles, package generation and generator hosts | [Publishing and generators](docs/agent-guidance/30-publishing-and-generators.md), [Release](docs/RELEASE.md), [Profiles](docs/PROFILES.md) |
 | Error codes, API/frontend mapping, validation and feedback | [Errors and feedback](docs/agent-guidance/40-errors-and-feedback.md), [Error Management](docs/ERROR-MANAGEMENT.md) |
 | Plugin trust, isolation, sandboxing, runtime lifecycle and security | [Security and runtime](docs/agent-guidance/50-security-and-runtime.md), [Security](docs/SECURITY.md) |
