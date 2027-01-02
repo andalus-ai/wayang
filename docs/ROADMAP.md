@@ -1792,7 +1792,9 @@ Status: probe harness added; first CI attempt was blocked by a missing reactor a
 - [x] Add typed database endpoint configuration using a runtime-owned data-source policy and administrator-approved statement ID; raw SQL and connection details are excluded from workflow definitions.
 - [x] Preserve schema v1-v4 canonical serialization and publish schema v5 separately.
 - [x] Validate endpoint component/configuration pairing, operation/role compatibility, path traversal rejection and resource bounds.
-- [ ] Add trusted runtime storage-policy resolution and filesystem confinement; prove symlink/race-safe read, write, move and polling behavior.
+- [x] Add a tenant-aware storage-policy resolver SPI and fail-closed SecureDirectoryStream file access primitive with no-follow relative traversal, bounded streaming reads/writes, capped polling and non-overwriting temp-file publication.
+- [ ] Implement the operator-owned storage-policy resolver that securely opens configured roots; prove deployment-specific root provenance and adversarial path/race behavior.
+- [ ] Define archive/move-after-read policy, acknowledgement and recovery semantics; the current primitive explicitly rejects moveAfterRead.
 - [ ] Add trusted database policy/data-source and statement-catalog resolution; implement parameterized SELECT/EXECUTE with transaction, timeout, cancellation, row-limit and connection-pool lifecycle contracts.
 - [ ] Add Camel File/SQL component execution and Mock/temporary-directory plus database-backed contract tests before advertising either capability.
 - [ ] Add restart, duplicate-delivery, idempotency, partial-file, poison-record and shutdown/recovery tests; define acknowledgement and transaction boundaries.
