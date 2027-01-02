@@ -35,6 +35,7 @@ final class CamelRouteCompiler {
     static final String SEND_PATTERN = "wayang.send";
     static final String CBR_PATTERN = "wayang.content-based-router";
     static final int MAX_RETRY_ATTEMPTS = 10;
+    static final long MAX_IN_MEMORY_FILE_BYTES = 16L * 1024 * 1024;
 
     private final IntegrationDefinitionValidator validator;
 
@@ -294,6 +295,9 @@ final class CamelRouteCompiler {
         validateErrorPolicy(route.errorPolicy());
         String compiledRouteId = compiledRouteId(tenantId, integrationId, deploymentId, route);
         FileEndpointConfiguration fileSource = fileSourceConfiguration(source);
+        if (fileSource != null) {
+            throw new IllegalArgumentException("File consumers with content-based routing are not enabled in this adapter slice");
+        }
         String sourceUri = sourceUri(tenantId, integrationId, deploymentId, source);
         return new CompiledRoute(compiledRouteId, sourceUri, List.of(),
                 new CompiledChoice(branches, defaultTargetUri), route.errorPolicy().retryPolicy(),
@@ -331,6 +335,9 @@ final class CamelRouteCompiler {
         if (source.fileConfiguration() == null
                 || source.fileConfiguration().operation() != FileEndpointConfiguration.Operation.READ) {
             throw new IllegalArgumentException("File consumer requires a READ file configuration");
+        }
+        if (source.fileConfiguration().maxFileBytes() > MAX_IN_MEMORY_FILE_BYTES) {
+            throw new IllegalArgumentException("Initial Camel file consumer limits each file to 16 MiB because message bodies are memory-backed");
         }
         return source.fileConfiguration();
     }
