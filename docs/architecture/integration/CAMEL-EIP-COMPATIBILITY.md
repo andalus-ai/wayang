@@ -133,3 +133,19 @@ This inventory is documentation of the reviewed subset, not a substitute for exe
 `LegacyCamelRoutingConformanceTest` runs the legacy `EipLoader` router and the Camel schema-v3 CBR adapter against the same cases: matching String header, non-matching String, non-String value, and missing routing header. It compares branch selection and verifies that both paths preserve the original body and supplied headers, including a correlation header; the Camel assertions also verify that the missing routing header remains absent.
 
 This is intentionally a narrow overlap test. The legacy expression uses the exact same header spelling as the IR condition; it does not claim parity for case-insensitive header-name lookup, arbitrary legacy expressions, nested choice pipelines, branch fan-out, or delivery guarantees. The Camel module therefore has a test-scope dependency on `wayang-integration`; production dependencies and runtime ownership remain unchanged. Test execution and CI results must be checked before treating this slice as passing.
+
+
+## Structured JSON mapping
+
+The Camel adapter adds the closed `wayang.json-transform` pattern for JSON object bodies:
+
+- `set`: set a property using a bounded dotted object path and one literal JSON value.
+- `remove`: remove a property at a bounded dotted object path.
+- `rename`: rename a property within the same parent object; destination must not already exist.
+- Root values must be JSON objects. Bodies must be Strings; arbitrary POJOs, byte arrays and implicit conversion are not supported.
+- Paths support simple property identifiers only (maximum 16 levels, 64 characters per segment). Array indexes, wildcards, JSONPath, pointers and expressions are rejected.
+- Literal JSON values are limited to 16 KiB and parsed with duplicate-key and trailing-token rejection. Input and serialized output are limited to 1 MiB.
+- Missing/non-object intermediate path segments fail the exchange. `remove` of a missing leaf is a no-op; `rename` of a missing source or existing destination fails.
+- No scripting, templates, user-controlled Camel expressions, reflection or arbitrary code is accepted.
+
+This is a bounded object-mapping subset, not full JSONata, JOLT, JSONPath, schema validation, or legacy mapper parity. The Integration IR remains engine-neutral; Camel owns execution. Conformance coverage and CI results must be reviewed before claiming migration compatibility.
