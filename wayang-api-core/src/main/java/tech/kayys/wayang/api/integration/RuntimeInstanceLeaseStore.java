@@ -25,6 +25,7 @@ public interface RuntimeInstanceLeaseStore {
     /** Deterministic process-local implementation for tests; never use for clustered deployments. */
     final class InMemory implements RuntimeInstanceLeaseStore {
         private final java.util.Map<String, RuntimeInstanceLease> leases = new java.util.HashMap<>();
+        private final java.util.Map<String, Long> fencingTokens = new java.util.HashMap<>();
 
         @Override
         public synchronized Optional<RuntimeInstanceLease> acquire(
@@ -32,7 +33,8 @@ public interface RuntimeInstanceLeaseStore {
             validate(runtimeInstanceId, ownerId, now, leaseUntil);
             RuntimeInstanceLease current = leases.get(runtimeInstanceId);
             if (current != null && current.isValidAt(now)) return Optional.empty();
-            long token = current == null ? 1 : Math.addExact(current.fencingToken(), 1);
+            long token = Math.addExact(fencingTokens.getOrDefault(runtimeInstanceId, 0L), 1L);
+            fencingTokens.put(runtimeInstanceId, token);
             RuntimeInstanceLease acquired = new RuntimeInstanceLease(runtimeInstanceId, ownerId, token, now, leaseUntil);
             leases.put(runtimeInstanceId, acquired);
             return Optional.of(acquired);
@@ -56,10 +58,7 @@ public interface RuntimeInstanceLeaseStore {
             java.util.Objects.requireNonNull(now, "now");
             RuntimeInstanceLease current = leases.get(lease.runtimeInstanceId());
             if (!owns(current, lease)) return false;
-            leases.put(current.runtimeInstanceId(), new RuntimeInstanceLease(
-                    current.runtimeInstanceId(), current.ownerId(), current.fencingToken(),
-                    now.isBefore(current.leaseUntil()) ? now : current.heartbeatAt(),
-                    now.isBefore(current.leaseUntil()) ? now.plusNanos(1) : current.leaseUntil()));
+            leases.remove(current.runtimeInstanceId());
             return true;
         }
 
