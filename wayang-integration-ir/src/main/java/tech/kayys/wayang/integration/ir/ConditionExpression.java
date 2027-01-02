@@ -77,21 +77,33 @@ public record ConditionExpression(String expressionId, ConditionExpressionKind k
                 throw new IllegalArgumentException(
                         "BODY_JSON_PATH_NUMBER_BETWEEN requires a JSON array containing exactly two numbers");
             }
-            BigDecimal lower = new BigDecimal(matcher.group(1));
-            BigDecimal upper = new BigDecimal(matcher.group(2));
+            BigDecimal lower = boundedNumber(matcher.group(1));
+            BigDecimal upper = boundedNumber(matcher.group(2));
             if (lower.compareTo(upper) > 0) {
                 throw new IllegalArgumentException("Numeric range lower bound must not exceed its upper bound");
             }
-        } else if (!JSON_NUMBER_PATTERN.matcher(value).matches() || value.length() > 128) {
-            throw new IllegalArgumentException("Numeric body predicates require one JSON number literal");
         } else {
-            new BigDecimal(value);
+            boundedNumber(value);
         }
+    }
+
+    private static BigDecimal boundedNumber(String value) {
+        if (value == null || value.length() > 128 || !JSON_NUMBER_PATTERN.matcher(value).matches()) {
+            throw new IllegalArgumentException("Numeric body predicates require a bounded JSON number literal");
+        }
+        BigDecimal number = new BigDecimal(value);
+        if (number.precision() > 128 || Math.abs((long) number.scale()) > 128) {
+            throw new IllegalArgumentException("JSON numeric precision and exponent are limited to 128");
+        }
+        return number;
     }
 
     private static boolean isJsonScalarLiteral(String value) {
         if ("null".equals(value) || "true".equals(value) || "false".equals(value)) return true;
-        if (JSON_NUMBER_PATTERN.matcher(value).matches()) return true;
+        if (JSON_NUMBER_PATTERN.matcher(value).matches()) {
+            try { boundedNumber(value); return true; }
+            catch (IllegalArgumentException invalid) { return false; }
+        }
         if (value.length() < 2 || value.charAt(0) != '"' || value.charAt(value.length() - 1) != '"') {
             return false;
         }
