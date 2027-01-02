@@ -32,6 +32,11 @@ import java.util.ArrayList;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.CompletionException;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -114,6 +119,68 @@ class CamelCoreIntegrationRuntimeTest {
             runtime.undeploy(receipt.deploymentId()).toCompletableFuture().join();
             assertEquals(DeploymentStatus.STOPPED, runtime.status(receipt.deploymentId()).orElseThrow());
             runtime.undeploy(receipt.deploymentId()).toCompletableFuture().join();
+        }
+    }
+
+    @Test
+    void undeployWaitsForAnInFlightDirectExchangeToDrain() throws Exception {
+        try (CamelCoreIntegrationRuntime runtime =
+                     new CamelCoreIntegrationRuntime(RuntimeConfiguration.empty())) {
+            var receipt = runtime.deploy(artifact(definition())).toCompletableFuture().join();
+            String sourceUri = CamelRouteCompiler.endpointUri(
+                    "tenant-a", "orders", receipt.deploymentId(), "in");
+            String targetUri = CamelRouteCompiler.endpointUri(
+                    "tenant-a", "orders", receipt.deploymentId(), "out");
+            CountDownLatch exchangeEntered = new CountDownLatch(1);
+            CountDownLatch releaseExchange = new CountDownLatch(1);
+            ExecutorService executor = Executors.newFixedThreadPool(2);
+            ProducerTemplate producer = runtime.camelContext().createProducerTemplate();
+            try {
+                runtime.camelContext().addRoutes(new RouteBuilder() {
+                    @Override
+                    public void configure() {
+                        from(targetUri).routeId("test-drain-target-" + receipt.deploymentId())
+                                .process(exchange -> {
+                                    exchangeEntered.countDown();
+                                    if (!releaseExchange.await(5, TimeUnit.SECONDS)) {
+                                        throw new IllegalStateException("test exchange release timed out");
+                                    }
+                                });
+                    }
+                });
+
+                Future<?> dispatch = executor.submit(() -> producer.sendBody(sourceUri, "payload"));
+                assertTrue(exchangeEntered.await(5, TimeUnit.SECONDS),
+                        "exchange must enter the downstream processor");
+
+                CountDownLatch undeployStarted = new CountDownLatch(1);
+                Future<?> undeploy = executor.submit(() -> {
+                    undeployStarted.countDown();
+                    runtime.undeploy(receipt.deploymentId()).toCompletableFuture().join();
+                });
+                assertTrue(undeployStarted.await(5, TimeUnit.SECONDS));
+                long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+                while (runtime.status(receipt.deploymentId()).orElseThrow() != DeploymentStatus.STOPPING
+                        && !undeploy.isDone() && System.nanoTime() < deadline) {
+                    Thread.onSpinWait();
+                }
+                assertEquals(DeploymentStatus.STOPPING,
+                        runtime.status(receipt.deploymentId()).orElseThrow());
+                assertTrue(!undeploy.isDone(),
+                        "undeploy must not report completion while the exchange is still in flight");
+
+                releaseExchange.countDown();
+                dispatch.get(5, TimeUnit.SECONDS);
+                undeploy.get(5, TimeUnit.SECONDS);
+                assertEquals(DeploymentStatus.STOPPED,
+                        runtime.status(receipt.deploymentId()).orElseThrow());
+            } finally {
+                releaseExchange.countDown();
+                producer.stop();
+                executor.shutdownNow();
+                assertTrue(executor.awaitTermination(5, TimeUnit.SECONDS),
+                        "test executor must terminate");
+            }
         }
     }
 
