@@ -153,6 +153,16 @@ final class ReleaseArtifactCatalog {
                 .toList();
     }
 
+    private static List<String> componentArtifacts(String componentId) {
+        List<String> builtIn = COMPONENT_ARTIFACTS.get(componentId);
+        return builtIn != null ? builtIn : EXTENSIONS.componentArtifacts().get(componentId);
+    }
+
+    private static List<String> artifactDependencies(String artifactId) {
+        List<String> builtIn = MODULE_DEPENDENCIES.get(artifactId);
+        return builtIn != null ? builtIn : EXTENSIONS.artifactDependencies().get(artifactId);
+    }
+
     private static void visit(String id, LinkedHashSet<String> ordered, Set<String> visiting) {
         if (ordered.contains(id)) return;
         List<String> dependencies = artifactDependencies(id);

@@ -32,7 +32,7 @@ The current adapter is deliberately closed and narrow:
 - Filtering using HEADER_EQUALS.
 - Multicast and recipient-list with bounded recipient count and explicit timeout/parallel options.
 - Routing slip and dynamic router with deployment-scoped endpoint allowlists and bounded hop counts.
-- Policy-governed file read/write endpoints through FileStoragePolicyResolver.
+- Policy-governed file read/write endpoints through FileStoragePolicyResolver. File consumers are currently restricted to linear send routes; file producers are supported as linear and fan-out destinations. File consumers cannot be combined with CBR, multicast/recipient-list, routing slip or dynamic router, and file producers are rejected as routing-slip, dynamic-router or CBR destinations until their delivery contracts are implemented.
 
 These are compiler/runtime capabilities, not claims of complete Apache Camel EIP parity. The compatibility inventory in CAMEL-EIP-COMPATIBILITY.md remains authoritative for the exact supported subset and gaps. Unsupported patterns and graph shapes fail closed.
 
