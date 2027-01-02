@@ -36,6 +36,17 @@ A basic integration may be composed from multiple route definitions. A `wayang.s
 
 The schema-v3/v4 `HEADER_EQUALS` contract is deliberately exact and non-coercing. Expression identifiers are bounded to 128 characters and a restricted identifier alphabet; header names are bounded to 128 characters and a restricted header-token alphabet; expected string values are bounded to 4,096 characters. A route may declare at most 32 conditional branches plus its single explicit default. The compiler preserves declared edge order, and Camel choice semantics select the first matching condition; later matching branches are not evaluated as additional fan-out. These limits bound artifact size and per-exchange predicate work. They do not add body-path evaluation, regex, scripting, coercion, or arbitrary Camel expression support.
 
+## Governed file storage execution foundation
+
+**Status: secure file-access primitive and resolver SPI authored; no Camel file route is enabled.**
+
+- `FileStoragePolicyResolver` accepts only tenant ID plus an opaque storage-policy ID. The operator-owned resolver is responsible for tenant/policy authorization and opening the configured root without following links; it returns a fresh `SecureDirectoryStream` handle and its filesystem provider.
+- `ConfinedFileStore` traverses each relative directory segment through an already-open secure directory handle using `NOFOLLOW_LINKS`. It fails closed when secure directory handles are unavailable.
+- Reads require a regular non-symlink file and enforce the configured byte ceiling while streaming. Poll listing returns only matching regular files and is capped by `maxMessagesPerPoll`.
+- Writes use a unique temporary sibling, enforce the byte ceiling while streaming, and publish through the secure directory handle's move operation. Existing targets are not overwritten. This is not a durability/fsync guarantee.
+- A read-after-move/archive policy is deliberately not inferred: `moveAfterRead=true` is rejected until the IR has an explicit archive policy and acknowledgement/recovery contract.
+- This primitive does not itself open a policy root from an arbitrary host path, configure Camel's file component, implement polling/acknowledgement/idempotency, or prove crash durability. The trusted resolver adapter and Camel consumer/producer integration remain separate gates.
+
 ## File and database endpoint contract — schema v5
 
 **Status: engine-neutral IR contracts and validation authored; Camel execution is not enabled.** Schema v5 introduces typed file and database endpoint settings without accepting host paths, JDBC URLs, SQL text, credentials, or arbitrary Camel options from integration definitions.
