@@ -15,7 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class BodyJsonPathPredicateTest {
     @Test
     void comparesNestedJsonScalarValuesWithTheirJsonTypes() {
-        Exchange exchange = exchange("{\\"order\\":{\\"priority\\":\\"high\\",\\"attempts\\":7,\\"active\\":true,\\"note\\":null}}");
+        Exchange exchange = exchange("{\"order\":{\"priority\":\"high\",\"attempts\":7,\"active\":true,\"note\":null}}");
 
         assertTrue(predicate(ConditionExpressionKind.BODY_JSON_PATH_EQUALS, "$.order.priority", Character.toString('"') + "high" + '"')
                 .matches(exchange));
@@ -31,7 +31,7 @@ class BodyJsonPathPredicateTest {
 
     @Test
     void supportsArrayIndexesAndPresenceIncludingJsonNull() {
-        Exchange exchange = exchange("{\\"items\\":[{\\"sku\\":\\"A-1\\"},{\\"sku\\":null}]}");
+        Exchange exchange = exchange("{\"items\":[{\"sku\":\"A-1\"},{\"sku\":null}]}");
 
         assertTrue(predicate(ConditionExpressionKind.BODY_JSON_PATH_EQUALS, "$.items[0].sku", Character.toString('"') + "A-1" + '"')
                 .matches(exchange));
@@ -43,7 +43,7 @@ class BodyJsonPathPredicateTest {
 
     @Test
     void missingPathsDoNotMatchEqualsOrExists() {
-        Exchange exchange = exchange("{\\"order\\":{}}");
+        Exchange exchange = exchange("{\"order\":{}}");
 
         assertFalse(predicate(ConditionExpressionKind.BODY_JSON_PATH_EQUALS, "$.order.priority", Character.toString('"') + "high" + '"')
                 .matches(exchange));
@@ -70,7 +70,7 @@ class BodyJsonPathPredicateTest {
                 ConditionExpressionKind.BODY_JSON_PATH_EXISTS, "$.x", "")
                 .matches(exchangeBody(Map.of("x", "value"))));
         assertThrows(IllegalArgumentException.class, () -> predicate(
-                ConditionExpressionKind.BODY_JSON_PATH_EQUALS, "$.x", "{\\"not\\":\\"scalar\\"}"));
+                ConditionExpressionKind.BODY_JSON_PATH_EQUALS, "$.x", "{\"not\":\"scalar\"}"));
     }
 
     @Test
