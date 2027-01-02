@@ -1,6 +1,8 @@
 # Splitter and Aggregator contract
 
-Status: **IR contract types introduced; Camel route compilation and runtime execution are not yet enabled.**
+Status: **IR contract types and a bounded Camel split-expression adapter are introduced; route-IR wiring and deployment execution are not yet enabled.**
+
+The current `BoundedSplitExpression` implements body, named-header, and literal-delimiter tokenization evaluation. Iterable and array inputs are traversed lazily; Map inputs split as entry sets; exceeding `maxParts` fails rather than truncating. Focused unit tests cover these behaviors. The `streaming` and `parallelProcessing` flags are not yet applied by a route compiler, and the expression is not yet reachable from deployed Integration IR.
 
 ## Splitter
 
