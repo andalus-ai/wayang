@@ -38,8 +38,8 @@ import java.util.concurrent.CompletionStage;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Isolated Camel Core runtime for the reviewed direct-endpoint Integration IR subset,
- * including the first governed content-based-router shape. This is not a network connector runtime.
+ * Isolated Camel Core runtime for the reviewed direct, content-router and policy-governed
+ * file endpoint Integration IR subset. This is not a general-purpose network connector runtime.
  */
 public final class CamelCoreIntegrationRuntime implements IntegrationRuntime {
     private static final String ENGINE_ID = "apache-camel-core";
