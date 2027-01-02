@@ -11,13 +11,15 @@ import java.util.TreeMap;
 
 /** Immutable registry with deterministic discovery and fail-fast compatibility validation. */
 public final class IntegrationExtensionRegistry {
+    public static final int DEFAULT_EXTENSION_API_VERSION = 1;
+
     private final int wayangApiVersion;
     private final int extensionApiVersion;
     private final Map<String, IntegrationExtensionProvider> providers;
 
     public IntegrationExtensionRegistry(int wayangApiVersion,
             Collection<? extends IntegrationExtensionProvider> providers) {
-        this(wayangApiVersion, 1, providers);
+        this(wayangApiVersion, DEFAULT_EXTENSION_API_VERSION, providers);
     }
 
     public IntegrationExtensionRegistry(int wayangApiVersion, int extensionApiVersion,
@@ -52,7 +54,7 @@ public final class IntegrationExtensionRegistry {
     }
 
     public static IntegrationExtensionRegistry discover(int wayangApiVersion, ClassLoader classLoader) {
-        return discover(wayangApiVersion, 1, classLoader);
+        return discover(wayangApiVersion, DEFAULT_EXTENSION_API_VERSION, classLoader);
     }
 
     public static IntegrationExtensionRegistry discover(
