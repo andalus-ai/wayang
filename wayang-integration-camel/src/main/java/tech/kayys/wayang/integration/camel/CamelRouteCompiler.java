@@ -34,7 +34,7 @@ import java.util.Set;
  * Compiles the reviewed Integration IR subset using built-in EIP compilers and trusted endpoint adapters.
  * It never accepts Camel endpoint URIs or Camel DSL from an Integration Definition.
  */
-final class CamelRouteCompiler {
+public final class CamelRouteCompiler {
     static final String DIRECT_COMPONENT = "direct";
     static final String SEND_PATTERN = "wayang.send";
     static final String CBR_PATTERN = "wayang.content-based-router";
@@ -59,13 +59,16 @@ final class CamelRouteCompiler {
     private final IntegrationDefinitionValidator validator;
 
     CamelRouteCompiler() {
-        this(CamelExtensionRegistry.builtIns(), CamelEipPatternCompilerRegistry.discover(
-                Thread.currentThread().getContextClassLoader()));
+        this(CamelExtensionRegistry.builtIns(), CamelEipPatternCompilerRegistry.discover(extensionClassLoader()));
     }
 
     CamelRouteCompiler(CamelExtensionRegistry extensionRegistry) {
-        this(extensionRegistry, CamelEipPatternCompilerRegistry.discover(
-                Thread.currentThread().getContextClassLoader()));
+        this(extensionRegistry, CamelEipPatternCompilerRegistry.discover(extensionClassLoader()));
+    }
+
+    private static ClassLoader extensionClassLoader() {
+        ClassLoader context = Thread.currentThread().getContextClassLoader();
+        return context == null ? CamelRouteCompiler.class.getClassLoader() : context;
     }
 
     CamelRouteCompiler(CamelExtensionRegistry extensionRegistry,
