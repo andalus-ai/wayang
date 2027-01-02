@@ -874,7 +874,7 @@ class CamelCoreIntegrationRuntimeTest {
     private static IntegrationDefinition jsonBodyCbrDefinition() {
         ConditionExpression condition = new ConditionExpression(
                 "priority-json", ConditionExpressionKind.BODY_JSON_PATH_EQUALS,
-                null, "$.order.priority", "\\"high\\"");
+                null, "$.order.priority", Character.toString('"') + "high" + '"');
         return new IntegrationDefinition(6, "orders-json", "6.0.0",
                 List.of(
                         new EndpointDefinition("in", "direct", EndpointRole.CONSUMER, Map.of(), Map.of()),
