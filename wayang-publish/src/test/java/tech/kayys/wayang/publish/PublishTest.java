@@ -179,7 +179,7 @@ class PublishTest {
                                 "nodeTypeIds", List.of(),
                                 "engineAdapterIds", List.of("apache-camel-core"),
                                 "componentRoots", List.of(),
-                                "runtimeProviderIds", List.of()))));
+                                "runtimeProviderIds", List.of("apache-camel-core")))));
         var generated = Publisher.generate(Json.write(source), OPTS);
 
         String pom = text(generated, "pom.xml");
