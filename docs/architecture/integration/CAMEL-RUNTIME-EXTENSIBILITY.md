@@ -57,11 +57,14 @@ cannot change the route ID or source URI assigned by Wayang. Third-party compile
 override built-in pattern IDs. Providers are trusted application code; this SPI does not make
 untrusted or workspace-installed code safe.
 
-The built-in pattern dispatch remains the reviewed default implementation. The SPI enables
-additional, independently versioned pattern implementations; extracting each built-in EIP
-compiler into its own provider remains a follow-up refactoring. Endpoint secret references
-remain rejected until a governed credential-resolution contract is wired into the provider
-boundary.
+The trusted custom-pattern SPI is distinct from the internal built-in compiler strategy layer.
+Routing-slip and dynamic-router compilation are now separate built-in implementations, with
+endpoint resolution, deployment-scoped route identity and error-policy validation supplied by
+a narrow immutable compilation context. This is an incremental extraction: linear send/transform,
+filter/CBR, multicast/recipient-list and file/database routing still have dedicated follow-up
+extraction work. Built-in strategies remain reviewed application code and cannot be overridden
+by third-party providers. Endpoint secret references remain rejected until a governed
+credential-resolution contract is wired into the provider boundary.
 
 The current adapter is deliberately closed and narrow:
 
