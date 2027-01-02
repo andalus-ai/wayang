@@ -1793,6 +1793,7 @@ Status: probe harness added; first CI attempt was blocked by a missing reactor a
 - [x] Preserve schema v1-v4 canonical serialization and publish schema v5 separately.
 - [x] Validate endpoint component/configuration pairing, operation/role compatibility, path traversal rejection and resource bounds.
 - [x] Add a tenant-aware storage-policy resolver SPI and an immutable operator-configured filesystem resolver with per-tenant policy IDs, read/write permissions and resource ceilings.
+- [x] Preflight every file endpoint's tenant policy, secure root and relative directory before activating Camel routes.
 - [x] Open absolute storage roots from the filesystem root through SecureDirectoryStream handles with NOFOLLOW_LINKS; fail closed on symbolic-link path components or unsupported providers.
 - [x] Add secure relative traversal, bounded streaming reads/writes, bounded directory scanning, symlink filtering and non-overwriting temporary-file publication.
 - [ ] Prove deployment-specific root provenance and adversarial path/race behavior on supported filesystems and operating systems.
