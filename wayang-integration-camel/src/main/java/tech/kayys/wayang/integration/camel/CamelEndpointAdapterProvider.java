@@ -27,6 +27,14 @@ public interface CamelEndpointAdapterProvider {
     Set<EndpointRole> supportedRoles();
 
     /**
+     * Validate the typed endpoint configuration and enforce provider-specific policy before
+     * any Camel URI is created. Network providers must apply administrator-owned egress/SSRF
+     * policy here; credentials must be resolved through an approved secret boundary, never
+     * copied into URI text.
+     */
+    void validateEndpoint(EndpointDefinition endpoint, EndpointRole role, EndpointAddressContext context);
+
+    /**
      * Build a Camel endpoint URI from validated, typed configuration.
      *
      * @param endpoint endpoint definition from the canonical Integration IR
