@@ -28,6 +28,11 @@ repository provenance, artifact checksums/signatures, optional dependency
 mediation or a complete Maven lock. Those remain separate follow-up work and
 must not be represented as solved by the component/artifact locks.
 
+Extension component mappings are used consistently by both dependency closure resolution
+and the separate POM-root declaration path. Provider contributions are validated for
+canonical component/artifact identifier syntax and non-empty component roots before the
+immutable registry snapshot is accepted.
+
 ## Current resolution model
 
 The generated standalone/service project uses `wayang-embed` as its entry-point artifact. The Gamelan target uses `wayang-gamelan-worker`. Component mappings add relevant modules such as `wayang-connectors` and `wayang-multimodal`. The resolver expands the audited internal module dependency graph, fails closed for an unmapped component, and emits stable sorted output.

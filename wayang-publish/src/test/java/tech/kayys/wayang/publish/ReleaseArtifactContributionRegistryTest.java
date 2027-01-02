@@ -39,6 +39,32 @@ class ReleaseArtifactContributionRegistryTest {
                 () -> ReleaseArtifactContributionRegistry.from(List.of(first, second)));
     }
 
+    @Test
+    void acceptsHyphenatedCapabilitySegments() {
+        var snapshot = ReleaseArtifactContributionRegistry.from(List.of(
+                provider("extension.test", Map.of("wayang.endpoints.kafka-publish", List.of("wayang-kafka")),
+                        Map.of("wayang-kafka", List.of("wayang-runtime")))));
+
+        assertEquals(List.of("wayang-kafka"),
+                snapshot.componentArtifacts().get("wayang.endpoints.kafka-publish"));
+    }
+
+    @Test
+    void rejectsInvalidArtifactIdentifiers() {
+        var invalid = provider("extension.test", Map.of("wayang.test.capability", List.of("../outside")), Map.of());
+
+        assertThrows(IllegalStateException.class,
+                () -> ReleaseArtifactContributionRegistry.from(List.of(invalid)));
+    }
+
+    @Test
+    void rejectsComponentsWithoutArtifactRoots() {
+        var invalid = provider("extension.test", Map.of("wayang.test.capability", List.of()), Map.of());
+
+        assertThrows(IllegalStateException.class,
+                () -> ReleaseArtifactContributionRegistry.from(List.of(invalid)));
+    }
+
     private static ReleaseArtifactContributionProvider provider(String id,
             Map<String, List<String>> components, Map<String, List<String>> artifacts) {
         return new ReleaseArtifactContributionProvider() {
