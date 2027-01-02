@@ -356,21 +356,21 @@ class CamelCoreIntegrationRuntimeTest {
             });
 
             MockEndpoint priority = runtime.camelContext().getEndpoint(
-                    "{\"order\":{\"priority\":\"low\"}}",
+                    "mock:json-cbr-priority", MockEndpoint.class);
             MockEndpoint fallback = runtime.camelContext().getEndpoint(
-                    "{\"order\":{\"priority\":7}}",
+                    "mock:json-cbr-fallback", MockEndpoint.class);
             priority.expectedBodiesReceived("{\"order\":{\"priority\":\"high\"}}");
             fallback.expectedBodiesReceived(
+                    "{\"order\":{\"priority\":\"low\"}}",
+                    "{\"order\":{\"priority\":7}}",
                     "{\"order\":{}}");
-                    "{\\"order\\":{\\"priority\\":7}}",
-                    "{\\"order\\":{}}");
 
             ProducerTemplate producer = runtime.camelContext().createProducerTemplate();
             try {
+                producer.sendBody(sourceUri, "{\"order\":{\"priority\":\"high\"}}");
+                producer.sendBody(sourceUri, "{\"order\":{\"priority\":\"low\"}}");
+                producer.sendBody(sourceUri, "{\"order\":{\"priority\":7}}");
                 producer.sendBody(sourceUri, "{\"order\":{}}");
-                producer.sendBody(sourceUri, undefined);
-                producer.sendBody(sourceUri, undefined);
-                producer.sendBody(sourceUri, undefined);
                 priority.assertIsSatisfied();
                 fallback.assertIsSatisfied();
             } finally {
