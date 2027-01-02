@@ -149,7 +149,7 @@ class CanonicalIntegrationJsonTest {
         assertTrue(canonical.contains("\"amqpConfiguration\":{"));
         assertTrue(canonical.contains("\"brokerPolicyId\":\"jms-policy\""));
         assertTrue(canonical.contains("\"settlementMode\":\"SETTLED\""));
-        assertEquals(64, CanonicalIntegrationJson.sha256(v5).length);
+        assertEquals(64, CanonicalIntegrationJson.sha256(v5).length());
     }
 
     private static IntegrationDefinition definition(Map<String, String> properties) {
