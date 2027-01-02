@@ -156,10 +156,52 @@ class PublishTest {
     }
 
     @Test
+    @SuppressWarnings("unchecked")
+    void selectedRuntimeProviderAddsOnlyItsAdapterArtifactToTheRelease() {
+        Map<String, Object> source = (Map<String, Object>) Json.read(bundle(false, false, "Camel runtime"));
+        source.put("formatVersion", 2);
+        source.put("typedDefinitions", List.of(Map.of(
+                "apiVersion", "acme.invoice/v1", "id", "invoice-camel", "publishedVersion", 1,
+                "document", Map.of("nodes", List.of()))));
+        Map<String, Object> requires = new LinkedHashMap<>((Map<String, Object>) source.get("requires"));
+        requires.put("runtimeComponents", List.of());
+        source.put("requires", requires);
+        source.put("provenance", Map.of(
+                "inventoryStatus", "resolved",
+                "capabilityPacks", List.of(),
+                "nodeDescriptors", List.of(),
+                "engineAdapters", List.of(Map.of("id", "apache-camel-core", "version", "4.22.3")),
+                "definitionRequirements", List.of(
+                        Map.of("selector", "PROCESS:report", "nodeTypeIds", List.of(),
+                                "engineAdapterIds", List.of(), "componentRoots", List.of(), "runtimeProviderIds", List.of()),
+                        Map.of("selector", "acme.invoice/v1:invoice-camel",
+                                "nodeTypeIds", List.of(),
+                                "engineAdapterIds", List.of("apache-camel-core"),
+                                "componentRoots", List.of(),
+                                "runtimeProviderIds", List.of("apache-camel-core")))));
+        var generated = Publisher.generate(Json.write(source), OPTS);
+
+        String pom = text(generated, "pom.xml");
+        assertTrue(pom.contains("<artifactId>wayang-integration-camel</artifactId>"));
+        Map<?, ?> dependencyGraph = (Map<?, ?>) Json.read(
+                text(generated, "src/main/resources/wayang/project-dependency-graph.json"));
+        Map<?, ?> typed = (Map<?, ?>) ((List<?>) dependencyGraph.get("typedDefinitions")).get(0);
+        assertEquals(List.of("apache-camel-core"), typed.get("runtimeProviderIds"));
+        Map<?, ?> lock = (Map<?, ?>) Json.read(text(generated, "src/main/resources/wayang/artifact-lock.json"));
+        assertEquals(List.of("apache-camel-core"), lock.get("runtimeProviders"));
+        assertTrue(((List<?>) lock.get("roots")).contains("wayang-integration-camel"));
+        assertTrue(((List<?>) lock.get("pomRoots")).contains("wayang-integration-camel"));
+        assertTrue(((List<?>) lock.get("artifacts")).stream()
+                .anyMatch(artifact -> "wayang-integration-ir".equals(((Map<?, ?>) artifact).get("artifactId"))));
+    }
+
+    @Test
     void aConnectorFreeReleaseDependsOnTheEmbeddedRuntimeAlone() {
         var p = Publisher.generate(bundle(false, false, "Plain"), OPTS);
         String pom = text(p, "pom.xml");
         assertTrue(pom.contains("<artifactId>wayang-embed</artifactId>"));
+        assertFalse(pom.contains("wayang-integration-camel"),
+                "Camel runtime is not a dependency until a Studio definition selects its provider");
         assertFalse(pom.contains("wayang-connectors"), "nothing calls a connector, so the connector library is not a dependency");
         assertFalse(pom.contains("quarkus") || pom.contains("api-core") || pom.contains("wayang-api"));
         assertTrue(p.connectors().isEmpty());
