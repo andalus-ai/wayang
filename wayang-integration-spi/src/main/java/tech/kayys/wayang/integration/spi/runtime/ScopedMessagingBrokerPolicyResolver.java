@@ -35,8 +35,8 @@ public final class ScopedMessagingBrokerPolicyResolver implements MessagingBroke
             }
             return stage.thenApply(result -> {
                 Objects.requireNonNull(result, "messaging policy resolver returned a null result");
-                if (result.isPresent() && !result.get().isScopedTo(request)) {
-                    throw new SecurityException("resolved messaging policy exceeds or differs from the requested scope");
+                if (result.isPresent() && !result.get().isScopedTo(tenantId, request)) {
+                    throw new SecurityException("resolved messaging policy exceeds or differs from the authenticated tenant scope");
                 }
                 return result;
             });
