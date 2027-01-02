@@ -25,21 +25,19 @@ public record IntegrationExtensionDescriptor(
         Objects.requireNonNull(kinds, "kinds");
         Objects.requireNonNull(capabilities, "capabilities");
         Objects.requireNonNull(dependencies, "dependencies");
-        Set<ExtensionKind> declaredKinds = Set.copyOf(kinds);
-        Set<ExtensionCapability> declaredCapabilities = Set.copyOf(capabilities);
-        List<ExtensionDependency> declaredDependencies = List.copyOf(dependencies);
-        kinds = declaredKinds;
-        capabilities = declaredCapabilities;
-        dependencies = declaredDependencies;
-        if (declaredDependencies.stream().map(ExtensionDependency::extensionId).distinct().count()
-                != declaredDependencies.size()) {
+        kinds = Set.copyOf(kinds);
+        capabilities = Set.copyOf(capabilities);
+        dependencies = List.copyOf(dependencies);
+        Set<ExtensionKind> declaredKinds = kinds;
+        String declaredExtensionId = extensionId;
+        if (dependencies.stream().map(ExtensionDependency::extensionId).distinct().count() != dependencies.size()) {
             throw new IllegalArgumentException("An extension cannot declare the same dependency more than once");
         }
         if (declaredKinds.isEmpty()) throw new IllegalArgumentException("An extension must declare at least one kind");
-        if (declaredCapabilities.stream().anyMatch(capability -> !declaredKinds.contains(capability.kind()))) {
+        if (capabilities.stream().anyMatch(capability -> !declaredKinds.contains(capability.kind()))) {
             throw new IllegalArgumentException("Every capability kind must be declared by the extension");
         }
-        if (declaredDependencies.stream().anyMatch(dependency -> dependency.extensionId().equals(normalizedExtensionId))) {
+        if (dependencies.stream().anyMatch(dependency -> dependency.extensionId().equals(declaredExtensionId))) {
             throw new IllegalArgumentException("An extension cannot depend on itself");
         }
     }

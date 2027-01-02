@@ -1,0 +1,44 @@
+package tech.kayys.wayang.integration.spi.agent;
+
+import java.time.Instant;
+import java.util.Objects;
+
+/** Invocation context supplied by the trusted agent runtime, never constructed from model arguments alone. */
+public record AgentToolInvocation(
+        String invocationId,
+        String toolId,
+        String tenantId,
+        String projectId,
+        String agentId,
+        String runId,
+        String actorId,
+        String approvalReceipt,
+        Instant deadline,
+        String correlationId,
+        byte[] input) {
+    public AgentToolInvocation {
+        invocationId = required(invocationId, "invocationId");
+        toolId = required(toolId, "toolId");
+        tenantId = required(tenantId, "tenantId");
+        projectId = required(projectId, "projectId");
+        agentId = required(agentId, "agentId");
+        runId = required(runId, "runId");
+        actorId = optional(actorId);
+        approvalReceipt = optional(approvalReceipt);
+        Objects.requireNonNull(deadline, "deadline");
+        correlationId = required(correlationId, "correlationId");
+        input = Objects.requireNonNull(input, "input").clone();
+    }
+
+    @Override public byte[] input() { return input.clone(); }
+
+    private static String required(String value, String field) {
+        Objects.requireNonNull(value, field);
+        if (value.isBlank() || !value.equals(value.trim())) throw new IllegalArgumentException(field + " must be non-blank and trimmed");
+        return value;
+    }
+
+    private static String optional(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
+    }
+}

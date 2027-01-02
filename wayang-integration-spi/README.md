@@ -94,3 +94,29 @@ EIP pattern compilers, native processors, event triggers and agent-tool provider
 separate narrow SPIs over engine-neutral descriptors. Engine-specific compilers may translate
 those contracts to Camel routes, native execution plans, or other engines without changing the
 connector contract.
+
+
+## Agent Builder tool contract
+
+The `agent` package defines engine-neutral contracts for exposing capabilities as agent tools.
+It deliberately does not depend on `wayang-agent`, Andalus, Camel or a JSON implementation.
+
+- `AgentToolDescriptor` publishes a stable tool ID/version, display metadata, JSON schemas,
+  mutation/idempotency and approval declarations, and optional connector-operation provenance.
+- `AgentToolProvider` contributes native or connector-backed tools.
+- `AgentToolInvocation` carries trusted tenant/project/agent/run/actor context, deadline,
+  correlation and opaque input bytes.
+- `AgentToolInvocationAuthorizer` is mandatory at registry construction and is invoked before
+  every provider call.
+- `AgentToolRegistry` provides deterministic discovery, duplicate rejection, deadline checks
+  and authorization-before-invocation.
+
+Register providers with
+`META-INF/services/tech.kayys.wayang.integration.spi.agent.AgentToolProvider` or wire them
+explicitly. ServiceLoader providers are trusted in-process code, not sandboxed plugins.
+
+The registry does not parse JSON, validate JSON Schema, resolve project connections, verify
+approval receipts itself, or replace the existing Agent Builder runtime. Those responsibilities
+belong to trusted adapters and policy services. The runtime adapter must re-check authorization
+on every invocation and map the existing AgentToolBinding/connection-reference model to the
+provider's stable tool ID.
