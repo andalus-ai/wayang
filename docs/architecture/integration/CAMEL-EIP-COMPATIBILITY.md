@@ -35,7 +35,7 @@ The Camel adapter supports a deliberately closed message-processing subset on a 
 - `wayang.transform` operations: `uppercase`, `lowercase`, `trim`, `prefix`, `suffix`, and literal `replace`.
 - `wayang.filter` references an existing typed schema-v3 `HEADER_EQUALS` condition by `conditionExpressionId`.
 - Transformations require a non-null String body. A non-String or null body fails the exchange rather than silently coercing an arbitrary object.
-- Prefix, suffix, search and replacement operands are bounded to 4,096 characters. Transform operations accept only their documented property keys; unknown keys and operations are rejected during compilation.
+- Prefix, suffix, search and replacement operands are bounded to 4,096 characters; literal replacement search cannot be empty. Transformed bodies are limited to 1 MiB, with expansion checked before prefix/suffix/replace allocation. Transform operations accept only their documented property keys; unknown keys and operations are rejected during compilation.
 - Filter header-name lookup is case-insensitive and rejects ambiguous duplicate case variants; value matching uses exact String equality. Missing, null, non-String, or non-matching headers stop the exchange; following route nodes and sends are not executed.
 - The adapter does not expose Camel Simple, scripting, bean invocation, OGNL, reflection, arbitrary method calls, regex replacement, JSONPath, or user-supplied Java code.
 
