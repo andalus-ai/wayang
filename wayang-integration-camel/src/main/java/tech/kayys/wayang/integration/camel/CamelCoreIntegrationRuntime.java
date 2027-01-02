@@ -11,6 +11,7 @@ import org.apache.camel.impl.DefaultCamelContext;
 import tech.kayys.wayang.integration.camel.storage.ConfinedFileStore;
 import tech.kayys.wayang.integration.camel.storage.FileStoragePolicyResolver;
 import tech.kayys.wayang.integration.ir.CanonicalIntegrationJson;
+import tech.kayys.wayang.integration.ir.AggregatorOptions;
 import tech.kayys.wayang.integration.ir.FileEndpointConfiguration;
 import tech.kayys.wayang.integration.ir.IntegrationDefinition;
 import tech.kayys.wayang.integration.spi.runtime.DeploymentReceipt;
@@ -56,6 +57,7 @@ public final class CamelCoreIntegrationRuntime implements IntegrationRuntime {
     private final RuntimeDescriptor descriptor;
     private final ConfinedFileStore fileStore;
     private final Map<String, DeploymentEntry> deployments = new ConcurrentHashMap<>();
+    private final Map<String, List<BoundedAggregationRepository>> aggregationRepositories = new ConcurrentHashMap<>();
     private final Map<DeploymentIdentity, DeploymentEntry> activeDeployments = new ConcurrentHashMap<>();
     private final Object lifecycleLock = new Object();
     private volatile boolean closed;
@@ -188,6 +190,7 @@ public final class CamelCoreIntegrationRuntime implements IntegrationRuntime {
                 }
             }
             Set<String> processedFiles = ConcurrentHashMap.newKeySet();
+            List<BoundedAggregationRepository> deploymentAggregationRepositories = new ArrayList<>();
 
             try {
                 camelContext.addRoutes(new RouteBuilder() {
@@ -253,7 +256,36 @@ public final class CamelCoreIntegrationRuntime implements IntegrationRuntime {
                                 continue;
                             }
 
-                            if (route.fanOut() != null) {
+                            if (route.aggregator() != null) {
+                                CamelRouteCompiler.CompiledAggregator compiled = route.aggregator();
+                                AggregatorOptions options = compiled.options();
+                                BoundedAggregationRepository repository =
+                                        new BoundedAggregationRepository(options.maxGroups());
+                                deploymentAggregationRepositories.add(repository);
+                                org.apache.camel.AggregationStrategy strategy = aggregationStrategy(options);
+                                var aggregate = camelRoute.aggregate(new org.apache.camel.Expression() {
+                                    @Override
+                                    public <T> T evaluate(Exchange exchange, Class<T> type) {
+                                        Object value = exchange.getMessage().getHeader(options.correlationHeader());
+                                        if (!(value instanceof String key) || key.isBlank() || key.length() > 256) {
+                                            throw new IllegalArgumentException(
+                                                    "wayang.aggregator requires a non-blank String correlation header of at most 256 characters");
+                                        }
+                                        return type.cast(compiled.scopeId() + ":" + key);
+                                    }
+                                }, strategy);
+                                aggregate.aggregationRepository(repository);
+                                aggregate.optimisticLocking();
+                                aggregate.optimisticLockingSyncRetry();
+                                aggregate.optimisticLockRetryPolicy(
+                                        new org.apache.camel.processor.aggregate.OptimisticLockRetryPolicy()
+                                                .maximumRetries(16).retryDelay(10).maximumRetryDelay(250));
+                                if (options.completionSize() > 0) aggregate.completionSize(options.completionSize());
+                                if (options.completionTimeoutMillis() > 0) {
+                                    aggregate.completionTimeout(options.completionTimeoutMillis());
+                                }
+                                aggregate.to(route.targetUris().getFirst());
+                            } else if (route.fanOut() != null) {
                                 CamelRouteCompiler.CompiledFanOut fanOut = route.fanOut();
                                 if (fanOut.multicast()) {
                                     var multicast = camelRoute.multicast();
@@ -373,6 +405,7 @@ public final class CamelCoreIntegrationRuntime implements IntegrationRuntime {
                     camelContext.start();
                 }
             } catch (Exception failure) {
+                deploymentAggregationRepositories.forEach(BoundedAggregationRepository::clear);
                 for (String routeId : routeIds) {
                     try {
                         removeRouteIfPresent(routeId);
@@ -383,6 +416,9 @@ public final class CamelCoreIntegrationRuntime implements IntegrationRuntime {
                 throw failure;
             }
 
+            if (!deploymentAggregationRepositories.isEmpty()) {
+                aggregationRepositories.put(deploymentId, List.copyOf(deploymentAggregationRepositories));
+            }
             DeploymentReceipt receipt = new DeploymentReceipt(deploymentId, artifact.integrationId(),
                     artifact.version(), DeploymentStatus.ACTIVE, Instant.now());
             DeploymentEntry entry = new DeploymentEntry(identity, artifact.definitionDigest(),
@@ -391,6 +427,91 @@ public final class CamelCoreIntegrationRuntime implements IntegrationRuntime {
             activeDeployments.put(identity, entry);
             return receipt;
         }
+    }
+
+
+    private static org.apache.camel.AggregationStrategy aggregationStrategy(AggregatorOptions options) {
+        return new org.apache.camel.AggregationStrategy() {
+            @Override
+            public Exchange aggregate(Exchange oldExchange, Exchange newExchange) {
+                if (newExchange == null) return oldExchange;
+                Object incoming = newExchange.getMessage().getBody();
+                Object snapshot;
+                int incomingBytes;
+                if (incoming instanceof String text) {
+                    incomingBytes = text.getBytes(java.nio.charset.StandardCharsets.UTF_8).length;
+                    snapshot = text;
+                } else if (incoming instanceof byte[] bytes) {
+                    incomingBytes = bytes.length;
+                    snapshot = bytes.clone();
+                } else {
+                    throw new IllegalArgumentException(
+                            "wayang.aggregator accepts only String or byte[] message bodies");
+                }
+                if (incomingBytes > 1_048_576) {
+                    throw new IllegalArgumentException("wayang.aggregator item exceeds the 1 MiB limit");
+                }
+
+                Integer storedCount = oldExchange == null ? null
+                        : oldExchange.getProperty("wayang.aggregate.message-count", Integer.class);
+                Long storedBytes = oldExchange == null ? null
+                        : oldExchange.getProperty("wayang.aggregate.body-bytes", Long.class);
+                int previousCount = storedCount == null ? 0 : storedCount;
+                long previousBytes = storedBytes == null ? 0L : storedBytes;
+                int nextCount = previousCount + 1;
+                long nextBytes = previousBytes + incomingBytes;
+                if (nextCount > options.maxMessagesPerGroup() || nextBytes > 16L * 1_048_576) {
+                    throw new IllegalArgumentException(
+                            "wayang.aggregator group exceeds its message-count or 16 MiB payload limit");
+                }
+
+                Exchange result = newExchange;
+                switch (options.strategy()) {
+                    case GROUPED_BODIES -> {
+                        List<Object> bodies = new ArrayList<>();
+                        if (oldExchange != null) {
+                            Object previous = oldExchange.getMessage().getBody();
+                            if (!(previous instanceof List<?> values)) {
+                                throw new IllegalStateException("GROUPED_BODIES aggregation state is not a List");
+                            }
+                            bodies.addAll(values);
+                        }
+                        bodies.add(snapshot);
+                        result.getMessage().setBody(bodies);
+                    }
+                    case CONCATENATED_TEXT -> {
+                        if (!(snapshot instanceof String text)) {
+                            throw new IllegalArgumentException("CONCATENATED_TEXT accepts only String bodies");
+                        }
+                        String previous = oldExchange == null ? "" : oldExchange.getMessage().getBody(String.class);
+                        result.getMessage().setBody(previous + text);
+                    }
+                    case LATEST -> result.getMessage().setBody(snapshot);
+                }
+                result.setProperty("wayang.aggregate.message-count", nextCount);
+                result.setProperty("wayang.aggregate.body-bytes", nextBytes);
+                return result;
+            }
+
+            @Override
+            public void timeout(Exchange exchange, int index, int total, long timeout) {
+                exchange.setProperty("wayang.aggregate.completion-reason", "timeout");
+            }
+
+            @Override
+            public void onCompletion(Exchange exchange) {
+                Integer count = exchange.getProperty("wayang.aggregate.message-count", Integer.class);
+                int aggregateSize = count == null ? 1 : count;
+                exchange.getMessage().setHeader("Wayang-Aggregation-Size", aggregateSize);
+                String reason = exchange.getProperty("wayang.aggregate.completion-reason", String.class);
+                if (reason == null) {
+                    boolean sizeReached = options.completionSize() > 0
+                            && aggregateSize >= options.completionSize();
+                    reason = sizeReached ? "size" : "timeout";
+                }
+                exchange.getMessage().setHeader("Wayang-Aggregation-Completion-Reason", reason);
+            }
+        };
     }
 
     private String transformJson(String json, CamelRouteCompiler.CompiledAction action) throws Exception {
@@ -526,6 +647,8 @@ public final class CamelCoreIntegrationRuntime implements IntegrationRuntime {
                     for (String routeId : entry.routeIds) {
                         removeRouteIfPresent(routeId);
                     }
+                    List<BoundedAggregationRepository> repositories = aggregationRepositories.remove(deploymentId);
+                    if (repositories != null) repositories.forEach(BoundedAggregationRepository::clear);
                     entry.status = DeploymentStatus.STOPPED;
                     activeDeployments.remove(entry.identity, entry);
                     return CompletableFuture.completedFuture(null);
@@ -583,6 +706,9 @@ public final class CamelCoreIntegrationRuntime implements IntegrationRuntime {
             }
             try {
                 camelContext.stop();
+                aggregationRepositories.values().forEach(repositories ->
+                        repositories.forEach(BoundedAggregationRepository::clear));
+                aggregationRepositories.clear();
                 deployments.values().forEach(entry -> entry.status = DeploymentStatus.STOPPED);
                 activeDeployments.clear();
                 closed = true;

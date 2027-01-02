@@ -29,6 +29,7 @@ public final class CamelExtensionRegistry {
             "wayang.json-transform",
             "wayang.filter",
             "wayang.splitter",
+            "wayang.aggregator",
             "wayang.multicast",
             "wayang.recipient-list",
             "wayang.routing-slip",

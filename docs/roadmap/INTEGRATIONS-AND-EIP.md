@@ -761,13 +761,17 @@ See [Agent Builder and connector interoperability](../architecture/integration/A
 **Next gates:** implement the trusted connection-profile resolver and revocation-aware lease lifecycle; integrate authorization into deployment planning before side effects; then add Camel JMS/AMQP runtime adapters, bounded connection pooling, recovery semantics and real-broker integration tests. Run the full Maven reactor and CI before treating this increment as verified.
 
 
-### Apache Camel bounded Splitter runtime — 2027-01-02
+### Apache Camel Splitter and Aggregator runtime — 2027-01-02
 
-**Status: implementation and focused runtime tests authored; Maven/CI verification pending.**
+**Status: Splitter and bounded Aggregator compilation/runtime support and focused tests authored; Maven/CI verification pending.**
 
-- Registered `wayang.splitter` as an executable built-in capability without changing Integration IR schema versions or canonical JSON.
-- Compiled BODY, HEADER and TOKENIZE split expressions as a linear route action, with required `maxParts` bounds and strict option validation.
-- Wired Camel Split streaming and parallel-processing flags; split parts continue through the existing downstream route actions.
-- Added runtime coverage for successful fan-out to the downstream send and fail-closed over-limit input.
-- Aggregator remains contract-only. It requires bounded in-memory group/message accounting, correlation isolation, size/timeout completion, cleanup on undeploy and explicit non-durable semantics before runtime enablement.
-- No legacy executor migration or semantic parity claim is made.
+- Retain the existing `wayang.splitter` engine-neutral `SplitOptions` contract and BODY/HEADER/TOKENIZE execution. No schema-version or canonical-JSON change.
+- Register `wayang.aggregator` as an executable built-in capability using the existing engine-neutral `AggregatorOptions` contract; no IR schema change.
+- Compile Aggregator only as one start node followed by one terminal `wayang.send`; require a safe String correlation header, allowlisted strategy, bounded completion policy, active-group limit and per-group message limit.
+- Use tenant/integration/deployment/route-scoped correlation keys and a deployment-scoped optimistic-locking in-memory repository with a hard maximum active-group count and bounded synchronous conflict retries.
+- Implement `GROUPED_BODIES`, `CONCATENATED_TEXT`, and `LATEST` strategies; restrict bodies to String/byte[], cap items at 1 MiB and groups at 16 MiB, and emit aggregate size/completion-reason metadata.
+- Clear incomplete groups on undeploy and reject route-level redelivery until downstream acknowledgement/replay semantics are defined. The repository is ephemeral and process-local; no restart recovery, multi-replica coordination, transactional acknowledgement, exactly-once, or legacy parity is claimed.
+- Add tests for interleaved groups, all strategies, timeout/partial completion, missing keys, group/message bounds and undeploy cleanup.
+- [ ] Run `mvn -pl wayang-integration-camel -am test` and required repository CI; resolve failures before upgrading the status to verified.
+- [ ] Add a persistent tenant-scoped aggregation repository, replica fencing, recovery/replay and acknowledgement/transaction contracts before production HA workloads.
+- [ ] Add legacy differential fixtures and Studio catalog/publisher dependency-closure support before parity claims.

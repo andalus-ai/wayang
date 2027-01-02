@@ -7,6 +7,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import tech.kayys.wayang.integration.ir.ComponentCatalog;
 import tech.kayys.wayang.integration.ir.ConditionExpression;
 import tech.kayys.wayang.integration.ir.ConditionExpressionKind;
+import tech.kayys.wayang.integration.ir.AggregatorOptions;
 import tech.kayys.wayang.integration.ir.EndpointDefinition;
 import tech.kayys.wayang.integration.ir.EndpointRole;
 import tech.kayys.wayang.integration.ir.ErrorPolicy;
@@ -50,6 +51,11 @@ public final class CamelRouteCompiler {
     static final String FILTER_PATTERN = "wayang.filter";
     static final String JSON_TRANSFORM_PATTERN = "wayang.json-transform";
     static final String SPLITTER_PATTERN = "wayang.splitter";
+    static final String AGGREGATOR_PATTERN = "wayang.aggregator";
+    static final int MAX_AGGREGATOR_GROUPS = 1_024;
+    static final int MAX_AGGREGATOR_MESSAGES_PER_GROUP = 1_000;
+    static final int MAX_AGGREGATOR_COMPLETION_SIZE = 1_000;
+    static final long MAX_AGGREGATOR_TIMEOUT_MILLIS = 300_000L;
     private static final ObjectMapper JSON_VALIDATOR = new ObjectMapper(JsonFactory.builder()
             .enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION).build())
             .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
@@ -268,6 +274,9 @@ public final class CamelRouteCompiler {
         if (nodes.values().stream().anyMatch(node -> CBR_PATTERN.equals(node.patternId()))) {
             return compileCbrRoute(route, source, endpoints, conditionExpressions, nodes,
                     tenantId, integrationId, deploymentId);
+        }
+        if (nodes.values().stream().anyMatch(node -> AGGREGATOR_PATTERN.equals(node.patternId()))) {
+            return compileAggregatorRoute(route, source, endpoints, nodes, tenantId, integrationId, deploymentId);
         }
         if (nodes.values().stream().anyMatch(node -> MULTICAST_PATTERN.equals(node.patternId())
                 || RECIPIENT_LIST_PATTERN.equals(node.patternId()))) {
@@ -568,6 +577,106 @@ public final class CamelRouteCompiler {
         CompiledFanOut compiled = new CompiledFanOut(multicast, parallel, stopOnException, timeout, targetUris);
         return new CompiledRoute(routeId, sourceUri, List.of(), null, null, compiled,
                 route.errorPolicy().retryPolicy(), null, fileSource, fileTargets, List.of());
+    }
+
+
+    private CompiledRoute compileAggregatorRoute(RouteDefinition route, EndpointDefinition source,
+                                                  Map<String, EndpointDefinition> endpoints,
+                                                  Map<String, RouteNode> nodes,
+                                                  String tenantId, String integrationId, String deploymentId) {
+        rejectFileConsumerSource(source, "aggregator");
+        RouteNode node = nodes.get(route.startNodeId());
+        if (node == null || !AGGREGATOR_PATTERN.equals(node.patternId()) || node.targetEndpointId() != null
+                || nodes.size() != 2 || route.edges().size() != 1) {
+            throw new IllegalArgumentException("Aggregator requires one start node and one terminal wayang.send node");
+        }
+        Set<String> required = Set.of("correlationHeader", "strategy", "maxGroups", "maxMessagesPerGroup");
+        Set<String> allowed = new HashSet<>(required);
+        allowed.add("completionSize");
+        allowed.add("completionTimeoutMillis");
+        if (!allowed.containsAll(node.properties().keySet())
+                || !node.properties().keySet().containsAll(required)) {
+            throw new IllegalArgumentException("Aggregator requires correlationHeader, strategy, maxGroups and maxMessagesPerGroup");
+        }
+        String correlationHeader = node.properties().get("correlationHeader");
+        if (correlationHeader == null || !correlationHeader.matches("[A-Za-z0-9][A-Za-z0-9._-]{0,127}")) {
+            throw new IllegalArgumentException("Aggregator correlationHeader must be a safe header token");
+        }
+        AggregatorOptions.Strategy strategy;
+        try {
+            strategy = AggregatorOptions.Strategy.valueOf(node.properties().get("strategy"));
+        } catch (RuntimeException invalid) {
+            throw new IllegalArgumentException("Aggregator strategy must be GROUPED_BODIES, CONCATENATED_TEXT or LATEST", invalid);
+        }
+        int completionSize = parseOptionalBoundedInt(node.properties().get("completionSize"),
+                0, MAX_AGGREGATOR_COMPLETION_SIZE, "completionSize");
+        long completionTimeout = parseOptionalBoundedLong(node.properties().get("completionTimeoutMillis"),
+                0L, MAX_AGGREGATOR_TIMEOUT_MILLIS, "completionTimeoutMillis");
+        if (completionTimeout > 0 && completionTimeout < 1_000L) {
+            throw new IllegalArgumentException("Aggregator completionTimeoutMillis must be zero or at least 1000ms");
+        }
+        int maxGroups = parseBoundedInt(node.properties().get("maxGroups"),
+                1, MAX_AGGREGATOR_GROUPS, "maxGroups");
+        int maxMessages = parseBoundedInt(node.properties().get("maxMessagesPerGroup"),
+                1, MAX_AGGREGATOR_MESSAGES_PER_GROUP, "maxMessagesPerGroup");
+        AggregatorOptions options = new AggregatorOptions(correlationHeader, strategy,
+                completionSize, completionTimeout, maxGroups, maxMessages);
+
+        RouteEdge edge = route.edges().getFirst();
+        if (!node.nodeId().equals(edge.fromNodeId()) || edge.condition() != null
+                || edge.conditionExpressionId() != null || edge.defaultBranch()) {
+            throw new IllegalArgumentException("Aggregator requires one unconditional edge to its terminal send node");
+        }
+        RouteNode send = nodes.get(edge.toNodeId());
+        if (send == null || !SEND_PATTERN.equals(send.patternId()) || !send.properties().isEmpty()
+                || send.targetEndpointId() == null) {
+            throw new IllegalArgumentException("Aggregator must terminate in one wayang.send node");
+        }
+        EndpointDefinition target = endpoints.get(send.targetEndpointId());
+        if (target == null || (target.role() != EndpointRole.PRODUCER
+                && target.role() != EndpointRole.BIDIRECTIONAL) || "file".equals(target.componentId())) {
+            throw new IllegalArgumentException("Aggregator target must be a non-file producer-capable endpoint");
+        }
+        if (route.errorPolicy().retryPolicy().maxAttempts() > 1) {
+            throw new IllegalArgumentException(
+                    "Aggregator routes cannot use route-level retries until downstream acknowledgement and replay semantics are defined");
+        }
+        validateErrorPolicy(route.errorPolicy());
+        String routeId = compiledRouteId(tenantId, integrationId, deploymentId, route);
+        String targetUri = resolveEndpointUri(target, EndpointRole.PRODUCER, tenantId, integrationId, deploymentId);
+        return new CompiledRoute(routeId, sourceUri(tenantId, integrationId, deploymentId, source),
+                List.of(targetUri), null, null, null, route.errorPolicy().retryPolicy(),
+                null, null, List.of(), List.of(), new CompiledAggregator(routeId + ":" + node.nodeId(), options));
+    }
+
+    private static int parseBoundedInt(String value, int minimum, int maximum, String name) {
+        int parsed = parseOptionalBoundedInt(value, minimum, maximum, name);
+        if (value == null) throw new IllegalArgumentException(name + " is required");
+        return parsed;
+    }
+
+    private static int parseOptionalBoundedInt(String value, int minimum, int maximum, String name) {
+        if (value == null) return minimum;
+        if (!value.matches("[0-9]{1,10}")) throw new IllegalArgumentException(name + " must be a decimal integer");
+        final int parsed;
+        try { parsed = Integer.parseInt(value); }
+        catch (NumberFormatException invalid) { throw new IllegalArgumentException(name + " is outside the supported range", invalid); }
+        if (parsed < minimum || parsed > maximum) {
+            throw new IllegalArgumentException(name + " must be between " + minimum + " and " + maximum);
+        }
+        return parsed;
+    }
+
+    private static long parseOptionalBoundedLong(String value, long minimum, long maximum, String name) {
+        if (value == null) return minimum;
+        if (!value.matches("[0-9]{1,12}")) throw new IllegalArgumentException(name + " must be a decimal integer");
+        final long parsed;
+        try { parsed = Long.parseLong(value); }
+        catch (NumberFormatException invalid) { throw new IllegalArgumentException(name + " is outside the supported range", invalid); }
+        if (parsed < minimum || parsed > maximum) {
+            throw new IllegalArgumentException(name + " must be between " + minimum + " and " + maximum);
+        }
+        return parsed;
     }
 
     private CompiledRoute compileCbrRoute(RouteDefinition route, EndpointDefinition source,
@@ -889,7 +998,15 @@ public final class CamelRouteCompiler {
                          String routingSlip, CompiledChoice choice, CompiledFanOut fanOut,
                          RetryPolicy retryPolicy, CompiledDynamicRouter dynamicRouter,
                          FileEndpointConfiguration fileSource, List<CompiledFileTarget> fileTargets,
-                         List<CompiledAction> actions) {
+                         List<CompiledAction> actions, CompiledAggregator aggregator) {
+        public CompiledRoute(String routeId, String sourceUri, List<String> targetUris,
+                             String routingSlip, CompiledChoice choice, CompiledFanOut fanOut,
+                             RetryPolicy retryPolicy, CompiledDynamicRouter dynamicRouter,
+                             FileEndpointConfiguration fileSource, List<CompiledFileTarget> fileTargets,
+                             List<CompiledAction> actions) {
+            this(routeId, sourceUri, targetUris, routingSlip, choice, fanOut, retryPolicy,
+                    dynamicRouter, fileSource, fileTargets, actions, null);
+        }
         public CompiledRoute {
             Objects.requireNonNull(routeId, "routeId");
             Objects.requireNonNull(sourceUri, "sourceUri");
@@ -897,6 +1014,13 @@ public final class CamelRouteCompiler {
             Objects.requireNonNull(retryPolicy, "retryPolicy");
             fileTargets = List.copyOf(fileTargets);
             actions = List.copyOf(actions);
+        }
+    }
+
+    public record CompiledAggregator(String scopeId, AggregatorOptions options) {
+        public CompiledAggregator {
+            Objects.requireNonNull(scopeId, "scopeId");
+            Objects.requireNonNull(options, "options");
         }
     }
 
