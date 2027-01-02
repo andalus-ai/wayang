@@ -210,6 +210,13 @@ public final class CamelCoreIntegrationRuntime implements IntegrationRuntime {
                                     for (CamelRouteCompiler.CompiledAction action : route.actions()) {
                                         switch (action.kind()) {
                                             case "send" -> camelRoute.to(action.targetUri());
+                                            case "json-transform" -> camelRoute.process(exchange -> {
+                                                Object body = exchange.getMessage().getBody();
+                                                if (!(body instanceof String json)) {
+                                                    throw new IllegalArgumentException("wayang.json-transform requires a non-null JSON String body");
+                                                }
+                                                exchange.getMessage().setBody(transformJson(json, action));
+                                            });
                                             case "filter" -> camelRoute.process(exchange -> {
                                                 if (!new HeaderEqualsPredicate(action.headerName(), action.expectedValue())
                                                         .matches(exchange)) {
@@ -262,6 +269,51 @@ public final class CamelCoreIntegrationRuntime implements IntegrationRuntime {
             activeDeployments.put(identity, entry);
             return receipt;
         }
+    }
+
+    private String transformJson(String json, CamelRouteCompiler.CompiledAction action) throws Exception {
+        if (json.length() > MAX_TRANSFORMED_BODY_LENGTH) {
+            throw new IllegalArgumentException("wayang.json-transform input exceeds the 1 MiB body limit");
+        }
+        com.fasterxml.jackson.databind.JsonNode parsed = objectMapper.readTree(json);
+        if (!(parsed instanceof com.fasterxml.jackson.databind.node.ObjectNode root)) {
+            throw new IllegalArgumentException("wayang.json-transform requires a JSON object at the document root");
+        }
+        String[] segments = action.value().split("\\.");
+        com.fasterxml.jackson.databind.node.ObjectNode parent = root;
+        for (int i = 0; i < segments.length - 1; i++) {
+            com.fasterxml.jackson.databind.JsonNode child = parent.get(segments[i]);
+            if (child == null && "set".equals(action.operation())) {
+                com.fasterxml.jackson.databind.node.ObjectNode created = objectMapper.createObjectNode();
+                parent.set(segments[i], created);
+                parent = created;
+            } else if (child instanceof com.fasterxml.jackson.databind.node.ObjectNode object) {
+                parent = object;
+            } else {
+                throw new IllegalArgumentException("JSON path traverses a missing or non-object property: " + segments[i]);
+            }
+        }
+        String leaf = segments[segments.length - 1];
+        switch (action.operation()) {
+            case "set" -> parent.set(leaf, objectMapper.readTree(action.replacement()));
+            case "remove" -> parent.remove(leaf);
+            case "rename" -> {
+                com.fasterxml.jackson.databind.JsonNode source = parent.get(leaf);
+                if (source == null) throw new IllegalArgumentException("JSON rename source property does not exist");
+                String destination = action.replacement().substring(action.replacement().lastIndexOf('.') + 1);
+                if (parent.has(destination)) {
+                    throw new IllegalArgumentException("JSON rename destination property already exists");
+                }
+                parent.set(destination, source.deepCopy());
+                parent.remove(leaf);
+            }
+            default -> throw new IllegalStateException("Compiler emitted an unknown JSON transform operation");
+        }
+        String result = objectMapper.writeValueAsString(root);
+        if (result.length() > MAX_TRANSFORMED_BODY_LENGTH) {
+            throw new IllegalArgumentException("wayang.json-transform output exceeds the 1 MiB body limit");
+        }
+        return result;
     }
 
     private static long parseShutdownTimeout(String configured) {

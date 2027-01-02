@@ -1,5 +1,9 @@
 package tech.kayys.wayang.integration.camel;
 
+import com.fasterxml.jackson.core.JsonFactory;
+import com.fasterxml.jackson.core.StreamReadFeature;
+import com.fasterxml.jackson.databind.DeserializationFeature;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import tech.kayys.wayang.integration.ir.ComponentCatalog;
 import tech.kayys.wayang.integration.ir.ConditionExpression;
 import tech.kayys.wayang.integration.ir.ConditionExpressionKind;
@@ -42,6 +46,10 @@ final class CamelRouteCompiler {
     static final int MAX_ROUTING_HOPS = 32;
     static final String TRANSFORM_PATTERN = "wayang.transform";
     static final String FILTER_PATTERN = "wayang.filter";
+    static final String JSON_TRANSFORM_PATTERN = "wayang.json-transform";
+    private static final ObjectMapper JSON_VALIDATOR = new ObjectMapper(JsonFactory.builder()
+            .enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION).build())
+            .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
     static final int MAX_RETRY_ATTEMPTS = 10;
 
     private final IntegrationDefinitionValidator validator;
@@ -260,6 +268,12 @@ final class CamelRouteCompiler {
                         throw new IllegalArgumentException("wayang.transform cannot declare a target endpoint");
                     }
                     actions.add(compileTransform(node));
+                }
+                case JSON_TRANSFORM_PATTERN -> {
+                    if (node.targetEndpointId() != null) {
+                        throw new IllegalArgumentException("wayang.json-transform cannot declare a target endpoint");
+                    }
+                    actions.add(compileJsonTransform(node));
                 }
                 case FILTER_PATTERN -> {
                     if (node.targetEndpointId() != null) {
@@ -550,6 +564,66 @@ final class CamelRouteCompiler {
         return CompiledAction.filter(expression.headerName(), expression.expectedValue());
     }
 
+    private CompiledAction compileJsonTransform(RouteNode node) {
+        String operation = node.properties().get("operation");
+        if (operation == null) throw new IllegalArgumentException("wayang.json-transform requires operation");
+        String path = node.properties().get("path");
+        Set<String> allowed;
+        String to = null;
+        switch (operation) {
+            case "set" -> {
+                allowed = Set.of("operation", "path", "value");
+                validateJsonPath(path);
+                String json = node.properties().get("value");
+                if (json == null || json.length() > 16_384) {
+                    throw new IllegalArgumentException("JSON set value must be present and at most 16384 characters");
+                }
+                try {
+                    if (JSON_VALIDATOR.readTree(json) == null) throw new IllegalArgumentException("JSON set value cannot be empty");
+                } catch (java.io.IOException invalidJson) {
+                    throw new IllegalArgumentException("JSON set value must be one valid JSON value", invalidJson);
+                }
+                to = json;
+            }
+            case "remove" -> {
+                allowed = Set.of("operation", "path");
+                validateJsonPath(path);
+            }
+            case "rename" -> {
+                allowed = Set.of("operation", "path", "to");
+                validateJsonPath(path);
+                to = node.properties().get("to");
+                validateJsonPath(to);
+                if (path.equals(to) || !parentPath(path).equals(parentPath(to))) {
+                    throw new IllegalArgumentException("JSON rename must target a different property in the same object");
+                }
+            }
+            default -> throw new IllegalArgumentException("Unsupported JSON transform operation: " + operation);
+        }
+        if (!allowed.equals(node.properties().keySet())) {
+            throw new IllegalArgumentException("Unexpected wayang.json-transform properties for operation " + operation);
+        }
+        return CompiledAction.jsonTransform(operation, path, null, to);
+    }
+
+    private static String parentPath(String path) {
+        int separator = path.lastIndexOf('.');
+        return separator < 0 ? "" : path.substring(0, separator);
+    }
+
+    private static void validateJsonPath(String path) {
+        if (path == null || path.length() > 1024) {
+            throw new IllegalArgumentException("JSON path must be present and at most 1024 characters");
+        }
+        String[] segments = path.split("\\.", -1);
+        if (segments.length > 16) throw new IllegalArgumentException("JSON path cannot exceed 16 object levels");
+        for (String segment : segments) {
+            if (!segment.matches("[A-Za-z_][A-Za-z0-9_-]{0,63}")) {
+                throw new IllegalArgumentException("JSON paths support simple object-property names only");
+            }
+        }
+    }
+
     private static final long MAX_RETRY_DELAY_MILLIS = 60_000L;
     private static final double MAX_RETRY_MULTIPLIER = 10.0d;
 
@@ -677,6 +751,9 @@ final class CamelRouteCompiler {
         }
         static CompiledAction filter(String headerName, String expectedValue) {
             return new CompiledAction("filter", null, null, null, null, headerName, expectedValue, null);
+        }
+        static CompiledAction jsonTransform(String operation, String path, String from, String to) {
+            return new CompiledAction("json-transform", operation, path, from, to, null, null, null);
         }
     }
 }
