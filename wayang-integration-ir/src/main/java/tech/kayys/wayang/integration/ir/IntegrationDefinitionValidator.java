@@ -40,7 +40,7 @@ public final class IntegrationDefinitionValidator {
   for (int i=0;i<definition.conditionExpressions().size();i++) {
    ConditionExpression expression=definition.conditionExpressions().get(i);
    if (!expressionIds.add(expression.expressionId())) add(errors,"WIR_DUPLICATE_CONDITION_EXPRESSION", "conditionExpressions["+i+"]", "Duplicate condition expression id: "+expression.expressionId());
-   if (expression.kind()!=ConditionExpressionKind.HEADER_EQUALS) add(errors,"WIR_CONDITION_KIND_UNSUPPORTED", "conditionExpressions["+i+"].kind", "Unsupported condition expression kind");
+   if (expression.kind()==null) add(errors,"WIR_CONDITION_KIND_UNSUPPORTED", "conditionExpressions["+i+"].kind", "Condition operator is required");
   }
   Set<String> routeIds=new HashSet<>();
   for(int i=0;i<definition.routes().size();i++) { RouteDefinition r=definition.routes().get(i); String p="routes["+i+"]"; if(!routeIds.add(r.routeId())) add(errors,"WIR_DUPLICATE_ROUTE",p,"Duplicate route id: "+r.routeId());
