@@ -59,7 +59,10 @@ final class BoundedSplitExpression implements Expression {
             return map.entrySet();
         }
         if (value instanceof Iterator<?> iterator) {
-            return () -> iterator;
+            return () -> new Iterator<Object>() {
+                @Override public boolean hasNext() { return iterator.hasNext(); }
+                @Override public Object next() { return iterator.next(); }
+            };
         }
         if (value.getClass().isArray()) {
             return () -> new Iterator<>() {
