@@ -46,7 +46,7 @@ public final class ConfinedFileStore {
         try (var policy = resolver.resolve(tenantId, configuration.storagePolicyId());
              var root = policy.openRoot();
              var directory = openDirectory(root, configuration.relativeDirectory())) {
-            var matcher = root.getFileSystem().getPathMatcher("glob:" + configuration.fileNamePattern());
+            var matcher = Path.of("").getFileSystem().getPathMatcher("glob:" + configuration.fileNamePattern());
             List<String> result = new ArrayList<>(configuration.maxMessagesPerPoll());
             for (Path entry : directory.current()) {
                 Path name = entry.getFileName();
@@ -192,7 +192,6 @@ public final class ConfinedFileStore {
     private static DirectoryChain openDirectory(SecureDirectoryStream<Path> root, String relative)
             throws IOException {
         List<SecureDirectoryStream<Path>> opened = new ArrayList<>();
-        opened.add(root);
         SecureDirectoryStream<Path> current = root;
         try {
             if (relative != null && !relative.isBlank()) {
@@ -202,7 +201,7 @@ public final class ConfinedFileStore {
                         throw new IOException("Invalid relative storage directory segment");
                     }
                     DirectoryStream<Path> child = current.newDirectoryStream(
-                            root.getFileSystem().getPath(segment), LinkOption.NOFOLLOW_LINKS);
+                            Path.of(segment), LinkOption.NOFOLLOW_LINKS);
                     if (!(child instanceof SecureDirectoryStream<Path> secure)) {
                         child.close();
                         throw new IOException("Filesystem provider lost secure directory handle support");
@@ -211,7 +210,7 @@ public final class ConfinedFileStore {
                     current = secure;
                 }
             }
-            return new DirectoryChain(opened);
+            return new DirectoryChain(root, opened);
         } catch (IOException | RuntimeException failure) {
             closeReverse(opened, failure);
             throw failure;
@@ -236,19 +235,21 @@ public final class ConfinedFileStore {
     }
 
     private static final class DirectoryChain implements AutoCloseable {
-        private final List<SecureDirectoryStream<Path>> streams;
+        private final SecureDirectoryStream<Path> root;
+        private final List<SecureDirectoryStream<Path>> children;
 
-        private DirectoryChain(List<SecureDirectoryStream<Path>> streams) {
-            this.streams = List.copyOf(streams);
+        private DirectoryChain(SecureDirectoryStream<Path> root, List<SecureDirectoryStream<Path>> children) {
+            this.root = root;
+            this.children = List.copyOf(children);
         }
 
         private SecureDirectoryStream<Path> current() {
-            return streams.get(streams.size() - 1);
+            return children.isEmpty() ? root : children.get(children.size() - 1);
         }
 
         @Override
         public void close() throws IOException {
-            closeReverse(streams, null);
+            closeReverse(children, null);
         }
     }
 }
