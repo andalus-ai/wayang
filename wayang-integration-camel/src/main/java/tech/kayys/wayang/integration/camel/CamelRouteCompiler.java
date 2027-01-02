@@ -55,14 +55,23 @@ final class CamelRouteCompiler {
     static final long MAX_IN_MEMORY_FILE_BYTES = 16L * 1024 * 1024;
 
     private final CamelExtensionRegistry extensionRegistry;
+    private final CamelEipPatternCompilerRegistry patternCompilerRegistry;
     private final IntegrationDefinitionValidator validator;
 
     CamelRouteCompiler() {
-        this(CamelExtensionRegistry.builtIns());
+        this(CamelExtensionRegistry.builtIns(), CamelEipPatternCompilerRegistry.discover(
+                Thread.currentThread().getContextClassLoader()));
     }
 
     CamelRouteCompiler(CamelExtensionRegistry extensionRegistry) {
+        this(extensionRegistry, CamelEipPatternCompilerRegistry.discover(
+                Thread.currentThread().getContextClassLoader()));
+    }
+
+    CamelRouteCompiler(CamelExtensionRegistry extensionRegistry,
+                       CamelEipPatternCompilerRegistry patternCompilerRegistry) {
         this.extensionRegistry = Objects.requireNonNull(extensionRegistry, "extensionRegistry");
+        this.patternCompilerRegistry = Objects.requireNonNull(patternCompilerRegistry, "patternCompilerRegistry");
         ComponentCatalog catalog = new ComponentCatalog() {
             @Override
             public boolean supportsEndpoint(String componentId) {
@@ -71,7 +80,8 @@ final class CamelRouteCompiler {
 
             @Override
             public boolean supportsPattern(String patternId) {
-                return CamelRouteCompiler.this.extensionRegistry.supportsExecutablePattern(patternId);
+                return CamelRouteCompiler.this.extensionRegistry.supportsExecutablePattern(patternId)
+                        || CamelRouteCompiler.this.patternCompilerRegistry.supports(patternId);
             }
         };
         this.validator = new IntegrationDefinitionValidator(catalog);
@@ -122,7 +132,7 @@ final class CamelRouteCompiler {
 
         List<CompiledRoute> compiled = new ArrayList<>();
         for (RouteDefinition route : definition.routes()) {
-            compiled.add(compileRoute(route, endpoints, definition.conditionExpressions(), tenantId, definition.integrationId(), deploymentId));
+            compiled.add(compileRoute(definition, route, endpoints, definition.conditionExpressions(), tenantId, definition.integrationId(), deploymentId));
         }
         return List.copyOf(compiled);
     }
@@ -200,7 +210,8 @@ final class CamelRouteCompiler {
         visited.add(endpointId);
     }
 
-    private CompiledRoute compileRoute(RouteDefinition route, Map<String, EndpointDefinition> endpoints,
+    private CompiledRoute compileRoute(IntegrationDefinition integration, RouteDefinition route,
+                                       Map<String, EndpointDefinition> endpoints,
                                        List<ConditionExpression> conditionExpressions,
                                        String tenantId, String integrationId, String deploymentId) {
         EndpointDefinition source = endpoints.get(route.sourceEndpointId());
@@ -209,6 +220,32 @@ final class CamelRouteCompiler {
         }
         if (route.nodes().isEmpty()) {
             throw new IllegalArgumentException("Route " + route.routeId() + " must contain at least one supported node");
+        }
+
+        CamelEipPatternCompiler selectedCompiler = null;
+        for (RouteNode node : route.nodes()) {
+            CamelEipPatternCompiler candidate = patternCompilerRegistry.compilerFor(node.patternId());
+            if (candidate != null) {
+                if (selectedCompiler != null && selectedCompiler != candidate) {
+                    throw new IllegalArgumentException("A route containing custom EIP patterns must be owned by one pattern compiler");
+                }
+                selectedCompiler = candidate;
+            }
+        }
+        if (selectedCompiler != null) {
+            String compiledId = compiledRouteId(tenantId, integrationId, deploymentId, route);
+            String compiledSourceUri = sourceUri(tenantId, integrationId, deploymentId, source);
+            CamelEipPatternCompilationContext context = new CamelEipPatternCompilationContext(
+                    integration, route, endpoints, conditionExpressions, tenantId, integrationId,
+                    deploymentId, compiledId, compiledSourceUri,
+                    (endpoint, role) -> resolveEndpointUri(endpoint, role, tenantId, integrationId, deploymentId));
+            CompiledRoute result = Objects.requireNonNull(selectedCompiler.compile(context),
+                    "EIP pattern compiler returned null: " + selectedCompiler.compilerId());
+            if (!compiledId.equals(result.routeId()) || !compiledSourceUri.equals(result.sourceUri())) {
+                throw new IllegalArgumentException("EIP pattern compiler '" + selectedCompiler.compilerId()
+                        + "' changed the compiler-assigned route identity or source URI");
+            }
+            return result;
         }
 
         Map<String, RouteNode> nodes = new HashMap<>();
