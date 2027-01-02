@@ -5,7 +5,11 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 
-/** Trusted metadata for one versioned engine adapter contributed by a server-side provider. */
+/**
+ * Trusted metadata for one versioned engine adapter contributed by a server-side provider.
+ * {@code runtimeProviderIds} names the independently packaged runtime artifacts required by
+ * this adapter; it is deliberately separate from logical runtime component IDs.
+ */
 public record EngineAdapterDescriptor(
         String id,
         String version,
