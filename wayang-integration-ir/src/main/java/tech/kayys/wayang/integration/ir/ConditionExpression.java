@@ -13,12 +13,12 @@ public record ConditionExpression(String expressionId, ConditionExpressionKind k
     public static final int MAX_EXPECTED_VALUE_LENGTH = 4096;
     public static final int MAX_JSON_PATH_LENGTH = 1024;
     private static final String JSON_NUMBER =
-            "-?(?:0|[1-9][0-9]*)(?:\\\\.[0-9]+)?(?:[eE][+-]?[0-9]+)?";
+            "-?(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?(?:[eE][+-]?[0-9]+)?";
     private static final Pattern JSON_NUMBER_PATTERN = Pattern.compile(JSON_NUMBER);
     private static final Pattern JSON_NUMBER_RANGE_PATTERN = Pattern.compile(
-            "\\\\[\\\\s*(" + JSON_NUMBER + ")\\\\s*,\\\\s*(" + JSON_NUMBER + ")\\\\s*\\\\]");
+            "\\[\\s*(" + JSON_NUMBER + ")\\s*,\\s*(" + JSON_NUMBER + ")\\s*\\]");
     private static final String JSON_PATH_PATTERN =
-            "\\\\$(?:\\\\.[A-Za-z_][A-Za-z0-9_-]{0,63}|\\\\[(?:0|[1-9][0-9]{0,5})\\\\]){1,16}";
+            "\\$(?:\\.[A-Za-z_][A-Za-z0-9_-]{0,63}|\\[(?:0|[1-9][0-9]{0,5})\\]){1,16}";
 
     /** Source-compatible constructor for schema versions 3 through 5. */
     public ConditionExpression(String expressionId, ConditionExpressionKind kind,
@@ -98,10 +98,10 @@ public record ConditionExpression(String expressionId, ConditionExpressionKind k
         for (int i = 1; i < value.length() - 1; i++) {
             char current = value.charAt(i);
             if (current == '"' || current < 0x20) return false;
-            if (current == '\\\\') {
+            if (current == '\\') {
                 if (++i >= value.length() - 1) return false;
                 char escaped = value.charAt(i);
-                if (escaped == '"' || escaped == '\\\\' || escaped == '/'
+                if (escaped == '"' || escaped == '\\' || escaped == '/'
                         || escaped == 'b' || escaped == 'f' || escaped == 'n'
                         || escaped == 'r' || escaped == 't') {
                     continue;
