@@ -34,7 +34,8 @@ Kafka connector direction (staged; not yet implemented in the Camel adapter): th
 - [ ] Add versioned provider metadata, API compatibility ranges, dependency declarations and provider health/lifecycle contracts before treating this as the complete extension registry.
 - [x] Add the executable CamelEndpointAdapterProvider SPI: trusted ServiceLoader/explicit registration, stable provider identity/version, component/role declarations, typed endpoint compilation, component-scheme validation, URI credential/fragment/control-character rejection, and runtime descriptor capability reporting (compiler/security tests authored; CI pending).
 - [x] Add the trusted, versioned CamelEipPatternCompiler SPI, immutable duplicate-safe registry, ServiceLoader discovery, custom pattern validation/dispatch, compiler-assigned route identity checks, runtime capability advertisement, and focused tests (CI pending).
-- [ ] Extract each built-in route-shape compiler from CamelRouteCompiler behind the new SPI; preserve the reviewed built-in allowlist and existing policy checks.
+- [ ] Extract each built-in route-shape compiler from CamelRouteCompiler behind the built-in strategy layer; preserve the reviewed built-in allowlist and existing policy checks.
+- [x] Extract routing-slip and dynamic-router route validation/plan construction into dedicated built-in compiler classes with an immutable context for tenant/deployment-scoped endpoint resolution, route identity and error-policy validation; retain existing route-level behavior and regression coverage.
 - [x] Add governed Camel routing slip and dynamic router patterns: ordered endpoint-ID routing slip; exchange-scoped dynamic destination resolution; deployment allowlists; bounded 32-hop limits; fail-closed unknown destinations; runtime tests authored (Maven/CI verification pending).
 - [ ] Add a route-plan validation/optimization pipeline and provider-neutral immutable execution plan before expanding the supported EIP graph shapes.
 - [ ] Harden governed file delivery with durable claim/checkpoint/ack state, poison-file policy and crash/restart recovery; current in-memory bounded ledger is not a durable delivery guarantee.
@@ -45,6 +46,13 @@ Kafka connector direction (staged; not yet implemented in the Camel adapter): th
 - [ ] Add authenticated, schema-validated agent invocation through the Andalus adapter; Camel must not own agent/model/tool execution.
 - [ ] Migrate additional connectors and EIP patterns behind parity tests; retain the existing engine until parity is demonstrated.
 - [ ] Add broker-backed recovery, delivery and operational tests.
+
+### Built-in routing pattern compiler extraction — 2027-01-02
+
+- Extracted routing-slip and dynamic-router compilation from `CamelRouteCompiler` into dedicated `CamelRoutingSlipPatternCompiler` and `CamelDynamicRouterPatternCompiler` implementations.
+- Added an immutable package-private compilation context to share the route, source/endpoint definitions, role-aware endpoint resolver, deterministic route identity and error-policy validation callback.
+- Kept topology validation, file-source rejection, endpoint allowlist checks, routing hop bounds and generated Camel execution-plan contracts intact. Existing compiler tests continue to exercise the patterns through the public compilation entry point.
+- Linear send/transform/filter, CBR, multicast/recipient-list and file/database patterns remain in the orchestrator and are not claimed as extracted.
 
 ### Executable Camel EIP pattern compiler SPI — 2027-01-02
 
