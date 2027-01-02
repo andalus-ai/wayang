@@ -39,6 +39,20 @@ public final class ConfinedFileStore {
         this.resolver = java.util.Objects.requireNonNull(resolver, "resolver");
     }
 
+
+    /** Resolves and validates the policy, root handle and configured relative directory before route activation. */
+    public void validate(String tenantId, FileEndpointConfiguration configuration) throws IOException {
+        requireOperation(configuration, configuration.operation());
+        if (configuration.moveAfterRead()) {
+            throw new IOException("moveAfterRead requires an explicit archive policy and is not enabled yet");
+        }
+        try (var policy = resolver.resolve(tenantId, configuration.storagePolicyId());
+             var root = policy.openRoot();
+             var directory = openDirectory(root, configuration.relativeDirectory(), policy.fileSystem())) {
+            enforcePolicy(policy, configuration, configuration.operation());
+        }
+    }
+
     /** Lists matching regular files, in provider iteration order, up to the configured poll limit. */
     public List<String> list(String tenantId, FileEndpointConfiguration configuration) throws IOException {
         return list(tenantId, configuration, ignored -> true);
