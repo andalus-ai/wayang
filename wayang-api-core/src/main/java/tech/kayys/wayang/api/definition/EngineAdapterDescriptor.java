@@ -43,10 +43,10 @@ public record EngineAdapterDescriptor(
         }
         runtimeProviderIds = Objects.requireNonNull(runtimeProviderIds, "runtimeProviderIds").stream().sorted().toList();
         unique.clear();
-        for (String providerId : runtimeProviderIds) {
-            requireId(providerId, "runtime provider");
-            if (!unique.add(providerId)) {
-                throw new IllegalArgumentException("Duplicate runtime provider '" + providerId + "'");
+        for (String runtimeProviderId : runtimeProviderIds) {
+            requireId(runtimeProviderId, "runtime provider");
+            if (!unique.add(runtimeProviderId)) {
+                throw new IllegalArgumentException("Duplicate runtime provider '" + runtimeProviderId + "'");
             }
         }
     }
