@@ -81,7 +81,7 @@ class IntegrationDeploymentReconciliationResourceTest {
 
     private static IntegrationResource resource(Principal principal, IntegrationDeploymentStore store, RecordingRuntime runtime) {
         IntegrationResource resource = new IntegrationResource();
-        resource.principals = () -> principal;
+        resource.principals = new Principals() { @Override public Principal current() { return principal; } };
         resource.deploymentStore = store;
         resource.runtimes = new IntegrationRuntimeRegistry() {
             @Override public IntegrationRuntime runtime() { return runtime; }
