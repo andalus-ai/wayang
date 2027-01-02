@@ -24,14 +24,24 @@ Only wayang-integration-camel may depend on Apache Camel. CamelContext, RouteBui
 
 The compiler must accept only typed logical endpoint and pattern IDs with validated properties. It must never accept raw Camel URIs, DSL fragments, scripts, class names, arbitrary component options or workflow-supplied plugin code.
 
-The Camel adapter now has an initial immutable `CamelExtensionRegistry` and declarative
-`CamelRuntimeExtension` contribution contract. It centralizes logical endpoint/EIP identifiers,
-rejects duplicate ownership, and can be injected into the runtime without changing existing
-constructors. **A declaration is not an executable provider:** compiler validation and runtime
-descriptor advertisement remain restricted to the reviewed built-in capabilities. Third-party
-identifiers are discoverable but fail closed until typed endpoint-adapter and pattern-compiler
-providers are implemented. This avoids accidentally mapping an unknown endpoint to Direct or
-advertising an unimplemented EIP as available.
+The Camel adapter has an immutable `CamelExtensionRegistry` and a declarative
+`CamelRuntimeExtension` contribution contract. It centralizes logical endpoint/EIP identifiers
+and rejects duplicate ownership. Declarative contributions alone are not executable.
+
+Executable endpoint components are installed through `CamelEndpointAdapterProvider`. A provider
+declares a stable provider ID/version, one logical component ID and its supported endpoint roles.
+It receives a typed `EndpointDefinition` plus tenant/deployment-scoped identity and constructs the
+Camel URI itself. The compiler never accepts a raw Camel URI from the Studio definition. Provider
+URIs are checked for a matching component scheme, control characters, embedded user information
+and fragments. Provider implementations are loaded only from the trusted application classpath
+using Java `ServiceLoader`, or supplied explicitly by host wiring. Register providers in
+`META-INF/services/tech.kayys.wayang.integration.camel.CamelEndpointAdapterProvider`.
+
+The runtime descriptor advertises installed endpoint providers. EIP declarations remain
+non-executable unless backed by a reviewed built-in compiler; third-party pattern compilers are
+the next SPI milestone. This avoids mapping unknown endpoints to Direct or advertising an
+unimplemented EIP as available. Endpoint secret references remain rejected until a governed
+credential-resolution contract is wired into the provider boundary.
 
 The current adapter is deliberately closed and narrow:
 
