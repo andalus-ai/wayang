@@ -39,6 +39,7 @@ The six concern documents partition the prior roadmap sections. No implementatio
 
 ## Latest implementation updates
 
+- [Component suspension compatibility](architecture/runtime-component-suspension-roundtrip.md) — preserve BPMN wait-ticket timer and message-correlation fields across neutral component dispatch; focused integration test authored, CI pending.
 - [Runtime component execution metadata](architecture/runtime-component-execution-metadata.md) — reserved tenant/environment/correlation/idempotency context passed to selected component executors; focused tests authored, CI pending.
 - [Runtime source dependency inventory](roadmap/RUNTIME-AND-SECURITY.md#runtime-source-dependency-inventory--2027-01-02) — source-level domain coupling findings and the additive extraction sequence.
 - [Numeric JSON body routing](roadmap/INTEGRATIONS-AND-EIP.md#numeric-json-body-routing--2027-01-02) — schema-v7 exact numeric comparisons and inclusive ranges for Camel CBR; CI verification pending.
