@@ -11,7 +11,8 @@ public record EngineAdapterDescriptor(
         String version,
         String providerId,
         String engineId,
-        List<String> requiredRuntimeComponents) {
+        List<String> requiredRuntimeComponents,
+        List<String> runtimeProviderIds) {
 
     private static final java.util.regex.Pattern ID =
             java.util.regex.Pattern.compile("[a-z][a-z0-9]*(?:[.-][a-z0-9]+)+");
@@ -36,6 +37,20 @@ public record EngineAdapterDescriptor(
                 throw new IllegalArgumentException("Duplicate required runtime component '" + component + "'");
             }
         }
+        runtimeProviderIds = Objects.requireNonNull(runtimeProviderIds, "runtimeProviderIds").stream().sorted().toList();
+        unique.clear();
+        for (String providerId : runtimeProviderIds) {
+            requireId(providerId, "runtime provider");
+            if (!unique.add(providerId)) {
+                throw new IllegalArgumentException("Duplicate runtime provider '" + providerId + "'");
+            }
+        }
+    }
+
+    /** Backwards-compatible constructor for adapters that do not add runtime-provider artifacts. */
+    public EngineAdapterDescriptor(String id, String version, String providerId, String engineId,
+            List<String> requiredRuntimeComponents) {
+        this(id, version, providerId, engineId, requiredRuntimeComponents, List.of());
     }
 
     private static String requireId(String value, String field) {
