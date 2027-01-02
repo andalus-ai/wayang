@@ -289,6 +289,8 @@ class CamelRouteCompilerTest {
             @Override public Set<EndpointRole> supportedRoles() {
                 return Set.of(EndpointRole.CONSUMER, EndpointRole.PRODUCER);
             }
+            @Override public void validateEndpoint(EndpointDefinition endpoint, EndpointRole role,
+                    EndpointAddressContext context) {}
             @Override public String createEndpointUri(EndpointDefinition endpoint, EndpointRole role,
                     EndpointAddressContext context) {
                 assertEquals(endpoint.endpointId(), context.endpointId());
@@ -339,6 +341,8 @@ class CamelRouteCompilerTest {
             @Override public String version() { return "1.0.0"; }
             @Override public String componentId() { return componentId; }
             @Override public Set<EndpointRole> supportedRoles() { return Set.of(EndpointRole.CONSUMER); }
+            @Override public void validateEndpoint(EndpointDefinition endpoint, EndpointRole role,
+                    EndpointAddressContext context) {}
             @Override public String createEndpointUri(EndpointDefinition endpoint, EndpointRole role,
                     EndpointAddressContext context) {
                 return componentId + ":" + endpoint.endpointId();
@@ -353,6 +357,8 @@ class CamelRouteCompilerTest {
             @Override public String version() { return "1.0.0"; }
             @Override public String componentId() { return "seda"; }
             @Override public Set<EndpointRole> supportedRoles() { return Set.of(EndpointRole.CONSUMER); }
+            @Override public void validateEndpoint(EndpointDefinition endpoint, EndpointRole role,
+                    EndpointAddressContext context) {}
             @Override public String createEndpointUri(EndpointDefinition endpoint, EndpointRole role,
                     EndpointAddressContext context) {
                 return "seda:input";
@@ -371,6 +377,8 @@ class CamelRouteCompilerTest {
             @Override public String version() { return "1.0.0"; }
             @Override public String componentId() { return "seda"; }
             @Override public Set<EndpointRole> supportedRoles() { return Set.of(EndpointRole.CONSUMER); }
+            @Override public void validateEndpoint(EndpointDefinition endpoint, EndpointRole role,
+                    EndpointAddressContext context) {}
             @Override public String createEndpointUri(EndpointDefinition ignored, EndpointRole role,
                     EndpointAddressContext ignoredContext) {
                 return "direct:outside-component";
@@ -385,6 +393,8 @@ class CamelRouteCompilerTest {
             @Override public String version() { return "1.0.0"; }
             @Override public String componentId() { return "seda"; }
             @Override public Set<EndpointRole> supportedRoles() { return Set.of(EndpointRole.CONSUMER); }
+            @Override public void validateEndpoint(EndpointDefinition endpoint, EndpointRole role,
+                    EndpointAddressContext context) {}
             @Override public String createEndpointUri(EndpointDefinition ignored, EndpointRole role,
                     EndpointAddressContext ignoredContext) {
                 return "seda://user:secret@broker.example/input";
@@ -399,6 +409,8 @@ class CamelRouteCompilerTest {
             @Override public String version() { return "1.0.0"; }
             @Override public String componentId() { return "seda"; }
             @Override public Set<EndpointRole> supportedRoles() { return Set.of(EndpointRole.CONSUMER); }
+            @Override public void validateEndpoint(EndpointDefinition endpoint, EndpointRole role,
+                    EndpointAddressContext context) {}
             @Override public String createEndpointUri(EndpointDefinition ignored, EndpointRole role,
                     EndpointAddressContext ignoredContext) {
                 return "seda:input?%70assword=secret";
