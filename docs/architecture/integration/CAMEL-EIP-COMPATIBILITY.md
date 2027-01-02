@@ -23,7 +23,8 @@ The existence of Camel support does **not** mean that the legacy EIP catalog has
 | Transformations | `wayang.transform`: `uppercase`, `lowercase`, `trim`, `prefix`, `suffix`, `replace` | String bodies only; bounded literal operands; no scripts, templates, bean calls, reflection, or implicit type conversion |
 | Filtering | `wayang.filter` referencing a typed `HEADER_EQUALS` expression | Exact String equality; missing, null, and non-String headers reject the message; rejected exchanges stop before subsequent nodes |
 | CBR evaluation | Case-insensitive header-name lookup; exact String value equality | Missing, null, non-String and ambiguous case-variant headers do not match; first declared matching branch wins |
-| Deployment lifecycle | In-process deploy, status, undeploy and retry handling | Registry is process-local; no durable restart recovery or replica coordination |
+| Deployment lifecycle | In-process deploy, status, undeploy and retry handling; configurable bounded Camel graceful-shutdown timeout | Registry is process-local; no durable restart recovery, route health API, or replica coordination |
+| Endpoint topology | One consumer route per direct source; cross-route dispatch cycles rejected | Deliberately narrower than general Camel Direct composition |
 
 The Camel module currently depends on Camel Core, not Camel Quarkus. Its public runtime boundary must remain free of Camel types and invocation handles.
 

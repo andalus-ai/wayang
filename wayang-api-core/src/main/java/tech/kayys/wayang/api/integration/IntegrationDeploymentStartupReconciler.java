@@ -17,17 +17,28 @@ public final class IntegrationDeploymentStartupReconciler {
             "Process restart detected; runtime state requires provider-specific reconciliation";
 
     private final IntegrationDeploymentStore store;
+    private final boolean singleInstanceMode;
 
+    /** Defaults to fail-closed: shared deployment state is not mutated without explicit opt-in. */
     public IntegrationDeploymentStartupReconciler(IntegrationDeploymentStore store) {
+        this(store, false);
+    }
+
+    public IntegrationDeploymentStartupReconciler(IntegrationDeploymentStore store, boolean singleInstanceMode) {
         this.store = Objects.requireNonNull(store, "store");
+        this.singleInstanceMode = singleInstanceMode;
     }
 
     /**
      * Invalidates records last changed strictly before processStartedAt.
-     * The store performs this as one atomic operation to avoid racing deployments created
-     * after startup and to coordinate concurrent application replicas.
+     * The update is atomic but cannot distinguish an old process from another healthy replica.
+     * This global operation is safe only for a guaranteed single-replica deployment; multi-replica
+     * recovery requires runtime-instance leases and fencing.
      */
     public int reconcile(Instant processStartedAt, Instant reconciledAt) {
+        if (!singleInstanceMode) {
+            throw new IllegalStateException("Automatic startup reconciliation requires explicit single-instance mode");
+        }
         Objects.requireNonNull(processStartedAt, "processStartedAt");
         Objects.requireNonNull(reconciledAt, "reconciledAt");
         if (reconciledAt.isBefore(processStartedAt)) {
