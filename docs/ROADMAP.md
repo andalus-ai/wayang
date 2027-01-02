@@ -45,3 +45,18 @@ The six concern documents partition the prior roadmap sections. No implementatio
 - [Agent Builder connector interoperability](roadmap/INTEGRATIONS-AND-EIP.md#agent-builder-interoperability-over-the-integration-spi--2027-01-02) — engine-neutral tool-provider bridge and remaining model-loop integration.
 - [Studio shell modularization](roadmap/STUDIO-AND-AGENT-BUILDER.md#studio-shell-modularization-and-provisioning-model-correction--2027-01-02) — modular shell extraction and provisioning constructor correction.
 - [Trusted runtime-provider release resolution](roadmap/PUBLISHING-AND-RELEASES.md#trusted-runtime-provider-release-resolution--2027-01-02) — design-selected provider artifacts carried into generated release roots.
+
+
+## Agent Builder SPI dispatch in the reference model loop — 2027-01-02
+
+**Status: reference dispatch adapter implemented; host composition and end-to-end conformance remain open.**
+
+- [x] Add an optional engine-neutral `AgentToolRegistry` dispatch seam to the existing `LlmAgentInvoker`; keep one model loop.
+- [x] Route only explicitly bound tools with an exact installed descriptor match through the SPI; retain the legacy connector path for unmatched bindings.
+- [x] Ensure SPI dispatch performs one authorization through the registry and does not repeat legacy authorization.
+- [x] Propagate trusted workflow run identity from `AgentHandler` and preserve tenant/project/actor/run context through nested `SubAgents`.
+- [x] Bound SPI result bytes and model-facing characters; preserve untrusted-result handling and best-effort cancellation on deadline/interruption.
+- [ ] Wire production REST composition to construct the provider registry, exact connector-type mapping, schema validator and secret-aware configuration factory.
+- [ ] Add full server-level tests for approval receipts, replay, cross-project/tenant denial, cancellation propagation, connector cleanup, redaction and provider failures.
+- [ ] Expose version-pinned descriptors to Studio and validate the same provider closure during publish.
+- [ ] Prove generated dependency closure includes only selected provider artifacts and does not pull Camel unless the selected connector requires it.
