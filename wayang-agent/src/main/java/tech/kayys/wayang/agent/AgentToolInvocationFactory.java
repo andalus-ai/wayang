@@ -2,6 +2,8 @@ package tech.kayys.wayang.agent;
 
 import java.time.Instant;
 import java.util.Map;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.Objects;
 import java.util.function.Function;
 
@@ -38,7 +40,7 @@ public final class AgentToolInvocationFactory {
         if (approvalRequired && context.approvalReceipt() == null) {
             throw new SecurityException("Tool '" + tool.name() + "' requires a trusted approval receipt");
         }
-        byte[] payload = Objects.requireNonNull(argumentEncoder.apply(Map.copyOf(arguments)),
+        byte[] payload = Objects.requireNonNull(argumentEncoder.apply(Collections.unmodifiableMap(new LinkedHashMap<>(arguments))),
                 "argument encoder returned null");
         return new AgentToolInvocation(context.invocationId(), toolId, binding.toolName(),
                 context.tenantId(), context.projectId(), spec.id(), context.runId(), context.actorId(),

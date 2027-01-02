@@ -1,6 +1,8 @@
 package tech.kayys.wayang.rest;
 
 import java.util.Map;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.Objects;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -20,7 +22,7 @@ public final class JacksonAgentToolPayloadCodec implements AgentToolPayloadCodec
     public Map<String, Object> decodeObject(byte[] json) {
         Objects.requireNonNull(json, "json");
         try {
-            return Map.copyOf(mapper.readValue(json, OBJECT));
+            return Collections.unmodifiableMap(new LinkedHashMap<>(mapper.readValue(json, OBJECT)));
         } catch (JsonProcessingException failure) {
             throw new IllegalArgumentException("Agent tool arguments must be a valid JSON object", failure);
         }
