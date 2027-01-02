@@ -440,6 +440,11 @@ final class CamelRouteCompiler {
             this(routeId, sourceUri, targetUris, choice, new RetryPolicy(1, 0, 0, 1.0d, false), null);
         }
 
+        CompiledRoute(String routeId, String sourceUri, List<String> targetUris,
+                      CompiledChoice choice, RetryPolicy retryPolicy) {
+            this(routeId, sourceUri, targetUris, choice, retryPolicy, null);
+        }
+
         CompiledRoute(String routeId, String sourceUri, List<String> targetUris) {
             this(routeId, sourceUri, targetUris, null, new RetryPolicy(1, 0, 0, 1.0d, false), null);
         }
