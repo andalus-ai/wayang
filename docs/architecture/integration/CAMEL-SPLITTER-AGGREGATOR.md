@@ -41,7 +41,7 @@ adapter bounds are stricter than the general IR contract:
   `Wayang-Aggregation-Completion-Reason` (`size` or `timeout`). Undeploy clears incomplete
   groups and releases the repository.
 - File producer targets are rejected because an aggregated body requires an explicit serialization
-  or mapping step.
+  or mapping step. Route-level redelivery is rejected for Aggregator routes until downstream acknowledgement and replay semantics are defined; retrying after a completed group was removed could otherwise duplicate an input.
 
 The repository is process-local and ephemeral. It does not survive process restart, coordinate
 across replicas, or provide exactly-once delivery or transactional acknowledgement. The active
