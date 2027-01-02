@@ -66,6 +66,11 @@ public final class CamelRouteCompiler {
         this(extensionRegistry, CamelEipPatternCompilerRegistry.discover(extensionClassLoader()));
     }
 
+    private static ClassLoader extensionClassLoader() {
+        ClassLoader context = Thread.currentThread().getContextClassLoader();
+        return context == null ? CamelRouteCompiler.class.getClassLoader() : context;
+    }
+
     CamelRouteCompiler(CamelExtensionRegistry extensionRegistry,
                        CamelEipPatternCompilerRegistry patternCompilerRegistry) {
         this.extensionRegistry = Objects.requireNonNull(extensionRegistry, "extensionRegistry");
@@ -91,11 +96,6 @@ public final class CamelRouteCompiler {
 
     CamelEipPatternCompilerRegistry patternCompilerRegistry() {
         return patternCompilerRegistry;
-    }
-
-    private static ClassLoader extensionClassLoader() {
-        ClassLoader context = Thread.currentThread().getContextClassLoader();
-        return context == null ? CamelRouteCompiler.class.getClassLoader() : context;
     }
 
     List<CompiledRoute> compile(IntegrationDefinition definition, String tenantId, String deploymentId) {
