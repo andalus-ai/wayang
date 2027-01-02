@@ -37,6 +37,8 @@ public final class CamelExtensionRegistry {
     private final Set<String> endpointComponents;
     private final Set<String> eipPatterns;
     private final Map<String, CamelEndpointAdapterProvider> endpointProviders;
+    private final Map<String, Set<EndpointRole>> endpointProviderRoles;
+    private final Map<String, String> endpointProviderVersions;
 
     public CamelExtensionRegistry(Collection<? extends CamelRuntimeExtension> extensions) {
         this(extensions, Set.of());
@@ -63,6 +65,8 @@ public final class CamelExtensionRegistry {
             addCapabilities(patterns, extension.eipPatterns(), id, "EIP pattern");
         }
         Map<String, CamelEndpointAdapterProvider> providersByComponent = new LinkedHashMap<>();
+        Map<String, Set<EndpointRole>> rolesByComponent = new LinkedHashMap<>();
+        Map<String, String> versionsByComponent = new LinkedHashMap<>();
         Set<String> providerIds = new LinkedHashSet<>();
         for (CamelEndpointAdapterProvider provider : endpointProviders) {
             Objects.requireNonNull(provider, "endpointProvider");
@@ -82,11 +86,15 @@ public final class CamelExtensionRegistry {
             if (roles.isEmpty() || roles.stream().anyMatch(Objects::isNull)) {
                 throw new IllegalArgumentException("Endpoint provider must declare at least one valid role: " + providerId);
             }
+            rolesByComponent.put(componentId, Set.copyOf(roles));
+            versionsByComponent.put(componentId, version);
         }
         this.extensions = Map.copyOf(byId);
         this.endpointComponents = Set.copyOf(endpoints);
         this.eipPatterns = Set.copyOf(patterns);
         this.endpointProviders = Map.copyOf(providersByComponent);
+        this.endpointProviderRoles = Map.copyOf(rolesByComponent);
+        this.endpointProviderVersions = Map.copyOf(versionsByComponent);
     }
 
     public static CamelExtensionRegistry builtIns() {
@@ -127,6 +135,11 @@ public final class CamelExtensionRegistry {
         return endpointProviders.get(componentId);
     }
 
+    /** Component-to-provider version mapping, suitable for deployment and release manifests. */
+    public Map<String, String> endpointProviderVersions() {
+        return endpointProviderVersions;
+    }
+
     /** Resolve a trusted provider URI and reject component spoofing or embedded credentials. */
     public String endpointUri(EndpointDefinition endpoint, EndpointRole role,
                               CamelEndpointAdapterProvider.EndpointAddressContext context) {
@@ -138,7 +151,7 @@ public final class CamelExtensionRegistry {
             throw new IllegalArgumentException("No executable Camel endpoint provider is registered for component '"
                     + endpoint.componentId() + "'");
         }
-        if (!provider.supportedRoles().contains(role)) {
+        if (!endpointProviderRoles.getOrDefault(endpoint.componentId(), Set.of()).contains(role)) {
             throw new IllegalArgumentException("Endpoint provider '" + provider.providerId()
                     + "' does not support role " + role + " for component '" + endpoint.componentId() + "'");
         }
@@ -154,10 +167,14 @@ public final class CamelExtensionRegistry {
             throw new IllegalArgumentException("Endpoint provider '" + provider.providerId()
                     + "' returned a malformed endpoint URI", invalid);
         }
+        boolean credentialQuery = uri.getRawQuery() != null
+                && java.util.Arrays.stream(uri.getRawQuery().split("&"))
+                        .map(pair -> pair.split("=", 2)[0])
+                        .anyMatch(name -> name.matches("(?i).*(password|secret|token|api[-_]?key|credential|authorization).*"));
         if (!endpoint.componentId().equalsIgnoreCase(uri.getScheme())
-                || uri.getRawUserInfo() != null || uri.getFragment() != null) {
+                || uri.getRawUserInfo() != null || uri.getFragment() != null || credentialQuery) {
             throw new IllegalArgumentException("Endpoint provider '" + provider.providerId()
-                    + "' returned a URI with a mismatched scheme, credentials or fragment");
+                    + "' returned a URI with a mismatched scheme, embedded credentials or fragment");
         }
         return value;
     }
