@@ -1179,7 +1179,7 @@ class CamelCoreIntegrationRuntimeTest {
     }
 
     @Test
-    void splitterFailsTheExchangeBeforeSendingWhenThePartLimitIsExceeded() throws Exception {
+    void streamingSplitterFailsAtThePartLimitWithoutProcessingAnExtraPart() throws Exception {
         try (CamelCoreIntegrationRuntime runtime =
                      new CamelCoreIntegrationRuntime(RuntimeConfiguration.empty())) {
             var receipt = runtime.deploy(artifact(splitterDefinition(2))).toCompletableFuture().join();
@@ -1197,7 +1197,7 @@ class CamelCoreIntegrationRuntimeTest {
 
             MockEndpoint target = runtime.camelContext().getEndpoint(
                     "mock:split-limit-target", MockEndpoint.class);
-            target.expectedMessageCount(0);
+            target.expectedBodiesReceived("one", "two");
             ProducerTemplate producer = runtime.camelContext().createProducerTemplate();
             try {
                 Exchange failed = producer.send(sourceUri, exchange ->
