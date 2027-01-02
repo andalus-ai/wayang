@@ -248,8 +248,14 @@ final class CamelRouteCompiler {
         if (!allowedOptions.containsAll(fanOut.properties().keySet())) {
             throw new IllegalArgumentException("Unsupported fan-out option");
         }
-        boolean parallel = Boolean.parseBoolean(fanOut.properties().getOrDefault("parallelProcessing", "false"));
-        boolean stopOnException = Boolean.parseBoolean(fanOut.properties().getOrDefault("stopOnException", "false"));
+        String parallelValue = fanOut.properties().getOrDefault("parallelProcessing", "false");
+        String stopOnExceptionValue = fanOut.properties().getOrDefault("stopOnException", "false");
+        if (!("true".equals(parallelValue) || "false".equals(parallelValue))
+                || !("true".equals(stopOnExceptionValue) || "false".equals(stopOnExceptionValue))) {
+            throw new IllegalArgumentException("parallelProcessing and stopOnException must be true or false");
+        }
+        boolean parallel = Boolean.parseBoolean(parallelValue);
+        boolean stopOnException = Boolean.parseBoolean(stopOnExceptionValue);
         String timeoutValue = fanOut.properties().getOrDefault("timeoutMillis", "0");
         if (!timeoutValue.matches("[0-9]{1,6}")) {
             throw new IllegalArgumentException("timeoutMillis must be a non-negative integer");
