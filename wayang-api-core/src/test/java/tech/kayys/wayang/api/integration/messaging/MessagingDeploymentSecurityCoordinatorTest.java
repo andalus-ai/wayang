@@ -121,6 +121,7 @@ class MessagingDeploymentSecurityCoordinatorTest {
     @Test
     void credentialsAreResolvedOnlyAfterPolicyAndProfileAndLeaseIsClosedByHandoff() {
         AtomicReference<String> tenantSeen = new AtomicReference<>();
+        AtomicReference<MessagingBrokerPolicy> policySeen = new AtomicReference<>();
         AtomicInteger order = new AtomicInteger();
         MessagingCredentialLease lease = new MessagingCredentialLease(
                 "svc".toCharArray(), "secret".toCharArray(), Instant.now().plusSeconds(60));
@@ -128,10 +129,12 @@ class MessagingDeploymentSecurityCoordinatorTest {
         var coordinator = coordinator((tenant, request) -> {
             assertEquals(0, order.getAndIncrement());
             tenantSeen.set(tenant.tenantId());
-            return CompletableFuture.completedFuture(Optional.of(policy("tenant-a")));
+            MessagingBrokerPolicy resolved = policy("tenant-a");
+            policySeen.set(resolved);
+            return CompletableFuture.completedFuture(Optional.of(resolved));
         }, (tenant, policy) -> {
             assertEquals(1, order.getAndIncrement());
-            assertSame(policy, policy);
+            assertSame(policySeen.get(), policy);
             return CompletableFuture.completedFuture(Optional.of(profile("tenant-a")));
         }, (tenant, policy) -> {
             assertEquals(2, order.getAndIncrement());
