@@ -70,6 +70,49 @@ public final class IntegrationConnectorRegistry {
         return descriptor;
     }
 
+
+    private static final class TenantBoundConnector implements IntegrationConnector {
+        private final IntegrationConnector delegate;
+        private final String tenantId;
+        private final ConnectorDescriptor descriptor;
+        private volatile boolean closed;
+
+        private TenantBoundConnector(IntegrationConnector delegate, String tenantId,
+                                     ConnectorDescriptor descriptor) {
+            this.delegate = delegate;
+            this.tenantId = tenantId;
+            this.descriptor = descriptor;
+        }
+
+        @Override public ConnectorDescriptor descriptor() { return descriptor; }
+
+        @Override
+        public java.util.concurrent.CompletionStage<ConnectorResult> invoke(ConnectorInvocation invocation) {
+            Objects.requireNonNull(invocation, "invocation");
+            if (closed) return java.util.concurrent.CompletableFuture.failedFuture(
+                    new IllegalStateException("Connector instance is closed"));
+            if (!tenantId.equals(invocation.tenantId())) return java.util.concurrent.CompletableFuture.failedFuture(
+                    new SecurityException("Connector invocation tenant does not match its configured tenant"));
+            if (!descriptor.operations().containsKey(invocation.operationId())) {
+                return java.util.concurrent.CompletableFuture.failedFuture(
+                        new IllegalArgumentException("Unsupported connector operation: " + invocation.operationId()));
+            }
+            try {
+                return Objects.requireNonNull(delegate.invoke(invocation),
+                        "Connector returned a null CompletionStage");
+            } catch (RuntimeException failure) {
+                return java.util.concurrent.CompletableFuture.failedFuture(failure);
+            }
+        }
+
+        @Override public synchronized void close() {
+            if (!closed) {
+                closed = true;
+                delegate.close();
+            }
+        }
+    }
+
     public IntegrationConnector create(ConnectorConfiguration configuration) {
         Objects.requireNonNull(configuration, "configuration");
         IntegrationConnectorProvider provider = providersByConnector.get(configuration.connectorId());
@@ -83,7 +126,7 @@ public final class IntegrationConnectorRegistry {
             if (!expected.equals(actual)) {
                 throw new IllegalStateException("Connector instance descriptor does not match registered descriptor");
             }
-            return connector;
+            return new TenantBoundConnector(connector, configuration.tenantId(), expected);
         } catch (RuntimeException invalid) {
             try {
                 connector.close();
