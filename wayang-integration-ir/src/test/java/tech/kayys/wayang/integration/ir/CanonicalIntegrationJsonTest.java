@@ -45,7 +45,7 @@ class CanonicalIntegrationJsonTest {
 
     @Test
     void rejectsUnknownSchemaVersions() {
-        IntegrationDefinition unsupported = new IntegrationDefinition(5, "orders", "1.0.0",
+        IntegrationDefinition unsupported = new IntegrationDefinition(8, "orders", "8.0.0",
                 List.of(), List.of());
 
         assertThrows(IllegalArgumentException.class,
@@ -124,6 +124,68 @@ class CanonicalIntegrationJsonTest {
         assertTrue(CanonicalIntegrationJson.serialize(new IntegrationDefinition(3, "orders", "3.0.0",
                 List.of(new EndpointDefinition("legacy", "kafka", EndpointRole.PRODUCER, Map.of(), Map.of())),
                 List.of(), List.of())).contains("\"schemaVersion\":3"));
+    }
+
+
+    @Test
+    void schemaV6SerializesJsonBodyPathConditionsWithoutChangingOlderShapes() {
+        ConditionExpression bodyCondition = new ConditionExpression(
+                "priority-order", ConditionExpressionKind.BODY_JSON_PATH_EQUALS,
+                null, "$.order.priority", Character.toString('"') + "high" + '"');
+        IntegrationDefinition v6 = new IntegrationDefinition(6, "orders", "6.0.0",
+                List.of(), List.of(), List.of(bodyCondition));
+
+        String canonical = CanonicalIntegrationJson.serialize(v6);
+
+        assertTrue(canonical.contains("\"kind\":\"BODY_JSON_PATH_EQUALS\""));
+        assertTrue(canonical.contains("\"headerName\":null"));
+        assertTrue(canonical.contains("\"jsonPath\":\"$.order.priority\""));
+        assertTrue(canonical.contains("\"expectedValue\":\"\\\"high\\\"\""));
+        assertEquals(Character.toString('"') + "high" + '"', bodyCondition.expectedValue());
+        assertEquals(64, CanonicalIntegrationJson.sha256(v6).length());
+    }
+
+    @Test
+    void schemaV5SerializesJmsAndAmqpContracts() {
+        JmsEndpointConfiguration jms = new JmsEndpointConfiguration(
+                "jms-policy", "orders.in", JmsDestinationType.QUEUE,
+                JmsDeliveryMode.PERSISTENT, JmsAcknowledgementMode.CLIENT,
+                null, true, 2, 10_000);
+        AmqpEndpointConfiguration amqp = new AmqpEndpointConfiguration(
+                "amqp-policy", "orders.events", AmqpDeliveryMode.AT_LEAST_ONCE,
+                AmqpSettlementMode.SETTLED, true, 100, 10_000);
+        EndpointDefinition input = new EndpointDefinition("jms-in", "jms", EndpointRole.CONSUMER,
+                Map.of(), Map.of(), null, null, jms, null);
+        EndpointDefinition output = new EndpointDefinition("amqp-out", "amqp", EndpointRole.PRODUCER,
+                Map.of(), Map.of(), null, null, null, amqp);
+        IntegrationDefinition v5 = new IntegrationDefinition(5, "orders", "5.0.0",
+                List.of(input, output), List.of());
+
+        String canonical = CanonicalIntegrationJson.serialize(v5);
+
+        assertTrue(canonical.contains("\"jmsConfiguration\":{"));
+        assertTrue(canonical.contains("\"amqpConfiguration\":{"));
+        assertTrue(canonical.contains("\"brokerPolicyId\":\"jms-policy\""));
+        assertTrue(canonical.contains("\"settlementMode\":\"SETTLED\""));
+        assertEquals(64, CanonicalIntegrationJson.sha256(v5).length());
+    }
+
+
+    @Test
+    void schemaV7SerializesNumericJsonBodyConditions() {
+        ConditionExpression numericCondition = new ConditionExpression(
+                "high-value", ConditionExpressionKind.BODY_JSON_PATH_NUMBER_BETWEEN,
+                null, "$.order.total", "[100.00,250.00]");
+        IntegrationDefinition v7 = new IntegrationDefinition(7, "orders", "7.0.0",
+                List.of(), List.of(), List.of(numericCondition));
+
+        String canonical = CanonicalIntegrationJson.serialize(v7);
+
+        assertTrue(canonical.contains("\"schemaVersion\":7"));
+        assertTrue(canonical.contains("\"kind\":\"BODY_JSON_PATH_NUMBER_BETWEEN\""));
+        assertTrue(canonical.contains("\"jsonPath\":\"$.order.total\""));
+        assertTrue(canonical.contains("\"expectedValue\":\"[100.00,250.00]\""));
+        assertEquals(64, CanonicalIntegrationJson.sha256(v7).length());
     }
 
     private static IntegrationDefinition definition(Map<String, String> properties) {

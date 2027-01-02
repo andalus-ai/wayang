@@ -8,6 +8,31 @@ Wayang release generation now emits two separate locks:
 
 The artifact catalog is intentionally located in `wayang-publish`. Maven coordinates are a packaging concern and must not leak into the runtime-neutral `ComponentDescriptor` SPI in `wayang-runtime`.
 
+## Trusted extension artifact contributions
+
+The publisher now exposes `ReleaseArtifactContributionProvider` as a build-time
+ServiceLoader SPI. A trusted provider contributes component-to-artifact roots
+and internal Wayang artifact dependency edges. The catalog merges these
+contributions with built-in mappings, rejects duplicate provider identities,
+duplicate contribution keys and attempts to override built-in mappings, and
+then runs the same deterministic closure and lock generation path.
+
+Providers are discovered from the publisher's configured class loader. They
+are not loaded from workspace bundles, generated application archives or
+Studio-supplied metadata. This is an extension point for installed, trusted
+publisher extensions, not a remote plugin installer.
+
+The contribution contract currently describes internal Wayang Maven modules
+only. It does not yet resolve arbitrary third-party Maven coordinates, external
+repository provenance, artifact checksums/signatures, optional dependency
+mediation or a complete Maven lock. Those remain separate follow-up work and
+must not be represented as solved by the component/artifact locks.
+
+Extension component mappings are used consistently by both dependency closure resolution
+and the separate POM-root declaration path. Provider contributions are validated for
+canonical component/artifact identifier syntax and non-empty component roots before the
+immutable registry snapshot is accepted.
+
 ## Current resolution model
 
 The generated standalone/service project uses `wayang-embed` as its entry-point artifact. The Gamelan target uses `wayang-gamelan-worker`. Component mappings add relevant modules such as `wayang-connectors` and `wayang-multimodal`. The resolver expands the audited internal module dependency graph, fails closed for an unmapped component, and emits stable sorted output.

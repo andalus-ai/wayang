@@ -162,8 +162,17 @@ public final class Publisher {
         if (multimodal) pomRoots.add("wayang-multimodal");
         if (mcp) pomRoots.add("wayang-mcp");
         pomRoots.addAll(additionalPomRoots);
+        Set<String> runtimeProviderIds = new TreeSet<>();
+        if (bundle.provenance() != null) {
+            runtimeProviderIds.addAll(bundle.provenance().runtimeProviderIds());
+            bundle.provenance().definitionRequirements().forEach(requirement ->
+                    runtimeProviderIds.addAll(requirement.runtimeProviderIds()));
+        }
+        pomRoots = new ArrayList<>(ReleaseArtifactCatalog.minimalPomRoots(
+                componentLock.componentIds(), runtimeProviderIds, mavenGamelanTarget, pomRoots));
         ReleaseArtifactLockfile.Result artifactLock = ReleaseArtifactLockfile.create(
-                componentLock.componentIds(), o.wayangVersion(), mavenGamelanTarget, pomRoots);
+                componentLock.componentIds(), List.copyOf(runtimeProviderIds),
+                o.wayangVersion(), mavenGamelanTarget, pomRoots);
         // Verify the immutable internal coordinate graph before rendering the generated POM.
         ReleaseArtifactResolver.VerifiedLock verifiedArtifactLock = ReleaseArtifactResolver.verify(artifactLock.json());
         List<String> notes = new ArrayList<>();

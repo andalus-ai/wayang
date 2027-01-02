@@ -187,3 +187,14 @@ This remains CI build qualification, not publisher authentication, a supported p
 - The run observed GCC 13.3.0 package revisions `13.3.0-6ubuntu2~24.04.1` on x86_64 and `13.3.0-6ubuntu2~24.04.2` on aarch64. The workflow now asserts the architecture-specific package revision and exact GCC upstream version, records binutils/libc package versions and runner image metadata, and pins checkout/upload/download actions to immutable commit SHAs.
 - **Residual limitation:** GitHub-hosted runner labels still resolve to mutable image versions. Recording runner image versions and gating compiler package versions is not equivalent to an immutable build image or independent builder. This is an input qualification gate, not hermetic reproducibility.
 - The new compiler/package checks and action pins have not yet run. Provider execution remains disabled; provenance verification does not prove runtime FFM/syscall correctness or sandbox isolation.
+
+
+## Native FFM runtime execution gate — 2027-01-02
+
+**Status: workflow and test wiring added; execution evidence pending.**
+
+The native artifact workflow now has a runtime stage after clean-rebuild comparison. It downloads the architecture-matched shared object, verifies its SHA-256 manifest, and supplies the exact file path to CgroupInspectionSessionTest on native x86_64 and AArch64 runners using JDK 25.
+
+The test suite accepts the wayang.cgroup.native.library system property for CI artifact execution. When that property is absent, it retains the existing local compile-from-source behavior. CI must set the property and fail if the downloaded file is missing, so a passing job cannot accidentally test a locally rebuilt substitute.
+
+A successful run is evidence for FFM loading and the tested openat2/statx/descriptor lifecycle on the runner's kernel and libc only. It is not proof of process isolation, provider sandboxing, resource enforcement, kernel compatibility beyond the tested runners, or production readiness. Provider execution remains disabled.

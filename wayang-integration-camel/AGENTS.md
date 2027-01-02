@@ -8,6 +8,10 @@
 - Keep existing Wayang EIP execution operational until parity coverage and a migration decision are approved.
 - Do not add Camel Quarkus without verified compatibility with Quarkus 4.0.2.
 - Tests must use Camel Mock endpoints where possible and state what is not covered.
+- Keep runtime-provider discovery in the engine-neutral Integration SPI. Discover only trusted classpath providers or explicitly supplied providers; never load workflow-supplied class names, plugin coordinates, URLs or JAR paths.
+- Keep each compiled route on exactly one dispatch path (file polling, fan-out, dynamic router, routing slip, content-based routing or linear actions). Do not append generic target sends after a selected EIP mode.
+- Advertise capabilities from the actual configured runtime and policy providers. In particular, do not advertise file endpoints without an operator-configured FileStoragePolicyResolver.
+- Treat the in-memory file delivery ledger as process-local de-duplication only; do not claim durable recovery or exactly-once delivery. Durable claim/checkpoint/ack semantics require a separate implementation and tests.
 
 ## Kafka connector extension boundary
 
@@ -60,3 +64,21 @@
 - Use `RegistryKafkaCredentialResolver` as an allowlisted dispatcher only. Unknown provider IDs deny; duplicate or malformed provider IDs must prevent startup.
 - Every concrete provider must independently authorize the authenticated tenant for the exact credential reference and requested SASL mode before returning material.
 - Do not treat registry membership as tenant authorization. Do not add a default/environment fallback provider. Provider errors remain errors and must fail deployment before any broker connection.
+
+
+## Message transformation and filtering contract
+
+- Keep message-processing EIPs as closed compiler-owned operations. The current supported transform operations are `uppercase`, `lowercase`, `trim`, `prefix`, `suffix`, and literal `replace`; each accepts only its documented properties and bounded literal operands (maximum 4,096 characters; literal replace search must not be empty).
+- Transformations operate on non-null String bodies only, with a 1 MiB input/output bound and expansion checks before prefix/suffix/replace allocation. Do not add implicit conversion, Simple expressions, templates, scripts, bean invocation, reflection, regex engines, or user-provided code as a shortcut.
+- Filtering currently accepts only a typed `HEADER_EQUALS` expression referenced by `conditionExpressionId`. Missing, null, non-String and non-matching values stop the exchange before subsequent route nodes.
+- Add new operations only with an engine-neutral IR contract where required, strict validation, explicit resource limits, compiler tests, runtime behavior tests, and updated compatibility inventory. Preserve exact header/body/error semantics in conformance tests.
+
+
+## Structured JSON mapping contract
+
+- The initial `wayang.json-transform` subset is limited to `set`, `remove`, and `rename` on JSON object bodies.
+- Accept only non-null JSON String bodies with an object root; enforce the 1 MiB input/output limit. Do not coerce POJOs, byte arrays, or other message types.
+- Paths are dotted simple object-property identifiers, at most 16 levels and 64 characters per segment. Do not add array indexes, wildcards, JSONPath, JSON Pointer, templates, or expression evaluation in this subset.
+- `set` accepts one literal JSON value up to 16 KiB. Reject duplicate keys and trailing tokens. `rename` is restricted to a different property in the same parent object and must not overwrite an existing destination.
+- Missing/non-object intermediate path segments fail; removing a missing leaf is a no-op; renaming a missing source fails.
+- Extend this pattern only with documented engine-neutral contracts, strict compile-time validation, bounded execution, adversarial tests, and compatibility inventory updates. Never accept user scripts, raw Camel DSL, reflection or bean invocation.

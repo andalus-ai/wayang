@@ -1,6 +1,7 @@
 part of '../agent_builder.dart';
 
-extension on _AgentBuilderState {
+mixin _AgentBuilderTools on _AgentBuilderStateBase {
+
   Widget _addTools(Map<String, dynamic> doc) {
     void add(AgentToolForm t) {
       final cur = readTools(_doc ?? doc);

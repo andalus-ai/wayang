@@ -12,6 +12,15 @@ import org.junit.jupiter.api.Test;
 class IntegrationDeploymentStartupReconcilerTest {
 
     @Test
+    void refusesGlobalReconciliationWithoutExplicitSingleInstanceOptIn() {
+        var store = new IntegrationDeploymentStore.InMemory();
+        Instant started = Instant.parse("2026-12-30T10:00:00Z");
+        var reconciler = new IntegrationDeploymentStartupReconciler(store);
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class,
+                () -> reconciler.reconcile(started, started.plusSeconds(1)));
+    }
+
+    @Test
     void marksOnlyPreStartupProcessBoundRecordsUnknownWithoutRedeploying() throws Exception {
         var store = new IntegrationDeploymentStore.InMemory();
         Instant processStartedAt = Instant.parse("2026-12-30T10:00:00Z");
@@ -27,7 +36,7 @@ class IntegrationDeploymentStartupReconcilerTest {
         recent = store.transition("tenant-a", recent.deploymentId(), recent.revision(),
                 IntegrationDeploymentState.ACTIVE, "runtime-invoices-1", null, processStartedAt.plusMillis(3));
 
-        int count = new IntegrationDeploymentStartupReconciler(store)
+        int count = new IntegrationDeploymentStartupReconciler(store, true)
                 .reconcile(processStartedAt, processStartedAt.plusSeconds(1));
 
         var staleAfter = store.findByIdentity("tenant-a", "orders", "1").orElseThrow();

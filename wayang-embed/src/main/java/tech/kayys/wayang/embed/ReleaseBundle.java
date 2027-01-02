@@ -25,28 +25,46 @@ public final class ReleaseBundle {
     public record NodeDescriptorRequirement(String typeId, String descriptorVersion, String capabilityPack, String capabilityPackVersion) {}
     public record EngineAdapterRequirement(String id, String version) {}
     public record DefinitionRequirement(String selector, List<String> nodeTypeIds,
-            List<String> engineAdapterIds, List<String> componentRoots) {
+            List<String> engineAdapterIds, List<String> componentRoots, List<String> runtimeProviderIds) {
         public DefinitionRequirement {
             nodeTypeIds = List.copyOf(nodeTypeIds);
             engineAdapterIds = List.copyOf(engineAdapterIds);
             componentRoots = List.copyOf(componentRoots);
+            runtimeProviderIds = List.copyOf(runtimeProviderIds);
+        }
+
+        /** Backwards-compatible constructor for bundles that only declare engine adapters. */
+        public DefinitionRequirement(String selector, List<String> nodeTypeIds,
+                List<String> engineAdapterIds, List<String> componentRoots) {
+            this(selector, nodeTypeIds, engineAdapterIds, componentRoots, List.of());
         }
     }
     public record Provenance(String sourceTenantId, String sourceProjectId, String inventoryStatus,
             List<CapabilityPack> capabilityPacks, List<NodeDescriptorRequirement> nodeDescriptors,
-            List<EngineAdapterRequirement> engineAdapters, List<DefinitionRequirement> definitionRequirements) {
+            List<EngineAdapterRequirement> engineAdapters, List<DefinitionRequirement> definitionRequirements,
+            List<String> runtimeProviderIds) {
         public Provenance {
             capabilityPacks = List.copyOf(capabilityPacks);
             nodeDescriptors = List.copyOf(nodeDescriptors);
             engineAdapters = List.copyOf(engineAdapters);
             definitionRequirements = List.copyOf(definitionRequirements);
+            runtimeProviderIds = List.copyOf(runtimeProviderIds);
+        }
+
+        /** Backwards-compatible constructor for provenance without runtime-provider selection. */
+        public Provenance(String sourceTenantId, String sourceProjectId, String inventoryStatus,
+                List<CapabilityPack> capabilityPacks, List<NodeDescriptorRequirement> nodeDescriptors,
+                List<EngineAdapterRequirement> engineAdapters, List<DefinitionRequirement> definitionRequirements) {
+            this(sourceTenantId, sourceProjectId, inventoryStatus, capabilityPacks, nodeDescriptors,
+                    engineAdapters, definitionRequirements, List.of());
         }
 
         /** Backwards-compatible constructor for provenance without per-definition attribution. */
         public Provenance(String sourceTenantId, String sourceProjectId, String inventoryStatus,
                 List<CapabilityPack> capabilityPacks, List<NodeDescriptorRequirement> nodeDescriptors,
                 List<EngineAdapterRequirement> engineAdapters) {
-            this(sourceTenantId, sourceProjectId, inventoryStatus, capabilityPacks, nodeDescriptors, engineAdapters, List.of());
+            this(sourceTenantId, sourceProjectId, inventoryStatus, capabilityPacks, nodeDescriptors,
+                    engineAdapters, List.of(), List.of());
         }
     }
 
@@ -401,6 +419,8 @@ public final class ReleaseBundle {
             }
             adapters.add(new EngineAdapterRequirement(id, version));
         }
+        List<String> runtimeProviderIds = provenanceStrings(m.get("runtimeProviderIds"), "runtimeProviderIds",
+                value -> value.matches("[a-z][a-z0-9]*(?:[.-][a-z0-9]+)+"));
         List<DefinitionRequirement> definitionRequirements = new ArrayList<>();
         for (Object item : list(m.get("definitionRequirements"), "definitionRequirements")) {
             if (!(item instanceof Map<?, ?> x) || !(x.get("selector") instanceof String selector)
@@ -413,8 +433,15 @@ public final class ReleaseBundle {
                     value -> value.matches("[a-z][a-z0-9]*(?:[.-][a-z0-9]+)+"));
             List<String> componentRoots = provenanceStrings(x.get("componentRoots"), "componentRoots",
                     value -> value.matches("[a-z][a-z0-9]*(?:[.-][a-z0-9]+)+"));
-            definitionRequirements.add(new DefinitionRequirement(selector, nodeTypeIds, engineAdapterIds, componentRoots));
+            List<String> definitionRuntimeProviderIds = provenanceStrings(
+                    x.get("runtimeProviderIds"), "runtimeProviderIds",
+                    value -> value.matches("[a-z][a-z0-9]*(?:[.-][a-z0-9]+)+"));
+            definitionRequirements.add(new DefinitionRequirement(
+                    selector, nodeTypeIds, engineAdapterIds, componentRoots, definitionRuntimeProviderIds));
         }
+        java.util.TreeSet<String> resolvedRuntimeProviders = new java.util.TreeSet<>(runtimeProviderIds);
+        definitionRequirements.forEach(requirement -> resolvedRuntimeProviders.addAll(requirement.runtimeProviderIds()));
+        runtimeProviderIds = List.copyOf(resolvedRuntimeProviders);
         requireUnique(packs.stream().map(CapabilityPack::id).toList(), "capability pack");
         requireUnique(nodes.stream().map(NodeDescriptorRequirement::typeId).toList(), "node descriptor");
         requireUnique(adapters.stream().map(EngineAdapterRequirement::id).toList(), "engine adapter");
@@ -436,7 +463,8 @@ public final class ReleaseBundle {
         if (status.equals("resolved") && packs.isEmpty() && nodes.isEmpty() && adapters.isEmpty()) {
             throw new IllegalArgumentException("Resolved workspace provenance must contain a resolved capability, node or adapter");
         }
-        return new Provenance(tenant, project, status, packs, nodes, adapters, definitionRequirements);
+        return new Provenance(tenant, project, status, packs, nodes, adapters,
+                definitionRequirements, runtimeProviderIds);
     }
 
     private static List<String> provenanceStrings(Object value, String field,

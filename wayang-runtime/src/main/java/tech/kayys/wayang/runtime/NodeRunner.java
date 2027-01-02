@@ -200,7 +200,7 @@ public final class NodeRunner {
         configuration.put("wayang.planNode", node.toConfiguration());
         configuration.put("componentConfig", node.config());
         ExecutionRequest request = new ExecutionRequest(runId, identity.id(), descriptor.version(), identity.operation(),
-                vars, configuration, ExecutionMetadata.empty());
+                vars, configuration, ExecutionMetadata.fromVariables(vars));
         ComponentExecutionResult result = componentCatalog.executors().execute(request);
         if (result instanceof ComponentExecutionResult.Completed completed) {
             return new NodeOutcome.Completed(completed.outputs());

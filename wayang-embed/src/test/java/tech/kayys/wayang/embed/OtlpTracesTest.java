@@ -102,8 +102,8 @@ class OtlpTracesTest {
                 var r = get(s, "/v1/runs/run-secret-id?token=QUERYSECRET", Map.of("Authorization", "Bearer sekret", "traceparent", "00-" + trace + "-" + parent + "-01",
                         "X-Request-Id", "req-1"));
                 assertEquals(404, r.statusCode());
+                until(() -> !got.isEmpty());
             }
-            until(() -> !got.isEmpty());
             Received rec = got.get(0);
             assertEquals("/v1/traces", rec.path());
             assertEquals("collector-token", rec.headers().get("x-token"));

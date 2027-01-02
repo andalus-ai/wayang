@@ -333,3 +333,83 @@ Remaining operation-lock gap: `ToolOperationDescriptor` is still metadata, not a
 - Direct LLM calls and approved actions verify the exact pair is supported and call `callOperation(id, version, config, arguments)`. Generic `Connector.call(config, arguments)` is never used for a bound tool; unsupported connectors/versions fail closed.
 - Binding metadata and top-level `operation`, `operationId`, and `operationVersion` selector keys are removed from connector config. The immutable operation identity is supplied separately.
 - Connector implementers must dispatch only the supplied identity and must not re-select an operation from config or arguments. The operation-aware SPI is a contract boundary; third-party connector implementations still require conformance tests and review.
+
+
+## 10. Engine-neutral tool interoperability and the real runtime boundary
+
+The connector-backed SPI is an interoperability contract, not a second agent runtime. Its purpose is
+to let the same logical operation be consumed by Agent Builder, EIP, BPMN or another host without
+requiring the connector implementation to inherit from Camel.
+
+The current code has two relevant layers:
+
+- The existing reference model loop is `LlmAgentInvoker` in `wayang-embed`. It owns model protocol calls, tool-call parsing, tool result feedback, per-run tool limits, output truncation/redaction and the existing `ServiceHandler.Connector` compatibility path. Bound legacy tools are guarded by the existing `AgentToolInvocationAuthorizer`.
+- The newer engine-neutral `AgentToolProvider` / `AgentToolRegistry` contract and REST `ConnectorBackedAgentToolProvider` adapt registered connector operations into agent-callable descriptors and direct connector-registry invocations. `RestAgentToolSpiAuthorizer` adapts the host's existing live connection/policy/approval authorizer and passes safe authorization metadata to the provider.
+
+**These layers are not yet one end-to-end production path.** Do not claim that an agent invocation uses
+the SPI provider merely because its descriptor is visible or the provider is registered. The remaining
+integration is an adapter at the existing `AgentInvoker` tool-dispatch boundary:
+
+1. Resolve the model's tool name against the immutable AgentSpec tool allow-list and a version-pinned descriptor.
+2. Construct the SPI invocation only from trusted run context (tenant, project, agent, actor, run, deadline,
+   correlation and immutable binding); the model contributes arguments only.
+3. Authorize once through the host's live operation, connection, scope, actor-policy and approval checks.
+   Pass the resulting safe authorization metadata to the provider; do not call the legacy authorizer again.
+4. Dispatch the provider result back into the existing model loop with the existing size bounds,
+   redaction, audit, cancellation and deadline semantics.
+5. Preserve the legacy connector path for unbound/native tools until compatibility and parity tests pass.
+   Migrate deliberately; do not create a second model loop or silently change legacy tool semantics.
+
+Camel is optional in this lifecycle. A Camel-backed connector provider may execute an operation through
+the Camel adapter, but Agent Builder calls the provider contract directly; it must not create a Camel
+route per tool call or make Camel a dependency of the agent model loop. Non-Camel connector providers
+and native tools are equally valid.
+
+The next runtime-integration milestone is incomplete until tests execute both native and connector-backed
+tools through the real `LlmAgentInvoker` / `AgentInvoker` path, including trusted context provenance,
+tenant/project isolation, operation-version pinning, denied and replayed approval, expired deadlines,
+provider failure/cleanup, cancellation, output redaction/bounds and compatibility with existing
+`ServiceHandler.Connector` tools.
+
+
+## 11. Reference model-loop dispatch adapter
+
+The reference `LlmAgentInvoker` accepts an optional `AgentToolRegistry` plus the existing
+`AgentToolInvocationFactory`. For an explicitly bound tool, it resolves the immutable connector
+operation tool ID and, when that exact provider descriptor is installed, dispatches through the SPI
+registry before considering the legacy `ServiceHandler.Connector` path. The registry performs the
+single SPI authorization handoff; the legacy authorizer is not called again for that invocation.
+Unmatched bindings continue through the legacy path for compatibility.
+
+The adapter verifies that the provider descriptor is connector-backed and matches the exact bound
+operation ID and version. A provider descriptor marked approval-required fails closed until the
+host supplies a verified approval flow. SPI calls require trusted tenant, stored-project, actor and
+workflow-run identity. `AgentHandler` supplies the engine run ID, and `SubAgents` propagates the
+immutable context through nested agent frames. The model contributes only the argument payload.
+
+The reference server can compose the optional registry/factory through the overloaded
+`AgentRuntimes.select(..., authorizer, registry, invocationFactory)`. The host still owns provider
+discovery, connector type-to-ID mapping, secret-aware connector configuration, operation policy,
+schema validation and result sanitization. This wiring point does not imply that every REST
+deployment has enabled or configured a registry.
+
+The synchronous model loop waits only until the remaining agent deadline, requests best-effort
+cancellation on timeout/interruption, enforces a 1 MiB provider-result envelope limit and preserves
+the existing model-facing untrusted-result wrapper and character bound. Provider implementations
+remain responsible for closing connector instances and ensuring secret values are not emitted in
+their result payloads. End-to-end cancellation semantics depend on provider support and require
+provider conformance tests.
+
+
+## 12. Exact operation-version enforcement at the connector boundary
+
+Agent Builder operation-version pinning must not stop at the model-loop adapter. The SPI connector
+contract carries `operationVersion` on each `ConnectorInvocation`, and each
+`ConnectorOperationDescriptor` declares its own version. The registry rejects a matching
+operation ID with a different version. The REST Agent Builder provider also checks that its
+published host operation metadata exactly matches the installed connector's operation version,
+idempotency and mutation metadata before exposing the tool.
+
+The legacy constructor overloads represent version `1.0.0` for source compatibility. New connector
+providers should declare operation versions explicitly. Connector operation version changes are
+contract changes and must be reflected in the provider manifest and publisher dependency lock.

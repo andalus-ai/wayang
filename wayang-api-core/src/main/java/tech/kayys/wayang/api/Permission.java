@@ -22,6 +22,9 @@ public enum Permission {
     KNOWLEDGE_SCHEMA_REVOKE_APPROVAL,
     KNOWLEDGE_SCHEMA_POLICY_MANAGE,
     KNOWLEDGE_SCHEMA_ACTIVATE,
+    INTEGRATION_READ,
     INTEGRATION_DEPLOY,
+    /** Inspect an exact provider-owned deployment and apply the conservative reconciliation policy. */
+    INTEGRATION_RECONCILE,
     ADMIN
 }

@@ -10,6 +10,33 @@ public final class IntegrationDefinitionValidator {
    EndpointDefinition e=definition.endpoints().get(i); String p="endpoints["+i+"]";
    if(endpoints.putIfAbsent(e.endpointId(),e)!=null) add(errors,"WIR_DUPLICATE_ENDPOINT",p,"Duplicate endpoint id: "+e.endpointId());
    if(!catalog.supportsEndpoint(e.componentId())) add(errors,"WIR_ENDPOINT_NOT_ALLOWED",p+".componentId","Endpoint component is not allowlisted: "+e.componentId());
+   int typedCount = (e.httpConfiguration()!=null?1:0) + (e.kafkaConfiguration()!=null?1:0)
+           + (e.jmsConfiguration()!=null?1:0) + (e.amqpConfiguration()!=null?1:0);
+   if (typedCount > 1) add(errors,"WIR_ENDPOINT_TYPED_CONFIGURATION_CONFLICT",p,
+           "An endpoint may declare exactly one typed transport configuration");
+   if (definition.schemaVersion() < 5 && (e.jmsConfiguration()!=null || e.amqpConfiguration()!=null)) {
+    add(errors,"WIR_MESSAGING_SCHEMA_VERSION",p,"Typed JMS and AMQP configurations require Integration IR schema v5");
+   }
+   if ("jms".equals(e.componentId())) {
+    if (definition.schemaVersion() < 5) add(errors,"WIR_JMS_SCHEMA_VERSION",p,"JMS endpoints require Integration IR schema v5");
+    if (e.jmsConfiguration()==null) add(errors,"WIR_JMS_CONFIGURATION_REQUIRED",p+".jmsConfiguration","JMS endpoint requires typed JMS configuration");
+    else try { e.jmsConfiguration().validateForRole(e.role()); }
+    catch (IllegalArgumentException invalid) { add(errors,"WIR_JMS_CONFIGURATION_INVALID",p+".jmsConfiguration",invalid.getMessage()); }
+    if (!e.properties().isEmpty()) add(errors,"WIR_JMS_GENERIC_PROPERTIES",p+".properties","JMS endpoint does not accept generic properties");
+    if (!e.secretReferences().isEmpty()) add(errors,"WIR_JMS_SECRET_MAPPING_UNSUPPORTED",p+".secretReferences","JMS credentials must be resolved through administrator-owned broker policy");
+   } else if (e.jmsConfiguration()!=null) {
+    add(errors,"WIR_JMS_CONFIGURATION_COMPONENT",p+".jmsConfiguration","Typed JMS configuration is valid only for componentId jms");
+   }
+   if ("amqp".equals(e.componentId())) {
+    if (definition.schemaVersion() < 5) add(errors,"WIR_AMQP_SCHEMA_VERSION",p,"AMQP endpoints require Integration IR schema v5");
+    if (e.amqpConfiguration()==null) add(errors,"WIR_AMQP_CONFIGURATION_REQUIRED",p+".amqpConfiguration","AMQP endpoint requires typed AMQP configuration");
+    else try { e.amqpConfiguration().validateForRole(e.role()); }
+    catch (IllegalArgumentException invalid) { add(errors,"WIR_AMQP_CONFIGURATION_INVALID",p+".amqpConfiguration",invalid.getMessage()); }
+    if (!e.properties().isEmpty()) add(errors,"WIR_AMQP_GENERIC_PROPERTIES",p+".properties","AMQP endpoint does not accept generic properties");
+    if (!e.secretReferences().isEmpty()) add(errors,"WIR_AMQP_SECRET_MAPPING_UNSUPPORTED",p+".secretReferences","AMQP credentials must be resolved through administrator-owned broker policy");
+   } else if (e.amqpConfiguration()!=null) {
+    add(errors,"WIR_AMQP_CONFIGURATION_COMPONENT",p+".amqpConfiguration","Typed AMQP configuration is valid only for componentId amqp");
+   }
    if (definition.schemaVersion() >= 4) {
     if ("kafka".equals(e.componentId())) {
      if (e.kafkaConfiguration()==null) add(errors,"WIR_KAFKA_CONFIGURATION_REQUIRED",p+".kafkaConfiguration","Kafka endpoint requires typed Kafka configuration");
@@ -26,6 +53,38 @@ public final class IntegrationDefinitionValidator {
    } else if (e.kafkaConfiguration()!=null) {
     add(errors,"WIR_KAFKA_SCHEMA_VERSION",p+".kafkaConfiguration","Typed Kafka configuration requires Integration IR schema v4");
    }
+   if (definition.schemaVersion() >= 5) {
+    if ("file".equals(e.componentId())) {
+     if (e.fileConfiguration()==null) add(errors,"WIR_FILE_CONFIGURATION_REQUIRED",p+".fileConfiguration","File endpoint requires typed file configuration");
+     if (e.databaseConfiguration()!=null || e.httpConfiguration()!=null || e.kafkaConfiguration()!=null)
+      add(errors,"WIR_FILE_CONFIGURATION_CONFLICT",p,"File endpoint cannot combine protocol configurations");
+     if (!e.properties().isEmpty() || !e.secretReferences().isEmpty())
+      add(errors,"WIR_FILE_GENERIC_OPTIONS",p,"File options and credentials must be runtime-policy-owned");
+     if (e.fileConfiguration()!=null) {
+      boolean roleValid = e.fileConfiguration().operation()==FileEndpointConfiguration.Operation.READ
+          ? e.role()==EndpointRole.CONSUMER : e.role()==EndpointRole.PRODUCER;
+      if (!roleValid) add(errors,"WIR_FILE_ROLE_OPERATION",p+".role","READ requires CONSUMER and WRITE requires PRODUCER");
+     }
+    } else if (e.fileConfiguration()!=null) {
+     add(errors,"WIR_FILE_CONFIGURATION_COMPONENT",p+".fileConfiguration","File configuration is valid only for componentId file");
+    }
+    if ("database".equals(e.componentId())) {
+     if (e.databaseConfiguration()==null) add(errors,"WIR_DATABASE_CONFIGURATION_REQUIRED",p+".databaseConfiguration","Database endpoint requires typed database configuration");
+     if (e.fileConfiguration()!=null || e.httpConfiguration()!=null || e.kafkaConfiguration()!=null)
+      add(errors,"WIR_DATABASE_CONFIGURATION_CONFLICT",p,"Database endpoint cannot combine protocol configurations");
+     if (!e.properties().isEmpty() || !e.secretReferences().isEmpty())
+      add(errors,"WIR_DATABASE_GENERIC_OPTIONS",p,"Database options and credentials must be runtime-policy-owned");
+     if (e.databaseConfiguration()!=null) {
+      boolean roleValid = e.databaseConfiguration().operation()==DatabaseEndpointConfiguration.Operation.SELECT
+          ? e.role()==EndpointRole.CONSUMER : e.role()==EndpointRole.PRODUCER;
+      if (!roleValid) add(errors,"WIR_DATABASE_ROLE_OPERATION",p+".role","SELECT requires CONSUMER and EXECUTE requires PRODUCER");
+     }
+    } else if (e.databaseConfiguration()!=null) {
+     add(errors,"WIR_DATABASE_CONFIGURATION_COMPONENT",p+".databaseConfiguration","Database configuration is valid only for componentId database");
+    }
+   } else if (e.fileConfiguration()!=null || e.databaseConfiguration()!=null) {
+    add(errors,"WIR_FILE_DATABASE_SCHEMA_VERSION",p,"File and database endpoint contracts require Integration IR schema v5");
+   }
    if ("http".equals(e.componentId())) {
     if (definition.schemaVersion() < 2) add(errors,"WIR_HTTP_SCHEMA_VERSION",p,"HTTP endpoint configuration requires Integration IR schema v2");
     if (e.httpConfiguration()==null) add(errors,"WIR_HTTP_CONFIGURATION_REQUIRED",p+".httpConfiguration","HTTP endpoint requires typed HTTP configuration");
@@ -40,7 +99,14 @@ public final class IntegrationDefinitionValidator {
   for (int i=0;i<definition.conditionExpressions().size();i++) {
    ConditionExpression expression=definition.conditionExpressions().get(i);
    if (!expressionIds.add(expression.expressionId())) add(errors,"WIR_DUPLICATE_CONDITION_EXPRESSION", "conditionExpressions["+i+"]", "Duplicate condition expression id: "+expression.expressionId());
-   if (expression.kind()!=ConditionExpressionKind.HEADER_EQUALS) add(errors,"WIR_CONDITION_KIND_UNSUPPORTED", "conditionExpressions["+i+"].kind", "Unsupported condition expression kind");
+   if (expression.kind().isBodyJsonPredicate() && definition.schemaVersion() < 6) {
+    add(errors,"WIR_JSON_BODY_CONDITION_SCHEMA_VERSION","conditionExpressions["+i+"]",
+        "JSON body predicates require Integration IR schema v6");
+   }
+   if (expression.kind().isBodyJsonNumericPredicate() && definition.schemaVersion() < 7) {
+    add(errors,"WIR_JSON_NUMERIC_CONDITION_SCHEMA_VERSION","conditionExpressions["+i+"]",
+        "Numeric JSON body predicates require Integration IR schema v7");
+   }
   }
   Set<String> routeIds=new HashSet<>();
   for(int i=0;i<definition.routes().size();i++) { RouteDefinition r=definition.routes().get(i); String p="routes["+i+"]"; if(!routeIds.add(r.routeId())) add(errors,"WIR_DUPLICATE_ROUTE",p,"Duplicate route id: "+r.routeId());
