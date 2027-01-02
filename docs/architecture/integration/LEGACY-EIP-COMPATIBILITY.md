@@ -64,10 +64,10 @@ Only patterns with all applicable gates and reviewed compatibility entries may b
 
 ## First expression-capable EIP slice
 
-The Camel compiler now accepts a single `expression` property on `wayang.filter` and `wayang.transform:
+The Camel compiler now accepts a single `expression` property on `wayang.filter` and `wayang.transform`:
 
 - Filter evaluates the bounded Wayang FEEL expression against a scope containing `body` and `headers`. Only Boolean `true` passes; false, null, and other values stop the route.
 - Transform evaluates the same expression and replaces the message body with the result. Camel headers remain attached to the message.
-- Expressions are parsed during route compilation, are limited to 4,096 source characters, and use the shared `wayang-expression` module. Camel Simple, scripts, reflection, and arbitrary Java evaluation are not used.
+- Expressions are parsed during route compilation, are limited to 4,096 source characters, and use the shared `wayang-expression` module. Only FEEL-supported data values are exposed; unsupported Camel header objects are omitted rather than reflectively accessed. Camel Simple, scripts, reflection, and arbitrary Java evaluation are not used.
 - The existing header-equality filter and string-operation transform contracts remain supported unchanged.
 - This is not full legacy parity: legacy transform header expressions, the legacy splitter's expression and sequence-header contract, and the declarative `map` mapper (merge, remove, omit-null and mapping directives) are not yet implemented. Differential runtime tests for null/missing fields, headers, numeric behavior and failure handling remain a gate.

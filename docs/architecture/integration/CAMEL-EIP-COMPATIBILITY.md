@@ -57,8 +57,8 @@ The Camel adapter supports a deliberately closed message-processing subset on a 
 
 - `wayang.transform` operations: `uppercase`, `lowercase`, `trim`, `prefix`, `suffix`, and literal `replace`; alternatively, one `expression` property evaluates a Wayang FEEL expression and replaces the body.
 - `wayang.filter` references an existing typed schema-v3 `HEADER_EQUALS` condition by `conditionExpressionId`; alternatively, one `expression` property evaluates a Wayang FEEL predicate and passes only Boolean `true`.
-- Expression source is parsed at compile time, bounded to 4,096 characters, and evaluated by the shared `wayang-expression` module with `body` and `headers` bindings.
-- Transformations require a non-null String body. A non-String or null body fails the exchange rather than silently coercing an arbitrary object.
+- Expression source is parsed at compile time, bounded to 4,096 characters, and evaluated by the shared `wayang-expression` module with `body` and `headers` bindings. Unsupported Camel header objects are omitted from the expression scope; arbitrary bean/reflection access is not available.
+- The string-operation transform form requires a non-null String body. A non-String or null body fails the exchange rather than silently coercing an arbitrary object; the FEEL expression form accepts supported FEEL data values.
 - Prefix, suffix, search and replacement operands are bounded to 4,096 characters; literal replacement search cannot be empty. Transformed bodies are limited to 1 MiB, with expansion checked before prefix/suffix/replace allocation. Transform operations accept only their documented property keys; unknown keys and operations are rejected during compilation.
 - Filter header-name lookup is case-insensitive and rejects ambiguous duplicate case variants; value matching uses exact String equality. Missing, null, non-String, or non-matching headers stop the exchange; following route nodes and sends are not executed.
 - The adapter does not expose Camel Simple, scripting, bean invocation, OGNL, reflection, arbitrary method calls, regex replacement, JSONPath, or user-supplied Java code.
