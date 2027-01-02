@@ -108,9 +108,15 @@ public final class IntegrationConnectorRegistry {
                 return java.util.concurrent.CompletableFuture.failedFuture(
                         new java.util.concurrent.TimeoutException("Connector invocation deadline has expired"));
             }
-            if (!descriptor.operations().containsKey(invocation.operationId())) {
+            ConnectorOperationDescriptor operation = descriptor.operations().get(invocation.operationId());
+            if (operation == null) {
                 return java.util.concurrent.CompletableFuture.failedFuture(
                         new IllegalArgumentException("Unsupported connector operation: " + invocation.operationId()));
+            }
+            if (!operation.version().equals(invocation.operationVersion())) {
+                return java.util.concurrent.CompletableFuture.failedFuture(
+                        new IllegalArgumentException("Unsupported connector operation version: "
+                                + invocation.operationId() + "@" + invocation.operationVersion()));
             }
             try {
                 return Objects.requireNonNull(delegate.invoke(invocation),

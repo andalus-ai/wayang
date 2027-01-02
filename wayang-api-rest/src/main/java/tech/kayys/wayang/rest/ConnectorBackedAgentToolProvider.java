@@ -79,7 +79,7 @@ public final class ConnectorBackedAgentToolProvider implements AgentToolProvider
             }
             IntegrationConnector connector = connectors.create(configuration);
             ConnectorInvocation request = new ConnectorInvocation(
-                    invocation.invocationId(), invocation.tenantId(), descriptor.operationId(),
+                    invocation.invocationId(), invocation.tenantId(), descriptor.operationId(), descriptor.version(),
                     invocation.correlationId(), descriptor.idempotent() ? invocation.invocationId() : null,
                     invocation.deadline(), metadata(invocation, authorization), invocation.input());
             CompletionStage<ConnectorResult> result;
@@ -118,9 +118,10 @@ public final class ConnectorBackedAgentToolProvider implements AgentToolProvider
                 throw new IllegalStateException("Connector '" + connectorId + "' does not expose operation '"
                         + operation.operationId() + "'");
             }
-            if (connectorOperation.idempotent() != operation.idempotent()
+            if (!connectorOperation.version().equals(operation.version())
+                    || connectorOperation.idempotent() != operation.idempotent()
                     || connectorOperation.mutating() != (operation.access() != ToolOperationDescriptor.Access.READ)) {
-                throw new IllegalStateException("Connector and host operation metadata disagree for "
+                throw new IllegalStateException("Connector and host operation version/access metadata disagree for "
                         + operation.connectorType() + "/" + operation.operationId());
             }
             String toolId = connectorId + "." + operation.operationId();
