@@ -46,6 +46,7 @@ final class ReleaseArtifactLockfile {
         document.put("format", "wayang.artifact-lock");
         document.put("formatVersion", 1);
         document.put("versionPolicy", "wayangVersion");
+        document.put("runtimeProviders", runtimeProviderIds.stream().sorted().distinct().toList());
         document.put("roots", ReleaseArtifactCatalog.roots(componentIds, runtimeProviderIds, gamelan));
         document.put("pomRoots", pomRoots.stream().sorted().distinct().toList());
         document.put("artifacts", entries);
