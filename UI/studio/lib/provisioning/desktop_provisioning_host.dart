@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -128,15 +129,19 @@ class DesktopProvisioningHost implements ProvisioningHost {
       installedComponents: Map.unmodifiable(installed),
       availableDiskBytes: diskBytes ?? 0,
       containerRuntimeAvailable: dockerAvailable,
-      platformId: '${Platform.operatingSystem}-${Platform.operatingSystemVersion}-${Platform.version.split(' ').first}-${_architecture()}',
+      platformId: '${Platform.operatingSystem}-${await _architecture()}',
     );
   }
 
-  String _architecture() {
-    // Dart exposes no stable CPU-architecture property on all supported
-    // targets. Use the runtime's process architecture via a tiny OS probe.
-    // If the probe is unavailable, report "unknown" rather than guessing.
-    return Platform.environment['PROCESSOR_ARCHITECTURE'] ?? 'runtime-unknown';
+  Future<String> _architecture() async {
+    final environment = Platform.environment;
+    final windowsArchitecture = environment['PROCESSOR_ARCHITEW6432'] ??
+        environment['PROCESSOR_ARCHITECTURE'];
+    if (Platform.isWindows) return windowsArchitecture ?? 'unknown';
+    final result = await _commandRunner.run('uname', const ['-m']);
+    return result.succeeded && result.stdout.trim().isNotEmpty
+        ? result.stdout.trim()
+        : 'unknown';
   }
 
   Future<int?> _availableDiskBytes() async {
