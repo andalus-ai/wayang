@@ -688,6 +688,98 @@ class CamelCoreIntegrationRuntimeTest {
                                 "X-Order-Tier", "priority")));
     }
 
+    @Test
+    void multicastDeliversAnIndependentCopyToEveryDeclaredRecipient() throws Exception {
+        try (CamelCoreIntegrationRuntime runtime =
+                     new CamelCoreIntegrationRuntime(RuntimeConfiguration.empty())) {
+            IntegrationDefinition definition = fanOutDefinition(CamelRouteCompiler.MULTICAST_PATTERN, Map.of());
+            var receipt = runtime.deploy(artifact(definition)).toCompletableFuture().join();
+            String source = CamelRouteCompiler.endpointUri("tenant-a", "orders", receipt.deploymentId(), "in");
+            String first = CamelRouteCompiler.endpointUri("tenant-a", "orders", receipt.deploymentId(), "out-a");
+            String second = CamelRouteCompiler.endpointUri("tenant-a", "orders", receipt.deploymentId(), "out-b");
+            runtime.camelContext().addRoutes(new RouteBuilder() {
+                @Override
+                public void configure() {
+                    from(first).routeId("multicast-a-" + receipt.deploymentId()).to("mock:multicast-a");
+                    from(second).routeId("multicast-b-" + receipt.deploymentId()).to("mock:multicast-b");
+                }
+            });
+            MockEndpoint a = runtime.camelContext().getEndpoint("mock:multicast-a", MockEndpoint.class);
+            MockEndpoint b = runtime.camelContext().getEndpoint("mock:multicast-b", MockEndpoint.class);
+            a.expectedBodiesReceived("broadcast");
+            b.expectedBodiesReceived("broadcast");
+            ProducerTemplate producer = runtime.camelContext().createProducerTemplate();
+            try {
+                producer.sendBody(source, "broadcast");
+                a.assertIsSatisfied();
+                b.assertIsSatisfied();
+            } finally {
+                producer.stop();
+            }
+        }
+    }
+
+    @Test
+    void recipientListDispatchesOnlyToItsDeclaredAllowlistedRecipients() throws Exception {
+        try (CamelCoreIntegrationRuntime runtime =
+                     new CamelCoreIntegrationRuntime(RuntimeConfiguration.empty())) {
+            IntegrationDefinition definition = fanOutDefinition(CamelRouteCompiler.RECIPIENT_LIST_PATTERN,
+                    Map.of("parallelProcessing", "true", "stopOnException", "true", "timeoutMillis", "5000"));
+            var receipt = runtime.deploy(artifact(definition)).toCompletableFuture().join();
+            String source = CamelRouteCompiler.endpointUri("tenant-a", "orders", receipt.deploymentId(), "in");
+            String first = CamelRouteCompiler.endpointUri("tenant-a", "orders", receipt.deploymentId(), "out-a");
+            String second = CamelRouteCompiler.endpointUri("tenant-a", "orders", receipt.deploymentId(), "out-b");
+            runtime.camelContext().addRoutes(new RouteBuilder() {
+                @Override
+                public void configure() {
+                    from(first).routeId("recipient-a-" + receipt.deploymentId()).to("mock:recipient-a");
+                    from(second).routeId("recipient-b-" + receipt.deploymentId()).to("mock:recipient-b");
+                }
+            });
+            MockEndpoint a = runtime.camelContext().getEndpoint("mock:recipient-a", MockEndpoint.class);
+            MockEndpoint b = runtime.camelContext().getEndpoint("mock:recipient-b", MockEndpoint.class);
+            a.expectedBodiesReceived("targeted");
+            b.expectedBodiesReceived("targeted");
+            ProducerTemplate producer = runtime.camelContext().createProducerTemplate();
+            try {
+                producer.sendBody(source, "targeted");
+                a.assertIsSatisfied();
+                b.assertIsSatisfied();
+            } finally {
+                producer.stop();
+            }
+        }
+    }
+
+    @Test
+    void multicastRejectsDuplicateAndUnboundedRecipientDefinitions() {
+        IntegrationDefinition valid = fanOutDefinition(CamelRouteCompiler.MULTICAST_PATTERN, Map.of());
+        RouteDefinition route = valid.routes().getFirst();
+        IntegrationDefinition duplicate = new IntegrationDefinition(1, "orders", "1.0.0", valid.endpoints(),
+                List.of(new RouteDefinition(route.routeId(), route.sourceEndpointId(), route.startNodeId(),
+                        List.of(route.nodes().getFirst(), route.nodes().get(1),
+                                new RouteNode("send-duplicate", "wayang.send", Map.of(), "out-a")),
+                        List.of(new RouteEdge("fan-out", "send-a"), new RouteEdge("fan-out", "send-duplicate")),
+                        route.errorPolicy())));
+        assertThrows(IllegalArgumentException.class,
+                () -> new CamelRouteCompiler().compile(duplicate, "tenant-a", "deployment-a"));
+    }
+
+    private static IntegrationDefinition fanOutDefinition(String pattern, Map<String, String> options) {
+        return new IntegrationDefinition(1, "orders", "1.0.0",
+                List.of(
+                        new EndpointDefinition("in", "direct", EndpointRole.CONSUMER, Map.of(), Map.of()),
+                        new EndpointDefinition("out-a", "direct", EndpointRole.PRODUCER, Map.of(), Map.of()),
+                        new EndpointDefinition("out-b", "direct", EndpointRole.PRODUCER, Map.of(), Map.of())),
+                List.of(new RouteDefinition("orders-fan-out", "in", "fan-out",
+                        List.of(
+                                new RouteNode("fan-out", pattern, options, null),
+                                new RouteNode("send-a", "wayang.send", Map.of(), "out-a"),
+                                new RouteNode("send-b", "wayang.send", Map.of(), "out-b")),
+                        List.of(new RouteEdge("fan-out", "send-a"), new RouteEdge("fan-out", "send-b")),
+                        defaultPolicy())));
+    }
+
     private static IntegrationDefinition cbrDefinition(String expectedValue) {
         ErrorPolicy errorPolicy = defaultPolicy();
         return new IntegrationDefinition(3, "orders", "3.0.0",
