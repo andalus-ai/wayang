@@ -265,10 +265,10 @@ final class CamelRouteCompiler {
                 defaultTargetUri = targetUri;
             } else {
                 ConditionExpression expression = expressions.get(edge.conditionExpressionId());
-                if (expression == null || expression.kind() != ConditionExpressionKind.HEADER_EQUALS) {
+                if (expression == null) {
                     throw new IllegalArgumentException("CBR branch references an unsupported condition expression");
                 }
-                branches.add(new CompiledBranch(expression.headerName(), expression.expectedValue(), targetUri));
+                branches.add(new CompiledBranch(expression.kind(), expression.headerName(), expression.expectedValue(), targetUri));
             }
         }
         if (branches.isEmpty() || defaultTargetUri == null || route.edges().size() != route.nodes().size() - 1) {
@@ -351,8 +351,9 @@ final class CamelRouteCompiler {
         }
     }
 
-    record CompiledBranch(String headerName, String expectedValue, String targetUri) {
+    record CompiledBranch(ConditionExpressionKind kind, String headerName, String expectedValue, String targetUri) {
         CompiledBranch {
+            Objects.requireNonNull(kind, "kind");
             Objects.requireNonNull(headerName, "headerName");
             Objects.requireNonNull(expectedValue, "expectedValue");
             Objects.requireNonNull(targetUri, "targetUri");
