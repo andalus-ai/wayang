@@ -1840,6 +1840,14 @@ Existing wayang-integration and WayangEipExecutor remain untouched and operation
 - Updated the Camel compatibility inventory and module-specific implementation guidance.
 - This does not claim JSONata/JOLT/JSONPath support, schema validation, full mapper coverage, or legacy EIP parity. Existing legacy execution remains unchanged.
 - Next gate: run the targeted Camel module tests and full repository CI; fix any compilation/runtime failures before marking this capability verified.
+### Camel JSON body-field content routing — schema v6 (2027-01-02)
+
+- [x] Add engine-neutral `BODY_JSON_PATH_EQUALS` and `BODY_JSON_PATH_EXISTS` condition kinds with a bounded JSON path operand; preserve the four-argument header-condition constructor and schema-v1-v5 canonical output.
+- [x] Publish schema v6 without modifying prior schema files. Header and body operand families are mutually exclusive and validated before compilation.
+- [x] Compile JSON body predicates into Camel Choice using strict duplicate-key/trailing-token parsing, type-sensitive scalar equality, explicit JSON-null presence semantics, a 1 MiB UTF-8 payload cap, 32-level nesting cap and bounded property/index paths.
+- [x] Add IR and Camel tests for nested objects, arrays, scalar types, null, missing paths, malformed/duplicate-key JSON, invalid paths, unsupported body types and payload limits.
+- [ ] Run targeted IR/Camel Maven tests and full repository CI. Do not mark this capability production-verified until the required checks pass.
+
 ### Camel JMS and AMQP Integration IR schema v5 — 2027-01-02
 
 **Status: typed engine-neutral endpoint contracts and focused IR validation tests authored; Maven/CI verification pending. JMS and AMQP execution remain disabled.**
@@ -1848,7 +1856,7 @@ Existing wayang-integration and WayangEipExecutor remain untouched and operation
 - Extended `EndpointDefinition` while retaining source-compatible constructors for schema v1-v4 callers.
 - Added schema-v5 validation for required typed configuration, component/configuration matching, role-specific constraints, and rejection of generic broker properties and workflow-supplied secret mappings.
 - JMS and AMQP broker addresses, credentials, JNDI/provider options and raw Camel URIs are deliberately excluded. AMQP means AMQP 1.0; RabbitMQ AMQP 0-9-1 is a separate future connector.
-- The Camel compiler still rejects schema versions above v4 and does not advertise either component. No transport execution is enabled by this IR increment.
+- The Camel compiler accepts schema v5 definitions but still does not advertise either JMS or AMQP endpoint capability. No transport execution is enabled by this IR increment.
 
 **Next gate:** add tenant-authenticated broker-policy and credential-resolution SPI contracts, integrate them into deployment authorization before side effects, and test policy scoping and secret cleanup before adding Camel JMS/AMQP runtime support.
 ### Camel Multicast and recipient-list — 2027-01-02
