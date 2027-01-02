@@ -30,6 +30,7 @@ import java.util.UUID;
  */
 public final class ConfinedFileStore {
     private static final int BUFFER_SIZE = 16 * 1024;
+    private static final int MAX_DIRECTORY_ENTRIES_SCANNED = 100_000;
 
     private final FileStoragePolicyResolver resolver;
 
@@ -48,7 +49,11 @@ public final class ConfinedFileStore {
              var directory = openDirectory(root, configuration.relativeDirectory(), policy.fileSystem())) {
             var matcher = policy.fileSystem().getPathMatcher("glob:" + configuration.fileNamePattern());
             List<String> result = new ArrayList<>(configuration.maxMessagesPerPoll());
+            int scanned = 0;
             for (Path entry : directory.current()) {
+                if (++scanned > MAX_DIRECTORY_ENTRIES_SCANNED) {
+                    throw new IOException("Directory scan exceeds the configured safety ceiling");
+                }
                 Path name = entry.getFileName();
                 if (name == null || !matcher.matches(name)) {
                     continue;
@@ -131,6 +136,7 @@ public final class ConfinedFileStore {
             options.add(LinkOption.NOFOLLOW_LINKS);
             long written = 0;
             boolean published = false;
+            Throwable primaryFailure = null;
             try {
                 try (SeekableByteChannel channel = directory.current().newByteChannel(temporaryName, options)) {
                     byte[] bytes = new byte[BUFFER_SIZE];
@@ -152,13 +158,19 @@ public final class ConfinedFileStore {
                 directory.current().move(temporaryName, directory.current(), targetName);
                 published = true;
                 return written;
+            } catch (IOException | RuntimeException failure) {
+                primaryFailure = failure;
+                throw failure;
             } finally {
                 if (!published) {
                     try {
                         directory.current().deleteFile(temporaryName);
-                    } catch (IOException ignored) {
-                        // Preserve the primary failure. A failed cleanup is surfaced by
-                        // the host's storage monitoring and the temporary name is random.
+                    } catch (IOException cleanupFailure) {
+                        if (primaryFailure != null) {
+                            primaryFailure.addSuppressed(cleanupFailure);
+                        } else {
+                            throw cleanupFailure;
+                        }
                     }
                 }
             }
