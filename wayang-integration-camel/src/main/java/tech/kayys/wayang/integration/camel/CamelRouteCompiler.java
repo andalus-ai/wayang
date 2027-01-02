@@ -102,7 +102,7 @@ public final class CamelRouteCompiler {
 
     List<CompiledRoute> compile(IntegrationDefinition definition, String tenantId, String deploymentId) {
         Objects.requireNonNull(definition, "definition");
-        if (definition.schemaVersion() < 1 || definition.schemaVersion() > 7) {
+        if (definition.schemaVersion() < 1 || definition.schemaVersion() > 8) {
             throw new IllegalArgumentException("Unsupported Integration IR schema version: " + definition.schemaVersion());
         }
 

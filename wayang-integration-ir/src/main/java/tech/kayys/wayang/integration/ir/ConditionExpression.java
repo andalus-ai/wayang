@@ -61,6 +61,10 @@ public record ConditionExpression(String expressionId, ConditionExpressionKind k
             if (kind == ConditionExpressionKind.BODY_JSON_PATH_EXISTS && !expectedValue.isEmpty()) {
                 throw new IllegalArgumentException("BODY_JSON_PATH_EXISTS must not define an expectedValue");
             }
+            if (kind.isBodyJsonStringPredicate()
+                    && (expectedValue.length() <= 2 || !isJsonStringLiteral(expectedValue))) {
+                throw new IllegalArgumentException(kind + " requires a non-empty JSON string expectedValue");
+            }
             if (kind == ConditionExpressionKind.BODY_JSON_PATH_EQUALS && !isJsonScalarLiteral(expectedValue)) {
                 throw new IllegalArgumentException("BODY_JSON_PATH_EQUALS requires one valid JSON scalar expectedValue");
             }
@@ -96,6 +100,11 @@ public record ConditionExpression(String expressionId, ConditionExpressionKind k
             throw new IllegalArgumentException("JSON numeric precision and exponent are limited to 128");
         }
         return number;
+    }
+
+    private static boolean isJsonStringLiteral(String value) {
+        return value != null && value.length() >= 2 && value.charAt(0) == '"'
+                && value.charAt(value.length() - 1) == '"' && isJsonScalarLiteral(value);
     }
 
     private static boolean isJsonScalarLiteral(String value) {

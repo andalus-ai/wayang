@@ -188,6 +188,24 @@ class CanonicalIntegrationJsonTest {
         assertEquals(64, CanonicalIntegrationJson.sha256(v7).length());
     }
 
+
+    @Test
+    void schemaV8SerializesJsonStringBodyConditions() {
+        ConditionExpression stringCondition = new ConditionExpression(
+                "reference-prefix", ConditionExpressionKind.BODY_JSON_PATH_STRING_STARTS_WITH,
+                null, "$.order.reference", "\"ORD-\"");
+        IntegrationDefinition v8 = new IntegrationDefinition(8, "orders", "8.0.0",
+                List.of(), List.of(), List.of(stringCondition));
+
+        String canonical = CanonicalIntegrationJson.serialize(v8);
+
+        assertTrue(canonical.contains("\"schemaVersion\":8"));
+        assertTrue(canonical.contains("\"kind\":\"BODY_JSON_PATH_STRING_STARTS_WITH\""));
+        assertTrue(canonical.contains("\"jsonPath\":\"$.order.reference\""));
+        assertTrue(canonical.contains("\"expectedValue\":\"\\\"ORD-\\\"\""));
+        assertEquals(64, CanonicalIntegrationJson.sha256(v8).length());
+    }
+
     private static IntegrationDefinition definition(Map<String, String> properties) {
         EndpointDefinition input = new EndpointDefinition("input", "http", EndpointRole.CONSUMER,
                 properties, Map.of("apiToken", new SecretReference("vault", "wayang/orders/api-token")));

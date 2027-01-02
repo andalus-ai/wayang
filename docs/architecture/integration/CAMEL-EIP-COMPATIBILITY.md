@@ -19,14 +19,14 @@ The existence of Camel support does **not** mean that the legacy EIP catalog has
 | Endpoint roles | Consumer, producer, bidirectional | Source must be consumer-capable; send target must be producer-capable |
 | Linear route | One connected, acyclic path of `wayang.transform`, `wayang.filter`, `wayang.splitter`, and `wayang.send` nodes | No arbitrary conditional edges, branching, joining, or route cycles outside the separately governed CBR graph |
 | Direct route composition | A route may send to a Direct endpoint consumed by another route in the same deployment | Endpoint graph must remain acyclic; each Direct consumer endpoint has exactly one route; retry-enabled caller routes cannot dispatch to another compiled route |
-| Content-based routing | Schema-v3/v4 typed header predicates and schema-v6 JSON body-path predicates | One start router, one or more conditional branches, exactly one explicit default, terminal `wayang.send` targets |
+| Content-based routing | Schema-v3/v4 typed header predicates and schema-v6/v7/v8 JSON body-path predicates | One start router, one or more conditional branches, exactly one explicit default, terminal `wayang.send` targets |
 | Multicast | `wayang.multicast` with ordered, statically declared terminal recipients | 2..64 unique allowlisted Direct targets; optional parallel processing, stop-on-exception and bounded timeout; no custom aggregation strategy |
 | Recipient list | `wayang.recipient-list` with a statically declared recipient set compiled through Camel Recipient List | 1..64 unique allowlisted Direct targets; optional parallel processing, stop-on-exception and bounded timeout; no header/body-driven URI evaluation or arbitrary endpoint expressions |
 | Routing slip | `wayang.routing-slip` with an ordered comma-delimited `endpointIds` property | Static, deployment-validated endpoint sequence; at most 32 unique endpoint IDs; each target must be producer-capable; no raw Camel URIs |
 | Dynamic router | `wayang.dynamic-router` with `destinationHeader`, `allowedEndpointIds` and `maxHops` properties | Re-evaluates the next endpoint ID after each hop; exact endpoint-ID allowlist; 1–32 hop bound; null/blank next header terminates; cannot dispatch into another compiled route consumer |
 | Transformations | `wayang.transform`: `uppercase`, `lowercase`, `trim`, `prefix`, `suffix`, `replace` | String bodies only; bounded literal operands; no scripts, templates, bean calls, reflection, or implicit type conversion |
 | Filtering | `wayang.filter` referencing a typed `HEADER_EQUALS` expression | Exact String equality; missing, null, and non-String headers reject the message; rejected exchanges stop before subsequent nodes |
-| CBR evaluation | Typed `HEADER_EQUALS`, `HEADER_NOT_EQUALS`, `HEADER_CONTAINS`, `HEADER_STARTS_WITH`, and `HEADER_EXISTS`; schema-v6 JSON body-path predicates | Header names are case-insensitive; String operators never coerce values; `HEADER_EXISTS` accepts a present null value; missing or ambiguous case-variant headers fail closed; first declared matching branch wins |
+| CBR evaluation | Typed `HEADER_EQUALS`, `HEADER_NOT_EQUALS`, `HEADER_CONTAINS`, `HEADER_STARTS_WITH`, and `HEADER_EXISTS`; schema-v6 equality/existence, schema-v7 numeric, and schema-v8 string JSON body-path predicates | Header names are case-insensitive; String operators never coerce values; `HEADER_EXISTS` accepts a present null value; missing or ambiguous case-variant headers fail closed; first declared matching branch wins |
 | Deployment lifecycle | In-process deploy, status, undeploy and retry handling; configurable bounded Camel graceful-shutdown timeout | Registry is process-local; no durable restart recovery, route health API, or replica coordination |
 | Endpoint topology | One consumer route per direct source; cross-route dispatch cycles rejected | Deliberately narrower than general Camel Direct composition |
 
@@ -244,6 +244,18 @@ The Camel predicate parses floating-point JSON values as `BigDecimal` and intege
 
 Schema v7 is additive. Schema files v1-v6 and their canonical serialization remain unchanged. Numeric body predicates require schema v7; existing header and schema-v6 body predicates remain valid. Payload, nesting, duplicate-key, trailing-token, body-type, and bounded-path rules from schema v6 continue to apply. This remains a restricted scalar routing language, not arbitrary JSONPath, JSONata, scripting, or expression evaluation.
 
+
+## JSON string body-field content routing — schema v8
+
+Schema v8 adds three type-strict string operators to the bounded JSON body-path CBR subset:
+
+- BODY_JSON_PATH_STRING_CONTAINS matches when the selected JSON string contains the configured substring.
+- BODY_JSON_PATH_STRING_STARTS_WITH matches when the selected JSON string starts with the configured prefix.
+- BODY_JSON_PATH_STRING_ENDS_WITH matches when the selected JSON string ends with the configured suffix.
+
+Each expected operand is a JSON string literal, not a raw string. Empty expected strings are rejected to avoid vacuous matches. Comparisons are case-sensitive and use Java String literal substring/prefix/suffix semantics; no locale-sensitive case folding, Unicode normalization, regex, glob, coercion, or implicit serialization is performed. The selected JSON value must itself be a string. Missing paths and non-string values do not match. Malformed JSON and parser-limit violations continue to fail the exchange rather than selecting the default branch.
+
+Schema v8 is additive: schema files v1-v7 and their canonical serialization remain unchanged. These operators require schema v8; schema v6 equality/existence and schema v7 numeric operators retain their existing semantics. The feature is a deliberately narrow matching contract, not a general-purpose JSON query or expression language.
 
 ## JMS and AMQP 1.0 contract status — schema v5
 

@@ -62,7 +62,11 @@ final class BodyJsonPathPredicate implements Predicate {
                 if (parsed == null) {
                     throw new IllegalArgumentException("JSON body predicate expectedValue must not be empty");
                 }
-                if (kind.isBodyJsonNumericPredicate()) {
+                if (kind.isBodyJsonStringPredicate()) {
+                    if (!parsed.isTextual() || parsed.textValue().isEmpty()) {
+                        throw new IllegalArgumentException(kind + " requires a non-empty JSON string expectedValue");
+                    }
+                } else if (kind.isBodyJsonNumericPredicate()) {
                     if (kind == ConditionExpressionKind.BODY_JSON_PATH_NUMBER_BETWEEN) {
                         if (!parsed.isArray() || parsed.size() != 2
                                 || !parsed.get(0).isNumber() || !parsed.get(1).isNumber()) {
@@ -114,6 +118,17 @@ final class BodyJsonPathPredicate implements Predicate {
             if (current == null) return false;
         }
         if (kind == ConditionExpressionKind.BODY_JSON_PATH_EXISTS) return true;
+        if (kind.isBodyJsonStringPredicate()) {
+            if (!current.isTextual()) return false;
+            String actual = current.textValue();
+            String expected = expectedValue.textValue();
+            return switch (kind) {
+                case BODY_JSON_PATH_STRING_CONTAINS -> actual.contains(expected);
+                case BODY_JSON_PATH_STRING_STARTS_WITH -> actual.startsWith(expected);
+                case BODY_JSON_PATH_STRING_ENDS_WITH -> actual.endsWith(expected);
+                default -> false;
+            };
+        }
         if (kind.isBodyJsonNumericPredicate()) {
             if (!current.isNumber()) return false;
             BigDecimal actual = boundedDecimal(current);

@@ -91,4 +91,16 @@ class IntegrationDefinitionValidatorTest {
   assertTrue(roleResult.errors().stream().anyMatch(x->x.code().equals("WIR_KAFKA_CONFIGURATION_INVALID")));
  }
  private static IntegrationDefinition definition(List<RouteNode> n,List<RouteEdge> e) { return new IntegrationDefinition(1,"orders","1",List.of(new EndpointDefinition("in","kafka",EndpointRole.CONSUMER,Map.of(),Map.of()),new EndpointDefinition("out","kafka",EndpointRole.PRODUCER,Map.of(),Map.of())),List.of(new RouteDefinition("r","in",n.getFirst().nodeId(),n,e,new ErrorPolicy(new RetryPolicy(3,100,1000,2,true),null,true)))); }
+
+ @Test void requiresSchemaV8ForJsonStringBodyPredicates() {
+  var expression=new ConditionExpression("reference",ConditionExpressionKind.BODY_JSON_PATH_STRING_CONTAINS,
+   null,"$.order.reference","\"ORD\"");
+  var schemaV7=new IntegrationDefinition(7,"orders","7",List.of(),List.of(),List.of(expression));
+  var schemaV8=new IntegrationDefinition(8,"orders","8",List.of(),List.of(),List.of(expression));
+  assertTrue(validator.validate(schemaV7).errors().stream()
+   .anyMatch(x->x.code().equals("WIR_JSON_STRING_CONDITION_SCHEMA_VERSION")));
+  assertFalse(validator.validate(schemaV8).errors().stream()
+   .anyMatch(x->x.code().equals("WIR_JSON_STRING_CONDITION_SCHEMA_VERSION")));
+ }
+
 }
