@@ -23,7 +23,7 @@ Unknown properties are rejected. The hosting application must map trusted runtim
 
 The API layer already provides a tenant-scoped durable deployment service and store. The PostgreSQL adapter is `JdbcIntegrationDeploymentStore` in `wayang-store-jdbc`; select `wayang.store=jdbc` to persist canonical Integration IR, its SHA-256 digest, tenant ownership, runtime provider/instance/deployment IDs and revisioned lifecycle state. The default `memory` store is process-local and is not suitable for restart recovery.
 
-The Camel runtime route IDs and active-deployment indexes remain process-local. A process restart does not restore Camel routes by itself. The startup reconciler conservatively marks old process-bound records `UNKNOWN`; it does not redeploy them. Its current global update cannot distinguish an old process from another healthy replica, so it is disabled by default. For a guaranteed single-replica deployment only, explicitly set `wayang.integration.recovery.single-instance=true`. Never enable this setting for a multi-replica deployment. Runtime-instance leases, expiry detection and fencing are required before multi-replica automatic recovery.
+The Camel runtime route IDs and active-deployment indexes remain process-local. A process restart does not restore Camel routes by itself. The startup reconciler conservatively marks old process-bound records `UNKNOWN`; it does not redeploy them. Its current global update cannot distinguish an old process from another healthy replica, so it is disabled by default. For a guaranteed single-replica deployment only, explicitly set `wayang.integration.recovery.single-instance=true`. Never enable this setting for a multi-replica deployment. A PostgreSQL runtime-instance lease registry now provides atomic acquisition, heartbeat renewal, expiry listing and monotonically increasing takeover fencing tokens. This is a coordination primitive only: deployment lifecycle writes do not yet validate the lease token in the same database transaction, and expiry candidates are not automatically reconciled. Multi-replica recovery therefore remains disabled.
 
 ## Container termination
 
@@ -42,7 +42,7 @@ Liveness should represent a stuck/dead process; readiness should represent wheth
 
 Durable recovery is a separate increment. It requires a host-owned deployment repository with atomic versioned records and tenant-scoped ownership, not a serialized CamelContext. Persist canonical Integration IR bytes and digest; tenant, integration ID, version, deployment ID and runtime ownership; desired state and lifecycle revision; compiler/runtime compatibility version; idempotency key and audit correlation.
 
-Startup recovery must load only records owned by the authenticated runtime/tenant boundary, revalidate canonical bytes and digest, re-run the allowlisted compiler, and activate only desired-active deployments. Optimistic versioning/fencing must prevent replica races. Failed restore remains visible as FAILED/DEGRADED and must not discard durable desired state.
+Startup recovery must load only records owned by the authenticated runtime/tenant boundary, revalidate canonical bytes and digest, re-run the allowlisted compiler, and activate only desired-active deployments. The new lease token is monotonic across takeovers, but it is not yet attached to deployment records or checked by their transition SQL; do not treat the primitive alone as complete fencing or enable replica recovery. Failed restore remains visible as FAILED/DEGRADED and must not discard durable desired state.
 
 The current `IntegrationRuntime` API has no trusted tenant identity or durable store contract. Do not invent a local file store and call it HA. Broker-backed transports also require explicit acknowledgement/offset/transaction boundaries, redelivery policy, idempotency and DLQ persistence tests.
 
@@ -50,7 +50,9 @@ The current `IntegrationRuntime` API has no trusted tenant identity or durable s
 
 - [x] Durable tenant-scoped deployment repository and optimistic lifecycle revisions (`JdbcIntegrationDeploymentStore`; select `wayang.store=jdbc`).
 - [x] Conservative startup stale-state marking for explicitly configured single-replica deployments.
-- [ ] Replica fencing/lease ownership and concurrent activation tests.
+- [x] Durable runtime-instance lease acquisition, renewal, expiry listing and monotonic takeover fencing-token primitives (JdbcRuntimeInstanceLeaseStore).
+- [ ] Enforce the current runtime lease token in the same transaction as every deployment lifecycle mutation; add concurrent activation/takeover tests.
+- [ ] Reconcile only deployments owned by a lease proven expired and fenced; re-check lease ownership atomically before changing deployment state.
 - [ ] Authenticated tenant-scoped recovery authorization.
 - [ ] Route-level readiness and health reporting in the hosting service.
 - [ ] Broker-backed crash/restart tests for each enabled transport.
