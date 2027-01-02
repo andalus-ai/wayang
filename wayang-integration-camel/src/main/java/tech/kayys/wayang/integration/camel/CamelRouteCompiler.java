@@ -398,7 +398,7 @@ final class CamelRouteCompiler {
     }
 
     record CompiledRoute(String routeId, String sourceUri, List<String> targetUris,
-                         CompiledChoice choice, RetryPolicy retryPolicy) {
+                         CompiledChoice choice, CompiledFanOut fanOut, RetryPolicy retryPolicy) {
         CompiledRoute {
             Objects.requireNonNull(routeId, "routeId");
             Objects.requireNonNull(sourceUri, "sourceUri");
@@ -406,8 +406,13 @@ final class CamelRouteCompiler {
             Objects.requireNonNull(retryPolicy, "retryPolicy");
         }
 
+        CompiledRoute(String routeId, String sourceUri, List<String> targetUris,
+                      CompiledChoice choice, RetryPolicy retryPolicy) {
+            this(routeId, sourceUri, targetUris, choice, null, retryPolicy);
+        }
+
         CompiledRoute(String routeId, String sourceUri, List<String> targetUris, CompiledChoice choice) {
-            this(routeId, sourceUri, targetUris, choice, new RetryPolicy(1, 0, 0, 1.0d, false));
+            this(routeId, sourceUri, targetUris, choice, null, new RetryPolicy(1, 0, 0, 1.0d, false));
         }
 
         CompiledRoute(String routeId, String sourceUri, List<String> targetUris) {
@@ -415,7 +420,15 @@ final class CamelRouteCompiler {
         }
     }
 
-    record CompiledFanOut(boolean multicast, boolean parallelProcessing, boolean stopOnException,\n                          long timeoutMillis, List<String> targetUris) {\n        CompiledFanOut {\n            targetUris = List.copyOf(targetUris);\n            if (targetUris.isEmpty()) throw new IllegalArgumentException("targetUris must not be empty");\n        }\n    }\n\n    record CompiledChoice(List<CompiledBranch> branches, String defaultTargetUri) {
+    record CompiledFanOut(boolean multicast, boolean parallelProcessing, boolean stopOnException,
+                          long timeoutMillis, List<String> targetUris) {
+        CompiledFanOut {
+            targetUris = List.copyOf(targetUris);
+            if (targetUris.isEmpty()) throw new IllegalArgumentException("targetUris must not be empty");
+        }
+    }
+
+    record CompiledChoice(List<CompiledBranch> branches, String defaultTargetUri) {
         CompiledChoice {
             branches = List.copyOf(branches);
             Objects.requireNonNull(defaultTargetUri, "defaultTargetUri");
