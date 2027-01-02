@@ -152,6 +152,105 @@ class LegacyCamelRoutingConformanceTest {
         }
     }
 
+
+    @Test
+    void selectsFirstDeclaredMatchingBranchAndUsesDefaultForNonMatch() throws Exception {
+        try (CamelCoreIntegrationRuntime runtime =
+                     new CamelCoreIntegrationRuntime(RuntimeConfiguration.empty())) {
+            IntegrationDefinition definition = overlappingCbrDefinition();
+            String canonical = tech.kayys.wayang.integration.ir.CanonicalIntegrationJson.serialize(definition);
+            var receipt = runtime.deploy(new tech.kayys.wayang.integration.spi.runtime.IntegrationArtifact(
+                    definition.integrationId(), "tenant-cbr-order", definition.version(),
+                    definition.schemaVersion(),
+                    tech.kayys.wayang.integration.ir.CanonicalIntegrationJson.sha256(canonical), canonical))
+                    .toCompletableFuture().join();
+
+            String sourceUri = CamelRouteCompiler.endpointUri(
+                    "tenant-cbr-order", "cbr-order", receipt.deploymentId(), "in");
+            String firstUri = CamelRouteCompiler.endpointUri(
+                    "tenant-cbr-order", "cbr-order", receipt.deploymentId(), "first-out");
+            String secondUri = CamelRouteCompiler.endpointUri(
+                    "tenant-cbr-order", "cbr-order", receipt.deploymentId(), "second-out");
+            String fallbackUri = CamelRouteCompiler.endpointUri(
+                    "tenant-cbr-order", "cbr-order", receipt.deploymentId(), "fallback-out");
+
+            runtime.camelContext().addRoutes(new RouteBuilder() {
+                @Override
+                public void configure() {
+                    from(firstUri).routeId("cbr-first-" + receipt.deploymentId()).to("mock:cbr-first");
+                    from(secondUri).routeId("cbr-second-" + receipt.deploymentId()).to("mock:cbr-second");
+                    from(fallbackUri).routeId("cbr-fallback-" + receipt.deploymentId()).to("mock:cbr-fallback");
+                }
+            });
+
+            MockEndpoint first = runtime.camelContext().getEndpoint("mock:cbr-first", MockEndpoint.class);
+            MockEndpoint second = runtime.camelContext().getEndpoint("mock:cbr-second", MockEndpoint.class);
+            MockEndpoint fallback = runtime.camelContext().getEndpoint("mock:cbr-fallback", MockEndpoint.class);
+            first.expectedBodiesReceived("first-declared");
+            second.expectedMessageCount(0);
+            fallback.expectedBodiesReceived("default-selected");
+
+            ProducerTemplate producer = runtime.camelContext().createProducerTemplate();
+            try {
+                // Both predicates match. The declared edge order, not expression ID order,
+                // determines the selected branch. Header-name matching is case-insensitive.
+                producer.sendBodyAndHeaders(sourceUri, "first-declared",
+                        Map.of("X-ORDER-TIER", "gold"));
+                producer.sendBodyAndHeaders(sourceUri, "default-selected",
+                        Map.of("X-ORDER-TIER", "silver"));
+                first.assertIsSatisfied();
+                second.assertIsSatisfied();
+                fallback.assertIsSatisfied();
+            } finally {
+                producer.stop();
+            }
+
+            runtime.undeploy(receipt.deploymentId()).toCompletableFuture().join();
+        }
+    }
+
+    private static IntegrationDefinition overlappingCbrDefinition() {
+        ErrorPolicy policy = new ErrorPolicy(
+                new RetryPolicy(1, 0, 0, 1.0d, false), null, true);
+        return new IntegrationDefinition(3, "cbr-order", "3.0.0",
+                List.of(
+                        new tech.kayys.wayang.integration.ir.EndpointDefinition(
+                                "in", "direct", tech.kayys.wayang.integration.ir.EndpointRole.CONSUMER, Map.of(), Map.of()),
+                        new tech.kayys.wayang.integration.ir.EndpointDefinition(
+                                "first-out", "direct", tech.kayys.wayang.integration.ir.EndpointRole.PRODUCER, Map.of(), Map.of()),
+                        new tech.kayys.wayang.integration.ir.EndpointDefinition(
+                                "second-out", "direct", tech.kayys.wayang.integration.ir.EndpointRole.PRODUCER, Map.of(), Map.of()),
+                        new tech.kayys.wayang.integration.ir.EndpointDefinition(
+                                "fallback-out", "direct", tech.kayys.wayang.integration.ir.EndpointRole.PRODUCER, Map.of(), Map.of())),
+                List.of(new RouteDefinition("cbr-order-route", "in", "router",
+                        List.of(
+                                new tech.kayys.wayang.integration.ir.RouteNode(
+                                        "router", CamelRouteCompiler.CBR_PATTERN, Map.of(), null),
+                                new tech.kayys.wayang.integration.ir.RouteNode(
+                                        "first-send", "wayang.send", Map.of(), "first-out"),
+                                new tech.kayys.wayang.integration.ir.RouteNode(
+                                        "second-send", "wayang.send", Map.of(), "second-out"),
+                                new tech.kayys.wayang.integration.ir.RouteNode(
+                                        "fallback-send", "wayang.send", Map.of(), "fallback-out")),
+                        List.of(
+                                new tech.kayys.wayang.integration.ir.RouteEdge(
+                                        "router", "first-send", null, "first-gold", false),
+                                new tech.kayys.wayang.integration.ir.RouteEdge(
+                                        "router", "second-send", null, "second-gold", false),
+                                new tech.kayys.wayang.integration.ir.RouteEdge(
+                                        "router", "fallback-send", null, null, true)),
+                        policy)),
+                List.of(
+                        new tech.kayys.wayang.integration.ir.ConditionExpression(
+                                "first-gold",
+                                tech.kayys.wayang.integration.ir.ConditionExpressionKind.HEADER_EQUALS,
+                                "x-order-tier", "gold"),
+                        new tech.kayys.wayang.integration.ir.ConditionExpression(
+                                "second-gold",
+                                tech.kayys.wayang.integration.ir.ConditionExpressionKind.HEADER_EQUALS,
+                                "x-order-tier", "gold")));
+    }
+
     private static IntegrationDefinition cbrDefinition() {
         ErrorPolicy policy = new ErrorPolicy(
                 new RetryPolicy(1, 0, 0, 1.0d, false), null, true);
