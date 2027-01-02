@@ -6,7 +6,7 @@
 
 ## Studio first-run onboarding and provisioning
 
-The first-run lifecycle and ownership contract is defined in [Studio First-Run and Local Runtime Provisioning](architecture/STUDIO-FIRST-RUN-AND-PROVISIONING.md). This is a staged target, not a claim of implemented automatic installation. The intended experience is a guided capability and environment wizard, followed by verified provisioning and readiness checks; existing remote environments bypass local installation.
+The first-run lifecycle and ownership contract is defined in [Studio First-Run and Local Runtime Provisioning](../architecture/STUDIO-FIRST-RUN-AND-PROVISIONING.md). This is a staged target, not a claim of implemented automatic installation. The intended experience is a guided capability and environment wizard, followed by verified provisioning and readiness checks; existing remote environments bypass local installation.
 
 - [x] Add the typed Studio host-provisioning contract, lifecycle vocabulary and deterministic dependency-ordered component-plan resolver (metadata contract only; no process adapter yet).
 - [ ] Implement safe platform adapters for verified artifact installation and owned process/container supervision.
@@ -109,7 +109,7 @@ The validator is designed to enforce structural and cross-field invariants; it d
 
 ## Immutable Wayang agent definition revisions
 
-The first host-side revision-resolution slice is implemented in `wayang-adapter-andalus`: it captures published tenant-scoped AGENT revisions, resolves exact versions (never latest), verifies a canonical JSON SHA-256 digest and mapper compatibility, and maps through the existing AgentSpec pipeline. See [Agent definition revision resolution](architecture/AGENT-DEFINITION-REVISION-RESOLUTION.md).
+The first host-side revision-resolution slice is implemented in `wayang-adapter-andalus`: it captures published tenant-scoped AGENT revisions, resolves exact versions (never latest), verifies a canonical JSON SHA-256 digest and mapper compatibility, and maps through the existing AgentSpec pipeline. See [Agent definition revision resolution](../architecture/AGENT-DEFINITION-REVISION-RESOLUTION.md).
 
 **Verification boundary:** resolver tests are added but CI execution is pending. This does not yet persist the reference in Andalus continuation snapshots, enforce host authorization/revocation, pin provider/model or tool revisions, or wire recovery into `AgentExecutionService.resume`. Durable agent continuation remains incomplete.
 
@@ -243,7 +243,7 @@ Flutter analyzer/tests and GitHub Actions are not claimed as passing by this inc
 
 ### Agent Builder — Agent Blueprint composition — 2026-12-30
 
-**Status: keyboard-first editing, catalog drag-to-canvas, adaptive collision-aware layout, theme-aware visual grammar/accessibility, relationship-contract discovery, searchable saved-agent selection, and Studio host discovery are merged. AB2.4.4 Visual Blueprint delegation selection is the current increment.** See [Agent Blueprint Composition Contract](../UI/design-system/docs/agent-blueprint-composition-contract.md) and [Relationship Contract Discovery](../UI/design-system/docs/agent-blueprint-relationship-discovery.md).
+**Status: keyboard-first editing, catalog drag-to-canvas, adaptive collision-aware layout, theme-aware visual grammar/accessibility, relationship-contract discovery, searchable saved-agent selection, and Studio host discovery are merged. AB2.4.4 Visual Blueprint delegation selection is the current increment.** See [Agent Blueprint Composition Contract](../../UI/design-system/docs/agent-blueprint-composition-contract.md) and [Relationship Contract Discovery](../../UI/design-system/docs/agent-blueprint-relationship-discovery.md).
 
 - Existing Agent Blueprint blocks project supported fields from the canonical agent definition. Catalog drag-to-canvas is merged; pointer drops and explicit Add buttons share the existing add callbacks.
 - The adaptive-layout increment preserves positions for unchanged blocks across document mutations, remaps index-based tool/skill identities where possible, and finds a non-overlapping slot for newly introduced blocks. Manual positions remain presentation-only; layout history is invalidated when the underlying block set changes.
@@ -265,7 +265,7 @@ Flutter analyzer/tests and GitHub Actions are not claimed as passing by this inc
 
 ## AB2.6 — Agent Delegation target capability metadata
 
-Publisher now derives delegation compatibility from the actual generated release target and records it in `wayang/release-manifest.json` (`agentDelegation`) and release notes. The generated `STANDALONE` and `SERVICE` targets use the tested `wayang-embed` agent loop and are **Supported**. Both Gamelan engine modes remain **Unverified** until the generated worker is verified against a real Gamelan deployment. The server's `ReferenceRunEngine` and the proposed Andalus adapter are separate runtime paths, not `ReleaseOptions.Target` values, and remain **Unsupported** as documented in [Agent-as-Tool architecture](architecture/AGENT-AS-TOOL.md).
+Publisher now derives delegation compatibility from the actual generated release target and records it in `wayang/release-manifest.json` (`agentDelegation`) and release notes. The generated `STANDALONE` and `SERVICE` targets use the tested `wayang-embed` agent loop and are **Supported**. Both Gamelan engine modes remain **Unverified** until the generated worker is verified against a real Gamelan deployment. The server's `ReferenceRunEngine` and the proposed Andalus adapter are separate runtime paths, not `ReleaseOptions.Target` values, and remain **Unsupported** as documented in [Agent-as-Tool architecture](../architecture/AGENT-AS-TOOL.md).
 
 The assessment is emitted only for bundles containing agent-to-agent calls. Studio/release tooling should consume this manifest field rather than infer capability from the tool catalog or saved-agent reference. This increment adds the publisher-side source of truth and regression coverage; Studio rendering of the assessment remains a follow-up.
 
