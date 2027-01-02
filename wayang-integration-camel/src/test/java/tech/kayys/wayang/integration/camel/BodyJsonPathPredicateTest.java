@@ -45,9 +45,9 @@ class BodyJsonPathPredicateTest {
     void missingPathsDoNotMatchEqualsOrExists() {
         Exchange exchange = exchange("{\"order\":{}}");
 
-        assertFalse(predicate(ConditionExpressionKind.BODY_JSON_PATH_EQUALS, "$.order.priority", Character.toString('"') + "high" + '"')
+        assertFalse(predicate(ConditionExpressionKind.BODY_JSON_PATH_EXISTS, "$.order.priority", "")
                 .matches(exchange));
-        assertFalse(predicate(ConditionExpressionKind.BODY_JSON_PATH_EQUALS, "$.order.priority", Character.toString('"') + "high" + '"')
+        assertFalse(predicate(ConditionExpressionKind.BODY_JSON_PATH_EXISTS, "$.order.priority", "")
                 .matches(exchange));
     }
 
