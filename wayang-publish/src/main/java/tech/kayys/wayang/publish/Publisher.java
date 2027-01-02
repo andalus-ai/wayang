@@ -165,7 +165,7 @@ public final class Publisher {
         Set<String> runtimeProviderIds = new TreeSet<>();
         if (bundle.provenance() != null) {
             bundle.provenance().definitionRequirements().forEach(requirement ->
-                    runtimeProviderIds.addAll(requirement.engineAdapterIds()));
+                    runtimeProviderIds.addAll(requirement.runtimeProviderIds()));
         }
         pomRoots = new ArrayList<>(ReleaseArtifactCatalog.minimalPomRoots(
                 componentLock.componentIds(), runtimeProviderIds, mavenGamelanTarget, pomRoots));
