@@ -759,3 +759,15 @@ See [Agent Builder and connector interoperability](../architecture/integration/A
 - The SPI remains independent of Camel, JMS/AMQP clients and Quarkus. No broker connection or endpoint execution is enabled by this contract increment.
 
 **Next gates:** implement the trusted connection-profile resolver and revocation-aware lease lifecycle; integrate authorization into deployment planning before side effects; then add Camel JMS/AMQP runtime adapters, bounded connection pooling, recovery semantics and real-broker integration tests. Run the full Maven reactor and CI before treating this increment as verified.
+
+
+### Apache Camel bounded Splitter runtime — 2027-01-02
+
+**Status: implementation and focused runtime tests authored; Maven/CI verification pending.**
+
+- Registered `wayang.splitter` as an executable built-in capability without changing Integration IR schema versions or canonical JSON.
+- Compiled BODY, HEADER and TOKENIZE split expressions as a linear route action, with required `maxParts` bounds and strict option validation.
+- Wired Camel Split streaming and parallel-processing flags; split parts continue through the existing downstream route actions.
+- Added runtime coverage for successful fan-out to the downstream send and fail-closed over-limit input.
+- Aggregator remains contract-only. It requires bounded in-memory group/message accounting, correlation isolation, size/timeout completion, cleanup on undeploy and explicit non-durable semantics before runtime enablement.
+- No legacy executor migration or semantic parity claim is made.
