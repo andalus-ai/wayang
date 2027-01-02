@@ -20,6 +20,7 @@ class RuntimeInstanceLeaseStoreTest {
         assertEquals(first.fencingToken() + 1, second.fencingToken());
         assertFalse(store.release(first, T0.plusSeconds(19)), "a stale owner cannot release a successor");
         assertTrue(store.release(second, T0.plusSeconds(20)));
+        assertEquals(1, store.findExpired(T0.plusSeconds(20)).size());
         var third = store.acquire("camel-a", "process-c", T0.plusSeconds(21), T0.plusSeconds(31)).orElseThrow();
         assertEquals(second.fencingToken() + 1, third.fencingToken());
     }
