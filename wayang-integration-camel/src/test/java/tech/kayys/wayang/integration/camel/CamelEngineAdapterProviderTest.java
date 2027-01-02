@@ -23,5 +23,7 @@ class CamelEngineAdapterProviderTest {
         assertEquals(List.of("apache-camel-core"),
                 EngineAdapterRegistry.fromProviders(List.of(provider))
                         .forEngineId("wayang.integration").getFirst().runtimeProviderIds());
+        assertEquals(List.of("apache-camel-core"),
+                EngineAdapterRegistry.load().forEngineId("wayang.integration").getFirst().runtimeProviderIds());
     }
 }
