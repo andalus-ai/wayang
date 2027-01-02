@@ -326,6 +326,9 @@ final class CamelRouteCompiler {
             case "replace" -> {
                 allowed = Set.of("operation", "search", "replacement");
                 requireTransformValue(node.properties().get("search"));
+                if (node.properties().get("search").isEmpty()) {
+                    throw new IllegalArgumentException("replace search must not be empty");
+                }
                 requireTransformValue(node.properties().get("replacement"));
             }
             default -> throw new IllegalArgumentException("Unsupported transform operation: " + operation);
