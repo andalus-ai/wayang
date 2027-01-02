@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:wayang_studio/features/runs/runs_screen.dart';
-import 'package:wayang_studio/features/runs/run_events.dart';
+import 'package:wy_studio_runs/runs/runs_screen.dart';
+import 'package:wy_studio_runs/runs/run_events.dart';
 import 'package:wds/wds.dart';
-import 'package:wayang_studio/features/runs/core/run_view.dart';
+import 'package:wy_studio_runs/runs/core/run_view.dart';
 
 RunView r(String id, String process, RunStatus s) =>
     RunView(id: id, processId: process, version: 1, status: s);

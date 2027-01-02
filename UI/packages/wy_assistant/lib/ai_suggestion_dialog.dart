@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../states/ai_suggestion_provider.dart';
@@ -79,9 +79,8 @@ class AISuggestionDialog extends ConsumerWidget {
                           leading: Container(
                             padding: const EdgeInsets.all(8),
                             decoration: BoxDecoration(
-                              color: _getSuggestionColor(
-                                suggestion.category,
-                              ).withValues(alpha: 0.2),
+                              color: _getSuggestionColor(suggestion.category)
+                                  .withValues(alpha: 0.2),
                               borderRadius: BorderRadius.circular(8),
                             ),
                             child: Icon(

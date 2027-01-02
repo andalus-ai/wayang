@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:wayang_studio/features/openapi/openapi_model.dart';
+import 'package:wy_openapi/openapi/openapi_model.dart';
 
 void main() {
   test('describe request carries the document and filters only', () {

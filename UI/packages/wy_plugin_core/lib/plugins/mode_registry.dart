@@ -1,6 +1,5 @@
 import 'package:wy_plugin_core/mode_descriptor.dart';
 
-import 'capability_manifest.dart';
 import 'plugin.dart';
 
 /// Projects a validated plugin inventory into mode-specific capability sets.
@@ -26,13 +25,13 @@ class StudioModeRegistry {
       final capabilityIds = mode.id == 'all'
           ? catalog.capabilityManifests.map((manifest) => manifest.id).toSet()
           : catalog.capabilityManifests
-              .where(
-                (manifest) =>
-                    manifest.studioModes.isEmpty ||
-                    manifest.studioModes.contains(mode.id),
-              )
-              .map((manifest) => manifest.id)
-              .toSet();
+                .where(
+                  (manifest) =>
+                      manifest.studioModes.isEmpty ||
+                      manifest.studioModes.contains(mode.id),
+                )
+                .map((manifest) => manifest.id)
+                .toSet();
       descriptors[mode.id] = StudioModeDescriptor(
         id: mode.id,
         label: mode.label,

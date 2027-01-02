@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:wayang_studio/features/release/services/release_helper.dart';
+import 'package:wy_release/release/services/release_helper.dart';
 
 void main() {
   group('configProblem', () {
@@ -25,7 +25,8 @@ void main() {
       expect(releaseFieldProblem('artifactId', 'agent-api'), isNull);
       expect(releaseFieldProblem('version', '1.2.3-SNAPSHOT'), isNull);
       expect(releaseFieldProblem('package', 'com.example.release'), isNull);
-      expect(releaseFieldProblem('package', 'com.example.class'), contains('keyword'));
+      expect(releaseFieldProblem('package', 'com.example.class'),
+          contains('keyword'));
     });
   });
 

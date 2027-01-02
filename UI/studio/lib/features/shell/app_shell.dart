@@ -8,29 +8,29 @@ import 'package:wy_feedback_plugin/feedback/feedback_dialog.dart';
 import 'package:wy_feedback_plugin/feedback/feedback_screen.dart';
 
 import '../../registry.dart';
-import '../../providers/navigation_provider.dart';
-import '../../providers/sidebar_provider.dart';
-import '../../providers/settings_provider.dart';
-import '../../providers/run_provider.dart';
-import '../runs/execute_run_provider.dart';
-import '../studio/studio_modes.dart';
-import '../studio/platform.dart';
-import '../studio/studio_provider.dart';
-import '../dashboard/dashboard_screen.dart';
+import 'package:wy_studio_core/providers/navigation_provider.dart';
+import 'package:wy_studio_core/providers/sidebar_provider.dart';
+import 'package:wy_studio_core/providers/settings_provider.dart';
+import 'package:wy_studio_core/providers/run_provider.dart';
+import 'package:wy_studio_runs/runs/execute_run_provider.dart';
+import 'package:wy_studio_core/studio/studio_modes.dart';
+import 'package:wy_studio_core/studio/platform.dart';
+import 'package:wy_studio_core/studio/studio_provider.dart';
+import 'package:wy_dashboard/dashboard/dashboard_screen.dart';
 import '../components/component_catalog_screen.dart';
 import '../projects/projects_screen.dart';
-import '../runs/runs_screen.dart';
+import 'package:wy_studio_runs/runs/runs_screen.dart';
 import 'package:wy_internal_plugin/channels/channels_screen.dart';
-import '../mapper/mapper_screen.dart';
+import 'package:wy_mapper/mapper/mapper_screen.dart';
 import 'go_to.dart';
 import 'studio_page_host.dart';
 import 'shell_layout.dart';
 import 'mode_picker.dart';
 import 'workspace_project_switcher.dart';
 import 'package:wy_agent_plugin/mcp/mcp_screen.dart';
-import '../secrets/secrets_screen.dart';
-import '../release/screens/config_screen.dart';
-import '../release/screens/release_screen.dart';
+import 'package:wy_release/release/screens/config_screen.dart';
+import 'package:wy_release/release/screens/release_screen.dart';
+import 'package:wy_secret/secrets/secrets_screen.dart';
 import '../workspace/workspace_screen.dart';
 import '../settings/settings_screen.dart';
 import '../surfaces/surfaces_screen.dart';
@@ -189,7 +189,8 @@ class AppShell extends ConsumerWidget {
         .maybeWhen(data: (v) => v, orElse: () => true);
     final mode = ref.watch(effectiveModeProvider);
     final pluginNavKeys = {
-      for (final entry in catalog.navigationEntriesForMode(mode.name)) entry.key,
+      for (final entry in catalog.navigationEntriesForMode(mode.name))
+        entry.key,
     };
     final navItems = _buildNavItems(catalog, mode)
         .where((n) => shouldShowStudioNavigationEntry(
@@ -285,10 +286,10 @@ class AppShell extends ConsumerWidget {
               ? WdsCompactNavigationBar(
                   items: [
                     for (final key in compactNavigationKeys(
-                        mode,
-                        activeKey: navItems[effectiveIndex].key,
-                        availableKeys: navItems.map((item) => item.key),
-                      ))
+                      mode,
+                      activeKey: navItems[effectiveIndex].key,
+                      availableKeys: navItems.map((item) => item.key),
+                    ))
                       for (final item
                           in navItems.where((item) => item.key == key))
                         WdsNavigationItem(
@@ -422,9 +423,10 @@ class _TopBar extends ConsumerWidget {
                 onPressed: onGoTo,
                 icon: const Icon(Icons.search_rounded),
               ),
-              if (dense || StudioShellLayout.usesCompactModePicker(
-                MediaQuery.sizeOf(context).width,
-              ))
+              if (dense ||
+                  StudioShellLayout.usesCompactModePicker(
+                    MediaQuery.sizeOf(context).width,
+                  ))
                 PopupMenuButton<String>(
                   tooltip: 'More options',
                   icon: const Icon(Icons.more_horiz_rounded),
@@ -486,11 +488,10 @@ class _TopBar extends ConsumerWidget {
                         : Icons.light_mode_rounded,
                     size: 19,
                   ),
-                  onPressed: () =>
-                      ref.read(themeModeProvider.notifier).state =
-                          themeMode == ThemeMode.dark
-                              ? ThemeMode.light
-                              : ThemeMode.dark,
+                  onPressed: () => ref.read(themeModeProvider.notifier).state =
+                      themeMode == ThemeMode.dark
+                          ? ThemeMode.light
+                          : ThemeMode.dark,
                 ),
               ],
             ],

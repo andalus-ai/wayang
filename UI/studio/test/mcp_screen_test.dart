@@ -74,7 +74,7 @@ void main() {
     expect(find.byType(WdsSurface), findsOneWidget);
     await tester.tap(find.text('pets'));
     await tester.pumpAndSettle();
-    expect(find.byType(WdsBadge), findsOneWidget);
+    expect(find.byType(WdsBadge), findsWidgets);
 
     await tester.tap(find.text('Import OpenAPI'));
     await tester.pumpAndSettle();

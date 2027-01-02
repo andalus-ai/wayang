@@ -1,0 +1,29 @@
+name: wy_secret
+description: Secrets and OAuth connections models and screens for Wayang Studio.
+version: 0.0.1
+publish_to: none
+
+environment:
+  sdk: ^3.14.4
+  flutter: ">=1.17.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_riverpod: ^3.5.0
+  material_ui: ^1.12.0
+  wds:
+    path: ../wds
+  wy_core:
+    path: ../wy_core
+  wy_network:
+    path: ../wy_network
+  wy_release:
+    path: ../wy_release
+  wy_studio_core:
+    path: ../wy_studio_core
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0

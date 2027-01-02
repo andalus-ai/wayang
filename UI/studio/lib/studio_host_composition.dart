@@ -18,26 +18,26 @@ import 'package:wy_dmn_plugin/provider/dmn_excel_file_provider.dart';
 import 'package:wy_dmn_plugin/provider/dmn_file_exchange_provider.dart';
 
 import 'features/channels/studio_channels_host.dart';
-import 'features/feedback/studio_feedback_host.dart';
-import 'features/mcp/studio_mcp_host.dart';
-import 'features/studio/studio_bpmn_repository_adapter.dart';
-import 'features/studio/studio_bpmn_catalog_adapter.dart';
-import 'features/studio/studio_bpmn_lifecycle_adapter.dart';
-import 'features/studio/studio_bpmn_debug_adapter.dart';
-import 'features/studio/studio_bpmn_run_launch_adapter.dart';
-import 'features/runs/execute_run_provider.dart';
-import 'providers/navigation_provider.dart';
-import 'providers/run_provider.dart';
-import 'features/studio/studio_bpmn_node_test_adapter.dart';
-import 'features/studio/studio_bpmn_discovery_adapters.dart';
-import 'features/studio/studio_dmn_repository_adapter.dart';
-import 'features/studio/studio_dmn_catalog_adapter.dart';
-import 'features/studio/studio_dmn_evaluation_adapter.dart';
-import 'features/studio/studio_dmn_excel_file_adapter.dart';
-import 'features/studio/studio_dmn_file_exchange_adapter.dart';
+import 'package:wy_feedback_plugin/studio_feedback_host.dart';
+import 'package:wy_agent_plugin/mcp/studio_mcp_host.dart';
+import 'package:wy_bpmn_plugin/studio_bpmn_repository_adapter.dart';
+import 'package:wy_bpmn_plugin/studio_bpmn_catalog_adapter.dart';
+import 'package:wy_bpmn_plugin/studio_bpmn_lifecycle_adapter.dart';
+import 'package:wy_bpmn_plugin/studio_bpmn_debug_adapter.dart';
+import 'package:wy_bpmn_plugin/studio_bpmn_run_launch_adapter.dart';
+import 'package:wy_studio_runs/runs/execute_run_provider.dart';
+import 'package:wy_studio_core/providers/navigation_provider.dart';
+import 'package:wy_studio_core/providers/run_provider.dart';
+import 'package:wy_bpmn_plugin/studio_bpmn_node_test_adapter.dart';
+import 'package:wy_bpmn_plugin/studio_bpmn_discovery_adapters.dart';
+import 'package:wy_dmn_plugin/studio_dmn_repository_adapter.dart';
+import 'package:wy_dmn_plugin/studio_dmn_catalog_adapter.dart';
+import 'package:wy_dmn_plugin/studio_dmn_evaluation_adapter.dart';
+import 'package:wy_dmn_plugin/studio_dmn_excel_file_adapter.dart';
+import 'package:wy_dmn_plugin/studio_dmn_file_exchange_adapter.dart';
 import 'features/projects/provider/project_provider.dart';
-import 'providers/api_config_provider.dart';
-import 'providers/repository_provider.dart';
+import 'package:wy_studio_core/providers/api_config_provider.dart';
+import 'package:wy_studio_core/providers/repository_provider.dart';
 
 /// The complete set of feature host adapters supplied by the Studio app.
 ///

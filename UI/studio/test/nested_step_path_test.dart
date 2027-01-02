@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import '../../packages/wy_schema/lib/definitions/nested_step_path.dart';
+import 'package:wy_schema/definitions/nested_step_path.dart';
 
 void main() {
   test('reads, replaces, inserts, removes and moves nested steps', () {

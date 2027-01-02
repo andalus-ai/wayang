@@ -1,10 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wy_schema/wy_schema.dart';
 
-import '../lib/features/studio/studio_helper.dart';
+import 'package:wy_studio_core/studio/studio_helper.dart';
 
 void main() {
-  test('saved-agent choices are project-labelled, current-project-first and deduplicated', () {
+  test(
+      'saved-agent choices are project-labelled, current-project-first and deduplicated',
+      () {
     final definitions = [
       const DefinitionSummary(
         kind: DefinitionKind.agent,

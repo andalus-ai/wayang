@@ -156,6 +156,9 @@ void main() {
         ],
       );
       addTearDown(container.dispose);
+      final dmnSub =
+          container.listen(dmnControllerProvider('decision-a'), (_, __) {});
+      addTearDown(dmnSub.close);
       container.read(activeProjectIdProvider.notifier).state = 'project-a';
       container.read(activeDecisionTableIdProvider.notifier).state =
           'decision-a';

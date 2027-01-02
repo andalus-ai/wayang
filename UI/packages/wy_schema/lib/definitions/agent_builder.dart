@@ -214,12 +214,25 @@ class _AgentBuilderState extends State<AgentBuilder> {
   Future<List<McpServerChoice>>? _mcpServersFuture;
   Future<List<AgentBuilderAgentChoice>>? _agentChoicesFuture;
 
+  Future<List<T>>? _safeLoad<T>(Future<List<T>> Function()? loader) {
+    if (loader == null) return null;
+    try {
+      final future = loader();
+      future.ignore();
+      return future;
+    } catch (error, stackTrace) {
+      final future = Future<List<T>>.error(error, stackTrace);
+      future.ignore();
+      return future;
+    }
+  }
+
   @override
   void initState() {
     super.initState();
     widget.controller.addListener(_onController);
-    _mcpServersFuture = widget.loadMcpServers?.call();
-    _agentChoicesFuture = widget.loadAgentChoices?.call();
+    _mcpServersFuture = _safeLoad(widget.loadMcpServers);
+    _agentChoicesFuture = _safeLoad(widget.loadAgentChoices);
     final load = widget.loadToolTypes;
     if (load != null) {
       load().then((v) {
@@ -232,7 +245,7 @@ class _AgentBuilderState extends State<AgentBuilder> {
   void didUpdateWidget(covariant AgentBuilder oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.loadAgentChoices != widget.loadAgentChoices) {
-      _agentChoicesFuture = widget.loadAgentChoices?.call();
+      _agentChoicesFuture = _safeLoad(widget.loadAgentChoices);
     }
     if (oldWidget.controller != widget.controller) {
       oldWidget.controller.removeListener(_onController);
@@ -532,7 +545,7 @@ class _AgentBuilderState extends State<AgentBuilder> {
         const SizedBox(height: 8),
         Expanded(
           child: ListView(
-            key: PageStorageKey('agent-builder-${_activeSection.name}'),
+            key: ValueKey('agent-builder-${_activeSection.name}'),
             padding: const EdgeInsets.only(bottom: 24),
             children: sections[_activeSection]!,
           ),

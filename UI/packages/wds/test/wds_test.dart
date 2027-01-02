@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wds/wds.dart';
 
@@ -46,8 +46,9 @@ void main() {
     expect(find.text('Open Settings'), findsNothing);
   });
 
-  testWidgets('error view only offers settings when a callback is supplied',
-      (tester) async {
+  testWidgets('error view only offers settings when a callback is supplied', (
+    tester,
+  ) async {
     var openedSettings = false;
     await tester.pumpWidget(
       MaterialApp(

@@ -5,15 +5,17 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:wy_bpmn_plugin/bpmn.dart';
 
-import 'package:wayang_studio/features/api/api_client.dart';
-import 'package:wayang_studio/features/studio/studio_bpmn_lifecycle_adapter.dart';
-import 'package:wayang_studio/features/studio/wayang_repository.dart';
+import 'package:wy_network/api/api_client.dart';
+import 'package:wy_bpmn_plugin/studio_bpmn_lifecycle_adapter.dart';
+import 'package:wy_studio_core/studio/wayang_repository.dart';
 
 void main() {
-  test('create persists a new process as its first draft without If-Match', () async {
+  test('create persists a new process as its first draft without If-Match',
+      () async {
     final client = MockClient((request) async {
       expect(request.method, 'PUT');
-      expect(request.url.path, matches(r'^/api/v1/definitions/process/[^/]+/draft$'));
+      expect(request.url.path,
+          matches(r'^/api/v1/definitions/process/[^/]+/draft$'));
       expect(request.headers.containsKey('if-match'), isFalse);
       final document = jsonDecode(request.body) as Map<String, dynamic>;
       expect(document['name'], 'New orders');
@@ -35,7 +37,8 @@ void main() {
     expect(created.revision, 1);
   });
 
-  test('import converts BPMN XML and persists it under a new process identity', () async {
+  test('import converts BPMN XML and persists it under a new process identity',
+      () async {
     var importCalled = false;
     final client = MockClient((request) async {
       if (request.method == 'POST') {
@@ -55,7 +58,8 @@ void main() {
       }
       expect(importCalled, isTrue);
       expect(request.method, 'PUT');
-      expect(request.url.path, matches(r'^/api/v1/definitions/process/[^/]+/draft$'));
+      expect(request.url.path,
+          matches(r'^/api/v1/definitions/process/[^/]+/draft$'));
       final document = jsonDecode(request.body) as Map<String, dynamic>;
       expect(document['id'], isNot('source-id'));
       expect(document['name'], 'Orders from XML');
@@ -75,7 +79,8 @@ void main() {
     expect(imported.revision, 1);
   });
 
-  test('duplicate creates a new identity while retaining diagram content', () async {
+  test('duplicate creates a new identity while retaining diagram content',
+      () async {
     final client = MockClient((request) async {
       expect(request.method, 'PUT');
       final document = jsonDecode(request.body) as Map<String, dynamic>;

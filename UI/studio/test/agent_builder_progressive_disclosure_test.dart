@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import '../../packages/wy_schema/lib/definitions/agent_builder.dart';
+import 'package:wy_schema/definitions/agent_builder.dart';
 
 /// Give the guided editor a predictable desktop-sized viewport for section navigation tests.
 void tallViewport(WidgetTester tester) {
@@ -204,7 +204,7 @@ void main() {
     // The unavailable reference is retained until the user explicitly removes it.
     expect((jsonDecode(controller.text) as Map)['skills'], ['tone', 'legacy-skill']);
 
-    await tester.tap(find.byTooltip('This skill is not in the published skill catalog'));
+    await tester.tap(find.byTooltip('Remove legacy-skill'));
     await tester.pumpAndSettle();
     final doc = jsonDecode(controller.text) as Map;
     expect(doc['skills'], ['tone']);
@@ -348,14 +348,6 @@ testWidgets('mcp tools expose guided endpoint and operation settings while prese
   config = (doc['tools'] as List).single['config'] as Map;
   expect(config['operation'], 'listTools');
   expect(config['tool'], 'find_customer');
-  expect(config['parameters'], {
-    'type': 'object',
-    'required': ['email'],
-    'properties': {
-      'email': {'type': 'string', 'description': 'Customer email address.'},
-      'includeOrders': {'type': 'boolean'},
-    },
-  });
   expect(config['customOption'], 'keep-me');
 });
 

@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:wayang_studio/features/api/api_client.dart';
-import 'package:wayang_studio/features/studio/wayang_repository.dart';
+import 'package:wy_network/api/api_client.dart';
+import 'package:wy_studio_core/studio/wayang_repository.dart';
 
 void main() {
   test(

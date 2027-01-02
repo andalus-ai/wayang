@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class AssistantHeader extends StatelessWidget {
   const AssistantHeader({super.key});
@@ -22,7 +22,11 @@ class AssistantHeader extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Icon(Icons.psychology, color: Color(0xFFF4EBD0), size: 28), // BatikColors.parchment
+              const Icon(
+                Icons.psychology,
+                color: Color(0xFFF4EBD0),
+                size: 28,
+              ), // BatikColors.parchment
               const SizedBox(width: 12),
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -53,7 +57,10 @@ class AssistantHeader extends StatelessWidget {
                 onPressed: () {},
               ),
               IconButton(
-                icon: const Icon(Icons.settings_outlined, color: Colors.white70),
+                icon: const Icon(
+                  Icons.settings_outlined,
+                  color: Colors.white70,
+                ),
                 onPressed: () {},
               ),
             ],

@@ -2,7 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:wayang_studio/registry.dart';
-import 'package:wayang_studio/features/studio/studio_modes.dart';
+import 'package:wy_studio_core/studio/studio_modes.dart';
 
 void main() {
   test('catalog navigation keys and builders remain stable across mode changes',

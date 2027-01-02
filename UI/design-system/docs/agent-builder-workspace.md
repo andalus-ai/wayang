@@ -339,7 +339,7 @@ positions, selection data in the agent document, configuration, or execution
 semantics.
 
 Zone membership comes only from the existing read-only
-`AgentBlueprintNode.zone` projection. Do not infer relationships between
+`AgentNode.zone` projection. Do not infer relationships between
 zones, draw execution edges, or reorder nodes based on their screen position.
 The zone map and counts must remain derived from the current projection so
 unknown JSON and future node kinds remain preserved by the canonical document.

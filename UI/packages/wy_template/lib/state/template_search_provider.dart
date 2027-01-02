@@ -1,5 +1,5 @@
 // Search templates
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 
@@ -11,8 +11,8 @@ import '../../../models/template.dart';
 // Template list provider
 final templatesProvider =
     StateNotifierProvider<TemplateNotifier, List<Template>>((ref) {
-  return TemplateNotifier();
-});
+      return TemplateNotifier();
+    });
 
 // Template search provider
 final templateSearchProvider = StateProvider<String>((ref) => '');
@@ -60,10 +60,10 @@ final templatesByCategoryProvider = Provider.family<List<Template>, String>((
 // Template execution history provider
 final templateExecutionHistoryProvider =
     StateNotifierProvider<TemplateHistoryNotifier, List<ExecutionLogEntry>>((
-  ref,
-) {
-  return TemplateHistoryNotifier();
-});
+      ref,
+    ) {
+      return TemplateHistoryNotifier();
+    });
 
 class TemplateNotifier extends StateNotifier<List<Template>> {
   TemplateNotifier() : super(_defaultTemplates);

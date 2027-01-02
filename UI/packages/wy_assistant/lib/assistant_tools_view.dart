@@ -1,5 +1,6 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../collaboration/model/node_suggestion.dart';
 import '../collaboration/model/workflow_optimization.dart';
 import '../collaboration/state/workflow_provider.dart';
@@ -41,7 +42,9 @@ class _AssistantToolsViewState extends ConsumerState<AssistantToolsView> {
                 controller: _promptController,
                 decoration: InputDecoration(
                   hintText: 'Describe your workflow intent...',
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(8),
                     borderSide: BorderSide(color: Colors.brown.shade100),
@@ -55,15 +58,25 @@ class _AssistantToolsViewState extends ConsumerState<AssistantToolsView> {
                 child: ElevatedButton(
                   onPressed: _isGenerating ? null : _generateWorkflow,
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF3E2723), // BatikColors.leather
-                    foregroundColor: const Color(0xFFF4EBD0), // BatikColors.parchment
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    backgroundColor: const Color(
+                      0xFF3E2723,
+                    ), // BatikColors.leather
+                    foregroundColor: const Color(
+                      0xFFF4EBD0,
+                    ), // BatikColors.parchment
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
                   ),
                   child: _isGenerating
                       ? const SizedBox(
                           width: 20,
                           height: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
                       : const Text('Generate From Intent'),
                 ),
               ),
@@ -83,7 +96,9 @@ class _AssistantToolsViewState extends ConsumerState<AssistantToolsView> {
         // Suggestions
         if (_suggestions != null) ...[
           _buildSectionHeader('Suggested Next Nodes'),
-          ..._suggestions!.map((suggestion) => _buildSuggestionCard(suggestion)),
+          ..._suggestions!.map(
+            (suggestion) => _buildSuggestionCard(suggestion),
+          ),
           const SizedBox(height: 16),
         ],
 
@@ -102,7 +117,9 @@ class _AssistantToolsViewState extends ConsumerState<AssistantToolsView> {
                 onPressed: _analyzeWorkflow,
                 icon: const Icon(Icons.analytics),
                 label: const Text('Analyze'),
-                style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFF5D4037)),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: const Color(0xFF5D4037),
+                ),
               ),
             ),
             const SizedBox(width: 8),
@@ -111,7 +128,9 @@ class _AssistantToolsViewState extends ConsumerState<AssistantToolsView> {
                 onPressed: _getSuggestions,
                 icon: const Icon(Icons.tips_and_updates),
                 label: const Text('Suggest'),
-                style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFF5D4037)),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: const Color(0xFF5D4037),
+                ),
               ),
             ),
           ],
@@ -120,7 +139,11 @@ class _AssistantToolsViewState extends ConsumerState<AssistantToolsView> {
     );
   }
 
-  Widget _buildToolCard({required IconData icon, required String title, required Widget child}) {
+  Widget _buildToolCard({
+    required IconData icon,
+    required String title,
+    required Widget child,
+  }) {
     return Card(
       elevation: 0,
       shape: RoundedRectangleBorder(
@@ -137,7 +160,13 @@ class _AssistantToolsViewState extends ConsumerState<AssistantToolsView> {
               children: [
                 Icon(icon, color: const Color(0xFFCC7722)), // BatikColors.ochre
                 const SizedBox(width: 8),
-                Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 16,
+                  ),
+                ),
               ],
             ),
             const SizedBox(height: 12),
@@ -151,7 +180,14 @@ class _AssistantToolsViewState extends ConsumerState<AssistantToolsView> {
   Widget _buildSectionHeader(String title) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
-      child: Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Color(0xFF5D4037))),
+      child: Text(
+        title,
+        style: const TextStyle(
+          fontWeight: FontWeight.bold,
+          fontSize: 14,
+          color: Color(0xFF5D4037),
+        ),
+      ),
     );
   }
 
@@ -159,7 +195,10 @@ class _AssistantToolsViewState extends ConsumerState<AssistantToolsView> {
     return Card(
       elevation: 0,
       color: const Color(0xFFFFF8E1), // Light amber
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: const BorderSide(color: Color(0xFFFFECB3))),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: const BorderSide(color: Color(0xFFFFECB3)),
+      ),
       child: ListTile(
         leading: const Icon(Icons.tips_and_updates, color: Color(0xFFFFA000)),
         title: Text(advice, style: const TextStyle(fontSize: 13)),
@@ -170,12 +209,21 @@ class _AssistantToolsViewState extends ConsumerState<AssistantToolsView> {
   Widget _buildSuggestionCard(NodeSuggestion suggestion) {
     return Card(
       elevation: 0,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: Colors.brown.shade50)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(color: Colors.brown.shade50),
+      ),
       child: ListTile(
         leading: Icon(suggestion.type.icon, color: suggestion.type.color),
         title: Text(suggestion.type.displayName),
         subtitle: Text(suggestion.reason, style: const TextStyle(fontSize: 12)),
-        trailing: Text('${(suggestion.confidence * 100).toInt()}%', style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.green)),
+        trailing: Text(
+          '${(suggestion.confidence * 100).toInt()}%',
+          style: const TextStyle(
+            fontWeight: FontWeight.bold,
+            color: Colors.green,
+          ),
+        ),
         onTap: () => _applySuggestion(suggestion),
       ),
     );
@@ -184,9 +232,15 @@ class _AssistantToolsViewState extends ConsumerState<AssistantToolsView> {
   Widget _buildOptimizationCard(WorkflowOptimization opt) {
     return Card(
       elevation: 0,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: Colors.brown.shade50)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(color: Colors.brown.shade50),
+      ),
       child: ListTile(
-        leading: Icon(Icons.lightbulb, color: opt.impact == 'high' ? Colors.orange : Colors.blue),
+        leading: Icon(
+          Icons.lightbulb,
+          color: opt.impact == 'high' ? Colors.orange : Colors.blue,
+        ),
         title: Text(opt.title),
         subtitle: Text(opt.description, style: const TextStyle(fontSize: 12)),
       ),
@@ -198,13 +252,17 @@ class _AssistantToolsViewState extends ConsumerState<AssistantToolsView> {
     if (_promptController.text.trim().isEmpty) return;
     setState(() => _isGenerating = true);
     try {
-      final workflow = await widget.assistant.generateWorkflowFromDescription(_promptController.text.trim());
+      final workflow = await widget.assistant.generateWorkflowFromDescription(
+        _promptController.text.trim(),
+      );
       if (!mounted) return;
       ref.read(workflowProvider.notifier).loadWorkflow(workflow);
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Workflow generated!')));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Workflow generated!')));
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error: $e')));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Error: $e')));
     } finally {
       if (mounted) setState(() => _isGenerating = false);
     }
@@ -213,21 +271,28 @@ class _AssistantToolsViewState extends ConsumerState<AssistantToolsView> {
   Future<void> _getSuggestions() async {
     final workflowState = ref.read(workflowProvider);
     if (workflowState.currentWorkflow == null) return;
-    
+
     if (workflowState.selectedNodes.isNotEmpty) {
-      final suggestions = await widget.assistant.suggestNextNode(workflowState.currentWorkflow!, workflowState.selectedNodes.first);
+      final suggestions = await widget.assistant.suggestNextNode(
+        workflowState.currentWorkflow!,
+        workflowState.selectedNodes.first,
+      );
       if (mounted) setState(() => _suggestions = suggestions);
     }
-    
-    final projectSuggestions = await widget.assistant.getProjectSuggestions(workflowState.currentWorkflow!);
+
+    final projectSuggestions = await widget.assistant.getProjectSuggestions(
+      workflowState.currentWorkflow!,
+    );
     if (mounted) setState(() => _projectSuggestions = projectSuggestions);
   }
 
   Future<void> _analyzeWorkflow() async {
     final workflowState = ref.read(workflowProvider);
     if (workflowState.currentWorkflow == null) return;
-    
-    final optimizations = await widget.assistant.analyzeWorkflow(workflowState.currentWorkflow!);
+
+    final optimizations = await widget.assistant.analyzeWorkflow(
+      workflowState.currentWorkflow!,
+    );
     if (mounted) setState(() => _optimizations = optimizations);
   }
 
@@ -235,6 +300,11 @@ class _AssistantToolsViewState extends ConsumerState<AssistantToolsView> {
     final workflowState = ref.read(workflowProvider);
     if (workflowState.selectedNodes.isEmpty) return;
     final currentNode = workflowState.selectedNodes.first;
-    ref.read(workflowProvider.notifier).addNode(suggestion.type, Offset(currentNode.position.x + 250, currentNode.position.y));
+    ref
+        .read(workflowProvider.notifier)
+        .addNode(
+          suggestion.type,
+          Offset(currentNode.position.x + 250, currentNode.position.y),
+        );
   }
 }

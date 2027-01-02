@@ -5,7 +5,7 @@ import 'component_inputs.dart';
 import 'package:wds/wds.dart';
 import 'component_catalog_entry.dart';
 import 'package:wy_core/utils/utils.dart';
-import '../../providers/component_provider.dart';
+import 'package:wy_studio_core/providers/component_provider.dart';
 
 /// Components matching [query]: every whitespace-separated word must appear (case-insensitive) in the name, id, category, kind,
 /// executor type, description or a capability. An empty query keeps everything.
@@ -238,8 +238,9 @@ class _ComponentCard extends StatelessWidget {
         ? (schema['type'] as List).join(' | ')
         : (schema['type'] ?? 'any').toString();
     final details = <String>[type];
-    if (schema['enum'] is List)
+    if (schema['enum'] is List) {
       details.add('options: ${(schema['enum'] as List).join(', ')}');
+    }
     if (schema['minimum'] != null) details.add('min ${schema['minimum']}');
     if (schema['maximum'] != null) details.add('max ${schema['maximum']}');
     if (schema['description'] is String &&

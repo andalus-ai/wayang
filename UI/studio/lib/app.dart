@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:wy_core/wy_core.dart';
 
 import 'features/shell/app_shell.dart';
-import 'providers/settings_provider.dart';
+import 'package:wy_studio_core/providers/settings_provider.dart';
 import 'studio_host_composition.dart';
 
 class WayangStudioApp extends ConsumerWidget {

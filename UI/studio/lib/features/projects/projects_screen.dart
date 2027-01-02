@@ -3,15 +3,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:wy_schema/wy_schema.dart';
 import 'package:wds/wds.dart';
-import '../api/api_client.dart';
-import '../api/wem_error_presentation.dart';
+import 'package:wy_network/api/api_client.dart';
+import 'package:wy_network/api/wem_error_presentation.dart';
 import 'project_contents.dart';
 import 'project_edit.dart';
 import 'project_scope_transition.dart';
 import 'provider/project_provider.dart';
-import '../../providers/navigation_provider.dart';
-import '../../providers/repository_provider.dart';
-import '../studio/studio_provider.dart';
+import 'package:wy_studio_core/providers/navigation_provider.dart';
+import 'package:wy_studio_core/providers/repository_provider.dart';
+import 'package:wy_studio_core/studio/studio_provider.dart';
 
 /// Filters projects by all whitespace-separated terms across name, id and description.
 List<Project> filterProjects(List<Project> projects, String query) {
@@ -80,7 +80,8 @@ class _ProjectsScreenState extends ConsumerState<ProjectsScreen> {
                 label: 'All definitions',
                 icon: Icons.layers_outlined,
                 variant: WdsButtonVariant.secondary,
-                onPressed: () => changeWorkspaceProjectScope(context, ref, null),
+                onPressed: () =>
+                    changeWorkspaceProjectScope(context, ref, null),
               ),
             ],
           ),
@@ -91,7 +92,9 @@ class _ProjectsScreenState extends ConsumerState<ProjectsScreen> {
               error: (error, _) => ErrorView(
                 message: errText(error),
                 needsSettings: needsSettings(error),
-                onPressed: () => ref.read(selectedNavKeyProvider.notifier).state = 'settings',
+                onPressed: () => ref
+                    .read(selectedNavKeyProvider.notifier)
+                    .state = 'settings',
                 onRetry: () => ref.invalidate(projectsProvider),
               ),
               data: (items) {
@@ -247,16 +250,22 @@ class _ProjectsScreenState extends ConsumerState<ProjectsScreen> {
   Future<void> _delete(
       BuildContext context, WidgetRef ref, Project project) async {
     final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text('Delete "${project.name}"?'),
-        content: const Text('Definitions in it are not deleted, only the grouping.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Delete')),
-        ],
-      ),
-    ) ?? false;
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: Text('Delete "${project.name}"?'),
+            content: const Text(
+                'Definitions in it are not deleted, only the grouping.'),
+            actions: [
+              TextButton(
+                  onPressed: () => Navigator.pop(dialogContext, false),
+                  child: const Text('Cancel')),
+              FilledButton(
+                  onPressed: () => Navigator.pop(dialogContext, true),
+                  child: const Text('Delete')),
+            ],
+          ),
+        ) ??
+        false;
     if (!confirmed) return;
     final isActiveProject = ref.read(activeProjectIdProvider) == project.id;
     if (isActiveProject &&

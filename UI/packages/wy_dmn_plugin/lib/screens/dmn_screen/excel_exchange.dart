@@ -1,5 +1,15 @@
 part of '../dmn_screen.dart';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:wy_schema/wy_schema.dart';
+
+import '../../dmn.dart';
+import '../../dmn/dmn_excel.dart';
+import '../../dmn_controller.dart';
+import '../../dmn_file_exchange.dart';
+import '../../provider/dmn_file_exchange_provider.dart';
+
 Future<void> _exportRulesToXlsx(
   BuildContext context,
   WidgetRef ref,
@@ -45,7 +55,11 @@ Future<void> _importRulesFromXlsx(
   final table = ref.read(dmnControllerProvider(tableId)).table;
   if (table == null) return;
 
-  final imported = rulesFromExcel(selectedFile.bytes, table, controller.newRuleId);
+  final imported = rulesFromExcel(
+    selectedFile.bytes,
+    table,
+    controller.newRuleId,
+  );
   if (imported.error != null) {
     await _showXlsxImportError(context, imported.error!);
     return;
@@ -80,7 +94,11 @@ Future<void> _importRulesFromXlsx(
 
   controller.appendRules(imported.rules);
   ScaffoldMessenger.of(context).showSnackBar(
-    SnackBar(content: Text('Imported ${imported.rules.length} rules from ${selectedFile.name}.')),
+    SnackBar(
+      content: Text(
+        'Imported ${imported.rules.length} rules from ${selectedFile.name}.',
+      ),
+    ),
   );
 }
 
@@ -141,7 +159,9 @@ class _DmnXlsxImportPreview extends StatelessWidget {
               Text(fileName, style: Theme.of(context).textTheme.titleSmall),
               if (sheetName != null) Text('Worksheet: $sheetName'),
               const SizedBox(height: 12),
-              Text('${rules.length} rules will be appended to $existingCount existing rules.'),
+              Text(
+                '${rules.length} rules will be appended to $existingCount existing rules.',
+              ),
               if (ignoredColumns.isNotEmpty) ...[
                 const SizedBox(height: 8),
                 Text('Ignored columns: ${ignoredColumns.join(', ')}'),
@@ -157,7 +177,9 @@ class _DmnXlsxImportPreview extends StatelessWidget {
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
-                  subtitle: rule.annotation.isEmpty ? null : Text(rule.annotation),
+                  subtitle: rule.annotation.isEmpty
+                      ? null
+                      : Text(rule.annotation),
                 ),
               if (rules.length > 8) Text('And ${rules.length - 8} more rules…'),
               const Divider(),
@@ -202,7 +224,9 @@ class _DmnXlsxImportPreview extends StatelessWidget {
           child: const Text('Cancel'),
         ),
         FilledButton(
-          onPressed: validation.valid ? () => Navigator.pop(context, true) : null,
+          onPressed: validation.valid
+              ? () => Navigator.pop(context, true)
+              : null,
           child: Text('Append ${rules.length} rules'),
         ),
       ],

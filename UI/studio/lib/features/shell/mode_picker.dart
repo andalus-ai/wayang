@@ -1,9 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../studio/studio_modes.dart';
-import '../studio/studio_provider.dart';
-import '../../providers/navigation_provider.dart';
+import 'package:wy_studio_core/studio/studio_modes.dart';
+import 'package:wy_studio_core/studio/studio_provider.dart';
+import 'package:wy_studio_core/providers/navigation_provider.dart';
 
 /// Compact mode switcher shared by the Studio shell's top bar.
 class ModeMenuButton extends ConsumerWidget {

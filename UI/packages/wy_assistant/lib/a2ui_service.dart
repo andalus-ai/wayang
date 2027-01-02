@@ -1,5 +1,6 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import 'dart:math';
 
 import '../../../app/utils/helper.dart';
@@ -55,14 +56,17 @@ class A2UIService {
     // Fetch catalog
     final catalogAsyncValue = ref.read(componentCatalogProvider);
     final catalog = catalogAsyncValue.value;
-    
+
     if (catalog == null) {
       print('A2UI Error: Catalog not loaded yet.');
       return;
     }
 
-    final schema = catalog.where((s) => s.id == type || s.type.name == type || s.type == type).firstOrNull ?? 
-                   catalog.where((s) => s.id.contains(type)).firstOrNull;
+    final schema =
+        catalog
+            .where((s) => s.id == type || s.type.name == type || s.type == type)
+            .firstOrNull ??
+        catalog.where((s) => s.id.contains(type)).firstOrNull;
 
     if (schema == null) {
       print('A2UI Error: Component schema $type not found.');
@@ -86,29 +90,53 @@ class A2UIService {
     final nodeId = generateId('node_');
     final nodeGlobalKey = GlobalKey(debugLabel: 'node_$nodeId');
 
-    final inputs = schema.input?.map((p) => PortData(
-      label: p.label ?? 'input',
-      nodeId: nodeId,
-      key: GlobalKey(debugLabel: '${nodeId}_input_${p.label ?? 'input'}'),
-      portType: PortType.input,
-      portPosition: PortPosition.left,
-    )).toList() ?? [];
+    final inputs =
+        schema.input
+            ?.map(
+              (p) => PortData(
+                label: p.label ?? 'input',
+                nodeId: nodeId,
+                key: GlobalKey(
+                  debugLabel: '${nodeId}_input_${p.label ?? 'input'}',
+                ),
+                portType: PortType.input,
+                portPosition: PortPosition.left,
+              ),
+            )
+            .toList() ??
+        [];
 
-    final outputs = schema.output?.map((p) => PortData(
-      label: p.label ?? 'output',
-      nodeId: nodeId,
-      key: GlobalKey(debugLabel: '${nodeId}_output_${p.label ?? 'output'}'),
-      portType: PortType.output,
-      portPosition: PortPosition.right,
-    )).toList() ?? [];
+    final outputs =
+        schema.output
+            ?.map(
+              (p) => PortData(
+                label: p.label ?? 'output',
+                nodeId: nodeId,
+                key: GlobalKey(
+                  debugLabel: '${nodeId}_output_${p.label ?? 'output'}',
+                ),
+                portType: PortType.output,
+                portPosition: PortPosition.right,
+              ),
+            )
+            .toList() ??
+        [];
 
-    final features = schema.features?.map((p) => PortData(
-      label: p.label ?? 'feature',
-      nodeId: nodeId,
-      key: GlobalKey(debugLabel: '${nodeId}_feature_${p.label ?? 'feature'}'),
-      portType: PortType.feature,
-      portPosition: PortPosition.bottom,
-    )).toList() ?? [];
+    final features =
+        schema.features
+            ?.map(
+              (p) => PortData(
+                label: p.label ?? 'feature',
+                nodeId: nodeId,
+                key: GlobalKey(
+                  debugLabel: '${nodeId}_feature_${p.label ?? 'feature'}',
+                ),
+                portType: PortType.feature,
+                portPosition: PortPosition.bottom,
+              ),
+            )
+            .toList() ??
+        [];
 
     final node = NodeData(
       id: nodeId,
@@ -138,16 +166,18 @@ class A2UIService {
   void _handleConnectNodes(String routeId, Map<String, dynamic> data) {
     final fromNodeId = data['fromNodeId'] as String?;
     final toNodeId = data['toNodeId'] as String?;
-    
+
     if (fromNodeId == null || toNodeId == null) return;
-    
-    ref.read(routesProvider.notifier).connectNodes(
-      routeId,
-      fromNodeId,
-      toNodeId,
-      sourcePortId: data['sourcePortId'],
-      targetPortId: data['targetPortId']
-    );
+
+    ref
+        .read(routesProvider.notifier)
+        .connectNodes(
+          routeId,
+          fromNodeId,
+          toNodeId,
+          sourcePortId: data['sourcePortId'],
+          targetPortId: data['targetPortId'],
+        );
   }
 
   void _handleAutoLayout(String routeId) {

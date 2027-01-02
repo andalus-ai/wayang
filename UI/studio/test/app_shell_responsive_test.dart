@@ -6,13 +6,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:wds/wds.dart';
 import 'package:wy_core/wy_core.dart';
 
-import 'package:wayang_studio/features/runs/execute_run_provider.dart';
+import 'package:wy_studio_runs/runs/execute_run_provider.dart';
 import 'package:wayang_studio/features/projects/provider/project_provider.dart';
 import 'package:wayang_studio/features/shell/app_shell.dart';
-import 'package:wayang_studio/features/studio/studio_modes.dart';
-import 'package:wayang_studio/features/studio/studio_provider.dart';
-import 'package:wayang_studio/providers/navigation_provider.dart';
-import 'package:wayang_studio/providers/sidebar_provider.dart';
+import 'package:wy_studio_core/studio/studio_modes.dart';
+import 'package:wy_studio_core/studio/studio_provider.dart';
+import 'package:wy_studio_core/providers/navigation_provider.dart';
+import 'package:wy_studio_core/providers/sidebar_provider.dart';
 
 Future<ProviderContainer> _pumpAppShell(
   WidgetTester tester, {
@@ -171,7 +171,6 @@ void main() {
       await expectFocusWithin(moreOptions);
     });
 
-
     testWidgets('desktop top bar Tab order includes standalone actions',
         (tester) async {
       await _pumpAppShell(tester, width: 1440);
@@ -207,7 +206,7 @@ void main() {
       // The desktop-only sidebar control precedes the workspace controls.
       await tester.tap(sidebarToggle);
       await tester.pumpAndSettle();
-      await expectFocusWithin(sidebarToggle);
+      await expectFocusWithin(find.byTooltip('Collapse sidebar'));
 
       for (final target in [
         modePicker,

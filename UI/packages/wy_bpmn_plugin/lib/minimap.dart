@@ -96,11 +96,12 @@ class _MinimapPainter extends CustomPainter {
             tops[i] + lanes[i].height,
           ),
         );
-        if (i.isOdd)
+        if (i.isOdd) {
           canvas.drawRect(
             r,
             Paint()..color = Colors.white.withValues(alpha: 0.04),
           );
+        }
         canvas.drawLine(
           r.topLeft,
           r.topRight,

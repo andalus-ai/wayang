@@ -577,7 +577,7 @@ representation.
 ### Visual interaction and decomposition
 
 - Provide separate, reusable catalog surfaces for tools and skills; do not
-  expand `agent_blueprint_canvas.dart` into a god file.
+  expand `agent_canvas.dart` into a god file.
 - Keep catalog search/list state, add/remove commands, block projection and
   typed inspector sections in focused files with small responsibilities.
 - The inspector may edit only fields supported by the canonical schema

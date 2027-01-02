@@ -4,21 +4,36 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:cryptography/cryptography.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:wayang_studio/features/release/services/release_signature_verifier.dart';
+import 'package:wy_release/release/services/release_signature_verifier.dart';
 
 const _spkiPrefix = <int>[
-  0x30, 0x2a, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x03, 0x21, 0x00
+  0x30,
+  0x2a,
+  0x30,
+  0x05,
+  0x06,
+  0x03,
+  0x2b,
+  0x65,
+  0x70,
+  0x03,
+  0x21,
+  0x00
 ];
 
-Future<({ReleaseSignatureVerifier verifier, String signature, String keyId, String publicKeyDerBase64})>
-    _signedArchive(Uint8List bytes) async {
+Future<
+    ({
+      ReleaseSignatureVerifier verifier,
+      String signature,
+      String keyId,
+      String publicKeyDerBase64
+    })> _signedArchive(Uint8List bytes) async {
   final algorithm = Ed25519();
   final keyPair = await algorithm.newKeyPair();
   final publicKey = await keyPair.extractPublicKey();
   final der = <int>[..._spkiPrefix, ...publicKey.bytes];
   final keyId = sha256.convert(der).toString().substring(0, 16);
-  final statement =
-      utf8.encode('wayang-release-v1:${sha256.convert(bytes)}');
+  final statement = utf8.encode('wayang-release-v1:${sha256.convert(bytes)}');
   final signature = await algorithm.sign(statement, keyPair: keyPair);
   return (
     verifier: ReleaseSignatureVerifier(

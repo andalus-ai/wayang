@@ -5,9 +5,9 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:wy_bpmn_plugin/bpmn_debug.dart';
 
-import 'package:wayang_studio/features/api/api_client.dart';
-import 'package:wayang_studio/features/studio/studio_bpmn_debug_adapter.dart';
-import 'package:wayang_studio/features/studio/wayang_repository.dart';
+import 'package:wy_network/api/api_client.dart';
+import 'package:wy_bpmn_plugin/studio_bpmn_debug_adapter.dart';
+import 'package:wy_studio_core/studio/wayang_repository.dart';
 
 void main() {
   const config = ApiConfig(baseUrl: 'https://wayang.test');
@@ -94,7 +94,9 @@ void main() {
       expect(jsonDecode(request.body), {
         'processId': 'orders',
         'input': {'orderId': 'o-1'},
-        'connectors': {'inventory': {'available': true}},
+        'connectors': {
+          'inventory': {'available': true}
+        },
       });
       return http.Response(
         jsonEncode({
@@ -136,7 +138,9 @@ void main() {
     final result = await adapter.testRun(const BpmnTestRunRequest(
       processId: 'orders',
       input: {'orderId': 'o-1'},
-      connectors: {'inventory': {'available': true}},
+      connectors: {
+        'inventory': {'available': true}
+      },
     ));
 
     expect(result.executed, ['start']);

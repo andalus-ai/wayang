@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+
 import 'chat_message.dart';
 
 class ChatMessageBubble extends StatelessWidget {
@@ -23,8 +24,9 @@ class ChatMessageBubble extends StatelessWidget {
       margin: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment:
-            isCurrentUser ? MainAxisAlignment.end : MainAxisAlignment.start,
+        mainAxisAlignment: isCurrentUser
+            ? MainAxisAlignment.end
+            : MainAxisAlignment.start,
         children: [
           if (!isCurrentUser) ...[
             _buildAvatar(isAssistant),
@@ -73,13 +75,17 @@ class ChatMessageBubble extends StatelessWidget {
                           : const Radius.circular(16),
                     ),
                     border: !isCurrentUser
-                        ? Border.all(color: const Color(0xFFE0D4B0)) // Darker parchment
+                        ? Border.all(
+                            color: const Color(0xFFE0D4B0),
+                          ) // Darker parchment
                         : null,
                   ),
                   child: Text(
                     message.message,
                     style: TextStyle(
-                      color: isCurrentUser ? Colors.white : const Color(0xFF3E2723),
+                      color: isCurrentUser
+                          ? Colors.white
+                          : const Color(0xFF3E2723),
                       fontSize: 14,
                       height: 1.4,
                     ),
@@ -116,7 +122,9 @@ class ChatMessageBubble extends StatelessWidget {
               )
             : null,
         color: !isAssistant ? userColor : null,
-        border: isAssistant ? Border.all(color: const Color(0xFFD4AF37), width: 1.5) : null,
+        border: isAssistant
+            ? Border.all(color: const Color(0xFFD4AF37), width: 1.5)
+            : null,
       ),
       child: CircleAvatar(
         radius: 18,
@@ -124,7 +132,9 @@ class ChatMessageBubble extends StatelessWidget {
         child: isAssistant
             ? const Icon(Icons.psychology, color: Color(0xFFF4EBD0), size: 20)
             : Text(
-                message.userName.isNotEmpty ? message.userName.substring(0, 1).toUpperCase() : '?',
+                message.userName.isNotEmpty
+                    ? message.userName.substring(0, 1).toUpperCase()
+                    : '?',
                 style: const TextStyle(
                   color: Colors.white,
                   fontSize: 14,

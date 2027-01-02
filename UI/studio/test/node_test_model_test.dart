@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import '../../packages/wy_schema/lib/definitions/node_test_model.dart';
+import 'package:wy_schema/definitions/node_test_model.dart';
 
 // Not run in the environment that produced it (no Dart SDK there).
 

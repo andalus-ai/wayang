@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wayang_studio/features/shell/shell_layout.dart';
-import 'package:wayang_studio/features/studio/studio_modes.dart';
+import 'package:wy_studio_core/studio/studio_modes.dart';
 
 void main() {
   group('Studio shell responsive policy', () {
@@ -28,8 +28,7 @@ void main() {
       expect(StudioShellLayout.usesCompactModePicker(819), isFalse);
     });
 
-    test('only wide desktop can show the sidebar toggle and extended rail',
-        () {
+    test('only wide desktop can show the sidebar toggle and extended rail', () {
       for (final width in [320.0, 680.0, 819.0, 820.0, 1199.0]) {
         expect(StudioShellLayout.showsSidebarToggle(width), isFalse);
         expect(StudioShellLayout.extendsNavigationRail(width, true), isFalse);
@@ -118,7 +117,6 @@ void main() {
         isTrue,
       );
     });
-
 
     test('active all-sections destination replaces the mode primary tab', () {
       expect(

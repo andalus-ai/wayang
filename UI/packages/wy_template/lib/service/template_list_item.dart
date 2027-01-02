@@ -1,5 +1,6 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../../models/template.dart';
 import '../state/template_service_provider.dart';
 import 'template_service.dart';
@@ -130,7 +131,9 @@ class TemplateListItem extends ConsumerWidget {
   void _openEditTemplate(BuildContext context) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('Template editor is not available yet for ${template.name}'),
+        content: Text(
+          'Template editor is not available yet for ${template.name}',
+        ),
       ),
     );
   }

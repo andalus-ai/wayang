@@ -13,6 +13,7 @@ import 'mcp_models.dart';
 String _mcpErrorText(Object error) => error.toString();
 
 Map<String, dynamic>? _parseMcpJsonObject(String source) {
+  if (source.trim().isEmpty) return <String, dynamic>{};
   try {
     final value = jsonDecode(source);
     return value is Map ? Map<String, dynamic>.from(value) : null;

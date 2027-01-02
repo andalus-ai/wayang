@@ -1,11 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:wy_agent_plugin/agents_plugins.dart';
+import 'package:wy_agent_plugin/agent/agents_plugins.dart';
 import 'package:wy_agent_plugin/skills/skills_plugin.dart';
 import 'package:wy_bpmn_plugin/bpmn_plugin.dart';
 import 'package:wy_dmn_plugin/dmn_plugin.dart';
 import 'package:wy_plugin_core/wy_plugin_core.dart';
 import 'package:wayang_studio/registry.dart';
-import 'package:wayang_studio/features/studio/studio_modes.dart';
+import 'package:wy_studio_core/studio/studio_modes.dart';
 
 void main() {
   group('Studio capability manifests', () {
@@ -71,7 +71,9 @@ void main() {
       expect(() => registry.require('future-mode'), throwsArgumentError);
     });
 
-    test('built-in contribution document kinds and engines match server contracts', () {
+    test(
+        'built-in contribution document kinds and engines match server contracts',
+        () {
       const plugins = [
         BpmnPlugin(),
         DmnPlugin(),
@@ -80,7 +82,8 @@ void main() {
         PipelinesPlugin()
       ];
       final byId = {
-        for (final manifest in allCapabilityManifests(plugins)) manifest.id: manifest
+        for (final manifest in allCapabilityManifests(plugins))
+          manifest.id: manifest
       };
       final expected = {
         'bpmn': ('wayang.process/v1', ['wayang.bpmn']),
@@ -91,8 +94,12 @@ void main() {
       };
       for (final entry in expected.entries) {
         final manifest = byId[entry.key]!;
-        expect(manifest.contributions.where((c) => c.documentKind != null)
-            .map((c) => c.documentKind).toSet(), {entry.value.$1});
+        expect(
+            manifest.contributions
+                .where((c) => c.documentKind != null)
+                .map((c) => c.documentKind)
+                .toSet(),
+            {entry.value.$1});
         expect(manifest.engineIds, entry.value.$2);
       }
     });

@@ -1,13 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_riverpod/legacy.dart';
 import 'package:wy_schema/wy_schema.dart';
 
-import '../../../providers/repository_provider.dart';
+import 'package:wy_studio_core/providers/repository_provider.dart';
 import '../project_contents.dart';
 
-final projectsProvider = FutureProvider.autoDispose<List<Project>>((ref) {
-  return ref.watch(repositoryProvider).listProjects();
-});
+export 'package:wy_studio_core/providers/definition_provider.dart'
+    show activeProjectIdProvider, projectsProvider;
 
 /// What each project holds, from the definition lists of every kind. A kind that cannot be listed counts as none, so one failing
 /// request does not hide the rest.
@@ -20,6 +18,3 @@ final projectContentsProvider =
   ]);
   return projectContents([for (final l in lists) ...l]);
 });
-
-/// Optional project filter for the explorers (null = all).
-final activeProjectIdProvider = StateProvider<String?>((ref) => null);
