@@ -230,13 +230,13 @@ This is a bounded scalar-routing subset, not full JSONPath, JSONata, JOLT, schem
 
 Schema v7 extends the bounded JSON body-path CBR predicates with three numeric operators:
 
-- \`BODY_JSON_PATH_NUMBER_GREATER_THAN\` — the selected JSON value must be a JSON number strictly greater than the configured numeric literal.
-- \`BODY_JSON_PATH_NUMBER_LESS_THAN\` — the selected JSON value must be a JSON number strictly less than the configured numeric literal.
-- \`BODY_JSON_PATH_NUMBER_BETWEEN\` — the selected JSON value must be a JSON number within the configured inclusive \`[lower, upper]\` JSON array.
+- `BODY_JSON_PATH_NUMBER_GREATER_THAN` — the selected JSON value must be a JSON number strictly greater than the configured numeric literal.
+- `BODY_JSON_PATH_NUMBER_LESS_THAN` — the selected JSON value must be a JSON number strictly less than the configured numeric literal.
+- `BODY_JSON_PATH_NUMBER_BETWEEN` — the selected JSON value must be a JSON number within the configured inclusive `[lower, upper]` JSON array.
 
 Numeric operands use JSON number syntax only; quoted numbers, booleans, null, NaN, and infinities are rejected. The range must contain exactly two numeric bounds, and its lower bound must not exceed its upper bound. Numeric precision and absolute decimal scale are bounded to 128; the JSON parser also caps each number token at 128 characters.
 
-The Camel predicate parses floating-point JSON values as \`BigDecimal\` and integer values as \`BigInteger\`, then compares through exact decimal arithmetic. It does not convert through binary floating point, coerce strings, or treat missing, null, or non-numeric values as numbers. The lower and upper range boundaries are inclusive; the greater-than and less-than operators are strict.
+The Camel predicate parses floating-point JSON values as `BigDecimal` and integer values as `BigInteger`, then compares through exact decimal arithmetic. It does not convert through binary floating point, coerce strings, or treat missing, null, or non-numeric values as numbers. The lower and upper range boundaries are inclusive; the greater-than and less-than operators are strict.
 
 Schema v7 is additive. Schema files v1-v6 and their canonical serialization remain unchanged. Numeric body predicates require schema v7; existing header and schema-v6 body predicates remain valid. Payload, nesting, duplicate-key, trailing-token, body-type, and bounded-path rules from schema v6 continue to apply. This remains a restricted scalar routing language, not arbitrary JSONPath, JSONata, scripting, or expression evaluation.
 
