@@ -21,6 +21,13 @@ public record FileEndpointConfiguration(String storagePolicyId, String relativeD
                 || Arrays.asList(relativeDirectory.split("/")).contains(".."))
             throw new IllegalArgumentException("File directory must be relative and cannot traverse parents");
         if (relativeDirectory.equals(".")) relativeDirectory = "";
+        if (!relativeDirectory.isEmpty()) {
+            for (String segment : relativeDirectory.split("/", -1)) {
+                if (segment.isBlank() || ".".equals(segment)) {
+                    throw new IllegalArgumentException("relativeDirectory must not contain empty or dot path segments");
+                }
+            }
+        }
         if (fileNamePattern.isBlank() || fileNamePattern.length() > 256
                 || fileNamePattern.contains("/") || fileNamePattern.contains("\\")
                 || fileNamePattern.contains("..")) throw new IllegalArgumentException("Invalid filename pattern");
