@@ -33,6 +33,8 @@ class CamelExtensionRegistryTest {
         assertTrue(registry.supportsPattern("acme.enrich"));
         assertEquals(Set.of("acme-queue"), registry.endpointComponents());
         assertEquals(Set.of("acme.enrich"), registry.eipPatterns());
+        assertTrue(registry.executableCapabilityIds().isEmpty(),
+                "declarations without executable providers must not be advertised");
         assertThrows(UnsupportedOperationException.class,
                 () -> registry.extensions().clear());
     }
