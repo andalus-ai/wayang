@@ -3,6 +3,8 @@
 - Status: Integration IR schema v4 and engine-neutral policy/credential SPI contracts implemented; Camel Kafka runtime remains proposed and disabled
 - Date: 2026-12-25
 - Scope: `wayang-integration-camel` and the engine-neutral Integration IR
+- Related: [Camel EIP compatibility](../integration/CAMEL-EIP-COMPATIBILITY.md); [Engine-neutral connector architecture](../integration/ENGINE-NEUTRAL-CONNECTOR-ARCHITECTURE.md)
+- Roadmap: [Integrations and EIP](../../roadmap/INTEGRATIONS-AND-EIP.md)
 
 ## Context
 

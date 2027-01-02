@@ -35,7 +35,7 @@ public final class AgentToolInvocationFactory {
         }
         AgentToolBinding binding = AgentToolBinding.from(tool).orElseThrow(
                 () -> new AgentSpecException("Tool '" + tool.name() + "' has no explicit connector binding"));
-        String toolId = required(toolIds.resolve(binding), "resolved toolId");
+        String toolId = resolveToolId(binding);
         boolean approvalRequired = spec.requireApproval().contains(tool.name());
         if (approvalRequired && context.approvalReceipt() == null) {
             throw new SecurityException("Tool '" + tool.name() + "' requires a trusted approval receipt");
@@ -46,6 +46,12 @@ public final class AgentToolInvocationFactory {
                 context.tenantId(), context.projectId(), spec.id(), context.runId(), context.actorId(),
                 binding.connectionRef(), context.approvalReceipt(), approvalRequired, context.deadline(),
                 context.correlationId(), payload);
+    }
+
+    /** Resolves the immutable logical tool id for a binding without constructing an invocation. */
+    public String resolveToolId(AgentToolBinding binding) {
+        Objects.requireNonNull(binding, "binding");
+        return required(toolIds.resolve(binding), "resolved toolId");
     }
 
     private static String required(String value, String field) {

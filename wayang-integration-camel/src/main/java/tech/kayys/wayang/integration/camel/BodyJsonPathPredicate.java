@@ -11,6 +11,7 @@ import org.apache.camel.Predicate;
 import tech.kayys.wayang.integration.ir.ConditionExpressionKind;
 
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
@@ -35,7 +36,9 @@ final class BodyJsonPathPredicate implements Predicate {
                     .maxNumberLength(128)
                     .build())
             .build())
-            .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
+            .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
+            .enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS)
+            .enable(DeserializationFeature.USE_BIG_INTEGER_FOR_INTS);
 
     private final ConditionExpressionKind kind;
     private final List<PathSegment> segments;
@@ -56,7 +59,25 @@ final class BodyJsonPathPredicate implements Predicate {
         } else {
             try {
                 JsonNode parsed = JSON.readTree(Objects.requireNonNull(expectedValue, "expectedValue"));
-                if (parsed == null || !parsed.isValueNode()) {
+                if (parsed == null) {
+                    throw new IllegalArgumentException("JSON body predicate expectedValue must not be empty");
+                }
+                if (kind.isBodyJsonNumericPredicate()) {
+                    if (kind == ConditionExpressionKind.BODY_JSON_PATH_NUMBER_BETWEEN) {
+                        if (!parsed.isArray() || parsed.size() != 2
+                                || !parsed.get(0).isNumber() || !parsed.get(1).isNumber()) {
+                            throw new IllegalArgumentException(
+                                    "BODY_JSON_PATH_NUMBER_BETWEEN requires exactly two JSON numeric bounds");
+                        }
+                        if (boundedDecimal(parsed.get(0)).compareTo(boundedDecimal(parsed.get(1))) > 0) {
+                            throw new IllegalArgumentException("Numeric range lower bound exceeds upper bound");
+                        }
+                    } else if (!parsed.isNumber()) {
+                        throw new IllegalArgumentException("Numeric body predicate requires a JSON number expectedValue");
+                    } else {
+                        boundedDecimal(parsed);
+                    }
+                } else if (!parsed.isValueNode()) {
                     throw new IllegalArgumentException("JSON body predicate expectedValue must be one JSON scalar");
                 }
                 this.expectedValue = parsed;
@@ -93,7 +114,26 @@ final class BodyJsonPathPredicate implements Predicate {
             if (current == null) return false;
         }
         if (kind == ConditionExpressionKind.BODY_JSON_PATH_EXISTS) return true;
+        if (kind.isBodyJsonNumericPredicate()) {
+            if (!current.isNumber()) return false;
+            BigDecimal actual = boundedDecimal(current);
+            if (kind == ConditionExpressionKind.BODY_JSON_PATH_NUMBER_BETWEEN) {
+                return actual.compareTo(boundedDecimal(expectedValue.get(0))) >= 0
+                        && actual.compareTo(boundedDecimal(expectedValue.get(1))) <= 0;
+            }
+            int comparison = actual.compareTo(boundedDecimal(expectedValue));
+            return kind == ConditionExpressionKind.BODY_JSON_PATH_NUMBER_GREATER_THAN
+                    ? comparison > 0 : comparison < 0;
+        }
         return current.equals(expectedValue);
+    }
+
+    private static BigDecimal boundedDecimal(JsonNode value) {
+        BigDecimal decimal = value.decimalValue();
+        if (decimal.precision() > 128 || Math.abs((long) decimal.scale()) > 128) {
+            throw new IllegalArgumentException("JSON numeric precision and absolute scale are limited to 128");
+        }
+        return decimal;
     }
 
     private static List<PathSegment> parsePath(String path) {

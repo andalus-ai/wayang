@@ -50,7 +50,6 @@ class HeaderEqualsPredicateTest {
         assertFalse(new HeaderEqualsPredicate("X-Order-Tier", "priority").matches(null));
     }
 
-
     @Test
     void supportsTypedStringOperatorsWithoutCoercion() {
         Exchange exchange = exchange(Map.of("X-Event", "order.created.priority"));
@@ -84,6 +83,16 @@ class HeaderEqualsPredicateTest {
                 "X-Count", "7").matches(exchange(Map.of())));
         assertFalse(new HeaderEqualsPredicate(ConditionExpressionKind.HEADER_NOT_EQUALS,
                 "X-Count", "7").matches(exchange(Map.of("X-Count", 8))));
+    }
+
+    @Test
+    void headerExistsFailsClosedWhenHeaderNameHasAmbiguousCaseVariants() {
+        Map<String, Object> headers = new LinkedHashMap<>();
+        headers.put("X-Optional", null);
+        headers.put("x-optional", "present");
+
+        assertFalse(new HeaderEqualsPredicate(ConditionExpressionKind.HEADER_EXISTS,
+                "X-OPTIONAL", "").matches(exchange(headers)));
     }
 
     private static Exchange exchange(Map<String, Object> headers) {
