@@ -124,6 +124,7 @@ public final class CanonicalIntegrationJson {
             json.append(',');
             field(json, "databaseConfiguration");
             appendDatabaseConfiguration(json, endpoint.databaseConfiguration());
+            json.append(',');
             field(json, "jmsConfiguration");
             appendJmsConfiguration(json, endpoint.jmsConfiguration()).append(',');
             field(json, "amqpConfiguration");
@@ -182,6 +183,8 @@ public final class CanonicalIntegrationJson {
         field(json, "maxRows").append(c.maxRows()).append(',');
         field(json, "queryTimeoutSeconds").append(c.queryTimeoutSeconds());
         json.append('}');
+    }
+
     private static StringBuilder appendJmsConfiguration(StringBuilder json, JmsEndpointConfiguration configuration) {
         if (configuration == null) return json.append("null");
         json.append('{');
