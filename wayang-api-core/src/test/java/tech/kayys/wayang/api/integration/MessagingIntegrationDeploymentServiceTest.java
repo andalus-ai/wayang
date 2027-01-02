@@ -108,7 +108,7 @@ class MessagingIntegrationDeploymentServiceTest {
     private static final class CompletedRuntime implements IntegrationRuntime {
         private int deployCalls;
         @Override public RuntimeDescriptor descriptor() {
-            return new RuntimeDescriptor("messaging-test", "test", "1");
+            return new RuntimeDescriptor("messaging-test", "test", "1", Set.of());
         }
         @Override public CompletionStage<DeploymentReceipt> deploy(IntegrationArtifact artifact) {
             deployCalls++;
