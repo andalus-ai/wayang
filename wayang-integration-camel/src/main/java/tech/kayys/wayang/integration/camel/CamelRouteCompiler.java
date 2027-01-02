@@ -67,7 +67,8 @@ final class CamelRouteCompiler {
             public boolean supportsPattern(String patternId) {
                 return SEND_PATTERN.equals(patternId) || CBR_PATTERN.equals(patternId)
                         || MULTICAST_PATTERN.equals(patternId) || RECIPIENT_LIST_PATTERN.equals(patternId)
-                        || TRANSFORM_PATTERN.equals(patternId) || FILTER_PATTERN.equals(patternId)
+                        || TRANSFORM_PATTERN.equals(patternId) || JSON_TRANSFORM_PATTERN.equals(patternId)
+                        || FILTER_PATTERN.equals(patternId)
                         || ROUTING_SLIP_PATTERN.equals(patternId) || DYNAMIC_ROUTER_PATTERN.equals(patternId);
             }
         };
@@ -294,7 +295,7 @@ final class CamelRouteCompiler {
 
         validateErrorPolicy(route.errorPolicy());
         String routeId = compiledRouteId(tenantId, integrationId, deploymentId, route);
-        String sourceUri = endpointUri(tenantId, integrationId, deploymentId, source.endpointId());
+        String sourceUri = sourceUri(tenantId, integrationId, deploymentId, source);
         return new CompiledRoute(routeId, sourceUri, targetUris, null, null, null,
                 route.errorPolicy().retryPolicy(), null, fileSourceConfiguration(source),
                 fileTargets, actions);
