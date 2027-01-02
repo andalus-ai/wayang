@@ -69,6 +69,17 @@ class IntegrationConnectorRegistryTest {
     }
 
     @Test
+    void rejectsExpiredInvocationDeadlineBeforeCallingProvider() {
+        var connector = registry(provider()).create(new ConnectorConfiguration(
+                "acme.echo", "tenant-a", Map.of(), Map.of()));
+        var invocation = new ConnectorInvocation("inv-expired", "tenant-a", "echo", "corr-expired",
+                null, Instant.now().minusSeconds(1), Map.of(), new byte[0]);
+        CompletionException failure = assertThrows(CompletionException.class,
+                () -> connector.invoke(invocation).toCompletableFuture().join());
+        assertTrue(failure.getCause() instanceof java.util.concurrent.TimeoutException);
+    }
+
+    @Test
     void connectorPayloadsAreDefensivelyCopied() {
         byte[] payload = {4, 5, 6};
         var invocation = new ConnectorInvocation("inv-1", "tenant-a", "echo", "corr-1",
