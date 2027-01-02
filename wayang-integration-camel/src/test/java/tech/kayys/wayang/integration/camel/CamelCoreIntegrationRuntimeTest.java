@@ -1386,6 +1386,21 @@ class CamelCoreIntegrationRuntimeTest {
     }
 
 
+
+    @Test
+    void aggregatorRejectsRouteLevelRetriesWithoutAcknowledgementSemantics() {
+        IntegrationDefinition valid = aggregatorDefinition(
+                "aggregate-retry", "GROUPED_BODIES", 2, 5_000, 2, 4);
+        RouteDefinition route = valid.routes().getFirst();
+        ErrorPolicy retryPolicy = new ErrorPolicy(new RetryPolicy(2, 0, 0, 1.0d, false), null, true);
+        IntegrationDefinition invalid = new IntegrationDefinition(valid.schemaVersion(), valid.integrationId(),
+                valid.version(), valid.endpoints(),
+                List.of(new RouteDefinition(route.routeId(), route.sourceEndpointId(), route.startNodeId(),
+                        route.nodes(), route.edges(), retryPolicy)));
+        assertThrows(IllegalArgumentException.class,
+                () -> new CamelRouteCompiler().compile(invalid, "tenant-a", "deployment-a"));
+    }
+
     @Test
     void aggregatorUndeployClearsIncompleteCorrelationGroups() throws Exception {
         try (CamelCoreIntegrationRuntime runtime =
