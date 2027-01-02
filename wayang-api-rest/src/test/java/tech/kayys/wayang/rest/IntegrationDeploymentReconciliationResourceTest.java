@@ -10,8 +10,16 @@ import jakarta.ws.rs.core.Response;
 import tech.kayys.wayang.api.ApiException;
 import tech.kayys.wayang.api.Permission;
 import tech.kayys.wayang.api.Principal;
-import tech.kayys.wayang.api.integration.*;
-import tech.kayys.wayang.integration.spi.runtime.*;
+import tech.kayys.wayang.api.integration.IntegrationDeploymentReconciliationService;
+import tech.kayys.wayang.api.integration.IntegrationDeploymentRecord;
+import tech.kayys.wayang.api.integration.IntegrationDeploymentState;
+import tech.kayys.wayang.api.integration.IntegrationDeploymentStore;
+import tech.kayys.wayang.integration.spi.runtime.DeploymentInspection;
+import tech.kayys.wayang.integration.spi.runtime.DeploymentReceipt;
+import tech.kayys.wayang.integration.spi.runtime.DeploymentStatus;
+import tech.kayys.wayang.integration.spi.runtime.IntegrationArtifact;
+import tech.kayys.wayang.integration.spi.runtime.IntegrationRuntime;
+import tech.kayys.wayang.integration.spi.runtime.RuntimeDescriptor;
 import tech.kayys.wayang.rest.integration.IntegrationRuntimeRegistry;
 
 class IntegrationDeploymentReconciliationResourceTest {
@@ -22,14 +30,16 @@ class IntegrationDeploymentReconciliationResourceTest {
     void exactRuntimeObservationReconcilesUnknownRecord() {
         IntegrationDeploymentStore.InMemory store = unknownDeployment();
         RecordingRuntime runtime = new RecordingRuntime("instance-1", DeploymentInspection.present(DeploymentStatus.ACTIVE));
+        var runtimeLookups = new java.util.concurrent.atomic.AtomicInteger();
         IntegrationResource resource = resource(new Principal("tenant-a", "operator", Set.of(),
-                Set.of(Permission.INTEGRATION_RECONCILE)), store, runtime);
+                Set.of(Permission.INTEGRATION_RECONCILE)), store, runtime, runtimeLookups);
         Response response = resource.reconcileDeployment("deployment-a");
         assertEquals(Response.Status.OK.getStatusCode(), response.getStatus());
         IntegrationDeploymentReconciliationView view = (IntegrationDeploymentReconciliationView) response.getEntity();
         assertEquals(IntegrationDeploymentState.ACTIVE, view.state());
         assertEquals(IntegrationDeploymentReconciliationService.Outcome.RECONCILED_ACTIVE, view.outcome());
         assertTrue(view.reconciled());
+        assertEquals(1, runtimeLookups.get());
         assertEquals(1, runtime.inspectCalls);
         assertEquals(IntegrationDeploymentState.ACTIVE, store.findByDeploymentId("tenant-a", "deployment-a").orElseThrow().state());
     }
@@ -37,20 +47,24 @@ class IntegrationDeploymentReconciliationResourceTest {
     @Test
     void callerWithoutReconcilePermissionIsRejectedBeforeRuntimeResolution() {
         RecordingRuntime runtime = new RecordingRuntime("instance-1", DeploymentInspection.present(DeploymentStatus.ACTIVE));
+        var runtimeLookups = new java.util.concurrent.atomic.AtomicInteger();
         IntegrationResource resource = resource(new Principal("tenant-a", "viewer", Set.of()),
-                unknownDeployment(), runtime);
+                unknownDeployment(), runtime, runtimeLookups);
         ApiException failure = assertThrows(ApiException.class, () -> resource.reconcileDeployment("deployment-a"));
         assertEquals(ApiException.Code.FORBIDDEN, failure.code());
+        assertEquals(0, runtimeLookups.get());
         assertEquals(0, runtime.inspectCalls);
     }
 
     @Test
     void foreignTenantDeploymentIsNotFoundAndDoesNotResolveRuntime() {
         RecordingRuntime runtime = new RecordingRuntime("instance-1", DeploymentInspection.present(DeploymentStatus.ACTIVE));
+        var runtimeLookups = new java.util.concurrent.atomic.AtomicInteger();
         IntegrationResource resource = resource(new Principal("tenant-b", "operator", Set.of(),
-                Set.of(Permission.INTEGRATION_RECONCILE)), unknownDeployment(), runtime);
+                Set.of(Permission.INTEGRATION_RECONCILE)), unknownDeployment(), runtime, runtimeLookups);
         Response response = resource.reconcileDeployment("deployment-a");
         assertEquals(Response.Status.NOT_FOUND.getStatusCode(), response.getStatus());
+        assertEquals(0, runtimeLookups.get());
         assertEquals(0, runtime.inspectCalls);
     }
 
@@ -58,10 +72,12 @@ class IntegrationDeploymentReconciliationResourceTest {
     void mismatchedRuntimeInstanceDoesNotChangeUnknownRecord() {
         IntegrationDeploymentStore.InMemory store = unknownDeployment();
         RecordingRuntime runtime = new RecordingRuntime("different-instance", DeploymentInspection.present(DeploymentStatus.ACTIVE));
+        var runtimeLookups = new java.util.concurrent.atomic.AtomicInteger();
         IntegrationResource resource = resource(new Principal("tenant-a", "operator", Set.of(),
-                Set.of(Permission.INTEGRATION_RECONCILE)), store, runtime);
+                Set.of(Permission.INTEGRATION_RECONCILE)), store, runtime, runtimeLookups);
         Response response = resource.reconcileDeployment("deployment-a");
         assertEquals(Response.Status.CONFLICT.getStatusCode(), response.getStatus());
+        assertEquals(1, runtimeLookups.get());
         assertEquals(0, runtime.inspectCalls);
         assertEquals(IntegrationDeploymentState.UNKNOWN, store.findByDeploymentId("tenant-a", "deployment-a").orElseThrow().state());
     }
@@ -80,11 +96,16 @@ class IntegrationDeploymentReconciliationResourceTest {
     }
 
     private static IntegrationResource resource(Principal principal, IntegrationDeploymentStore store, RecordingRuntime runtime) {
+        return resource(principal, store, runtime, new java.util.concurrent.atomic.AtomicInteger());
+    }
+
+    private static IntegrationResource resource(Principal principal, IntegrationDeploymentStore store, RecordingRuntime runtime,
+            java.util.concurrent.atomic.AtomicInteger runtimeLookups) {
         IntegrationResource resource = new IntegrationResource();
         resource.principals = new Principals() { @Override public Principal current() { return principal; } };
         resource.deploymentStore = store;
         resource.runtimes = new IntegrationRuntimeRegistry() {
-            @Override public IntegrationRuntime runtime() { return runtime; }
+            @Override public IntegrationRuntime runtime() { runtimeLookups.incrementAndGet(); return runtime; }
         };
         resource.runtimeProviderId = "test-provider";
         return resource;
