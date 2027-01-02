@@ -265,6 +265,14 @@ final class CamelRouteCompiler {
                     }
                     String uri = endpointUri(tenantId, integrationId, deploymentId, target.endpointId());
                     targetUris.add(uri);
+                    if ("file".equals(target.componentId())) {
+                        if (target.fileConfiguration() == null
+                                || target.fileConfiguration().operation() != FileEndpointConfiguration.Operation.WRITE) {
+                            throw new IllegalArgumentException("File producer requires a WRITE file configuration");
+                        }
+                        fileTargets.add(new CompiledFileTarget(uri, fileTargetRouteId(
+                                tenantId, integrationId, deploymentId, target.endpointId()), target.fileConfiguration()));
+                    }
                     actions.add(CompiledAction.send(uri));
                 }
                 case TRANSFORM_PATTERN -> {
