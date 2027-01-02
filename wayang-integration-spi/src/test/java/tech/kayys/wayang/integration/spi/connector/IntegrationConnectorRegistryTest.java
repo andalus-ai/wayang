@@ -29,6 +29,8 @@ class IntegrationConnectorRegistryTest {
     void createsEngineNeutralConnectorAndEnforcesTenantScope() {
         var provider = provider();
         var registry = registry(provider);
+        assertEquals("acme.echo.provider", registry.providerId("acme.echo"));
+        assertTrue(registry.contains("acme.echo"));
         var connector = registry.create(new ConnectorConfiguration(
                 "acme.echo", "tenant-a", Map.of("mode", "test"), Map.of("token", "secret-ref")));
         var invocation = new ConnectorInvocation("inv-1", "tenant-a", "echo", "corr-1",
