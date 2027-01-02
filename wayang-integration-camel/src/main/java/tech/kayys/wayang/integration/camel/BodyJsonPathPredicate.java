@@ -43,6 +43,9 @@ final class BodyJsonPathPredicate implements Predicate {
 
     BodyJsonPathPredicate(ConditionExpressionKind kind, String jsonPath, String expectedValue) {
         this.kind = Objects.requireNonNull(kind, "kind");
+        if (expectedValue != null && expectedValue.length() > 4096) {
+            throw new IllegalArgumentException("JSON body predicate expectedValue exceeds 4096 characters");
+        }
         if (!kind.isBodyJsonPredicate()) throw new IllegalArgumentException("A JSON body predicate kind is required");
         this.segments = parsePath(jsonPath);
         if (kind == ConditionExpressionKind.BODY_JSON_PATH_EXISTS) {
