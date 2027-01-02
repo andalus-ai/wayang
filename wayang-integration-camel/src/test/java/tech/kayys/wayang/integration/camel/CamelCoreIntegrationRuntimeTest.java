@@ -1275,6 +1275,48 @@ class CamelCoreIntegrationRuntimeTest {
         }
     }
 
+
+    @Test
+    void aggregatorDoesNotLoseConcurrentUpdatesForTheSameCorrelationKey() throws Exception {
+        try (CamelCoreIntegrationRuntime runtime =
+                     new CamelCoreIntegrationRuntime(RuntimeConfiguration.empty())) {
+            var receipt = runtime.deploy(artifact(aggregatorDefinition(
+                    "aggregate-concurrent", "GROUPED_BODIES", 20, 5_000, 2, 25))).toCompletableFuture().join();
+            String source = CamelRouteCompiler.endpointUri("tenant-a", "aggregate-concurrent",
+                    receipt.deploymentId(), "in");
+            String target = CamelRouteCompiler.endpointUri("tenant-a", "aggregate-concurrent",
+                    receipt.deploymentId(), "out");
+            runtime.camelContext().addRoutes(new RouteBuilder() {
+                @Override public void configure() {
+                    from(target).routeId("aggregate-concurrent-target-" + receipt.deploymentId())
+                            .to("mock:aggregate-concurrent");
+                }
+            });
+            MockEndpoint output = runtime.camelContext().getEndpoint("mock:aggregate-concurrent", MockEndpoint.class);
+            output.expectedMessageCount(1);
+            ProducerTemplate producer = runtime.camelContext().createProducerTemplate();
+            ExecutorService executor = Executors.newFixedThreadPool(8);
+            try {
+                List<Future<?>> sends = new ArrayList<>();
+                for (int i = 0; i < 20; i++) {
+                    int index = i;
+                    sends.add(executor.submit(() -> producer.sendBodyAndHeaders(
+                            source, "item-" + index, Map.of("X-Batch-ID", "shared-batch"))));
+                }
+                for (Future<?> send : sends) send.get(15, TimeUnit.SECONDS);
+                output.assertIsSatisfied();
+                Object body = output.getExchanges().getFirst().getMessage().getBody();
+                assertTrue(body instanceof List<?>);
+                List<?> values = (List<?>) body;
+                assertEquals(20, values.size());
+                for (int i = 0; i < 20; i++) assertTrue(values.contains("item-" + i));
+            } finally {
+                executor.shutdownNow();
+                producer.stop();
+            }
+        }
+    }
+
     @Test
     void aggregatorTimeoutEmitsPartialGroupWithCompletionMetadata() throws Exception {
         try (CamelCoreIntegrationRuntime runtime =
