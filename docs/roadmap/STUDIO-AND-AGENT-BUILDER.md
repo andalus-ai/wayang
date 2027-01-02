@@ -301,3 +301,20 @@ Status: probe harness added; first CI attempt was blocked by a missing reactor a
 - [ ] Verify Studio `flutter analyze` and `flutter test` on the merged implementation; follow-up analyzer corrections are tracked in PRs #1838 and #1842. Do not treat source extraction or merge status as passing verification.
 
 **Preservation boundary:** existing ProviderContainer overrides, error forwarding semantics, host contract providers and adapter constructors are retained. This is a responsibility extraction into new files; no existing modules or files are deleted or renamed. The host still has one explicit override composition root; no generic DI framework or parallel plugin registry is introduced.
+
+
+## Studio first-run provisioning and host inspection — 2027-01-02
+
+**Status: read-only desktop environment inspection implemented in a follow-up branch; executable provisioning remains unimplemented.**
+
+- [x] Add a read-only desktop host inspector with an injectable command runner, host OS/architecture reporting, Docker Engine + Compose detection, available-disk probe where supported, and managed component inventory parsing.
+- [x] Keep existing-environment connection available independently of local runtime support.
+- [x] Reject Docker Compose profile validation unless both Docker Engine and the Compose plugin are detected.
+- [x] Add tests for inspection behavior, Docker prerequisite detection, malformed inventory handling and explicit refusal to provision before a secure installer exists.
+- [ ] Run Flutter analysis and focused tests in CI; do not infer success from test source being committed.
+- [ ] Add signed/pinned component release manifests, bounded download and SHA-256 verification before executable staging.
+- [ ] Add process ownership records, lifecycle supervision, health/readiness checks, crash recovery and graceful shutdown.
+- [ ] Integrate Iket using its documented runtime/configuration contract. The inspected `bhangun/iket` v0.1.2 release lists amd64 assets only; native Apple Silicon/ARM64 support is a release prerequisite, not a reason to run an incompatible binary.
+- [ ] Connect the onboarding wizard to the inspector and reviewed provisioning plan; preserve the existing Studio shell for configured installations.
+
+**Safety boundary:** this increment does not start, stop, download or install any service. It performs bounded, read-only host probes only. No process supervision or automatic backend provisioning is claimed.
