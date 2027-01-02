@@ -12,7 +12,8 @@ public record EndpointDefinition(
         Map<String, SecretReference> secretReferences,
         HttpEndpointConfiguration httpConfiguration,
         KafkaEndpointConfiguration kafkaConfiguration,
-        FileEndpointConfiguration fileConfiguration,\n        DatabaseEndpointConfiguration databaseConfiguration) {
+        FileEndpointConfiguration fileConfiguration,
+        DatabaseEndpointConfiguration databaseConfiguration) {
 
     /** Backwards-compatible constructor for schema-v1 endpoint definitions. */
     public EndpointDefinition(String endpointId, String componentId, EndpointRole role,
