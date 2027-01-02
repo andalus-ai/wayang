@@ -54,6 +54,68 @@ class CamelRouteCompilerTest {
     }
 
     @Test
+    void compilesCustomEipPatternsThroughTrustedPatternCompiler() {
+        CamelEipPatternCompiler provider = new CamelEipPatternCompiler() {
+            @Override public String compilerId() { return "test.custom.enrichment"; }
+            @Override public String version() { return "1.2.0"; }
+            @Override public Set<String> patternIds() { return Set.of("wayang.custom-enrich"); }
+            @Override public CompiledRoute compile(CamelEipPatternCompilationContext context) {
+                assertEquals("tenant", context.tenantId());
+                assertEquals("custom-enrichment", context.integrationId());
+                assertEquals("direct", context.endpoints().get("source").componentId());
+                return new CompiledRoute(context.routeId(), context.sourceUri(), List.of(),
+                        null, null, null, context.route().errorPolicy().retryPolicy(),
+                        null, null, List.of(), List.of());
+            }
+        };
+        var patterns = new CamelEipPatternCompilerRegistry(List.of(provider));
+        var definition = new IntegrationDefinition(6, "custom-enrichment", "1",
+                List.of(new EndpointDefinition("source", "direct", EndpointRole.CONSUMER, Map.of(), Map.of())),
+                List.of(new RouteDefinition("custom-route", "source", "enrich",
+                        List.of(new RouteNode("enrich", "wayang.custom-enrich", Map.of("mode", "safe"), null)),
+                        List.of(), defaultPolicy())));
+
+        var compiled = new CamelRouteCompiler(CamelExtensionRegistry.builtIns(), patterns)
+                .compile(definition, "tenant", "deployment").getFirst();
+
+        assertEquals(CamelRouteCompiler.endpointUri("tenant", "custom-enrichment", "deployment", "source"),
+                compiled.sourceUri());
+        assertEquals("wayang-", compiled.routeId().substring(0, 7));
+        assertEquals(Map.of("wayang.custom-enrich", "1.2.0"), patterns.versionsByPatternId());
+    }
+
+    @Test
+    void patternCompilerRegistryRejectsDuplicateAndBuiltInPatternOwnership() {
+        CamelEipPatternCompiler first = patternCompiler("first.custom.compiler", "wayang.custom-step");
+        CamelEipPatternCompiler second = patternCompiler("second.custom.compiler", "wayang.custom-step");
+        assertThrows(IllegalArgumentException.class,
+                () -> new CamelEipPatternCompilerRegistry(List.of(first, second)));
+        assertThrows(IllegalArgumentException.class,
+                () -> new CamelEipPatternCompilerRegistry(List.of(
+                        patternCompiler("override.send.compiler", "wayang.send"))));
+    }
+
+    private static CamelEipPatternCompiler patternCompiler(String compilerId, String patternId) {
+        return new CamelEipPatternCompiler() {
+            @Override public String compilerId() { return compilerId; }
+            @Override public String version() { return "1.0.0"; }
+            @Override public Set<String> patternIds() { return Set.of(patternId); }
+            @Override public CompiledRoute compile(CamelEipPatternCompilationContext context) {
+                return new CompiledRoute(context.routeId(), context.sourceUri(), List.of(),
+                        null, null, null, context.route().errorPolicy().retryPolicy(),
+                        null, null, List.of(), List.of());
+            }
+        };
+    }
+
+    @Test
+    void headerPredicateRejectsJsonBodyConditionKinds() {
+        assertThrows(IllegalArgumentException.class,
+                () -> new HeaderEqualsPredicate(
+                        ConditionExpressionKind.BODY_JSON_PATH_EQUALS, "X-Header", "value"));
+    }
+
+    @Test
     void compilesAConnectedLinearSendPath() {
         ErrorPolicy policy = defaultPolicy();
         IntegrationDefinition definition = new IntegrationDefinition(1, "billing", "1",
