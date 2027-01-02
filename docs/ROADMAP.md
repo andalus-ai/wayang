@@ -1758,3 +1758,16 @@ Status: probe harness added; first CI attempt was blocked by a missing reactor a
 - This increment does not yet invoke the coordinator from `IntegrationDeploymentService` or a REST deployment flow, does not supply a concrete Kafka policy provider, and does not construct Camel routes or broker clients. Kafka remains disabled and must not be advertised.
 
 **Next gate:** wire this coordinator into the authenticated integration deployment path without changing non-Kafka deployments, define trusted administrator-owned policy-provider configuration, and verify authorization-before-side-effects through the API deployment tests and full Maven CI.
+
+
+### WPF-004H6 — Native build toolchain qualification
+
+**Status: compiler package gate and immutable action references authored; execution pending.**
+
+- [x] Consumer-verify all four native library files and the SPDX SBOM against repository, signer workflow and `refs/heads/main` (trusted-main run 53051638768).
+- [x] Pin checkout, upload-artifact and download-artifact actions to immutable commit SHAs.
+- [x] Record architecture-specific GCC package revisions observed in qualified builds.
+- [ ] Execute the exact GCC package/version gate on both native architectures and confirm the two-build comparisons still pass.
+- [ ] Establish immutable runner/toolchain inputs (for example, digest-pinned builder images or controlled ephemeral builders); GitHub-hosted runner image labels remain mutable.
+- [ ] Inventory and verify build/runtime dependencies beyond the delivered shared-object file list; the current SPDX SBOM is not a complete source/build dependency graph.
+- Provider execution remains disabled until runtime FFM, syscall, adversarial path/mount, resource-enforcement and lifecycle gates pass independently.
