@@ -20,17 +20,25 @@ public record SplitOptions(
 
     public SplitOptions {
         Objects.requireNonNull(expressionKind, "expressionKind");
-        if (expressionKind == ExpressionKind.HEADER) {
-            requireText(expressionValue, "expressionValue");
-        } else if (expressionKind == ExpressionKind.TOKENIZE) {
-            if (delimiter == null || delimiter.isEmpty()) {
-                throw new IllegalArgumentException("TOKENIZE requires a non-empty delimiter");
+        switch (expressionKind) {
+            case BODY -> {
+                if (expressionValue != null || delimiter != null) {
+                    throw new IllegalArgumentException("BODY does not accept expressionValue or delimiter");
+                }
             }
-            if (delimiter.length() > 32) {
-                throw new IllegalArgumentException("delimiter must not exceed 32 characters");
+            case HEADER -> {
+                requireText(expressionValue, "expressionValue");
+                if (delimiter != null) throw new IllegalArgumentException("HEADER does not accept delimiter");
             }
-        } else if (expressionValue != null || delimiter != null) {
-            throw new IllegalArgumentException("BODY does not accept expressionValue or delimiter");
+            case TOKENIZE -> {
+                if (expressionValue != null) throw new IllegalArgumentException("TOKENIZE does not accept expressionValue");
+                if (delimiter == null || delimiter.isEmpty()) {
+                    throw new IllegalArgumentException("TOKENIZE requires a non-empty delimiter");
+                }
+                if (delimiter.length() > 32) {
+                    throw new IllegalArgumentException("delimiter must not exceed 32 characters");
+                }
+            }
         }
         if (maxParts < 1 || maxParts > 100_000) {
             throw new IllegalArgumentException("maxParts must be between 1 and 100000");
