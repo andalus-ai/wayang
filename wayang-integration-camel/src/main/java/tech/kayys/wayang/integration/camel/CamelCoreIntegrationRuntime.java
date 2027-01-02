@@ -167,17 +167,7 @@ public final class CamelCoreIntegrationRuntime implements IntegrationRuntime {
                                                     throw new IllegalArgumentException(
                                                             "wayang.transform requires a non-null String message body");
                                                 }
-                                                String transformed = switch (action.operation()) {
-                                                    case "uppercase" -> text.toUpperCase(java.util.Locale.ROOT);
-                                                    case "lowercase" -> text.toLowerCase(java.util.Locale.ROOT);
-                                                    case "trim" -> text.trim();
-                                                    case "prefix" -> action.value() + text;
-                                                    case "suffix" -> text + action.value();
-                                                    case "replace" -> text.replace(action.search(), action.replacement());
-                                                    default -> throw new IllegalStateException(
-                                                            "Compiler emitted an unknown transform operation");
-                                                };
-                                                exchange.getMessage().setBody(transformed);
+                                                exchange.getMessage().setBody(transformBody(text, action));
                                             });
                                             default -> throw new IllegalStateException(
                                                     "Compiler emitted an unknown action kind");
@@ -217,6 +207,45 @@ public final class CamelCoreIntegrationRuntime implements IntegrationRuntime {
             activeDeployments.put(identity, entry);
             return receipt;
         }
+    }
+
+    private static final int MAX_TRANSFORMED_BODY_LENGTH = 1_048_576;
+
+    private static String transformBody(String body, CamelRouteCompiler.CompiledAction action) {
+        if (body.length() > MAX_TRANSFORMED_BODY_LENGTH) {
+            throw new IllegalArgumentException("wayang.transform input exceeds the 1 MiB body limit");
+        }
+        String operation = action.operation();
+        if ("prefix".equals(operation) || "suffix".equals(operation)) {
+            long resultLength = (long) body.length() + action.value().length();
+            if (resultLength > MAX_TRANSFORMED_BODY_LENGTH) {
+                throw new IllegalArgumentException("wayang.transform output exceeds the 1 MiB body limit");
+            }
+        } else if ("replace".equals(operation)) {
+            int occurrences = 0;
+            for (int index = 0; (index = body.indexOf(action.search(), index)) >= 0;
+                 index += action.search().length()) {
+                occurrences++;
+            }
+            long resultLength = (long) body.length()
+                    + (long) occurrences * (action.replacement().length() - action.search().length());
+            if (resultLength > MAX_TRANSFORMED_BODY_LENGTH) {
+                throw new IllegalArgumentException("wayang.transform output exceeds the 1 MiB body limit");
+            }
+        }
+        String transformed = switch (operation) {
+            case "uppercase" -> body.toUpperCase(java.util.Locale.ROOT);
+            case "lowercase" -> body.toLowerCase(java.util.Locale.ROOT);
+            case "trim" -> body.trim();
+            case "prefix" -> action.value() + body;
+            case "suffix" -> body + action.value();
+            case "replace" -> body.replace(action.search(), action.replacement());
+            default -> throw new IllegalStateException("Compiler emitted an unknown transform operation");
+        };
+        if (transformed.length() > MAX_TRANSFORMED_BODY_LENGTH) {
+            throw new IllegalArgumentException("wayang.transform output exceeds the 1 MiB body limit");
+        }
+        return transformed;
     }
 
     private static boolean shouldRetry(Exchange exchange, int maxAttempts) {
