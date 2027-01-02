@@ -577,6 +577,50 @@ class CamelCoreIntegrationRuntimeTest {
     }
 
     @Test
+    void retriesTransientFailureWrappedByDownstreamException() throws Exception {
+        try (CamelCoreIntegrationRuntime runtime =
+                     new CamelCoreIntegrationRuntime(RuntimeConfiguration.empty())) {
+            ErrorPolicy policy = new ErrorPolicy(new RetryPolicy(3, 0, 0, 1.0d, false), null, true);
+            IntegrationDefinition definition = retryDefinition("wrapped-transient-retry", policy);
+            var receipt = runtime.deploy(artifact(definition)).toCompletableFuture().join();
+            String sourceUri = CamelRouteCompiler.endpointUri("tenant-a", "wrapped-transient-retry",
+                    receipt.deploymentId(), "in");
+            String targetUri = CamelRouteCompiler.endpointUri("tenant-a", "wrapped-transient-retry",
+                    receipt.deploymentId(), "out");
+            AtomicInteger attempts = new AtomicInteger();
+
+            runtime.camelContext().addRoutes(new RouteBuilder() {
+                @Override
+                public void configure() {
+                    from(targetUri).routeId("wrapped-transient-target-" + receipt.deploymentId())
+                            .errorHandler(noErrorHandler())
+                            .process(exchange -> {
+                                if (attempts.incrementAndGet() < 3) {
+                                    throw new IllegalStateException("downstream wrapper",
+                                            IntegrationFailureException.transientFailure(
+                                                    "temporary downstream failure", null));
+                                }
+                            })
+                            .to("mock:wrapped-transient-success");
+                }
+            });
+
+            MockEndpoint success = runtime.camelContext()
+                    .getEndpoint("mock:wrapped-transient-success", MockEndpoint.class);
+            success.expectedBodiesReceived("retry-wrapped");
+            ProducerTemplate producer = runtime.camelContext().createProducerTemplate();
+            try {
+                producer.sendBody(sourceUri, "retry-wrapped");
+                success.assertIsSatisfied();
+                assertEquals(3, attempts.get(),
+                        "transient classification must be found through the exception cause chain");
+            } finally {
+                producer.stop();
+            }
+        }
+    }
+
+    @Test
     void permanentAndUnclassifiedFailuresAreNeverRetried() throws Exception {
         assertFailureIsNotRetried(IntegrationFailureException.permanentFailure(
                 "permanent validation failure", null), "permanent-retry");
