@@ -129,4 +129,40 @@ class BodyJsonPathPredicateTest {
                 ConditionExpressionKind.BODY_JSON_PATH_NUMBER_GREATER_THAN, "$.amount", "\"10\""));
     }
 
+
+    @Test
+    void matchesJsonStringValuesWithoutCoercionOrCaseFolding() {
+        Exchange exchange = exchange("{\"reference\":\"ORD-2027-ÄBC\","
+                + "\"number\":2027,\"empty\":\"\",\"nested\":{\"name\":\"Wayang Studio\"}}");
+
+        assertTrue(predicate(ConditionExpressionKind.BODY_JSON_PATH_STRING_CONTAINS,
+                "$.reference", "\"2027\"").matches(exchange));
+        assertTrue(predicate(ConditionExpressionKind.BODY_JSON_PATH_STRING_STARTS_WITH,
+                "$.reference", "\"ORD-\"").matches(exchange));
+        assertTrue(predicate(ConditionExpressionKind.BODY_JSON_PATH_STRING_ENDS_WITH,
+                "$.reference", "\"ÄBC\"").matches(exchange));
+        assertTrue(predicate(ConditionExpressionKind.BODY_JSON_PATH_STRING_CONTAINS,
+                "$.nested.name", "\"Studio\"").matches(exchange));
+        assertFalse(predicate(ConditionExpressionKind.BODY_JSON_PATH_STRING_CONTAINS,
+                "$.reference", "\"ord\"").matches(exchange));
+        assertFalse(predicate(ConditionExpressionKind.BODY_JSON_PATH_STRING_STARTS_WITH,
+                "$.reference", "\"ord-\"").matches(exchange));
+        assertFalse(predicate(ConditionExpressionKind.BODY_JSON_PATH_STRING_ENDS_WITH,
+                "$.reference", "\"abc\"").matches(exchange));
+        assertFalse(predicate(ConditionExpressionKind.BODY_JSON_PATH_STRING_CONTAINS,
+                "$.number", "\"2027\"").matches(exchange));
+        assertFalse(predicate(ConditionExpressionKind.BODY_JSON_PATH_STRING_CONTAINS,
+                "$.missing", "\"x\"").matches(exchange));
+    }
+
+    @Test
+    void rejectsEmptyOrNonStringExpectedOperands() {
+        assertThrows(IllegalArgumentException.class, () -> predicate(
+                ConditionExpressionKind.BODY_JSON_PATH_STRING_CONTAINS, "$.reference", "\"\""));
+        assertThrows(IllegalArgumentException.class, () -> predicate(
+                ConditionExpressionKind.BODY_JSON_PATH_STRING_CONTAINS, "$.reference", "2027"));
+        assertThrows(IllegalArgumentException.class, () -> predicate(
+                ConditionExpressionKind.BODY_JSON_PATH_STRING_CONTAINS, "$.reference", "\"unterminated"));
+    }
+
 }
