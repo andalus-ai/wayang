@@ -7,7 +7,6 @@ import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 
-import tech.kayys.wayang.api.integration.RuntimeInstanceLease;
 
 class JdbcRuntimeInstanceLeaseStoreIT {
     private static final Instant T0 = Instant.parse("2027-01-01T00:00:00Z");
