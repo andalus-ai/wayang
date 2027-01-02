@@ -100,11 +100,11 @@ class LlmAgentSpiToolDispatchTest {
             assertTrue(invocation.deadline().isAfter(Instant.now()));
             return new AgentToolAuthorization("crm-connection-1", "crm", Map.of("scope", "read"));
         });
-        LlmAgentInvoker invoker = new LlmAgentInvoker(Map.of(), null, null,
-                key -> "http://127.0.0.1:1", model(toolResults))
-                .withAgentToolRegistry(registry, factory());
-
-        Map<String, Object> output = invoker.invoke(spec(), Map.of(
+        LlmAgentRuntime runtime = new LlmAgentRuntime(Map.of(), null, null,
+                key -> "WAYANG_LLM_OLLAMA_URL".equals(key) ? "http://127.0.0.1:1" : null,
+                null, registry, factory());
+        AgentSpec agent = spec();
+        Map<String, Object> output = runtime.forRun("tenant-a", Map.of(agent.id(), agent)).invoke(agent, Map.of(
                 "prompt", "Find customer C-42",
                 "tenant", "tenant-a",
                 "wayang.project", "project-a",
@@ -139,7 +139,7 @@ class LlmAgentSpiToolDispatchTest {
         AgentToolRegistry registry = new AgentToolRegistry(List.of(provider), (i, d) ->
                 new AgentToolAuthorization("crm-connection-1", "crm", Map.of()));
         var legacy = new tech.kayys.wayang.runtime.ServiceHandler.Connector() {
-            @Override public Map<String, Object> call(Map<String, Object> config, Map<String, Object> inputs) {
+            @Override public Map<String, Object> call(Map<String, Object> inputs) {
                 legacyCalls.incrementAndGet();
                 return Map.of("legacy", true);
             }
@@ -159,7 +159,7 @@ class LlmAgentSpiToolDispatchTest {
         AtomicInteger legacyCalls = new AtomicInteger();
         AtomicInteger providerCalls = new AtomicInteger();
         var legacy = new tech.kayys.wayang.runtime.ServiceHandler.Connector() {
-            @Override public Map<String, Object> call(Map<String, Object> config, Map<String, Object> inputs) {
+            @Override public Map<String, Object> call(Map<String, Object> inputs) {
                 legacyCalls.incrementAndGet();
                 return Map.of("legacy", true);
             }
