@@ -16,6 +16,7 @@ public record IntegrationExtensionDescriptor(
         List<ExtensionDependency> dependencies) {
     public IntegrationExtensionDescriptor {
         extensionId = Identifier.require(extensionId, "extensionId");
+        String normalizedExtensionId = extensionId;
         version = ExtensionVersion.parse(version).toString();
         if (extensionApiVersion < 1 || minimumWayangApiVersion < 1
                 || maximumWayangApiVersionExclusive <= minimumWayangApiVersion) {
