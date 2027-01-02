@@ -358,7 +358,7 @@ final class CamelRouteCompiler {
         }
         validateErrorPolicy(route.errorPolicy());
         return new CompiledRoute(compiledRouteId(tenantId, integrationId, deploymentId, route),
-                endpointUri(tenantId, integrationId, deploymentId, source.endpointId()), List.of(),
+                resolveEndpointUri(source, EndpointRole.CONSUMER, tenantId, integrationId, deploymentId), List.of(),
                 String.join(",", targetUris), null, null, route.errorPolicy().retryPolicy(),
                 null, null, List.of(), List.of());
     }
@@ -408,7 +408,7 @@ final class CamelRouteCompiler {
         }
         validateErrorPolicy(route.errorPolicy());
         return new CompiledRoute(compiledRouteId(tenantId, integrationId, deploymentId, route),
-                endpointUri(tenantId, integrationId, deploymentId, source.endpointId()), List.of(),
+                resolveEndpointUri(source, EndpointRole.CONSUMER, tenantId, integrationId, deploymentId), List.of(),
                 null, null, null, route.errorPolicy().retryPolicy(),
                 new CompiledDynamicRouter(header, maxHops, allowedUris), null, List.of(), List.of());
     }
