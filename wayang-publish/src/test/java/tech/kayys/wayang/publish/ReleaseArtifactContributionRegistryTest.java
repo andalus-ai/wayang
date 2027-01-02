@@ -1,0 +1,61 @@
+package tech.kayys.wayang.publish;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+import java.util.List;
+import java.util.Map;
+
+import org.junit.jupiter.api.Test;
+
+class ReleaseArtifactContributionRegistryTest {
+    @Test
+    void mergesTrustedContributionsDeterministically() {
+        var snapshot = ReleaseArtifactContributionRegistry.from(List.of(
+                provider("z-extension", Map.of("z.component", List.of("z-runtime")),
+                        Map.of("z-runtime", List.of("wayang-runtime"))),
+                provider("a-extension", Map.of("a.component", List.of("a-runtime")),
+                        Map.of("a-runtime", List.of("wayang-runtime")))));
+
+        assertEquals(List.of("a-runtime"), snapshot.componentArtifacts().get("a.component"));
+        assertEquals(List.of("wayang-runtime"), snapshot.artifactDependencies().get("z-runtime"));
+    }
+
+    @Test
+    void rejectsDuplicateProviderIds() {
+        var first = provider("same", Map.of("one.component", List.of("one-runtime")), Map.of());
+        var second = provider("same", Map.of("two.component", List.of("two-runtime")), Map.of());
+
+        assertThrows(IllegalStateException.class,
+                () -> ReleaseArtifactContributionRegistry.from(List.of(first, second)));
+    }
+
+    @Test
+    void rejectsDuplicateContributionKeys() {
+        var first = provider("first", Map.of("same.component", List.of("one-runtime")), Map.of());
+        var second = provider("second", Map.of("same.component", List.of("two-runtime")), Map.of());
+
+        assertThrows(IllegalStateException.class,
+                () -> ReleaseArtifactContributionRegistry.from(List.of(first, second)));
+    }
+
+    private static ReleaseArtifactContributionProvider provider(String id,
+            Map<String, List<String>> components, Map<String, List<String>> artifacts) {
+        return new ReleaseArtifactContributionProvider() {
+            @Override
+            public String providerId() {
+                return id;
+            }
+
+            @Override
+            public Map<String, List<String>> componentArtifacts() {
+                return components;
+            }
+
+            @Override
+            public Map<String, List<String>> artifactDependencies() {
+                return artifacts;
+            }
+        };
+    }
+}
