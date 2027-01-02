@@ -759,3 +759,17 @@ See [Agent Builder and connector interoperability](../architecture/integration/A
 - The SPI remains independent of Camel, JMS/AMQP clients and Quarkus. No broker connection or endpoint execution is enabled by this contract increment.
 
 **Next gates:** implement the trusted connection-profile resolver and revocation-aware lease lifecycle; integrate authorization into deployment planning before side effects; then add Camel JMS/AMQP runtime adapters, bounded connection pooling, recovery semantics and real-broker integration tests. Run the full Maven reactor and CI before treating this increment as verified.
+
+
+## Integration runtime ownership lease and replica fencing — 2027-01-02
+
+**Status: design gate documented; no lease implementation or multi-replica takeover is enabled.**
+
+- Separate long-lived runtime ownership from generic deployment reconciliation work claims. The existing work-claim token is not a runtime lease.
+- Define lease identity by stable provider/runtime scope and owner by concrete runtime instance; require atomic acquisition/renewal/release and a monotonically increasing fencing token.
+- Require providers to reject stale fencing tokens at the actual side-effect boundary. Lease expiry alone is not proof that an old process stopped.
+- Keep the current process-local Camel Core adapter single-process and non-takeover-capable. Fail closed when lease ownership is uncertain; do not duplicate/restore routes based only on expiry.
+- Keep Integration deployment-record optimistic revisions separate from lease fencing tokens; legacy rows must not be assigned inferred ownership.
+- Next: implement the Integration lease contract and PostgreSQL concurrency tests, then provider capability/conformance tests. Enable takeover only for providers that prove stale-token rejection and exact-instance inspection.
+
+See [ADR: Integration Runtime Ownership Leases and Fencing](../decisions/ADR-INTEGRATION-RUNTIME-OWNERSHIP-LEASES.md).
