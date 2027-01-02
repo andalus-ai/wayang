@@ -10,6 +10,7 @@ import org.apache.camel.builder.RouteBuilder;
 import org.apache.camel.impl.DefaultCamelContext;
 import tech.kayys.wayang.integration.camel.storage.ConfinedFileStore;
 import tech.kayys.wayang.integration.camel.storage.FileStoragePolicyResolver;
+import tech.kayys.wayang.expression.Scope;
 import tech.kayys.wayang.integration.ir.CanonicalIntegrationJson;
 import tech.kayys.wayang.integration.ir.FileEndpointConfiguration;
 import tech.kayys.wayang.integration.ir.IntegrationDefinition;
@@ -327,6 +328,11 @@ public final class CamelCoreIntegrationRuntime implements IntegrationRuntime {
                                             if (!new HeaderEqualsPredicate(action.headerName(), action.expectedValue())
                                                     .matches(exchange)) exchange.setRouteStop(true);
                                         });
+                                        case "expression-filter" -> camelRoute.process(exchange -> {
+                                            if (!action.expression().test(expressionScope(exchange))) exchange.setRouteStop(true);
+                                        });
+                                        case "expression-transform" -> camelRoute.process(exchange ->
+                                                exchange.getMessage().setBody(action.expression().evaluate(expressionScope(exchange))));
                                         case "split" -> {
                                             var options = action.splitOptions();
                                             if (options == null) {
@@ -436,6 +442,13 @@ public final class CamelCoreIntegrationRuntime implements IntegrationRuntime {
             throw new IllegalArgumentException("wayang.json-transform output exceeds the 1 MiB body limit");
         }
         return result;
+    }
+
+    private static Scope expressionScope(Exchange exchange) {
+        Map<String, Object> variables = new LinkedHashMap<>();
+        variables.put("body", exchange.getMessage().getBody());
+        variables.put("headers", new LinkedHashMap<>(exchange.getMessage().getHeaders()));
+        return Scope.of(variables);
     }
 
     private static long parseShutdownTimeout(String configured) {

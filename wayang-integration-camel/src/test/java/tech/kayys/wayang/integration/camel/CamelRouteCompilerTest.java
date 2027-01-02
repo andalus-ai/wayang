@@ -1,6 +1,7 @@
 package tech.kayys.wayang.integration.camel;
 
 import org.junit.jupiter.api.Test;
+import tech.kayys.wayang.expression.Scope;
 import tech.kayys.wayang.integration.ir.ConditionExpression;
 import tech.kayys.wayang.integration.ir.ConditionExpressionKind;
 import tech.kayys.wayang.integration.ir.EndpointDefinition;
@@ -24,6 +25,32 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class CamelRouteCompilerTest {
+
+    @Test
+    void compilesAndEvaluatesWayangFeelFilterAndTransformExpressions() {
+        ErrorPolicy policy = defaultPolicy();
+        IntegrationDefinition definition = new IntegrationDefinition(1, "feel-eip", "1",
+                List.of(new EndpointDefinition("source", "direct", EndpointRole.CONSUMER, Map.of(), Map.of()),
+                        new EndpointDefinition("target", "direct", EndpointRole.PRODUCER, Map.of(), Map.of())),
+                List.of(new RouteDefinition("feel-route", "source", "filter",
+                        List.of(new RouteNode("filter", "wayang.filter", Map.of("expression", "body.amount > 0"), null),
+                                new RouteNode("transform", "wayang.transform", Map.of("expression", "body.amount * body.quantity"), null),
+                                new RouteNode("send", "wayang.send", Map.of(), "target")),
+                        List.of(new RouteEdge("filter", "transform", null), new RouteEdge("transform", "send", null)), policy)));
+        var compiled = new CamelRouteCompiler().compile(definition, "tenant", "deployment").getFirst();
+        var filter = compiled.actions().get(0);
+        var transform = compiled.actions().get(1);
+        assertEquals("expression-filter", filter.kind());
+        assertEquals("expression-transform", transform.kind());
+        Scope accepted = Scope.of(Map.of("body", Map.of("amount", 12, "quantity", 3), "headers", Map.of("traceId", "trace-1")));
+        Scope rejected = Scope.of(Map.of("body", Map.of("amount", -1, "quantity", 3), "headers", Map.of("traceId", "trace-2")));
+        Scope missingAmount = Scope.of(Map.of("body", Map.of("quantity", 3), "headers", Map.of()));
+        assertTrue(filter.expression().test(accepted));
+        assertFalse(filter.expression().test(rejected));
+        assertFalse(filter.expression().test(missingAmount), "missing values must not pass a filter");
+        assertEquals(new java.math.BigDecimal("36"), transform.expression().evaluate(accepted));
+    }
+
     @Test
     void compilesSchemaV6JsonBodyConditionIntoTypedChoiceBranch() {
         ConditionExpression condition = new ConditionExpression(

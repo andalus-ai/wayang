@@ -8,6 +8,7 @@
   <dependencies>
     <dependency><groupId>tech.kayys.wayang</groupId><artifactId>wayang-integration-spi</artifactId><version>${project.version}</version></dependency>
     <dependency><groupId>tech.kayys.wayang</groupId><artifactId>wayang-integration-ir</artifactId><version>${project.version}</version></dependency>
+    <dependency><groupId>tech.kayys.wayang</groupId><artifactId>wayang-expression</artifactId><version>${project.version}</version></dependency>
     <dependency><groupId>tech.kayys.wayang</groupId><artifactId>wayang-api-core</artifactId><version>${project.version}</version><scope>provided</scope></dependency>
     <dependency><groupId>org.apache.camel</groupId><artifactId>camel-core</artifactId><version>${camel.version}</version></dependency>
     <dependency><groupId>com.fasterxml.jackson.core</groupId><artifactId>jackson-databind</artifactId></dependency>
