@@ -327,6 +327,16 @@ public final class CamelCoreIntegrationRuntime implements IntegrationRuntime {
                                             if (!new HeaderEqualsPredicate(action.headerName(), action.expectedValue())
                                                     .matches(exchange)) exchange.setRouteStop(true);
                                         });
+                                        case "split" -> {
+                                            var options = action.splitOptions();
+                                            if (options == null) {
+                                                throw new IllegalStateException("Compiler emitted a split action without SplitOptions");
+                                            }
+                                            var split = camelRoute.split(new BoundedSplitExpression(options));
+                                            if (options.streaming()) split.streaming();
+                                            if (options.parallelProcessing()) split.parallelProcessing();
+                                            split.end();
+                                        }
                                         case "transform" -> camelRoute.process(exchange -> {
                                             Object body = exchange.getMessage().getBody();
                                             if (!(body instanceof String text)) {
