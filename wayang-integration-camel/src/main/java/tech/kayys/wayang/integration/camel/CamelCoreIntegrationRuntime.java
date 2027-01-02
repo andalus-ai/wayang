@@ -65,7 +65,9 @@ public final class CamelCoreIntegrationRuntime implements IntegrationRuntime {
         String camelVersion = CamelContext.class.getPackage().getImplementationVersion();
         this.descriptor = new RuntimeDescriptor(runtimeId, ENGINE_ID,
                 camelVersion == null ? "4.22.3" : camelVersion,
-                Set.of("endpoint:direct", "pattern:wayang.send", "pattern:wayang.content-based-router", "lifecycle:deploy", "lifecycle:undeploy", "lifecycle:inspect"));
+                Set.of("endpoint:direct", "pattern:wayang.send", "pattern:wayang.content-based-router",
+                        "pattern:wayang.routing-slip", "pattern:wayang.dynamic-router",
+                        "lifecycle:deploy", "lifecycle:undeploy", "lifecycle:inspect"));
     }
 
     @Override
@@ -148,7 +150,34 @@ public final class CamelCoreIntegrationRuntime implements IntegrationRuntime {
                                 }
                                 camelRoute.errorHandler(errorHandler);
                             }
-                            if (route.choice() == null) {
+                            if (route.dynamicRouter() != null) {
+                                CamelRouteCompiler.CompiledDynamicRouter dynamic = route.dynamicRouter();
+                                String hopProperty = "wayang.dynamic-router.hops." + route.routeId();
+                                camelRoute.dynamicRouter(new org.apache.camel.Expression() {
+                                    @Override
+                                    public <T> T evaluate(Exchange exchange, Class<T> type) {
+                                        String endpointId = exchange.getMessage()
+                                                .getHeader(dynamic.destinationHeader(), String.class);
+                                        if (endpointId == null || endpointId.isBlank()) {
+                                            return null;
+                                        }
+                                        String uri = dynamic.allowedUris().get(endpointId);
+                                        if (uri == null) {
+                                            throw new IllegalArgumentException(
+                                                    "Dynamic router destination is not in the deployment allowlist");
+                                        }
+                                        Integer previous = exchange.getProperty(hopProperty, Integer.class);
+                                        int hops = previous == null ? 1 : previous + 1;
+                                        if (hops > dynamic.maxHops()) {
+                                            throw new IllegalStateException(
+                                                    "Dynamic router exceeded its configured maximum hop count");
+                                        }
+                                        exchange.setProperty(hopProperty, hops);
+                                        exchange.getMessage().removeHeader(dynamic.destinationHeader());
+                                        return type.cast(uri);
+                                    }
+                                });
+                            } else if (route.choice() == null) {
                                 route.targetUris().forEach(camelRoute::to);
                             } else {
                                 var choice = camelRoute.choice();
