@@ -46,32 +46,30 @@ final class BoundedAggregationRepository implements OptimisticLockingAggregation
 
     @Override
     public Exchange add(CamelContext camelContext, String key, Exchange exchange) {
-        reserveGroupIfNecessary(key);
-        Exchange previous = groups.put(key, exchange);
-        if (previous != null) {
-            activeGroups.decrementAndGet();
-        }
-        return previous;
+        final Exchange[] previous = new Exchange[1];
+        groups.compute(key, (ignored, current) -> {
+            if (current == null) reserveGroup();
+            previous[0] = current;
+            return exchange;
+        });
+        return previous[0];
     }
 
     @Override
     public Exchange add(CamelContext camelContext, String key, Exchange oldExchange, Exchange newExchange) {
-        if (oldExchange == null) {
-            reserveGroupIfNecessary(key);
-            if (groups.putIfAbsent(key, newExchange) != null) {
-                activeGroups.decrementAndGet();
+        final Exchange[] previous = new Exchange[1];
+        groups.compute(key, (ignored, current) -> {
+            if (current != oldExchange) {
                 throw new OptimisticLockingException();
             }
-            return null;
-        }
-        if (!groups.replace(key, oldExchange, newExchange)) {
-            throw new OptimisticLockingException();
-        }
-        return oldExchange;
+            if (current == null) reserveGroup();
+            previous[0] = current;
+            return newExchange;
+        });
+        return previous[0];
     }
 
-    private void reserveGroupIfNecessary(String key) {
-        if (groups.containsKey(key)) return;
+    private void reserveGroup() {
         int count = activeGroups.incrementAndGet();
         if (count > maximumGroups) {
             activeGroups.decrementAndGet();
@@ -86,11 +84,11 @@ final class BoundedAggregationRepository implements OptimisticLockingAggregation
 
     @Override
     public void remove(CamelContext camelContext, String key, Exchange exchange) {
-        if (groups.remove(key, exchange)) {
+        groups.compute(key, (ignored, current) -> {
+            if (current != exchange) throw new OptimisticLockingException();
             activeGroups.decrementAndGet();
-        } else {
-            throw new OptimisticLockingException();
-        }
+            return null;
+        });
     }
 
     @Override
