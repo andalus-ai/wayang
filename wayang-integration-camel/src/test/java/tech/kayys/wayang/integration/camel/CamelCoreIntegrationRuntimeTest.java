@@ -448,7 +448,7 @@ class CamelCoreIntegrationRuntimeTest {
 
 
     @Test
-    void routesJsonStringFieldsWithContainsPrefixAndSuffixPredicates() throws Exception {
+    void routesJsonStringFieldsThroughStrictContentRouting() throws Exception {
         try (CamelCoreIntegrationRuntime runtime =
                      new CamelCoreIntegrationRuntime(RuntimeConfiguration.empty())) {
             var receipt = runtime.deploy(artifact(jsonStringBodyCbrDefinition())).toCompletableFuture().join();
