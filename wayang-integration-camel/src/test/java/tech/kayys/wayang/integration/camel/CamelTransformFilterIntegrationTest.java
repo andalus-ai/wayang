@@ -103,7 +103,8 @@ class CamelTransformFilterIntegrationTest {
                 () -> new CamelRouteCompiler().compile(definition, "tenant-a", "deployment-a"));
 
         IntegrationDefinition emptySearch = new IntegrationDefinition(1, "empty-search", "1",
-                List.of(new EndpointDefinition("in", "direct", EndpointRole.CONSUMER, Map.of(), Map.of())),
+                List.of(new EndpointDefinition("in", "direct", EndpointRole.CONSUMER, Map.of(), Map.of()),
+                        new EndpointDefinition("out", "direct", EndpointRole.PRODUCER, Map.of(), Map.of())),
                 List.of(new RouteDefinition("route", "in", "transform",
                         List.of(new RouteNode("transform", "wayang.transform",
                                 Map.of("operation", "replace", "search", "", "replacement", "x"), null),
