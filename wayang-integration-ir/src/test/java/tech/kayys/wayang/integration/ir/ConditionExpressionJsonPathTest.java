@@ -33,4 +33,13 @@ class ConditionExpressionJsonPathTest {
                 "empty-equals", ConditionExpressionKind.BODY_JSON_PATH_EQUALS,
                 null, "$.order.priority", ""));
     }
+    @Test
+    void bodyEqualsAcceptsOnlyJsonScalarLiterals() {
+        for (String invalid : new String[] {"high", "{\\"priority\\":\\"high\\"}", "[1,2]", "\\"unterminated"}) {
+            assertThrows(IllegalArgumentException.class, () -> new ConditionExpression(
+                    "invalid-json-scalar", ConditionExpressionKind.BODY_JSON_PATH_EQUALS,
+                    null, "$.order.priority", invalid));
+        }
+    }
+
 }
