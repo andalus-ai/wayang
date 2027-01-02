@@ -124,7 +124,7 @@ The existing `EipLoader` / pipeline catalog includes substantially more behavior
 | Splitter, router, recipient list, choice, multicast | Bounded Camel Splitter and static recipient-list / Multicast are implemented; remaining legacy router/choice parity is not implemented |
 | Filter, transform | Initial Camel subset implemented: `wayang.filter` plus six bounded String transformations; not full legacy parity |
 | Map, parse, serialize | Not implemented in the Camel compiler |
-| Splitter, router, recipient list, choice, multicast | Not implemented; graph branching/fan-out is rejected |
+| Remaining router/choice patterns | General router, switch, choice and arbitrary graph branching remain unsupported; only the separately listed CBR, Multicast, static Recipient List and bounded Splitter shapes are executable |
 | Guard, retry, error handler, dead-letter routing | Bounded retries for explicitly classified transient failures; bounded exponential delay is supported; jitter and DLQ are not implemented |
 | Aggregate, resequence, idempotent | Not implemented |
 | Validate, content filter, envelope, claim check | Not implemented |
