@@ -272,8 +272,8 @@ final class CamelRouteCompiler {
         }
         validateErrorPolicy(route.errorPolicy());
         return new CompiledRoute(compiledRouteId(tenantId, integrationId, deploymentId, route),
-                endpointUri(tenantId, integrationId, deploymentId, source.endpointId()), targetUris,
-                null, route.errorPolicy().retryPolicy(), null);
+                endpointUri(tenantId, integrationId, deploymentId, source.endpointId()), List.of(),
+                String.join(",", targetUris), null, route.errorPolicy().retryPolicy(), null);
     }
 
     private CompiledRoute compileDynamicRouterRoute(RouteDefinition route, EndpointDefinition source,
@@ -318,7 +318,7 @@ final class CamelRouteCompiler {
         validateErrorPolicy(route.errorPolicy());
         return new CompiledRoute(compiledRouteId(tenantId, integrationId, deploymentId, route),
                 endpointUri(tenantId, integrationId, deploymentId, source.endpointId()), List.of(),
-                null, route.errorPolicy().retryPolicy(),
+                null, null, route.errorPolicy().retryPolicy(),
                 new CompiledDynamicRouter(header, maxHops, allowedUris));
     }
 
@@ -435,7 +435,7 @@ final class CamelRouteCompiler {
         }
     }
 
-    record CompiledRoute(String routeId, String sourceUri, List<String> targetUris,
+    record CompiledRoute(String routeId, String sourceUri, List<String> targetUris, String routingSlip,
                          CompiledChoice choice, RetryPolicy retryPolicy, CompiledDynamicRouter dynamicRouter) {
         CompiledRoute {
             Objects.requireNonNull(routeId, "routeId");
@@ -445,16 +445,16 @@ final class CamelRouteCompiler {
         }
 
         CompiledRoute(String routeId, String sourceUri, List<String> targetUris, CompiledChoice choice) {
-            this(routeId, sourceUri, targetUris, choice, new RetryPolicy(1, 0, 0, 1.0d, false), null);
+            this(routeId, sourceUri, targetUris, null, choice, new RetryPolicy(1, 0, 0, 1.0d, false), null);
         }
 
         CompiledRoute(String routeId, String sourceUri, List<String> targetUris,
                       CompiledChoice choice, RetryPolicy retryPolicy) {
-            this(routeId, sourceUri, targetUris, choice, retryPolicy, null);
+            this(routeId, sourceUri, targetUris, null, choice, retryPolicy, null);
         }
 
         CompiledRoute(String routeId, String sourceUri, List<String> targetUris) {
-            this(routeId, sourceUri, targetUris, null, new RetryPolicy(1, 0, 0, 1.0d, false), null);
+            this(routeId, sourceUri, targetUris, null, null, new RetryPolicy(1, 0, 0, 1.0d, false), null);
         }
     }
 
