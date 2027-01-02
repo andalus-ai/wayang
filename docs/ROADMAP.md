@@ -165,6 +165,8 @@ Kafka connector direction (staged; not yet implemented in the Camel adapter): th
 - [ ] Harden governed file delivery with durable claim/checkpoint/ack state, poison-file policy and crash/restart recovery; current in-memory bounded ledger is not a durable delivery guarantee.
 - [ ] Verify Camel Quarkus compatibility with Quarkus 4.0.2 before adding a Quarkus adapter.
 - [ ] Add the policy-gated Camel Kafka endpoint contract and runtime adapter; retain the existing `wayang-endpoints-kafka` extension and require parity/security tests before enabling it.
+- [x] Derive runtimeProviderIds from trusted EngineAdapterDescriptor metadata for the selected adapters, emit them in release provenance, and resolve them into approved Maven artifact roots; lock the provider IDs and include only selected provider modules in generated POMs (Apache Camel maps to wayang-integration-camel; tests authored, CI pending).
+- [ ] Prune unused DMN/EIP/agent transitive modules from the embedded runtime by extracting optional handler adapters; verify generated dependency trees and clean-start behavior for each feature profile.
 - [ ] Add authenticated, schema-validated agent invocation through the Andalus adapter; Camel must not own agent/model/tool execution.
 - [ ] Migrate additional connectors and EIP patterns behind parity tests; retain the existing engine until parity is demonstrated.
 - [ ] Add broker-backed recovery, delivery and operational tests.

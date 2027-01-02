@@ -50,7 +50,7 @@ class WorkspaceReleaseDependencyResolverTest {
             @Override public String version() { return "1.0.0"; }
             @Override public List<EngineAdapterDescriptor> adapters() {
                 return List.of(new EngineAdapterDescriptor("wayang.engine.process", "3.0.0",
-                        id(), "process", List.of("wayang.runtime.engine")));
+                        id(), "process", List.of("wayang.runtime.engine"), List.of("apache-camel-core")));
             }
         }));
         var resolver = new WorkspaceReleaseDependencyResolver(
@@ -66,6 +66,7 @@ class WorkspaceReleaseDependencyResolverTest {
         assertEquals(List.of("process-pack"), result.capabilityPacks());
         assertEquals(1, result.nodeDescriptors().size());
         assertEquals(1, result.engineAdapters().size());
+        assertEquals(List.of("apache-camel-core"), result.runtimeProviderIds());
         assertEquals(List.of("wayang.runtime.base", "wayang.runtime.engine", "wayang.runtime.node"),
                 result.runtimeComponents().stream()
                         .map(WorkspaceReleaseDependencyResolver.ResolvedComponent::id).toList());

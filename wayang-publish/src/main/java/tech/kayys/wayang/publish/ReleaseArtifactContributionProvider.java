@@ -17,4 +17,12 @@ public interface ReleaseArtifactContributionProvider {
 
     /** Internal Wayang artifact ID to its direct internal Wayang dependencies. */
     Map<String, List<String>> artifactDependencies();
+
+    /**
+     * Stable runtime-provider ID to the Wayang artifacts that implement it.
+     * Optional for existing contributions; IDs are taken from trusted definition requirements.
+     */
+    default Map<String, List<String>> runtimeProviderArtifacts() {
+        return Map.of();
+    }
 }

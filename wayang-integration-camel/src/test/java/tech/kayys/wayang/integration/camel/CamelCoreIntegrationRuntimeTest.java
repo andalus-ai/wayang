@@ -708,7 +708,7 @@ class CamelCoreIntegrationRuntimeTest {
         try (CamelCoreIntegrationRuntime runtime =
                      new CamelCoreIntegrationRuntime(RuntimeConfiguration.empty(), resolver)) {
             assertTrue(runtime.descriptor().capabilities().contains("endpoint:file.consumer"));
-            var receipt = runtime.deploy(fileConsumerDefinition()).toCompletableFuture().join();
+            var receipt = runtime.deploy(artifact(fileConsumerDefinition())).toCompletableFuture().join();
             String targetUri = CamelRouteCompiler.endpointUri(
                     "tenant-a", "file-import", receipt.deploymentId(), "out");
             runtime.camelContext().addRoutes(new RouteBuilder() {
@@ -739,7 +739,7 @@ class CamelCoreIntegrationRuntimeTest {
                         "tenant-a", "file-policy", root, 1024, 10, false, true)));
         try (CamelCoreIntegrationRuntime runtime =
                      new CamelCoreIntegrationRuntime(RuntimeConfiguration.empty(), resolver)) {
-            var receipt = runtime.deploy(fileProducerDefinition()).toCompletableFuture().join();
+            var receipt = runtime.deploy(artifact(fileProducerDefinition())).toCompletableFuture().join();
             String sourceUri = CamelRouteCompiler.endpointUri(
                     "tenant-a", "file-export", receipt.deploymentId(), "in");
             ProducerTemplate producer = runtime.camelContext().createProducerTemplate();
