@@ -172,6 +172,8 @@ public final class LlmAgentInvoker implements AgentInvoker {
         this.budget = from.budget;
         this.tenantBudget = tenantBudget;
         this.invocationAuthorizer = authorizer;
+        this.agentToolRegistry = from.agentToolRegistry;
+        this.agentToolInvocationFactory = from.agentToolInvocationFactory;
     }
 
     /**
