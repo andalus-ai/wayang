@@ -771,3 +771,16 @@ See [Agent Builder and connector interoperability](../architecture/integration/A
 - Added runtime coverage for successful fan-out to the downstream send and fail-closed over-limit input.
 - Aggregator remains contract-only. It requires bounded in-memory group/message accounting, correlation isolation, size/timeout completion, cleanup on undeploy and explicit non-durable semantics before runtime enablement.
 - No legacy executor migration or semantic parity claim is made.
+
+
+### Messaging deployment security handoff — 2027-01-02
+
+**Status: implementation authored; CI/Maven verification pending. JMS/AMQP endpoint execution remains disabled.**
+
+- Added a trusted connection-profile contract and resolver. The profile is tenant-bound and contains an opaque provider connection-factory ID, not a workflow-controlled broker URL or JNDI name.
+- Added API-core MessagingDeploymentSecurityCoordinator. It checks deployment permission and tenant equality first, then resolves and validates broker policy, connection profile, and credentials in that order. Denials fail closed and later resolvers are not called.
+- Added IntegrationDeploymentService.deployMessaging so the security chain completes before the runtime factory is invoked. The runtime factory is the first point allowed to initialize Camel or create broker clients. The authorized handoff closes credential leases on normal, duplicate, and exceptional paths.
+- Added revocation-aware MessagingCredentialLease support. A fast, non-blocking guard can revoke/wipe the lease; runtime connection pools must additionally subscribe to the same revocation source to drain already-configured clients.
+- Added coordinator and deployment-boundary tests for tenant mismatch, policy/profile denial, resolver ordering, credential cleanup and runtime-factory gating.
+
+**Still open:** production-backed policy/profile/credential resolvers, durable revocation event delivery and pool-drain integration, Camel JMS/AMQP components, connection pooling and recovery, broker integration tests, and a green full Maven/GitHub Actions run.
