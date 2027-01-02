@@ -4,12 +4,20 @@ on:
   pull_request:
     paths:
       - ".github/workflows/generator-native-artifact.yml"
+      - "pom.xml"
+      - "wayang-generator-host/pom.xml"
       - "wayang-generator-host/src/main/native/linux/**"
+      - "wayang-generator-host/src/main/java/tech/kayys/wayang/generator/host/sandbox/**"
+      - "wayang-generator-host/src/test/java/tech/kayys/wayang/generator/host/sandbox/**"
   push:
     branches: [main]
     paths:
       - ".github/workflows/generator-native-artifact.yml"
+      - "pom.xml"
+      - "wayang-generator-host/pom.xml"
       - "wayang-generator-host/src/main/native/linux/**"
+      - "wayang-generator-host/src/main/java/tech/kayys/wayang/generator/host/sandbox/**"
+      - "wayang-generator-host/src/test/java/tech/kayys/wayang/generator/host/sandbox/**"
   workflow_dispatch:
 
 permissions:
