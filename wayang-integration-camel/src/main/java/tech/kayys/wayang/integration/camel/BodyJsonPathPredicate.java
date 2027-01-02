@@ -69,11 +69,13 @@ final class BodyJsonPathPredicate implements Predicate {
                             throw new IllegalArgumentException(
                                     "BODY_JSON_PATH_NUMBER_BETWEEN requires exactly two JSON numeric bounds");
                         }
-                        if (parsed.get(0).decimalValue().compareTo(parsed.get(1).decimalValue()) > 0) {
+                        if (boundedDecimal(parsed.get(0)).compareTo(boundedDecimal(parsed.get(1))) > 0) {
                             throw new IllegalArgumentException("Numeric range lower bound exceeds upper bound");
                         }
                     } else if (!parsed.isNumber()) {
                         throw new IllegalArgumentException("Numeric body predicate requires a JSON number expectedValue");
+                    } else {
+                        boundedDecimal(parsed);
                     }
                 } else if (!parsed.isValueNode()) {
                     throw new IllegalArgumentException("JSON body predicate expectedValue must be one JSON scalar");
@@ -114,16 +116,24 @@ final class BodyJsonPathPredicate implements Predicate {
         if (kind == ConditionExpressionKind.BODY_JSON_PATH_EXISTS) return true;
         if (kind.isBodyJsonNumericPredicate()) {
             if (!current.isNumber()) return false;
-            BigDecimal actual = current.decimalValue();
+            BigDecimal actual = boundedDecimal(current);
             if (kind == ConditionExpressionKind.BODY_JSON_PATH_NUMBER_BETWEEN) {
-                return actual.compareTo(expectedValue.get(0).decimalValue()) >= 0
-                        && actual.compareTo(expectedValue.get(1).decimalValue()) <= 0;
+                return actual.compareTo(boundedDecimal(expectedValue.get(0))) >= 0
+                        && actual.compareTo(boundedDecimal(expectedValue.get(1))) <= 0;
             }
-            int comparison = actual.compareTo(expectedValue.decimalValue());
+            int comparison = actual.compareTo(boundedDecimal(expectedValue));
             return kind == ConditionExpressionKind.BODY_JSON_PATH_NUMBER_GREATER_THAN
                     ? comparison > 0 : comparison < 0;
         }
         return current.equals(expectedValue);
+    }
+
+    private static BigDecimal boundedDecimal(JsonNode value) {
+        BigDecimal decimal = value.decimalValue();
+        if (decimal.precision() > 128 || Math.abs((long) decimal.scale()) > 128) {
+            throw new IllegalArgumentException("JSON numeric precision and absolute scale are limited to 128");
+        }
+        return decimal;
     }
 
     private static List<PathSegment> parsePath(String path) {
