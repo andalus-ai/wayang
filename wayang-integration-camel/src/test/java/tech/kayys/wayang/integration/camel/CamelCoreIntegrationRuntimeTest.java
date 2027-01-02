@@ -34,6 +34,34 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class CamelCoreIntegrationRuntimeTest {
     @Test
+    void configuresBoundedGracefulShutdownTimeout() {
+        try (CamelCoreIntegrationRuntime runtime = new CamelCoreIntegrationRuntime(
+                new RuntimeConfiguration(Map.of("runtime.shutdown-timeout-seconds", "12")))) {
+            assertEquals(12L, runtime.camelContext().getShutdownStrategy().getTimeout());
+        }
+    }
+
+    @Test
+    void rejectsInvalidGracefulShutdownTimeout() {
+        for (String value : List.of("0", "301", "-1", "forever")) {
+            assertThrows(IllegalArgumentException.class, () ->
+                    new CamelCoreIntegrationRuntime(new RuntimeConfiguration(
+                            Map.of("runtime.shutdown-timeout-seconds", value))));
+        }
+    }
+
+    @Test
+    void closeStopsRuntimeAndMarksInMemoryDeploymentsStopped() {
+        CamelCoreIntegrationRuntime runtime = new CamelCoreIntegrationRuntime(RuntimeConfiguration.empty());
+        var receipt = runtime.deploy(artifact(definition())).toCompletableFuture().join();
+        runtime.close();
+        assertEquals(DeploymentStatus.STOPPED, runtime.status(receipt.deploymentId()).orElseThrow());
+        assertThrows(CompletionException.class, () -> runtime.deploy(artifact(definition()))
+                .toCompletableFuture().join());
+        runtime.close();
+    }
+
+    @Test
     void publicRuntimeApiDoesNotExposeCamelContextOrInvocationHandles() throws NoSuchFieldException {
         assertThrows(NoSuchMethodException.class,
                 () -> CamelCoreIntegrationRuntime.class.getMethod("camelContext"));

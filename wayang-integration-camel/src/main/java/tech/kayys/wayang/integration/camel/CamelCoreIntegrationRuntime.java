@@ -35,7 +35,10 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class CamelCoreIntegrationRuntime implements IntegrationRuntime {
     private static final String ENGINE_ID = "apache-camel-core";
-    private static final Set<String> ALLOWED_CONFIGURATION = Set.of("runtime.id");
+    private static final Set<String> ALLOWED_CONFIGURATION = Set.of("runtime.id", "runtime.shutdown-timeout-seconds");
+    private static final long DEFAULT_SHUTDOWN_TIMEOUT_SECONDS = 45;
+    private static final long MIN_SHUTDOWN_TIMEOUT_SECONDS = 1;
+    private static final long MAX_SHUTDOWN_TIMEOUT_SECONDS = 300;
 
     private final CamelContext camelContext;
     private final CamelRouteCompiler compiler;
@@ -54,7 +57,9 @@ public final class CamelCoreIntegrationRuntime implements IntegrationRuntime {
             throw new IllegalArgumentException("Unsupported Camel runtime configuration key");
         }
         String runtimeId = configuration.properties().getOrDefault("runtime.id", "camel-core-default");
+        long shutdownTimeoutSeconds = parseShutdownTimeout(configuration.properties().get("runtime.shutdown-timeout-seconds"));
         this.camelContext = new DefaultCamelContext();
+        this.camelContext.getShutdownStrategy().setTimeout(shutdownTimeoutSeconds);
         this.compiler = new CamelRouteCompiler();
         JsonFactory jsonFactory = JsonFactory.builder()
                 .enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION)
@@ -65,7 +70,9 @@ public final class CamelCoreIntegrationRuntime implements IntegrationRuntime {
         String camelVersion = CamelContext.class.getPackage().getImplementationVersion();
         this.descriptor = new RuntimeDescriptor(runtimeId, ENGINE_ID,
                 camelVersion == null ? "4.22.3" : camelVersion,
-                Set.of("endpoint:direct", "pattern:wayang.send", "pattern:wayang.content-based-router", "pattern:wayang.multicast", "pattern:wayang.recipient-list", "lifecycle:deploy", "lifecycle:undeploy", "lifecycle:inspect"));
+                Set.of("endpoint:direct", "pattern:wayang.send", "pattern:wayang.content-based-router", "pattern:wayang.transform", "pattern:wayang.filter",
+                        "pattern:wayang.routing-slip", "pattern:wayang.dynamic-router",
+                        "lifecycle:deploy", "lifecycle:undeploy", "lifecycle:inspect"));
     }
 
     @Override
@@ -166,10 +173,66 @@ public final class CamelCoreIntegrationRuntime implements IntegrationRuntime {
                                 }
                             } else if (route.choice() == null) {
                                 route.targetUris().forEach(camelRoute::to);
+                            if (route.dynamicRouter() != null) {
+                                CamelRouteCompiler.CompiledDynamicRouter dynamic = route.dynamicRouter();
+                                String hopProperty = "wayang.dynamic-router.hops." + route.routeId();
+                                camelRoute.dynamicRouter(new org.apache.camel.Expression() {
+                                    @Override
+                                    public <T> T evaluate(Exchange exchange, Class<T> type) {
+                                        Object destination = exchange.getMessage().getHeader(dynamic.destinationHeader());
+                                        if (destination == null) return null;
+                                        if (!(destination instanceof String endpointId)) {
+                                            throw new IllegalArgumentException("Dynamic router destination header must contain a String endpoint ID");
+                                        }
+                                        if (endpointId.isBlank()) return null;
+                                        String uri = dynamic.allowedUris().get(endpointId);
+                                        if (uri == null) throw new IllegalArgumentException("Dynamic router destination is not in the deployment allowlist");
+                                        Integer previous = exchange.getProperty(hopProperty, Integer.class);
+                                        int hops = previous == null ? 1 : previous + 1;
+                                        if (hops > dynamic.maxHops()) throw new IllegalStateException("Dynamic router exceeded its configured maximum hop count");
+                                        exchange.setProperty(hopProperty, hops);
+                                        exchange.getMessage().removeHeader(dynamic.destinationHeader());
+                                        return type.cast(uri);
+                                    }
+                                });
+                            } else if (route.routingSlip() != null && !route.routingSlip().isEmpty()) {
+                                camelRoute.routingSlip(new org.apache.camel.Expression() {
+                                    @Override
+                                    public <T> T evaluate(Exchange exchange, Class<T> type) {
+                                        return type.cast(route.routingSlip());
+                                    }
+                                });
+                            }
+                            if (route.choice() == null) {
+                                if (route.actions().isEmpty()) {
+                                    route.targetUris().forEach(camelRoute::to);
+                                } else {
+                                    for (CamelRouteCompiler.CompiledAction action : route.actions()) {
+                                        switch (action.kind()) {
+                                            case "send" -> camelRoute.to(action.targetUri());
+                                            case "filter" -> camelRoute.process(exchange -> {
+                                                if (!new HeaderEqualsPredicate(action.headerName(), action.expectedValue())
+                                                        .matches(exchange)) {
+                                                    exchange.setRouteStop(true);
+                                                }
+                                            });
+                                            case "transform" -> camelRoute.process(exchange -> {
+                                                Object body = exchange.getMessage().getBody();
+                                                if (!(body instanceof String text)) {
+                                                    throw new IllegalArgumentException(
+                                                            "wayang.transform requires a non-null String message body");
+                                                }
+                                                exchange.getMessage().setBody(transformBody(text, action));
+                                            });
+                                            default -> throw new IllegalStateException(
+                                                    "Compiler emitted an unknown action kind");
+                                        }
+                                    }
+                                }
                             } else {
                                 var choice = camelRoute.choice();
                                 for (CamelRouteCompiler.CompiledBranch branch : route.choice().branches()) {
-                                    choice.when(new HeaderEqualsPredicate(branch.headerName(), branch.expectedValue()))
+                                    choice.when(new HeaderEqualsPredicate(branch.kind(), branch.headerName(), branch.expectedValue()))
                                             .to(branch.targetUri());
                                 }
                                 choice.otherwise().to(route.choice().defaultTargetUri());
@@ -199,6 +262,56 @@ public final class CamelCoreIntegrationRuntime implements IntegrationRuntime {
             activeDeployments.put(identity, entry);
             return receipt;
         }
+    }
+
+    private static long parseShutdownTimeout(String configured) {
+        if (configured == null) return DEFAULT_SHUTDOWN_TIMEOUT_SECONDS;
+        final long timeout;
+        try { timeout = Long.parseLong(configured); }
+        catch (NumberFormatException exception) {
+            throw new IllegalArgumentException("runtime.shutdown-timeout-seconds must be an integer", exception);
+        }
+        if (timeout < MIN_SHUTDOWN_TIMEOUT_SECONDS || timeout > MAX_SHUTDOWN_TIMEOUT_SECONDS) {
+            throw new IllegalArgumentException("runtime.shutdown-timeout-seconds must be between 1 and 300");
+        }
+        return timeout;
+    private static final int MAX_TRANSFORMED_BODY_LENGTH = 1_048_576;
+
+    private static String transformBody(String body, CamelRouteCompiler.CompiledAction action) {
+        if (body.length() > MAX_TRANSFORMED_BODY_LENGTH) {
+            throw new IllegalArgumentException("wayang.transform input exceeds the 1 MiB body limit");
+        }
+        String operation = action.operation();
+        if ("prefix".equals(operation) || "suffix".equals(operation)) {
+            long resultLength = (long) body.length() + action.value().length();
+            if (resultLength > MAX_TRANSFORMED_BODY_LENGTH) {
+                throw new IllegalArgumentException("wayang.transform output exceeds the 1 MiB body limit");
+            }
+        } else if ("replace".equals(operation)) {
+            int occurrences = 0;
+            for (int index = 0; (index = body.indexOf(action.search(), index)) >= 0;
+                 index += action.search().length()) {
+                occurrences++;
+            }
+            long resultLength = (long) body.length()
+                    + (long) occurrences * (action.replacement().length() - action.search().length());
+            if (resultLength > MAX_TRANSFORMED_BODY_LENGTH) {
+                throw new IllegalArgumentException("wayang.transform output exceeds the 1 MiB body limit");
+            }
+        }
+        String transformed = switch (operation) {
+            case "uppercase" -> body.toUpperCase(java.util.Locale.ROOT);
+            case "lowercase" -> body.toLowerCase(java.util.Locale.ROOT);
+            case "trim" -> body.trim();
+            case "prefix" -> action.value() + body;
+            case "suffix" -> body + action.value();
+            case "replace" -> body.replace(action.search(), action.replacement());
+            default -> throw new IllegalStateException("Compiler emitted an unknown transform operation");
+        };
+        if (transformed.length() > MAX_TRANSFORMED_BODY_LENGTH) {
+            throw new IllegalArgumentException("wayang.transform output exceeds the 1 MiB body limit");
+        }
+        return transformed;
     }
 
     private static boolean shouldRetry(Exchange exchange, int maxAttempts) {
