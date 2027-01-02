@@ -447,10 +447,12 @@ public final class CamelCoreIntegrationRuntime implements IntegrationRuntime {
                     throw new IllegalArgumentException("wayang.aggregator item exceeds the 1 MiB limit");
                 }
 
-                int previousCount = oldExchange == null ? 0
+                Integer storedCount = oldExchange == null ? null
                         : oldExchange.getProperty("wayang.aggregate.message-count", Integer.class);
-                long previousBytes = oldExchange == null ? 0L
+                Long storedBytes = oldExchange == null ? null
                         : oldExchange.getProperty("wayang.aggregate.body-bytes", Long.class);
+                int previousCount = storedCount == null ? 0 : storedCount;
+                long previousBytes = storedBytes == null ? 0L : storedBytes;
                 int nextCount = previousCount + 1;
                 long nextBytes = previousBytes + incomingBytes;
                 if (nextCount > options.maxMessagesPerGroup() || nextBytes > 16L * 1_048_576) {
