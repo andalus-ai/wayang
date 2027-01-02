@@ -5,7 +5,7 @@ import 'package:wy_studio_core/studio/studio_modes.dart';
 
 import 'package:wayang_studio/features/shell/studio_navigation.dart';
 
-void _customScreen(BuildContext context) {}
+Widget _customScreen(BuildContext context) => const SizedBox.shrink();
 
 class _CustomPlugin extends StudioPlugin {
   const _CustomPlugin();
@@ -45,7 +45,7 @@ class _CustomPlugin extends StudioPlugin {
 
 void main() {
   group('buildStudioNavigationItems', () {
-    test('includes fixed platform sections and unique keys', () {
+    test('includes fixed platform sections in deterministic order', () {
       final items = buildStudioNavigationItems(
         StudioPluginCatalog.fromPlugins(const []),
         StudioMode.all,

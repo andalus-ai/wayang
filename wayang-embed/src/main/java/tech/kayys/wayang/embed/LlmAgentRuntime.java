@@ -49,6 +49,25 @@ public final class LlmAgentRuntime implements AgentRuntime {
         this(new LlmAgentInvoker(connectors, secrets, config, env).withInvocationAuthorizer(authorizer), connectors, env);
     }
 
+    /** Server composition with the host authorizer plus an optional engine-neutral connector tool registry. */
+    public LlmAgentRuntime(Map<String, ServiceHandler.Connector> connectors, SecretResolver secrets, ConfigResolver config,
+            Function<String, String> env, tech.kayys.wayang.agent.AgentToolInvocationAuthorizer authorizer,
+            tech.kayys.wayang.integration.spi.agent.AgentToolRegistry registry,
+            tech.kayys.wayang.agent.AgentToolInvocationFactory invocationFactory) {
+        this(configuredInvoker(connectors, secrets, config, env, authorizer, registry, invocationFactory), connectors, env);
+    }
+
+    private static LlmAgentInvoker configuredInvoker(Map<String, ServiceHandler.Connector> connectors,
+            SecretResolver secrets, ConfigResolver config, Function<String, String> env,
+            tech.kayys.wayang.agent.AgentToolInvocationAuthorizer authorizer,
+            tech.kayys.wayang.integration.spi.agent.AgentToolRegistry registry,
+            tech.kayys.wayang.agent.AgentToolInvocationFactory invocationFactory) {
+        LlmAgentInvoker invoker = new LlmAgentInvoker(connectors, secrets, config, env);
+        if (authorizer != null) invoker = invoker.withInvocationAuthorizer(authorizer);
+        if (registry != null || invocationFactory != null) invoker = invoker.withAgentToolRegistry(registry, invocationFactory);
+        return invoker;
+    }
+
     LlmAgentRuntime(LlmAgentInvoker base, Map<String, ServiceHandler.Connector> connectors, Function<String, String> env) {
         this.base = base;
         this.connectors = connectors == null ? Map.of() : Map.copyOf(connectors);

@@ -113,6 +113,88 @@ void main() {
     expect(result.status, ReleaseSignatureStatus.unsigned);
   });
 
+  test('rejects malformed signature base64 without throwing', () async {
+    final fixture = await _signedArchive(Uint8List.fromList([1, 2, 3]));
+
+    final result = await fixture.verifier.verify(
+      archiveBytes: Uint8List.fromList([1, 2, 3]),
+      signatureBase64: 'not base64!',
+      keyId: fixture.keyId,
+    );
+
+    expect(result.status, ReleaseSignatureStatus.invalid);
+  });
+
+  test('rejects a decoded signature with the wrong byte length', () async {
+    final fixture = await _signedArchive(Uint8List.fromList([1, 2, 3]));
+
+    final result = await fixture.verifier.verify(
+      archiveBytes: Uint8List.fromList([1, 2, 3]),
+      signatureBase64: base64.encode([1, 2, 3]),
+      keyId: fixture.keyId,
+    );
+
+    expect(result.status, ReleaseSignatureStatus.invalid);
+  });
+
+  test('rejects key-ID-only and signature-only metadata', () async {
+    final fixture = await _signedArchive(Uint8List.fromList([1, 2, 3]));
+
+    final missingSignature = await fixture.verifier.verify(
+      archiveBytes: Uint8List.fromList([1, 2, 3]),
+      signatureBase64: null,
+      keyId: fixture.keyId,
+    );
+    final missingKeyId = await fixture.verifier.verify(
+      archiveBytes: Uint8List.fromList([1, 2, 3]),
+      signatureBase64: fixture.signature,
+      keyId: null,
+    );
+
+    expect(missingSignature.status, ReleaseSignatureStatus.malformed);
+    expect(missingKeyId.status, ReleaseSignatureStatus.malformed);
+  });
+
+  test('rejects malformed configured X.509 public-key encodings', () {
+    expect(
+      () => ReleaseSignatureVerifier(
+        trustedPublicKeys: {'0123456789abcdef': base64.encode(List.filled(44, 0))},
+      ),
+      throwsFormatException,
+    );
+  });
+
+  test('loads trusted keys and required-signature policy from environment inputs', () async {
+    final fixture = await _signedArchive(Uint8List.fromList([1, 2, 3]));
+    final der = fixture.publicKeyDerBase64;
+
+    final verifier = ReleaseSignatureVerifier.fromEnvironment(
+      trustedKeysJson: jsonEncode({fixture.keyId: der}),
+      requireSignature: true,
+    );
+
+    expect(verifier.requireSignature, isTrue);
+    final result = await verifier.verify(
+      archiveBytes: Uint8List.fromList([1, 2, 3]),
+      signatureBase64: fixture.signature,
+      keyId: fixture.keyId,
+    );
+    expect(result.status, ReleaseSignatureStatus.verified);
+  });
+
+  test('rejects invalid trust-store JSON shapes', () {
+    expect(
+      () => ReleaseSignatureVerifier.fromEnvironment(trustedKeysJson: '[]'),
+      throwsFormatException,
+    );
+    expect(
+      () => ReleaseSignatureVerifier.fromEnvironment(
+        trustedKeysJson: '{"0123456789abcdef": 42}',
+      ),
+      throwsFormatException,
+    );
+  });
+
   test('rejects a configured key whose ID does not match its encoding',
       () async {
     final fixture = await _signedArchive(Uint8List.fromList([1, 2, 3]));

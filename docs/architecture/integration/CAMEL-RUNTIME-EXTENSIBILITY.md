@@ -24,14 +24,44 @@ Only wayang-integration-camel may depend on Apache Camel. CamelContext, RouteBui
 
 The compiler must accept only typed logical endpoint and pattern IDs with validated properties. It must never accept raw Camel URIs, DSL fragments, scripts, class names, arbitrary component options or workflow-supplied plugin code.
 
-The Camel adapter now has an initial immutable `CamelExtensionRegistry` and declarative
-`CamelRuntimeExtension` contribution contract. It centralizes logical endpoint/EIP identifiers,
-rejects duplicate ownership, and can be injected into the runtime without changing existing
-constructors. **A declaration is not an executable provider:** compiler validation and runtime
-descriptor advertisement remain restricted to the reviewed built-in capabilities. Third-party
-identifiers are discoverable but fail closed until typed endpoint-adapter and pattern-compiler
-providers are implemented. This avoids accidentally mapping an unknown endpoint to Direct or
-advertising an unimplemented EIP as available.
+The Camel adapter has an immutable `CamelExtensionRegistry` and a declarative
+`CamelRuntimeExtension` contribution contract. It centralizes logical endpoint/EIP identifiers
+and rejects duplicate ownership. Declarative contributions alone are not executable.
+
+Executable endpoint components are installed through `CamelEndpointAdapterProvider`. A provider
+declares a stable provider ID/version, one logical component ID and its supported endpoint roles.
+It receives a typed `EndpointDefinition` plus tenant/deployment-scoped identity, validates
+configuration and administrator-owned policy through `validateEndpoint`, and constructs the Camel
+URI itself. Network providers must enforce egress/SSRF policy there; credentials must use a
+governed secret boundary and never be copied into URI text. The compiler never accepts a raw
+Camel URI from the Studio definition. Provider URIs are checked for a matching component scheme,
+control characters, embedded user information, credential-like query parameters and fragments.
+Provider implementations are loaded only from the trusted application classpath using Java
+`ServiceLoader`, or supplied explicitly by host wiring. Register providers in
+`META-INF/services/tech.kayys.wayang.integration.camel.CamelEndpointAdapterProvider`.
+
+The runtime descriptor advertises installed endpoint providers and executable custom EIP
+pattern IDs. Third-party EIP compilers implement `CamelEipPatternCompiler`, declare a stable
+compiler ID/version and one or more custom logical pattern IDs, and are discovered from the
+trusted application classpath using Java `ServiceLoader` or supplied through explicit host
+wiring. Register them in
+`META-INF/services/tech.kayys.wayang.integration.camel.CamelEipPatternCompiler`.
+
+A pattern compiler owns the complete route containing its custom pattern IDs. A route cannot
+mix custom pattern IDs owned by different compiler providers; this avoids ambiguous ownership
+of route topology and delivery semantics. The compiler receives typed Integration IR, a
+tenant/deployment-scoped endpoint resolver and compiler-assigned route/source identities. It
+must validate all custom properties, resolve endpoints only through the context, enforce
+resource and security policy, and return the immutable Camel execution plan. Provider output
+cannot change the route ID or source URI assigned by Wayang. Third-party compilers cannot
+override built-in pattern IDs. Providers are trusted application code; this SPI does not make
+untrusted or workspace-installed code safe.
+
+The built-in pattern dispatch remains the reviewed default implementation. The SPI enables
+additional, independently versioned pattern implementations; extracting each built-in EIP
+compiler into its own provider remains a follow-up refactoring. Endpoint secret references
+remain rejected until a governed credential-resolution contract is wired into the provider
+boundary.
 
 The current adapter is deliberately closed and narrow:
 

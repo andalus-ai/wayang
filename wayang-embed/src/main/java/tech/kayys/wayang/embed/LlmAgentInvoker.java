@@ -7,6 +7,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -14,6 +15,10 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -21,6 +26,10 @@ import java.util.regex.Pattern;
 import tech.kayys.wayang.agent.AgentInvoker;
 import tech.kayys.wayang.agent.AgentToolBinding;
 import tech.kayys.wayang.agent.AgentToolInvocationAuthorizer;
+import tech.kayys.wayang.agent.AgentToolInvocationFactory;
+import tech.kayys.wayang.integration.spi.agent.AgentToolDescriptor;
+import tech.kayys.wayang.integration.spi.agent.AgentToolRegistry;
+import tech.kayys.wayang.integration.spi.agent.AgentToolResult;
 import tech.kayys.wayang.agent.AgentSpec;
 import tech.kayys.wayang.runtime.ConfigResolver;
 import tech.kayys.wayang.runtime.SecretResolver;
@@ -83,6 +92,9 @@ public final class LlmAgentInvoker implements AgentInvoker {
     private final TokenBudget budget;
     private final TokenBudget tenantBudget; // null: no per-tenant cap on this invoker
     private final AgentToolInvocationAuthorizer invocationAuthorizer;
+    private final AgentToolRegistry agentToolRegistry;
+    private final AgentToolInvocationFactory agentToolInvocationFactory;
+    private static final int MAX_TOOL_RESULT_BYTES = 1 << 20;
 
     public LlmAgentInvoker(Map<String, ServiceHandler.Connector> connectors, SecretResolver secrets, ConfigResolver config, Function<String, String> env) {
         this(connectors, secrets, config, env, jdkTransport());
@@ -98,6 +110,8 @@ public final class LlmAgentInvoker implements AgentInvoker {
         this.budget = TokenBudget.parse(env == null ? null : env.apply("WAYANG_LLM_DAILY_TOKENS"), java.time.Clock.systemUTC());
         this.tenantBudget = null;
         this.invocationAuthorizer = null;
+        this.agentToolRegistry = null;
+        this.agentToolInvocationFactory = null;
     }
 
     private LlmAgentInvoker(LlmAgentInvoker from, Map<String, ServiceHandler.Connector> connectors) {
@@ -109,6 +123,8 @@ public final class LlmAgentInvoker implements AgentInvoker {
         this.budget = from.budget; // the daily budget stays shared
         this.tenantBudget = from.tenantBudget;
         this.invocationAuthorizer = from.invocationAuthorizer;
+        this.agentToolRegistry = from.agentToolRegistry;
+        this.agentToolInvocationFactory = from.agentToolInvocationFactory;
     }
 
     private LlmAgentInvoker(LlmAgentInvoker from, TokenBudget tenantBudget) {
@@ -120,6 +136,8 @@ public final class LlmAgentInvoker implements AgentInvoker {
         this.budget = from.budget;
         this.tenantBudget = tenantBudget;
         this.invocationAuthorizer = from.invocationAuthorizer;
+        this.agentToolRegistry = from.agentToolRegistry;
+        this.agentToolInvocationFactory = from.agentToolInvocationFactory;
     }
 
     /** The same invoker that also checks and charges one tenant's daily budget (besides the shared one). */
@@ -154,6 +172,33 @@ public final class LlmAgentInvoker implements AgentInvoker {
         this.budget = from.budget;
         this.tenantBudget = tenantBudget;
         this.invocationAuthorizer = authorizer;
+        this.agentToolRegistry = from.agentToolRegistry;
+        this.agentToolInvocationFactory = from.agentToolInvocationFactory;
+    }
+
+    /**
+     * Installs the engine-neutral Agent Builder provider registry. A matching bound operation is
+     * dispatched through this registry exactly once; unmatched bindings retain the legacy connector path.
+     */
+    public LlmAgentInvoker withAgentToolRegistry(AgentToolRegistry registry, AgentToolInvocationFactory invocationFactory) {
+        if ((registry == null) != (invocationFactory == null)) {
+            throw new IllegalArgumentException("Agent tool registry and invocation factory must be configured together");
+        }
+        return new LlmAgentInvoker(this, registry, invocationFactory);
+    }
+
+    private LlmAgentInvoker(LlmAgentInvoker from, AgentToolRegistry registry,
+            AgentToolInvocationFactory invocationFactory) {
+        this.connectors = from.connectors;
+        this.secrets = from.secrets;
+        this.config = from.config;
+        this.env = from.env;
+        this.transport = from.transport;
+        this.budget = from.budget;
+        this.tenantBudget = from.tenantBudget;
+        this.invocationAuthorizer = from.invocationAuthorizer;
+        this.agentToolRegistry = registry;
+        this.agentToolInvocationFactory = invocationFactory;
     }
 
     /** The secret names the models used by these specs need (none for providers that take no key). */
@@ -331,8 +376,10 @@ public final class LlmAgentInvoker implements AgentInvoker {
                             + "' was not called. Answer with what you have."));
                     continue;
                 }
-                results.add(runTool(spec, tools, c, secretValues, pending, tenant, agentRun, input.get("wayang.project") instanceof String p ? p : null,
-                        input.get(AgentToolInvocationAuthorizer.ACTOR_CONTEXT_VARIABLE) instanceof String actor ? actor : null));
+                results.add(runTool(spec, tools, c, secretValues, pending, tenant, agentRun,
+                        input.get("wayang.project") instanceof String p ? p : null,
+                        input.get(AgentToolInvocationAuthorizer.ACTOR_CONTEXT_VARIABLE) instanceof String actor ? actor : null,
+                        input.get("wayang.run") instanceof String run ? run : null, deadline));
             }
             if (anthropic) {
                 List<Object> blocks = new ArrayList<>();
@@ -467,8 +514,9 @@ public final class LlmAgentInvoker implements AgentInvoker {
     // ------------------------------------------------------------------ tools
 
     /** The text handed back to the model: the result, or the reason the call was not made. */
-    private String runTool(AgentSpec spec, Map<String, AgentSpec.Tool> tools, Call c, Set<String> secretValues, List<Map<String, Object>> pending, String tenant, String agentRun, String projectId,
-            String trustedActor) {
+    private String runTool(AgentSpec spec, Map<String, AgentSpec.Tool> tools, Call c, Set<String> secretValues,
+            List<Map<String, Object>> pending, String tenant, String agentRun, String projectId,
+            String trustedActor, String trustedRunId, long runDeadlineNanos) {
         AgentSpec.Tool t = tools.get(c.name);
         if (t == null) {
             return cut("Error: no such tool '" + c.name + "'");
@@ -494,16 +542,37 @@ public final class LlmAgentInvoker implements AgentInvoker {
             pending.add(call);
             return "Recorded for the person's approval. It has NOT been done yet and will only happen if they say yes. Tell them what is waiting for their approval.";
         }
-        ServiceHandler.Connector connector = connectors.get(t.type());
-        if (connector == null) {
-            return "Error: the tool '" + c.name + "' has no connector '" + t.type() + "' in this release";
-        }
         Set<String> used = new HashSet<>();
         try {
             var binding = AgentToolBinding.from(t);
             var oauthProvider = tech.kayys.wayang.runtime.OAuthProviderBindings.providerFor(t.type());
             if (oauthProvider.isPresent() && binding.isEmpty()) {
                 return "Error: OAuth-backed tools require an explicit operation and project connection binding; the tool was not called";
+            }
+            if (binding.isPresent() && agentToolRegistry != null && agentToolInvocationFactory != null) {
+                String spiToolId;
+                try {
+                    spiToolId = agentToolInvocationFactory.resolveToolId(binding.get());
+                } catch (IllegalArgumentException unresolved) {
+                    spiToolId = null;
+                }
+                if (spiToolId != null && agentToolRegistry.contains(spiToolId)) {
+                    AgentToolDescriptor descriptor = agentToolRegistry.requireDescriptor(spiToolId);
+                    AgentToolBinding bound = binding.get();
+                    if (!descriptor.connectorBacked() || !descriptor.operationId().equals(bound.operationId())
+                            || !descriptor.version().equals(bound.operationVersion())) {
+                        throw new SecurityException("The installed agent tool does not match the exact bound connector operation version");
+                    }
+                    if (descriptor.approvalRequired()) {
+                        throw new SecurityException("This connector operation requires a verified approval workflow and cannot run in this release context");
+                    }
+                    return invokeRegisteredTool(spec, t, c, descriptor, tenant, projectId, trustedActor,
+                            trustedRunId, runDeadlineNanos, used);
+                }
+            }
+            ServiceHandler.Connector connector = connectors.get(t.type());
+            if (connector == null) {
+                return "Error: the tool '" + c.name + "' has no connector '" + t.type() + "' in this release";
             }
             AgentToolInvocationAuthorizer.AuthorizedConnection authorized = null;
             if (binding.isPresent()) {
@@ -571,6 +640,50 @@ public final class LlmAgentInvoker implements AgentInvoker {
             secretValues.addAll(used);
             return untrusted(cut("Error: " + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage()), used));
         }
+    }
+
+    private String invokeRegisteredTool(AgentSpec spec, AgentSpec.Tool tool, Call call,
+            AgentToolDescriptor descriptor, String tenant, String projectId, String trustedActor,
+            String trustedRunId, long runDeadlineNanos, Set<String> used) throws Exception {
+        if (tenant == null || tenant.isBlank() || projectId == null || projectId.isBlank()
+                || trustedActor == null || trustedActor.isBlank() || trustedRunId == null || trustedRunId.isBlank()) {
+            throw new SecurityException("Trusted tenant, project, actor and workflow run context are required");
+        }
+        long remainingNanos = runDeadlineNanos - System.nanoTime();
+        if (remainingNanos <= 0) throw new TimeoutException("Agent run deadline has expired");
+        String invocationId = UUID.randomUUID().toString();
+        Instant invocationDeadline = Instant.now().plusNanos(remainingNanos);
+        var context = new AgentToolInvocationFactory.TrustedContext(invocationId, tenant, projectId,
+                trustedRunId, trustedActor, null, invocationDeadline, trustedRunId);
+        var invocation = agentToolInvocationFactory.create(spec, tool, call.args, context);
+        var future = agentToolRegistry.invoke(invocation).toCompletableFuture();
+        final AgentToolResult result;
+        try {
+            result = future.get(remainingNanos, TimeUnit.NANOSECONDS);
+        } catch (TimeoutException timeout) {
+            future.cancel(true);
+            throw new TimeoutException("Connector-backed agent tool exceeded the remaining agent run deadline");
+        } catch (ExecutionException failure) {
+            Throwable cause = failure.getCause() == null ? failure : failure.getCause();
+            throw new IllegalStateException("Connector-backed agent tool failed (" + cause.getClass().getSimpleName() + ")");
+        } catch (InterruptedException interrupted) {
+            future.cancel(true);
+            Thread.currentThread().interrupt();
+            throw interrupted;
+        }
+        byte[] payload = result.output();
+        if (payload.length > MAX_TOOL_RESULT_BYTES) {
+            throw new IllegalStateException("Connector-backed agent tool result exceeded the " + MAX_TOOL_RESULT_BYTES + " byte limit");
+        }
+        Object decoded = payload.length == 0 ? Map.of() : Json.read(new String(payload, StandardCharsets.UTF_8));
+        Map<String, Object> output = new LinkedHashMap<>();
+        if (decoded instanceof Map<?, ?> map) {
+            map.forEach((key, value) -> output.put(String.valueOf(key), value));
+        } else {
+            output.put("result", decoded);
+        }
+        if (!"SUCCESS".equalsIgnoreCase(result.outcome())) output.put("outcome", result.outcome());
+        return untrusted(cut(Json.write(output), used));
     }
 
     private Object resolve(Object v, Set<String> used) {

@@ -9,14 +9,14 @@ import java.util.Objects;
 import java.util.TreeMap;
 
 /**
- * Deterministic JSON representation for Integration IR schema versions 1, 2, 3, 4, and 5.
+ * Deterministic JSON representation for Integration IR schema versions 1, 2, 3, 4, 5, 6, and 7.
  *
  * <p>This deliberately has no JSON-library dependency: field order is explicit, map keys are
  * sorted by Java String order, and list order is preserved. This is a canonicalization contract,
  * not a general-purpose JSON parser or serializer.</p>
  */
 public final class CanonicalIntegrationJson {
-    public static final int SUPPORTED_SCHEMA_VERSION = 5;
+    public static final int SUPPORTED_SCHEMA_VERSION = 7;
 
     private CanonicalIntegrationJson() {
     }
@@ -59,7 +59,11 @@ public final class CanonicalIntegrationJson {
                 field(json, "kind");
                 string(json, expression.kind().name()).append(',');
                 field(json, "headerName");
-                string(json, expression.headerName()).append(',');
+                nullableString(json, expression.headerName()).append(',');
+                if (definition.schemaVersion() >= 6) {
+                    field(json, "jsonPath");
+                    nullableString(json, expression.jsonPath()).append(',');
+                }
                 field(json, "expectedValue");
                 string(json, expression.expectedValue());
                 json.append('}');

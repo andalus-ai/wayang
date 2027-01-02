@@ -23,6 +23,9 @@ final class HeaderEqualsPredicate implements Predicate {
 
     HeaderEqualsPredicate(ConditionExpressionKind kind, String headerName, String expectedValue) {
         this.kind = Objects.requireNonNull(kind, "kind");
+        if (!kind.isHeaderPredicate()) {
+            throw new IllegalArgumentException("HeaderEqualsPredicate requires a header predicate kind");
+        }
         this.headerName = Objects.requireNonNull(headerName, "headerName");
         this.expectedValue = Objects.requireNonNull(expectedValue, "expectedValue");
     }
@@ -48,6 +51,7 @@ final class HeaderEqualsPredicate implements Predicate {
             case HEADER_CONTAINS -> value.contains(expectedValue);
             case HEADER_STARTS_WITH -> value.startsWith(expectedValue);
             case HEADER_EXISTS -> true;
+            default -> false;
         };
     }
 }

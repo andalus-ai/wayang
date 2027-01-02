@@ -19,14 +19,14 @@ The existence of Camel support does **not** mean that the legacy EIP catalog has
 | Endpoint roles | Consumer, producer, bidirectional | Source must be consumer-capable; send target must be producer-capable |
 | Linear route | One connected, acyclic path of `wayang.transform`, `wayang.filter`, and `wayang.send` nodes | No arbitrary conditional edges, branching, joining, or route cycles outside the separately governed CBR graph |
 | Direct route composition | A route may send to a Direct endpoint consumed by another route in the same deployment | Endpoint graph must remain acyclic; each Direct consumer endpoint has exactly one route; retry-enabled caller routes cannot dispatch to another compiled route |
-| Content-based routing | Schema-v3 `wayang.content-based-router` with typed `HEADER_EQUALS` expressions | One start router, one or more conditional branches, exactly one explicit default, terminal `wayang.send` targets |
+| Content-based routing | Schema-v3/v4 typed header predicates and schema-v6 JSON body-path predicates | One start router, one or more conditional branches, exactly one explicit default, terminal `wayang.send` targets |
 | Multicast | `wayang.multicast` with ordered, statically declared terminal recipients | 2..64 unique allowlisted Direct targets; optional parallel processing, stop-on-exception and bounded timeout; no custom aggregation strategy |
 | Recipient list | `wayang.recipient-list` with a statically declared recipient set compiled through Camel Recipient List | 1..64 unique allowlisted Direct targets; optional parallel processing, stop-on-exception and bounded timeout; no header/body-driven URI evaluation or arbitrary endpoint expressions |
 | Routing slip | `wayang.routing-slip` with an ordered comma-delimited `endpointIds` property | Static, deployment-validated endpoint sequence; at most 32 unique endpoint IDs; each target must be producer-capable; no raw Camel URIs |
 | Dynamic router | `wayang.dynamic-router` with `destinationHeader`, `allowedEndpointIds` and `maxHops` properties | Re-evaluates the next endpoint ID after each hop; exact endpoint-ID allowlist; 1–32 hop bound; null/blank next header terminates; cannot dispatch into another compiled route consumer |
 | Transformations | `wayang.transform`: `uppercase`, `lowercase`, `trim`, `prefix`, `suffix`, `replace` | String bodies only; bounded literal operands; no scripts, templates, bean calls, reflection, or implicit type conversion |
 | Filtering | `wayang.filter` referencing a typed `HEADER_EQUALS` expression | Exact String equality; missing, null, and non-String headers reject the message; rejected exchanges stop before subsequent nodes |
-| CBR evaluation | Case-insensitive header-name lookup; exact String value equality | Missing, null, non-String and ambiguous case-variant headers do not match; first declared matching branch wins |
+| CBR evaluation | Typed `HEADER_EQUALS`, `HEADER_NOT_EQUALS`, `HEADER_CONTAINS`, `HEADER_STARTS_WITH`, and `HEADER_EXISTS`; schema-v6 JSON body-path predicates | Header names are case-insensitive; String operators never coerce values; `HEADER_EXISTS` accepts a present null value; missing or ambiguous case-variant headers fail closed; first declared matching branch wins |
 | Deployment lifecycle | In-process deploy, status, undeploy and retry handling; configurable bounded Camel graceful-shutdown timeout | Registry is process-local; no durable restart recovery, route health API, or replica coordination |
 | Endpoint topology | One consumer route per direct source; cross-route dispatch cycles rejected | Deliberately narrower than general Camel Direct composition |
 
@@ -68,7 +68,7 @@ A basic integration may be composed from multiple route definitions. A `wayang.s
 
 ## Content-routing input and resource bounds
 
-The schema-v3/v4 `HEADER_EQUALS` contract is deliberately exact and non-coercing. Expression identifiers are bounded to 128 characters and a restricted identifier alphabet; header names are bounded to 128 characters and a restricted header-token alphabet; expected string values are bounded to 4,096 characters. A route may declare at most 32 conditional branches plus its single explicit default. The compiler preserves declared edge order, and Camel choice semantics select the first matching condition; later matching branches are not evaluated as additional fan-out. These limits bound artifact size and per-exchange predicate work. They do not add body-path evaluation, regex, scripting, coercion, or arbitrary Camel expression support.
+The schema-v3/v4 header predicates use bounded header identifiers and a closed set of typed operators: `HEADER_EQUALS` performs exact String equality; `HEADER_NOT_EQUALS` performs exact String inequality; `HEADER_CONTAINS` checks a literal substring; `HEADER_STARTS_WITH` checks a literal prefix; and `HEADER_EXISTS` checks whether exactly one unambiguous case-insensitive header-name match is present, including when its value is null. All String operators require a String value and fail closed for missing, null, or non-String values; no coercion or value case-folding occurs. Ambiguous case-variant header names do not match. Expression identifiers are bounded to 128 characters and a restricted identifier alphabet; header names are bounded to 128 characters and a restricted header-token alphabet; expected string values are bounded to 4,096 characters. A route may declare at most 32 conditional branches plus its single explicit default. The compiler preserves declared edge order, and Camel choice semantics select the first matching condition; later matching branches are not evaluated as additional fan-out. Schema-v6 body predicates use the separate bounded JSON-path contract above. Neither family permits scripts, regex, coercion, or arbitrary Camel expressions.
 
 ## Governed file storage execution foundation
 
@@ -156,7 +156,7 @@ Before enabling asynchronous redelivery, interruption/cancellation guarantees, j
 
 ## Fail-closed behavior
 
-The adapter must reject unsupported behavior rather than silently approximate it. In particular, the current compiler rejects unsupported schema versions, unknown pattern IDs, unsupported graph shapes, endpoint options/secrets, retry delays above the 60-second cap, multipliers above 10, jitter, dead-letter policies, policies that do not stop on permanent failure, and retry-enabled caller routes that synchronously dispatch to another compiled Direct route. The CBR condition language is the closed typed `HEADER_EQUALS` form; do not replace it with user-provided Simple, OGNL, scripting, or raw Camel expressions.
+The adapter must reject unsupported behavior rather than silently approximate it. In particular, the current compiler rejects unsupported schema versions, unknown pattern IDs, unsupported graph shapes, endpoint options/secrets, retry delays above the 60-second cap, multipliers above 10, jitter, dead-letter policies, policies that do not stop on permanent failure, and retry-enabled caller routes that synchronously dispatch to another compiled Direct route. The CBR condition language is the closed typed header predicate set plus schema-v6 JSON body-path predicates; do not replace it with user-provided Simple, OGNL, scripting, regex, or raw Camel expressions.
 
 HTTP and Kafka are not enabled Camel endpoint capabilities in this slice. Existing independently supported endpoint/trigger integrations must remain intact; adding a Camel component is a separate, policy-governed extension with its own contract tests.
 
@@ -210,11 +210,42 @@ The Camel adapter adds the closed `wayang.json-transform` pattern for JSON objec
 - No scripting, templates, user-controlled Camel expressions, reflection or arbitrary code is accepted.
 
 This is a bounded object-mapping subset, not full JSONata, JOLT, JSONPath, schema validation, or legacy mapper parity. The Integration IR remains engine-neutral; Camel owns execution. Conformance coverage and CI results must be reviewed before claiming migration compatibility.
+
+
+## JSON body-field content routing — schema v6
+
+Schema v6 adds two engine-neutral CBR operators: BODY_JSON_PATH_EQUALS and BODY_JSON_PATH_EXISTS. They address a bounded path in a JSON message body and do not evaluate expressions or execute user code.
+
+- Paths start at the root marker $ and contain one to sixteen simple object-property or numeric array-index segments, for example $.order.priority and $.items[0].sku. Wildcards, recursive descent, quoted keys, filters, JSON Pointer, and arbitrary JSONPath syntax are rejected.
+- The message body must be a Java String containing valid JSON. UTF-8 payloads are limited to 1 MiB; parser nesting is limited to 32 levels, strings to 1 MiB, and numbers to 128 characters. Duplicate object keys and trailing JSON tokens are rejected.
+- BODY_JSON_PATH_EQUALS compares one JSON scalar with a JSON scalar literal in expectedValue (for example, a quoted string literal, 7, true, or null). Comparison is type-sensitive; numeric/string coercion is not performed. Objects and arrays are not valid expected operands.
+- BODY_JSON_PATH_EXISTS checks path presence. A present JSON null counts as existing; a missing property, out-of-range index, or incompatible intermediate type does not.
+- Missing paths do not match. Invalid JSON, duplicate keys, unsupported body types, and payload/depth limit violations fail the exchange; they do not silently select the default branch. The route's configured error policy remains responsible for failure handling.
+- Schema v1-v5 canonical JSON bytes and schema files remain unchanged. Schema v6 adds the nullable headerName / jsonPath discriminator pair to condition expressions; the IR constructor and validator enforce that exactly one operand family is used.
+
+This is a bounded scalar-routing subset, not full JSONPath, JSONata, JOLT, schema validation, or a general body-query language. The Camel adapter owns parsing and execution; the IR carries only the path and typed scalar operand.
+
+
+## Numeric JSON body-field content routing — schema v7
+
+Schema v7 extends the bounded JSON body-path CBR predicates with three numeric operators:
+
+- `BODY_JSON_PATH_NUMBER_GREATER_THAN` — the selected JSON value must be a JSON number strictly greater than the configured numeric literal.
+- `BODY_JSON_PATH_NUMBER_LESS_THAN` — the selected JSON value must be a JSON number strictly less than the configured numeric literal.
+- `BODY_JSON_PATH_NUMBER_BETWEEN` — the selected JSON value must be a JSON number within the configured inclusive `[lower, upper]` JSON array.
+
+Numeric operands use JSON number syntax only; quoted numbers, booleans, null, NaN, and infinities are rejected. The range must contain exactly two numeric bounds, and its lower bound must not exceed its upper bound. Numeric precision and absolute decimal scale are bounded to 128; the JSON parser also caps each number token at 128 characters.
+
+The Camel predicate parses floating-point JSON values as `BigDecimal` and integer values as `BigInteger`, then compares through exact decimal arithmetic. It does not convert through binary floating point, coerce strings, or treat missing, null, or non-numeric values as numbers. The lower and upper range boundaries are inclusive; the greater-than and less-than operators are strict.
+
+Schema v7 is additive. Schema files v1-v6 and their canonical serialization remain unchanged. Numeric body predicates require schema v7; existing header and schema-v6 body predicates remain valid. Payload, nesting, duplicate-key, trailing-token, body-type, and bounded-path rules from schema v6 continue to apply. This remains a restricted scalar routing language, not arbitrary JSONPath, JSONata, scripting, or expression evaluation.
+
+
 ## JMS and AMQP 1.0 contract status — schema v5
 
 The JMS and AMQP 1.0 Integration IR endpoint contracts are being introduced additively in schema v5. JMS declares an administrator-owned broker policy ID, logical queue/topic destination, delivery mode, consumer acknowledgement mode, optional durable subscription, transaction flag, bounded concurrency and request/reply timeout. AMQP declares an administrator-owned broker policy ID, logical address, delivery durability, consumer settlement mode, durability, bounded prefetch and request/reply timeout. Neither contract accepts broker URLs, JNDI names, credentials, arbitrary provider options, or raw Camel endpoint URIs.
 
-This is an IR contract milestone only. The Camel compiler intentionally continues to reject schema versions above v4 and does not advertise JMS or AMQP capabilities. No broker connection, producer, consumer, request/reply, transaction, acknowledgement, reconnect or DLQ behavior is enabled by these records. The next implementation gate is a trusted tenant-scoped broker-policy resolver and secret-material lifecycle in Integration SPI, followed by explicit Camel component dependencies and real-broker tests. AMQP here means AMQP 1.0; AMQP 0-9-1 requires a distinct connector contract.
+This is an IR contract milestone only. The Camel compiler accepts schema v5 definitions but still does not advertise JMS or AMQP endpoint capabilities; typed JMS/AMQP endpoint execution remains disabled. No broker connection, producer, consumer, request/reply, transaction, acknowledgement, reconnect or DLQ behavior is enabled by these records. The Integration SPI now contains a tenant-bound broker-policy request/result contract, a fail-closed scope-checking resolver decorator, and an expiring credential lease/resolver contract. These are authored but Maven/CI verification is pending; connection-profile resolution, revocation-aware lifecycle, deployment authorization integration, explicit Camel component dependencies and real-broker tests remain open. AMQP here means AMQP 1.0; AMQP 0-9-1 requires a distinct connector contract.
 ## Legacy compatibility contract
 
 The separate [Legacy EIP Compatibility Contract](LEGACY-EIP-COMPATIBILITY.md) defines the legacy executor as the behavioral oracle, the conservative pattern mapping matrix, and the differential-test and retirement gates. The Camel compiler must continue to reject legacy pattern IDs until an explicit mapping and paired conformance tests exist. This inventory does not authorize changing the default `EIP_TASK` executor.
