@@ -109,6 +109,13 @@ class CamelRouteCompilerTest {
     }
 
     @Test
+    void headerPredicateRejectsJsonBodyConditionKinds() {
+        assertThrows(IllegalArgumentException.class,
+                () -> new HeaderEqualsPredicate(
+                        ConditionExpressionKind.BODY_JSON_PATH_EQUALS, "X-Header", "value"));
+    }
+
+    @Test
     void compilesAConnectedLinearSendPath() {
         ErrorPolicy policy = defaultPolicy();
         IntegrationDefinition definition = new IntegrationDefinition(1, "billing", "1",
