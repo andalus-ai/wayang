@@ -17,7 +17,7 @@ The existence of Camel support does **not** mean that the legacy EIP catalog has
 |---|---|---|
 | Endpoint component | `direct` only | Internal adapter-generated addresses; no raw Camel URI from an artifact |
 | Endpoint roles | Consumer, producer, bidirectional | Source must be consumer-capable; send target must be producer-capable |
-| Linear route | One connected, acyclic path of `wayang.transform`, `wayang.filter`, and `wayang.send` nodes | No arbitrary conditional edges, branching, joining, or route cycles outside the separately governed CBR graph |
+| Linear route | One connected, acyclic path of `wayang.transform`, `wayang.filter`, `wayang.splitter`, and `wayang.send` nodes | No arbitrary conditional edges, branching, joining, or route cycles outside the separately governed CBR graph |
 | Direct route composition | A route may send to a Direct endpoint consumed by another route in the same deployment | Endpoint graph must remain acyclic; each Direct consumer endpoint has exactly one route; retry-enabled caller routes cannot dispatch to another compiled route |
 | Content-based routing | Schema-v3/v4 typed header predicates and schema-v6 JSON body-path predicates | One start router, one or more conditional branches, exactly one explicit default, terminal `wayang.send` targets |
 | Multicast | `wayang.multicast` with ordered, statically declared terminal recipients | 2..64 unique allowlisted Direct targets; optional parallel processing, stop-on-exception and bounded timeout; no custom aggregation strategy |
@@ -47,6 +47,10 @@ Both patterns accept only these optional string properties on the fan-out node:
 No aggregation strategy, streaming mode, custom thread pool, executor, timeout cancellation guarantee, or dynamic recipient resolver is exposed yet. Camel's default aggregation behavior is retained; the adapter does not promise that a timed-out parallel task has been cancelled or that side effects already performed by other recipients are rolled back. A failure may therefore occur after some recipients have completed. Delivery is not atomic and is not exactly-once.
 
 Runtime tests exercise fan-out delivery through actual Camel Direct consumers. These tests are source-level evidence only until the module's Maven tests and CI complete successfully. This does not establish legacy EIP semantic parity.
+## Splitter
+
+`wayang.splitter` is a linear processing action compiled to Camel Split. It accepts `expressionKind` (`BODY`, `HEADER`, or `TOKENIZE`), mandatory `maxParts` (1–100,000), and optional strict boolean `streaming` / `parallelProcessing` flags. `HEADER` requires `expressionValue` and rejects `delimiter`; `TOKENIZE` requires a literal delimiter of at most 32 characters and rejects `expressionValue`; `BODY` accepts neither. Body/header inputs must be Iterable, Iterator, Map, or array; tokenization requires a String body. Null and unsupported values fail the exchange. The bounded iterator checks for an additional item before yielding it, so an over-limit message fails instead of being silently truncated. Split parts continue through the remaining linear route actions, including the terminal send. Parallel processing uses Camel’s configured default thread-pool profile; the Integration IR does not expose an unbounded custom executor or promise stable output order when parallel processing is enabled. File polling sources cannot yet be combined with this splitter action.
+
 ## Message transformations and filtering
 
 The Camel adapter supports a deliberately closed message-processing subset on a linear route:
@@ -117,7 +121,7 @@ The existing `EipLoader` / pipeline catalog includes substantially more behavior
 | Legacy pipeline capability | Current Camel IR adapter status |
 |---|---|
 | Filter, transform, map, parse, serialize | Not implemented in the Camel compiler |
-| Splitter, router, recipient list, choice, multicast | Multicast and static recipient-list fan-out implemented in the Camel adapter; splitter and remaining legacy router/choice parity are not implemented |
+| Splitter, router, recipient list, choice, multicast | Bounded Camel Splitter and static recipient-list / Multicast are implemented; remaining legacy router/choice parity is not implemented |
 | Filter, transform | Initial Camel subset implemented: `wayang.filter` plus six bounded String transformations; not full legacy parity |
 | Map, parse, serialize | Not implemented in the Camel compiler |
 | Splitter, router, recipient list, choice, multicast | Not implemented; graph branching/fan-out is rejected |
