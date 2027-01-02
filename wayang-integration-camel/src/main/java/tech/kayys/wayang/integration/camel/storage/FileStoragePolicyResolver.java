@@ -3,6 +3,7 @@ package tech.kayys.wayang.integration.camel.storage;
 import java.io.IOException;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Path;
+import java.nio.file.FileSystem;
 import java.nio.file.SecureDirectoryStream;
 
 /**
@@ -23,6 +24,9 @@ public interface FileStoragePolicyResolver {
          * Providers without SecureDirectoryStream support must fail closed.
          */
         SecureDirectoryStream<Path> openRoot() throws IOException;
+
+        /** Returns the filesystem associated with the opened policy root. */
+        FileSystem fileSystem();
 
         @Override
         default void close() throws IOException {
