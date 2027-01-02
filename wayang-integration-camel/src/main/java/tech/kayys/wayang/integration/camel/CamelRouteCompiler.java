@@ -166,10 +166,10 @@ public final class CamelRouteCompiler {
                 if (node.targetEndpointId() != null) targets.add(node.targetEndpointId());
                 if (ROUTING_SLIP_PATTERN.equals(node.patternId())) {
                     String configured = node.properties().get("endpointIds");
-                    if (configured != null && !configured.isBlank()) targets.addAll(parseEndpointIds(configured, "routing slip"));
+                    if (configured != null && !configured.isBlank()) targets.addAll(CamelBuiltInPatternCompilationContext.parseEndpointIds(configured, "routing slip"));
                 }
                 if (DYNAMIC_ROUTER_PATTERN.equals(node.patternId())) {
-                    List<String> dynamicTargets = parseEndpointIds(node.properties().get("allowedEndpointIds"), "dynamic router");
+                    List<String> dynamicTargets = CamelBuiltInPatternCompilationContext.parseEndpointIds(node.properties().get("allowedEndpointIds"), "dynamic router");
                     if (dynamicTargets.stream().anyMatch(claimedSourceEndpoints::contains)) {
                         throw new IllegalArgumentException("Dynamic router cannot target a Direct endpoint consumed by another compiled route");
                     }
@@ -378,7 +378,7 @@ public final class CamelRouteCompiler {
                                                Map<String, EndpointDefinition> endpoints,
                                                Map<String, RouteNode> nodes,
                                                String tenantId, String integrationId, String deploymentId) {
-        rejectFileConsumerSource(source, "fan-out");
+        CamelBuiltInPatternCompilationContext.rejectFileConsumerSource(source, "fan-out");
         RouteNode fanOut = nodes.get(route.startNodeId());
         boolean multicast = fanOut != null && MULTICAST_PATTERN.equals(fanOut.patternId());
         boolean recipientList = fanOut != null && RECIPIENT_LIST_PATTERN.equals(fanOut.patternId());
