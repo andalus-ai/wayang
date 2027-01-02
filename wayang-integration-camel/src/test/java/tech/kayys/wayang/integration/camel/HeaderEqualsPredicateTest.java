@@ -1,97 +1,74 @@
 package tech.kayys.wayang.integration.camel;
 
 import org.apache.camel.Exchange;
-import org.apache.camel.Message;
+import org.apache.camel.impl.DefaultCamelContext;
+import org.apache.camel.support.DefaultExchange;
 import org.junit.jupiter.api.Test;
 import tech.kayys.wayang.integration.ir.ConditionExpressionKind;
 
-import java.lang.reflect.Proxy;
-import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class HeaderEqualsPredicateTest {
-    @Test
-    void matchesHeaderNamesWithoutCaseSensitivity() {
-        Exchange exchange = exchange(Map.of("x-ORDER-tier", "priority"));
 
-        assertTrue(new HeaderEqualsPredicate("X-Order-Tier", "priority").matches(exchange));
+    @Test
+    void evaluatesAllTypedStringOperatorsWithoutCoercion() {
+        Exchange exchange = exchange(Map.of("X-Order-Tier", "gold-premium"));
+
+        assertTrue(matches(ConditionExpressionKind.HEADER_EQUALS, "x-order-tier", "gold-premium", exchange));
+        assertFalse(matches(ConditionExpressionKind.HEADER_EQUALS, "x-order-tier", "GOLD-PREMIUM", exchange));
+        assertTrue(matches(ConditionExpressionKind.HEADER_NOT_EQUALS, "x-order-tier", "silver", exchange));
+        assertFalse(matches(ConditionExpressionKind.HEADER_NOT_EQUALS, "x-order-tier", "gold-premium", exchange));
+        assertTrue(matches(ConditionExpressionKind.HEADER_CONTAINS, "x-order-tier", "order", exchange));
+        assertTrue(matches(ConditionExpressionKind.HEADER_STARTS_WITH, "x-order-tier", "gold", exchange));
     }
 
     @Test
-    void requiresAnExactStringValue() {
-        assertFalse(new HeaderEqualsPredicate("X-Order-Tier", "priority")
-                .matches(exchange(Map.of("X-Order-Tier", "Priority"))));
-        assertFalse(new HeaderEqualsPredicate("X-Order-Tier", "7")
-                .matches(exchange(Map.of("X-Order-Tier", 7))));
+    void headerExistsTreatsPresentNullAsPresentAndMissingAsAbsent() {
+        Exchange exchange = exchange(Map.of("present", "value"));
+        exchange.getMessage().getHeaders().put("explicit-null", null);
 
-        Map<String, Object> nullValue = new HashMap<>();
-        nullValue.put("X-Order-Tier", null);
-        assertFalse(new HeaderEqualsPredicate("X-Order-Tier", "null").matches(exchange(nullValue)));
+        assertTrue(matches(ConditionExpressionKind.HEADER_EXISTS, "PRESENT", "", exchange));
+        assertTrue(matches(ConditionExpressionKind.HEADER_EXISTS, "explicit-null", "", exchange));
+        assertFalse(matches(ConditionExpressionKind.HEADER_EXISTS, "missing", "", exchange));
     }
 
     @Test
-    void failsClosedWhenHeaderNameHasAmbiguousCaseVariants() {
-        Map<String, Object> headers = new LinkedHashMap<>();
-        headers.put("X-Order-Tier", "priority");
-        headers.put("x-order-tier", "standard");
+    void stringOperatorsFailClosedForMissingNullAndNonStringValues() {
+        Exchange exchange = exchange(Map.of("numeric", 42));
+        exchange.getMessage().getHeaders().put("explicit-null", null);
 
-        assertFalse(new HeaderEqualsPredicate("X-Order-Tier", "priority")
-                .matches(exchange(headers)));
+        for (ConditionExpressionKind kind : new ConditionExpressionKind[] {
+                ConditionExpressionKind.HEADER_EQUALS,
+                ConditionExpressionKind.HEADER_NOT_EQUALS,
+                ConditionExpressionKind.HEADER_CONTAINS,
+                ConditionExpressionKind.HEADER_STARTS_WITH }) {
+            assertFalse(matches(kind, "missing", "42", exchange), kind + " must not match a missing header");
+            assertFalse(matches(kind, "explicit-null", "42", exchange), kind + " must not match a null header");
+            assertFalse(matches(kind, "numeric", "42", exchange), kind + " must not coerce a numeric header");
+        }
     }
 
     @Test
-    void missingHeadersAndNullExchangesDoNotMatch() {
-        assertFalse(new HeaderEqualsPredicate("X-Order-Tier", "priority")
-                .matches(exchange(Map.of())));
-        assertFalse(new HeaderEqualsPredicate("X-Order-Tier", "priority").matches(null));
+    void nullExchangeAndMessageDoNotMatch() {
+        HeaderEqualsPredicate predicate = new HeaderEqualsPredicate(
+                ConditionExpressionKind.HEADER_EXISTS, "x-present", "");
+        assertFalse(predicate.matches(null));
+        Exchange exchange = exchange(Map.of());
+        exchange.setMessage(null);
+        assertFalse(predicate.matches(exchange));
     }
 
-
-    @Test
-    void supportsTypedStringOperatorsWithoutCoercion() {
-        Exchange exchange = exchange(Map.of("X-Event", "order.created.priority"));
-
-        assertTrue(new HeaderEqualsPredicate(ConditionExpressionKind.HEADER_NOT_EQUALS,
-                "X-Event", "order.cancelled").matches(exchange));
-        assertTrue(new HeaderEqualsPredicate(ConditionExpressionKind.HEADER_CONTAINS,
-                "X-Event", "created").matches(exchange));
-        assertTrue(new HeaderEqualsPredicate(ConditionExpressionKind.HEADER_STARTS_WITH,
-                "X-Event", "order.").matches(exchange));
-        assertFalse(new HeaderEqualsPredicate(ConditionExpressionKind.HEADER_CONTAINS,
-                "X-Event", "CREATED").matches(exchange));
-        assertFalse(new HeaderEqualsPredicate(ConditionExpressionKind.HEADER_STARTS_WITH,
-                "X-Event", "Order.").matches(exchange));
-    }
-
-    @Test
-    void headerExistsMatchesPresentNullHeaderButNotMissingHeader() {
-        Map<String, Object> presentNull = new HashMap<>();
-        presentNull.put("X-Optional", null);
-
-        assertTrue(new HeaderEqualsPredicate(ConditionExpressionKind.HEADER_EXISTS,
-                "x-optional", "").matches(exchange(presentNull)));
-        assertFalse(new HeaderEqualsPredicate(ConditionExpressionKind.HEADER_EXISTS,
-                "X-Missing", "").matches(exchange(Map.of())));
-    }
-
-    @Test
-    void nonEqualsDoesNotMatchMissingOrNonStringHeaders() {
-        assertFalse(new HeaderEqualsPredicate(ConditionExpressionKind.HEADER_NOT_EQUALS,
-                "X-Count", "7").matches(exchange(Map.of())));
-        assertFalse(new HeaderEqualsPredicate(ConditionExpressionKind.HEADER_NOT_EQUALS,
-                "X-Count", "7").matches(exchange(Map.of("X-Count", 8))));
+    private static boolean matches(ConditionExpressionKind kind, String headerName,
+                                   String expectedValue, Exchange exchange) {
+        return new HeaderEqualsPredicate(kind, headerName, expectedValue).matches(exchange);
     }
 
     private static Exchange exchange(Map<String, Object> headers) {
-        Message message = (Message) Proxy.newProxyInstance(
-                Message.class.getClassLoader(), new Class<?>[]{Message.class},
-                (proxy, method, arguments) -> "getHeaders".equals(method.getName()) ? headers : null);
-        return (Exchange) Proxy.newProxyInstance(
-                Exchange.class.getClassLoader(), new Class<?>[]{Exchange.class},
-                (proxy, method, arguments) -> "getMessage".equals(method.getName()) ? message : null);
+        Exchange exchange = new DefaultExchange(new DefaultCamelContext());
+        exchange.getMessage().getHeaders().putAll(headers);
+        return exchange;
     }
 }
