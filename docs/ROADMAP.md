@@ -1940,6 +1940,22 @@ This increment is an SPI foundation, not a claim of completed Agent Builder inte
 [Agent Builder and connector interoperability](architecture/integration/AGENT-TOOL-INTEROPERABILITY.md).
 
 
+## Agent Builder connector runtime bridge — 2027-01-02
+
+**Status: connector provider and REST authorization bridge implemented; production composition and Andalus callback integration remain open.**
+
+- [x] Pass safe authorization output from the registry to the selected provider, avoiding duplicate authorization and one-time approval receipt consumption.
+- [x] Carry the immutable tool name, project connection reference and trusted approval decision in the invocation context.
+- [x] Adapt the existing `AgentToolBinding` to a SPI invocation using a trusted run context; model arguments cannot override connection references.
+- [x] Adapt the existing REST authorization service to the SPI and preserve its live project connection, provider, scope, actor-policy and approval-evidence checks.
+- [x] Add a direct connector-registry-backed Agent Builder provider; Camel is not required for tool invocation.
+- [x] Add mandatory host-supplied JSON Schema validation and a host-owned connector configuration factory boundary.
+- [ ] Bind production schema validation, connector type mappings and secret-aware connector configuration factory.
+- [ ] Wire the invocation factory and registry into the real Andalus tool callback and test native plus connector-backed tools end to end.
+- [ ] Expose the tool catalog to Studio and validate selected tool versions during publish.
+- [ ] Verify publisher dependency closure includes only selected tools and connector provider artifacts.
+
+See [Agent Builder and connector interoperability](architecture/integration/AGENT-TOOL-INTEROPERABILITY.md).
 ### Tenant-scoped Integration deployment status read — 2027-01-02
 
 **Status: authenticated read-only REST projection and focused authorization/tenant-isolation tests authored; Maven/CI verification pending.**

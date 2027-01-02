@@ -120,3 +120,12 @@ approval receipts itself, or replace the existing Agent Builder runtime. Those r
 belong to trusted adapters and policy services. The runtime adapter must re-check authorization
 on every invocation and map the existing AgentToolBinding/connection-reference model to the
 provider's stable tool ID.
+
+
+### Authorization handoff
+
+The registry's authorizer returns an `AgentToolAuthorization` value which is passed unchanged to
+the selected provider. It may carry opaque connection identity and safe metadata, but never
+credentials or secret values. This handoff prevents providers from having to repeat authorization
+and accidentally consume one-time approval receipts twice. Native tools can return
+`AgentToolAuthorization.none()`.
