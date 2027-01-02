@@ -7,7 +7,7 @@
 ### Release dependency minimization and trusted extension contributions
 
 - [x] Add a trusted build-time SPI for extension-owned component-to-artifact mappings and internal artifact dependency edges; reject duplicate provider identities, duplicate contribution keys and built-in mapping overrides.
-- [ ] Wire Studio-published capability selections and trusted extension versions into the existing component lock and artifact resolver end to end.
+- [x] Wire Studio-published capability selections and trusted runtime-provider identities from `EngineAdapterDescriptor` through release provenance, generated POM roots and the artifact lock (PR #1807); keep generic engine-adapter metadata distinct from Maven provider artifact IDs.
 - [ ] Resolve the complete Maven effective dependency graph, including external coordinates, conflict mediation, optional dependencies, exclusions, repository provenance and immutable checksums.
 - [ ] Verify resolved SBOM contents against the actual application distribution and container layers.
 - [ ] Split broad runtime modules along proven capability boundaries and add minimal-design fixtures that assert unrelated modules are absent.
@@ -18,6 +18,18 @@ The initial SPI is a packaging extension point, not proof of dependency pruning.
 Do not claim minimal generated applications until the effective dependency graph and packaged
 contents pass the release verification gates in [Release artifact resolution](architecture/release-artifact-resolution.md).
 
+
+### Trusted runtime-provider release resolution — 2027-01-02
+
+**Status: trusted Studio-to-release provider selection path merged; complete dependency minimization remains open.**
+
+- [x] Resolve selected runtime-provider IDs from trusted adapter metadata and retain them in top-level and per-definition release provenance.
+- [x] Map selected provider IDs to trusted artifact contributions; Apache Camel's `apache-camel-core` provider selects `wayang-integration-camel`.
+- [x] Include only selected provider artifacts in generated POM roots and the artifact lock, with regression coverage for adapter metadata, extension contributions, POM selection and lock closure (PR #1807).
+- [ ] Resolve the complete Maven effective dependency graph, including third-party transitives, conflict mediation, optional dependencies, exclusions, repository provenance and immutable checksums.
+- [ ] Verify resolved SBOM contents against actual application distributions and container layers.
+
+**Important boundary:** this closes provider selection and provider-artifact root resolution; it does not make the current `wayang-embed` distribution physically minimal. `wayang-runtime` still brings BPMN, DMN, EIP and Agent modules transitively. Runtime handler extraction and staged-package verification remain separate gates.
 
 ## Agent Package lifecycle progress (2026-11-24)
 
