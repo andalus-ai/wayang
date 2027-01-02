@@ -78,11 +78,17 @@ public final class CamelExtensionRegistry {
         return extensions;
     }
 
-    /** Runtime descriptor capability identifiers, not a claim that every capability is enabled. */
-    public Set<String> capabilityIds() {
+    /**
+     * Capabilities that this adapter can execute today. Declarative contributions from
+     * third-party extensions remain discoverable but are not advertised as executable until
+     * a matching endpoint adapter or EIP compiler provider is installed.
+     */
+    public Set<String> executableCapabilityIds() {
         Set<String> capabilities = new LinkedHashSet<>();
-        endpointComponents.forEach(id -> capabilities.add("endpoint:" + id));
-        eipPatterns.forEach(id -> capabilities.add("pattern:" + id));
+        BUILT_IN_ENDPOINTS.stream().filter(endpointComponents::contains)
+                .forEach(id -> capabilities.add("endpoint:" + id));
+        BUILT_IN_PATTERNS.stream().filter(eipPatterns::contains)
+                .forEach(id -> capabilities.add("pattern:" + id));
         return Set.copyOf(capabilities);
     }
 
