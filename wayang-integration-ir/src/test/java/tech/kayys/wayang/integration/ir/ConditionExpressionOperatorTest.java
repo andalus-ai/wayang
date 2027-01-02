@@ -12,6 +12,8 @@ class ConditionExpressionOperatorTest {
             String expected = switch (kind) {
                 case HEADER_EXISTS, BODY_JSON_PATH_EXISTS -> "";
                 case BODY_JSON_PATH_EQUALS -> Character.toString('"') + "value" + '"';
+                case BODY_JSON_PATH_NUMBER_GREATER_THAN, BODY_JSON_PATH_NUMBER_LESS_THAN -> "1";
+                case BODY_JSON_PATH_NUMBER_BETWEEN -> "[1,2]";
                 default -> "value";
             };
             assertDoesNotThrow(() -> kind.isHeaderPredicate()
