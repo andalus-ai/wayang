@@ -155,6 +155,7 @@ public final class CamelExtensionRegistry {
             throw new IllegalArgumentException("Endpoint provider '" + provider.providerId()
                     + "' does not support role " + role + " for component '" + endpoint.componentId() + "'");
         }
+        provider.validateEndpoint(endpoint, role, context);
         String value = provider.createEndpointUri(endpoint, role, context);
         if (value == null || value.isBlank() || value.chars().anyMatch(Character::isISOControl)) {
             throw new IllegalArgumentException("Endpoint provider '" + provider.providerId()
