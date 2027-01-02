@@ -7,11 +7,11 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class ConditionExpressionOperatorTest {
     @Test
-    void acceptsEveryPortableHeaderOperator() {
+    void acceptsEveryPortableConditionOperator() {
         for (ConditionExpressionKind kind : ConditionExpressionKind.values()) {
             String expected = switch (kind) {
                 case HEADER_EXISTS, BODY_JSON_PATH_EXISTS -> "";
-                case BODY_JSON_PATH_EQUALS -> "\\"value\\"";
+                case BODY_JSON_PATH_EQUALS -> Character.toString('"') + "value" + '"';
                 default -> "value";
             };
             assertDoesNotThrow(() -> kind.isHeaderPredicate()
