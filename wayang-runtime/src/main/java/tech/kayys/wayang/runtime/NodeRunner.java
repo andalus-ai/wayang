@@ -207,10 +207,18 @@ public final class NodeRunner {
         }
         if (result instanceof ComponentExecutionResult.Suspended suspended) {
             Map<String, Object> details = new java.util.LinkedHashMap<>(suspended.details());
+            Object ticketNodeId = details.remove("nodeId");
             Object kind = details.remove("kind");
+            Object rawInfo = details.remove("info");
             Object dueAt = details.remove("dueAt");
             Object messageName = details.remove("messageName");
             Object correlationKey = details.remove("correlationKey");
+            if (ticketNodeId != null && (!(ticketNodeId instanceof String id) || !node.id().equals(id))) {
+                return new NodeOutcome.Failed("Component suspension nodeId does not match dispatched node", false);
+            }
+            if (rawInfo != null && !(rawInfo instanceof Map<?, ?>)) {
+                return new NodeOutcome.Failed("Component suspension info must be an object", false);
+            }
             if (dueAt != null && !(dueAt instanceof java.time.Instant)) {
                 return new NodeOutcome.Failed("Component suspension dueAt must be an Instant", false);
             }
@@ -220,8 +228,13 @@ public final class NodeRunner {
             if (correlationKey != null && !(correlationKey instanceof String)) {
                 return new NodeOutcome.Failed("Component suspension correlationKey must be a string", false);
             }
+            Map<String, Object> ticketInfo = new java.util.LinkedHashMap<>();
+            if (rawInfo instanceof Map<?, ?> info) {
+                info.forEach((key, value) -> ticketInfo.put(String.valueOf(key), value));
+            }
+            ticketInfo.putAll(details);
             return new NodeOutcome.Waiting(new WaitTicket(suspended.resumeToken(), node.id(),
-                    kind == null ? "component" : String.valueOf(kind), details,
+                    kind == null ? "component" : String.valueOf(kind), ticketInfo,
                     (java.time.Instant) dueAt, (String) messageName, (String) correlationKey));
         }
         if (result instanceof ComponentExecutionResult.Rejected rejected) {
