@@ -12,6 +12,9 @@ public record ConnectorOperationDescriptor(
         boolean mutating) {
     public ConnectorOperationDescriptor {
         operationId = required(operationId, "operationId");
+        if (!operationId.matches("[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*") || operationId.length() > 128) {
+            throw new IllegalArgumentException("operationId must be a lowercase logical identifier");
+        }
         displayName = required(displayName, "displayName");
         inputSchema = required(inputSchema, "inputSchema");
         outputSchema = required(outputSchema, "outputSchema");
