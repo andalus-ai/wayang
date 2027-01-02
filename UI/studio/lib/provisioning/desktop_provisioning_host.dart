@@ -127,7 +127,7 @@ class DesktopProvisioningHost implements ProvisioningHost {
     return ProvisioningInspection(
       supportedProfiles: Set.unmodifiable(supported),
       installedComponents: Map.unmodifiable(installed),
-      availableDiskBytes: diskBytes ?? 0,
+      availableDiskBytes: diskBytes,
       containerRuntimeAvailable: dockerAvailable,
       platformId: '${Platform.operatingSystem}-${await _architecture()}',
     );
