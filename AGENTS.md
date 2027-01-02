@@ -36,7 +36,7 @@ These instructions apply to the entire `andalus-ai/wayang` repository. Keep this
 - Wayang owns authoring, workflow definitions, composition, validation, compilation, component contracts, packaging, Studio-facing APIs, local runtime integration and its Management Agent.
 - Gamelan owns durable workflow execution, scheduling, retries, persistence and run lifecycle.
 - Andalus owns agent execution, models, tools, memory and agent lifecycle.
-- Agent Builder connector tools use the shared engine-neutral connector/tool contracts. Camel is an optional EIP execution adapter, never a prerequisite for Agent Builder; native and custom non-Camel tools remain first-class. Follow [Agent Builder and Studio guidance](docs/agent-guidance/20-agent-builder-and-studio.md) and [Agent tool interoperability](docs/architecture/AGENT-TOOLS-SKILLS-AND-RELEASE.md).
+- Agent Builder connector tools use the shared engine-neutral connector/tool contracts. Camel is an optional EIP execution adapter, never a prerequisite for Agent Builder; native and custom non-Camel tools remain first-class. Preserve trusted tenant/project/actor/workflow-run context through nested agent calls; never reconstruct it from model arguments or workflow variables. Follow [Agent Builder and Studio guidance](docs/agent-guidance/20-agent-builder-and-studio.md) and [Agent tool interoperability](docs/architecture/AGENT-TOOLS-SKILLS-AND-RELEASE.md).
 - Wayang Console remains a separate product/repository: `andalus-ai/wayang-console`.
 - Shared, versioned contracts for Wayang and Console belong in `andalus-ai/wayang-core`; Core must not depend on either application.
 - Wayang must remain usable without Numou or Wayang Console. Management availability must never be an execution dependency.

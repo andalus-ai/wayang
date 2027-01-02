@@ -30,10 +30,20 @@ public final class AgentRuntimes {
     public static Optional<AgentRuntime> select(String kind, Map<String, ServiceHandler.Connector> connectors, SecretResolver secrets,
             ConfigResolver config, Function<String, String> env,
             tech.kayys.wayang.agent.AgentToolInvocationAuthorizer authorizer) {
+        return select(kind, connectors, secrets, config, env, authorizer, null, null);
+    }
+
+    /** Selects the reference runtime with the host authorization boundary and engine-neutral provider registry. */
+    public static Optional<AgentRuntime> select(String kind, Map<String, ServiceHandler.Connector> connectors,
+            SecretResolver secrets, ConfigResolver config, Function<String, String> env,
+            tech.kayys.wayang.agent.AgentToolInvocationAuthorizer authorizer,
+            tech.kayys.wayang.integration.spi.agent.AgentToolRegistry registry,
+            tech.kayys.wayang.agent.AgentToolInvocationFactory invocationFactory) {
         String k = kind == null || kind.isBlank() ? "none" : kind.strip();
         return switch (k) {
             case "none" -> Optional.empty();
-            case "llm" -> Optional.of(new LlmAgentRuntime(connectors, secrets, config, env, authorizer));
+            case "llm" -> Optional.of(new LlmAgentRuntime(connectors, secrets, config, env,
+                    authorizer, registry, invocationFactory));
             default -> throw new IllegalStateException("wayang.agents must be none or llm, not '" + k + "'");
         };
     }

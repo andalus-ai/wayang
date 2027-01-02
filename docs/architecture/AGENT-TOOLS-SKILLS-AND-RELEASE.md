@@ -370,3 +370,32 @@ tools through the real `LlmAgentInvoker` / `AgentInvoker` path, including truste
 tenant/project isolation, operation-version pinning, denied and replayed approval, expired deadlines,
 provider failure/cleanup, cancellation, output redaction/bounds and compatibility with existing
 `ServiceHandler.Connector` tools.
+
+
+## 11. Reference model-loop dispatch adapter
+
+The reference `LlmAgentInvoker` accepts an optional `AgentToolRegistry` plus the existing
+`AgentToolInvocationFactory`. For an explicitly bound tool, it resolves the immutable connector
+operation tool ID and, when that exact provider descriptor is installed, dispatches through the SPI
+registry before considering the legacy `ServiceHandler.Connector` path. The registry performs the
+single SPI authorization handoff; the legacy authorizer is not called again for that invocation.
+Unmatched bindings continue through the legacy path for compatibility.
+
+The adapter verifies that the provider descriptor is connector-backed and matches the exact bound
+operation ID and version. A provider descriptor marked approval-required fails closed until the
+host supplies a verified approval flow. SPI calls require trusted tenant, stored-project, actor and
+workflow-run identity. `AgentHandler` supplies the engine run ID, and `SubAgents` propagates the
+immutable context through nested agent frames. The model contributes only the argument payload.
+
+The reference server can compose the optional registry/factory through the overloaded
+`AgentRuntimes.select(..., authorizer, registry, invocationFactory)`. The host still owns provider
+discovery, connector type-to-ID mapping, secret-aware connector configuration, operation policy,
+schema validation and result sanitization. This wiring point does not imply that every REST
+deployment has enabled or configured a registry.
+
+The synchronous model loop waits only until the remaining agent deadline, requests best-effort
+cancellation on timeout/interruption, enforces a 1 MiB provider-result envelope limit and preserves
+the existing model-facing untrusted-result wrapper and character bound. Provider implementations
+remain responsible for closing connector instances and ensuring secret values are not emitted in
+their result payloads. End-to-end cancellation semantics depend on provider support and require
+provider conformance tests.
