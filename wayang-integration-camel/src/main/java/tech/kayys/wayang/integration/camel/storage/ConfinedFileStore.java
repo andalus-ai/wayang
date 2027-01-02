@@ -47,6 +47,7 @@ public final class ConfinedFileStore {
         try (var policy = resolver.resolve(tenantId, configuration.storagePolicyId());
              var root = policy.openRoot();
              var directory = openDirectory(root, configuration.relativeDirectory(), policy.fileSystem())) {
+            enforcePolicy(policy, configuration, FileEndpointConfiguration.Operation.READ);
             var matcher = policy.fileSystem().getPathMatcher("glob:" + configuration.fileNamePattern());
             List<String> result = new ArrayList<>(configuration.maxMessagesPerPoll());
             int scanned = 0;
@@ -82,6 +83,7 @@ public final class ConfinedFileStore {
         try (var policy = resolver.resolve(tenantId, configuration.storagePolicyId());
              var root = policy.openRoot();
              var directory = openDirectory(root, configuration.relativeDirectory(), policy.fileSystem())) {
+            enforcePolicy(policy, configuration, FileEndpointConfiguration.Operation.READ);
             name = validatedName(configuration, fileName, policy.fileSystem());
             BasicFileAttributes attributes = attributes(directory.current(), name);
             if (!attributes.isRegularFile() || attributes.isSymbolicLink()) {
@@ -128,6 +130,7 @@ public final class ConfinedFileStore {
         try (var policy = resolver.resolve(tenantId, configuration.storagePolicyId());
              var root = policy.openRoot();
              var directory = openDirectory(root, configuration.relativeDirectory(), policy.fileSystem())) {
+            enforcePolicy(policy, configuration, FileEndpointConfiguration.Operation.WRITE);
             targetName = validatedName(configuration, fileName, policy.fileSystem());
             Path temporaryName = policy.fileSystem().getPath(".wayang-" + UUID.randomUUID() + ".part");
             Set<OpenOption> options = new HashSet<>();
@@ -174,6 +177,21 @@ public final class ConfinedFileStore {
                     }
                 }
             }
+        }
+    }
+
+
+    private static void enforcePolicy(FileStoragePolicyResolver.ResolvedFileStoragePolicy policy,
+                                      FileEndpointConfiguration configuration,
+                                      FileEndpointConfiguration.Operation operation) throws IOException {
+        boolean permitted = operation == FileEndpointConfiguration.Operation.READ
+                ? policy.readAllowed() : policy.writeAllowed();
+        if (!permitted) {
+            throw new IOException("Resolved storage policy does not permit this operation");
+        }
+        if (configuration.maxFileBytes() > policy.maxFileBytes()
+                || configuration.maxMessagesPerPoll() > policy.maxMessagesPerPoll()) {
+            throw new IOException("Endpoint resource limits exceed the resolved storage policy");
         }
     }
 
