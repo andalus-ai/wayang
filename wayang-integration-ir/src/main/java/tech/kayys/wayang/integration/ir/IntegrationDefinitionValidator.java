@@ -99,6 +99,10 @@ public final class IntegrationDefinitionValidator {
   for (int i=0;i<definition.conditionExpressions().size();i++) {
    ConditionExpression expression=definition.conditionExpressions().get(i);
    if (!expressionIds.add(expression.expressionId())) add(errors,"WIR_DUPLICATE_CONDITION_EXPRESSION", "conditionExpressions["+i+"]", "Duplicate condition expression id: "+expression.expressionId());
+   if (expression.kind().isBodyJsonPredicate() && definition.schemaVersion() < 6) {
+    add(errors,"WIR_JSON_BODY_CONDITION_SCHEMA_VERSION","conditionExpressions["+i+"]",
+        "JSON body predicates require Integration IR schema v6");
+   }
   }
   Set<String> routeIds=new HashSet<>();
   for(int i=0;i<definition.routes().size();i++) { RouteDefinition r=definition.routes().get(i); String p="routes["+i+"]"; if(!routeIds.add(r.routeId())) add(errors,"WIR_DUPLICATE_ROUTE",p,"Duplicate route id: "+r.routeId());

@@ -302,9 +302,10 @@ public final class CamelCoreIntegrationRuntime implements IntegrationRuntime {
                             } else if (route.choice() != null) {
                                 var choice = camelRoute.choice();
                                 for (CamelRouteCompiler.CompiledBranch branch : route.choice().branches()) {
-                                    choice.when(new HeaderEqualsPredicate(
-                                                    branch.kind(), branch.headerName(), branch.expectedValue()))
-                                            .to(branch.targetUri());
+                                    org.apache.camel.Predicate predicate = branch.kind().isHeaderPredicate()
+                                            ? new HeaderEqualsPredicate(branch.kind(), branch.headerName(), branch.expectedValue())
+                                            : new BodyJsonPathPredicate(branch.kind(), branch.jsonPath(), branch.expectedValue());
+                                    choice.when(predicate).to(branch.targetUri());
                                 }
                                 choice.otherwise().to(route.choice().defaultTargetUri());
                             } else if (route.actions().isEmpty()) {
