@@ -9,14 +9,14 @@ import java.util.Objects;
 import java.util.TreeMap;
 
 /**
- * Deterministic JSON representation for Integration IR schema versions 1, 2, 3, and 4.
+ * Deterministic JSON representation for Integration IR schema versions 1 through 5.
  *
  * <p>This deliberately has no JSON-library dependency: field order is explicit, map keys are
  * sorted by Java String order, and list order is preserved. This is a canonicalization contract,
  * not a general-purpose JSON parser or serializer.</p>
  */
 public final class CanonicalIntegrationJson {
-    public static final int SUPPORTED_SCHEMA_VERSION = 4;
+    public static final int SUPPORTED_SCHEMA_VERSION = 5;
 
     private CanonicalIntegrationJson() {
     }
@@ -117,6 +117,14 @@ public final class CanonicalIntegrationJson {
             field(json, "kafkaConfiguration");
             appendKafkaConfiguration(json, endpoint.kafkaConfiguration());
         }
+        if (schemaVersion >= 5) {
+            json.append(',');
+            field(json, "fileConfiguration");
+            appendFileConfiguration(json, endpoint.fileConfiguration());
+            json.append(',');
+            field(json, "databaseConfiguration");
+            appendDatabaseConfiguration(json, endpoint.databaseConfiguration());
+        }
         json.append('}');
     }
 
@@ -143,6 +151,32 @@ public final class CanonicalIntegrationJson {
         field(json, "maxPollRecords").append(configuration.maxPollRecords()).append(',');
         field(json, "maxPollIntervalMillis").append(configuration.maxPollIntervalMillis()).append(',');
         field(json, "maxMessageBytes").append(configuration.maxMessageBytes());
+        json.append('}');
+    }
+
+
+    private static void appendFileConfiguration(StringBuilder json, FileEndpointConfiguration c) {
+        if (c == null) { json.append("null"); return; }
+        json.append('{');
+        field(json, "storagePolicyId"); string(json, c.storagePolicyId()).append(',');
+        field(json, "relativeDirectory"); string(json, c.relativeDirectory()).append(',');
+        field(json, "operation"); string(json, c.operation().name()).append(',');
+        field(json, "fileNamePattern"); string(json, c.fileNamePattern()).append(',');
+        field(json, "maxFileBytes").append(c.maxFileBytes()).append(',');
+        field(json, "maxMessagesPerPoll").append(c.maxMessagesPerPoll()).append(',');
+        field(json, "moveAfterRead").append(c.moveAfterRead());
+        json.append('}');
+    }
+
+    private static void appendDatabaseConfiguration(StringBuilder json, DatabaseEndpointConfiguration c) {
+        if (c == null) { json.append("null"); return; }
+        json.append('{');
+        field(json, "dataSourcePolicyId"); string(json, c.dataSourcePolicyId()).append(',');
+        field(json, "statementId"); string(json, c.statementId()).append(',');
+        field(json, "operation"); string(json, c.operation().name()).append(',');
+        field(json, "fetchSize").append(c.fetchSize()).append(',');
+        field(json, "maxRows").append(c.maxRows()).append(',');
+        field(json, "queryTimeoutSeconds").append(c.queryTimeoutSeconds());
         json.append('}');
     }
 
