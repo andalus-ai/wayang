@@ -189,9 +189,17 @@ public final class CamelCoreIntegrationRuntime implements IntegrationRuntime {
                                 if (route.choice() != null) {
                                     throw new IllegalArgumentException("File consumers with content-based routing are not enabled in this adapter slice");
                                 }
-                                var split = camelRoute.split(exchange ->
-                                        fileStore.list(artifact.tenantId(), route.fileSource(),
-                                                fileName -> !processedFiles.contains(route.routeId() + "\\u0000" + fileName)));
+                                var split = camelRoute.split(new org.apache.camel.Expression() {
+                                    @Override
+                                    public <T> T evaluate(Exchange exchange, Class<T> type) {
+                                        try {
+                                            return type.cast(fileStore.list(artifact.tenantId(), route.fileSource(),
+                                                    fileName -> !processedFiles.contains(route.routeId() + "\\u0000" + fileName)));
+                                        } catch (java.io.IOException failure) {
+                                            throw new IllegalStateException("Unable to poll governed file endpoint", failure);
+                                        }
+                                    }
+                                });
                                 split.process(exchange -> {
                                     String fileName = exchange.getMessage().getBody(String.class);
                                     ByteArrayOutputStream payload = new ByteArrayOutputStream();
