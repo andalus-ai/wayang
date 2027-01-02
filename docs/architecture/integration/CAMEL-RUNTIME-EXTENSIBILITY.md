@@ -30,11 +30,14 @@ and rejects duplicate ownership. Declarative contributions alone are not executa
 
 Executable endpoint components are installed through `CamelEndpointAdapterProvider`. A provider
 declares a stable provider ID/version, one logical component ID and its supported endpoint roles.
-It receives a typed `EndpointDefinition` plus tenant/deployment-scoped identity and constructs the
-Camel URI itself. The compiler never accepts a raw Camel URI from the Studio definition. Provider
-URIs are checked for a matching component scheme, control characters, embedded user information
-and fragments. Provider implementations are loaded only from the trusted application classpath
-using Java `ServiceLoader`, or supplied explicitly by host wiring. Register providers in
+It receives a typed `EndpointDefinition` plus tenant/deployment-scoped identity, validates
+configuration and administrator-owned policy through `validateEndpoint`, and constructs the Camel
+URI itself. Network providers must enforce egress/SSRF policy there; credentials must use a
+governed secret boundary and never be copied into URI text. The compiler never accepts a raw
+Camel URI from the Studio definition. Provider URIs are checked for a matching component scheme,
+control characters, embedded user information, credential-like query parameters and fragments.
+Provider implementations are loaded only from the trusted application classpath using Java
+`ServiceLoader`, or supplied explicitly by host wiring. Register providers in
 `META-INF/services/tech.kayys.wayang.integration.camel.CamelEndpointAdapterProvider`.
 
 The runtime descriptor advertises installed endpoint providers. EIP declarations remain
