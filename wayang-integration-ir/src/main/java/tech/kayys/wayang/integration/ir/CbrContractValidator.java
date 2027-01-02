@@ -73,7 +73,12 @@ final class CbrContractValidator {
         route.edges().forEach(edge -> outgoing.merge(edge.fromNodeId(), 1L, Long::sum));
         Map<String, RouteNode> nodes = new HashMap<>();
         route.nodes().forEach(node -> nodes.putIfAbsent(node.nodeId(), node));
+        Set<String> branchTargets = new HashSet<>();
         for (RouteEdge branch : branches) {
+            if (!branchTargets.add(branch.toNodeId())) {
+                add(errors, "WIR_CBR_BRANCH_TARGET_DUPLICATE", path + ".edges",
+                        "Each CBR branch must target a distinct terminal send node");
+            }
             RouteNode target = nodes.get(branch.toNodeId());
             if (target == null || !SEND_PATTERN.equals(target.patternId()) || !target.properties().isEmpty()
                     || target.targetEndpointId() == null || outgoing.containsKey(branch.toNodeId())) {
