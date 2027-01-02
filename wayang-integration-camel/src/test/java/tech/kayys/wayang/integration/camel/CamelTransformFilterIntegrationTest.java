@@ -41,7 +41,7 @@ class CamelTransformFilterIntegrationTest {
                                 new RouteEdge("filter", "send", null)),
                         defaultPolicy())),
                 List.of(new ConditionExpression("accepted", ConditionExpressionKind.HEADER_EQUALS,
-                        "x-accepted", "true")));
+                        "X-Accepted", "true")));
 
         try (CamelCoreIntegrationRuntime runtime =
                      new CamelCoreIntegrationRuntime(RuntimeConfiguration.empty())) {
