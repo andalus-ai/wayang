@@ -7,6 +7,7 @@ import org.apache.camel.component.mock.MockEndpoint;
 import org.junit.jupiter.api.Test;
 import tech.kayys.wayang.integration.ir.EndpointDefinition;
 import tech.kayys.wayang.integration.ir.EndpointRole;
+import tech.kayys.wayang.integration.ir.FileEndpointConfiguration;
 import tech.kayys.wayang.integration.ir.ErrorPolicy;
 import tech.kayys.wayang.integration.ir.IntegrationDefinition;
 import tech.kayys.wayang.integration.ir.RetryPolicy;
@@ -20,6 +21,10 @@ import tech.kayys.wayang.integration.spi.runtime.DeploymentStatus;
 import tech.kayys.wayang.integration.spi.runtime.IntegrationArtifact;
 import tech.kayys.wayang.integration.spi.runtime.IntegrationFailureException;
 import tech.kayys.wayang.integration.spi.runtime.RuntimeConfiguration;
+import tech.kayys.wayang.integration.camel.storage.FileSystemFileStoragePolicyResolver;
+import org.junit.jupiter.api.io.TempDir;
+import java.nio.file.Files;
+import java.nio.file.Path;
 
 import java.lang.reflect.Modifier;
 import java.util.List;
@@ -661,6 +666,98 @@ class CamelCoreIntegrationRuntimeTest {
                 producer.stop();
             }
         }
+    }
+
+
+    @Test
+    void deploysFileConsumerAndProcessesEachFileOncePerRuntime(@TempDir Path temporary) throws Exception {
+        Path root = Files.createDirectory(temporary.resolve("file-in"));
+        Files.writeString(root.resolve("orders.csv"), "order_id\\n42\\n");
+        var resolver = new FileSystemFileStoragePolicyResolver(List.of(
+                new FileSystemFileStoragePolicyResolver.StoragePolicy(
+                        "tenant-a", "file-policy", root, 1024, 10, true, false)));
+        try (CamelCoreIntegrationRuntime runtime =
+                     new CamelCoreIntegrationRuntime(RuntimeConfiguration.empty(), resolver)) {
+            assertTrue(runtime.descriptor().capabilities().contains("endpoint:file.consumer"));
+            var receipt = runtime.deploy(fileConsumerDefinition()).toCompletableFuture().join();
+            String targetUri = CamelRouteCompiler.endpointUri(
+                    "tenant-a", "file-import", receipt.deploymentId(), "out");
+            runtime.camelContext().addRoutes(new RouteBuilder() {
+                @Override public void configure() {
+                    from(targetUri).routeId("file-consumer-test-target-" + receipt.deploymentId())
+                            .to("mock:file-consumer-output");
+                }
+            });
+            MockEndpoint output = runtime.camelContext().getEndpoint(
+                    "mock:file-consumer-output", MockEndpoint.class);
+            output.expectedMessageCount(1);
+            output.setResultWaitTime(7000);
+            output.assertIsSatisfied();
+            assertArrayEquals("order_id\\n42\\n".getBytes(),
+                    output.getExchanges().getFirst().getMessage().getBody(byte[].class));
+            Thread.sleep(1200);
+            assertEquals(1, output.getReceivedCounter(),
+                    "a file must not be emitted again on every timer poll within one runtime");
+        }
+    }
+
+    @Test
+    void deploysFileProducerAndPublishesPayloadWithoutOverwriting(@TempDir Path temporary) throws Exception {
+        Path root = Files.createDirectory(temporary.resolve("file-out"));
+        Files.createDirectory(root.resolve("outbound"));
+        var resolver = new FileSystemFileStoragePolicyResolver(List.of(
+                new FileSystemFileStoragePolicyResolver.StoragePolicy(
+                        "tenant-a", "file-policy", root, 1024, 10, false, true)));
+        try (CamelCoreIntegrationRuntime runtime =
+                     new CamelCoreIntegrationRuntime(RuntimeConfiguration.empty(), resolver)) {
+            var receipt = runtime.deploy(fileProducerDefinition()).toCompletableFuture().join();
+            String sourceUri = CamelRouteCompiler.endpointUri(
+                    "tenant-a", "file-export", receipt.deploymentId(), "in");
+            ProducerTemplate producer = runtime.camelContext().createProducerTemplate();
+            try {
+                producer.sendBodyAndHeader(sourceUri, "exported", "CamelFileName", "result.txt");
+            } finally {
+                producer.stop();
+            }
+            assertEquals("exported", Files.readString(root.resolve("outbound/result.txt")));
+            assertTrue(runtime.descriptor().capabilities().contains("endpoint:file.producer"));
+            runtime.undeploy(receipt.deploymentId()).toCompletableFuture().join();
+        }
+    }
+
+    @Test
+    void refusesFileDeploymentWithoutAnOperatorStorageResolver(@TempDir Path temporary) throws Exception {
+        IntegrationDefinition definition = fileProducerDefinition();
+        try (CamelCoreIntegrationRuntime runtime = new CamelCoreIntegrationRuntime(RuntimeConfiguration.empty())) {
+            assertThrows(CompletionException.class, () -> runtime.deploy(artifact(definition))
+                    .toCompletableFuture().join());
+        }
+    }
+
+    private static IntegrationDefinition fileConsumerDefinition() {
+        var file = new FileEndpointConfiguration("file-policy", "",
+                FileEndpointConfiguration.Operation.READ, "*.csv", 1024, 10, false);
+        return new IntegrationDefinition(5, "file-import", "1.0.0",
+                List.of(
+                        new EndpointDefinition("files", "file", EndpointRole.CONSUMER, Map.of(), Map.of(),
+                                null, null, file, null),
+                        new EndpointDefinition("out", "direct", EndpointRole.PRODUCER, Map.of(), Map.of())),
+                List.of(new RouteDefinition("file-import-route", "files", "send",
+                        List.of(new RouteNode("send", "wayang.send", Map.of(), "out")),
+                        List.of(), defaultPolicy())));
+    }
+
+    private static IntegrationDefinition fileProducerDefinition() {
+        var file = new FileEndpointConfiguration("file-policy", "outbound",
+                FileEndpointConfiguration.Operation.WRITE, "*.txt", 1024, 10, false);
+        return new IntegrationDefinition(5, "file-export", "1.0.0",
+                List.of(
+                        new EndpointDefinition("in", "direct", EndpointRole.CONSUMER, Map.of(), Map.of()),
+                        new EndpointDefinition("files", "file", EndpointRole.PRODUCER, Map.of(), Map.of(),
+                                null, null, file, null)),
+                List.of(new RouteDefinition("file-export-route", "in", "send",
+                        List.of(new RouteNode("send", "wayang.send", Map.of(), "files")),
+                        List.of(), defaultPolicy())));
     }
 
     private static IntegrationDefinition overlappingCbrDefinition() {
