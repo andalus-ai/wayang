@@ -114,6 +114,14 @@ final class CamelRouteCompiler {
                 if (node.targetEndpointId() != null) {
                     targets.add(node.targetEndpointId());
                 }
+                if (DYNAMIC_ROUTER_PATTERN.equals(node.patternId())) {
+                    List<String> dynamicTargets = parseEndpointIds(
+                            node.properties().get("allowedEndpointIds"), "dynamic router");
+                    if (dynamicTargets.stream().anyMatch(claimedSourceEndpoints::contains)) {
+                        throw new IllegalArgumentException(
+                                "Dynamic router cannot target a Direct endpoint consumed by another compiled route");
+                    }
+                }
             }
         }
 
