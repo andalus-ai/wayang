@@ -97,7 +97,15 @@ wy_core -> Flutter/platform-neutral dependencies
 9. Prefer additive APIs and delegating facades. Review callers and tests before removing compatibility contracts.
 10. Use semantic folder names only where their contents match those roles.
 
-## 6. Shell module ownership
+## 6. Host-owned feature module ownership
+
+- Keep host-owned feature screens under `features/<feature>/`; keep capability-owned editors in their `wy_*_plugin` packages.
+- A feature screen coordinates presentation and host providers. Extract state transitions, pure projections and substantial dialogs into sibling modules with narrow inputs/outputs.
+- Project listing, selection and lifecycle coordination stay in `features/projects/projects_screen.dart`; project-name validation remains in `project_edit.dart`; the create/rename dialog and its async validation/error presentation live in `project_edit_dialog.dart` and receive persistence as an injected callback.
+- Do not make a dialog call the Studio repository directly. The feature coordinator owns persistence and cache invalidation; the dialog owns form state, validation feedback and submit lifecycle.
+- Keep project-scope transitions isolated from project CRUD presentation because they coordinate unsaved BPMN/DMN editor state.
+
+## 7. Shell module ownership
 
 - `app_shell.dart`: responsive shell composition and host state wiring.
 - `studio_navigation.dart`: fixed platform sections, plugin navigation metadata and ordering.
@@ -108,7 +116,7 @@ wy_core -> Flutter/platform-neutral dependencies
 
 Derive rail, compact navigation and Go To destinations from the same assembled list. Keep plugin visibility filtering separate from server authorization.
 
-## 7. Bootstrap and host composition ownership
+## 8. Bootstrap and host composition ownership
 
 - `main.dart` only delegates to the bootstrap entry point.
 - `studio_bootstrap.dart` owns process startup and root provider-scope mounting.
@@ -119,7 +127,7 @@ Derive rail, compact navigation and Go To destinations from the same assembled l
 
 Do not split these into generic dependency-injection frameworks. Preserve one explicit composition root.
 
-## 8. Incremental refactoring protocol
+## 9. Incremental refactoring protocol
 
 1. Inspect the current tree, imports, public exports, provider ownership and tests.
 2. Identify the responsibility being separated and its current owner.
@@ -132,6 +140,9 @@ Do not split these into generic dependency-injection frameworks. Preserve one ex
 
 Do not combine a broad directory migration, visual redesign and behavior change in one patch. Keep each step reviewable and reversible.
 
-## 9. Current implementation slices
+## 10. Current implementation slices
 
 The shell navigation model/assembly and top-bar widget are isolated from `app_shell.dart`. Bootstrap, process-level provider overrides, global error reporting and capability-specific host adapter registrations are now separated into focused modules. These are structural improvements, not a claim that all Studio capability code is already modular.
+
+
+Project feature extraction is incremental: project CRUD coordination, project-scope transition policy, project-name validation and the create/rename form are separate responsibilities. The form receives a save callback and does not import the Studio repository, preserving a testable presentation boundary.
