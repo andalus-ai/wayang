@@ -26,7 +26,7 @@ public final class CamelEngineAdapterProvider implements EngineAdapterProvider {
                 ADAPTER_ID,
                 "1.0.0",
                 id(),
-                "camel",
+                "wayang.integration",
                 List.of("wayang.eip.pipeline"),
                 List.of(ADAPTER_ID)));
     }
