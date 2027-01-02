@@ -1,0 +1,96 @@
+# Wayang Integration SPI
+
+This module contains contracts shared by integration definitions, connector implementations,
+and execution providers. It must remain independent of Apache Camel, Quarkus, Jakarta CDI,
+database drivers, HTTP clients, and other transport/runtime implementation libraries.
+
+## Architectural boundaries
+
+- **Integration IR** describes logical endpoints, operations, mappings, routes and policies.
+- **Connector providers** implement logical external-system operations. They may use native
+  clients, vendor SDKs, database drivers, HTTP libraries, a custom protocol, or an optional
+  execution-engine adapter. A connector does not have to use Camel.
+- **Execution runtime providers** execute an integration artifact (for example, the Apache
+  Camel adapter or a future native Wayang execution engine).
+- **Extension providers** contribute trusted, versioned capabilities such as connectors,
+  EIP patterns, processors, triggers, actions, authentication, storage and agent tools.
+
+A connector provider and an execution runtime provider are deliberately separate SPIs. A
+connector must not require a Camel runtime merely to be discovered or invoked through its
+engine-neutral contract.
+
+## Extension manifest and registry
+
+Implement `IntegrationExtensionProvider` and return an immutable
+`IntegrationExtensionDescriptor` containing:
+
+- stable extension ID and semantic version;
+- extension SPI API version;
+- supported Wayang API compatibility interval (inclusive minimum, exclusive maximum);
+- contribution kinds and logical capabilities;
+- required/optional dependencies with semantic-version ranges.
+
+`IntegrationExtensionRegistry` validates identifiers, duplicate IDs, API compatibility,
+missing/incompatible dependencies and dependency cycles. Results are ordered deterministically.
+The registry is immutable after construction.
+
+The default extension SPI API version is currently `1`. Applications with a different
+supported API should use the explicit constructor/discovery overload. A provider is trusted
+application code: Java `ServiceLoader` discovery is not a sandbox and must only see
+administrator-installed artifacts.
+
+## Connector contract
+
+Implement `IntegrationConnectorProvider` and:
+
+1. contribute an extension descriptor declaring `CONNECTOR`;
+2. return one or more immutable `ConnectorDescriptor` values;
+3. create a tenant-scoped `IntegrationConnector` for a validated
+   `ConnectorConfiguration`;
+4. implement asynchronous `invoke(ConnectorInvocation)` and deterministic `close()`.
+
+The shared invocation/result envelopes use opaque bytes plus string metadata. They do not
+assume HTTP status codes, Camel exchanges, JMS messages, Kafka records, JDBC connections,
+or any particular serialization. Operation schemas are published with connector descriptors
+so Studio, validation, governance and the publisher can reason about the contract without
+loading engine-specific classes.
+
+The registry wraps created instances to enforce:
+- configured-tenant equality on every invocation;
+- declared operation allowlisting;
+- invocation deadline checks;
+- immutable payload copies;
+- non-null asynchronous result stages and values;
+- idempotent close behavior at the wrapper boundary.
+
+Secrets are represented only by opaque references in `ConnectorConfiguration`. Secret values
+must be resolved by the trusted secret service at execution time and must never be stored in
+IR, extension manifests, logs, Studio metadata or published artifacts.
+
+## ServiceLoader registration
+
+Register an implementation under both service interfaces because Java ServiceLoader does not
+enumerate a subinterface's service file when loading its parent interface:
+
+- `META-INF/services/tech.kayys.wayang.integration.spi.extension.IntegrationExtensionProvider`
+- `META-INF/services/tech.kayys.wayang.integration.spi.connector.IntegrationConnectorProvider`
+
+The extension registry discovers the extension manifest; the connector registry discovers
+connector factories and verifies that each factory's manifest matches the registered extension.
+
+Explicit application wiring is also supported and is preferable where deployments need a
+strict allowlist. Never accept class names, Maven coordinates, URLs, or class-loader paths
+from a workflow definition or tenant-controlled request.
+
+## Compatibility and future extension points
+
+This is a versioned Java SPI, not yet a complete plugin distribution/runtime system. Future
+work must add signed artifact provenance, SBOM/license checks, dependency convergence,
+classloader/process isolation, resource quotas, health/readiness, hot-reload policy, migration
+contracts and publisher dependency closure. New engine adapters must consume these contracts
+without introducing Camel dependencies into this module.
+
+EIP pattern compilers, native processors, event triggers and agent-tool providers should be
+separate narrow SPIs over engine-neutral descriptors. Engine-specific compilers may translate
+those contracts to Camel routes, native execution plans, or other engines without changing the
+connector contract.
