@@ -170,6 +170,24 @@ class CanonicalIntegrationJsonTest {
         assertEquals(64, CanonicalIntegrationJson.sha256(v5).length());
     }
 
+
+    @Test
+    void schemaV7SerializesNumericJsonBodyConditions() {
+        ConditionExpression numericCondition = new ConditionExpression(
+                "high-value", ConditionExpressionKind.BODY_JSON_PATH_NUMBER_BETWEEN,
+                null, "$.order.total", "[100.00,250.00]");
+        IntegrationDefinition v7 = new IntegrationDefinition(7, "orders", "7.0.0",
+                List.of(), List.of(), List.of(numericCondition));
+
+        String canonical = CanonicalIntegrationJson.serialize(v7);
+
+        assertTrue(canonical.contains("\"schemaVersion\":7"));
+        assertTrue(canonical.contains("\"kind\":\"BODY_JSON_PATH_NUMBER_BETWEEN\""));
+        assertTrue(canonical.contains("\"jsonPath\":\"$.order.total\""));
+        assertTrue(canonical.contains("\"expectedValue\":\"[100.00,250.00]\""));
+        assertEquals(64, CanonicalIntegrationJson.sha256(v7).length());
+    }
+
     private static IntegrationDefinition definition(Map<String, String> properties) {
         EndpointDefinition input = new EndpointDefinition("input", "http", EndpointRole.CONSUMER,
                 properties, Map.of("apiToken", new SecretReference("vault", "wayang/orders/api-token")));

@@ -103,6 +103,10 @@ public final class IntegrationDefinitionValidator {
     add(errors,"WIR_JSON_BODY_CONDITION_SCHEMA_VERSION","conditionExpressions["+i+"]",
         "JSON body predicates require Integration IR schema v6");
    }
+   if (expression.kind().isBodyJsonNumericPredicate() && definition.schemaVersion() < 7) {
+    add(errors,"WIR_JSON_NUMERIC_CONDITION_SCHEMA_VERSION","conditionExpressions["+i+"]",
+        "Numeric JSON body predicates require Integration IR schema v7");
+   }
   }
   Set<String> routeIds=new HashSet<>();
   for(int i=0;i<definition.routes().size();i++) { RouteDefinition r=definition.routes().get(i); String p="routes["+i+"]"; if(!routeIds.add(r.routeId())) add(errors,"WIR_DUPLICATE_ROUTE",p,"Duplicate route id: "+r.routeId());

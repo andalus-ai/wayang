@@ -41,6 +41,7 @@ The six concern documents partition the prior roadmap sections. No implementatio
 
 - [Runtime component execution metadata](architecture/runtime-component-execution-metadata.md) — reserved tenant/environment/correlation/idempotency context passed to selected component executors; focused tests authored, CI pending.
 - [Runtime source dependency inventory](roadmap/RUNTIME-AND-SECURITY.md#runtime-source-dependency-inventory--2027-01-02) — source-level domain coupling findings and the additive extraction sequence.
+- [Numeric JSON body routing](roadmap/INTEGRATIONS-AND-EIP.md#numeric-json-body-routing--2027-01-02) — schema-v7 exact numeric comparisons and inclusive ranges for Camel CBR; CI verification pending.
 - [Agent Builder connector interoperability](roadmap/INTEGRATIONS-AND-EIP.md#agent-builder-interoperability-over-the-integration-spi--2027-01-02) — engine-neutral tool-provider bridge and remaining model-loop integration.
 - [Studio shell modularization](roadmap/STUDIO-AND-AGENT-BUILDER.md#studio-shell-modularization-and-provisioning-model-correction--2027-01-02) — modular shell extraction and provisioning constructor correction.
 - [Trusted runtime-provider release resolution](roadmap/PUBLISHING-AND-RELEASES.md#trusted-runtime-provider-release-resolution--2027-01-02) — design-selected provider artifacts carried into generated release roots.

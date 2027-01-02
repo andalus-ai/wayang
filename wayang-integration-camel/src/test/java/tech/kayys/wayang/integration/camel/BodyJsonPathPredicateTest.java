@@ -78,7 +78,7 @@ class BodyJsonPathPredicateTest {
         assertThrows(IllegalArgumentException.class, () -> predicate(
                 ConditionExpressionKind.BODY_JSON_PATH_EXISTS, "$.items[*]", ""));
         assertThrows(IllegalArgumentException.class, () -> predicate(
-                ConditionExpressionKind.BODY_JSON_PATH_EXISTS, "$.a".repeat(18), ""));
+                ConditionExpressionKind.BODY_JSON_PATH_EXISTS, "$" + ".a".repeat(17), ""));
     }
 
     private static BodyJsonPathPredicate predicate(ConditionExpressionKind kind, String path, String expected) {
@@ -97,4 +97,36 @@ class BodyJsonPathPredicateTest {
                 Exchange.class.getClassLoader(), new Class<?>[]{Exchange.class},
                 (proxy, method, arguments) -> "getMessage".equals(method.getName()) ? message : null);
     }
+
+    @Test
+    void comparesJsonNumbersExactlyAndSupportsInclusiveRanges() {
+        Exchange exchange = exchange("{\"amount\":9007199254740993.12345678901234567890,"
+                + "\"count\":9007199254740993,\"asText\":\"10.5\",\"nothing\":null}");
+
+        assertTrue(predicate(ConditionExpressionKind.BODY_JSON_PATH_NUMBER_GREATER_THAN,
+                "$.amount", "9007199254740993.12345678901234567889").matches(exchange));
+        assertFalse(predicate(ConditionExpressionKind.BODY_JSON_PATH_NUMBER_GREATER_THAN,
+                "$.amount", "9007199254740993.12345678901234567890").matches(exchange));
+        assertTrue(predicate(ConditionExpressionKind.BODY_JSON_PATH_NUMBER_LESS_THAN,
+                "$.count", "9007199254740994").matches(exchange));
+        assertTrue(predicate(ConditionExpressionKind.BODY_JSON_PATH_NUMBER_BETWEEN,
+                "$.count", "[9007199254740993,9007199254740994]").matches(exchange));
+        assertFalse(predicate(ConditionExpressionKind.BODY_JSON_PATH_NUMBER_BETWEEN,
+                "$.amount", "[9007199254740993.12345678901234567891,9007199254740994]").matches(exchange));
+        assertFalse(predicate(ConditionExpressionKind.BODY_JSON_PATH_NUMBER_GREATER_THAN,
+                "$.asText", "10").matches(exchange));
+        assertFalse(predicate(ConditionExpressionKind.BODY_JSON_PATH_NUMBER_GREATER_THAN,
+                "$.nothing", "0").matches(exchange));
+    }
+
+    @Test
+    void rejectsMalformedOrReversedNumericRangesAtCompilation() {
+        for (String invalid : new String[] {"[2,1]", "[1,2,3]", "[1,\"2\"]", "[1e9999,2]"}) {
+            assertThrows(IllegalArgumentException.class, () -> predicate(
+                    ConditionExpressionKind.BODY_JSON_PATH_NUMBER_BETWEEN, "$.amount", invalid));
+        }
+        assertThrows(IllegalArgumentException.class, () -> predicate(
+                ConditionExpressionKind.BODY_JSON_PATH_NUMBER_GREATER_THAN, "$.amount", "\"10\""));
+    }
+
 }
