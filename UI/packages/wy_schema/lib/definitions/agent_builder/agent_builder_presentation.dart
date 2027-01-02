@@ -1,6 +1,6 @@
 part of '../agent_builder.dart';
 
-extension on _AgentBuilderState {
+mixin _AgentBuilderPresentation on _AgentBuilderStateBase {
 
   Widget _runtimeLimits(Map<String, dynamic> doc) => ExpansionTile(
         key: const ValueKey('agent-runtime-limits'),

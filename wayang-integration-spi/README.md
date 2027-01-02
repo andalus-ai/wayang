@@ -129,3 +129,31 @@ the selected provider. It may carry opaque connection identity and safe metadata
 credentials or secret values. This handoff prevents providers from having to repeat authorization
 and accidentally consume one-time approval receipts twice. Native tools can return
 `AgentToolAuthorization.none()`.
+
+
+## Tenant-scoped JMS and AMQP broker authorization
+
+The messaging runtime uses the additive MessagingBrokerPolicy contracts in the runtime
+package. Resolve a request only with an AuthenticatedTenantContext created from a verified
+server-side principal; never construct it from an artifact tenant ID or workflow input.
+ScopedMessagingBrokerPolicyResolver validates the returned policy's tenant ID, exact protocol,
+destination and operation, and rejects limits that exceed the request. Empty results and
+resolver failures are denials.
+
+The resolved policy contains only opaque administrator-owned connection-profile and
+credential-reference IDs. It does not contain a broker URL, JNDI name, arbitrary client
+properties or secret values. A transport adapter must resolve the connection profile through
+deployment wiring and obtain credentials through MessagingCredentialResolver only after
+policy authorization succeeds. The credential resolver implementation must independently
+verify tenant ownership of the reference.
+
+MessagingCredentialLease defensively copies username/password material, enforces an expiry,
+exposes caller-owned copies that must be wiped, and zeroes its owned arrays on close. Runtime
+adapters must close the lease immediately after configuring the client, wipe every temporary
+copy, and never log or retain credential material. This SPI is transport-neutral and adds no
+Camel, JMS, AMQP, Quarkus or broker-client dependency.
+
+These contracts do not enable JMS or AMQP execution. Deployment authorization must complete
+before any broker connection or other external side effect. Runtime connection pooling,
+revocation handling, connection-profile resolution, Camel component wiring and real-broker
+tests remain separate implementation gates.

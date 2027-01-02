@@ -724,3 +724,28 @@ See [Agent Builder and connector interoperability](../architecture/integration/A
 - Tests cover viewer access, cross-tenant not-found behavior, authorization before store access, invalid IDs and no runtime initialization.
 - This does not add list, reconcile, undeploy, invocation or runtime-control endpoints. Reconciliation remains a separate explicit gate.
 - Maven and CI verification remain pending; no passing test/build is claimed.
+
+
+### Explicit authenticated deployment reconciliation — 2027-01-02
+
+**Status: privileged REST operation and focused tests authored; Maven/CI verification pending.**
+
+- Added a separate `INTEGRATION_RECONCILE` capability. It is not implied by `INTEGRATION_READ` or `INTEGRATION_DEPLOY`; ADMIN receives it through the existing all-permissions role.
+- Added `POST /api/v1/integrations/deployments/{deploymentId}/reconcile`, deriving tenant identity only from the authenticated principal.
+- The endpoint delegates to the existing API-core reconciliation service, which performs tenant-scoped lookup before resolving the configured runtime and only reconciles `UNKNOWN` records.
+- Provider inspection is accepted only for an exact persisted provider, concrete runtime instance and runtime deployment identity. Optimistic revision conflicts are not retried or overwritten.
+- HTTP responses expose only the outcome and, on success, the new durable state/revision. No tenant, provider, runtime handle, route or canonical definition details are returned.
+- Unavailable/unsupported inspection returns 503; unresolved identity/state conflicts return 409; foreign-tenant and missing IDs return the same 404.
+- This operation never deploys, undeploys, reattaches or invokes routes. GET remains a read-only persisted snapshot.
+- Tests cover exact-instance ACTIVE reconciliation, permission denial, tenant isolation and runtime-instance mismatch. Maven/CI verification remains pending.
+### Tenant-scoped JMS and AMQP broker policy SPI — 2027-01-02
+
+**Status: engine-neutral policy and credential lease contracts authored with fail-closed scope validation and focused contract tests; Maven/CI verification pending. Transport execution remains disabled.**
+
+- Added an exact broker-policy request for JMS and AMQP 1.0, including protocol, destination, direction and bounded concurrency/prefetch. AMQP 1.0 is explicitly distinct from AMQP 0-9-1.
+- Added an administrator-resolved policy bound to an explicit tenant ID and opaque connection-profile/credential-reference IDs. No broker URL, JNDI value, provider option or secret is accepted from workflow input.
+- Added ScopedMessagingBrokerPolicyResolver, which rejects missing tenant context, cross-tenant policy results, destination/protocol/operation mismatches and policy limits wider than requested. Empty results and resolver failures remain denials.
+- Added MessagingCredentialResolver and an expiring, defensive-copy MessagingCredentialLease that wipes owned character arrays on close. Implementations must re-authorize tenant ownership of the credential reference; adapters must close leases and wipe temporary copies after client configuration.
+- The SPI remains independent of Camel, JMS/AMQP clients and Quarkus. No broker connection or endpoint execution is enabled by this contract increment.
+
+**Next gates:** implement the trusted connection-profile resolver and revocation-aware lease lifecycle; integrate authorization into deployment planning before side effects; then add Camel JMS/AMQP runtime adapters, bounded connection pooling, recovery semantics and real-broker integration tests. Run the full Maven reactor and CI before treating this increment as verified.
