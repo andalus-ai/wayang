@@ -115,7 +115,10 @@ final class CamelRouteCompiler {
                     targets.add(node.targetEndpointId());
                 }
                 if (ROUTING_SLIP_PATTERN.equals(node.patternId())) {
-                    targets.addAll(parseEndpointIds(node.properties().get("endpointIds"), "routing slip"));
+                    String configured = node.properties().get("endpointIds");
+                    if (configured != null && !configured.isBlank()) {
+                        targets.addAll(parseEndpointIds(configured, "routing slip"));
+                    }
                 }
                 if (DYNAMIC_ROUTER_PATTERN.equals(node.patternId())) {
                     List<String> dynamicTargets = parseEndpointIds(
