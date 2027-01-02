@@ -39,6 +39,9 @@ class ConfinedFileStoreTest {
         assertThrows(IOException.class, () -> store.write("tenant-a", write, "large.txt",
                 new ByteArrayInputStream("12345".getBytes())));
         assertFalse(Files.exists(storageRoot.resolve("large.txt")));
+        try (var files = Files.list(storageRoot)) {
+            assertFalse(files.anyMatch(path -> path.getFileName().toString().endsWith(".part")));
+        }
     }
 
     @Test
@@ -54,6 +57,12 @@ class ConfinedFileStoreTest {
                 new ByteArrayOutputStream()));
         assertThrows(IllegalArgumentException.class, () -> new FileEndpointConfiguration(
                 "storage-main", "../outside", FileEndpointConfiguration.Operation.READ, "*.csv", 1024, 10, false));
+        Path outside = Files.createTempDirectory("wayang-outside");
+        Files.writeString(outside.resolve("leak.csv"), "must-not-be-visible");
+        Files.createSymbolicLink(storageRoot.resolve("linked-directory"), outside);
+        var linked = new FileEndpointConfiguration("storage-main", "linked-directory",
+                FileEndpointConfiguration.Operation.READ, "*.csv", 1024, 10, false);
+        assertThrows(IOException.class, () -> store.list("tenant-a", linked));
     }
 
     @Test
