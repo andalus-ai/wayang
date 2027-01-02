@@ -40,11 +40,28 @@ Provider implementations are loaded only from the trusted application classpath 
 `ServiceLoader`, or supplied explicitly by host wiring. Register providers in
 `META-INF/services/tech.kayys.wayang.integration.camel.CamelEndpointAdapterProvider`.
 
-The runtime descriptor advertises installed endpoint providers. EIP declarations remain
-non-executable unless backed by a reviewed built-in compiler; third-party pattern compilers are
-the next SPI milestone. This avoids mapping unknown endpoints to Direct or advertising an
-unimplemented EIP as available. Endpoint secret references remain rejected until a governed
-credential-resolution contract is wired into the provider boundary.
+The runtime descriptor advertises installed endpoint providers and executable custom EIP
+pattern IDs. Third-party EIP compilers implement `CamelEipPatternCompiler`, declare a stable
+compiler ID/version and one or more custom logical pattern IDs, and are discovered from the
+trusted application classpath using Java `ServiceLoader` or supplied through explicit host
+wiring. Register them in
+`META-INF/services/tech.kayys.wayang.integration.camel.CamelEipPatternCompiler`.
+
+A pattern compiler owns the complete route containing its custom pattern IDs. A route cannot
+mix custom pattern IDs owned by different compiler providers; this avoids ambiguous ownership
+of route topology and delivery semantics. The compiler receives typed Integration IR, a
+tenant/deployment-scoped endpoint resolver and compiler-assigned route/source identities. It
+must validate all custom properties, resolve endpoints only through the context, enforce
+resource and security policy, and return the immutable Camel execution plan. Provider output
+cannot change the route ID or source URI assigned by Wayang. Third-party compilers cannot
+override built-in pattern IDs. Providers are trusted application code; this SPI does not make
+untrusted or workspace-installed code safe.
+
+The built-in pattern dispatch remains the reviewed default implementation. The SPI enables
+additional, independently versioned pattern implementations; extracting each built-in EIP
+compiler into its own provider remains a follow-up refactoring. Endpoint secret references
+remain rejected until a governed credential-resolution contract is wired into the provider
+boundary.
 
 The current adapter is deliberately closed and narrow:
 
