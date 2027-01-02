@@ -37,3 +37,19 @@ policy before a capability can be enabled.
 - Typed executable extension providers, provider lifecycle/isolation, compatibility manifests,
   and provider-specific integration tests are follow-up work; this registry alone is not a
   general plugin system.
+
+## Runtime shutdown lifecycle
+
+`CamelCoreIntegrationRuntime.close()` publishes `STOPPING`
+for active deployments before stopping the Camel context. On successful context shutdown,
+the deployments transition to `STOPPED` and the runtime rejects subsequent
+deployments. If Camel shutdown fails, deployments still in `STOPPING`
+transition to `FAILED` and `close()` throws; callers must
+not treat that failure as a completed graceful shutdown.
+
+The Camel shutdown strategy timeout is configurable through
+`runtime.shutdown-timeout-seconds` (default 45 seconds; accepted range
+1–300 seconds). This is a bounded shutdown wait, not a guarantee that every exchange can
+finish: work exceeding the configured timeout may prevent graceful completion. The runtime
+does not promise forced cancellation, rollback of external side effects, or exactly-once
+delivery during shutdown.
