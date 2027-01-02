@@ -5,15 +5,15 @@
 > Scope: Apache Camel, Integration IR, engine-neutral connector SPI, transport security, EIP compatibility, and integration operations.
 
 
+## 4A. Apache Camel integration-engine migration
+
 ### Numeric JSON body routing — 2027-01-02
 
 - [x] Add schema-v7 numeric CBR predicates for strict greater-than, strict less-than, and inclusive bounded ranges.
-- [x] Compare JSON numbers with exact \`BigDecimal\` / \`BigInteger\` semantics; reject coercion from strings, null, booleans, malformed ranges, reversed bounds, and excessive numeric precision/scale.
+- [x] Compare JSON numbers with exact `BigDecimal` / `BigInteger` semantics; reject coercion from strings, null, booleans, malformed ranges, reversed bounds, and excessive numeric precision/scale.
 - [x] Keep schema v1-v6 contracts and canonical output unchanged; require schema v7 for the new operators.
-- [ ] Verify the Integration IR and Camel module tests and full repository CI. The preceding schema-v6 PR's CI exposed a Java source compilation error in \`ConditionExpression\`; this branch repairs that source, but successful verification is not yet claimed. The same workflow also exposed unrelated current-main Studio and agent-module compilation failures that must be tracked separately.
+- [ ] Verify the Integration IR and Camel module tests and full repository CI. The preceding schema-v6 PR's CI exposed a Java source compilation error in `ConditionExpression`; this branch repairs that source, but successful verification is not yet claimed. The same workflow also exposed unrelated current-main Studio and agent-module compilation failures that must be tracked separately.
 
-
-## 4A. Apache Camel integration-engine migration
 
 Decision: Apache Camel is the primary EIP/protocol execution engine. Wayang owns the canonical integration definition, visual authoring, validation, governance, packaging and deployment lifecycle; Camel owns route execution, EIP primitives and supported protocol components. Gamelan remains responsible for durable business workflows, not ordinary message routing.
 
