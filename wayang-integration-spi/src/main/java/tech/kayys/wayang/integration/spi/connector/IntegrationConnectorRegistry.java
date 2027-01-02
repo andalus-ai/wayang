@@ -93,13 +93,18 @@ public final class IntegrationConnectorRegistry {
                     new IllegalStateException("Connector instance is closed"));
             if (!tenantId.equals(invocation.tenantId())) return java.util.concurrent.CompletableFuture.failedFuture(
                     new SecurityException("Connector invocation tenant does not match its configured tenant"));
+            if (!invocation.deadline().isAfter(java.time.Instant.now())) {
+                return java.util.concurrent.CompletableFuture.failedFuture(
+                        new java.util.concurrent.TimeoutException("Connector invocation deadline has expired"));
+            }
             if (!descriptor.operations().containsKey(invocation.operationId())) {
                 return java.util.concurrent.CompletableFuture.failedFuture(
                         new IllegalArgumentException("Unsupported connector operation: " + invocation.operationId()));
             }
             try {
                 return Objects.requireNonNull(delegate.invoke(invocation),
-                        "Connector returned a null CompletionStage");
+                        "Connector returned a null CompletionStage")
+                        .thenApply(result -> Objects.requireNonNull(result, "Connector returned a null result"));
             } catch (RuntimeException failure) {
                 return java.util.concurrent.CompletableFuture.failedFuture(failure);
             }
