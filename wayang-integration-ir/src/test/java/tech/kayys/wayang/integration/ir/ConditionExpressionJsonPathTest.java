@@ -65,4 +65,24 @@ class ConditionExpressionJsonPathTest {
         }
     }
 
+
+    @Test
+    void validatesJsonStringPredicateOperands() {
+        assertDoesNotThrow(() -> new ConditionExpression(
+                "contains", ConditionExpressionKind.BODY_JSON_PATH_STRING_CONTAINS,
+                null, "$.order.reference", "\"ORD-\""));
+        assertDoesNotThrow(() -> new ConditionExpression(
+                "starts-with", ConditionExpressionKind.BODY_JSON_PATH_STRING_STARTS_WITH,
+                null, "$.order.reference", "\"ORD\""));
+        assertDoesNotThrow(() -> new ConditionExpression(
+                "ends-with", ConditionExpressionKind.BODY_JSON_PATH_STRING_ENDS_WITH,
+                null, "$.order.reference", "\"-2027\""));
+
+        for (String invalid : new String[] {"ORD", "10", "null", "\"\"", "\"unterminated", "[]", "\"x\" trailing"}) {
+            assertThrows(IllegalArgumentException.class, () -> new ConditionExpression(
+                    "invalid-string", ConditionExpressionKind.BODY_JSON_PATH_STRING_CONTAINS,
+                    null, "$.order.reference", invalid));
+        }
+    }
+
 }
