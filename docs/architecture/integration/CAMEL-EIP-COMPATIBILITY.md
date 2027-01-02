@@ -225,6 +225,22 @@ Schema v6 adds two engine-neutral CBR operators: BODY_JSON_PATH_EQUALS and BODY_
 
 This is a bounded scalar-routing subset, not full JSONPath, JSONata, JOLT, schema validation, or a general body-query language. The Camel adapter owns parsing and execution; the IR carries only the path and typed scalar operand.
 
+
+## Numeric JSON body-field content routing — schema v7
+
+Schema v7 extends the bounded JSON body-path CBR predicates with three numeric operators:
+
+- \`BODY_JSON_PATH_NUMBER_GREATER_THAN\` — the selected JSON value must be a JSON number strictly greater than the configured numeric literal.
+- \`BODY_JSON_PATH_NUMBER_LESS_THAN\` — the selected JSON value must be a JSON number strictly less than the configured numeric literal.
+- \`BODY_JSON_PATH_NUMBER_BETWEEN\` — the selected JSON value must be a JSON number within the configured inclusive \`[lower, upper]\` JSON array.
+
+Numeric operands use JSON number syntax only; quoted numbers, booleans, null, NaN, and infinities are rejected. The range must contain exactly two numeric bounds, and its lower bound must not exceed its upper bound. Numeric precision and absolute decimal scale are bounded to 128; the JSON parser also caps each number token at 128 characters.
+
+The Camel predicate parses floating-point JSON values as \`BigDecimal\` and integer values as \`BigInteger\`, then compares through exact decimal arithmetic. It does not convert through binary floating point, coerce strings, or treat missing, null, or non-numeric values as numbers. The lower and upper range boundaries are inclusive; the greater-than and less-than operators are strict.
+
+Schema v7 is additive. Schema files v1-v6 and their canonical serialization remain unchanged. Numeric body predicates require schema v7; existing header and schema-v6 body predicates remain valid. Payload, nesting, duplicate-key, trailing-token, body-type, and bounded-path rules from schema v6 continue to apply. This remains a restricted scalar routing language, not arbitrary JSONPath, JSONata, scripting, or expression evaluation.
+
+
 ## JMS and AMQP 1.0 contract status — schema v5
 
 The JMS and AMQP 1.0 Integration IR endpoint contracts are being introduced additively in schema v5. JMS declares an administrator-owned broker policy ID, logical queue/topic destination, delivery mode, consumer acknowledgement mode, optional durable subscription, transaction flag, bounded concurrency and request/reply timeout. AMQP declares an administrator-owned broker policy ID, logical address, delivery durability, consumer settlement mode, durability, bounded prefetch and request/reply timeout. Neither contract accepts broker URLs, JNDI names, credentials, arbitrary provider options, or raw Camel endpoint URIs.
