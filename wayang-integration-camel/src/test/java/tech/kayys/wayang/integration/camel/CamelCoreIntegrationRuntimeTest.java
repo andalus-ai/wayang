@@ -1150,6 +1150,166 @@ class CamelCoreIntegrationRuntimeTest {
                                 List.of(), policy)));
     }
 
+
+    @Test
+    void aggregatorGroupsInterleavedCorrelationKeysAndEmitsBoundedBodyLists() throws Exception {
+        try (CamelCoreIntegrationRuntime runtime =
+                     new CamelCoreIntegrationRuntime(RuntimeConfiguration.empty())) {
+            var receipt = runtime.deploy(artifact(aggregatorDefinition(
+                    "aggregate-grouped", "GROUPED_BODIES", 3, 5_000, 4, 10))).toCompletableFuture().join();
+            String source = CamelRouteCompiler.endpointUri("tenant-a", "aggregate-grouped",
+                    receipt.deploymentId(), "in");
+            String target = CamelRouteCompiler.endpointUri("tenant-a", "aggregate-grouped",
+                    receipt.deploymentId(), "out");
+            runtime.camelContext().addRoutes(new RouteBuilder() {
+                @Override public void configure() {
+                    from(target).routeId("aggregate-grouped-target-" + receipt.deploymentId())
+                            .to("mock:aggregate-grouped");
+                }
+            });
+            MockEndpoint output = runtime.camelContext().getEndpoint("mock:aggregate-grouped", MockEndpoint.class);
+            output.expectedMessageCount(2);
+            ProducerTemplate producer = runtime.camelContext().createProducerTemplate();
+            try {
+                producer.sendBodyAndHeaders(source, "a-1", Map.of("X-Batch-ID", "batch-a"));
+                producer.sendBodyAndHeaders(source, "b-1", Map.of("X-Batch-ID", "batch-b"));
+                producer.sendBodyAndHeaders(source, "a-2", Map.of("X-Batch-ID", "batch-a"));
+                producer.sendBodyAndHeaders(source, "b-2", Map.of("X-Batch-ID", "batch-b"));
+                producer.sendBodyAndHeaders(source, "a-3", Map.of("X-Batch-ID", "batch-a"));
+                producer.sendBodyAndHeaders(source, "b-3", Map.of("X-Batch-ID", "batch-b"));
+                output.assertIsSatisfied();
+                boolean batchA = false;
+                boolean batchB = false;
+                for (Exchange exchange : output.getExchanges()) {
+                    String key = exchange.getMessage().getHeader("X-Batch-ID", String.class);
+                    assertEquals(3, exchange.getMessage().getHeader("Wayang-Aggregation-Size", Integer.class));
+                    assertEquals("size", exchange.getMessage().getHeader(
+                            "Wayang-Aggregation-Completion-Reason", String.class));
+                    if ("batch-a".equals(key)) {
+                        assertEquals(List.of("a-1", "a-2", "a-3"), exchange.getMessage().getBody());
+                        batchA = true;
+                    } else if ("batch-b".equals(key)) {
+                        assertEquals(List.of("b-1", "b-2", "b-3"), exchange.getMessage().getBody());
+                        batchB = true;
+                    }
+                }
+                assertTrue(batchA && batchB);
+            } finally {
+                producer.stop();
+            }
+        }
+    }
+
+    @Test
+    void aggregatorSupportsConcatenatedTextAndLatestStrategies() throws Exception {
+        try (CamelCoreIntegrationRuntime runtime =
+                     new CamelCoreIntegrationRuntime(RuntimeConfiguration.empty())) {
+            var concat = runtime.deploy(artifact(aggregatorDefinition(
+                    "aggregate-concat", "CONCATENATED_TEXT", 2, 5_000, 2, 4))).toCompletableFuture().join();
+            var latest = runtime.deploy(artifact(aggregatorDefinition(
+                    "aggregate-latest", "LATEST", 2, 5_000, 2, 4))).toCompletableFuture().join();
+            String concatSource = CamelRouteCompiler.endpointUri("tenant-a", "aggregate-concat",
+                    concat.deploymentId(), "in");
+            String concatTarget = CamelRouteCompiler.endpointUri("tenant-a", "aggregate-concat",
+                    concat.deploymentId(), "out");
+            String latestSource = CamelRouteCompiler.endpointUri("tenant-a", "aggregate-latest",
+                    latest.deploymentId(), "in");
+            String latestTarget = CamelRouteCompiler.endpointUri("tenant-a", "aggregate-latest",
+                    latest.deploymentId(), "out");
+            runtime.camelContext().addRoutes(new RouteBuilder() {
+                @Override public void configure() {
+                    from(concatTarget).routeId("aggregate-concat-target-" + concat.deploymentId())
+                            .to("mock:aggregate-concat");
+                    from(latestTarget).routeId("aggregate-latest-target-" + latest.deploymentId())
+                            .to("mock:aggregate-latest");
+                }
+            });
+            MockEndpoint concatOutput = runtime.camelContext().getEndpoint("mock:aggregate-concat", MockEndpoint.class);
+            MockEndpoint latestOutput = runtime.camelContext().getEndpoint("mock:aggregate-latest", MockEndpoint.class);
+            concatOutput.expectedBodiesReceived("AB");
+            latestOutput.expectedBodiesReceived("latest");
+            ProducerTemplate producer = runtime.camelContext().createProducerTemplate();
+            try {
+                producer.sendBodyAndHeaders(concatSource, "A", Map.of("X-Batch-ID", "concat"));
+                producer.sendBodyAndHeaders(concatSource, "B", Map.of("X-Batch-ID", "concat"));
+                producer.sendBodyAndHeaders(latestSource, "old", Map.of("X-Batch-ID", "latest"));
+                producer.sendBodyAndHeaders(latestSource, "latest", Map.of("X-Batch-ID", "latest"));
+                concatOutput.assertIsSatisfied();
+                latestOutput.assertIsSatisfied();
+            } finally {
+                producer.stop();
+            }
+        }
+    }
+
+    @Test
+    void aggregatorTimeoutEmitsPartialGroupWithCompletionMetadata() throws Exception {
+        try (CamelCoreIntegrationRuntime runtime =
+                     new CamelCoreIntegrationRuntime(RuntimeConfiguration.empty())) {
+            var receipt = runtime.deploy(artifact(aggregatorDefinition(
+                    "aggregate-timeout", "GROUPED_BODIES", 0, 1_000, 2, 5))).toCompletableFuture().join();
+            String source = CamelRouteCompiler.endpointUri("tenant-a", "aggregate-timeout",
+                    receipt.deploymentId(), "in");
+            String target = CamelRouteCompiler.endpointUri("tenant-a", "aggregate-timeout",
+                    receipt.deploymentId(), "out");
+            runtime.camelContext().addRoutes(new RouteBuilder() {
+                @Override public void configure() {
+                    from(target).routeId("aggregate-timeout-target-" + receipt.deploymentId())
+                            .to("mock:aggregate-timeout");
+                }
+            });
+            MockEndpoint output = runtime.camelContext().getEndpoint("mock:aggregate-timeout", MockEndpoint.class);
+            output.expectedMessageCount(1);
+            ProducerTemplate producer = runtime.camelContext().createProducerTemplate();
+            try {
+                producer.sendBodyAndHeaders(source, "partial", Map.of("X-Batch-ID", "timeout-batch"));
+                output.assertIsSatisfied();
+                Exchange completed = output.getExchanges().getFirst();
+                assertEquals(List.of("partial"), completed.getMessage().getBody());
+                assertEquals(1, completed.getMessage().getHeader("Wayang-Aggregation-Size", Integer.class));
+                assertEquals("timeout", completed.getMessage().getHeader(
+                        "Wayang-Aggregation-Completion-Reason", String.class));
+            } finally {
+                producer.stop();
+            }
+        }
+    }
+
+    @Test
+    void aggregatorRejectsMissingKeysAndEnforcesGroupAndMessageBounds() throws Exception {
+        try (CamelCoreIntegrationRuntime runtime =
+                     new CamelCoreIntegrationRuntime(RuntimeConfiguration.empty())) {
+            var receipt = runtime.deploy(artifact(aggregatorDefinition(
+                    "aggregate-bounds", "GROUPED_BODIES", 0, 5_000, 1, 2))).toCompletableFuture().join();
+            String source = CamelRouteCompiler.endpointUri("tenant-a", "aggregate-bounds",
+                    receipt.deploymentId(), "in");
+            ProducerTemplate producer = runtime.camelContext().createProducerTemplate();
+            try {
+                Exchange missingKey = producer.send(source, exchange -> exchange.getMessage().setBody("missing"));
+                assertTrue(missingKey.isFailed());
+                producer.sendBodyAndHeaders(source, "first", Map.of("X-Batch-ID", "group-a"));
+                Exchange tooManyGroups = producer.send(source, exchange -> {
+                    exchange.getMessage().setHeader("X-Batch-ID", "group-b");
+                    exchange.getMessage().setBody("second-group");
+                });
+                assertTrue(tooManyGroups.isFailed());
+                producer.sendBodyAndHeaders(source, "second", Map.of("X-Batch-ID", "group-a"));
+                Exchange tooManyMessages = producer.send(source, exchange -> {
+                    exchange.getMessage().setHeader("X-Batch-ID", "group-a");
+                    exchange.getMessage().setBody("third");
+                });
+                assertTrue(tooManyMessages.isFailed());
+                Exchange unsupportedBody = producer.send(source, exchange -> {
+                    exchange.getMessage().setHeader("X-Batch-ID", "group-a");
+                    exchange.getMessage().setBody(42);
+                });
+                assertTrue(unsupportedBody.isFailed());
+            } finally {
+                producer.stop();
+            }
+        }
+    }
+
     @Test
     void splitterProcessesEachBoundedBodyPartAndPreservesDownstreamRouting() throws Exception {
         try (CamelCoreIntegrationRuntime runtime =
@@ -1208,6 +1368,27 @@ class CamelCoreIntegrationRuntimeTest {
                 producer.stop();
             }
         }
+    }
+
+
+    private static IntegrationDefinition aggregatorDefinition(String integrationId, String strategy,
+                                                               int completionSize, long completionTimeoutMillis,
+                                                               int maxGroups, int maxMessagesPerGroup) {
+        return new IntegrationDefinition(7, integrationId, "1.0.0",
+                List.of(
+                        new EndpointDefinition("in", "direct", EndpointRole.CONSUMER, Map.of(), Map.of()),
+                        new EndpointDefinition("out", "direct", EndpointRole.PRODUCER, Map.of(), Map.of())),
+                List.of(new RouteDefinition(integrationId + "-aggregate-route", "in", "aggregate",
+                        List.of(
+                                new RouteNode("aggregate", "wayang.aggregator", Map.of(
+                                        "correlationHeader", "X-Batch-ID",
+                                        "strategy", strategy,
+                                        "completionSize", Integer.toString(completionSize),
+                                        "completionTimeoutMillis", Long.toString(completionTimeoutMillis),
+                                        "maxGroups", Integer.toString(maxGroups),
+                                        "maxMessagesPerGroup", Integer.toString(maxMessagesPerGroup)), null),
+                                new RouteNode("send", "wayang.send", Map.of(), "out")),
+                        List.of(new RouteEdge("aggregate", "send")), defaultPolicy())));
     }
 
     private static IntegrationDefinition splitterDefinition(int maxParts) {
