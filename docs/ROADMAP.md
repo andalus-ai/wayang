@@ -1782,3 +1782,13 @@ Status: probe harness added; first CI attempt was blocked by a missing reactor a
 - Tests cover exact-instance state mapping, exact-instance NOT_FOUND, cross-instance rejection, unsupported/failed/unknown observations, tenant isolation, provider mismatch, and a concurrent-writer race.
 - No REST status/undeploy/list endpoints, auto-redeploy, runtime reattachment, cross-replica coordination, or exactly-once guarantees are added.
 - Next gate: run API-core and JDBC module tests plus PostgreSQL-backed integration tests in CI; then review provider ownership and runtime selection wiring before exposing any tenant-scoped management endpoint.
+
+
+### Camel structured JSON mapping — implementation authored; CI verification pending (2027-01-02)
+
+- Added the bounded `wayang.json-transform` compiler/runtime pattern for JSON object `set`, `remove`, and same-parent `rename`.
+- Added strict dotted-property path validation (maximum 16 levels; simple property identifiers only), literal JSON parsing with duplicate-key/trailing-token rejection, and 16 KiB literal / 1 MiB message limits.
+- Added runtime coverage for nested set/rename/remove and compiler rejection coverage for scripts, array-index paths, duplicate JSON keys, and trailing tokens.
+- Updated the Camel compatibility inventory and module-specific implementation guidance.
+- This does not claim JSONata/JOLT/JSONPath support, schema validation, full mapper coverage, or legacy EIP parity. Existing legacy execution remains unchanged.
+- Next gate: run the targeted Camel module tests and full repository CI; fix any compilation/runtime failures before marking this capability verified.
