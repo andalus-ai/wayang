@@ -35,7 +35,7 @@ class ConditionExpressionJsonPathTest {
     }
     @Test
     void bodyEqualsAcceptsOnlyJsonScalarLiterals() {
-        for (String invalid : new String[] {"high", "{not-json}", "[1,2]", "\\"unterminated"}) {
+        for (String invalid : new String[] {"high", "{not-json}", "[1,2]", Character.toString('"') + "unterminated"}) {
             assertThrows(IllegalArgumentException.class, () -> new ConditionExpression(
                     "invalid-json-scalar", ConditionExpressionKind.BODY_JSON_PATH_EQUALS,
                     null, "$.order.priority", invalid));
