@@ -43,6 +43,7 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class CamelCoreIntegrationRuntime implements IntegrationRuntime {
     private static final String ENGINE_ID = "apache-camel-core";
+    private static final int MAX_TRACKED_FILE_DELIVERIES = 100_000;
     private static final Set<String> ALLOWED_CONFIGURATION = Set.of("runtime.id");
 
     private final CamelContext camelContext;
@@ -194,7 +195,14 @@ public final class CamelCoreIntegrationRuntime implements IntegrationRuntime {
                                     public <T> T evaluate(Exchange exchange, Class<T> type) {
                                         try {
                                             return type.cast(fileStore.list(artifact.tenantId(), route.fileSource(),
-                                                    fileName -> !processedFiles.contains(route.routeId() + "\\u0000" + fileName)));
+                                                    fileName -> {
+                                                        String key = route.routeId() + "\\u0000" + fileName;
+                                                        if (processedFiles.contains(key)) return false;
+                                                        if (processedFiles.size() >= MAX_TRACKED_FILE_DELIVERIES) {
+                                                            throw new IllegalStateException("Per-deployment in-memory file delivery ledger is full");
+                                                        }
+                                                        return true;
+                                                    }));
                                         } catch (java.io.IOException failure) {
                                             throw new IllegalStateException("Unable to poll governed file endpoint", failure);
                                         }
