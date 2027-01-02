@@ -1953,3 +1953,17 @@ This increment is an SPI foundation, not a claim of completed Agent Builder inte
 - [ ] Keep provider execution disabled until runtime tests, independent process isolation, syscall policy, cgroup resource enforcement and teardown evidence all pass.
 
 **Evidence boundary:** these tests exercise the native FFM library and descriptor lifecycle on CI kernels. They do not prove provider process isolation, container escape resistance, privileged-host threat resistance, or production resource enforcement.
+### Runtime capability modularization — 2027-01-02
+
+**Status: dependency boundary audited and architecture decision documented; source-level runtime extraction and Maven verification remain open.**
+
+- [x] Confirm the current `wayang-embed -> wayang-runtime` dependency and the five domain modules directly pulled by `wayang-runtime`: expression, DMN, BPMN, EIP and Agent.
+- [x] Document the target runtime-core plus independently selectable domain-provider composition, compatibility-aggregator policy, Camel capability boundary, lockfile requirements and acceptance tests in [Runtime capability modularization](architecture/runtime-capability-modularization.md).
+- [ ] Inventory source-level imports and service registrations from `wayang-runtime` into each domain module before changing any Maven edge.
+- [ ] Extract domain-neutral runtime contracts/core additively; preserve existing public entry points and artifacts.
+- [ ] Add independently selectable BPMN, DMN, Agent/Skill and EIP runtime providers and isolated-classpath tests.
+- [ ] Add small embed entry points while retaining `wayang-embed` as a compatibility aggregator.
+- [ ] Resolve the complete Maven graph (including third-party transitive dependencies) and produce checksum-backed locks.
+- [ ] Verify thin staged distributions and SBOMs against actual JAR contents for single-capability and mixed designs.
+
+**Status boundary:** no runtime module was removed, renamed, or narrowed in this increment. No dependency-pruning or minimal-package claim is made. The next code change must be based on a complete import/provider inventory, not on editing the current POM dependency list alone.
