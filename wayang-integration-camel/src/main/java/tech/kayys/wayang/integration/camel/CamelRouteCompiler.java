@@ -33,6 +33,9 @@ final class CamelRouteCompiler {
     static final String DIRECT_COMPONENT = "direct";
     static final String SEND_PATTERN = "wayang.send";
     static final String CBR_PATTERN = "wayang.content-based-router";
+    static final String ROUTING_SLIP_PATTERN = "wayang.routing-slip";
+    static final String DYNAMIC_ROUTER_PATTERN = "wayang.dynamic-router";
+    static final int MAX_ROUTING_HOPS = 32;
     static final int MAX_RETRY_ATTEMPTS = 10;
 
     private final IntegrationDefinitionValidator validator;
@@ -46,7 +49,8 @@ final class CamelRouteCompiler {
 
             @Override
             public boolean supportsPattern(String patternId) {
-                return SEND_PATTERN.equals(patternId) || CBR_PATTERN.equals(patternId);
+                return SEND_PATTERN.equals(patternId) || CBR_PATTERN.equals(patternId)
+                        || ROUTING_SLIP_PATTERN.equals(patternId) || DYNAMIC_ROUTER_PATTERN.equals(patternId);
             }
         };
         this.validator = new IntegrationDefinitionValidator(catalog);
@@ -166,6 +170,12 @@ final class CamelRouteCompiler {
 
         Map<String, RouteNode> nodes = new HashMap<>();
         route.nodes().forEach(node -> nodes.put(node.nodeId(), node));
+        if (nodes.values().stream().anyMatch(node -> ROUTING_SLIP_PATTERN.equals(node.patternId()))) {
+            return compileRoutingSlipRoute(route, source, endpoints, nodes, tenantId, integrationId, deploymentId);
+        }
+        if (nodes.values().stream().anyMatch(node -> DYNAMIC_ROUTER_PATTERN.equals(node.patternId()))) {
+            return compileDynamicRouterRoute(route, source, endpoints, nodes, tenantId, integrationId, deploymentId);
+        }
         if (nodes.values().stream().anyMatch(node -> CBR_PATTERN.equals(node.patternId()))) {
             return compileCbrRoute(route, source, endpoints, conditionExpressions, nodes,
                     tenantId, integrationId, deploymentId);
@@ -225,6 +235,97 @@ final class CamelRouteCompiler {
         String routeId = compiledRouteId(tenantId, integrationId, deploymentId, route);
         String sourceUri = endpointUri(tenantId, integrationId, deploymentId, source.endpointId());
         return new CompiledRoute(routeId, sourceUri, targetUris, null, route.errorPolicy().retryPolicy());
+    }
+
+    private CompiledRoute compileRoutingSlipRoute(RouteDefinition route, EndpointDefinition source,
+                                                   Map<String, EndpointDefinition> endpoints,
+                                                   Map<String, RouteNode> nodes,
+                                                   String tenantId, String integrationId, String deploymentId) {
+        if (nodes.size() != 1 || !route.edges().isEmpty()) {
+            throw new IllegalArgumentException("Routing slip must be a single terminal node without graph edges");
+        }
+        RouteNode node = nodes.get(route.startNodeId());
+        if (node == null || !ROUTING_SLIP_PATTERN.equals(node.patternId()) || node.targetEndpointId() != null
+                || !node.properties().keySet().equals(Set.of("endpointIds"))) {
+            throw new IllegalArgumentException("Routing slip requires only the endpointIds property");
+        }
+        List<String> endpointIds = parseEndpointIds(node.properties().get("endpointIds"), "routing slip");
+        if (endpointIds.size() > MAX_ROUTING_HOPS) {
+            throw new IllegalArgumentException("Routing slip exceeds the maximum of " + MAX_ROUTING_HOPS + " hops");
+        }
+        List<String> targetUris = new ArrayList<>();
+        for (String endpointId : endpointIds) {
+            EndpointDefinition target = endpoints.get(endpointId);
+            if (target == null || (target.role() != EndpointRole.PRODUCER
+                    && target.role() != EndpointRole.BIDIRECTIONAL)) {
+                throw new IllegalArgumentException("Routing slip destination must be a declared producer-capable endpoint: " + endpointId);
+            }
+            targetUris.add(endpointUri(tenantId, integrationId, deploymentId, endpointId));
+        }
+        validateErrorPolicy(route.errorPolicy());
+        return new CompiledRoute(compiledRouteId(tenantId, integrationId, deploymentId, route),
+                endpointUri(tenantId, integrationId, deploymentId, source.endpointId()), targetUris,
+                null, route.errorPolicy().retryPolicy(), null);
+    }
+
+    private CompiledRoute compileDynamicRouterRoute(RouteDefinition route, EndpointDefinition source,
+                                                     Map<String, EndpointDefinition> endpoints,
+                                                     Map<String, RouteNode> nodes,
+                                                     String tenantId, String integrationId, String deploymentId) {
+        if (nodes.size() != 1 || !route.edges().isEmpty()) {
+            throw new IllegalArgumentException("Dynamic router must be a single terminal node without graph edges");
+        }
+        RouteNode node = nodes.get(route.startNodeId());
+        if (node == null || !DYNAMIC_ROUTER_PATTERN.equals(node.patternId()) || node.targetEndpointId() != null
+                || !node.properties().keySet().equals(Set.of("destinationHeader", "allowedEndpointIds", "maxHops"))) {
+            throw new IllegalArgumentException(
+                    "Dynamic router requires destinationHeader, allowedEndpointIds and maxHops properties");
+        }
+        String header = node.properties().get("destinationHeader");
+        if (header == null || !header.matches("[A-Za-z0-9][A-Za-z0-9._-]{0,127}")) {
+            throw new IllegalArgumentException("Dynamic router destinationHeader must be a safe header token");
+        }
+        int maxHops;
+        try {
+            maxHops = Integer.parseInt(node.properties().get("maxHops"));
+        } catch (RuntimeException invalid) {
+            throw new IllegalArgumentException("Dynamic router maxHops must be an integer", invalid);
+        }
+        if (maxHops < 1 || maxHops > MAX_ROUTING_HOPS) {
+            throw new IllegalArgumentException("Dynamic router maxHops must be between 1 and " + MAX_ROUTING_HOPS);
+        }
+        List<String> allowedIds = parseEndpointIds(node.properties().get("allowedEndpointIds"), "dynamic router");
+        if (allowedIds.size() > MAX_ROUTING_HOPS) {
+            throw new IllegalArgumentException("Dynamic router allowlist exceeds " + MAX_ROUTING_HOPS + " endpoints");
+        }
+        Map<String, String> allowedUris = new HashMap<>();
+        for (String endpointId : allowedIds) {
+            EndpointDefinition target = endpoints.get(endpointId);
+            if (target == null || (target.role() != EndpointRole.PRODUCER
+                    && target.role() != EndpointRole.BIDIRECTIONAL)) {
+                throw new IllegalArgumentException("Dynamic router destination must be a declared producer-capable endpoint: " + endpointId);
+            }
+            allowedUris.put(endpointId, endpointUri(tenantId, integrationId, deploymentId, endpointId));
+        }
+        validateErrorPolicy(route.errorPolicy());
+        return new CompiledRoute(compiledRouteId(tenantId, integrationId, deploymentId, route),
+                endpointUri(tenantId, integrationId, deploymentId, source.endpointId()), List.of(),
+                null, route.errorPolicy().retryPolicy(),
+                new CompiledDynamicRouter(header, maxHops, allowedUris));
+    }
+
+    private static List<String> parseEndpointIds(String configured, String pattern) {
+        if (configured == null || configured.isBlank()) {
+            throw new IllegalArgumentException(pattern + " endpointIds must not be empty");
+        }
+        List<String> ids = java.util.Arrays.stream(configured.split(",", -1)).map(String::trim).toList();
+        if (ids.stream().anyMatch(id -> !id.matches("[A-Za-z0-9][A-Za-z0-9._:-]{0,127}"))) {
+            throw new IllegalArgumentException(pattern + " endpoint IDs must use the restricted identifier format");
+        }
+        if (ids.stream().distinct().count() != ids.size()) {
+            throw new IllegalArgumentException(pattern + " endpoint IDs must be unique");
+        }
+        return ids;
     }
 
     private CompiledRoute compileCbrRoute(RouteDefinition route, EndpointDefinition source,
@@ -327,7 +428,7 @@ final class CamelRouteCompiler {
     }
 
     record CompiledRoute(String routeId, String sourceUri, List<String> targetUris,
-                         CompiledChoice choice, RetryPolicy retryPolicy) {
+                         CompiledChoice choice, RetryPolicy retryPolicy, CompiledDynamicRouter dynamicRouter) {
         CompiledRoute {
             Objects.requireNonNull(routeId, "routeId");
             Objects.requireNonNull(sourceUri, "sourceUri");
@@ -336,11 +437,19 @@ final class CamelRouteCompiler {
         }
 
         CompiledRoute(String routeId, String sourceUri, List<String> targetUris, CompiledChoice choice) {
-            this(routeId, sourceUri, targetUris, choice, new RetryPolicy(1, 0, 0, 1.0d, false));
+            this(routeId, sourceUri, targetUris, choice, new RetryPolicy(1, 0, 0, 1.0d, false), null);
         }
 
         CompiledRoute(String routeId, String sourceUri, List<String> targetUris) {
-            this(routeId, sourceUri, targetUris, null, new RetryPolicy(1, 0, 0, 1.0d, false));
+            this(routeId, sourceUri, targetUris, null, new RetryPolicy(1, 0, 0, 1.0d, false), null);
+        }
+    }
+
+    record CompiledDynamicRouter(String destinationHeader, int maxHops, Map<String, String> allowedUris) {
+        CompiledDynamicRouter {
+            Objects.requireNonNull(destinationHeader, "destinationHeader");
+            if (maxHops < 1 || maxHops > MAX_ROUTING_HOPS) throw new IllegalArgumentException("maxHops out of range");
+            allowedUris = Map.copyOf(allowedUris);
         }
     }
 
