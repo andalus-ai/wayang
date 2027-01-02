@@ -59,3 +59,14 @@ The current `IntegrationRuntime` API has no trusted tenant identity or durable s
 - [ ] Rolling-upgrade compatibility tests for stored IR and compiler versions.
 
 Until these gates are complete, deploy this adapter as a single-process, process-local runtime and treat restart as loss of in-memory deployment state. Use durable brokers for messages; do not rely on Camel Direct endpoints or in-memory queues for crash recovery.
+
+
+## Runtime ownership lease and fencing boundary
+
+The Integration deployment ledger's optimistic revision is not a runtime lease. Wayang's generic deployment reconciliation worker also has expiring work claims and opaque ownership tokens, but those claims coordinate queued reconciliation work, not long-lived runtime ownership. Do not reuse that work queue as a runtime lease registry.
+
+The proposed Integration runtime lease is keyed by a stable provider/runtime scope and records the concrete owner instance, expiry, optimistic revision and a monotonically increasing fencing token. Acquisition, renewal and release must be atomic and owner/token conditional. Database time is authoritative for lease expiry.
+
+A lease expiry does not prove that an old process stopped. A provider must enforce fencing at its side-effect boundary and reject stale tokens before automatic takeover is safe. The current process-local Camel Core adapter is not takeover-capable: keep it single-process, fail closed on uncertain lease ownership, and do not duplicate or restore routes on another replica based only on expiry. Remote providers may opt in only after proving stable scope identity, durable fencing, exact-instance inspection and stale-token rejection.
+
+See [ADR: Integration Runtime Ownership Leases and Fencing](../../decisions/ADR-INTEGRATION-RUNTIME-OWNERSHIP-LEASES.md). This is a design gate only; no lease implementation or multi-replica recovery is claimed.
