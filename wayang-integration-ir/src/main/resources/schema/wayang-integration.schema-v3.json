@@ -351,14 +351,21 @@
           "$ref": "#/$defs/nonEmptyString"
         },
         "kind": {
-          "const": "HEADER_EQUALS"
+          "enum": [
+            "HEADER_EQUALS",
+            "HEADER_NOT_EQUALS",
+            "HEADER_EXISTS",
+            "HEADER_CONTAINS",
+            "HEADER_STARTS_WITH"
+          ]
         },
         "headerName": {
           "type": "string",
           "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
         },
         "expectedValue": {
-          "type": "string"
+          "type": "string",
+          "maxLength": 4096
         }
       }
     }
