@@ -287,3 +287,17 @@ The Gamelan runtime reactor is now built with the standalone module's `remote-gr
 The first CI attempt reached the Wayang module-install phase but did not reach release generation or the live probe: Maven could not resolve the worker's test-scoped `gamelan-sdk-client-local:0.1.1` dependency from Central. The workflow now selects `sdk/gamelan-sdk-client-local` alongside the standalone runtime in the Gamelan reactor, so its artifact and transitive reactor dependencies are installed locally. Follow-on diagnostics now skip cleanly when an earlier build phase has not produced the release artifacts.
 
 Status: probe harness added; first CI attempt was blocked by a missing reactor artifact, and the workflow correction is awaiting CI. **GAMELAN delegation remains UNVERIFIED** until the generated artifact passes the live runtime probe. The scripted worker unit test and successful dependency installation alone are not sufficient evidence. No production compatibility status is upgraded by this change.
+
+## Studio bootstrap and host-adapter modularization — 2027-01-02
+
+**Status: implementation merged in PR #1831; Flutter analysis/test verification remains pending.**
+
+- [x] Reduce `main.dart` to the process entry point and isolate root startup in `studio_bootstrap.dart`.
+- [x] Move process-level Riverpod bridge overrides into `studio_bootstrap_overrides.dart`.
+- [x] Isolate Flutter and platform error forwarding in `studio_error_reporting.dart`, preserving the previous Flutter error handler.
+- [x] Keep `studio_host_composition.dart` as the single explicit composition root while moving feedback, channels, MCP, BPMN and DMN adapter registration into capability-focused modules under `host_adapters/`.
+- [x] Add a bootstrap manifest-bridge test and correct the navigation test's `WidgetBuilder` callback signature.
+- [x] Normalize the Studio architecture guide and document the actual bootstrap/host-adapter ownership.
+- [ ] Verify Studio `flutter analyze` and `flutter test` on the merged implementation; do not treat source extraction or merge status as passing verification.
+
+**Preservation boundary:** existing ProviderContainer overrides, error forwarding semantics, host contract providers and adapter constructors are retained. This is a responsibility extraction into new files; no existing modules or files are deleted or renamed. The host still has one explicit override composition root; no generic DI framework or parallel plugin registry is introduced.
