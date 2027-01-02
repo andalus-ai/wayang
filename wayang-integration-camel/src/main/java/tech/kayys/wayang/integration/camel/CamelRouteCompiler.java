@@ -17,6 +17,7 @@ import tech.kayys.wayang.integration.ir.RetryPolicy;
 import tech.kayys.wayang.integration.ir.RouteDefinition;
 import tech.kayys.wayang.integration.ir.RouteEdge;
 import tech.kayys.wayang.integration.ir.RouteNode;
+import tech.kayys.wayang.integration.ir.SplitOptions;
 import tech.kayys.wayang.integration.ir.ValidationResult;
 
 import java.nio.charset.StandardCharsets;
@@ -48,6 +49,7 @@ public final class CamelRouteCompiler {
     static final String TRANSFORM_PATTERN = "wayang.transform";
     static final String FILTER_PATTERN = "wayang.filter";
     static final String JSON_TRANSFORM_PATTERN = "wayang.json-transform";
+    static final String SPLITTER_PATTERN = "wayang.splitter";
     private static final ObjectMapper JSON_VALIDATOR = new ObjectMapper(JsonFactory.builder()
             .enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION).build())
             .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
@@ -352,6 +354,12 @@ public final class CamelRouteCompiler {
                         throw new IllegalArgumentException("wayang.filter cannot declare a target endpoint");
                     }
                     actions.add(compileFilter(node, expressions));
+                }
+                case SPLITTER_PATTERN -> {
+                    if (node.targetEndpointId() != null) {
+                        throw new IllegalArgumentException("wayang.splitter cannot declare a target endpoint");
+                    }
+                    actions.add(compileSplitter(node, "file".equals(source.componentId())));
                 }
                 default -> throw new IllegalArgumentException("Unsupported EIP pattern: " + node.patternId());
             }
@@ -662,6 +670,57 @@ public final class CamelRouteCompiler {
         }
     }
 
+    private CompiledAction compileSplitter(RouteNode node, boolean fileSource) {
+        if (fileSource) {
+            throw new IllegalArgumentException("File consumer routes cannot combine the polling source with wayang.splitter");
+        }
+        Map<String, String> properties = node.properties();
+        String kindValue = properties.get("expressionKind");
+        if (kindValue == null) {
+            throw new IllegalArgumentException("wayang.splitter requires expressionKind");
+        }
+        SplitOptions.ExpressionKind kind;
+        try {
+            kind = SplitOptions.ExpressionKind.valueOf(kindValue);
+        } catch (IllegalArgumentException invalid) {
+            throw new IllegalArgumentException("wayang.splitter expressionKind must be BODY, HEADER or TOKENIZE", invalid);
+        }
+
+        Set<String> allowed = new HashSet<>(Set.of(
+                "expressionKind", "streaming", "parallelProcessing", "maxParts"));
+        Set<String> required = new HashSet<>(Set.of("expressionKind", "maxParts"));
+        if (kind == SplitOptions.ExpressionKind.HEADER) {
+            allowed.add("expressionValue");
+            required.add("expressionValue");
+        } else if (kind == SplitOptions.ExpressionKind.TOKENIZE) {
+            allowed.add("delimiter");
+            required.add("delimiter");
+        }
+        if (!allowed.containsAll(properties.keySet()) || !properties.keySet().containsAll(required)) {
+            throw new IllegalArgumentException("wayang.splitter properties do not match expressionKind " + kind);
+        }
+
+        final int maxParts;
+        try {
+            maxParts = Integer.parseInt(properties.get("maxParts"));
+        } catch (NumberFormatException invalid) {
+            throw new IllegalArgumentException("wayang.splitter maxParts must be an integer", invalid);
+        }
+        boolean streaming = parseStrictBoolean(properties, "streaming", false);
+        boolean parallel = parseStrictBoolean(properties, "parallelProcessing", false);
+        SplitOptions options = new SplitOptions(kind, properties.get("expressionValue"),
+                properties.get("delimiter"), streaming, parallel, maxParts);
+        return CompiledAction.split(options);
+    }
+
+    private static boolean parseStrictBoolean(Map<String, String> properties, String name, boolean defaultValue) {
+        String value = properties.get(name);
+        if (value == null) return defaultValue;
+        if ("true".equals(value)) return true;
+        if ("false".equals(value)) return false;
+        throw new IllegalArgumentException("wayang.splitter " + name + " must be true or false");
+    }
+
     private CompiledAction compileFilter(RouteNode node, Map<String, ConditionExpression> expressions) {
         if (!node.properties().keySet().equals(Set.of("conditionExpressionId"))) {
             throw new IllegalArgumentException("wayang.filter requires only conditionExpressionId");
@@ -883,7 +942,16 @@ public final class CamelRouteCompiler {
     }
 
     public record CompiledAction(String kind, String operation, String value, String search,
-                          String replacement, String headerName, String expectedValue, String targetUri) {
+                          String replacement, String headerName, String expectedValue, String targetUri,
+                          SplitOptions splitOptions) {
+        public CompiledAction(String kind, String operation, String value, String search,
+                              String replacement, String headerName, String expectedValue, String targetUri) {
+            this(kind, operation, value, search, replacement, headerName, expectedValue, targetUri, null);
+        }
+        public static CompiledAction split(SplitOptions options) {
+            return new CompiledAction("split", null, null, null, null, null, null, null,
+                    Objects.requireNonNull(options, "options"));
+        }
         public static CompiledAction send(String targetUri) {
             return new CompiledAction("send", null, null, null, null, null, null, targetUri);
         }
