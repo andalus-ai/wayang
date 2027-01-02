@@ -93,7 +93,8 @@ class CamelTransformFilterIntegrationTest {
     @Test
     void rejectsUnsupportedTransformOperationsBeforeDeployment() {
         IntegrationDefinition definition = new IntegrationDefinition(1, "unsafe-transform", "1",
-                List.of(new EndpointDefinition("in", "direct", EndpointRole.CONSUMER, Map.of(), Map.of())),
+                List.of(new EndpointDefinition("in", "direct", EndpointRole.CONSUMER, Map.of(), Map.of()),
+                        new EndpointDefinition("out", "direct", EndpointRole.PRODUCER, Map.of(), Map.of())),
                 List.of(new RouteDefinition("route", "in", "transform",
                         List.of(new RouteNode("transform", "wayang.transform",
                                 Map.of("operation", "script", "value", "return 1"), null)),
